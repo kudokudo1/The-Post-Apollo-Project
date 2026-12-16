@@ -411,6 +411,7 @@ Item {
                             GohuText {
                                 width: parent.width
                                 text:
+                                    !root.selectedReport ? "" :
                                     "GIT EVIDENCE // "
                                     + String(
                                         root.selectedReport
@@ -434,6 +435,7 @@ Item {
                             GohuText {
                                 width: parent.width
                                 text:
+                                    !root.selectedReport ? "" :
                                     String(
                                         root.selectedReport.repository
                                         || "NO REPOSITORY"
@@ -495,14 +497,11 @@ Item {
                                 id: changedFilesText
 
                                 width: parent.width
-                                visible:
-                                    root.selectedReport
-                                    && Array.isArray(
-                                        root.selectedReport.changedFiles
-                                    )
-                                    && root.selectedReport.changedFiles.length > 0
+                                visible: changedFilesText.text.length > 0
                                 text:
                                     root.selectedReport
+                                    && Array.isArray(root.selectedReport.changedFiles)
+                                    && root.selectedReport.changedFiles.length > 0
                                     ? (
                                         "CHANGED FILES\n"
                                         + root.selectedReport.changedFiles
@@ -664,7 +663,8 @@ Item {
                                     height: parent.height
                                     anchors.verticalCenter: parent.verticalCenter
                                     label:
-                                        runtimeService.feedbackRunning
+                                        root.selectedReport
+                                        && runtimeService.feedbackRunning
                                         && runtimeService.feedbackReportId
                                            === String(
                                                 root.selectedReport.id

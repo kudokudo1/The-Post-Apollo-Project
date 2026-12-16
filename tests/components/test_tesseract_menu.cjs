@@ -451,3 +451,23 @@ test("T3 horizontal allocation follows the trigger and stays within each immedia
         owner=compact;
     }
 });
+
+test("managed Tesseracts expose every section, without granting unsupported actions", () => {
+    const m = file("components/TesseractMenu.qml"), c = file("components/WidgetChrome.qml");
+    assert.match(m, /property bool showUnsupportedOwnerControls: false/);
+    assert.match(c, /id: tesseract\s+showUnsupportedOwnerControls: true/);
+    assert.doesNotMatch(m, /child\.showUnsupportedOwnerControls/);
+    const actions = [
+        ["observationRequested", "observation"], ["positionRequested", "position"],
+        ["positionResetRequested", "position"], ["locksRequested", "lock"],
+        ["lifecycleRequested", "lifecycle"], ["geometrySaveRequested", "persistence"]
+    ];
+    for (const [signal, capability] of actions) {
+        for (const call of m.matchAll(new RegExp("root\\." + signal + "\\(", "g"))) {
+            const prefix = m.slice(0, call.index);
+            const availability = prefix.match(/available: ([^\n]+)(?:(?!available:)[\s\S])*$/);
+            assert.ok(availability?.[1].includes("root." + capability + "Supported"), signal);
+        }
+        assert.ok(m.includes("visible: root." + capability + "Supported || root.showUnsupportedOwnerControls"), capability);
+    }
+});

@@ -53,6 +53,7 @@ PanelWindow {
     }
     property var appControlWindow
     required property var systemTelemetry
+    property var hardwareNameplates: null
     required property var fanControl
     // Shell owns display preference and persistence; CPU++ only presents it.
     property var shellDisplaySettings: null
@@ -668,9 +669,8 @@ PanelWindow {
     }
 
     function monitorEntryTitle(entry) {
-        return String(
-            entry && (entry.label || entry.name) || "UNKNOWN"
-        ).toUpperCase();
+        const fallback = String(entry && (entry.label || entry.name) || "UNKNOWN").toUpperCase();
+        return hardwareNameplates ? hardwareNameplates.titleFor(entry, fallback) : fallback;
     }
 
     function monitorEntryMetric(entry) {
@@ -3247,8 +3247,58 @@ PanelWindow {
                 ? "SYSTEM" : cpuPlusWindow.systemSubMode
             active: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3 && !psuActuatorLoader.active
                     && ["SYSTEM","CPU","GPU","STORAGE","NETWORK"].includes(resourceSubject)
+                    && !memoryActuatorLoader.active
             visible: active
-            sourceComponent: CpuPlusResourceDiagnosticsPane { subject: cpuResourceDiagnosticsLoader.resourceSubject }
+            sourceComponent: Item {
+                id: resourceBay
+                readonly property var selectedEntry: cpuPlusWindow.selectedMonitorEntry()
+                readonly property string subjectKey: String(selectedEntry && selectedEntry.id || "")
+                readonly property var identity: cpuPlusWindow.hardwareNameplates
+                    ? cpuPlusWindow.hardwareNameplates.recordFor(subjectKey) : null
+                readonly property bool supported: /^system:(cpu$|gpu:|disk:|net:)/.test(subjectKey)
+                property bool identityOpen: false
+                onSubjectKeyChanged: identityOpen = false
+
+                ActionButton {
+                    id: identityTab
+                    objectName: "cpuPlusSystemIdentityTab"
+                    visible: resourceBay.supported
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    width: 135
+                    height: 28
+                    label: resourceBay.identityOpen ? "BACK TO DIAG" : "HARDWARE ID"
+                    onTriggered: resourceBay.identityOpen = !resourceBay.identityOpen
+                }
+                CpuPlusResourceDiagnosticsPane {
+                    subject: cpuResourceDiagnosticsLoader.resourceSubject
+                    anchors.top: parent.top
+                    anchors.topMargin: identityTab.visible && resourceBay.width < 220 ? identityTab.height + 4 : 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    visible: !resourceBay.identityOpen
+                }
+                Loader {
+                    active: resourceBay.identityOpen && resourceBay.supported
+                    anchors.top: identityTab.bottom
+                    anchors.topMargin: 6
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    sourceComponent: NeonScrollPaneV2 {
+                        availableExtent: height
+                        contentExtent: nameplate.implicitHeight + 4
+                        SystemHardwareNameplate {
+                            id: nameplate
+                            width: Math.max(0, parent.width - 22)
+                            subjectKey: resourceBay.subjectKey
+                            identity: resourceBay.identity
+                            exposed: true
+                        }
+                    }
+                }
+            }
         }
 
         // All live Sway input mutations remain behind this exact-device

@@ -804,6 +804,14 @@ PanelWindow {
 
     // One session-wide hardware state. AppControl and CPU++ consume these
     // same instances instead of starting independent telemetry/control stacks.
+    SystemHardwareNameplates {
+        id: sharedHardwareNameplates
+        systemRows: sharedSystemTelemetry.systemRows
+        demanded: (cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3)
+            || (!!appControlHost.window && appControlHost.window.menuOpen
+                && appControlHost.window.selectedModeIndex === appControlHost.window.systemModeIndex)
+    }
+
     SystemTelemetry {
         id: sharedSystemTelemetry
 
@@ -990,6 +998,7 @@ PanelWindow {
                         }
 
                         systemTelemetry: sharedSystemTelemetry
+                        hardwareNameplates: sharedHardwareNameplates
                         fanControl: sharedFanControl
                         relationshipFocusModeActive: relationshipFocus.active
                         relationshipFocused: relationshipFocus.owner === "appcontrol"
@@ -1553,6 +1562,7 @@ PanelWindow {
                 // first CPU++ open builds AppControl (see appControlHost).
                 appControlWindow: appControlHost.window
                 systemTelemetry: sharedSystemTelemetry
+                hardwareNameplates: sharedHardwareNameplates
                 fanControl: sharedFanControl
                 // The existing Network dock does the probing. CPU++ only
                 // consumes a bounded read-only reachability summary.

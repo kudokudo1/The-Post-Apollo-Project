@@ -56,6 +56,7 @@ PanelWindow {
     required property var fanControl
     // Shell owns display preference and persistence; CPU++ only presents it.
     property var shellDisplaySettings: null
+    property var swayDisplayControl: null
 
     property bool menuOpen: false
     property bool relationshipFocusModeActive: false
@@ -2053,6 +2054,7 @@ PanelWindow {
         CpuPlusSettingsScreensPane {
             area: "overview"
             displaySettings: cpuPlusWindow.shellDisplaySettings
+            swayDisplayControl: cpuPlusWindow.swayDisplayControl
             visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
                      && cpuPlusWindow.settingsSubMode === "SCREENS"
             anchors.left: parent.left

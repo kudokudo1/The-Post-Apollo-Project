@@ -7,6 +7,7 @@ Item {
     id: pane
     property string area: "selection"
     property var displaySettings: null
+    property var swayDisplayControl: null
     readonly property var outputs: displaySettings ? displaySettings.outputs : []
     readonly property string preferred: displaySettings
         ? String(displaySettings.preferredOutputName || "") : ""
@@ -24,7 +25,7 @@ Item {
     Column {
         width: parent.width
         spacing: 8
-        visible: pane.area === "overview"
+        visible: pane.area === "overview" && pane.swayDisplayControl === null
 
         GohuText {
             width: parent.width
@@ -112,6 +113,12 @@ Item {
         visible: screenScroll.visible && scrollable
     }
 
+    Loader {
+        anchors.fill: parent
+        active: pane.visible && pane.area === "overview" && pane.swayDisplayControl !== null
+        sourceComponent: CpuPlusSwayOutputEditor { controller: pane.swayDisplayControl }
+    }
+
     Column {
         width: parent.width
         spacing: 8
@@ -120,13 +127,14 @@ Item {
             width: parent.width
             color: Colors.white
             text: "CONNECTED SCREENS // " + pane.outputs.length
+                + (pane.effective ? "\nBAR DISPLAY // " + pane.effective.name : "")
             font.pixelSize: 11
             wrapMode: Text.Wrap
         }
         Flickable {
             id: detailsScroll
             width: parent.width
-            height: Math.max(0, pane.height - 72)
+            height: Math.max(0, pane.height - 88)
             contentWidth: width
             contentHeight: details.implicitHeight
             boundsBehavior: Flickable.StopAtBounds

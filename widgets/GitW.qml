@@ -1576,10 +1576,17 @@ PanelWindow {
         root.pushGitNavigationContext();
         root.localTargetMenuOpen = false;
         root.remoteTargetMenuOpen = false;
-        root.activePage = "git";
-        root.gitView = "history";
-        gitService.refresh();
-        gitHistoryViewLoader.ensureLoaded().openBranchScope(branch);
+        // Branch navigation owns the initial scoped scan. A cold History
+        // constructor must not start an ALL scan ahead of it.
+        gitHistoryViewLoader.contextualRefreshOwned = true;
+        try {
+            root.activePage = "git";
+            root.gitView = "history";
+            gitService.refresh();
+            gitHistoryViewLoader.ensureLoaded().openBranchScope(branch);
+        } finally {
+            gitHistoryViewLoader.contextualRefreshOwned = false;
+        }
     }
 
     function openHistoryForPath(path) {
@@ -6356,6 +6363,7 @@ PanelWindow {
                         asynchronous: false
                         readonly property bool progressive: root.gitHistoryProgressiveCandidate === true
                         property var retainedState: null
+                        property bool contextualRefreshOwned: false
                         readonly property var gitServiceBackend: gitService
                         readonly property var historyServiceBackend: historyService
                         readonly property var interactiveRebaseServiceBackend: interactiveRebaseService
@@ -6442,6 +6450,7 @@ PanelWindow {
     
                             visible: root.gitView === "history"
                                 && (!(root.gitHistoryRetirementCandidate || gitHistoryViewLoader.progressive) || root.menuOpen)
+                            initialRefreshExternallyOwned: gitHistoryViewLoader.contextualRefreshOwned
                             retirementReconstruction: gitHistoryViewLoader.retainedState !== null
                                 && gitHistoryViewLoader.retainedState.repositoryPath
                                     === gitHistoryViewLoader.historyServiceBackend.repositoryPath

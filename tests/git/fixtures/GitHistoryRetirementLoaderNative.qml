@@ -69,6 +69,7 @@ ShellRoot {
             property var historyAbsorbService
             property var keyboardHost
             property bool retirementReconstruction: false
+            property bool initialRefreshExternallyOwned: false
             property string subMode: "log"
             property bool editingSurfaceVisited: false
             onSubModeChanged: if (subMode === "rebase" || subMode === "surgery") editingSurfaceVisited=true
@@ -102,7 +103,7 @@ ShellRoot {
             QtObject { id: tagNameInput; property string text: "" }
             // EXACT_STATE_FUNCTIONS
             Component.onCompleted: {
-                if (!retirementReconstruction)
+                if (!retirementReconstruction && !initialRefreshExternallyOwned)
                     keyboardHost.initialRefreshes++;
             }
         }
@@ -169,8 +170,18 @@ ShellRoot {
                     root.gitHistoryProgressiveCandidate=false;
                     root.gitHistoryRetirementCandidate=false;
                     root.menuOpen=true;root.phase=9;
-                } else {
+                } else if (root.phase===9) {
                     if (!root.require(view && !loader.asynchronous && root.visible,"default synchronous construction")) return;
+                    root.gitView="control";
+                    loader.active=false;
+                    loader.contextualRefreshOwned=true;
+                    root.gitView="history";
+                    const scoped=loader.ensureLoaded();
+                    loader.contextualRefreshOwned=false;
+                    if (!root.require(scoped && root.initialRefreshes===3,"contextual construction does not scan ALL")) return;
+                    root.phase=10;
+                } else {
+                    if (!root.require(view && !loader.contextualRefreshOwned,"contextual ownership released")) return;
                     console.log("HISTORY_RETIREMENT_PASS");
                     Qt.exit(0);
                 }

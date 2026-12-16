@@ -8,6 +8,10 @@ source = (ROOT / "widgets/GitHistoryView.qml").read_text()
 start = source.index("    function captureRetirementState()")
 end = source.index("    function navigationContext()", start)
 assert "if (root.historyService && !root.retirementReconstruction)" in source
+assert "if (!root.initialRefreshExternallyOwned)" in source
+menu = (ROOT / "widgets/GitW.qml").read_text()
+branch = menu.split("function openHistoryForBranch(", 1)[1].split("function openHistoryForPath(", 1)[0]
+assert branch.index("contextualRefreshOwned = true") < branch.index('root.gitView = "history"') < branch.index("openBranchScope(branch)") < branch.index("contextualRefreshOwned = false")
 assert 'if (subMode === "rebase" || subMode === "surgery")' in source
 script = r"""
 const assert=require("node:assert/strict");

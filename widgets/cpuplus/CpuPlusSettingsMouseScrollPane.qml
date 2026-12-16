@@ -50,7 +50,10 @@ Item {
         height: filterRow.height
         labelPixelSize: 10
         labelMinimumPixelSize: 7
+        labelFontSizeMode: Text.HorizontalFit
         available: mousePane.filtersAvailable
+        keyboardActivationSignal: "leftClicked"
+        keyboardSelected: activeFocus
         activeFocusOnTab: mousePane.panelVisible && available
         Accessible.role: Accessible.Button
         Accessible.onPressAction: if (available) leftClicked(null)

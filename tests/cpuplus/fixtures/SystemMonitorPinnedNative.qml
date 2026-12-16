@@ -27,8 +27,8 @@ ShellRoot {
             role:"ACTIVE RAM ALLOCATION", secondary:"22 GiB / 32 GiB", detail:"AVAILABLE 10 GiB",
             contributorNote:"Synthetic contributors", canDisconnect:false, canReconnect:false, canReboot:true})
         property var rows: Array.from({length:24}, (_,i)=>i===0
-            ? {name:"brave",comm:"brave",args:"brave --type=renderer --private-value=discarded",pid:1000,ppid:1001,startTicks:12,valueText:"12 MiB",killable:false}
-            : i===1 ? {name:"brave",comm:"brave",args:"brave",pid:1001,ppid:999,startTicks:10,valueText:"12 MiB",killable:false}
+            ? {name:"ChatGPT",comm:"ChatGPT",args:"/usr/lib/chatgpt/ChatGPT --type=renderer --private-value=discarded",pid:1000,ppid:1001,startTicks:12,valueText:"12 MiB",killable:false}
+            : i===1 ? {name:"ChatGPT",comm:"ChatGPT",args:"/usr/lib/chatgpt/ChatGPT",pid:1001,ppid:999,startTicks:10,valueText:"12 MiB",killable:false}
             : {name:"synthetic " + i,pid:1000+i,valueText:"12 MiB",killable:false})
         property double testGraphClock: Date.now()
         readonly property var memoryProcessGraph: rows.map(row => Object.assign({cpuParsedAtMs:testGraphClock}, row))
@@ -171,7 +171,7 @@ ShellRoot {
                     "contributor viewport " + scroll.height + "/" + scroll.contentHeight)) return;
                 const folder = smoke.find(scroll,"systemMonitorMemoryFolder");
                 if (!smoke.check(folder && folder.visible && folder.label.includes("2 LISTED"),
-                    "collapsed Brave folder")) return;
+                    "collapsed ChatGPT folder")) return;
                 if (smoke.folderStage === 0) {
                     if (!smoke.check(scroll.count === fakeController.rows.length - 1
                         && view.expandedMemoryFolder === "", "collapsed contributor count")) return;
@@ -181,7 +181,7 @@ ShellRoot {
                 }
                 if (smoke.folderStage === 1) {
                     const roleLabel = smoke.findVisibleText(scroll,"systemMonitorContributorLabel",
-                        'Brave <font color="#ffffff">//</font> RENDERER');
+                        'ChatGPT <font color="#ffffff">//</font> RENDERER');
                     const rolePid = smoke.findVisibleText(scroll,"systemMonitorContributorRolePid","PID 1000");
                     if (!smoke.check(roleLabel && rolePid && folder.selected
                         && scroll.count === fakeController.rows.length + 1,

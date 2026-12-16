@@ -22,6 +22,15 @@ var utilityRoles = {
 function lookup(values, key) {
     return Object.prototype.hasOwnProperty.call(values,key) ? values[key] : "";
 }
+// The managed desktop package uses this exact binary for its root and
+// Electron children. Browser title, basename alone and PWA names do not qualify.
+function appFamily(comm, binary) {
+    if (comm === "ChatGPT")
+        return binary === "/usr/lib/chatgpt/ChatGPT" ? "ChatGPT" : "";
+    const family = lookup(browserNames,comm.toLowerCase());
+    const exe = binary.slice(binary.lastIndexOf("/") + 1).toLowerCase();
+    return family && lookup(browserNames,exe) === family ? family : "";
+}
 function appName(row) {
     const value = typeof row.name === "string" && row.name.trim() ? row.name
         : typeof row.comm === "string" ? row.comm : "";
@@ -31,9 +40,8 @@ function appName(row) {
     return lookup(browserNames,cleaned.toLowerCase()) || cleaned;
 }
 function knownRole(row) {
-    const comm = typeof row.comm === "string" ? row.comm.toLowerCase() : "";
-    const family = lookup(browserNames,comm);
-    if (!family || typeof row.args !== "string" || row.censusLean) return "";
+    const comm = typeof row.comm === "string" ? row.comm : "";
+    if (!comm || typeof row.args !== "string" || row.censusLean) return "";
     const args = row.args.slice(0,768);
     if (/[\x00-\x1f\x7f]/.test(args)) return "";
     // Only inspect the executable and the very first switches. Ordinary
@@ -42,8 +50,7 @@ function knownRole(row) {
     const fields = /^\s*([^\s"'<>]+) +--type=([a-z-]+)(?= |$)(?: +--utility-sub-type=([\w.]+)(?= |$))?/.exec(args);
     if (!fields || (row.args.length > args.length && fields[0].length === args.length)) return "";
     if (/ +-{2}(?:type|utility-sub-type)=/.test(args.slice(fields[0].length))) return "";
-    const exe = fields[1].slice(fields[1].lastIndexOf("/") + 1).toLowerCase();
-    if (lookup(browserNames,exe) !== family) return "";
+    if (!appFamily(comm, fields[1])) return "";
     const role = lookup(childRoles,fields[2]);
     if (fields[3] && fields[2] !== "utility") return "";
     return fields[2] === "utility" && fields[3] ? lookup(utilityRoles,fields[3]) || role : role;
@@ -56,15 +63,12 @@ function presentation(row, allowExistingArgs) {
     return {label:name + " // " + (role || pid), secondary:role ? pid : ""};
 }
 
-function observedBrowser(row) {
+function observedApp(row) {
     if (!row || !Number.isSafeInteger(row.pid) || row.pid <= 1
         || !Number.isSafeInteger(row.startTicks) || row.startTicks <= 0
         || typeof row.comm !== "string" || typeof row.args !== "string") return "";
-    const family = lookup(browserNames,row.comm.toLowerCase());
     const binary = /^\s*([^\s"'<>]+)(?= |$)/.exec(row.args.slice(0,768));
-    if (!family || !binary) return "";
-    const exe = binary[1].slice(binary[1].lastIndexOf("/") + 1).toLowerCase();
-    return lookup(browserNames,exe) === family ? family : "";
+    return binary ? appFamily(row.comm, binary[1]) : "";
 }
 
 // Scope family recognizers to evidence they know. No arbitrary process-name
@@ -82,7 +86,7 @@ function appFolders(rows, graph, nowMs) {
         if (!Number.isFinite(nowMs) || !Number.isFinite(row.cpuParsedAtMs)
                 || row.cpuParsedAtMs <= 0 || row.cpuParsedAtMs > nowMs
                 || nowMs-row.cpuParsedAtMs>12000 || row.censusLean) continue;
-        const browser = observedBrowser(row);
+        const browser = observedApp(row);
         if (browser) recognized.set(row,{browser,role:knownRole(row)});
     }
     const current = new Map();
@@ -95,7 +99,7 @@ function appFolders(rows, graph, nowMs) {
         if (!row) continue;
         const proof = byPid.get(row.pid);
         if (recognized.has(proof) && proof.startTicks===row.startTicks
-                && proof.comm===row.comm && observedBrowser(row)===recognized.get(proof).browser)
+                && proof.comm===row.comm && observedApp(row)===recognized.get(proof).browser)
             listed.set(proof,row);
     }
     const rootFor = new Map(), folders = new Map();

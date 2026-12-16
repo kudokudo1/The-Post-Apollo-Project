@@ -3674,7 +3674,7 @@ PanelWindow {
         }
     }
 
-    component ActionButton: Rectangle {
+    component GitActionButton: Rectangle {
         id: actionButton
 
         property string label: ""
@@ -4739,7 +4739,7 @@ PanelWindow {
                                         height: 28
                                         spacing: 4
 
-                                        ActionButton {
+                                        GitActionButton {
                                             width: 28
                                             height: 28
                                             label: "<"
@@ -4758,7 +4758,7 @@ PanelWindow {
                                             }
                                         }
 
-                                        ActionButton {
+                                        GitActionButton {
                                             width: 28
                                             height: 28
                                             label: ">"
@@ -4809,7 +4809,7 @@ PanelWindow {
                                         height: 28
                                         spacing: 4
 
-                                        ActionButton {
+                                        GitActionButton {
                                             id: localTargetSwitchButton
 
                                             width: 56
@@ -4891,7 +4891,7 @@ PanelWindow {
                                             }
                                         }
 
-                                        ActionButton {
+                                        GitActionButton {
                                             width: 28
                                             height: 28
                                             label:
@@ -4950,7 +4950,7 @@ PanelWindow {
                                             font.pixelSize: 8
                                         }
 
-                                        ActionButton {
+                                        GitActionButton {
                                             id: targetMatchButton
 
                                             width: 62
@@ -5468,7 +5468,7 @@ PanelWindow {
                                         height: 28
                                         spacing: 4
 
-                                        ActionButton {
+                                        GitActionButton {
                                             width: 28
                                             height: 28
                                             label: "<"
@@ -5506,7 +5506,7 @@ PanelWindow {
                                             }
                                         }
 
-                                        ActionButton {
+                                        GitActionButton {
                                             width: 28
                                             height: 28
                                             label: ">"
@@ -5916,7 +5916,7 @@ PanelWindow {
                                     }
                                 }
 
-                                ActionButton {
+                                GitActionButton {
                                     width: 58
                                     height: 36
                                     anchors.verticalCenter: parent.verticalCenter
@@ -7731,7 +7731,7 @@ PanelWindow {
                                                                         }
                                                                     }
 
-                                                                    ActionButton {
+                                                                    GitActionButton {
                                                                         width: 148
                                                                         height: 34
                                                                         label: githubService.factoryBusy && githubService.factoryMode === "preview"
@@ -7754,7 +7754,7 @@ PanelWindow {
                                                                         )
                                                                     }
 
-                                                                    ActionButton {
+                                                                    GitActionButton {
                                                                         id: saveWorkflowButton
 
                                                                         width: 184
@@ -7850,7 +7850,7 @@ PanelWindow {
                                                                         height: 32
                                                                         spacing: 8
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: parent.width - 258
                                                                             height: 30
                                                                             orangeTextOnly: true
@@ -7867,7 +7867,7 @@ PanelWindow {
                                                                             onTriggered: root.cycleWorkflow()
                                                                         }
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: 34
                                                                             height: 30
                                                                             orangeAccent: true
@@ -7880,7 +7880,7 @@ PanelWindow {
                                                                             onTriggered: root.workflowMenuOpen = !root.workflowMenuOpen
                                                                         }
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: 100
                                                                             height: 30
                                                                             label: "REFRESH"
@@ -7890,7 +7890,7 @@ PanelWindow {
                                                                             onTriggered: githubService.refresh()
                                                                         }
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: 100
                                                                             height: 30
                                                                             label: githubService.actionBusy && githubService.actionKind === "run"
@@ -7954,7 +7954,7 @@ PanelWindow {
                                                                         height: 32
                                                                         spacing: 8
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: parent.width - 304
                                                                             height: 30
                                                                             orangeTextOnly: true
@@ -7975,7 +7975,7 @@ PanelWindow {
                                                                             onTriggered: root.cycleRun()
                                                                         }
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: 76
                                                                             height: 30
                                                                             label: root.runInspectorOpen ? "HIDE" : "DETAILS"
@@ -7986,7 +7986,7 @@ PanelWindow {
                                                                             onTriggered: root.toggleRunInspector()
                                                                         }
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: 102
                                                                             height: 30
                                                                             label: githubService.actionBusy && githubService.actionKind === "rerun"
@@ -8000,7 +8000,7 @@ PanelWindow {
                                                                             onTriggered: githubService.rerunRun(root.selectedRun.databaseId)
                                                                         }
 
-                                                                        ActionButton {
+                                                                        GitActionButton {
                                                                             width: 102
                                                                             height: 30
                                                                             redAccent: true

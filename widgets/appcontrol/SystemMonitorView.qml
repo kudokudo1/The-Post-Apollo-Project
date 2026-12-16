@@ -77,6 +77,14 @@ required property var controller
                 contributorTermFeedback = "";
             }
             property string memoryGotoFeedback: ""
+            readonly property bool memoryWindowPickerVisible: memoryWindowPicker.visible
+            function selectMemoryWindow(containerId) {
+                if (!memoryWindowPicker.visible
+                        || !memoryWindowPicker.choices.some(window => window.id === containerId)) return;
+                const entry = memoryWindowPicker.target;
+                memoryWindowPicker.close();
+                focusMemoryDestination(entry, containerId);
+            }
             function openMemoryDestination(entry) {
                 if (!visible || !psuActive || !compactMemoryReading || !controller.memoryWindowsFor
                         || !entry || entry._memoryGroupHeader) return;
@@ -132,11 +140,7 @@ required property var controller
                             Accessible.onPressAction: leftClicked(null)
                             Keys.onReturnPressed: leftClicked(null)
                             Keys.onSpacePressed: leftClicked(null)
-                            onLeftClicked: {
-                                const target = memoryWindowPicker.target;
-                                systemMonitorBody.focusMemoryDestination(target, modelData.id);
-                                memoryWindowPicker.close();
-                            }
+                            onLeftClicked: systemMonitorBody.selectMemoryWindow(modelData.id)
                         }
                     }
                 }

@@ -1,0 +1,15 @@
+name: GitW Changes diff virtualization
+on:
+  pull_request:
+    paths:
+      - "widgets/GitChangesView.qml"
+      - "tests/git/test_changes_diff_virtualization.py"
+      - ".github/workflows/gitw-changes-diff-virtualization.yml"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/git/test_changes_diff_virtualization.py

@@ -72,7 +72,19 @@ def classify_ledger(row,current,last):
           and linked,"DIVERGED_PENDING_WRITE")
     return "INTERRUPTED_SUCCESSOR_UNATTRIBUTED"
 
-def inspect_session(activation,recheck,anchor):
+def _bounded_preview(result):
+    # Reuse the existing legacy-shaped projection, then disclose only the
+    # fields needed for a read-only list. Never expose notes/history or edit receipts.
+    from .projection import legacy_projection
+    tasks=legacy_projection(result["state"])["tasks"]
+    rows=[]
+    for task in tasks[:48]:
+        row={"title":task["title"],"done":task["done"]}
+        if len(json.dumps(rows+[row],ensure_ascii=True))>12000:break
+        rows.append(row)
+    return {"writable":False,"total":len(tasks),"items":rows}
+
+def inspect_session(activation,recheck,anchor,*,include_preview=False):
     """Observe without creating an owner lock/ledger or admitting writes.
 
     Existing cooperating owners exclude inspection. If the first owner lock
@@ -114,6 +126,9 @@ def inspect_session(activation,recheck,anchor):
                       and type(row["epoch"]) is int and 0<=row["epoch"]<999999999,"OWNER_LEDGER_CHANGED")
                 status=classify_ledger(row,current,last)
             finally:con.close()
+        preview=None
+        if include_preview and status in ("INITIAL_REVIEW","CLEAN_REVIEW","OWNER_EXIT_REVIEW"):
+            preview=_bounded_preview(current["result"])
         verify_frozen_source(data,root,activation["sourceDigest"],activation["origin"],
                              recheck,compare_migration=False)
         check(identity(observe(root/"hierarchy-r3c2.db"))==last,"OBSERVATION_CHANGED")
@@ -122,7 +137,7 @@ def inspect_session(activation,recheck,anchor):
                   and not ledger.exists() and not ledger.is_symlink(),"OWNER_APPEARED")
         return {"status":status,"review":{"confirmed":False,"identity":last},
                 "writeReady":False,"savedAcknowledged":False,"replayAuthorized":False,
-                "attributionProven":False}
+                "attributionProven":False,**({"preview":preview} if preview is not None else {})}
     finally:
         if fd is not None:os.close(fd)
 

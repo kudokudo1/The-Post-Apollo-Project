@@ -130,6 +130,21 @@ Scope {
                 || !p.review || p.review.confirmed!==false || !exactProductionIdentity(p.review.identity)
                 || ["writeReady","savedAcknowledged","replayAuthorized","attributionProven"].some(k=>p[k]!==false))
                 throw Error("INVALID_INSPECTION")
+            // Older pinned hosts omit preview. Keep the verified identity
+            // usable for explicit review, without inventing an empty list.
+            if (p.preview !== undefined) {
+                const v = p.preview;
+                if (!["INITIAL_REVIEW","CLEAN_REVIEW","OWNER_EXIT_REVIEW"].includes(p.status)
+                        || !v || v.writable !== false || !Number.isSafeInteger(v.total) || v.total < 0
+                        || !Array.isArray(v.items) || v.items.length > 48 || v.items.length > v.total
+                        || (v.total > 0 && v.items.length === 0)
+                        || !v.items.every(t => t && typeof t.title === "string" && t.title.length > 0
+                            && t.title.length <= 512 && typeof t.done === "boolean")) {
+                    delete p.preview;
+                } else {
+                    p.preview = {writable:false,total:v.total,items:v.items.map(t => ({title:t.title,done:t.done}))};
+                }
+            }
             productionReview=JSON.parse(JSON.stringify(p))
         }catch(e){productionReviewError="INVALID_PRODUCTION_INSPECTION"}
     }

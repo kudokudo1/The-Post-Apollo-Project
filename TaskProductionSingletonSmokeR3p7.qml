@@ -96,7 +96,9 @@ ShellRoot {
             }else if(smoke.step===1){
                 if(bridge.productionReviewError!==""){smoke.stop("INSPECTION_REFUSED");return}
                 if(!review.identity)return
-                if(!review.autoInspectedThisOpen || bridge.started || bridge.ready || smoke.store.snapshot.writable){
+                if(!review.readOnlyPreview || review.readOnlyPreview.writable !== false
+                        || review.readOnlyPreview.total < 1 || review.readOnlyPreview.items.length < 1
+                        || !review.autoInspectedThisOpen || bridge.started || bridge.ready || smoke.store.snapshot.writable){
                     smoke.stop("AUTO_INSPECTION_ADMISSION");return
                 }
                 const p=review.identity

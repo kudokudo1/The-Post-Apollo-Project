@@ -10,6 +10,10 @@ ShellRoot {
     property int ticks: 0
     property real fixedY: 0
     property real actionY: 0
+    property real compactMetricY: 0
+    property real compactScrollY: 0
+    property real compactScrollHeight: 0
+    property real compactScrollPosition: 0
     property bool done: false
 
     QtObject {
@@ -66,12 +70,24 @@ ShellRoot {
         visible: smoke.armed
         width: 390
         height: 450
+        Item {
+            id: crevice
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            y: 12
+            width: 26
+            height: 54
+            visible: smoke.phase >= 7
+        }
         Loader {
             id: scene
             anchors.fill: parent
+            anchors.topMargin: crevice.visible ? 74 : 0
             active: smoke.armed
             sourceComponent: SystemMonitorView {
                 pinnedInstrument: true
+                soulButtonMount: crevice.visible ? crevice : null
+                soulOverlayHost: crevice.visible ? win.contentItem : null
                 psuTelemetry: null
                 psuActive: true
                 controller: fakeController
@@ -173,7 +189,7 @@ ShellRoot {
                 smoke.phase++;
                 return;
             }
-            const soul = smoke.find(view,"systemMonitorSoulButton");
+            const soul = smoke.find(win.contentItem,"systemMonitorSoulButton");
             const metric = smoke.find(view,"systemMonitorMetricBox");
             if (smoke.phase === 5) {
                 if (!smoke.check(view.contributorTermFeedback === "FIXTURE DISPATCH", "result not visible")) return;
@@ -199,20 +215,35 @@ ShellRoot {
                 if (!smoke.check(divider && divider.visible && divider.text.includes("#ffffff")
                     && String(divider.haloColor) !== String(divider.color),
                     "white slash must have a different halo")) return;
+                if (!smoke.check(soul.parent === crevice
+                    && Math.abs(soul.y + soul.height / 2 - crevice.height / 2) < 1,
+                    "compact Soul stays on the existing identity row")) return;
+                smoke.compactMetricY=metric.mapToItem(win.contentItem,0,0).y;
+                smoke.compactScrollY=scroll.mapToItem(win.contentItem,0,0).y;
+                smoke.compactScrollHeight=scroll.height;
+                scroll.contentY=90;
+                smoke.compactScrollPosition=scroll.contentY;
                 soul.leftClicked(null);
                 smoke.phase++;
                 return;
             }
             if (smoke.phase === 8) {
-                const popup = smoke.find(view,"systemMonitorSoulPopup");
-                if (!smoke.check(popup && popup.visible && popup.width <= view.width
-                    && popup.mapToItem(view,0,popup.height).y <= metric.mapToItem(view,0,0).y,
-                    "compact CPU++ Soul must not overlap readout")) return;
+                const popup = smoke.find(win.contentItem,"systemMonitorSoulPopup");
+                if (!smoke.check(popup && popup.visible && popup.width <= win.width
+                    && popup.mapToItem(win.contentItem,0,0).y >= soul.mapToItem(win.contentItem,0,soul.height).y
+                    && popup.mapToItem(win.contentItem,0,popup.height).y <= win.height
+                    && popup.mapToItem(win.contentItem,popup.width,0).x <= win.width
+                    && popup.mapToItem(win.contentItem,0,0).y < smoke.compactMetricY + metric.height
+                    && metric.mapToItem(win.contentItem,0,0).y === smoke.compactMetricY
+                    && scroll.mapToItem(win.contentItem,0,0).y === smoke.compactScrollY
+                    && scroll.height === smoke.compactScrollHeight
+                    && scroll.contentY === smoke.compactScrollPosition,
+                    "compact CPU++ Soul must overlay within bounds without affecting layout/scroll")) return;
                 fakeController.record = Object.assign({},fakeController.record,{id:"cpu:next",category:"CPU"});
                 smoke.phase++;
                 return;
             }
-            if (!smoke.check(!soul.pinned && !smoke.find(view,"systemMonitorSoulPopup"), "target changed but pinned Soul remained")) return;
+            if (!smoke.check(!soul.pinned && !smoke.find(win.contentItem,"systemMonitorSoulPopup"), "target changed but pinned Soul remained")) return;
             console.log("SYSTEM_PIN_NATIVE_PASS");
             smoke.done = true;
             Qt.quit();

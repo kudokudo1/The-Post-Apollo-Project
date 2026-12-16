@@ -57,6 +57,7 @@ Item {
     property color managedDividerColor: borderColor
     property color managedReloadColor: Colors.yellow
     property bool managedWashSafePerimeter: false
+    property bool managedCloseBlackBacking: false
     property var managedHeaderPlasticMaterial: null
     property string managedCloseAccessibleName: "Close " + widgetName
     property string managedReloadAccessibleName: "Reload " + widgetName
@@ -190,6 +191,7 @@ Item {
                 dividerColor: panelFrame.managedDividerColor
                 reloadColor: panelFrame.managedReloadColor
                 washSafePerimeter: panelFrame.managedWashSafePerimeter
+            closeBlackBacking: panelFrame.managedCloseBlackBacking
                 interiorGlowEnabled: panelFrame.managedInteriorGlowEnabled
                 headerPlasticMaterial: panelFrame.managedHeaderPlasticMaterial
                 closeAccessibleName: panelFrame.managedCloseAccessibleName

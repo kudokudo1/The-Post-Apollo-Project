@@ -34,6 +34,14 @@ required property var controller
             spacing: pinnedInstrument ? 5 : 12
             // CPU++ owns a finite viewport; legacy hosts retain full-height flow.
             property bool pinnedInstrument: false
+            // Optional CPU++ structure. The button mount must be a direct
+            // child of the overlay host so both share one coordinate space.
+            property Item soulButtonMount: null
+            property Item soulOverlayHost: null
+            readonly property bool floatingSoul: !!soulButtonMount && !!soulOverlayHost
+                && soulButtonMount.parent === soulOverlayHost
+            readonly property bool soulAvailable: psuActive && visible && !!currentComponent
+                && (!floatingSoul || soulButtonMount.visible)
             readonly property string contributorSourceId: String(safeComponent.id || "")
             onContributorSourceIdChanged: {
                 resetContributorScroll();
@@ -105,7 +113,7 @@ required property var controller
                 id: systemSoulStrip
                 objectName: "systemMonitorSoulStrip"
                 width: systemMonitorBody.width
-                visible: systemMonitorBody.psuActive && !!systemMonitorBody.currentComponent
+                visible: systemMonitorBody.soulAvailable && !systemMonitorBody.floatingSoul
                 height: visible ? systemSoulButton.height
                     + (systemSoulReader.active ? systemSoulReader.height + 4 : 0) : 0
                 readonly property var page: SystemHelp.page(systemMonitorBody.categoryName)
@@ -113,30 +121,45 @@ required property var controller
                 SoulButton {
                     id: systemSoulButton
                     objectName: "systemMonitorSoulButton"
-                    anchors.top: parent.top
+                    parent: systemMonitorBody.floatingSoul
+                        ? systemMonitorBody.soulButtonMount : systemSoulStrip
                     anchors.right: parent.right
-                    anchors.rightMargin: systemMonitorBody.pinnedInstrument ? 4 : 7
+                    anchors.rightMargin: systemMonitorBody.floatingSoul ? 0
+                        : systemMonitorBody.pinnedInstrument ? 4 : 7
+                    y: systemMonitorBody.floatingSoul ? Math.max(0, (parent.height - height) / 2) : 0
                     width: 26
                     height: 26
-                    available: systemSoulStrip.visible
+                    visible: systemMonitorBody.soulAvailable
+                    available: visible
                     contextId: "system:" + systemMonitorBody.contributorSourceId
                     Accessible.name: "Soul information for " + systemSoulStrip.page[0]
                 }
                 Loader {
                     id: systemSoulReader
-                    active: systemSoulStrip.visible && systemSoulButton.informationOpen
-                    anchors.top: systemSoulButton.bottom
-                    anchors.topMargin: 4
-                    anchors.right: systemSoulButton.right
-                    width: Math.max(0, Math.min(350, systemSoulStrip.width - 2 * systemSoulButton.anchors.rightMargin))
+                    parent: systemMonitorBody.floatingSoul
+                        ? systemMonitorBody.soulOverlayHost : systemSoulStrip
+                    active: systemMonitorBody.soulAvailable && systemSoulButton.informationOpen
+                    z: systemMonitorBody.floatingSoul ? 1600 : 0
+                    readonly property real inset: systemMonitorBody.floatingSoul ? 8
+                        : systemSoulButton.anchors.rightMargin
+                    readonly property real buttonRight: systemSoulButton.x + systemSoulButton.width
+                        + (systemMonitorBody.floatingSoul ? systemMonitorBody.soulButtonMount.x : 0)
+                    readonly property real buttonBottom: systemSoulButton.y + systemSoulButton.height
+                        + (systemMonitorBody.floatingSoul ? systemMonitorBody.soulButtonMount.y : 0)
+                    width: Math.max(0, Math.min(350, parent.width - 2 * inset))
+                    x: Math.max(inset, Math.min(buttonRight - width, parent.width - inset - width))
+                    y: buttonBottom + 4
                     height: item ? item.height : 0
+                    readonly property real heightBudget: systemMonitorBody.floatingSoul
+                        ? Math.max(0, Math.min(250, parent.height - y - inset))
+                        : systemMonitorBody.pinnedInstrument
+                          ? Math.max(105, Math.min(158, Math.floor(systemMonitorBody.height * 0.36))) : 158
                     sourceComponent: SoulPopup {
                         id: systemSoulPopup
                         objectName: "systemMonitorSoulPopup"
                         open: systemSoulReader.active
                         width: systemSoulReader.width
-                        maximumHeight: systemMonitorBody.pinnedInstrument
-                            ? Math.max(105, Math.min(158, Math.floor(systemMonitorBody.height * 0.36))) : 158
+                        maximumHeight: systemSoulReader.heightBudget
                         sizeLevel: 2
                         title: SystemHelp.slashInk(systemSoulStrip.page[0] + " // SOUL")
                         titleFormat: Text.StyledText
@@ -189,7 +212,8 @@ required property var controller
                 id: psuDetailLoader
                 width: systemMonitorBody.width
                 height: systemMonitorBody.pinnedInstrument
-                    ? Math.max(0, systemMonitorBody.height - systemSoulStrip.height - systemMonitorBody.spacing)
+                    ? Math.max(0, systemMonitorBody.height
+                        - (systemSoulStrip.visible ? systemSoulStrip.height + systemMonitorBody.spacing : 0))
                     : (item ? item.implicitHeight : 0)
                 active: systemMonitorBody.psuDemandActive
                 visible: active

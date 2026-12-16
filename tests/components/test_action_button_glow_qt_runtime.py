@@ -8,7 +8,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
-from PySide6.QtCore import QObject, QUrl, QPoint, Qt
+from PySide6.QtCore import QObject, QUrl, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine
@@ -280,6 +280,44 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         mode_strength(1.0)
         assert mode.setProperty("selected", False)
         mode_strength(.45)
+
+        cpu_frame = window.findChild(QObject, "cpuPlusBlackCloseFixture")
+        managed_x = cpu_frame.findChild(QObject, "managedHeaderClose")
+        assert managed_x and managed_x.property("available")
+        label = managed_x.property("label")
+
+        def close_point(x, y):
+            return managed_x.mapToScene(QPointF(x, y)).toPoint()
+
+        def black_backing(stage):
+            QTest.qWait(45)
+            assert color(managed_x, "fillColor") == "#000000", stage
+            assert color(managed_x, "foregroundColor") != "#000000", stage + " glyph"
+            check_safe(managed_x)
+            image = window.grabWindow()
+            assert not image.isNull(), stage + " grab"
+            ratio = image.devicePixelRatio()
+            w = managed_x.property("width")
+            h = managed_x.property("height")
+            for point in (close_point(6,6), close_point(w-7,6),
+                          close_point(6,h-7), close_point(w-7,h-7)):
+                pixel = image.pixelColor(round(point.x()*ratio), round(point.y()*ratio))
+                assert max(pixel.red(),pixel.green(),pixel.blue()) <= 24, (stage,point,pixel.name())
+
+        move(452, 220)
+        black_backing("managed CPU++ idle")
+        center = close_point(managed_x.property("width")/2, managed_x.property("height")/2)
+        move(center.x(),center.y())
+        assert managed_x.property("hovered")
+        black_backing("managed CPU++ hover")
+        QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, center)
+        app.processEvents()
+        assert managed_x.property("pressed")
+        assert managed_x.property("label") == label
+        black_backing("managed CPU++ press")
+        QTest.mouseRelease(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, center)
+        app.processEvents()
+        assert window.property("managedCloseRequests") == 1
     finally:
         window.close()
         window.deleteLater()

@@ -50,7 +50,7 @@ function isFullMap(path) {
 function showsLayer(path, layer) {
   var info = routeInfo(path);
   return !!info && typeof layer === "string"
-    && info.layers.indexOf(layer) >= 0;
+    && Array.isArray(info.layers) && info.layers.indexOf(layer) >= 0;
 }
 
 // CLASSIC source lifetime remains owned by the original components.

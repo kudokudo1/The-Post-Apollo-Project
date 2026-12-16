@@ -16,7 +16,7 @@ class KeyboardLockControls(unittest.TestCase):
     def test_only_settings_buttons_hide_labels(self):
         self.assertIn("visible: cpuPlusWindow.selectedModeIndex !== 6", CPU)
         self.assertIn("(targetSubModeStrip.width - 12) / 4", CPU)
-        self.assertIn("? 88 : 0", CPU)
+        self.assertRegex(CPU, r'cpuPlusWindow\.selectedModeIndex === 6\s*\? Math\.max\(88, settingsTargetFlow\.implicitHeight\) : 0')
         self.assertIn('=== "LOCATION"', CPU)
         self.assertIn('=== "KEYBOARD"', CPU)
         self.assertIn("? 30", CPU)

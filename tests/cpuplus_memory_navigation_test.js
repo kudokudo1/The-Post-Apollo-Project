@@ -534,7 +534,7 @@ assert.match(targetStripSource,/normalFace: true/);
 
 const normalFaceComponent=fs.readFileSync(path.join(__dirname,"../components/ActionButton.qml"),"utf8");
 assert.match(normalFaceComponent,/property bool normalFace: false/);
-assert.match(normalFaceComponent,/color:\s+actionButton.withOpacity\(\s*fillColor,/);
+assert.match(normalFaceComponent,/color:\s+actionButton\.withOpacity\(\s*plasticFace \? plasticMaterial\.recess : fillColor,\s*available \? 1\.0 : unavailableFillOpacity\s*\)/);
 assert.match(normalFaceComponent,/property color pressedFillColor:\s*destructive \? destructiveColor : Colors.magenta/);
 assert.match(normalFaceComponent,/property color selectedFillColor: redActionFace \? Colors.black : Colors.yellow/);
 assert.match(normalFaceComponent,/!actionButton.washSafePerimeter && actionButton.softGlowEnabled/);

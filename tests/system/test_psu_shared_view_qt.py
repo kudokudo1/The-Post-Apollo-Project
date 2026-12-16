@@ -130,7 +130,31 @@ Window {
             && !!find(app, "plainValue", "MANUAL // METER ANCHORS 1/2");
     }
     function appMeasured() {
-        return !!find(app, "text", "129.2 W") && !!find(app, "text", "UNAVAILABLE");
+        return !!find(app, "text", "129.2 W") && !!find(app, "text", "UNAVAILABLE")
+            && !find(app, "objectName", "systemMonitorFixedInstrument");
+    }
+    function cpuFixedPsu() {
+        const fixed = find(cpu, "objectName", "systemMonitorFixedInstrument");
+        const details = find(cpu, "objectName", "systemMonitorPsuDetails");
+        const actions = find(cpu, "objectName", "systemMonitorFixedActions");
+        const measured = find(cpu, "objectName", "systemMonitorUtilizationValue");
+        const estimate = find(cpu, "objectName", "systemMonitorMetricValue");
+        return !!(fixed && details && actions && measured && estimate
+            && details.y >= fixed.y + fixed.height
+            && measured.plainValue === "129.2 W" && estimate.plainValue === "NOT CALIBRATED"
+            && find(actions, "label", "DISCONNECT").available === false
+            && find(actions, "label", "RECONNECT").available === false
+            && find(actions, "label", "REBOOT PC").available === false);
+    }
+    function supplyAcAndEstimate() {
+        source.psuReading = Object.assign({}, source.psuReading, {measuredAcWatts:143.2,
+            estimatedAcWatts:141.0, estimateState:"estimated"});
+    }
+    function cpuDistinctReadings() {
+        const measured = find(cpu, "objectName", "systemMonitorUtilizationValue");
+        const estimate = find(cpu, "objectName", "systemMonitorMetricValue");
+        return measured.plainValue === "143.2 W" && estimate.plainValue === "141.0 W"
+            && !!find(cpu, "text", "MEASURED DC 129.2 W");
     }
 }
 """)
@@ -148,6 +172,10 @@ Window {
         QTest.qWait(100)
         assert window.property("leases") == "appcontrol-system-psu,cpuplus-system-psu"
         assert window.appMeasured()
+        assert window.cpuFixedPsu(), "CPU++ PSU must reuse fixed cards/actions above its quick controls"
+        window.supplyAcAndEstimate()
+        QTest.qWait(100)
+        assert window.cpuDistinctReadings(), "AC, DC and estimate must remain distinct observations"
         window.openBothCalibration()
         QTest.qWait(100)
         window.enterMeter()

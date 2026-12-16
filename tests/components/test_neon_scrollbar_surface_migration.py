@@ -106,6 +106,16 @@ assert 'property string scrollbarHandleStyle: "bar"' in source("components/Conve
 assert 'scrollbarHandleStyle: "star"' in source("widgets/HospitalRoomChatView.qml")
 assert "flickable: suggestionDetailScroll" in source("widgets/HospitalChartsView.qml")
 
+# Two independent scroll targets need their own rails and safe content lanes.
+for rel, viewport, rail in (
+    ("widgets/ProjectorW.qml", "prismIndex", "prismIndexRail"),
+    ("widgets/cpuplus/CpuPlusMemoryActuatorPane.qml", "memoryInfoScroll", "memoryInfoRail"),
+):
+    content = source(rel)
+    assert re.search(r"NeonScrollBar\s*\{\s*id: " + rail
+                     + r"\s*flickable: " + viewport + r"\b", content), (rel, rail)
+    assert f"{viewport}.width - {rail}.reservedExtent" in content, (rel, viewport)
+
 # Inventory all source-declared Flickable/ListView/GridView widget panes.
 # Specialized existing indicators remain explicit, source-audited exceptions.
 # This is a structural census, NOT proof of rendered geometry or Qt hit targets.

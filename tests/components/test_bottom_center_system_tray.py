@@ -22,7 +22,7 @@ assert bottom.count("PanelWindow {") == 1
 assert bottom.count("Tray {") == 1
 assert "id: bottomCenterTrayWindow" in bottom
 screen_binding = "screen: shellRoot.bottomDockOutput"
-visibility_gate = "visible: shellRoot.bottomDockOutput !== null"
+visibility_gate = "visible: shellRoot.bottomDockMayMap"
 assert screen_binding in bottom and visibility_gate + "\n" in bottom
 shelf_window = shell.split("id: shelfWindow\n", 1)[1].split("\n    }", 1)[0]
 assert screen_binding in shelf_window
@@ -52,6 +52,11 @@ assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonIte
 assert 'Quickshell.screens.find(s => s.name === "DP-5") ?? null' in shell
 output_expression = shell.split("readonly property var bottomDockOutput:", 1)[1].split("\n\n", 1)[0].strip()
 assert "bottomOutputFallbackReady" not in shell
+mapping_handler = shell.split("onBottomDockOutputChanged:", 1)[1].split("\n    anchors {", 1)[0]
+assert "Qt.callLater(armBottomDockMapping)" in mapping_handler
+assert "bottomDockMayMap = false" in mapping_handler
+assert "bottomDockMayMap = bottomDockOutput !== null" in shell
+assert "screen === shellRoot.bottomDockOutput" not in bottom
 output_probe = r"""
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
@@ -61,17 +66,17 @@ const state = {preferredShellOutput:null,
                backingWindowVisible:false, screen:secondary};
 const choice = () => vm.runInNewContext(process.argv[1], state);
 assert.equal(choice(), null, "do not map on an early secondary output");
+state.preferredShellOutput = preferred;
+assert.equal(choice(), null, "do not map before the top bar has a backing window");
 state.backingWindowVisible = true;
-assert.equal(choice(), secondary, "follow the mapped top bar without delay");
+assert.equal(choice(), null, "do not map during a top-bar/output mismatch");
+state.screen = preferred;
+assert.equal(choice(), preferred, "use the confirmed top-bar placement");
 state.screen = null;
 assert.equal(choice(), null, "do not show without a real output");
 state.screen = secondary;
-state.preferredShellOutput = preferred;
-assert.equal(choice(), preferred, "preferred output is used immediately");
 state.preferredShellOutput = null;
-assert.equal(choice(), secondary, "keep the dock available without DP-5");
-state.preferredShellOutput = preferred;
-assert.equal(choice(), preferred, "the explicit preference wins over fallback");
+assert.equal(choice(), secondary, "other layouts follow the actual mapped top bar");
 """
 output_check = subprocess.run(
     ["node", "-e", output_probe, output_expression],

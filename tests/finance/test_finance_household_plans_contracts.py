@@ -19,7 +19,8 @@ assert 'pendingReload=true;' in bridge
 assert 'expectedRevision:revision' in bridge
 assert 'onLeftClicked: plansPane.requestDelete(entryRow.modelData.id)' in pane
 assert 'label: plansPane.armedDeleteId===entryRow.modelData.id' in pane
-assert 'NeonScrollPaneV2 {' in pane
+assert 'ListView {' in pane
+assert 'flickable: plansScroll' in pane
 assert 'FinanceMoneyInput {' in pane
 assert 'NO HOUSEHOLD ACCESS GRANT' in pane
 assert 'NOT BANK VERIFIED' in pane

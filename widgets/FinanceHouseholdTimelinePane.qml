@@ -4,8 +4,7 @@ import "FinanceHouseholdTimelinePolicy.js" as Timeline
 import "FinanceHouseholdReservePolicy.js" as Reserves
 import "../services/finance" as FinanceServices
 
-// FP1d: summary-only local timeline, installed inside the existing plans
-// scroll viewport. The parent provides only the selected manual plan rows.
+// FP1d: summary-only local timeline; the Plans viewport owns month lifetimes. The parent provides only the selected manual plan rows.
 Item {
     id: timeline
     property string contextId: "mine"
@@ -345,230 +344,229 @@ Item {
                 }
             }
         }
-        Repeater {
-            model: timeline.projection && timeline.projection.ok
-                ? timeline.projection.months : []
-            delegate: Rectangle {
-                id: monthCard
-                required property var modelData
-                readonly property var reserveInfo: timeline.reserves && timeline.reserves.ok
-                    ? timeline.reserves.byMonth[modelData.month] : null
-                width: timelineBody.width
-                height: monthContent.implicitHeight+16
-                color: Colors.black
-                border.color: modelData.events.some(function(e) {
-                    return e.status==="TARGET_SHORTFALL";
-                }) ? Colors.orange : Colors.cyan
-                border.width: 1
-                Column {
-                    id: monthContent
-                    x: 8
-                    y: 8
-                    width: Math.max(0,parent.width-16)
-                    spacing: 5
-                    GohuText {
-                        width: parent.width
-                        text: monthCard.modelData.month+" // MANUAL MONTH PLAN"
-                        font.pixelSize: 11
-                        font.bold: true
-                        color: Colors.magenta
-                        textFormat: Text.PlainText
-                    }
-                    GohuText {
-                        width: parent.width
-                        text: "INCOME "+timeline.money(monthCard.modelData.incomeCents)
-                            +" // COSTS "+timeline.money(monthCard.modelData.expenseCents)
+    }
+
+    readonly property var monthRows: projection && projection.ok ? projection.months : []
+    readonly property var emptyMonth: ({month:"",events:[],billEvents:[],exceptionEvents:[],
+        movedFromEvents:[],movedToEvents:[],purchaseEvents:[]})
+    readonly property string disclaimerText: "RESERVE CUSHION PREVIEWS ARE SESSION-ONLY UNTIL AN EXPLICIT SAVE; ONLY THE SELECTED PERCENTAGE IS WRITTEN TO A PRIVATE LOCAL FILE PER CONTEXT LABEL. A SAVED SETTING IS NOT BANK DATA OR VERIFIED HOUSEHOLD IDENTITY. RESERVE CUSHIONS NEVER ADD A SECOND BILL. THE EXTRA BUFFER IS CAPPED AND DRAWS DOWN ONLY WHEN NEEDED BY A MODELED CHARGE. OPTIONAL MONTHLY EARMARKS ARE NOT MONEY MOVED, PAID, SAVED OR BANK-VERIFIED; UNRESERVED CHANGE IS NOT SPENDABLE CASH. NO PRE-EXISTING RESERVE BALANCES ARE ASSUMED. NONMONTHLY BILLS USE PER-CHARGE AMOUNTS ONLY IN OCCURRENCE MONTHS; THIS IS NOT MONTHLY ACCRUAL. ESTIMATES ONLY: AN EXPLICIT DEFERRED BILL IS MODELED IN ITS NEW MONTH, ON TOP OF THAT MONTH\u0027S ORDINARY BILL. DEFERRED AMOUNTS TRACK THE CURRENT MANUAL MONTHLY COST, NOT A CONTRACTUAL PAYMENT. A BILL EXCLUDED FOR ONE MONTH IS NOT ASSUMED FORGIVEN, PAID OR DEFERRED. DUE DAYS LABEL MONTHLY COSTS COUNTED ONCE. ONE-TIME PURCHASES ARE SEPARATE; GOAL RESERVES ARE USED FIRST. UNKNOWN BILLS, TAX, DEBT, INFLATION AND STARTING CASH ARE OMITTED. NOTHING IS TRANSFERRED."
+    property Component monthDelegate: Component {
+        Rectangle {
+            id: monthCard
+            required property int index
+            objectName: "financeTimelineMonth"
+            readonly property var modelData: timeline.monthRows[index] || timeline.emptyMonth
+            readonly property var reserveInfo: timeline.reserves && timeline.reserves.ok
+                ? timeline.reserves.byMonth[modelData.month] : null
+            x: 9
+            width: timeline.width
+            implicitHeight: monthContent.implicitHeight+16
+            height: implicitHeight
+            color: Colors.black
+            border.color: modelData.events.some(function(e) {
+                return e.status==="TARGET_SHORTFALL";
+            }) ? Colors.orange : Colors.cyan
+            border.width: 1
+            Column {
+                id: monthContent
+                x: 8
+                y: 8
+                width: Math.max(0,parent.width-16)
+                spacing: 5
+                GohuText {
+                    width: parent.width
+                    text: monthCard.modelData.month+" // MANUAL MONTH PLAN"
+                    font.pixelSize: 11
+                    font.bold: true
+                    color: Colors.magenta
+                    textFormat: Text.PlainText
+                }
+                GohuText {
+                    width: parent.width
+                    text: "INCOME "+timeline.money(monthCard.modelData.incomeCents)
+                        +" // COSTS "+timeline.money(monthCard.modelData.expenseCents)
+                    font.pixelSize: 9
+                    color: Colors.white
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "GOAL SAVINGS "+timeline.money(monthCard.modelData.contributionCents)
+                        +" // NEW-CASH PURCHASES "+timeline.money(monthCard.modelData.purchaseNewCashCents)
+                        +" // DEFERRED BILL PAYMENTS "+timeline.money(monthCard.modelData.movedPaymentCents)
+                        +" // CHANGE "+timeline.signed(monthCard.modelData.changeCents)
+                    font.pixelSize: 9
+                    color: monthCard.modelData.changeCents<0
+                        ? Colors.orange : Colors.omnitrix
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    width: parent.width
+                    text: "CUMULATIVE MODEL CHANGE "
+                        +timeline.signed(monthCard.modelData.cumulativeChangeCents)
+                        +" // NOT AVAILABLE CASH"
+                    font.pixelSize: 9
+                    color: Colors.cyan
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    visible: monthCard.reserveInfo !== null
+                        && timeline.reserves.monthlyReserveCount>0
+                    width: parent.width
+                    text: monthCard.reserveInfo
+                        ? "PERIODIC BILL EARMARK "+timeline.money(monthCard.reserveInfo.reserveAddedCents)
+                            +" // MODELED RESERVE USED "+timeline.money(monthCard.reserveInfo.reserveUsedCents)
+                            +" // ENDING EARMARK "+timeline.money(monthCard.reserveInfo.reserveBalanceCents)
+                            +" // UNRESERVED CHANGE "
+                            +timeline.signed(monthCard.reserveInfo.unreservedChangeCents)
+                        : ""
+                    font.pixelSize: 9
+                    color: Colors.magenta
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                GohuText {
+                    visible: monthCard.reserveInfo !== null
+                        && timeline.reserves.monthlyReserveCount>0
+                    width: parent.width
+                    text: monthCard.reserveInfo
+                        ? "CUMULATIVE UNRESERVED CHANGE "
+                            +timeline.signed(monthCard.reserveInfo.cumulativeUnreservedChangeCents)
+                            +" // STARTING RESERVE ASSUMED $0.00"
+                            +(monthCard.reserveInfo.uncoveredPeriodicCents>0
+                                ? " // PERIODIC CHARGE NOT COVERED BY MODELED RESERVE "
+                                    +timeline.money(monthCard.reserveInfo.uncoveredPeriodicCents)
+                                : "")
+                        : ""
+                    font.pixelSize: 9
+                    color: monthCard.reserveInfo && monthCard.reserveInfo.uncoveredPeriodicCents>0
+                        ? Colors.orange : Colors.cyan
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    model: monthCard.reserveInfo && timeline.reserves.monthlyReserveCount>0
+                        ? monthCard.reserveInfo.details : []
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: "EARMARK // "+modelData.title
+                            +" // EVERY "+modelData.intervalMonths+" MONTHS"
+                            +" // PLAN "+timeline.money(modelData.setAsideCents)
+                            +" // BUFFER ADDED "+timeline.money(modelData.bufferAddedCents)
+                            +" // BUFFER HELD "+timeline.money(modelData.bufferHeldCents)
+                            +" // USED "+timeline.money(modelData.usedCents)
+                            +" // HELD "+timeline.money(modelData.heldCents)
+                            +(modelData.unfundedCents>0
+                                ? " // MODEL SHORTFALL "+timeline.money(modelData.unfundedCents)
+                                : "")
                         font.pixelSize: 9
-                        color: Colors.white
+                        color: modelData.unfundedCents>0?Colors.orange:Colors.cyan
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
-                        width: parent.width
-                        text: "GOAL SAVINGS "+timeline.money(monthCard.modelData.contributionCents)
-                            +" // NEW-CASH PURCHASES "+timeline.money(monthCard.modelData.purchaseNewCashCents)
-                            +" // DEFERRED BILL PAYMENTS "+timeline.money(monthCard.modelData.movedPaymentCents)
-                            +" // CHANGE "+timeline.signed(monthCard.modelData.changeCents)
+                }
+                Repeater {
+                    model: monthCard.modelData.events
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: modelData.status==="GOAL_SPENT_EARLIER"
+                            ? "GOAL // "+modelData.title
+                              +" // RESERVED MONEY MODELED AS SPENT EARLIER"
+                            : "TARGET // "+modelData.title
+                              +" // "+(modelData.gapCents>0
+                                  ? "GAP "+timeline.money(modelData.gapCents)
+                                  : "FUNDED IN MODEL")
+                              +" // NOT A PURCHASE PAYMENT"
                         font.pixelSize: 9
-                        color: monthCard.modelData.changeCents<0
-                            ? Colors.orange : Colors.omnitrix
+                        color: modelData.gapCents>0?Colors.orange:Colors.magenta
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
-                        width: parent.width
-                        text: "CUMULATIVE MODEL CHANGE "
-                            +timeline.signed(monthCard.modelData.cumulativeChangeCents)
-                            +" // NOT AVAILABLE CASH"
+                }
+                Repeater {
+                    model: monthCard.modelData.billEvents
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: "BILL DUE "+modelData.dueDate+" // "+modelData.title
+                            +" // "+timeline.money(modelData.amountCents)
+                            +(modelData.intervalMonths===3?" (QUARTERLY)"
+                                :modelData.intervalMonths===12?" (ANNUAL)":" (MONTHLY)")
+                            +(modelData.adjustedToMonthEnd?" (MONTH-END ADJUSTED)":"")
+                            +" // INCLUDED IN COSTS ONCE"
                         font.pixelSize: 9
                         color: Colors.cyan
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
-                        visible: monthCard.reserveInfo !== null
-                            && timeline.reserves.monthlyReserveCount>0
-                        width: parent.width
-                        text: monthCard.reserveInfo
-                            ? "PERIODIC BILL EARMARK "+timeline.money(monthCard.reserveInfo.reserveAddedCents)
-                                +" // MODELED RESERVE USED "+timeline.money(monthCard.reserveInfo.reserveUsedCents)
-                                +" // ENDING EARMARK "+timeline.money(monthCard.reserveInfo.reserveBalanceCents)
-                                +" // UNRESERVED CHANGE "
-                                +timeline.signed(monthCard.reserveInfo.unreservedChangeCents)
-                            : ""
+                }
+                Repeater {
+                    model: monthCard.modelData.exceptionEvents
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: "EXCLUDED FROM "+modelData.month+" MODEL // "
+                            +modelData.title+" // "
+                            +timeline.money(modelData.excludedCents)
+                            +" // NOT CONFIRMED WAIVED OR PAID; NOT DEFERRED"
+                        font.pixelSize: 9
+                        color: Colors.orange
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                Repeater {
+                    model: monthCard.modelData.movedFromEvents
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: "MODELED BILL MOVED // "+modelData.title
+                            +" // FROM "+modelData.sourceMonth+" TO "+modelData.targetDate
+                            +" // "+timeline.money(modelData.movedCents)
+                            +" // NOT WAIVED OR PAID"
+                        font.pixelSize: 9
+                        color: Colors.orange
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                Repeater {
+                    model: monthCard.modelData.movedToEvents
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: "MODELED DEFERRED PAYMENT "+modelData.targetDate
+                            +" // "+modelData.title
+                            +" // "+timeline.money(modelData.movedCents)
+                            +" // PLUS CURRENT ORDINARY BILL // NOT PAID"
                         font.pixelSize: 9
                         color: Colors.magenta
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                     }
-                    GohuText {
-                        visible: monthCard.reserveInfo !== null
-                            && timeline.reserves.monthlyReserveCount>0
-                        width: parent.width
-                        text: monthCard.reserveInfo
-                            ? "CUMULATIVE UNRESERVED CHANGE "
-                                +timeline.signed(monthCard.reserveInfo.cumulativeUnreservedChangeCents)
-                                +" // STARTING RESERVE ASSUMED $0.00"
-                                +(monthCard.reserveInfo.uncoveredPeriodicCents>0
-                                    ? " // PERIODIC CHARGE NOT COVERED BY MODELED RESERVE "
-                                        +timeline.money(monthCard.reserveInfo.uncoveredPeriodicCents)
-                                    : "")
-                            : ""
+                }
+                Repeater {
+                    model: monthCard.modelData.purchaseEvents
+                    delegate: GohuText {
+                        required property var modelData
+                        width: monthContent.width
+                        text: "PLANNED PURCHASE "+modelData.date+" // "+modelData.title
+                            +" // TOTAL "+timeline.money(modelData.amountCents)
+                            +" // GOAL RESERVE "+timeline.money(modelData.goalFundedCents)
+                            +" // NEW CASH "+timeline.money(modelData.newCashCents)
+                            +" // NOT ACTUALLY PAID"
                         font.pixelSize: 9
-                        color: monthCard.reserveInfo && monthCard.reserveInfo.uncoveredPeriodicCents>0
-                            ? Colors.orange : Colors.cyan
+                        color: modelData.newCashCents>0?Colors.orange:Colors.magenta
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                     }
-                    Repeater {
-                        model: monthCard.reserveInfo && timeline.reserves.monthlyReserveCount>0
-                            ? monthCard.reserveInfo.details : []
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: "EARMARK // "+modelData.title
-                                +" // EVERY "+modelData.intervalMonths+" MONTHS"
-                                +" // PLAN "+timeline.money(modelData.setAsideCents)
-                                +" // BUFFER ADDED "+timeline.money(modelData.bufferAddedCents)
-                                +" // BUFFER HELD "+timeline.money(modelData.bufferHeldCents)
-                                +" // USED "+timeline.money(modelData.usedCents)
-                                +" // HELD "+timeline.money(modelData.heldCents)
-                                +(modelData.unfundedCents>0
-                                    ? " // MODEL SHORTFALL "+timeline.money(modelData.unfundedCents)
-                                    : "")
-                            font.pixelSize: 9
-                            color: modelData.unfundedCents>0?Colors.orange:Colors.cyan
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Repeater {
-                        model: monthCard.modelData.events
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: modelData.status==="GOAL_SPENT_EARLIER"
-                                ? "GOAL // "+modelData.title
-                                  +" // RESERVED MONEY MODELED AS SPENT EARLIER"
-                                : "TARGET // "+modelData.title
-                                  +" // "+(modelData.gapCents>0
-                                      ? "GAP "+timeline.money(modelData.gapCents)
-                                      : "FUNDED IN MODEL")
-                                  +" // NOT A PURCHASE PAYMENT"
-                            font.pixelSize: 9
-                            color: modelData.gapCents>0?Colors.orange:Colors.magenta
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Repeater {
-                        model: monthCard.modelData.billEvents
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: "BILL DUE "+modelData.dueDate+" // "+modelData.title
-                                +" // "+timeline.money(modelData.amountCents)
-                                +(modelData.intervalMonths===3?" (QUARTERLY)"
-                                    :modelData.intervalMonths===12?" (ANNUAL)":" (MONTHLY)")
-                                +(modelData.adjustedToMonthEnd?" (MONTH-END ADJUSTED)":"")
-                                +" // INCLUDED IN COSTS ONCE"
-                            font.pixelSize: 9
-                            color: Colors.cyan
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Repeater {
-                        model: monthCard.modelData.exceptionEvents
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: "EXCLUDED FROM "+modelData.month+" MODEL // "
-                                +modelData.title+" // "
-                                +timeline.money(modelData.excludedCents)
-                                +" // NOT CONFIRMED WAIVED OR PAID; NOT DEFERRED"
-                            font.pixelSize: 9
-                            color: Colors.orange
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Repeater {
-                        model: monthCard.modelData.movedFromEvents
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: "MODELED BILL MOVED // "+modelData.title
-                                +" // FROM "+modelData.sourceMonth+" TO "+modelData.targetDate
-                                +" // "+timeline.money(modelData.movedCents)
-                                +" // NOT WAIVED OR PAID"
-                            font.pixelSize: 9
-                            color: Colors.orange
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Repeater {
-                        model: monthCard.modelData.movedToEvents
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: "MODELED DEFERRED PAYMENT "+modelData.targetDate
-                                +" // "+modelData.title
-                                +" // "+timeline.money(modelData.movedCents)
-                                +" // PLUS CURRENT ORDINARY BILL // NOT PAID"
-                            font.pixelSize: 9
-                            color: Colors.magenta
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Repeater {
-                        model: monthCard.modelData.purchaseEvents
-                        delegate: GohuText {
-                            required property var modelData
-                            width: monthContent.width
-                            text: "PLANNED PURCHASE "+modelData.date+" // "+modelData.title
-                                +" // TOTAL "+timeline.money(modelData.amountCents)
-                                +" // GOAL RESERVE "+timeline.money(modelData.goalFundedCents)
-                                +" // NEW CASH "+timeline.money(modelData.newCashCents)
-                                +" // NOT ACTUALLY PAID"
-                            font.pixelSize: 9
-                            color: modelData.newCashCents>0?Colors.orange:Colors.magenta
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
-                        }
-                    }
                 }
             }
-        }
-        GohuText {
-            width: parent.width
-            text: "RESERVE CUSHION PREVIEWS ARE SESSION-ONLY UNTIL AN EXPLICIT SAVE; ONLY THE SELECTED PERCENTAGE IS WRITTEN TO A PRIVATE LOCAL FILE PER CONTEXT LABEL. A SAVED SETTING IS NOT BANK DATA OR VERIFIED HOUSEHOLD IDENTITY. RESERVE CUSHIONS NEVER ADD A SECOND BILL. THE EXTRA BUFFER IS CAPPED AND DRAWS DOWN ONLY WHEN NEEDED BY A MODELED CHARGE. OPTIONAL MONTHLY EARMARKS ARE NOT MONEY MOVED, PAID, SAVED OR BANK-VERIFIED; UNRESERVED CHANGE IS NOT SPENDABLE CASH. NO PRE-EXISTING RESERVE BALANCES ARE ASSUMED. NONMONTHLY BILLS USE PER-CHARGE AMOUNTS ONLY IN OCCURRENCE MONTHS; THIS IS NOT MONTHLY ACCRUAL. ESTIMATES ONLY: AN EXPLICIT DEFERRED BILL IS MODELED IN ITS NEW MONTH, ON TOP OF THAT MONTH\u0027S ORDINARY BILL. DEFERRED AMOUNTS TRACK THE CURRENT MANUAL MONTHLY COST, NOT A CONTRACTUAL PAYMENT. A BILL EXCLUDED FOR ONE MONTH IS NOT ASSUMED FORGIVEN, PAID OR DEFERRED. DUE DAYS LABEL MONTHLY COSTS COUNTED ONCE. ONE-TIME PURCHASES ARE SEPARATE; GOAL RESERVES ARE USED FIRST. UNKNOWN BILLS, TAX, DEBT, INFLATION AND STARTING CASH ARE OMITTED. NOTHING IS TRANSFERRED."
-            font.pixelSize: 9
-            color: Colors.orange
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
         }
     }
 }

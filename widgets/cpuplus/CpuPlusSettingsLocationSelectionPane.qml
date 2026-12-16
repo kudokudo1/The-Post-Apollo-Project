@@ -39,95 +39,100 @@ Item {
         }
     }
 
-    Flickable {
-        id: selectedPlacesScroll
+    Item {
+        id: savedPlacesViewport
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: placeSearchPanel.bottom
         anchors.topMargin: 8
         anchors.bottom: parent.bottom
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        contentWidth: width
-        contentHeight: Math.max(height,locationBody.y+locationBody.implicitHeight+13)
 
-        Column {
-            id: locationBody
-            x: 3
-            y: 8
-            width: Math.max(0,selectedPlacesScroll.width-24)
-            spacing: 10
+        Flickable {
+            id: selectedPlacesScroll
+            anchors.fill: parent
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: Math.max(height,locationBody.y+locationBody.implicitHeight+13)
 
-            GohuText {
-                width: parent.width
-                text: "LOCATION // SELECT"
-                color: Colors.cyan
-                font.pixelSize: 11
-            }
+            Column {
+                id: locationBody
+                x: 3
+                y: 8
+                width: Math.max(0,selectedPlacesScroll.width-24)
+                spacing: 10
 
-            Rectangle {
-                id: savedHomeCard
-                width: parent.width
-                height: 103
-                color: Colors.black
-                border.width: 1
-                border.color: Colors.orange
+                GohuText {
+                    width: parent.width
+                    text: "LOCATION // SELECT"
+                    color: Colors.cyan
+                    font.pixelSize: 11
+                }
 
-                Column {
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 6
-                    GohuText {
-                        text: "⌂  SAVED HOME"
-                        font.pixelSize: 11
-                        color: Colors.orange
-                    }
-                    GohuText {
-                        width: parent.width
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                        color: Colors.white
-                        text: locationSelection.savedHome
-                              ? locationSelection.savedHome.label : "NOT SET"
-                    }
-                    QuietText {
-                        width: parent.width
-                        font.pixelSize: 9
-                        text: locationSelection.savedHome
-                              ? Number(locationSelection.savedHome.latitude).toFixed(4)
-                                +"°, "
-                                +Number(locationSelection.savedHome.longitude).toFixed(4)+"°"
-                              : "SET THE DEFAULT PLACE ON THE RIGHT"
-                    }
-                    QuietText {
-                        width: parent.width
-                        font.pixelSize: 9
-                        text: "STORE // "+(locationSelection.registry
-                               ? String(locationSelection.registry.storageState).toUpperCase()
-                               : "NOT CONNECTED")
+                Rectangle {
+                    id: savedHomeCard
+                    width: parent.width
+                    height: 103
+                    color: Colors.black
+                    border.width: 1
+                    border.color: Colors.orange
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 6
+                        GohuText {
+                            text: "⌂  SAVED HOME"
+                            font.pixelSize: 11
+                            color: Colors.orange
+                        }
+                        GohuText {
+                            width: parent.width
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                            color: Colors.white
+                            text: locationSelection.savedHome
+                                  ? locationSelection.savedHome.label : "NOT SET"
+                        }
+                        QuietText {
+                            width: parent.width
+                            font.pixelSize: 9
+                            text: locationSelection.savedHome
+                                  ? Number(locationSelection.savedHome.latitude).toFixed(4)
+                                    +"°, "
+                                    +Number(locationSelection.savedHome.longitude).toFixed(4)+"°"
+                                  : "SET THE DEFAULT PLACE ON THE RIGHT"
+                        }
+                        QuietText {
+                            width: parent.width
+                            font.pixelSize: 9
+                            text: "STORE // "+(locationSelection.registry
+                                   ? String(locationSelection.registry.storageState).toUpperCase()
+                                   : "NOT CONNECTED")
+                        }
                     }
                 }
-            }
 
-            // Uses the left EXPLORE pane's currently selected duration.
-            // Bookmark/recall/remove remain existing one-writer methods.
-            CpuPlusSavedPlacesPanel {
-                id: savedPlacesPanel
-                width: parent.width
-                registry: locationSelection.registry
-                durationKey: locationSelection.durationKey
+                // Uses the left EXPLORE pane's currently selected duration.
+                // Bookmark/recall/remove remain existing one-writer methods.
+                CpuPlusSavedPlacesPanel {
+                    id: savedPlacesPanel
+                    width: parent.width
+                    registry: locationSelection.registry
+                    durationKey: locationSelection.durationKey
+                }
             }
         }
-    }
 
-    // Saved places have their own bounded track under the pinned
-    // finder. Do not use the height of the entire location selector.
-    NeonScrollBar {
-        flickable: selectedPlacesScroll
-        mountingParent: locationSelection
-        geometryHost: selectedPlacesScroll
-        handleStyle: "bar"
-        maximumBarHandleHeight: 42
-        visible: scrollable
+        // Same live viewport coordinates, even when match results change height.
+        NeonScrollBar {
+            flickable: selectedPlacesScroll
+            mountingParent: savedPlacesViewport
+            geometryHost: savedPlacesViewport
+            rightInset: 6 // 21px gap, 10px track
+            handleStyle: "bar"
+            maximumBarHandleHeight: 42
+            visible: scrollable
+        }
     }
 }

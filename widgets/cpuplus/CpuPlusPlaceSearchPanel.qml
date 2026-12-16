@@ -243,7 +243,8 @@ Item {
             NeonScrollBar {
                 flickable: matchesScroll
                 mountingParent: matchesViewport
-                geometryHost: matchesScroll
+                geometryHost: matchesViewport
+                rightInset: 7 // centered in the match card's 24px gap
                 handleStyle: "bar"
                 maximumBarHandleHeight: 42
                 visible: searchPanel.compactPinned && scrollable

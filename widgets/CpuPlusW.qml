@@ -54,6 +54,8 @@ PanelWindow {
     property var appControlWindow
     required property var systemTelemetry
     required property var fanControl
+    // Shell owns display preference and persistence; CPU++ only presents it.
+    property var shellDisplaySettings: null
 
     property bool menuOpen: false
     property bool relationshipFocusModeActive: false
@@ -340,7 +342,8 @@ PanelWindow {
         { name: "MOUSE", key: "MOUSE", symbol: "🖱" },
         { name: "ACCESSIBILITY", key: "ACCESSIBILITY", symbol: "♿" },
         { name: "LIGHTING", key: "LIGHTING", symbol: "✦" },
-        { name: "AUDIO", key: "AUDIO", symbol: "♫" }
+        { name: "AUDIO", key: "AUDIO", symbol: "♫" },
+        { name: "SCREENS", key: "SCREENS", symbol: "▣" }
     ]
     readonly property bool settingsInputPreviewSelected:
         settingsSubMode === "KEYBOARD"
@@ -348,9 +351,11 @@ PanelWindow {
         || settingsSubMode === "ACCESSIBILITY"
         || settingsSubMode === "LIGHTING"
         || settingsSubMode === "AUDIO"
+        || settingsSubMode === "SCREENS"
     readonly property string settingsInputPreviewTitle:
         settingsSubMode === "MOUSE" ? "MOUSE & TOUCHPAD"
         : settingsSubMode === "AUDIO" ? "AUDIO"
+        : settingsSubMode === "SCREENS" ? "SCREENS"
         : settingsSubMode === "LIGHTING" ? "LIGHTING / RGB"
         : settingsSubMode === "ACCESSIBILITY" ? "ACCESSIBILITY"
         : "KEYBOARD"
@@ -2045,6 +2050,21 @@ PanelWindow {
             anchors.bottomMargin: 9
         }
 
+        CpuPlusSettingsScreensPane {
+            area: "overview"
+            displaySettings: cpuPlusWindow.shellDisplaySettings
+            visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
+                     && cpuPlusWindow.settingsSubMode === "SCREENS"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: sharedStateHeader.bottom
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            anchors.topMargin: 9
+            anchors.bottomMargin: 10
+        }
+
         // One reused Clock pane, not a second calibration or timezone owner.
         // Keep it entirely inside the existing left instrument bay.
         TimeSettingsPane {
@@ -2242,7 +2262,7 @@ PanelWindow {
                 : cpuPlusWindow.selectedModeIndex === 3
                 ? systemTargetFlow.implicitHeight
                 : cpuPlusWindow.selectedModeIndex === 6
-                ? 88 : 0
+                ? Math.max(88, settingsTargetFlow.implicitHeight) : 0
 
             visible:
                 cpuPlusWindow.selectedModeIndex === 2
@@ -2261,6 +2281,7 @@ PanelWindow {
             }
 
             Flow {
+                id: settingsTargetFlow
                 visible: cpuPlusWindow.selectedModeIndex !== 3
                 anchors.fill: parent
                 spacing: 4
@@ -2506,6 +2527,7 @@ PanelWindow {
                      && cpuPlusWindow.settingsSubMode !== "KEYBOARD"
                      && cpuPlusWindow.settingsSubMode !== "MOUSE"
                      && cpuPlusWindow.settingsSubMode !== "AUDIO"
+                     && cpuPlusWindow.settingsSubMode !== "SCREENS"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: targetSubModeStrip.bottom
             anchors.topMargin: 27
@@ -2520,12 +2542,28 @@ PanelWindow {
                      && cpuPlusWindow.settingsSubMode !== "KEYBOARD"
                      && cpuPlusWindow.settingsSubMode !== "MOUSE"
                      && cpuPlusWindow.settingsSubMode !== "AUDIO"
+                     && cpuPlusWindow.settingsSubMode !== "SCREENS"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: targetSubModeStrip.bottom
             anchors.topMargin: 50
             font.pixelSize: 9
             color: Colors.white
             text: "NO DEVICE CHANGES"
+        }
+
+        CpuPlusSettingsScreensPane {
+            area: "selection"
+            displaySettings: cpuPlusWindow.shellDisplaySettings
+            visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
+                     && cpuPlusWindow.settingsSubMode === "SCREENS"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: targetSubModeStrip.bottom
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            anchors.topMargin: 9
+            anchors.bottomMargin: 10
         }
 
         // Device list and live observed scroll factor use middle/select bay.
@@ -3258,6 +3296,21 @@ PanelWindow {
                         && settingsConnectionsDetails.telegramStatus.canRecheck)
                     cpuPlusWindow.telegramRecheckRequested();
             }
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: actuatorHeader.bottom
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            anchors.topMargin: 20
+            anchors.bottomMargin: 10
+        }
+
+        CpuPlusSettingsScreensPane {
+            area: "details"
+            displaySettings: cpuPlusWindow.shellDisplaySettings
+            visible: cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 6
+                     && cpuPlusWindow.settingsSubMode === "SCREENS"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: actuatorHeader.bottom

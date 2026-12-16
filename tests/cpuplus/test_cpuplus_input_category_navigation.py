@@ -9,7 +9,7 @@ SOURCE = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
 class InputCategoryNavigation(unittest.TestCase):
     def test_existing_and_new_settings_routes(self):
         for key in ("LOCATION", "TIME", "CONNECTIONS",
-                    "KEYBOARD", "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO"):
+                    "KEYBOARD", "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO", "SCREENS"):
             self.assertIn('key: "' + key + '"', SOURCE)
         self.assertIn('function selectSettingsSubMode(key)', SOURCE)
         self.assertIn('cpuPlusWindow.selectSettingsSubMode(modelData.key)', SOURCE)
@@ -27,8 +27,8 @@ class InputCategoryNavigation(unittest.TestCase):
         for forbidden in ("setxkbmap", "numlockx", "OpenRGB", "libinput", "swaymsg"):
             self.assertNotIn(forbidden, model)
 
-    def test_settings_strip_has_room_for_eight_buttons(self):
-        self.assertIn("? 88 : 0", SOURCE)
+    def test_settings_strip_grows_for_more_than_eight_buttons(self):
+        self.assertIn("Math.max(88, settingsTargetFlow.implicitHeight)", SOURCE)
         self.assertIn("(targetSubModeStrip.width - 12) / 4", SOURCE)
         self.assertIn('settingsInputPreviewTitle + " // SELECT"', SOURCE)
         self.assertIn('settingsInputPreviewTitle + " // OVERVIEW"', SOURCE)
@@ -41,7 +41,7 @@ class InputCategoryNavigation(unittest.TestCase):
     def test_settings_icons_do_not_depend_on_sampled_font_glyphs(self):
         icon = (ROOT / "widgets/cpuplus/CpuPlusSettingsCategoryIcon.qml").read_text(encoding="utf-8")
         for key in ("LOCATION", "TIME", "CONNECTIONS", "KEYBOARD",
-                    "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO"):
+                    "MOUSE", "ACCESSIBILITY", "LIGHTING", "AUDIO", "SCREENS"):
             self.assertIn(key + ': "M', icon)
         self.assertIn("PathSvg", icon)
         self.assertIn("anchors.centerIn: parent", icon)
@@ -65,6 +65,18 @@ class InputCategoryNavigation(unittest.TestCase):
         for area in ("overview", "subjects", "details"):
             self.assertIn('CpuPlusHardwareInventoryPane {\n            area: "' + area + '"', SOURCE)
         self.assertEqual(SOURCE.count('settingsSubMode !== "AUDIO"'), 2)
+
+    def test_screens_only_uses_shell_display_owner(self):
+        pane = (ROOT / "widgets/cpuplus/CpuPlusSettingsScreensPane.qml").read_text(encoding="utf-8")
+        self.assertEqual(SOURCE.count("displaySettings: cpuPlusWindow.shellDisplaySettings"), 3)
+        self.assertIn("property var shellDisplaySettings: null", SOURCE)
+        self.assertIn('pane.choose("")', pane)
+        self.assertIn("displaySettings.selectOutput(name)", pane)
+        self.assertIn("displaySettings.outputs", pane)
+        self.assertIn("displaySettings.effectiveOutput", pane)
+        self.assertIn("displaySettings.preferredOutputName", pane)
+        for forbidden in ("Process {", "swaymsg", "execDetached", "PersistentProperties"):
+            self.assertNotIn(forbidden, pane)
 
 
 if __name__ == "__main__":

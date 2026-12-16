@@ -185,10 +185,28 @@ PanelWindow {
                 required property double updatedAt
                 required property var context
 
-                // One click arms exactly one destination. Only a second
-                // matching click within 3s may invoke an opening action.
+                // The card body and other destination actions still arm a
+                // matching second click. Explicit OPEN buttons don't.
                 property string pendingOpenIntent: ""
                 property double pendingOpenAtMs: 0
+                property string lastExplicitOpenKey: ""
+                property double lastExplicitOpenAtMs: 0
+
+                function allowPopupButtonOpen(intent, explicitOpen) {
+                    if (!explicitOpen)
+                        return confirmOpenIntent(intent);
+                    const key = JSON.stringify([notificationId, intent]);
+                    const now = Date.now();
+                    if (!PopupInteraction.allowExplicitOpen(
+                            lastExplicitOpenKey, lastExplicitOpenAtMs, key, now))
+                        return false;
+                    // Record before dispatch; native actions may be resident
+                    // and leave the popup visible after invoking.
+                    lastExplicitOpenKey = key;
+                    lastExplicitOpenAtMs = now;
+                    clearOpenIntent();
+                    return true;
+                }
 
                 function clearOpenIntent() {
                     pendingOpenIntent = "";
@@ -502,6 +520,8 @@ PanelWindow {
                         delegate: Rectangle {
                             id: nativeActionButton
                             required property var modelData
+                            readonly property bool explicitOpen:
+                                PopupInteraction.isExplicitOpenLabel(modelData.label)
                             readonly property bool isClockStop:
                                 notificationCard.clockAlarmActions.length > 0
                                 && modelData.identifier === "stop"
@@ -537,6 +557,11 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                onDoubleClicked: mouse => {
+                                    // Qt suppresses the second onClicked only
+                                    // when this double-click stays accepted.
+                                    mouse.accepted = nativeActionButton.explicitOpen;
+                                }
                                 onClicked: {
                                     const identifier = String(nativeActionButton.modelData.identifier || "");
                                     const label = String(nativeActionButton.modelData.label || "");
@@ -552,7 +577,8 @@ PanelWindow {
                                             diagnosticClipboard.text = "";
                                             notificationCard.copiedReportId = exact.report.id;
                                         } else if (identifier === "open-diag"
-                                                && notificationCard.confirmOpenIntent("destination")) {
+                                                && notificationCard.allowPopupButtonOpen(
+                                                    "destination", nativeActionButton.explicitOpen)) {
                                             NotificationsService.requestApolloDestination(notificationCard.notificationId);
                                         }
                                         return;
@@ -568,7 +594,7 @@ PanelWindow {
                                     if (PopupInteraction.opensDestination(identifier, label)) {
                                         const intent = identifier === "default"
                                             ? "destination" : "native:" + identifier;
-                                        if (!notificationCard.confirmOpenIntent(intent))
+                                        if (!notificationCard.allowPopupButtonOpen(intent, nativeActionButton.explicitOpen))
                                             return;
                                     } else {
                                         notificationCard.clearOpenIntent();

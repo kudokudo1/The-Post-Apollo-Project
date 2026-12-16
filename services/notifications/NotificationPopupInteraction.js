@@ -25,3 +25,17 @@ function opensDestination(identifier, label) {
     const command = String(label || "").trim();
     return /^(?:open|view|visit|show|go to)(?:\b|\s|$)/i.test(command);
 }
+
+function isExplicitOpenLabel(label) {
+    return /^open\b/i.test(String(label || "").trim());
+}
+
+// Qt handles a platform double-click while this also deduplicates extra
+// click signals (e.g. from touchpad taps) sent for the same event/action.
+function allowExplicitOpen(lastKey, lastAtMs, requestedKey, nowMs) {
+    const now = Number(nowMs);
+    const previous = Number(lastAtMs);
+    return String(requestedKey || "") !== "" && isFinite(now) && now > 0
+        && (lastKey !== requestedKey || previous <= 0
+            || now < previous || now - previous > 650);
+}

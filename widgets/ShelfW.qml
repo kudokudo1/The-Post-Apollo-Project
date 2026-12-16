@@ -58,6 +58,7 @@ PanelWindow {
             recess: panel.shelfMaterial.recess
             highlight: panel.shelfMaterial.highlight
             pixelSize: 16
+            luminousCut: true
         }
         managedHeaderPlasticMaterial: shelfMaterial
         managedDividerColor: "transparent"
@@ -78,15 +79,15 @@ PanelWindow {
                     x: 1; y: 4
                     width: Math.max(0, parent.width - 2)
                     height: 1
-                    color: Qt.tint(panel.shelfMaterial.recess, Qt.alpha(Colors.blue, 0.76))
+                    color: Qt.tint(panel.shelfMaterial.recess, Qt.alpha(Colors.blue, 0.87))
                     z: 2
                 }
                 TextHashGlow {
                     requestedVisible: root.menuOpen
                     safeSource: requestedVisible ? dividerEdge : null
                     foregroundColor: Colors.blue
-                    opacity: 0.30
-                    verticalOffset: 1
+                    opacity: 0.46
+                    verticalOffset: 0
                     z: 0
                 }
                 Rectangle {
@@ -94,8 +95,8 @@ PanelWindow {
                     y: 1
                     height: 2
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.tint(panel.shelfMaterial.base, Qt.alpha(panel.shelfMaterial.recess, 0.62)) }
-                        GradientStop { position: 1; color: panel.shelfMaterial.recess }
+                        GradientStop { position: 0; color: Qt.tint(panel.shelfMaterial.base, Qt.alpha(panel.shelfMaterial.recess, 0.28)) }
+                        GradientStop { position: 1; color: Qt.tint(panel.shelfMaterial.base, Qt.alpha(panel.shelfMaterial.recess, 0.52)) }
                     }
                     z: 1
                 }
@@ -103,7 +104,7 @@ PanelWindow {
                     width: parent.width
                     y: 3
                     height: 1
-                    color: Qt.darker(panel.shelfMaterial.recess, 1.45)
+                    color: Qt.tint(panel.shelfMaterial.base, Qt.alpha(panel.shelfMaterial.recess, 0.66))
                     z: 1
                 }
                 Rectangle {
@@ -111,7 +112,7 @@ PanelWindow {
                     y: 5
                     height: 3
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.alpha(Colors.blue, 0.23) }
+                        GradientStop { position: 0; color: Qt.alpha(Colors.blue, 0.26) }
                         GradientStop { position: 1; color: Qt.alpha(Colors.blue, 0) }
                     }
                     z: 1

@@ -2,7 +2,8 @@ import QtQuick
 import "../components"
 
 // Shelf's original two-lip engraving, with a small lit ink face in the cut.
-// Clip the short halo to the label slot, not the plastic around the slot.
+// Hardware keys clip to their label slot; continuous plastic lettering
+// lets the stock outer halo fade into the surrounding material.
 Item {
     id: engraving
     property string text: ""
@@ -11,18 +12,21 @@ Item {
     property color highlight: "#907B9D"
     property int pixelSize: 10
     property int alignment: Text.AlignLeft
-    property real innerStrength: 0.32
-    property real outerStrength: 0.24
+    // Continuous plastic lettering shares a thicker, lit cut.
+    property bool luminousCut: false
+    property bool strongStroke: luminousCut
+    property real innerStrength: luminousCut ? 0.50 : 0.32
+    property real outerStrength: luminousCut ? 0.56 : 0.24
     readonly property bool whiteInk: Qt.colorEqual(ink, Colors.white)
     // Reserve room for the standard halo at a left-aligned title slot edge.
     // Centered hardware keys already have side clearance.
-    readonly property real haloInset: alignment === Text.AlignLeft
+    readonly property real haloInset: !luminousCut && alignment === Text.AlignLeft
         ? Math.min(VisualLanguage.textHashRadius, Math.floor(width / 14)) : 0
     readonly property color glowInk: whiteInk ? Colors.cyan : ink
 
     implicitWidth: face.implicitWidth
     implicitHeight: Math.max(15, face.implicitHeight)
-    clip: true
+    clip: !luminousCut
 
     GohuText {
         anchors.fill: parent
@@ -32,7 +36,8 @@ Item {
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.highlight
-        opacity: 0.90
+        opacity: engraving.luminousCut ? 0.77 : 0.90
+        font.bold: engraving.strongStroke
         font.pixelSize: engraving.pixelSize
         horizontalAlignment: engraving.alignment
         verticalAlignment: Text.AlignVCenter
@@ -46,7 +51,7 @@ Item {
         textFormat: Text.PlainText
         color: engraving.recess
         // Keep a dark groove visible above the illuminated floor.
-        anchors.bottomMargin: 2
+        anchors.bottomMargin: engraving.luminousCut ? 3 : 2
         font.pixelSize: engraving.pixelSize
         font.bold: true
         horizontalAlignment: engraving.alignment
@@ -72,7 +77,8 @@ Item {
         textFormat: Text.PlainText
         color: engraving.ink
         // Colored ink is light inside the cut, not a fresh opaque print.
-        opacity: engraving.whiteInk ? 1.0 : 0.48
+        opacity: engraving.whiteInk ? 1.0 : engraving.luminousCut ? 0.58 : 0.48
+        font.bold: engraving.strongStroke
         font.pixelSize: engraving.pixelSize
         horizontalAlignment: engraving.alignment
         verticalAlignment: Text.AlignVCenter
@@ -83,8 +89,8 @@ Item {
     Item {
         anchors.left: parent.left
         anchors.right: parent.right
-        y: Math.floor(engraving.height / 2)
-        height: Math.ceil(face.contentHeight / 2)
+        y: Math.floor(engraving.height / 2 - (engraving.luminousCut ? face.contentHeight * 0.05 : 0))
+        height: Math.ceil(face.contentHeight * (engraving.luminousCut ? 0.32 : 0.50))
         z: 3
         visible: !engraving.whiteInk && engraving.innerStrength > 0
         clip: true
@@ -98,6 +104,7 @@ Item {
             color: engraving.ink
             opacity: engraving.innerStrength
             font.pixelSize: engraving.pixelSize
+            font.bold: engraving.strongStroke
             horizontalAlignment: engraving.alignment
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight

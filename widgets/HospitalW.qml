@@ -5286,6 +5286,7 @@ PanelWindow {
                             }
 
                             GohuText {
+                                id: roomPresenceLabel
                                 readonly property color presenceColor:
                                     roomPresenceService.running
                                     && !roomPresenceService.available
@@ -5317,7 +5318,7 @@ PanelWindow {
                                     radius: 6
                                     samples: 7
                                     opacity: 0.26
-                                    color: parent.presenceColor
+                                    color: roomPresenceLabel.presenceColor
                                     transparentBorder: true
                                 }
                             }

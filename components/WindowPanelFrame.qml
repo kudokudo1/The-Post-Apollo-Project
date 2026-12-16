@@ -13,6 +13,7 @@ Item {
     // New managed callers supply a body Component; existing contentData
     // callers keep their original layout and incur no chrome instances.
     property bool managed: false
+    property bool managedInteriorGlowEnabled: false
     property Component managedBody
     // Existing owner-scoped bodies may be visually reparented into the chrome
     // without recreating their IDs or moving their lexical scope.
@@ -187,6 +188,7 @@ Item {
                 dividerColor: panelFrame.managedDividerColor
                 reloadColor: panelFrame.managedReloadColor
                 washSafePerimeter: panelFrame.managedWashSafePerimeter
+                interiorGlowEnabled: panelFrame.managedInteriorGlowEnabled
                 headerPlasticMaterial: panelFrame.managedHeaderPlasticMaterial
                 closeAccessibleName: panelFrame.managedCloseAccessibleName
                 reloadAccessibleName: panelFrame.managedReloadAccessibleName
@@ -296,5 +298,6 @@ Item {
 
         anchors.fill: parent
         opacity: panelFrame.surfaceOpacity
+        interiorGlowEnabled: panelFrame.managedInteriorGlowEnabled
     }
 }

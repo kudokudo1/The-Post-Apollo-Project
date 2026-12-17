@@ -4,6 +4,7 @@ import QtQuick
 // Original Post-Apollo family code: PolyForm Noncommercial 1.0.0; see LICENSE.md.
 // Extracted for shared use; original CRT source remains unchanged.
 Canvas {
+    property real straightCornerCut: 0
     property real density: 0.072
     property real strength: 0.13
     property real mottleStrength: 0.055
@@ -16,6 +17,7 @@ Canvas {
 
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
+    onStraightCornerCutChanged: requestPaint()
     onDensityChanged: requestPaint()
     onStrengthChanged: requestPaint()
     onMottleStrengthChanged: requestPaint()
@@ -31,6 +33,16 @@ Canvas {
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        const cut = Math.min(straightCornerCut, width / 2, height / 2);
+        if (cut > 0) {
+            ctx.beginPath();
+            ctx.moveTo(cut, 0); ctx.lineTo(width - cut, 0);
+            ctx.lineTo(width, cut); ctx.lineTo(width, height - cut);
+            ctx.lineTo(width - cut, height); ctx.lineTo(cut, height);
+            ctx.lineTo(0, height - cut); ctx.lineTo(0, cut);
+            ctx.closePath();
+            ctx.clip();
+        }
 
         // Broad, low-contrast mottling gives the face the uneven density
         // of molded plastic without looking like a screen effect.

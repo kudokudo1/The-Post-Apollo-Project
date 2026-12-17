@@ -8,7 +8,9 @@ import re
 import stat
 
 CHUNK = 128 * 1024
-CHECKPOINT_CAP = 64 * 1024 * 1024
+# This larger profile exists only in the disposable runner and keeps the
+# <=2MiB per-record/128KiB chunk caps unchanged. No larger full fallback.
+CHECKPOINT_CAP = (512 if os.environ.get("GITW_FIXTURE_REALISTIC") == "1" else 64) * 1024 * 1024
 RECORD_CAP = 2 * 1024 * 1024
 SIDECAR_CAP = 1024 * 1024
 HEADER = re.compile(rb'\{"schemaVersion":1,"checkpointGeneration":([1-9][0-9]{0,8}),"entries":\[')

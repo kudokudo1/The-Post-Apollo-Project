@@ -110,7 +110,9 @@ for fragment in (
     'function failOperation(',
     'function markUndoResult(',
     'property var entries: []',
-    'readonly property var repositoryEntries:',
+    'function reviewRows()',
+    'function reviewRecordAt(sourceIndex, expectedId)',
+    'function recordById(operationId)',
 ):
     assert fragment in journal
 assert 'operationJournal.beginOperation(' in control

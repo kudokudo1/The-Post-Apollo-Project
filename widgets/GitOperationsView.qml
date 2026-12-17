@@ -12,17 +12,20 @@ Item {
     property int selectedIndex: 0
     property string statusText: ""
 
-    // Do not materialize a 500-record journal list or recompute guarded
-    // previews while this page is hidden. Rebind to the current complete
-    // repository history immediately when the Operations page opens.
-    // The journal service and its synchronous durability remain unchanged.
+    // Hidden pages request neither summaries nor selected evidence. The
+    // visible list sees scalar summaries; only the selected detail and Undo
+    // preview receive the full record from the existing owner.
     readonly property var entries:
         root.visible && operationJournal
-        ? operationJournal.repositoryEntries
+        ? operationJournal.reviewRows()
         : []
-    readonly property var selectedRecord:
+    readonly property var selectedRow:
         entries.length > 0
         ? entries[Math.min(selectedIndex, entries.length - 1)]
+        : null
+    readonly property var selectedRecord:
+        selectedRow && operationJournal
+        ? operationJournal.reviewRecordAt(selectedRow.sourceIndex, selectedRow.id)
         : null
     readonly property var selectedPreview:
         recoveryService && selectedRecord
@@ -224,9 +227,9 @@ Item {
                             GohuText {
                                 width: parent.width
                                 text:
-                                    root.shortSha((modelData.before || {}).head)
+                                    root.shortSha(modelData.beforeHead)
                                     + "  →  "
-                                    + root.shortSha((modelData.after || {}).head)
+                                    + root.shortSha(modelData.afterHead)
                                 font.pixelSize: 9
                                 color: Colors.cyan
                                 elide: Text.ElideRight

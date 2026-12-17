@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real Operations view and shared effects; synthetic services, disposable Qt.
+"""Real Operations view, shared effects and journal owner; synthetic records, disposable Qt.
 This is not full GitW, Wayland/native mapping qualification, GPU evidence, or
 permission to enable production unloading.
 """
@@ -16,6 +16,9 @@ with tempfile.TemporaryDirectory(prefix="git-inner-retirement-") as tmp:
     scene = base / "scene"
     scene.mkdir()
     shutil.copytree(ROOT / "components", scene / "components")
+    (scene / "services/git").mkdir(parents=True)
+    for name in ("GitOperationJournalService.qml", "GitJournalDelta.js", "GitJournalSerialization.js"):
+        shutil.copy2(ROOT / "services/git" / name, scene / "services/git" / name)
     (scene / "widgets").mkdir()
     shutil.copy2(ROOT / "widgets/GitOperationsView.qml", scene / "widgets/GitOperationsView.qml")
     shutil.copy2(ROOT / "tests/git/fixtures/GitInnerRetirementNative.qml", scene / "smoke.qml")

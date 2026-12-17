@@ -4,6 +4,7 @@ on:
     paths:
       - "widgets/GitOperationsView.qml"
       - "widgets/GitW.qml"
+      - "services/git/GitOperationJournalService.qml"
       - "tests/git/fixtures/GitOperationsRetirementIntegration.qml"
       - "tests/git/test_inner_page_retirement_native.py"
       - "tests/git/fixtures/GitInnerRetirementNative.qml"

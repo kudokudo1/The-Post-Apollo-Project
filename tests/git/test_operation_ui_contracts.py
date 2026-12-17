@@ -23,8 +23,8 @@ def require_regex(path: str, pattern: str, message: str) -> None:
 
 require(
     "widgets/GitOperationsView.qml",
-    "operationJournal.repositoryEntries",
-    "Operations view must show repository-scoped journal entries",
+    "operationJournal.reviewRows()",
+    "Operations view must show repository-scoped journal summaries",
 )
 require(
     "widgets/GitOperationsView.qml",

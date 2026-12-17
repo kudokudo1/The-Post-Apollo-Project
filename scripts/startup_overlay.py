@@ -373,7 +373,9 @@ def main():
                 area.queue_draw()
                 return True
 
-            area.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK)
+            # GTK must receive the press to dispatch the matching Wayland
+            # release to this drawing area. The input region stays bounded.
+            area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
             area.connect("button-release-event", release)
             area.connect("draw",draw)
             win.connect("realize",realize)

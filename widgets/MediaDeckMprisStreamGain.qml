@@ -1,0 +1,201 @@
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import "../components"
+import "../services/media/MprisExactStreamSelection.js" as Exact
+
+FocusScope {
+    id: gain
+    property var player: null
+    readonly property string playerBus: player ? String(player.dbusName || "") : ""
+    readonly property string selection: player && Number.isInteger(player.uniqueId)
+        ? playerBus + "#" + player.uniqueId : ""
+    property var ticket: null
+    property var gestureTicket: null
+    property var pending: null
+    property var graphEpoch: ({})
+    property string notice: ""
+    readonly property bool graphReady: Pipewire.ready
+    readonly property var allStreams: graphReady ? Pipewire.nodes.values.filter(node =>
+        node && node.type === PwNodeType.AudioOutStream && node.isStream) : []
+    readonly property var rows: allStreams.map(node => ({
+        kind: "audio-out-stream", node: node,
+        serial: node.properties && node.properties["object.serial"]
+    }))
+    readonly property var tracked: popup.opened
+        ? allStreams : ticket && ticket.node ? [ticket.node] : []
+    readonly property var chosen: ticket && Exact.revalidate(snapshot(ticket.identity.owner), ticket)
+    readonly property var audio: chosen && chosen.audio ? chosen.audio : null
+    readonly property bool playableSelection: !!selection && /^(?::[A-Za-z0-9_.-]+|org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+)$/.test(playerBus)
+    readonly property bool sliderHasFocus: slider.activeFocus
+
+    function snapshot(owner) {
+        return { graphEpoch: graphEpoch, session: {
+            uniqueOwner: owner, selection: selection, directAttribution: false
+        }, nodes: rows };
+    }
+    function caption(node) {
+        const props = (node && node.properties) || {};
+        const app = String(props["application.name"] || "PLAYBACK");
+        const detail = String(props["media.name"] || props["node.name"] || "");
+        return (app + (detail && detail !== app ? " / " + detail : ""))
+            .replace(/[<>\x00-\x1f\x7f]/g, " ").slice(0, 64);
+    }
+    function invalidate() {
+        ticket = null;
+        gestureTicket = null;
+        pending = null;
+        popup.close();
+    }
+    onPlayerChanged: invalidate()
+    onSelectionChanged: invalidate()
+    onGraphReadyChanged: {
+        graphEpoch = {};
+        invalidate();
+    }
+    onChosenChanged: if (ticket && !chosen) {
+        ticket = null;
+        gestureTicket = null;
+    }
+
+    function resolve(request) {
+        if (!playableSelection || !graphReady || ownerLookup.running || pending)
+            return false;
+        pending = Object.assign(request, {player: player, selection: selection, graph: graphEpoch});
+        ownerLookup.exec(["/usr/bin/busctl", "--user", "--timeout=1s", "call", "org.freedesktop.DBus",
+            "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", playerBus]);
+        return true;
+    }
+    function pick(node) {
+        if (!popup.opened || !node || !node.ready || !Exact.serial(node.properties["object.serial"]))
+            return false;
+        return resolve({kind: "pick", node: node});
+    }
+    function setGain(amount) {
+        if (!chosen || !audio || !Number.isFinite(amount) || amount < 0
+                || amount > Math.max(100, Math.ceil(audio.volume * 100))
+                || (slider.stepGestureActive && gestureTicket !== ticket))
+            return false;
+        return resolve({kind: "set", ticket: ticket, amount: amount});
+    }
+
+    PwObjectTracker { objects: gain.tracked }
+    Process {
+        id: ownerLookup
+        stdout: StdioCollector { id: ownerOutput }
+        onExited: (exitCode, exitStatus) => {
+                const request = gain.pending;
+                gain.pending = null;
+                if (!request || request.player !== gain.player || request.selection !== gain.selection
+                        || request.graph !== gain.graphEpoch) return;
+                const found = exitCode === 0 && /^s "(:[0-9]+\.[0-9]+)"$/.exec(ownerOutput.text.trim());
+                if (!found) {
+                    gain.invalidate();
+                    gain.notice = "PLAYER UNAVAILABLE";
+                    return;
+                }
+                const snapshot = gain.snapshot(found[1]);
+                if (request.kind === "pick") {
+                    if (!popup.opened) return;
+                    const selected = Exact.chooseExplicit(snapshot, request.node);
+                    if (!selected) return;
+                    gain.ticket = selected;
+                    gain.notice = "";
+                    popup.close();
+                    return;
+                }
+                const node = request.ticket === gain.ticket ? Exact.revalidate(snapshot, request.ticket) : null;
+                if (!node || !node.audio || !Number.isFinite(node.audio.volume)
+                        || request.amount > Math.max(100, Math.ceil(node.audio.volume * 100))) {
+                    gain.invalidate();
+                    gain.notice = "RESELECT STREAM";
+                    return;
+                }
+                if (Math.abs(node.audio.volume - request.amount / 100) > .0001)
+                    node.audio.volume = request.amount / 100;
+                // Live audio.volume is the readback; no optimistic replacement.
+        }
+    }
+    SelectorSlider {
+        id: slider
+        objectName: "mpris-explicit-volume-slider"
+        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: selector.left; rightMargin: 8 }
+        selectorProfile: "step"
+        horizontalStepPresentation: true
+        enabledSlider: !!gain.audio && Number.isFinite(gain.audio.volume) && gain.audio.volume >= 0
+        currentValue: enabledSlider ? gain.audio.volume * 100 : 0
+        minimumValue: 0
+        maximumValue: enabledSlider ? Math.max(100, Math.ceil(gain.audio.volume * 100)) : 100
+        Accessible.name: "Volume of manually selected playback stream"
+        onStepGestureActiveChanged: gain.gestureTicket = stepGestureActive ? gain.ticket : null
+        onValueRequested: value => gain.setGain(value)
+    }
+    ActionButton {
+        id: selector
+        objectName: "mpris-explicit-volume-choose"
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+        width: 130
+        height: 25
+        labelPixelSize: 9
+        label: gain.audio ? "STREAM // " + Math.round(gain.audio.volume * 100) + "%" : (gain.notice || "CHOOSE STREAM")
+        accentColor: Colors.cyan
+        selected: popup.opened
+        available: gain.playableSelection && gain.graphReady
+        Accessible.name: "Manually choose a live playback stream; not automatically associated with this player"
+        onLeftClicked: popup.opened ? popup.close() : popup.open()
+    }
+    Controls.Popup {
+        id: popup
+        objectName: "mpris-explicit-volume-popup"
+        width: gain.width
+        height: Math.min(230, Math.max(86, 49 + list.count * 31))
+        y: -height - 5
+        padding: 7
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        background: Rectangle { color: Colors.dark; border.color: Colors.cyan }
+        contentItem: Column {
+            spacing: 4
+            GohuText {
+                width: parent.width
+                text: "MANUAL STREAM // NOT VERIFIED AS THIS PLAYER"
+                textFormat: Text.PlainText
+                font.pixelSize: 9
+                color: Colors.cyan
+            }
+            ActionButton {
+                width: parent.width
+                height: 22
+                label: "CLEAR STREAM"
+                accentColor: Colors.cyan
+                available: !!gain.ticket
+                onLeftClicked: gain.invalidate()
+            }
+            ListView {
+                id: list
+                width: parent.width
+                height: Math.max(20, parent.height - y)
+                spacing: 3
+                clip: true
+                model: gain.rows.filter(row => row.node.ready && row.node.audio && Exact.serial(row.serial))
+                GohuText {
+                    text: "NO LIVE PLAYBACK STREAMS"
+                    visible: list.count === 0
+                    color: Colors.white
+                }
+                delegate: ActionButton {
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 28
+                    accentColor: Colors.cyan
+                    labelPixelSize: 9
+                    label: gain.caption(modelData.node) + "  #" + Exact.serial(modelData.serial)
+                    selected: gain.chosen === modelData.node
+                    available: !gain.pending
+                    onLeftClicked: gain.pick(modelData.node)
+                }
+            }
+        }
+    }
+}

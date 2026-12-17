@@ -991,25 +991,28 @@ PanelWindow {
                         enabled: deck.transportMode === "mpd"
                     }
 
-                    Grid {
+                    Item {
                         id: transportGrid
+                        objectName: "mediaDeckTransportGrid"
+                        readonly property int columnCount: 5
+                        readonly property int keyHeight: 38
+                        readonly property int spacing: 6
+                        readonly property real keyWidth: Math.max(0, (width - (columnCount - 1) * spacing) / columnCount)
                         anchors {
                             top: browserControls.bottom; topMargin: 5
                             left: parent.left; right: parent.right
                         }
-                        height: 82
-                        columns: 4
-                        spacing: 6
+                        height: 2 * keyHeight + spacing
 
                         Repeater {
                             model: [
-                                { action: "previous", symbol: "previous", name: "Previous track" },
-                                { action: "play", symbol: "play", name: "Play or resume" },
-                                { action: "pause", symbol: "pause", name: "Pause" },
-                                { action: "next", symbol: "next", name: "Next track" },
-                                { action: "rewind5", symbol: "rewind", name: "Rewind 5 seconds", badge: "5s" },
-                                { action: "forward5", symbol: "forward", name: "Fast-forward 5 seconds", badge: "5s" },
-                                { action: "stop", symbol: "stop", name: "Stop" }
+                                { action: "previous", symbol: "previous", name: "Previous track", column: 0, row: 0 },
+                                { action: "play", symbol: "play", name: "Play or resume", column: 1, row: 0 },
+                                { action: "stop", symbol: "stop", name: "Stop", column: 2, row: 0 },
+                                { action: "pause", symbol: "pause", name: "Pause", column: 3, row: 0 },
+                                { action: "next", symbol: "next", name: "Next track", column: 4, row: 0 },
+                                { action: "rewind5", symbol: "rewind", name: "Rewind 5 seconds", badge: "5s", column: 0, row: 1 },
+                                { action: "forward5", symbol: "forward", name: "Fast-forward 5 seconds", badge: "5s", column: 4, row: 1 }
                             ]
                             PlaybackTransportKey {
                                 required property var modelData
@@ -1026,8 +1029,10 @@ PanelWindow {
                                     deck.transportMode === "mpris"
                                     ? mediaAdapter.supports(modelData.action)
                                     : localCanControl
-                                width: (transportGrid.width - 3 * transportGrid.spacing) / 4
-                                height: 38
+                                x: modelData.column * (transportGrid.keyWidth + transportGrid.spacing)
+                                y: modelData.row * (transportGrid.keyHeight + transportGrid.spacing)
+                                width: transportGrid.keyWidth
+                                height: transportGrid.keyHeight
                                 objectName: "mediaDeckTransportKey_" + modelData.action
                                 compactMaterial: deck.plasticMaterial
                                 compactSeekBadge: modelData.badge || ""

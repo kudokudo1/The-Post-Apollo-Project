@@ -291,6 +291,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
     const controls = deck.slice(deck.indexOf("id: controlSection"));
     assert.match(controls, /fillVisible: false\s*borderVisible: false/);
+    assert.match(controls, /objectName: "mediaDeckControlMountingWell"[\s\S]*?backingEnabled: deck\.transportMode !== "mpd"[\s\S]*?visible: backingEnabled && modelData\.visible/);
     assert.match(controls, /PlasticGrain\s*\{/);
     assert.match(controls, /onClicked: deck\.runTransport\(transportKey\.modelData\.action\)/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");

@@ -111,6 +111,16 @@ assert.equal(soul.dataInk("CPU 12 // SLOT 2"), 'CPU 12 <font color="#ffffff">//<
 assert.equal(soul.dataInk("62.5% USED / 4 GiB"), '62<font color="#ffffff">.</font>5<font color="#ffffff">%</font> USED <font color="#ffffff">/</font> 4 <font color="#ffffff">GiB</font>');
 assert.equal(soul.dataInk("R 4 MiB/s <sample> & W"), 'R 4 <font color="#ffffff">MiB/s</font> &lt;sample&gt; &amp; W');
 assert.match(cpu,/useDataInk: monitorRowButton\.semanticSystemReadout && !monitorRowButton\.isPressed/);
+const targetCaptionInk = cpu.match(/readonly property color captionInk:\s*([^\n]+\n[^\n]+)/)[1];
+const pickCaptionInk = new Function("semanticSystemReadout","isPressed","isSelected","isHovered","dataAccent","foreground",
+    "return " + targetCaptionInk);
+assert.equal(pickCaptionInk(true,false,false,false,"cyan","cyan"),"cyan");
+assert.equal(pickCaptionInk(true,false,false,false,"green","cyan"),"green");
+assert.equal(pickCaptionInk(true,false,false,true,"green","orange"),"orange");
+assert.equal(pickCaptionInk(true,false,true,true,"green","magenta"),"magenta");
+assert.equal(pickCaptionInk(true,true,true,true,"green","black"),"black");
+assert.match(cpu,/haloColor: monitorRowButton\.captionInk\s+plainValue: cpuPlusWindow\.monitorEntryTitle[\s\S]{0,140}color: monitorRowButton\.captionInk/);
+assert.match(cpu,/haloColor: monitorRowButton\.dataAccent\s+plainValue: cpuPlusWindow\.monitorEntryMetric[\s\S]{0,140}color: useDataInk \? monitorRowButton\.dataAccent : monitorRowButton\.foreground/);
 for (const category of ["CPU","MEMORY","GPU","STORAGE","NETWORK","SWAP","PSU"]) {
     const entry = soul.page(category);
     assert.equal(entry.length,4);
@@ -187,3 +197,9 @@ assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: sy
     assert.equal(icon({category:"GPU", drmKind:"connector", name:"CARD1-DP-1", displayRelated:false}), "󰍹");
     assert.equal(icon({category:"CPU"}), "");
 }
+
+assert.match(cpu,/readonly property string separatorInk:\s*semanticSystemReadout && !isPressed && \(isHovered \|\| isSelected\)\s*\? String\(captionInk\) : ""/);
+assert.match(cpu,/id: monitorRowGlyph[\s\S]{0,2100}color:\s*monitorRowButton.semanticSystemReadout\s*\? monitorRowButton.captionInk/);
+assert.equal((cpu.match(/dataSeparatorInk: monitorRowButton.separatorInk/g) || []).length,2);
+assert.equal(soul.dataInk("1.2 GiB/s // 8% • USED", "#e67333"), '1<font color="#ffffff">.</font>2 <font color="#ffffff">GiB/s</font> <font color="#e67333">//</font> 8<font color="#ffffff">%</font> <font color="#e67333">•</font> USED');
+assert.equal(soul.dataInk("RAM • USED", '"><bad>'), "RAM • USED");

@@ -149,7 +149,17 @@ jobs:
                           deck.housingMaterial.recess === finish.recess &&
                           deck.plasticMaterial.base !== finish.base) {
                           deck.transportMode = "mpris";
-                          if (!well.backingEnabled) { Qt.quit(); return; }
+                          const mprisLabels = labels.concat(["NEXT PLAYER", "ARM TEST", "NEXT STREAM", "MUTE / 3S", "VOLUME / 3S"]);
+                          const mprisKeys = {};
+                          keyVariants(deck.contentItem, mprisLabels, mprisKeys);
+                          if (well.backingEnabled || !mprisLabels.every(label => mprisKeys[label] &&
+                              mprisKeys[label].plasticFace &&
+                              Qt.colorEqual(mprisKeys[label].plasticMaterial.base, mprisKeys[label].idleFillColor))) {
+                              console.error("HIFI_MPRIS_KEYS_FAIL", Object.keys(mprisKeys));
+                              Qt.quit();
+                              return;
+                          }
+                          console.info("HIFI_MPRIS_KEYS_PASS");
                           deck.plasticPreset = "apollo-purple";
                           if (deck.housingMaterial.base === deck.plasticMaterial.base)
                               console.info("MP3_SHELF_HOUSING_PASS");
@@ -180,3 +190,4 @@ jobs:
 
           grep -q 'INFO qml: MP3_SHELF_HOUSING_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"

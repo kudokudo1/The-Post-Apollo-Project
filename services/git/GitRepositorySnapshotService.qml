@@ -74,6 +74,7 @@ Scope {
                 'repo="$1"',
                 'profile="$2"',
                 'push_remote="$3"',
+                'branch_create_start="$4"',
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "ERROR\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
@@ -91,6 +92,10 @@ Scope {
                 'git -C "$repo" for-each-ref --format="REF%09%(refname)%09%(objectname)%09%(objecttype)" refs/heads refs/tags refs/remotes 2>/dev/null',
                 'git -C "$repo" for-each-ref --format="UPSTREAM%09%(refname:short)%09%(upstream:short)" refs/heads 2>/dev/null',
                 'printf "PROFILE\\t%s\\n" "$profile"',
+                'if [ -n "$branch_create_start" ]; then',
+                '  create_start="$(git -C "$repo" rev-parse --verify --end-of-options "${branch_create_start}^{commit}" 2>/dev/null)" || create_start=""',
+                '  printf "CREATESTART\\t%s\\n" "$create_start"',
+                'fi',
                 'if [ "$profile" = "REFS_ONLY" ]; then exit 0; fi',
                 'git -C "$repo" stash list --format="STASH%x09%gd%x09%H%x09%gs" 2>/dev/null || true',
                 'index_tree="$(git -C "$repo" write-tree 2>/dev/null || true)"',
@@ -140,10 +145,19 @@ Scope {
             "git-repository-snapshot",
             repo,
             selectedProfile,
-            pushRemote
+            pushRemote,
+            branchCreateStartSpec()
         ]);
 
         return requestId;
+    }
+
+    function branchCreateStartSpec() {
+        const context = pendingContext || {};
+        return pendingLabel === "BEFORE // CREATE"
+            && context.source === "GitBranchWorkspaceService" && context.operation === "create"
+            && Array.isArray(context.arguments)
+            ? String(context.arguments[1] || "HEAD") : "";
     }
 
     function parseSnapshot(text) {
@@ -153,6 +167,7 @@ Scope {
         const stashEntries = [];
         const lines = String(text || "").split("\n");
 
+        let branchCreateStartOid;
         let branch = "";
         let head = "";
         let headRef = "";
@@ -190,6 +205,11 @@ Scope {
 
             if (line.indexOf("PROFILE\t") === 0) {
                 snapshotProfile = line.slice(8);
+                continue;
+            }
+
+            if (line.indexOf("CREATESTART\t") === 0) {
+                branchCreateStartOid = line.slice(12);
                 continue;
             }
 
@@ -318,6 +338,7 @@ Scope {
 
         return {
             snapshotVersion: 1,
+            branchCreateStartOid: branchCreateStartOid,
             snapshotProfile: snapshotProfile,
             pushRouteDigest: pushRouteDigest,
             requestId: pendingRequestId,

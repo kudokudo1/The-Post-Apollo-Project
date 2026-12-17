@@ -129,6 +129,12 @@ Scope {
     // same native inline save. A selected fixture transport is exclusive:
     // tickets and replies cannot reach or fall back to the inline owner.
     // Fix the ticket before either its work or its reply runs.
+    // Both producers share the same writer, active ticket and receipt signal.
+    function requestBranchCreateJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
+        return requestSyncJournal(phase, "branch-create", repository, epoch, operationId,
+            snapshot, metadata, detail, succeeded);
+    }
+
     function requestSyncJournal(phase, action, repository, epoch, operationId,
             snapshot, metadata, detail, succeeded) {
         if (!authority.instance || !Custody.owns(authority.custody, authority.lease)) {
@@ -140,7 +146,8 @@ Scope {
         const current = authority.activeSync;
         const original = String(operationId || "");
         if (authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
-                || (action !== "pull" && action !== "fetch" && action !== "track-checkout" && action !== "push")
+                || (action !== "pull" && action !== "fetch" && action !== "track-checkout"
+                    && action !== "push" && action !== "branch-create")
                 || !snapshot || snapshot.repository !== repo
                 || (phase !== "BEFORE" && phase !== "AFTER" && phase !== "CANCEL")
                 || (phase === "BEFORE" ? (!!current || !!original)
@@ -190,7 +197,9 @@ Scope {
             if (repositoryPath.trim() !== ticket.repository || selectionEpoch !== ticket.epoch)
                 authority.error = "SYNC JOURNAL REPOSITORY OR SELECTION CHANGED";
             else {
-                operationId = beginForOwner("CONTROL/" + ticket.action.toUpperCase(), request.snapshot, request.metadata, request);
+                const kind = ticket.action === "branch-create" ? "BRANCH_WORKSPACE/CREATE"
+                    : "CONTROL/" + ticket.action.toUpperCase();
+                operationId = beginForOwner(kind, request.snapshot, request.metadata, request);
                 acknowledged = !!operationId;
                 if (acknowledged)
                     authority.activeSync = {operationId: operationId,

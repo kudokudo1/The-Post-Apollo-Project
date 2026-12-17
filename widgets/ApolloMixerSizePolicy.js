@@ -1,5 +1,6 @@
 .pragma library
 var stops = [0, 33, 67, 100];
+var insideReach = 18;
 
 function validTick(tick) {
     return Number.isInteger(tick) && tick >= 0 && tick <= 100;
@@ -73,9 +74,10 @@ function padding(frame, screenWidth, screenHeight, top) {
 }
 
 function perimeterAxes(x, y, width, height) {
-    const near = 7;
-    const left = x <= near, right = x >= width - near;
-    const top = y <= near, bottom = y >= height - near;
+    const nearX = Math.min(insideReach, width / 2);
+    const nearY = Math.min(insideReach, height / 2);
+    const left = x <= nearX, right = x >= width - nearX;
+    const top = y <= nearY, bottom = y >= height - nearY;
     return {hit: left || right || top || bottom, x: left ? 1 : right ? -1 : 0,
             y: top ? -1 : bottom ? 1 : 0};
 }

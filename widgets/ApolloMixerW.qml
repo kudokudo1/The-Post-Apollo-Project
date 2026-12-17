@@ -36,6 +36,11 @@ PanelWindow {
     property bool resizeKeyHeld: false
     readonly property var resizePadding: CustomSize.padding(chassisFrame, viewportWidth,
         viewportHeight, chassisTopInset)
+    // Right/top of the layer surface stay at the physical output corner.
+    // The inactive transparent tail on the right is never an input target.
+    readonly property real resizeHitWidth: resizePadding.left + chassisFrame.width + resizePadding.right
+    readonly property real resizeInsideX: Math.min(CustomSize.insideReach, chassisFrame.width / 2)
+    readonly property real resizeInsideY: Math.min(CustomSize.insideReach, chassisFrame.height / 2)
     function handleResizeKey(key, modifiers, down, repeat) {
         if (key !== Qt.Key_QuoteLeft) return false;
         if (!down) {
@@ -110,16 +115,15 @@ PanelWindow {
     }
 
     anchors { top: true; right: true }
-    margins { top: mixer.chassisTopInset - mixer.resizePadding.top
-              right: mixer.chassisFrame.right - mixer.resizePadding.right }
-    implicitWidth: chassisFrame.width + resizePadding.left + resizePadding.right
-    implicitHeight: chassisFrame.height + resizePadding.top + resizePadding.bottom
+    margins { top: 0; right: 0 }
+    implicitWidth: chassisFrame.width + resizePadding.left + chassisFrame.right
+    implicitHeight: chassisTopInset + chassisFrame.height + resizePadding.bottom
     // Idle click-through outside the actual chassis. Expanding the real
     // Wayland input region while held makes the outside grab target reachable.
     mask: Region {
         x: mixer.resizeKeyHeld ? 0 : mixer.resizePadding.left
-        y: mixer.resizeKeyHeld ? 0 : mixer.resizePadding.top
-        width: !mixer.menuOpen ? 0 : (mixer.resizeKeyHeld ? mixer.width : mixer.chassisFrame.width)
+        y: mixer.resizeKeyHeld ? 0 : mixer.chassisTopInset
+        width: !mixer.menuOpen ? 0 : (mixer.resizeKeyHeld ? Math.min(mixer.width, mixer.resizeHitWidth) : mixer.chassisFrame.width)
         height: !mixer.menuOpen ? 0 : (mixer.resizeKeyHeld ? mixer.height : mixer.chassisFrame.height)
     }
     color: "transparent"
@@ -146,7 +150,7 @@ PanelWindow {
             id: frame
             objectName: "apolloMixerFrame"
             x: mixer.resizePadding.left
-            y: mixer.resizePadding.top
+            y: mixer.chassisTopInset
             width: mixer.chassisFrame.width
             height: mixer.chassisFrame.height
             fillColor: Colors.black
@@ -200,15 +204,15 @@ PanelWindow {
                 readonly property bool farEdge: index % 2 === 1
                 objectName: "apolloMixerResizePerimeter"
                 z: 100
-                x: horizontal || !farEdge ? 0 : frame.x + frame.width - 7
+                x: horizontal || !farEdge ? 0 : frame.x + frame.width - mixer.resizeInsideX
                 y: horizontal
-                    ? (farEdge ? frame.y + frame.height - 7 : 0)
-                    : frame.y + 7
-                width: horizontal ? scope.width
-                    : (farEdge ? scope.width - x : frame.x + 7)
+                    ? (farEdge ? frame.y + frame.height - mixer.resizeInsideY : 0)
+                    : frame.y + mixer.resizeInsideY
+                width: horizontal ? mixer.resizeHitWidth
+                    : (farEdge ? mixer.resizeHitWidth - x : frame.x + mixer.resizeInsideX)
                 height: horizontal
-                    ? (farEdge ? scope.height - y : frame.y + 7)
-                    : Math.max(0, frame.height - 14)
+                    ? (farEdge ? scope.height - y : frame.y + mixer.resizeInsideY)
+                    : Math.max(0, frame.height - 2 * mixer.resizeInsideY)
                 enabled: mixer.menuOpen && mixer.resizeKeyHeld
                 acceptedButtons: Qt.LeftButton
                 preventStealing: true
@@ -216,8 +220,8 @@ PanelWindow {
                 function sample(event) {
                     const point = mapToItem(scope, event.x, event.y);
                     return {
-                        right: scope.width - point.x + mixer.chassisFrame.right - mixer.resizePadding.right,
-                        top: point.y + mixer.chassisTopInset - mixer.resizePadding.top,
+                        right: scope.width - point.x,
+                        top: point.y,
                         axes: CustomSize.perimeterAxes(point.x - frame.x, point.y - frame.y,
                             frame.width, frame.height)
                     };

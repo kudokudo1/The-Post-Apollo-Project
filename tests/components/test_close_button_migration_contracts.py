@@ -123,7 +123,10 @@ assert "CrossCloseButton {" not in tasks
 
 git = (ROOT / "widgets/GitW.qml").read_text(encoding="utf-8")
 assert "managed: true" in git
-assert "onManagedCloseRequested: root.close()" in git
+assert ('onManagedCloseRequested: {\n'
+        '                root.traceGitClose("close-activation-dispatched");\n'
+        '                root.close();\n'
+        '            }') in git
 assert "SharedComponents.CrossCloseButton {" not in git
 
 hospital = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")

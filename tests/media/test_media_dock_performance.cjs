@@ -84,7 +84,9 @@ test("left taskbar uses close 8px gaps except App Control to Workspaces", () => 
     assert.ok(gap, "only the launcher/workspace boundary needs an extra gap");
     assert.equal(Number(gap[1]) + 2 * 8, 25);
     assert.equal((left.match(/id:\s*appControlWorkspaceGap\b/g) || []).length, 1);
-    const launcher = left.indexOf("id: appControlWindow");
+    const launcher = left.search(/Applauncher\s*\{\s*id:\s*appLauncherButton\b/);
+    assert.match(left, /appControlWindow:\s*appControlHost\b/);
+    const host = left.search(/AppControlColdHost\s*\{\s*id:\s*appControlHost\b/);
     const gapAt = left.indexOf("id: appControlWorkspaceGap");
     const workspace = left.indexOf("Workspaces {}");
     const media = left.indexOf("Mediaplayer {");
@@ -93,7 +95,7 @@ test("left taskbar uses close 8px gaps except App Control to Workspaces", () => 
     const finance = left.indexOf("// Finance");
     const git = left.indexOf("// Git");
     const tasks = left.indexOf("Tasks {\n                id: tasksButton");
-    assert.ok([launcher, gapAt, workspace, media, camera, hospital, finance, git, tasks]
+    assert.ok([launcher, host, gapAt, workspace, media, camera, hospital, finance, git, tasks]
         .every((v, i, a) => v >= 0 && (!i || v > a[i - 1])),
         "spacer must appear only after App Control and all left-module order is preserved");
 });

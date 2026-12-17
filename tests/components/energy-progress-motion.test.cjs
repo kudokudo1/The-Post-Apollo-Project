@@ -739,7 +739,10 @@ test("GitW Save Workflow uses timed blue Omnitrix without replacing backend or k
     assert.match(save,/githubService.factoryLastTrigger === root.factoryTrigger/);
     assert.match(save,/githubService.factoryLastSlug === factoryNameInput.text.trim\(\)/);
     assert.match(save,/onTriggered: githubService.installWorkflow/);
-    const button=git.slice(git.indexOf("component ActionButton: Rectangle"),start);
+    const implementation=git.indexOf("component GitActionButton: Rectangle");
+    assert.ok(implementation >= 0 && implementation < start);
+    assert.ok(git.lastIndexOf("GitActionButton {", start) >= 0);
+    const button=git.slice(implementation,start);
     assert.match(button,/loadingEnergyColor: primaryBlue \? Colors.blue/);
     assert.match(button,/id: loadingPrefill[\s\S]*?to: 0.90[\s\S]*?duration: 3600/);
     assert.match(button,/id: loadingCompletion[\s\S]*?duration: 260[\s\S]*?loadingEnergyPhase = "success"/);

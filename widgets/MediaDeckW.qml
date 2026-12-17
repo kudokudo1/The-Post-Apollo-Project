@@ -1016,10 +1016,20 @@ PanelWindow {
                                 GohuText {
                                     anchors.centerIn: parent
                                     textFormat: Text.StyledText
+                                    id: transportInk
                                     text: transportKey.modelData.label.replace(/[-–—]/g,
                                         mark => "<font color='" + Colors.white + "'>" + mark + "</font>")
                                     font.pixelSize: 11
-                                    color: keyMouse.pressed ? Colors.magenta : keyMouse.containsMouse ? Colors.yellow : Colors.white
+                                    color: keyMouse.pressed ? Colors.magenta : keyMouse.containsMouse ? Colors.orange : Colors.white
+                                }
+                                SafeDropShadow {
+                                    anchors.fill: transportInk
+                                    safeSource: transportInk
+                                    requestedVisible: keyMouse.pressed || keyMouse.containsMouse
+                                    color: keyMouse.pressed ? Colors.magenta : Colors.yellow
+                                    radius: 5
+                                    samples: 11
+                                    opacity: 0.65
                                 }
                                 MouseArea {
                                     id: keyMouse

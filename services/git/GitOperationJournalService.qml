@@ -28,6 +28,7 @@ Scope {
     property bool deltaActive: false
     property bool deferInitialLoad: false
     property bool loadRequested: false
+    property bool observingManaged: false
     property bool storageReady: false
 
     function ensureLoaded() {
@@ -378,13 +379,29 @@ Scope {
         return true;
     }
 
-    function load() {
-        loadRequested = true;
+    // Observe an existing managed checkpoint without granting write readiness,
+    // touching legacy repository files, or repairing interrupted records.
+    // The first mutation still has to use the normal owner load path.
+    function observeManagedForReview() {
+        if (loadRequested)
+            return storageReady;
+        observingManaged = true;
+        try {
+            return load(true) === true;
+        } finally {
+            observingManaged = false;
+        }
+    }
+
+    function load(observeOnly) {
+        const observing = observeOnly === true;
+        if (!observing)
+            loadRequested = true;
         // The two FileViews use blocking initial loads. Never interpret a
         // malformed sidecar as an empty record set and start new mutations.
         storageReady = false;
         storageError = "";
-        if (!migrateLegacyStorage())
+        if (!observing && !migrateLegacyStorage())
             return;
         encodedEntries = [];
         encodedDeltaRecords = [];
@@ -393,6 +410,8 @@ Scope {
         let source = [];
 
         try {
+            if (observing && (!raw || !overlayRaw))
+                throw new Error("MANAGED JOURNAL PAIR UNAVAILABLE");
             const base = raw ? JSON.parse(raw) : {
                 schemaVersion: schemaVersion,
                 entries: []
@@ -407,10 +426,12 @@ Scope {
             const overlay = DeltaCodec.readSidecar(
                 overlayRaw, checkpointGeneration
             );
+            if (observing && (base.schemaVersion !== schemaVersion || !overlay.present || overlay.stale))
+                throw new Error("MANAGED JOURNAL PAIR NOT CURRENT");
             deltaRecords = overlay.rows;
             // Only trust current, already replay-validated disk records.
             // Unknown or noncanonical input keeps the ordinary cold encoder.
-            if (overlay.present && !overlay.stale)
+            if (!observing && overlay.present && !overlay.stale)
                 encodedDeltaRecords = DeltaCodec.seedCanonicalCache(
                     overlayRaw, checkpointGeneration, deltaRecords);
             deltaActive = deltaRequested || overlay.present;
@@ -438,7 +459,7 @@ Scope {
                 status === "RUNNING"
                 && Boolean(metadata.durableSession);
             const interrupted =
-                status === "RUNNING"
+                !observing && status === "RUNNING"
                 && !durableRunning;
             // Preserve future/optional fields (Undo provenance included).
             // Only normalize interruption status and required legacy fields.
@@ -480,6 +501,8 @@ Scope {
         }
 
         entries = next;
+        if (observing)
+            return true;
         storageReady = true;
 
         // Interruption repairs checkpoint both partitions before another
@@ -606,7 +629,7 @@ Scope {
     FileView {
         id: journalFile
 
-        path: root.loadRequested ? root.journalPath : ""
+        path: (root.loadRequested || root.observingManaged) ? root.journalPath : ""
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -620,7 +643,7 @@ Scope {
 
     FileView {
         id: deltaFile
-        path: root.loadRequested ? root.deltaPath : ""
+        path: (root.loadRequested || root.observingManaged) ? root.deltaPath : ""
         blockLoading: true
         blockWrites: true
         atomicWrites: true

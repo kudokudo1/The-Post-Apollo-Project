@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "services/git"
+import "GitJournalPrivateReview.js" as Review
 
 ShellRoot {
     id: worker
@@ -17,6 +18,10 @@ ShellRoot {
         && epoch.length === 40 && token.length === 48
     property double lastRequest: 0
     property var active: null
+    property double reviewRevision: 0
+    readonly property bool readOnlyReviewFixture: Quickshell.env("GITW_PRIVATE_FIXTURE_REVIEW_ONLY") === "1"
+    readonly property int reviewDeadlineMs: readOnlyReviewFixture
+        && Quickshell.env("GITW_PRIVATE_FIXTURE_REVIEW_FAST_EXPIRE") === "1" ? 1500 : 30000
     property bool terminalAcknowledged: false
     property bool retired: false
 
@@ -30,6 +35,60 @@ ShellRoot {
         path: worker.path
         handler: Socket {
             id: connection
+
+            property double lastReview: 0
+            property var review: null
+
+            function sendReview(request, result) {
+                let payload = JSON.stringify({epoch: worker.epoch, review: {requestId: request.requestId,
+                    route: request.route, operation: request.operation, result: result}});
+                const cap = request.operation === "list" ? 48 * 1024 : 4096;
+                if (payload.length * 3 > cap) {
+                    payload = JSON.stringify({epoch: worker.epoch, review: {requestId: request.requestId,
+                        route: request.route, operation: request.operation, result: {error: "REVIEW PROJECTION TOO LARGE"}}});
+                }
+                console.warn("PRIVATE_REVIEW_" + request.operation + " " + payload.length);
+                write(payload + "\n");
+                flush();
+            }
+
+            function receiveReview(request) {
+                if (!request || !Number.isSafeInteger(request.requestId) || request.requestId !== lastReview + 1
+                        || !Number.isSafeInteger(request.route) || request.route <= 0
+                        || (request.operation !== "list" && request.operation !== "detail" && request.operation !== "close")) {
+                    connected = false;
+                    return;
+                }
+                lastReview = request.requestId;
+                if (request.operation === "close") {
+                    review = null;
+                    return;
+                }
+                if (request.operation === "list") {
+                    review = null;
+                    if (worker.active || !journal.observeManagedForReview()) {
+                        sendReview(request, {error: "REVIEW OWNER NOT READY"});
+                        return;
+                    }
+                    const generation = journal.checkpointGeneration;
+                    const revision = worker.reviewRevision;
+                    const prefix = worker.epoch + ":" + generation + ":" + revision + ":" + request.requestId;
+                    const page = Review.browse(journal.entries, worker.repo, prefix);
+                    review = {generation: generation, revision: revision, route: request.route, slots: page.slots, issuedAt: Date.now()};
+                    sendReview(request, {rows: page.rows, total: page.total, generation: generation});
+                    return;
+                }
+                const slot = review && Number.isSafeInteger(request.index) ? review.slots[request.index] : null;
+                const age = review ? Date.now() - review.issuedAt : -1;
+                if (!slot || age < 0 || age > worker.reviewDeadlineMs || worker.active || review.route !== request.route || request.generation !== review.generation
+                        || review.generation !== journal.checkpointGeneration || review.revision !== worker.reviewRevision
+                        || request.key !== slot.key || journal.entries[slot.index] !== slot.record
+                        || slot.record.id !== slot.exactId || slot.record.repository !== worker.repo) {
+                    sendReview(request, {error: "REVIEW SELECTION IS STALE"});
+                    return;
+                }
+                sendReview(request, {record: Review.detail(slot.record)});
+            }
 
             function send(receipt, epoch) {
                 write(JSON.stringify({epoch: epoch, receipt: receipt}) + "\n");
@@ -49,6 +108,14 @@ ShellRoot {
                         connection.connected = false;
                         return;
                     }
+
+                    if (Object.prototype.hasOwnProperty.call(message, "review")) {
+                        if (text.length > 2048) { connection.connected = false; return; }
+                        connection.receiveReview(message.review);
+                        return;
+                    }
+
+                    if (worker.readOnlyReviewFixture) { connection.connected = false; return; }
 
                     // Separate fixture supervisor command; never exposed in
                     // GitJournalClientCore nor available to a normal desktop.
@@ -95,6 +162,7 @@ ShellRoot {
                             worker.terminalAcknowledged = true;
                         }
                     }
+                    if (acknowledged) ++worker.reviewRevision;
                     const receipt = {requestId:ticket.requestId,phase:ticket.phase,action:ticket.action,repository:ticket.repository,
                         epoch:ticket.epoch,operationId:operationId,acknowledged:acknowledged,error:journal.storageError,
                         profile:journal.lastMutationProfile,encodeMs:journal.lastPersistSerializationMs,

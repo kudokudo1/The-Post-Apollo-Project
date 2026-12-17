@@ -138,7 +138,7 @@ jobs:
                       !pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.white.toString()))
                       return false;
                   input.mouseMove(pointerProbe, 40, 20);
-                  if (!pointerProbe.hovered || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.yellow) ||
+                  if (!pointerProbe.hovered || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.orange) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
                   input.mousePress(pointerProbe, 40, 20);
@@ -148,7 +148,9 @@ jobs:
                   input.mouseRelease(pointerProbe, 40, 20);
                   pointerProbe.selected = true;
                   return Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
-                      pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.magenta.toString());
+                      Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) &&
+                      Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) &&
+                      pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.yellow.toString());
               }
               Timer {
                   interval: 250

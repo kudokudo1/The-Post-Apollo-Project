@@ -61,13 +61,13 @@ class Custody:
             os.close(fd)
             raise
 
-    def launch(self, log):
+    def launch(self, log, *, child_setup=None):
         if self.lease is None or self.child is not None:
             raise Hold("NO FRESH LEASE")
         with log.open("w") as stream:
             self.child = subprocess.Popen(["qs", "-p", str(self.scene / "GitJournalPrivateWorkerNative.qml"), "--no-color"],
-                env=self.env, cwd=self.scene, stdout=stream, stderr=stream,
-                pass_fds=(self.lease,), start_new_session=True)
+                env=self.env, cwd=self.scene, stdin=subprocess.DEVNULL, stdout=stream, stderr=stream,
+                pass_fds=(self.lease,), start_new_session=True, preexec_fn=child_setup)
         self.pidfd = os.pidfd_open(self.child.pid)
         self.start = pid_identity(self.child.pid)
 

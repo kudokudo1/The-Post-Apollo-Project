@@ -67,7 +67,7 @@ PanelWindow {
             "appcontrol": appControlHost.window,
             "camera": cameraWindow,
             "hospital": hospitalWindow,
-            "finance": financeWindow,
+            "finance": financeWidgetHost.window,
             "git": gitHost.window,
             "company-network": companyNetworkWindow,
             "tasks": tasksWindow,
@@ -531,7 +531,7 @@ PanelWindow {
         appControl: appControlHost.window
         hospital: hospitalWindow
         git: gitHost.window
-        finance: financeWindow
+        finance: financeWidgetHost.window
         cpu: cpuPlusWindow
         weather: weatherStationWindow
         notifications: notificationsHubWindow
@@ -553,7 +553,7 @@ PanelWindow {
                 shellRoot.controlKeyboardOwner = "hospital";
             else if (previous === "git" && gitHost.menuOpen)
                 shellRoot.controlKeyboardOwner = "git";
-            else if (previous === "finance" && financeWindow.menuOpen)
+            else if (previous === "finance" && financeWidgetHost.menuOpen)
                 shellRoot.controlKeyboardOwner = "finance";
             else if (previous === "notifications" && notificationsHubWindow.menuOpen)
                 shellRoot.controlKeyboardOwner = "notifications";
@@ -678,7 +678,7 @@ PanelWindow {
         }
 
         function finance(): void {
-            financeWindow.toggle();
+            financeWidgetHost.toggle();
         }
 
         function notifications(): void {
@@ -1164,42 +1164,51 @@ PanelWindow {
             Finance {
                 id: financeButton
                 anchors.fill: parent
-                menuOpen: financeWindow.menuOpen
-                onToggleRequested: financeWindow.toggle()
+                menuOpen: financeWidgetHost.menuOpen
+                onToggleRequested: financeWidgetHost.toggle()
             }
 
-            FinanceW {
-                id: financeWindow
-                TesseractBackend.SpatialWidgetRegistration {
-                    registry: sharedWidgetRegistry
-                    owner: financeWindow
-                    widgetId: "finance"
-                    displayName: "FINANCE"
+            // Keep the closed Finance row known to Space without mounting FinanceW.
+            TesseractBackend.SpatialWidgetRegistration {
+                registry: sharedWidgetRegistry
+                owner: financeWidgetHost.window
+                widgetId: "finance"
+                displayName: "FINANCE"
+            }
+
+            LazyWidgetHost {
+                id: financeWidgetHost
+                widgetId: "finance"
+                asynchronousFirstOpen: true
+                component: Component {
+                    FinanceW {
+                        id: financeWindow
+                        screen: shellRoot.screen
+                        keyboardActive: relationshipFocus.active
+                                        ? relationshipFocus.owner === "finance"
+                                        : shellRoot.controlKeyboardOwner === "finance"
+                        keyboardLock: keyboardOwnership.boostOwner === "finance"
+                        relationshipFocusModeActive: relationshipFocus.active
+                        relationshipFocused: relationshipFocus.owner === "finance"
+
+                        onKeyboardOwnershipRequested:
+                            shellRoot.requestControlKeyboard("finance", "pointer")
+
+                        onMenuOpenChanged: {
+                            if (menuOpen)
+                                shellRoot.requestControlKeyboard("finance", "open");
+                            else
+                                keyboardOwnership.release("finance");
+                        }
+
+                        // Center under Finance horizontally; align its top with
+                        // Hospital/Git's top chassis line vertically.
+                        dockCenterX: shellRoot.margins.left + leftModules.x
+                                     + financeHost.x + financeButton.width / 2
+                        chassisTopY: hospitalWindow.panelTopMargin
+                                     + hospitalWindow.topGlowGutter
+                    }
                 }
-                screen: shellRoot.screen
-                keyboardActive: relationshipFocus.active
-                                ? relationshipFocus.owner === "finance"
-                                : shellRoot.controlKeyboardOwner === "finance"
-                keyboardLock: keyboardOwnership.boostOwner === "finance"
-                relationshipFocusModeActive: relationshipFocus.active
-                relationshipFocused: relationshipFocus.owner === "finance"
-
-                onKeyboardOwnershipRequested:
-                    shellRoot.requestControlKeyboard("finance", "pointer")
-
-                onMenuOpenChanged: {
-                    if (menuOpen)
-                        shellRoot.requestControlKeyboard("finance", "open");
-                    else
-                        keyboardOwnership.release("finance");
-                }
-
-                // Center under Finance horizontally; align its top with
-                // Hospital/Git's top chassis line vertically.
-                dockCenterX: shellRoot.margins.left + leftModules.x
-                             + financeHost.x + financeButton.width / 2
-                chassisTopY: hospitalWindow.panelTopMargin
-                             + hospitalWindow.topGlowGutter
             }
         }
 
@@ -1895,8 +1904,8 @@ PanelWindow {
             || (cpuPlusWindow.menuOpen
                 && cpuPlusWindow.resizeLevel
                    === cpuPlusWindow.resizeSteps.length - 1)
-            || (financeWindow.menuOpen
-                && financeWindow.chassisLevel === "fullscreen")
+            || (financeWidgetHost.menuOpen && financeWidgetHost.window
+                && financeWidgetHost.window.chassisLevel === "fullscreen")
             || (weatherStationWindow.menuOpen
                 && weatherStationWindow.chassisLevel === "fullscreen")
             || (companyNetworkWindow.menuOpen

@@ -119,12 +119,12 @@ assert "WlrLayershell.layer: WlrLayer.Overlay" not in bottom
 assert "readonly property bool fullscreenWidgetActive:" in bottom
 assert "visible: !bottomCenterTrayWindow.fullscreenWidgetActive" in bottom
 for owner in (
-    "gitHost", "apolloHubWindow", "cpuPlusWindow", "financeWindow",
+    "gitHost", "apolloHubWindow", "cpuPlusWindow", "financeWidgetHost",
     "weatherStationWindow", "companyNetworkWindow", "hospitalWindow",
     "forestWindow", "trashWindow",
 ):
     assert owner + ".menuOpen" in bottom, owner
-assert 'financeWindow.chassisLevel === "fullscreen"' in bottom
+assert 'financeWidgetHost.window.chassisLevel === "fullscreen"' in bottom
 assert 'weatherStationWindow.chassisLevel === "fullscreen"' in bottom
 assert 'companyNetworkWindow.chassisLevel === "fullscreen"' in bottom
 assert 'hospitalWindow.panelWidthLevel === 3' in bottom
@@ -153,7 +153,7 @@ const root = {
  gitHost: {menuOpen:false, window:{resizeLevel:1, resizeSteps:[0,1,2,3]}},
  apolloHubWindow: {menuOpen:false, resizeLevel:1, resizeSteps:[0,1,2,3]},
  cpuPlusWindow: {menuOpen:false, resizeLevel:1, resizeSteps:[0,1,2,3]},
- financeWindow: {menuOpen:false, chassisLevel:"compact"},
+ financeWidgetHost: {menuOpen:false, window:null},
  weatherStationWindow: {menuOpen:false, chassisLevel:"compact"},
  companyNetworkWindow: {menuOpen:false, chassisLevel:"standard"},
  hospitalWindow: {menuOpen:false, panelWidthLevel:0},
@@ -182,7 +182,15 @@ for(const key of ["apolloHubWindow", "cpuPlusWindow"]) {
  root[key].menuOpen = false;
  assert.equal(blocked(), false, key + " closed");
 }
-for(const key of ["financeWindow", "weatherStationWindow"]) {
+root.financeWidgetHost.menuOpen = true;
+assert.equal(blocked(), false, "Finance open but not yet built");
+root.financeWidgetHost.window = {chassisLevel:"large"};
+assert.equal(blocked(), false, "Finance non-full tier");
+root.financeWidgetHost.window.chassisLevel = "fullscreen";
+assert.equal(blocked(), true, "Finance fullscreen tier");
+root.financeWidgetHost.menuOpen = false;
+assert.equal(blocked(), false, "Finance closed at full tier");
+for(const key of ["weatherStationWindow"]) {
  root[key].menuOpen = true;
  root[key].chassisLevel = "large";
  assert.equal(blocked(), false, key + " non-full tier");

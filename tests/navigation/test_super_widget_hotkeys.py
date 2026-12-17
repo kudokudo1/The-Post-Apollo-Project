@@ -56,7 +56,7 @@ handler = SHELL.split('target: "controlMenus"', 1)[1].split(
     "// ===== SERVICES", 1)[0]
 routes = {
     "todo": "tasksWindow.toggle();",
-    "finance": "financeWindow.toggle();",
+    "finance": "financeWidgetHost.toggle();",
     "notifications": "notificationsHubWindow.toggle();",
     "apolloHub": "apolloHubWindow.toggle();",
     "clock": "timewWindow.toggle();",

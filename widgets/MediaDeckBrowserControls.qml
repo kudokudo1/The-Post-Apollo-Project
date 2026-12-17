@@ -258,8 +258,11 @@ Item {
                     if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
                 }
                 onFlicked: function(x, y) {
-                    if (interactive && Math.abs(y) > Math.abs(x))
-                        bay.deckHost.highlightRow(bay.deckHost.browseIndex + (y > 0 ? 1 : -1) * Math.min(5, Math.ceil(Math.abs(y)/4)))
+                    if (interactive && Math.abs(y) > Math.abs(x)) {
+                        const last = bay.deckHost.browseItems.length - 1
+                        const target = bay.deckHost.browseIndex + (y > 0 ? 5 : -5)
+                        bay.deckHost.highlightRow(Math.max(0, Math.min(last, target)))
+                    }
                 }
                 onSelectionRequested: if (interactive) bay.deckHost.selectHighlighted()
             }

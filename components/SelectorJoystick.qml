@@ -48,6 +48,9 @@ Item {
     property real wheelRemainder: 0
     property real wheelTime: 0
     property bool wheelPixels: false
+    property bool wheelHorizontal: false
+    property real flickVx: 0
+    property real flickVy: 0
     readonly property real repeatRate: {
         const distance = Math.hypot(dragX,dragY)
         if (!dragging || distance <= scrollDeadZone) return 0
@@ -66,6 +69,7 @@ Item {
         dragScreen=screen; dragWidth=screen.width; dragHeight=screen.height
         dx=0;dy=0;dragX=0;dragY=0;vx=0;vy=0;arc=0;angleValid=false
         lastTime=Date.now();stepProgress=0;repeatTime=0;emittedStep=false
+        flickVx=0;flickVy=0
         dragging=true
         return true
     }
@@ -75,6 +79,7 @@ Item {
             return
         }
         const current = art.mapToGlobal(px,py)
+        const previousX=dragX, previousY=dragY
         dragX=current.x-dragOrigin.x
         dragY=current.y-dragOrigin.y
         const x=dragX/Math.max(1,art.travel), y=dragY/Math.max(1,art.travel)
@@ -82,6 +87,11 @@ Item {
         const nx=x/r, ny=y/r
         const now=Date.now()
         const dt=Math.max(8,now-lastTime)/1000
+        // Screen velocity is separate from the capped artwork; a sharp flick
+        // can still be recognized after the cap is already bottomed out.
+        const carry=now-lastTime<100 ? 0.3 : 0
+        flickVx=carry*flickVx+(1-carry)*(dragX-previousX)/dt
+        flickVy=carry*flickVy+(1-carry)*(dragY-previousY)/dt
         vx=0.5*vx+0.5*(nx-dx)/dt
         vy=0.5*vy+0.5*(ny-dy)/dt
         dx=nx;dy=ny;lastTime=now
@@ -117,9 +127,13 @@ Item {
         if (Math.abs(dragX)>Math.abs(dragY)) stepped(dragX>0?1:-1,0)
         else stepped(0,dragY>0?1:-1)
     }
-    function release(allowFlick) {
-        if (allowFlick && repeatRate>0 && Date.now()-lastTime<100 && Math.hypot(vx,vy)>4)
-            flicked(vx,vy)
+    function isVerticalFlick(now) {
+        return repeatRate>0 && now-lastTime<90
+            && Math.abs(flickVy)>=800 && Math.abs(flickVy)>Math.abs(flickVx)*1.25
+            && flickVy*dragY>0
+    }
+    function release(flick) {
+        if (flick) flicked(flickVx,flickVy)
         dragging=false;dragScreen=null;dragX=0;dragY=0
         repeatStep.stop()
         spring.start()
@@ -129,6 +143,7 @@ Item {
         dragging=false;alternate=false;flash=false
         repeatStep.stop();spring.stop();flashTimer.stop()
         dragScreen=null;dragX=0;dragY=0;stepProgress=0;repeatTime=0
+        flickVx=0;flickVy=0
         dx=0;dy=0;vx=0;vy=0;angleValid=false;arc=0
     }
     function wheelScroll(event) {
@@ -137,15 +152,18 @@ Item {
         const delta = pixels ? event.pixelDelta : event.angleDelta
         if (Math.abs(delta.y) <= Math.abs(delta.x)) return false
         const now = Date.now()
-        if (now-wheelTime>260 || pixels!==wheelPixels || wheelRemainder*delta.y<0)
+        const horizontal = (event.modifiers & Qt.ShiftModifier) !== 0
+        if (now-wheelTime>260 || pixels!==wheelPixels || horizontal!==wheelHorizontal
+                || wheelRemainder*delta.y<0)
             wheelRemainder=0
-        wheelPixels=pixels;wheelTime=now
+        wheelPixels=pixels;wheelHorizontal=horizontal;wheelTime=now
         const unit = pixels ? 28 : 120
         wheelRemainder+=delta.y
         const count = Math.min(4,Math.floor(Math.abs(wheelRemainder)/unit))
         const direction = wheelRemainder>0 ? -1 : 1
         wheelRemainder=(Math.abs(wheelRemainder)%unit)*(-direction)
-        for (let i=0;i<count && interactive && visible;i++) stepped(0,direction)
+        for (let i=0;i<count && interactive && visible;i++)
+            stepped(horizontal ? direction : 0,horizontal ? 0 : direction)
         return true
     }
     onInteractiveChanged: if (!interactive) cancel()
@@ -317,9 +335,12 @@ Item {
                 if (event.button===Qt.RightButton) {
                     if (stick.alternate) {stick.alternate=false;stick.select()}
                 } else if (stick.dragging) {
-                    if (!stick.emittedStep && stick.repeatRate>0 && Date.now()-stick.lastTime<190 && Math.abs(stick.arc)<0.2)
+                    const now=Date.now()
+                    const flick=stick.isVerticalFlick(now)
+                    if (!flick && !stick.emittedStep && stick.repeatRate>0
+                            && now-stick.lastTime<190 && Math.abs(stick.arc)<0.2)
                         stick.step()
-                    stick.release(true)
+                    stick.release(flick)
                 }
             }
             onWheel: function(event) {event.accepted=stick.wheelScroll(event)}

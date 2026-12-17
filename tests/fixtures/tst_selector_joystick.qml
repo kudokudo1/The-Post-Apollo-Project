@@ -18,11 +18,12 @@ Item {
         }
     }
     SignalSpy { id: steps; target: joy; signalName: "stepped" }
+    SignalSpy { id: flick; target: joy; signalName: "flicked" }
     SignalSpy { id: selection; target: joy; signalName: "selectionRequested" }
     TestCase {
         name: "SelectorJoystickScreenRate"
         when: testWindow.visible
-        function init() { steps.clear();selection.clear();joy.cancel();joy.x=80;joy.y=80;joy.width=136 }
+        function init() { steps.clear();selection.clear();flick.clear();joy.cancel();joy.x=80;joy.y=80;joy.width=136 }
         function cleanup() { joy.cancel() }
         function test_heldBeyondCap() {
             mousePress(surface,148,148,Qt.LeftButton)
@@ -60,13 +61,48 @@ Item {
             compare(steps.count,2)
             compare(steps.signalArguments[1][0],0)
             compare(steps.signalArguments[1][1],1)
+            mouseWheel(surface,148,148,0,120,Qt.NoButton,Qt.ShiftModifier)
+            compare(steps.count,3)
+            compare(steps.signalArguments[2][0],-1)
+            compare(steps.signalArguments[2][1],0)
+            mouseWheel(surface,148,148,0,-120,Qt.NoButton,Qt.ShiftModifier)
+            compare(steps.count,4)
+            compare(steps.signalArguments[3][0],1)
+            compare(steps.signalArguments[3][1],0)
             mouseWheel(surface,148,148,120,0)
-            compare(steps.count,2)
+            compare(steps.count,4)
             compare(selection.count,0)
             joy.interactive=false
             mouseWheel(surface,148,148,0,-120)
-            compare(steps.count,2)
+            compare(steps.count,4)
             joy.interactive=true
+        }
+        function test_deliberateFlickOnly() {
+            mousePress(surface,148,148,Qt.LeftButton)
+            mouseMove(surface,183,148,45,Qt.LeftButton)
+            mouseMove(surface,148,183,45,Qt.LeftButton)
+            mouseMove(surface,113,148,45,Qt.LeftButton)
+            mouseMove(surface,148,113,45,Qt.LeftButton)
+            mouseMove(surface,148,285,25,Qt.LeftButton)
+            mouseRelease(surface,148,285,Qt.LeftButton)
+            compare(flick.count,1)
+            verify(flick.signalArguments[0][1] > 800)
+            compare(selection.count,0)
+            wait(380)
+            joy.cancel()
+            mousePress(surface,148,148,Qt.LeftButton)
+            mouseMove(surface,148,225,20,Qt.LeftButton)
+            mouseMove(surface,148,155,20,Qt.LeftButton)
+            mouseRelease(surface,148,155,Qt.LeftButton)
+            compare(flick.count,1)
+            wait(380)
+            joy.cancel()
+            mousePress(surface,148,148,Qt.LeftButton)
+            mouseMove(surface,148,230,25,Qt.LeftButton)
+            wait(170)
+            mouseRelease(surface,148,230,Qt.LeftButton)
+            compare(flick.count,1)
+            compare(selection.count,0)
         }
         function test_cancelAndGeometry() {
             wait(400)

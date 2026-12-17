@@ -293,6 +293,8 @@ Item {
 
     readonly property int stripWidth: 112
     readonly property int stripGap: 8
+    // Keep the mute perimeter fade inside the still-clipped scroll viewport.
+    readonly property int muteGlowClearance: 16
     component VolumeStrip: Item {
         id: strip
         required property var node
@@ -435,15 +437,15 @@ Item {
                 color: Colors.cyan
             }
         }
-        ActionButton {
+        ApolloMixerMuteButton {
             id: mute
             objectName: strip.kind + "-mute"
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: pane.muteGlowClearance
             anchors.horizontalCenter: parent.horizontalCenter
             width: 80
             height: 25
             label: strip.audio && strip.audio.muted ? "UNMUTE" : "MUTE"
-            accentColor: Colors.red
             selected: !!strip.audio && strip.audio.muted
             available: !!strip.audio && typeof strip.audio.muted === "boolean"
             Accessible.name: label + " " + strip.label + " " + strip.detail

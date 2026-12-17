@@ -881,6 +881,10 @@ PanelWindow {
 
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            plasticMaterial: deck.transportMode === "mpd" ? ({
+                                base: idleFillColor, edge: activeBorderColor,
+                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                            }) : null
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
@@ -891,6 +895,10 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            plasticMaterial: deck.transportMode === "mpd" ? ({
+                                base: idleFillColor, edge: activeBorderColor,
+                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                            }) : null
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
@@ -906,6 +914,10 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            plasticMaterial: deck.transportMode === "mpd" ? ({
+                                base: idleFillColor, edge: activeBorderColor,
+                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                            }) : null
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
@@ -930,6 +942,7 @@ PanelWindow {
                         height: 194
                         deckHost: deck
                         controller: headless
+                        moldedKeys: deck.transportMode === "mpd"
                         opacity: deck.transportMode === "mpd" ? 1.0 : 0.30
                         enabled: deck.transportMode === "mpd"
                     }

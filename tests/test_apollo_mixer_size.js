@@ -65,3 +65,26 @@ test("active drag targets survive layer-shell size and padding updates",()=>{
     assert.match(strips,/width: horizontal \? scope.width/);
     assert.doesNotMatch(strips,/model: \[|required property var modelData/);
 });
+
+test("bottom cap uses a mapped same-output reference, otherwise the shared fallback",()=>{
+    const reference={panelTopMargin:2,height:1045,frameInset:8};
+    assert.equal(policy.visibleBottom(1080,9,reference),1039);
+    assert.equal(policy.visibleBottom(1080,9,null),1067);
+    assert.equal(policy.visibleBottom(1080,9,{...reference,height:0}),1067);
+    assert.equal(policy.visibleBottom(1080,9,{...reference,height:9000}),1080);
+    const owner=read("widgets/ApolloMixerW.qml");
+    assert.match(owner,/screen.name === notificationsReference.screen.name/);
+    assert.match(owner,/matchingNotificationsOutput \? notificationsReference : null/);
+    assert.match(owner,/chassisTopInset, chassisBottomGap, right/);
+    const shell=read("shell.qml"), dock=read("modules/Volumebar.qml");
+    assert.match(shell,/mixerNotificationsReference: notificationsHubWindow/);
+    assert.match(dock,/item.notificationsReference = Qt.binding/);
+    assert.doesNotMatch(shell,/mixerWindow.chassisLevel === "fullscreen"/);
+});
+
+test("vertical drag reaches FULL even with a capped, rounded final plateau",()=>{
+    const capped=[...knots.slice(0,3),{width:1920,height:1034,right:0}];
+    const start={tick:67,rightDistance:1000,topDistance:400,xSign:0,ySign:1};
+    assert.equal(policy.dragTick(1000,450,start,capped,67),100);
+    assert.equal(policy.dragTick(1000,400,start,capped,67),67);
+});

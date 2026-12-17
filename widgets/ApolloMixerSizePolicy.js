@@ -29,9 +29,20 @@ function dragTick(rightDistance, topDistance, start, knots, previous) {
     const baseline = frameAt(start.tick, knots);
     const xSign = start.xSign === undefined ? 1 : start.xSign;
     const ySign = start.ySign === undefined ? 1 : start.ySign;
-    const raw = nearestTick(baseline.width + baseline.right + xSign * (rightDistance - start.rightDistance),
-                            baseline.height + ySign * (topDistance - start.topDistance), knots, previous, true,
-                            xSign !== 0, ySign !== 0);
+    const width = baseline.width + baseline.right + xSign * (rightDistance - start.rightDistance);
+    const height = baseline.height + ySign * (topDistance - start.topDistance);
+    const first = knots[0], last = knots[knots.length - 1];
+    const passFullX = xSign !== 0 && width > last.width + last.right;
+    const passFullY = ySign !== 0 && height > last.height;
+    // Rounded/duplicate measurements can leave multiple equal-size ticks.
+    // Moving beyond an endpoint on the engaged axes must reach the endpoint.
+    if ((passFullX || passFullY) && (!xSign || width >= last.width + last.right)
+            && (!ySign || height >= last.height)) return 100;
+    const passCompactX = xSign !== 0 && width < first.width + first.right;
+    const passCompactY = ySign !== 0 && height < first.height;
+    if ((passCompactX || passCompactY) && (!xSign || width <= first.width + first.right)
+            && (!ySign || height <= first.height)) return 0;
+    const raw = nearestTick(width, height, knots, previous, true, xSign !== 0, ySign !== 0);
     for (const stop of stops) {
         if (Math.abs(raw - stop) <= (previous === stop ? 3 : 1))
             return stop;
@@ -67,4 +78,14 @@ function perimeterAxes(x, y, width, height) {
     const top = y <= near, bottom = y >= height - near;
     return {hit: left || right || top || bottom, x: left ? 1 : right ? -1 : 0,
             y: top ? -1 : bottom ? 1 : 0};
+}
+
+// Same measurement and fallback as GitW and CPU++. Reference output matching
+// is done by the Mixer owner before passing the compositor-resolved geometry.
+function visibleBottom(screenHeight, topInset, reference) {
+    const fallback = Math.max(1, screenHeight - 13);
+    const bottom = reference && Number.isFinite(reference.height) && reference.height > 0
+        && Number.isFinite(reference.panelTopMargin) && Number.isFinite(reference.frameInset)
+        ? Math.floor(reference.panelTopMargin + reference.height - reference.frameInset) : fallback;
+    return Math.max(Math.min(screenHeight, topInset + 1), Math.min(screenHeight, bottom));
 }

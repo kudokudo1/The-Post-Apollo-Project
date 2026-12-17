@@ -13,7 +13,14 @@ PanelWindow {
     property bool menuOpen: false
     property int sizeTick: 0
     readonly property int chassisTopInset: 9
-    readonly property int chassisBottomGap: 8
+    // GitW/CPU++ use the mapped Notifications visible bottom. A reference
+    // from another output is never valid, even when its dimensions match.
+    property var notificationsReference: null
+    readonly property bool matchingNotificationsOutput: !!screen && !!notificationsReference
+        && !!notificationsReference.screen && screen.name === notificationsReference.screen.name
+    readonly property int visualBottomY: CustomSize.visibleBottom(viewportHeight, chassisTopInset,
+        matchingNotificationsOutput ? notificationsReference : null)
+    readonly property int chassisBottomGap: viewportHeight - visualBottomY
     readonly property int viewportWidth: screen ? screen.width : 2560
     readonly property int viewportHeight: screen ? screen.height : 1440
     readonly property var sizeKnots: ChassisSize.levels.map((level, index) => {

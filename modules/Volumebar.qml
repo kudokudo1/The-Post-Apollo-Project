@@ -278,6 +278,7 @@ DockButton {
     // The existing dock delegates only left-click to the preview panel.
     // Right-click and wheel remain the existing audio mutations below.
     property var mixerOutput: null
+    property var mixerNotificationsReference: null
     readonly property var mixerWindow: mixerLoader.item
     Accessible.name: "Volume and Apollo Mixer"
     Accessible.description: "Left-click to open or close Apollo Mixer. Right-click to mute. Scroll to adjust volume."
@@ -293,6 +294,7 @@ DockButton {
         source: Quickshell.shellPath("widgets/ApolloMixerW.qml")
         onLoaded: {
             item.screen = Qt.binding(() => volumebarDock.mixerOutput);
+            item.notificationsReference = Qt.binding(() => volumebarDock.mixerNotificationsReference);
             item.toggle();
         }
     }

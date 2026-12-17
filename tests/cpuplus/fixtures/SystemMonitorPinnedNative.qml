@@ -363,11 +363,38 @@ ShellRoot {
                 smoke.phase++;
                 return;
             }
+            if (smoke.phase === 11) {
+                const family=smoke.find(scroll,"systemMonitorMemoryFolder");
+                if (!smoke.check(family && family.visible && family.label.includes("PARENT PID 2900")
+                    && scroll.count === 1, "verified unfamiliar family starts collapsed")) return;
+                family.leftClicked(null);
+                smoke.phase++;
+                return;
+            }
+            if (smoke.phase === 12) {
+                if (!smoke.check(scroll.count === 4 && scroll.model[3].pid === 2902
+                    && scroll.model[3]._memoryProcessDepth === 2 && fakeController.calls === 1,
+                    "expanded grandchild maintains exact PID and depth with no action")) return;
+                const family=smoke.find(scroll,"systemMonitorMemoryFolder");
+                family.leftClicked(null);
+                smoke.phase++;
+                return;
+            }
+            if (smoke.phase === 13) {
+                if (!smoke.check(scroll.count === 1, "generic family collapses")) return;
+                console.log("SYSTEM_PIN_NATIVE_PASS");
+                smoke.done = true;
+                Qt.quit();
+                return;
+            }
             if (!smoke.check(value && String(value.color) === "#ffffff"
                 && String(value.haloColor) === "#ffffff", "White instrument uses white rather than cyan glow")) return;
-            console.log("SYSTEM_PIN_NATIVE_PASS");
-            smoke.done = true;
-            Qt.quit();
+            const row=(pid,ppid,startTicks,name)=>({pid,ppid,startTicks,comm:name,name,
+                user:"fixture",valueText:"12 MiB",killable:false});
+            fakeController.testGraphClock = Date.now();
+            fakeController.rows = [row(2902,2901,43,"helper"),row(2901,2900,42,"worker"),row(2900,91,41,"unfamiliar")];
+            fakeController.record=Object.assign({},fakeController.record,{id:"memory:family",category:"MEMORY"});
+            smoke.phase++;
         }
     }
     Component.onCompleted: if (!armed) Qt.quit()

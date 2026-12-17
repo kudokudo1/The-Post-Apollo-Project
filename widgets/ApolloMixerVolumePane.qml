@@ -443,7 +443,8 @@ Item {
             width: 80
             height: 25
             label: strip.audio && strip.audio.muted ? "UNMUTE" : "MUTE"
-            accentColor: strip.audio && strip.audio.muted ? Colors.red : Colors.cyan
+            accentColor: Colors.red
+            selected: !!strip.audio && strip.audio.muted
             available: !!strip.audio && typeof strip.audio.muted === "boolean"
             Accessible.name: label + " " + strip.label + " " + strip.detail
             onLeftClicked: pane.toggleMute(strip.node, strip.audio, strip.kind)
@@ -453,10 +454,11 @@ Item {
     GohuText {
         id: status
         anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.margins: 12
-        anchors.right: speakerPicker.left
-        anchors.rightMargin: 8
+        anchors.left: speakerPicker.right
+        anchors.right: parent.right
+        anchors.topMargin: 12
+        anchors.leftMargin: 8
+        anchors.rightMargin: 12
         elide: Text.ElideRight
         text: !pane.connected ? "AUDIO DISCONNECTED"
               : pane.rows.length ? "APP PLAYBACK // LIVE STREAMS"
@@ -467,11 +469,11 @@ Item {
         id: speakerPicker
         objectName: "mixer-output-picker"
         anchors.top: parent.top
-        anchors.right: parent.right
+        anchors.left: parent.left
         anchors.topMargin: 6
-        anchors.rightMargin: 12
-        width: Math.min(155, Math.max(94, pane.width * 0.48))
-        height: 24
+        anchors.leftMargin: 12
+        width: 28
+        height: width
         active: pane.monitoring
         options: pane.speakerOptions
         currentOutput: pane.output

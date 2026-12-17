@@ -54,7 +54,7 @@ class Custody:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as e:
                 raise Hold("EXCLUSIVE OWNER ALREADY EXISTS") from e
-            if self.marker.exists() or self.marker.is_symlink():
+            if any(path.exists() or path.is_symlink() for path in (self.marker, self.root / "held-pull.json")):
                 raise Hold("UNRECONCILED WRITER INTENT // NO FALLBACK")
             self.lease = fd
         except BaseException:
@@ -106,11 +106,12 @@ class Custody:
             os.fsync(stream.fileno())
         self.sync_dir()
 
-    def request(self, reader, ticket, snapshot, *, succeeded=False):
+    def request(self, reader, ticket, snapshot, *, succeeded=False, metadata=None, detail=""):
         envelope = {"epoch": self.env["GITW_PRIVATE_FIXTURE_EPOCH"], "token": self.env["GITW_PRIVATE_FIXTURE_TOKEN"],
-                    "ticket": ticket, "snapshot": snapshot, "succeeded": succeeded,
-                    "metadata": {"durableSession": True, "custodySession": self.env["GITW_PRIVATE_FIXTURE_EPOCH"],
-                                 "custodyRequestId": ticket["requestId"]}}
+                    "ticket": ticket, "snapshot": snapshot, "succeeded": succeeded, "detail": detail,
+                    "metadata": dict(metadata or {}, durableSession=True,
+                                     custodySession=self.env["GITW_PRIVATE_FIXTURE_EPOCH"],
+                                     custodyRequestId=ticket["requestId"])}
         self.socket.sendall((json.dumps(envelope) + "\n").encode())
         line = reader.readline(8193)
         if not line or len(line) > 8192:
@@ -140,7 +141,7 @@ class Custody:
                 return json.loads(raw)
         try:
             intent = load(self.marker, 8192)
-            checkpoint, overlay = load(base, 32 * 1024 * 1024), load(delta, 32 * 1024 * 1024)
+            checkpoint, overlay = load(base, 64 * 1024 * 1024), load(delta, 64 * 1024 * 1024)
             generation = checkpoint["checkpointGeneration"]
             if (checkpoint["schemaVersion"] != 1 or overlay["deltaVersion"] != 1
                     or type(generation) is not int or generation < 1 or generation != overlay["baseGeneration"]

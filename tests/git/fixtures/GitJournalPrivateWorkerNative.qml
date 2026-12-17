@@ -18,6 +18,7 @@ ShellRoot {
         && epoch.length === 40 && token.length === 48
     readonly property bool brokerOnly: Quickshell.env("GITW_PRIVATE_FIXTURE_BROKER_ONLY") === "1"
     property bool brokerAdmitted: false
+    readonly property bool brokerPull: brokerOnly && Quickshell.env("GITW_PRIVATE_FIXTURE_BROKER_PULL") === "1"
     property double lastRequest: 0
     property var active: null
     property double reviewRevision: 0
@@ -39,6 +40,7 @@ ShellRoot {
             id: connection
 
             property double lastReview: 0
+            property bool brokerActor: false
             property var review: null
 
             function sendReview(request, result) {
@@ -111,7 +113,7 @@ ShellRoot {
                         return;
                     }
 
-                    if (worker.brokerOnly) {
+                    if (worker.brokerOnly && !connection.brokerActor) {
                         const probe = message.actor;
                         if (text.length > 512 || worker.brokerAdmitted || typeof probe !== "string"
                                 || !/^[a-f0-9]{48}$/.test(probe)) {
@@ -119,9 +121,15 @@ ShellRoot {
                             return;
                         }
                         worker.brokerAdmitted = true;
+                        connection.brokerActor = true;
                         connection.write(JSON.stringify({type: "ACTOR", challenge: probe,
                             epoch: worker.epoch, write: false}) + "\n");
                         connection.flush();
+                        return;
+                    }
+
+                    if (worker.brokerOnly && (!worker.brokerPull || !ticket || ticket.action !== "pull")) {
+                        connection.connected = false;
                         return;
                     }
 

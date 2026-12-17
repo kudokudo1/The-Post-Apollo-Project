@@ -1007,8 +1007,8 @@ PanelWindow {
                                 { label: "PLAY", action: "play", symbol: "play", name: "Play or resume" },
                                 { label: "PAUSE", action: "pause", symbol: "pause", name: "Pause" },
                                 { label: "NEXT", action: "next", symbol: "next", name: "Next track" },
-                                { label: "-5 SEC", action: "rewind5", symbol: "rewind", name: "Rewind 5 seconds" },
-                                { label: "+5 SEC", action: "forward5", symbol: "forward", name: "Fast-forward 5 seconds" },
+                                { action: "rewind5", symbol: "rewind", name: "Rewind 5 seconds", badge: "5s" },
+                                { action: "forward5", symbol: "forward", name: "Fast-forward 5 seconds", badge: "5s" },
                                 { label: "STOP", action: "stop", symbol: "stop", name: "Stop" }
                             ]
                             PlaybackTransportKey {
@@ -1030,7 +1030,7 @@ PanelWindow {
                                 height: 38
                                 objectName: "mediaDeckTransportKey_" + modelData.action
                                 compactMaterial: deck.plasticMaterial
-                                buttonText: modelData.label
+                                compactSeekBadge: modelData.badge || ""
                                 accessibleLabel: modelData.name
                                 symbol: modelData.symbol
                                 enabled: canControl

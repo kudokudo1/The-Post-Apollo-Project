@@ -216,7 +216,14 @@ CHROME = (ROOT / "components/WidgetChrome.qml").read_text()
 assert GIT.count("id: gitChromeFrame") == 1
 assert "SharedComponents.CrossCloseButton {" not in GIT
 assert 'managedCloseAccessibleName: "Close Git/GitHub window"' in GIT
-assert "onManagedCloseRequested: root.close()" in GIT
+# The opt-in warm-close probe may log dispatch, but the shared header must
+# still invoke the owner close unconditionally within that same handler.
+git_chrome = GIT.split("id: gitChromeFrame", 1)[1].split("managedHeaderExtras:", 1)[0]
+assert re.search(
+    r"onManagedCloseRequested:\s*(?:root\.close\(\)"
+    r'|\{\s*(?:root\.traceGitClose\("[^"\n]+"\);\s*)?root\.close\(\);?\s*\})',
+    git_chrome,
+), "Git's managed Close must dispatch directly to the owner"
 assert CHROME.count("CrossCloseButton {") == 1
 assert "Accessible.name: root.closeAccessibleName" in CHROME
 assert "onCloseRequested: panelFrame.managedCloseRequested()" in FRAME

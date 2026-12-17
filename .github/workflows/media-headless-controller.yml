@@ -124,9 +124,8 @@ jobs:
                   onTriggered: {
                       const finish = Components.Colors.shelfPlastic;
                       const housing = named(deck.contentItem, 'mediaDeckPlasticHousing');
-                      const insert = named(deck.contentItem, 'mediaDeckMpdControlPlastic');
-                      if (housing && insert && insert.materialActive && Qt.colorEqual(insert.plastic, finish.edge) &&
-                          !Qt.colorEqual(insert.plastic, deck.plasticMaterial.base) && !deck.menuOpen && Qt.colorEqual(housing.plastic, finish.base) &&
+                      const well = named(deck.contentItem, "mediaDeckControlMountingWell");
+                      if (housing && well && !well.backingEnabled && !deck.menuOpen && Qt.colorEqual(housing.plastic, finish.base) &&
                           Qt.colorEqual(housing.plasticEdge, finish.edge) &&
                           Qt.colorEqual(housing.plasticHighlight, finish.highlight) &&
                           Qt.colorEqual(housing.recessShadow, finish.recess) && deck.housingMaterial.base === finish.base &&
@@ -135,7 +134,7 @@ jobs:
                           deck.housingMaterial.recess === finish.recess &&
                           deck.plasticMaterial.base !== finish.base) {
                           deck.transportMode = "mpris";
-                          if (insert.materialActive) { Qt.quit(); return; }
+                          if (!well.backingEnabled) { Qt.quit(); return; }
                           deck.plasticPreset = "apollo-purple";
                           if (deck.housingMaterial.base === deck.plasticMaterial.base)
                               console.info("MP3_SHELF_HOUSING_PASS");

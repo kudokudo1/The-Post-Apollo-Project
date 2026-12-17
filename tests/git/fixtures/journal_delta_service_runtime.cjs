@@ -46,7 +46,7 @@ function create(disk, requested=true, limit=48, cold=false) {
         console, JSON, Date, String, Number, Boolean, Array, Object, Math,
         repositoryPath:"/synthetic/repo", schemaVersion:1,
         maxEntries:500, serial:0, entries:[], encodedEntries:[],
-        deltaRequested:requested, deltaActive:false,
+        deltaRequested:requested, deltaActive:false, checkpointWritesProhibited:false,
         loadRequested:false, storageReady:false, storageError:"", checkpointGeneration:0,
         journalWriteStatus:0, journalWriteError:"",
         deltaWriteStatus:0, deltaWriteError:"",

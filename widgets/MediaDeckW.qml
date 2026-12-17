@@ -518,6 +518,7 @@ PanelWindow {
             parent: deckFrame.contentItem
             anchors.fill: parent
             straightCornerCut: deck.housingCornerCut
+            straightTopCornerRise: deckFrame.managedChrome.item?.closeCapTop ?? deckFrame.managedHeaderTop
             plastic: deck.housingMaterial.base
             plasticEdge: deck.housingMaterial.edge
             plasticHighlight: deck.housingMaterial.highlight

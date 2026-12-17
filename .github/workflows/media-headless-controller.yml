@@ -125,6 +125,21 @@ jobs:
                       const finish = Components.Colors.shelfPlastic;
                       const housing = named(deck.contentItem, 'mediaDeckPlasticHousing');
                       const well = named(deck.contentItem, "mediaDeckControlMountingWell");
+                      function keyVariants(item, labels, matches) {
+                          if (!item) return;
+                          if (labels.includes(item.label)) matches[item.label] = item;
+                          for (const child of item.children || []) keyVariants(child, labels, matches);
+                      }
+                      const labels = ["HI-FI / MPD", "USE MPRIS", "LIBRARY", "SEARCH", "ENTER", "SELECT", "LOAD"];
+                      const matches = {};
+                      keyVariants(deck.contentItem, labels, matches);
+                      if (!labels.every(label => matches[label] && matches[label].plasticFace &&
+                          Qt.colorEqual(matches[label].plasticMaterial.base, matches[label].idleFillColor))) {
+                          console.error("HIFI_UPPER_KEYS_FAIL", Object.keys(matches));
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_UPPER_KEYS_PASS");
                       if (housing && well && !well.backingEnabled && !deck.menuOpen && Qt.colorEqual(housing.plastic, finish.base) &&
                           Qt.colorEqual(housing.plasticEdge, finish.edge) &&
                           Qt.colorEqual(housing.plasticHighlight, finish.highlight) &&
@@ -164,3 +179,4 @@ jobs:
             timeout 30s quickshell --no-color -p "$fixture" |& tee "$work/log"
 
           grep -q 'INFO qml: MP3_SHELF_HOUSING_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"

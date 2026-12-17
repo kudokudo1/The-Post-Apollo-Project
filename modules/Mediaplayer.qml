@@ -753,6 +753,7 @@ Item {
     DedicatedHifiSetupOwner {
         id: dedicatedSetup
         localOpen: mediaRoot.deckOpen && deckPanel.transportMode === "mpd"
+        librarySelected: deckPanel.catalogSource === "local-mpd"
     }
     MediaDeckW {
         id: deckPanel

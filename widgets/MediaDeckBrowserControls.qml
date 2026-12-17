@@ -28,6 +28,7 @@ Item {
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
+            objectName: "mediaDeckCatalogSourceKey"
             anchors { right: parent.right; top: parent.top }
             width: 84
             height: parent.height
@@ -37,8 +38,9 @@ Item {
             labelPixelSize: 10
             available: !bay.moldedKeys || bay.enabled
             // Ordinary ActionButton: no specialized/latched selection face.
-            onClicked: bay.deckHost.toggleCatalogSource()
+            onTriggered: bay.deckHost.toggleCatalogSource()
         }
+
 
         Rectangle {
             id: queryBezel

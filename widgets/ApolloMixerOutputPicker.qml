@@ -13,6 +13,7 @@ FocusScope {
     property string currentTitle: "CURRENT OUTPUT"
     property string defaultHint: "SYSTEM DEFAULT // APPS MAY KEEP THEIR ROUTE"
     property string activeLabel: "current default"
+    property bool alignPopupRight: false
     property real maximumPopupWidth: 320
     property real maximumPopupHeight: 260
     readonly property bool opened: popup.opened
@@ -44,7 +45,7 @@ FocusScope {
         // The parent is the square OUT opener. Do not dismiss it on OUT's
         // press: ActionButton owns the toggle on release.
         parent: root
-        x: 0
+        x: root.alignPopupRight ? root.width - width : 0
         y: root.height + 4
         width: Math.min(root.maximumPopupWidth, 315)
         height: Math.min(root.maximumPopupHeight, Math.max(112, 100 + devices.count * 42))

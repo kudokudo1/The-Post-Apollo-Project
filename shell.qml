@@ -1280,43 +1280,83 @@ PanelWindow {
                 }
             }
 
-            // Cold-open chassis. Closing this surface also cancels opening intent.
+            // Keep the stationary Git chassis through incubation AND the
+            // first real controls frame. Loader.active alone is not a frame.
             PanelWindow {
-                visible: gitHost.menuOpen && !gitHost.built
+                id: gitColdChassis
+                objectName: "gitColdChassis"
+                readonly property var builtWindow: gitHost.window
+                readonly property int leftEdge: 600
+                readonly property int gutter: 14
+                readonly property int topGutter: 9
+                readonly property int bottomEdge: Math.max(1, Math.floor(
+                    notificationsHubWindow.panelTopMargin
+                    + notificationsHubWindow.height - notificationsHubWindow.frameInset))
+                readonly property int chassisWidth: Math.min(1120,
+                    Math.max(1, (screen ? screen.width : 2560) - leftEdge - gutter))
+                readonly property int chassisHeight: Math.min(790,
+                    Math.max(1, bottomEdge - topGutter))
+
+                visible: gitHost.menuOpen
+                    && (!builtWindow || !builtWindow.firstOpenControlsFrame)
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 anchors { top: true; left: true }
-                margins { top: 9; left: 600 }
+                margins { top: 0; left: leftEdge - gutter }
                 exclusiveZone: 0
                 WlrLayershell.layer: WlrLayer.Overlay
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-                implicitWidth: Math.min(1120, Math.max(1, (screen ? screen.width : 2560) - 614))
-                implicitHeight: Math.min(790, Math.max(1, (screen ? screen.height : 1440) - 22))
-                color: Colors.black
+                WlrLayershell.keyboardFocus: visible && (!builtWindow || !builtWindow.menuOpen)
+                    ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+                implicitWidth: chassisWidth + gutter * 2
+                implicitHeight: chassisHeight + topGutter + gutter
+                color: "transparent"
+                surfaceFormat.opaque: false
+                // Even if the compositor keeps this surface above the real one
+                // during handoff, it never grabs the real controls' input.
+                mask: Region { item: coldClose }
                 Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
+                    x: gitColdChassis.gutter
+                    y: gitColdChassis.topGutter
+                    width: gitColdChassis.chassisWidth
+                    height: gitColdChassis.chassisHeight
+                    color: Colors.black
                     border.color: Colors.orange
-                    GohuText {
-                        anchors { top: parent.top; left: parent.left; margins: 12 }
-                        text: "GIT // LOCAL REPOSITORY"
-                        color: Colors.orange
-                    }
-                    GohuText {
-                        anchors.centerIn: parent
-                        text: "OPENING GIT…"
-                        color: Colors.white
-                    }
                     Rectangle {
-                        anchors { top: parent.top; right: parent.right; margins: 8 }
-                        width: 54
-                        height: 26
-                        color: Colors.black
-                        border.color: Colors.red
-                        GohuText { anchors.centerIn: parent; text: "CLOSE"; color: Colors.red }
-                        MouseArea { anchors.fill: parent; onClicked: gitHost.close() }
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        color: "transparent"
+                        border.color: Colors.cyan
+                        opacity: 0.70
                     }
-                    Shortcut { sequence: "Esc"; enabled: gitHost.menuOpen && !gitHost.built; onActivated: gitHost.close() }
                 }
+                GohuText {
+                    x: 12
+                    y: 12
+                    height: 34
+                    verticalAlignment: Text.AlignVCenter
+                    text: "GIT // LOCAL REPOSITORY"
+                    font.pixelSize: 16
+                    color: Colors.magenta
+                }
+                GohuText {
+                    anchors.centerIn: parent
+                    text: "OPENING GIT…"
+                    color: Colors.white
+                }
+                CrossCloseButton {
+                    id: coldClose
+                    objectName: "gitColdClose"
+                    anchors { top: parent.top; right: parent.right; topMargin: 12; rightMargin: 12 }
+                    width: implicitWidth
+                    height: width * 16 / 17
+                    washSafePerimeter: true
+                    idleFillColor: "#000000"
+                    hoverFillColor: "#000000"
+                    pressedFillColor: "#000000"
+                    pressedForegroundColor: Colors.white
+                    Accessible.name: "Close Git/GitHub window"
+                    onCloseRequested: gitHost.close()
+                }
+                Shortcut { sequence: "Esc"; enabled: gitColdChassis.visible; onActivated: gitHost.close() }
             }
 
             // Built on first open, never torn down (memory: PR 1).

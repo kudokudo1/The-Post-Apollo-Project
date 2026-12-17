@@ -97,6 +97,21 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert red.property("redActionFace") is True
         assert close.property("redActionFace") is False
         assert normal.property("redActionFace") is False
+        red_ink = color(red, "accentColor")
+        for test_item, point, expected in (
+            (red, (240, 30), red_ink),
+            (normal, (240, 95), red_ink),
+            (custom, (240, 145), color(custom, "idleForegroundColor")),
+            (button, (40, 30), color(button, "hoverBorderColor")),
+        ):
+            idle_ink = color(test_item, "foregroundColor")
+            move(*point)
+            assert test_item.property("hovered"), test_item.objectName()
+            assert color(test_item, "foregroundColor") == expected, test_item.objectName()
+            assert color(test_item, "color") == color(test_item, "hoverFillColor")
+            move(450, 210)
+            assert not test_item.property("hovered"), test_item.objectName()
+            assert color(test_item, "foregroundColor") == idle_ink, test_item.objectName()
         def outline(item):
             return item.findChild(QObject, "actionButtonNormalPerimeter")
         def broad(item, name):

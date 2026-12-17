@@ -65,6 +65,7 @@ Window {
         label: "CUSTOM"
         accentColor: Shared.Colors.red
         idleForegroundColor: Shared.Colors.cyan
+        hoverForegroundColor: Shared.Colors.cyan
     }
     Shared.ActionButton {
         objectName: "deliberateBroadComparison"

@@ -1,0 +1,213 @@
+name: Hi-Fi Deck private MPRIS pointer
+on:
+  pull_request:
+    paths:
+      - "widgets/MediaDeckW.qml"
+      - "services/media/MprisPlaybackAdapter.qml"
+      - "components/DeckButton.qml"
+      - "components/PlaybackTransportKey.qml"
+      - ".github/workflows/hifi-mpris-pointer.yml"
+permissions:
+  contents: read
+jobs:
+  mounted-mpris-pointer:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-dbus python3-gobject-base dbus-daemon git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deliver pointer transport to an isolated fake browser MPRIS endpoint
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-hifi-mpris-pointer.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/bin"
+          chmod 700 "$work/runtime"
+          chown -R nobody "$work/home" "$work/runtime"
+          printf '%s\n' 'xwayland disable' > "$work/sway.conf"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          for i in {1..40}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
+          for command in git pactl wpctl playerctl; do
+            printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/$command"
+            chmod +x "$work/bin/$command"
+          done
+          cat > "$work/fake.py" <<'PY'
+          import os
+          import dbus
+          import dbus.service
+          from dbus.mainloop.glib import DBusGMainLoop
+          from gi.repository import GLib
+
+          ROOT = "org.mpris.MediaPlayer2"
+          PLAYER = ROOT + ".Player"
+          PROPERTIES = "org.freedesktop.DBus.Properties"
+          PATH = "/org/mpris/MediaPlayer2"
+          DBusGMainLoop(set_as_default=True)
+          bus = dbus.SessionBus()
+
+          class Fake(dbus.service.Object):
+              def __init__(self, service):
+                  self.name = dbus.service.BusName(ROOT + "." + service, bus)
+                  self.service = service
+                  super().__init__(self.name, PATH)
+                  self.p = dbus.Dictionary({
+                      "PlaybackStatus": dbus.String("Playing"),
+                      "Metadata": dbus.Dictionary({
+                          "mpris:trackid": dbus.ObjectPath(PATH + "/Track/1"),
+                          "mpris:length": dbus.Int64(180000000),
+                          "xesam:title": dbus.String("Private browser media fixture"),
+                      }, signature="sv"),
+                      "CanControl": dbus.Boolean(True), "CanPlay": dbus.Boolean(True),
+                      "CanPause": dbus.Boolean(True), "CanSeek": dbus.Boolean(True),
+                      "CanGoNext": dbus.Boolean(True), "CanGoPrevious": dbus.Boolean(True),
+                      "Position": dbus.Int64(20000000), "Rate": dbus.Double(1),
+                      "MinimumRate": dbus.Double(1), "MaximumRate": dbus.Double(1),
+                      "Volume": dbus.Double(1), "Shuffle": dbus.Boolean(False),
+                      "LoopStatus": dbus.String("None"),
+                  }, signature="sv")
+
+              @dbus.service.method(PROPERTIES, in_signature="s", out_signature="a{sv}")
+              def GetAll(self, interface):
+                  if interface == PLAYER:
+                      return self.p
+                  return dbus.Dictionary({
+                      "Identity": dbus.String("Brave" if self.service == "brave" else "Proxy"),
+                      "DesktopEntry": dbus.String("brave-browser"),
+                      "CanQuit": dbus.Boolean(False), "CanRaise": dbus.Boolean(False),
+                      "HasTrackList": dbus.Boolean(False),
+                      "SupportedUriSchemes": dbus.Array([], signature="s"),
+                      "SupportedMimeTypes": dbus.Array([], signature="s"),
+                  }, signature="sv") if interface == ROOT else dbus.Dictionary({}, signature="sv")
+
+              @dbus.service.method(PROPERTIES, in_signature="ss", out_signature="v")
+              def Get(self, interface, prop):
+                  return self.GetAll(interface)[prop]
+
+              @dbus.service.signal(PROPERTIES, signature="sa{sv}as")
+              def PropertiesChanged(self, interface, values, invalidated):
+                  pass
+
+              def record(self, method, state=None):
+                  print(f"{self.service}:{method}", flush=True)
+                  if state:
+                      self.p["PlaybackStatus"] = dbus.String(state)
+                      self.PropertiesChanged(PLAYER, {"PlaybackStatus": self.p["PlaybackStatus"]}, [])
+
+              @dbus.service.method(PLAYER)
+              def Pause(self):
+                  self.record("Pause", "Paused")
+
+              @dbus.service.method(PLAYER)
+              def Play(self):
+                  self.record("Play", "Playing")
+
+              @dbus.service.method(PLAYER)
+              def Stop(self):
+                  self.record("Stop", "Stopped")
+
+              @dbus.service.method(PLAYER)
+              def Previous(self):
+                  self.record("Previous")
+
+              @dbus.service.method(PLAYER)
+              def Next(self):
+                  self.record("Next")
+
+              @dbus.service.method(PLAYER, in_signature="x")
+              def Seek(self, offset):
+                  self.record("Seek:" + str(offset))
+
+          # Separate bus connections: both services export the standard same path.
+          player = Fake("brave")
+          bus = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"])
+          proxy = Fake("playerctld")
+          print("FAKE_READY", flush=True)
+          GLib.MainLoop().run()
+          PY
+          cat > "$fixture" <<'QML'
+          import QtQuick
+          import QtTest
+          import Quickshell
+          import "widgets"
+          ShellRoot {
+              id: fixture
+              MediaDeckW { id: deck; menuOpen: true }
+              TestCase { id: pointer; when: false }
+              function find(item, key, value) {
+                  if (!item) return null;
+                  if (item[key] === value) return item;
+                  for (const child of item.children || []) {
+                      const result = find(child, key, value);
+                      if (result) return result;
+                  }
+                  return null;
+              }
+              property int attempts: 0
+              property int step: 0
+              Timer {
+                  running: true; repeat: true; interval: 175
+                  onTriggered: {
+                      const root = deck.contentItem;
+                      if (++fixture.attempts > 35) {
+                          console.error("HIFI_D_BUS_POINTER_FAIL step=" + fixture.step + " name=" + deck.hubSelectedMprisBusName);
+                          Qt.quit();
+                          return;
+                      }
+                      if (fixture.step === 0) {
+                          const next = fixture.find(root, "label", "NEXT PLAYER");
+                          if (!next || !next.visible || !next.available) return;
+                          pointer.mouseClick(next, next.width / 2, next.height / 2);
+                          fixture.step++;
+                          return;
+                      }
+                      if (deck.transportMode !== "mpris" ||
+                              deck.hubSelectedMprisBusName !== "org.mpris.MediaPlayer2.brave") return;
+                      const actions = ["pause", "play", "previous", "next", "rewind5", "forward5", "stop"];
+                      if (fixture.step > actions.length) {
+                          console.info("HIFI_D_BUS_POINTER_PASS");
+                          Qt.quit();
+                          return;
+                      }
+                      const key = fixture.find(root, "objectName", "mediaDeckTransportKey_" + actions[fixture.step - 1]);
+                      if (!key || !key.visible || !key.enabled || !key.available) return;
+                      pointer.mouseClick(key, key.width / 2, key.height / 2);
+                      fixture.step++;
+                  }
+              }
+          }
+          QML
+          dbus-run-session -- bash -euc '
+            python3 "$1/fake.py" > "$1/bus.log" &
+            fake_pid=$!
+            trap "kill $fake_pid 2>/dev/null || true" EXIT
+            for i in {1..30}; do
+              if grep -qx FAKE_READY "$1/bus.log"; then break; fi
+              sleep .15
+            done
+            grep -qx FAKE_READY "$1/bus.log"
+            env HOME="$1/home" XDG_RUNTIME_DIR="$1/runtime" PATH="$1/bin:$PATH" \
+              WAYLAND_DISPLAY="$2" DISPLAY= QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software \
+              timeout 20s quickshell --no-color -p "$3" > "$1/test.log" 2>&1 || { cat "$1/test.log"; exit 1; }
+            cat "$1/test.log" "$1/bus.log"
+            grep -q "INFO qml: HIFI_D_BUS_POINTER_PASS" "$1/test.log"
+            printf "%s\n" FAKE_READY brave:Pause brave:Play brave:Previous brave:Next brave:Seek:-5000000 brave:Seek:5000000 brave:Stop > "$1/expected"
+            diff -u "$1/expected" "$1/bus.log"
+          ' _ "$work" "$socket" "$fixture"

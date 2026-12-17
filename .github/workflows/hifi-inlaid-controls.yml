@@ -9,6 +9,7 @@ on:
       - "widgets/MediaDeckBrowserControls.qml"
       - "widgets/ApolloMixerHifiFader.qml"
       - "tests/media/*horizontal*"
+      - "tests/media/MediaDeckHorizontalSliderNative.qml"
 permissions:
   contents: read
 jobs:

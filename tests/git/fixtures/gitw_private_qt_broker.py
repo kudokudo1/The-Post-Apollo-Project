@@ -1,4 +1,5 @@
 """Test-only typed stdio broker. No repo/Git/mutation verbs and no listener."""
+from concurrent.futures import ThreadPoolExecutor
 import ctypes
 import json
 import os
@@ -14,6 +15,7 @@ import time
 # -I excludes the script directory; include this exact generated fixture path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gitw_private_custody import Custody, Hold, pid_identity
+from gitw_bounded_terminal import observe_checkpoint, terminal_from_unchanged_checkpoint
 
 MAX_LINE = 512
 MAX_PULL = 1024 * 1024
@@ -66,6 +68,14 @@ def read_command(poll, parent, child=None, limit=MAX_LINE):
 
 
 def send_pull_receipts(custody, poll, parent_fd, reader, session, env):
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor)
+
+
+def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
+    future = None
+    preflight_us = 0
+    before_base = None
     active = ""
     finished = False
     for sequence in (2, 3, 4):
@@ -90,6 +100,15 @@ def send_pull_receipts(custody, poll, parent_fd, reader, session, env):
         if sequence == 2:
             custody.marker = custody.root / "held-pull.json"
             custody.fence(ticket, snapshot)
+            if env.get("GITW_PRIVATE_BROKER_VERIFY") == "bounded":
+                candidates = list((custody.root / "private-data").rglob("git-operation-journal.json"))
+                if len(candidates) == 1:
+                    before_base, = candidates
+                    def collect():
+                        initial = time.monotonic_ns()
+                        witness = observe_checkpoint(before_base, env["GITW_PRIVATE_FIXTURE_EPOCH"])
+                        return witness, (time.monotonic_ns() - initial) // 1000
+                    future = executor.submit(collect)
             selected_epoch = ticket["epoch"]
         elif ticket["epoch"] != selected_epoch:
             raise Hold("STALE_PULL_SELECTION")
@@ -98,6 +117,7 @@ def send_pull_receipts(custody, poll, parent_fd, reader, session, env):
                                   metadata=msg.get("metadata"), detail=msg.get("detail", ""))
         owner_us = (time.monotonic_ns() - write_started) // 1000
         verify_us = 0
+        verification = "none"
         if sequence == 2:
             active = receipt["operationId"]
             if env.get("GITW_PRIVATE_BROKER_PULL_FAULT") == "lost-before":
@@ -109,8 +129,16 @@ def send_pull_receipts(custody, poll, parent_fd, reader, session, env):
             if len(matches) != 1:
                 raise Hold("NO_EXACT_FIXTURE_CHECKPOINT")
             base, = matches
-            custody.clear_after_verified_terminal(receipt, active, phase, base,
-                base.with_name("git-operation-journal-delta.json"))
+            delta = base.with_name("git-operation-journal-delta.json")
+            bounded = None
+            if future is not None and base == before_base:
+                witness, preflight_us = future.result(timeout=3)
+                intent = json.loads(custody.marker.read_bytes())
+                bounded = lambda: terminal_from_unchanged_checkpoint(base, delta, witness,
+                    intent, active, phase, msg.get("succeeded") is True, snapshot.get("head"))
+            verification = custody.clear_after_verified_terminal(receipt, active, phase, base, delta,
+                bounded=bounded, terminal_status="COMPLETE" if phase == "AFTER" and msg.get("succeeded") is True else "FAILED",
+                after_head=snapshot.get("head"))
             verify_us = (time.monotonic_ns() - verify_started) // 1000
             custody.marker = custody.root / "held-intent.json"
             active = ""
@@ -121,7 +149,7 @@ def send_pull_receipts(custody, poll, parent_fd, reader, session, env):
         # caller text. The bound is distinct from the input snapshot bound.
         reply = {"type":"RECEIPT", "sequence":sequence, "session":session,
             "epoch":env["GITW_PRIVATE_FIXTURE_EPOCH"], "brokerPid":os.getpid(), "receipt":compact,
-            "ownerUs":owner_us, "verifyUs":verify_us}
+            "ownerUs":owner_us, "verifyUs":verify_us, "preflightUs":preflight_us, "verification":verification}
         raw = json.dumps(reply, separators=(",", ":")).encode()
         if len(raw) > 4096:
             raise Hold("PULL_RECEIPT_LIMIT")

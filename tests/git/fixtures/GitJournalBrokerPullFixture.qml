@@ -48,7 +48,8 @@ GitJournalClientCore {
                             journal.admitted = true;
                             console.warn("BROKER_PULL_ADMITTED " + msg.workerPid + " " + msg.startupUs);
                         } else if (msg.type === "RECEIPT" && journal.admitted) {
-                            console.warn("BROKER_PULL_PHASE " + msg.receipt.phase + " " + msg.ownerUs + " " + msg.verifyUs);
+                            console.warn("BROKER_PULL_PHASE " + msg.receipt.phase + " " + msg.ownerUs + " " + msg.verifyUs
+                                         + " " + msg.preflightUs + " " + msg.verification);
                             transport.externalJournalReceipt(msg.receipt);
                         }
                         else if (msg.type === "RELEASED")

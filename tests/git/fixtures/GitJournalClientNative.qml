@@ -121,21 +121,41 @@ ShellRoot {
             if (!harness.require(!!grant && client.undoAdmissionCurrent(grant.admission)
                     && client.beginOperation("OTHER", harness.snapshot(repoA, "wrong"), {}) === "",
                     "exact selected Undo excludes other mutations")) return;
-            const undo = client.beginSelectedUndo(grant.admission, harness.snapshot(repoA, "pre-undo"),
-                {originalOperationId: original, originalKind: "CONTROL/PULL"});
-            if (!harness.require(!!undo
-                    && !client.markSelectedUndoResult(grant.admission, undo, true, "too early")
-                    && client.authorizeSelectedUndoDispatch(grant.admission, undo)
-                    && !client.authorizeSelectedUndoDispatch(grant.admission, undo)
-                    && !client.markSelectedUndoResult(grant.admission, undo, true, "too early")
-                    && client.finishSelectedUndo(grant.admission, undo,
-                        harness.snapshot(repoA, "post-undo"), "fixture only", true)
-                    && client.recordById(original).undoOperationId === undo
-                    && client.recordById(original).undoState === "UNDONE",
-                    "the same owner finalizes the real Undo journal mark")) return;
-            console.warn("GIT_JOURNAL_CLIENT_DATA " + Quickshell.dataDir);
-            console.warn("GIT_JOURNAL_CLIENT_NATIVE_PASS");
-            Qt.exit(0);
+            let undoTicket = null;
+            let undo = "";
+            function consume(receipt) {
+                if (!undoTicket || receipt.requestId !== undoTicket.requestId) return;
+                if (undoTicket.phase === "BEFORE") {
+                    undo = receipt.operationId;
+                    if (!harness.require(receipt.acknowledged && !!undo
+                            && !client.authorizeSelectedUndoDispatch(grant.admission, undo)
+                            && client.consumeSelectedUndoReceipt(undoTicket, receipt)
+                            && !client.consumeSelectedUndoReceipt(undoTicket, receipt)
+                            && !client.markSelectedUndoResult(grant.admission, undo, true, "too early")
+                            && client.authorizeSelectedUndoDispatch(grant.admission, undo)
+                            && !client.authorizeSelectedUndoDispatch(grant.admission, undo)
+                            && !client.markSelectedUndoResult(grant.admission, undo, true, "too early"),
+                            "only an observed, exact BEFORE grants one real dispatch")) return;
+                    undoTicket = client.requestSelectedUndoJournal("AFTER", grant.admission, undo,
+                        harness.snapshot(repoA, "post-undo"), null, "fixture only", true);
+                    harness.require(!!undoTicket, "same owner accepts the exact terminal ticket");
+                    return;
+                }
+                if (!harness.require(receipt.acknowledged && receipt.operationId === undo
+                        && client.consumeSelectedUndoReceipt(undoTicket, receipt)
+                        && client.recordById(original).undoOperationId === undo
+                        && client.recordById(original).undoState === "UNDONE",
+                        "the same owner finalizes both Undo saves before the terminal receipt")) return;
+                client.journalReceipt.disconnect(consume);
+                console.warn("GIT_JOURNAL_CLIENT_DATA " + Quickshell.dataDir);
+                console.warn("GIT_JOURNAL_CLIENT_NATIVE_PASS");
+                Qt.exit(0);
+            }
+            client.journalReceipt.connect(consume);
+            undoTicket = client.requestSelectedUndoJournal("BEFORE", grant.admission, "",
+                harness.snapshot(repoA, "pre-undo"),
+                {originalOperationId: original, originalKind: "CONTROL/PULL"}, "", false);
+            harness.require(!!undoTicket, "same owner queues Undo BEFORE");
         }
     }
 }

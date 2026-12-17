@@ -39,6 +39,7 @@ Scope {
         property var queued: null
         property var activeSync: null
         readonly property var undoReview: new WeakMap()
+        readonly property var deliveredUndoReceipts: new WeakMap()
         property var undo: null
     }
 
@@ -145,7 +146,7 @@ Scope {
         }
         const admission = Object.freeze({repository: selection.repository, epoch: selection.epoch,
             originalId: selection.id});
-        authority.undo = {admission: admission, record: record, undoId: "", phase: "ADMITTED"};
+        authority.undo = {admission: admission, record: record, undoId: "", phase: "ADMITTED", beforeReceiptObserved: false};
         authority.error = "";
         return {admission: admission, record: record};
     }
@@ -164,33 +165,88 @@ Scope {
             authority.undo = null;
     }
 
-    function beginSelectedUndo(admission, snapshot, metadata) {
+    function requestSelectedUndoJournal(phase, admission, undoId, snapshot, metadata, detail, succeeded) {
         const running = authority.undo;
-        if (!undoAdmissionCurrent(admission) || running.phase !== "ADMITTED"
+        const starting = phase === "BEFORE";
+        if (!isInline() || !Custody.owns(authority.custody, authority.lease)
+                || !running || running.admission !== admission || authority.queued
+                || !snapshot || snapshot.repository !== admission.repository
+                || (starting ? (running.phase !== "ADMITTED" || !!undoId)
+                    : (!undoId || running.undoId !== undoId
+                        || (phase === "AFTER" ? running.phase !== "DISPATCHED"
+                            : (phase !== "CANCEL" || running.phase !== "BEFORE_SAVED"))))
+                || authority.nextReceiptId >= Number.MAX_SAFE_INTEGER)
+            return null;
+        const ticket = Object.freeze({requestId: ++authority.nextReceiptId, phase: phase,
+            action: "undo-selected", repository: admission.repository, epoch: admission.epoch,
+            operationId: String(undoId || "")});
+        authority.queued = {ticket: ticket};
+        Qt.callLater(function() {
+            if (!authority.queued || authority.queued.ticket !== ticket)
+                return;
+            authority.queued.dispatched = true;
+            let id = ticket.operationId;
+            let saved = false;
+            if (starting) {
+                id = client.beginSelectedUndo(ticket, admission, snapshot, metadata);
+                saved = !!id;
+            } else if (phase === "CANCEL") {
+                saved = client.cancelSelectedUndo(ticket, admission, id, snapshot, detail);
+            } else {
+                saved = client.finishSelectedUndo(ticket, admission, id, snapshot, detail, succeeded === true);
+            }
+            client.emitSyncReceipt(ticket, id, saved,
+                client.storageError || (starting ? "UNDO BEFORE NOT SAVED" : "UNDO TERMINAL NOT SAVED"));
+        });
+        return ticket;
+    }
+
+    function consumeSelectedUndoReceipt(ticket, receipt) {
+        if (!ticket || !receipt || authority.deliveredUndoReceipts.get(receipt) !== ticket)
+            return false;
+        authority.deliveredUndoReceipts.delete(receipt);
+        const running = authority.undo;
+        if (ticket.phase === "BEFORE" && receipt.acknowledged && running
+                && running.phase === "BEFORE_SAVED" && running.undoId === receipt.operationId)
+            running.beforeReceiptObserved = true;
+        return true;
+    }
+
+    function beginSelectedUndo(ticket, admission, snapshot, metadata) {
+        const running = authority.undo;
+        if (!activeUndoJournalTicket(ticket, "BEFORE")
+                || !undoAdmissionCurrent(admission) || running.phase !== "ADMITTED"
                 || !snapshot || snapshot.repository !== admission.repository
                 || !metadata || metadata.originalOperationId !== admission.originalId
                 || metadata.originalKind !== running.record.kind)
             return "";
         running.phase = "STARTING";
-        const undoId = beginForOwner("UNDO/" + String(running.record.kind || ""), snapshot, metadata, null, admission);
+        const undoId = beginForOwner("UNDO/" + String(running.record.kind || ""), snapshot, metadata, authority.queued, admission);
         running.phase = undoId ? "BEFORE_SAVED" : "ADMITTED";
         if (undoId)
             running.undoId = undoId;
         return undoId;
     }
 
+    function activeUndoJournalTicket(ticket, phase) {
+        return !!ticket && !!authority.queued && authority.queued.ticket === ticket
+            && authority.queued.dispatched === true && !authority.queued.receiptReady
+            && ticket.action === "undo-selected" && ticket.phase === phase;
+    }
+
     function authorizeSelectedUndoDispatch(admission, undoId) {
         const running = authority.undo;
         if (!undoAdmissionCurrent(admission) || running.phase !== "BEFORE_SAVED"
-                || !undoId || running.undoId !== undoId)
+                || !running.beforeReceiptObserved || !undoId || running.undoId !== undoId)
             return false;
         running.phase = "DISPATCHED";
         return true;
     }
 
-    function cancelSelectedUndo(admission, undoId, snapshot, detail) {
+    function cancelSelectedUndo(ticket, admission, undoId, snapshot, detail) {
         const running = authority.undo;
-        if (!running || running.admission !== admission || running.phase !== "BEFORE_SAVED"
+        if (!activeUndoJournalTicket(ticket, "CANCEL")
+                || !running || running.admission !== admission || running.phase !== "BEFORE_SAVED"
                 || !undoId || running.undoId !== undoId || !snapshot || snapshot.repository !== admission.repository)
             return false;
         running.phase = "CLOSING";
@@ -200,9 +256,10 @@ Scope {
         return saved;
     }
 
-    function finishSelectedUndo(admission, undoId, snapshot, detail, succeeded) {
+    function finishSelectedUndo(ticket, admission, undoId, snapshot, detail, succeeded) {
         const running = authority.undo;
-        if (!running || running.admission !== admission || running.phase !== "DISPATCHED"
+        if (!activeUndoJournalTicket(ticket, "AFTER")
+                || !running || running.admission !== admission || running.phase !== "DISPATCHED"
                 || !undoId || running.undoId !== undoId || !snapshot || snapshot.repository !== admission.repository)
             return false;
         if (!authority.instance.isUniqueRetainedUndoRecord(running.record, false)) {
@@ -411,6 +468,8 @@ Scope {
                 }));
                 return;
             }
+            if (ticket.action === "undo-selected")
+                authority.deliveredUndoReceipts.set(receipt, ticket);
             client.journalReceipt(receipt);
         });
     }

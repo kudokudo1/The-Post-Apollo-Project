@@ -21,7 +21,7 @@ recovery = re.search(r"(?ms)^    GitOperationRecoveryService \{\n        id: ope
 assert journal and recovery
 fixture = (ROOT / "tests/git/fixtures/GitUndoSelectedAdmissionNative.qml").read_text()
 
-for condition in ("success", "duplicate-repo", "duplicate-local", "forged", "stale", "evicted", "already",
+for condition in ("success", "fake-receipt", "queued-stale", "duplicate-repo", "duplicate-local", "forged", "stale", "evicted", "already",
                   "saved-stale", "moved", "checked-out", "before-fail", "after-fail"):
     with tempfile.TemporaryDirectory(prefix="gitw-undo-selected-") as tmp:
         scratch = Path(tmp)
@@ -119,24 +119,24 @@ for condition in ("success", "duplicate-repo", "duplicate-local", "forged", "sta
                 process.wait(timeout=5)
 
         assert git("branch", "--show-current") == head_before and git("rev-parse", "main") == main_before
-        if condition in ("success", "after-fail"):
+        if condition in ("success", "fake-receipt", "after-fail"):
             assert git("branch", "--list", "created") == ""
         else:
             assert git("rev-parse", "created") == branch_before
         rows = json.loads(ledger.read_text())["entries"]
         selected_disk, = (r for r in rows if r.get("id") == "undo-target" and r.get("kind") == "BRANCH_WORKSPACE/CREATE")
         inverse = [r for r in rows if r.get("kind") == "UNDO/BRANCH_WORKSPACE/CREATE"]
-        if condition in ("duplicate-repo", "duplicate-local", "forged", "stale", "evicted", "already"):
+        if condition in ("duplicate-repo", "duplicate-local", "forged", "stale", "queued-stale", "evicted", "already"):
             assert not inverse and rows == seed
         else:
             inverse_record, = inverse
             assert inverse_record["status"] == ("RUNNING" if condition == "before-fail" else
-                                                "COMPLETE" if condition in ("success", "after-fail") else "FAILED")
+                                                "COMPLETE" if condition in ("success", "fake-receipt", "after-fail") else "FAILED")
             assert inverse_record["metadata"]["originalOperationId"] == selected["id"]
-        expected_mark = "UNDONE" if condition in ("already", "success") else (
+        expected_mark = "UNDONE" if condition in ("already", "success", "fake-receipt") else (
             "UNDO_FAILED" if condition in ("moved", "checked-out") else "NOT_IMPLEMENTED")
         assert selected_disk["undoState"] == expected_mark
-        if condition in ("success", "moved", "checked-out"):
+        if condition in ("success", "fake-receipt", "moved", "checked-out"):
             assert selected_disk["undoOperationId"] == inverse_record["id"]
         else:
             assert not selected_disk.get("undoOperationId")

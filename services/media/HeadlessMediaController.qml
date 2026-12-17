@@ -24,6 +24,7 @@ Scope {
     property string message: "SELECT A STATION TO LOAD"
     property string errorText: ""
     property string pendingAction: ""
+    signal loadFinished(var ref)
     // Snapshot polling is read-only observation, not a user-initiated load.
     // Never pulse/disable the cassette or transport keys every 2.4 seconds.
     readonly property bool busy: commandProcess.running && pendingAction !== "snapshot"
@@ -163,11 +164,13 @@ Scope {
             if (!payload || payload.version !== 1 || typeof payload.ok !== "boolean")
                 throw new Error("Unexpected controller response");
         } catch (err) {
+            if (pendingAction === "load") loadFinished(null);
             errorText = "BAD CONTROLLER RESPONSE";
             message = errorText;
             return;
         }
         if (!payload.ok) {
+            if (pendingAction === "load") loadFinished(null);
             errorText = payload.error
                 ? String(payload.error.code || "CONTROLLER REFUSED")
                 : "CONTROLLER REFUSED";
@@ -190,6 +193,14 @@ Scope {
             } else if (pendingAction === "inspect" && payload.result.item) {
                 inspectedItem = payload.result.item;
             }
+            if (pendingAction === "load") {
+                const result=payload.result;
+                const ref=result?.loaded?.ref;
+                if (ref && result.commandIssued === true) {
+                    snapshot=Object.assign({},snapshot || {},{loaded:result.loaded,session:result.session});
+                    loadFinished(ref);
+                } else loadFinished(null);
+            }
             // A successful command result is NOT evidence of audible output.
             message = pendingAction.toUpperCase() + " / COMMAND ACCEPTED";
             followup.start();
@@ -197,6 +208,7 @@ Scope {
     }
 
     onRouteKeyChanged: {
+        if (pendingAction === "load") loadFinished(null);
         requestRoute="";
         snapshot=null;
         inspectedItem=null;
@@ -209,6 +221,7 @@ Scope {
 
     Process {
         id: commandProcess
+        onExited: if (exitCode !== 0 && bridge.pendingAction === "load") bridge.loadFinished(null)
 
         stdout: StdioCollector {
             onStreamFinished: if (bridge.requestRoute === bridge.routeKey) bridge.acceptResponse(text)

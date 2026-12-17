@@ -71,6 +71,14 @@ ShellRoot {
                 test.assert(owner.preference.enabled && !!owner.preference.key && !owner.preference.serial,"never persist serial")
                 test.assert(slider.currentValue===100,"opening did not write gain")
                 test.firstPeer=owner.peer
+                const attached=deck.playbackController
+                const source=test.find(deck.contentItem,"mediaDeckCatalogSourceKey")
+                for (const expected of ["radio-browser","youtube","direct-stream","local-mpd"]) {
+                    source.triggered(null)
+                    test.assert(deck.catalogSource===expected && deck.playbackController===attached &&
+                                gain.dedicatedOwnerPeer===test.firstPeer && slider.enabledSlider,
+                                "browse changed authenticated playback or gain: " + expected)
+                }
                 slider.requestStepDelta(-1)
                 phase=3
             } else if (phase===3) {
@@ -89,6 +97,8 @@ ShellRoot {
                 phase=6
             } else if (phase===6) {
                 if (owner.running) return
+                const gain=test.find(deck.contentItem,"mediaDeckOwnedGain")
+                test.assert(!gain?.available,"retiring the owner disables the fader without substituting a shared target")
                 test.assert(owner.dedicatedRequested && !owner.ready,"offline does not fall back")
                 test.isOpen=false
                 phase=7

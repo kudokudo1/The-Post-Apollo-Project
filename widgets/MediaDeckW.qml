@@ -181,7 +181,49 @@ PanelWindow {
     // selected external player; it is not a loaded YouTube playlist.
     property string transportMode: "mpd"
     property var dedicatedSetupOwner: null
-    readonly property bool inDeckDedicated: catalogSource === "local-mpd" && !!dedicatedSetupOwner?.dedicatedRequested
+    readonly property bool inDeckDedicated: !!dedicatedSetupOwner?.dedicatedRequested
+    readonly property bool dedicatedConfigured: inDeckDedicated || manualDedicated
+    readonly property var headless: catalogSource === "local-mpd" && dedicatedConfigured ? ownedMpd : sharedMpd
+    property string loadedMpdRoute: ""
+    readonly property var playbackController: loadedMpdRoute === "shared" ? sharedMpd
+        : loadedMpdRoute === "owned" || dedicatedConfigured ? ownedMpd : sharedMpd
+    property var pendingLoadController: null
+    property var pendingLoadRef: null
+    onDedicatedConfiguredChanged: {
+        if (!dedicatedConfigured && loadedMpdRoute === "owned")
+            loadedMpdRoute = ""
+    }
+
+    function queueFromBrowser(controller, ref) {
+        if (pendingLoadController || !controller || !ref || ref.source === "youtube"
+                || (controller === ownedMpd && ref.source !== "local-mpd"))
+            return false;
+        if (controller !== playbackController) {
+            const current = playbackController.snapshot?.session;
+            // Loading another route is explicit, but cannot silently strand an
+            // active/unobserved cassette behind the newly selected transport.
+            if (!current?.observed || (current.state !== "stop" && current.state !== "unloaded")) {
+                browserStatus = "STOP CURRENT PLAYBACK BEFORE LOADING ANOTHER SOURCE";
+                return false;
+            }
+        }
+        const started = ref.source === "direct-stream" ? controller.loadRadio(ref.id) : controller.loadMedia(ref);
+        if (!started)
+            return false;
+        pendingLoadController=controller;
+        pendingLoadRef=ref;
+        return true;
+    }
+
+    function finishBrowserLoad(controller, acknowledged) {
+        if (pendingLoadController !== controller)
+            return;
+        const expected=pendingLoadRef;
+        pendingLoadController=null;
+        pendingLoadRef=null;
+        if (acknowledged && expected && acknowledged.source === expected.source && acknowledged.id === expected.id)
+            loadedMpdRoute=controller === ownedMpd ? "owned" : "shared";
+    }
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
     readonly property bool moldedTransportControls: transportMode === "mpd" || transportMode === "mpris"
     property string catalogSource: "local-mpd"
@@ -298,9 +340,9 @@ PanelWindow {
             browserStatus = "STAGED SOURCE CANNOT LOAD INTO MPD";
             return;
         }
-        if (headless.loadSelectedMedia())
+        if (queueFromBrowser(headless,headless.selection))
             browserStatus = "LOAD REQUESTED / PLAY SEPARATELY";
-        else
+        else if (!browserStatus.startsWith("STOP CURRENT"))
             browserStatus = "LOAD UNAVAILABLE";
     }
 
@@ -322,11 +364,10 @@ PanelWindow {
             browserStatus = "YOUTUBE IS CATALOG-ONLY / NO PLAYBACK";
             return;
         }
-        const requested = item.ref.source === "direct-stream"
-            ? headless.loadRadio(item.ref.id) : headless.loadMedia(item.ref);
+        const requested = queueFromBrowser(headless,item.ref);
         if (requested)
             browserStatus = "ENTER / LOAD REQUESTED / PRESS PLAY";
-        else
+        else if (!browserStatus.startsWith("STOP CURRENT"))
             browserStatus = "ENTER / LOAD UNAVAILABLE";
     }
 
@@ -367,13 +408,20 @@ PanelWindow {
     }
 
     HeadlessMediaController {
-        id: headless
-        ownedHifiRoute: deck.inDeckDedicated || deck.manualDedicated
+        id: ownedMpd
+        ownedHifiRoute: true
         requireOwnedPeer: deck.inDeckDedicated
         ownedHifiPeer: deck.inDeckDedicated ? (deck.dedicatedSetupOwner.peer || "") : ""
-        routeReady: (!deck.dedicatedSetupOwner || deck.dedicatedSetupOwner.preferenceReady)
-            && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
-        polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady
+        routeReady: deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
+        polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
+        onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
+    }
+
+    HeadlessMediaController {
+        id: sharedMpd
+        routeReady: !deck.dedicatedSetupOwner || deck.dedicatedSetupOwner.preferenceReady
+        polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === sharedMpd
+        onLoadFinished: ref => deck.finishBrowserLoad(sharedMpd,ref)
     }
 
     MprisPlaybackAdapter {
@@ -383,7 +431,7 @@ PanelWindow {
     // B4 owner-mediated observation seam: references to the EXISTING objects.
     // ApolloHubLiveBridge reads snapshots and selected identity only. This
     // does not create a controller, select a player or change polling.
-    readonly property var hubMediaController: headless
+    readonly property var hubMediaController: playbackController
     readonly property string hubSelectedMprisBusName: mediaAdapter.selectedBusName
 
     // Read-only use of the existing AppControl-extracted audio physiology.
@@ -600,7 +648,7 @@ PanelWindow {
         if (menuOpen && transportMode === "mpris")
             audioProbe.refresh();
         if (menuOpen && transportMode === "mpd")
-            headless.refresh();
+            playbackController.refresh();
     }
 
     function runTransport(action) {
@@ -609,7 +657,7 @@ PanelWindow {
                 console.log("MediaDeck: MPRIS command unavailable", action);
             return;
         }
-        if (!headless.transport(action))
+        if (pendingLoadController || !playbackController.transport(action))
             console.log("MediaDeck: controller command unavailable", action);
     }
 
@@ -911,8 +959,8 @@ PanelWindow {
                               right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
                               rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ("NOW: " + (headless.loaded
-                            ? String(headless.loaded.item.title || "LOADED")
+                        ? ("NOW: " + (deck.playbackController.loaded
+                            ? String(deck.playbackController.loaded.item.title || "LOADED")
                             : "NO CASSETTE LOADED"))
                         : (mediaAdapter.connected
                             ? String(mediaAdapter.activePlayer.trackTitle || "NO TRACK")
@@ -926,8 +974,8 @@ PanelWindow {
                               right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
                               rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ("STATE: " + headless.playbackState.toUpperCase()
-                           + " / " + (headless.ownsPlayback ? "OWNED" : "NOT OWNED"))
+                        ? ("STATE: " + deck.playbackController.playbackState.toUpperCase()
+                           + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))
                         : ("MPRIS / " + deck.audioSelectionLabel)
                     color: Colors.orange
                     font.pixelSize: 11
@@ -1124,9 +1172,9 @@ PanelWindow {
                         border.color: Colors.cyan
                         HiFiScreenText {
                             anchors.centerIn: parent
-                            text: headless.loaded && headless.loaded.ref.source === "radio-browser"
-                                ? String(headless.loaded.item.title || "RADIO") + " / INSERTED"
-                                : headless.loaded && headless.loaded.ref.source === "direct-stream"
+                            text: deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "radio-browser"
+                                ? String(deck.playbackController.loaded.item.title || "RADIO") + " / INSERTED"
+                                : deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "direct-stream"
                                   ? "GROOVE SALAD / INSERTED" : "CASSETTE BAY / NOT INSERTED"
                             color: Colors.white
                             font.pixelSize: 12
@@ -1135,8 +1183,8 @@ PanelWindow {
 
                     HiFiScreenText {
                         width: parent.width
-                        text: headless.loaded && (headless.loaded.ref.source === "direct-stream"
-                                             || headless.loaded.ref.source === "radio-browser")
+                        text: deck.playbackController.loaded && (deck.playbackController.loaded.ref.source === "direct-stream"
+                                             || deck.playbackController.loaded.ref.source === "radio-browser")
                               ? "CASSETTE: RADIO / QUEUED"
                               : "CASSETTE: EMPTY / SELECT STATION"
                         font.pixelSize: 11
@@ -1423,8 +1471,8 @@ PanelWindow {
                             exposed: deck.menuOpen
                             externalMode: deck.transportMode === "mpris"
                             player: externalMode && exposed ? mediaAdapter.activePlayer : null
-                            localSession: !externalMode && exposed && headless.loaded?.ref?.source === "local-mpd"
-                                && headless.snapshot ? headless.snapshot.session : null
+                            localSession: !externalMode && exposed && deck.playbackController.loaded?.ref?.source === "local-mpd"
+                                && deck.playbackController.snapshot ? deck.playbackController.snapshot.session : null
                         }
 
                         Repeater {
@@ -1440,12 +1488,12 @@ PanelWindow {
                             PlaybackTransportKey {
                                 required property var modelData
                                 readonly property bool localCanControl:
-                                    !!headless.loaded && !headless.busy
+                                    !!deck.playbackController.loaded && !deck.playbackController.busy && !deck.pendingLoadController
                                     && (modelData.action === "play"
-                                        || (headless.ownsPlayback
+                                        || (deck.playbackController.ownsPlayback
                                             && (modelData.action === "pause"
                                                 || modelData.action === "stop"
-                                                || (!headless.loaded.item.live
+                                                || (!deck.playbackController.loaded.item.live
                                                     && ["previous", "next", "rewind5",
                                                         "forward5"].indexOf(modelData.action) !== -1))))
                                 readonly property bool canControl:
@@ -1480,11 +1528,12 @@ PanelWindow {
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
-                        monitoring: deck.menuOpen && visible && headless.ownedHifiRoute && headless.routeReady
+                        monitoring: deck.menuOpen && visible && deck.playbackController === ownedMpd && ownedMpd.permittedRoute
+                            && (!ownedMpd.loaded || ownedMpd.loaded.ref?.source === "local-mpd")
                         horizontalPresentation: true
                         dedicatedRouteOnly: true
-                        dedicatedRouteSelected: headless.ownedHifiRoute
-                        dedicatedOwnerPeer: headless.ownedHifiPeer
+                        dedicatedRouteSelected: deck.playbackController === ownedMpd
+                        dedicatedOwnerPeer: ownedMpd.ownedHifiPeer
                         requireDedicatedPeer: deck.inDeckDedicated
                     }
 

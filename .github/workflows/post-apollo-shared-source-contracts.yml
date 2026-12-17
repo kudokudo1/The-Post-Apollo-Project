@@ -1,0 +1,18 @@
+name: Post Apollo shared source contracts
+on:
+  pull_request:
+    paths:
+      - 'tests/finance/test_finance_adaptive_chassis_contracts.py'
+      - 'tests/components/test_syntagma_git_startup_trace.py'
+      - '.github/workflows/post-apollo-shared-source-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/finance/test_finance_adaptive_chassis_contracts.py
+      - run: python3 -B tests/components/test_syntagma_git_startup_trace.py

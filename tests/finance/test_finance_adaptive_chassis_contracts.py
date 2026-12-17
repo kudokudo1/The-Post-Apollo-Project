@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """M0 guarded window resizing and in-workspace tools source contracts."""
 from pathlib import Path
+import re
 
 root = Path(__file__).resolve().parents[2]
 menu = (root / "widgets/FinanceW.qml").read_text(encoding="utf-8")
@@ -66,11 +67,14 @@ assert 'WlrKeyboardFocus.None' in menu
 assert 'WlrKeyboardFocus.OnDemand' in menu
 assert 'WlrKeyboardFocus.Exclusive' in menu
 assert 'onMenuOpenChanged:' in menu
-size_functions = menu[menu.index('function expandChassis()'):
-                      menu.index('function toggle()')]
-for dangerous in ('menuOpen =', 'clear()', 'refresh()', 'financeWrite.submit(',
-                  'financeAllocationWrite.submit(', 'financeFundingWrite.submit('):
-    assert dangerous not in size_functions, dangerous
+for function in ("expandChassis", "collapseChassis", "requestChassisLevel"):
+    # Scope to the resize handler itself. The unrelated open/close helpers
+    # sit between requestChassisLevel and toggle and intentionally write menuOpen.
+    resize = re.search(rf"^    function {function}\([^\n]*?\) \{{\n(.*?)^    \}}", menu, re.M | re.S)
+    assert resize, function
+    for dangerous in ('menuOpen =', 'clear()', 'refresh()', 'financeWrite.submit(',
+                      'financeAllocationWrite.submit(', 'financeFundingWrite.submit('):
+        assert dangerous not in resize.group(1), (function, dangerous)
 
 # Reserved domains use a local tool slot. Its Loader is never controlled by
 # window size or visibility: a resize cannot destroy the hosted instance.

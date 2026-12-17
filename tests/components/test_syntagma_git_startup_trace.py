@@ -59,7 +59,12 @@ assert 'String(line || "").split("\\t")[0]' in service
 assert "callbackSum=" in service and "callbackMax=" in service
 assert service.count("gitService.consumeRepoLine(line);") == 2
 assert service.count("gitService.consumeRefreshLine(line);") == 2
-assert "Component.onCompleted: discoverRepos()" in service
+# The shared service still defaults to discovery. The heavyweight GitW
+# mount deliberately opts out and first discovers on explicit UI demand.
+assert "property bool discoverOnStartup: true" in service
+assert "Component.onCompleted: if (discoverOnStartup) discoverRepos()" in service
+assert "GitService {\n        id: gitService\n        discoverOnStartup: false" in git_panel
+assert "function ensureGitSnapshot() {\n        if (!gitService.repoPath) {\n            gitService.discoverRepos();" in git_panel
 assert 'repoScanProcess.exec([' in service
 assert 'refreshProcess.exec([' in service
 assert "running: shellRoot.syntagmaLagProbeEnabled" in shell

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -19,6 +20,74 @@ PanelWindow {
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
+    // The dark screen plane and cyan line stay put. The material-colored
+    // wall between them is local to the display and cassette pockets.
+    component RecessedScreenPocket: SectionFrame {
+        id: pocket
+        required property var housingPalette
+        readonly property real inner: Math.min(6, width / 4, height / 4)
+        readonly property color shadow: Qt.darker(housingPalette.recess, 1.45)
+        readonly property color plasticHighlight: housingPalette.highlight
+        readonly property color reflection: Qt.rgba(plasticHighlight.r,
+            plasticHighlight.g, plasticHighlight.b, 0.33)
+
+        Shape {
+            parent: pocket.surfaceItem
+            anchors.fill: parent
+            visible: pocket.inner > 1
+            z: 0.5  // above the opaque fill, below content and the cyan rim
+
+            // Mitered corners give four continuous, square inner walls.
+            ShapePath {
+                strokeWidth: -1
+                startX: 1; startY: 1
+                fillGradient: LinearGradient {
+                    x1: 0; x2: 0; y1: 1; y2: pocket.inner
+                    GradientStop { position: 0; color: pocket.shadow }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                PathLine { x: pocket.width - 1; y: 1 }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
+                PathLine { x: pocket.inner; y: pocket.inner }
+            }
+            ShapePath {
+                strokeWidth: -1
+                startX: 1; startY: 1
+                fillGradient: LinearGradient {
+                    x1: 1; x2: pocket.inner; y1: 0; y2: 0
+                    GradientStop { position: 0; color: Qt.rgba(pocket.shadow.r, pocket.shadow.g, pocket.shadow.b, 0.80) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                PathLine { x: pocket.inner; y: pocket.inner }
+                PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: 1; y: pocket.height - 1 }
+            }
+            ShapePath {
+                strokeWidth: -1
+                startX: pocket.width - 1; startY: 1
+                fillGradient: LinearGradient {
+                    x1: pocket.width - 1; x2: pocket.width - pocket.inner; y1: 0; y2: 0
+                    GradientStop { position: 0; color: Qt.rgba(pocket.reflection.r, pocket.reflection.g, pocket.reflection.b, 0.24) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                PathLine { x: pocket.width - 1; y: pocket.height - 1 }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
+            }
+            ShapePath {
+                strokeWidth: -1
+                startX: 1; startY: pocket.height - 1
+                fillGradient: LinearGradient {
+                    x1: 0; x2: 0; y1: pocket.height - 1; y2: pocket.height - pocket.inner
+                    GradientStop { position: 0; color: pocket.reflection }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.width - 1; y: pocket.height - 1 }
+            }
+        }
+    }
     // The dock module owns the open state. Writing menuOpen from inside
     // this panel would replace the parent's declarative QML binding.
     signal closeRequested()
@@ -535,8 +604,9 @@ PanelWindow {
             spacing: deck.sectionSpacing
 
             // Status stays on the left; MPRIS stream experiments get their own right rail.
-            SectionFrame {
+            RecessedScreenPocket {
                 id: displaySection
+                housingPalette: deck.housingMaterial
                 objectName: "mediaDeckMainScreenPocket"
                 width: parent.width
                 height: Math.round(
@@ -710,8 +780,10 @@ PanelWindow {
             }
 
             // Middle zone: the future cassette or alternative loaded medium.
-            SectionFrame {
+            RecessedScreenPocket {
                 id: cassetteSection
+                objectName: "mediaDeckCassetteScreenPocket"
+                housingPalette: deck.housingMaterial
                 width: parent.width
                 height: Math.round(
                     (deckSections.height - 2 * deckSections.spacing)

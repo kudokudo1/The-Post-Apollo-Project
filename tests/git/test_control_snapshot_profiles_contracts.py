@@ -25,20 +25,25 @@ def literal_shell(source):
         token = raw.strip().removesuffix(",")
         if not token:
             continue
-        assert token.startswith("'") and token.endswith("'"), token
-        commands.append(ast.literal_eval(token))
+        assert token[0] in ("'", '"') and token[-1] == token[0], token
+        command = ast.literal_eval(token)
+        assert isinstance(command, str)
+        commands.append(command)
     return commands
 
 
-# Expand the one exact shared Bash fragment, not a mock or a dropped check.
+# Expand the exact shared Bash fragments, not mocks or dropped checks.
 # Keep rejecting all other dynamic tokens in this executable source probe.
-witness = (ROOT / "services/git/GitCommitCreateWitness.js").read_text()
-shared = re.search(r'function shellFunction\(\)\s*\{\s*return \[(.*?)\]\.join\("\\n"\)', witness, re.S)
-assert shared, "Shared Commit witness Bash payload was not found"
-assert match.group(1).count("CommitCreateWitness.shellFunction()") == 1
-commands = literal_shell(match.group(1).replace(
-    "CommitCreateWitness.shellFunction(),", "\n".join(repr(line) for line in literal_shell(shared.group(1)))
-))
+bash_payload = match.group(1)
+for module, alias in (("GitCommitCreateWitness.js", "CommitCreateWitness"),
+                      ("GitStashCreateWitness.js", "StashCreateWitness")):
+    source = (ROOT / "services/git" / module).read_text()
+    shared = re.search(r'function shellFunction\(\)\s*\{\s*return \[(.*?)\]\.join\("\\n"\)', source, re.S)
+    assert shared, "Shared Bash payload was not found"
+    statement = f"{alias}.shellFunction(),"
+    assert bash_payload.count(statement) == 1
+    bash_payload = bash_payload.replace(statement, "\n".join(repr(line) for line in literal_shell(shared.group(1))))
+commands = literal_shell(bash_payload)
 script = "\n".join(commands)
 
 

@@ -18,6 +18,9 @@ on:
       - "tests/git/fixtures/GitBranchCreateReceiptNative.qml"
       - "services/git/GitChangesService.qml"
       - "services/git/GitCommitCreateWitness.js"
+      - "services/git/GitStashCreateWitness.js"
+      - "tests/git/test_git_stash_create_receipt_native.py"
+      - "tests/git/fixtures/GitStashCreateReceiptNative.qml"
       - "tests/git/test_git_commit_create_receipt_native.py"
       - "tests/git/fixtures/GitCommitCreateReceiptNative.qml"
       - "tests/git/test_git_journal_client_native.py"
@@ -47,4 +50,5 @@ jobs:
           python3 -B tests/git/test_git_journal_client_native.py
           python3 -B tests/git/test_git_branch_create_receipt_native.py
           python3 -B tests/git/test_git_commit_create_receipt_native.py
+          python3 -B tests/git/test_git_stash_create_receipt_native.py
           python3 -B tests/git/test_git_journal_private_worker_native.py

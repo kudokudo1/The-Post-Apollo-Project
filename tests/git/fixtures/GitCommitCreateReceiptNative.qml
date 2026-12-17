@@ -92,7 +92,7 @@ ShellRoot {
     Connections {
         target: operationJournalService
         function onOperationStarted(id, record) {
-            const pending = changesService.commitReceiptPending;
+            const pending = changesService.deferredMutationPending;
             if (!harness.require(pending && changesService.actionBusy && changesService.actionExitCode < 0
                     && pending.ticket.phase === "BEFORE", "no Commit process launched at native BEFORE save")) return;
             evidence.path = harness.evidencePath;
@@ -104,10 +104,10 @@ ShellRoot {
                     && r.metadata.arguments[0] === harness.message && r.metadata.arguments[1] === (harness.amend ? "1" : "0")),
                     "read actual checkpoint BEFORE; historical message retained but no new witness field")) return;
             const forged = Object.assign({}, pending.ticket, {operationId: id, acknowledged: true});
-            changesService.receiveCommitReceipt(Object.assign({}, forged,
+            changesService.receiveDeferredReceipt(Object.assign({}, forged,
                 {action: harness.amend ? "commit-create" : "commit-amend"}));
-            changesService.receiveCommitReceipt(Object.assign({}, forged, {epoch: pending.ticket.epoch + 1}));
-            if (!harness.require(changesService.commitReceiptPending === pending && changesService.actionExitCode < 0,
+            changesService.receiveDeferredReceipt(Object.assign({}, forged, {epoch: pending.ticket.epoch + 1}));
+            if (!harness.require(changesService.deferredMutationPending === pending && changesService.actionExitCode < 0,
                     "wrong type and stale epoch do not dispatch Commit")) return;
             harness.before = true;
             if (harness.condition === "epoch" || harness.condition === "amend-epoch") {
@@ -136,7 +136,7 @@ ShellRoot {
         }
 
         function onOperationFinished(id, success, record) {
-            const pending = changesService.commitReceiptPending;
+            const pending = changesService.deferredMutationPending;
             if (!harness.require(changesService.actionBusy && !harness.done && pending
                     && pending.ticket.phase === (harness.cancels ? "CANCEL" : "AFTER"),
                     "both native writes acknowledged before publishing completion")) return;

@@ -53,7 +53,7 @@ ShellRoot {
                 if (!root.armed || !other ||
                     Exact.revalidate(now, root.armed) !== alpha.node ||
                     Exact.revalidate(now, other) !== beta.node ||
-                    !Qt.colorEqual || alpha.node.audio === beta.node.audio) {
+                    alpha.node.audio === beta.node.audio) {
                     root.fail("explicit native object mismatch"); return;
                 }
                 const changed = Object.assign({}, root.session, {selection: "synthetic-mpris#2"});

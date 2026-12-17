@@ -53,26 +53,57 @@ require(
     "CHANGES CONTENT IS NOT YET PRESERVED FOR AUTOMATIC RECOVERY",
     "non-commit Changes mutations must remain evidence-only until their content is preserved",
 )
+# Scope the ordered assertions to their owning functions. A later action
+# cannot accidentally satisfy the BEFORE gate for an earlier dispatch.
+service = read(SERVICE)
+run = service.split("function runAction(operation, a, b, c, d, amendApproval) {", 1)[1]
+run = run.split("\n    function stage(", 1)[0]
+assert re.search(
+    r'snapshotPhase = "BEFORE";\s*pendingSnapshotRequest = snapshotService\.capture\(\s*'
+    r'"CHANGES BEFORE // " \+ actionName,\s*mutationContext\(\)',
+    run,
+), "Changes mutations must request the BEFORE snapshot with pending context"
+assert re.search(r'if \(!pendingSnapshotRequest\) \{\s*failBeforeSnapshot\(', run)
+assert 'if (!operationJournal && !snapshotService)\n            return executePendingAction();' in run
+assert run.count("executePendingAction(") == 1, "journaled dispatch must never bypass BEFORE"
+
+ready = service.split("function onSnapshotReady(requestId, snapshot) {", 1)[1]
+ready = ready.split("function onSnapshotFailed(", 1)[0]
+assert ready.index("!== String(root.pendingSnapshotRequest") < ready.index('root.snapshotPhase === "BEFORE"')
+assert re.search(
+    r'requestDeferredReceipt\(intent, "BEFORE".*?'
+    r'if \(!ticket\).*?failBeforeSnapshot\(.*?return;.*?'
+    r'deferredMutationPending = \{ticket: ticket, witness: witness\};\s*return;',
+    ready, re.S,
+), "typed BEFORE must wait for the original ticket, not start the mutation"
+assert re.search(
+    r'operationJournal\.beginOperation\(\s*"CHANGES/".*?beforeSnapshot,.*?mutationContext\(\).*?'
+    r'if \(root.operationJournal\s*&& !root.pendingJournalId\) \{\s*root.failBeforeSnapshot\(.*?'
+    r'return;.*?root.executePendingAction\(\)',
+    ready, re.S,
+), "inline mutation execution must wait for a successful BEFORE journal ID"
+assert ready.count("executePendingAction(") == 1
+assert re.search(r'if \(root.snapshotPhase === "AFTER"\).*?root.finalizeMutation\(snapshot, ""\);',
+                 ready, re.S), "AFTER must use the matching captured state"
+
+receipt = service.split("function receiveDeferredReceipt(receipt) {", 1)[1]
+receipt = receipt.split("\n    function finalizeMutation(", 1)[0]
+for identity in ("requestId", "phase", "repository", "epoch"):
+    assert f"receipt.{identity} !== ticket.{identity}" in receipt
+assert re.search(
+    r'if \(ticket.phase === "BEFORE"\).*?if \(receipt.acknowledged !== true.*?'
+    r'!receipt.operationId\).*?failBeforeSnapshot\(.*?return;.*?'
+    r'if \(!deferredIntentCurrent\(intent\)\).*?return;.*?'
+    r'pendingJournalId = receipt.operationId;.*?executePendingAction\(pending.witness\);',
+    receipt, re.S,
+), "typed mutation execution must wait for a positive correlated BEFORE and current intent"
+assert receipt.count("executePendingAction(") == 1
+assert re.search(r'ticket.phase === "AFTER" && pendingJournalId === receipt.operationId\).*?'
+                 r'finishMutationUi\(.*?receipt.acknowledged === true,', receipt, re.S)
 require_regex(
     SERVICE,
-    r"function runAction\(operation, a, b, c, d\).*"
-    r'snapshotPhase = "BEFORE";.*'
-    r'snapshotService\.capture\(',
-    "Changes mutations must request a BEFORE snapshot",
-)
-require_regex(
-    SERVICE,
-    r'if \(root\.snapshotPhase === "BEFORE"\).*'
-    r'operationJournal\.beginOperation\(.*'
-    r'"CHANGES/".*'
-    r'root\.executePendingAction\(\)',
-    "Changes mutation execution must wait for snapshot + journal start",
-)
-require_regex(
-    SERVICE,
-    r"function maybeFinishAction\(\).*"
-    r'snapshotPhase = "AFTER";.*'
-    r'snapshotService\.capture\(',
+    r"function maybeFinishAction\(\).*?"
+    r'snapshotPhase = "AFTER";\s*pendingSnapshotRequest = snapshotService\.capture\(',
     "Changes mutations must capture AFTER state before journal completion",
 )
 require(

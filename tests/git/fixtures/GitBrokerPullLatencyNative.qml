@@ -9,6 +9,9 @@ ShellRoot {
     readonly property string mode: Quickshell.env("GITW_PRIVATE_BENCH_MODE")
     readonly property bool realistic: Quickshell.env("GITW_FIXTURE_REALISTIC") === "1"
     readonly property string fault: Quickshell.env("GITW_PRIVATE_BROKER_PULL_FAULT")
+    readonly property bool preparedMode: mode === "broker" && Quickshell.env("GITW_FIXTURE_PREPARED_PULL") === "1"
+    readonly property string prepFault: Quickshell.env("GITW_PREPARATION_FAULT")
+    property bool waitingPreparation: false
     property int pulses: 0
     property int receipts: 0
     property double maxGap: 0
@@ -70,7 +73,28 @@ ShellRoot {
                 if (h.mode !== "inline" && !operationJournalService.admitted) return;
                 if (!go.text()) { go.reload(); return; }
                 h.started = now;
-                gitService.runSyncAction("pull");
+                if (h.preparedMode) {
+                    h.waitingPreparation = true;
+                    if (!h.require(operationJournalService.prepareFixturePull(),"no-write preparation request")) return;
+                    if (h.prepFault === "cancel") revokeTimer.restart();
+                    if (h.prepFault === "stale") {
+                        gitService.repoPath = h.repo + "-other";
+                        gitService.repoPath = h.repo;
+                    }
+                } else gitService.runSyncAction("pull");
+            } else if (h.waitingPreparation && !h.finish) {
+                if (operationJournalService.preparationLost) {
+                    if (!h.require(h.receipts === 0 && !gitService.actionBusy, "no durable phase or Git on preparation refusal")) return;
+                    h.finish = now;
+                    h.holdUntil = now + 500;
+                    console.warn("BROKER_PULL_STATS " + h.maxGap + " " + (h.finish-h.started) + " " + h.pulses);
+                    console.warn("BROKER_PULL_OUTCOME PREP_HELD");
+                } else if (operationJournalService.preparationComplete) {
+                    h.waitingPreparation = false;
+                    if (!h.require(h.receipts === 0 && !operationJournalService.loadRequested, "preparation not a durable ack")) return;
+                    console.warn("BROKER_PULL_DURABLE_CLOCK " + (now-h.started));
+                    gitService.runSyncAction("pull");
+                }
             } else if (!h.finish && !gitService.actionBusy) {
                 h.finish = now;
                 h.refused = h.fault !== "" || (h.realistic && h.mode === "broker" && gitService.actionExitCode !== 0);
@@ -101,5 +125,6 @@ ShellRoot {
             }
         }
     }
+    Timer { id: revokeTimer; interval: 75; onTriggered: operationJournalService.revokeFixturePreparation() }
     Timer { interval: h.realistic ? 60000 : 22000; running:true; onTriggered: h.require(false, "deadline") }
 }

@@ -44,7 +44,7 @@ class Witness:
     session: str
 
 
-def observe_checkpoint(base, session):
+def observe_checkpoint(base, session, cancelled=lambda: False):
     """Validate once record by record. No decoded records outlive the scan."""
     try:
         stream, start = regular_open(base, CHECKPOINT_CAP)
@@ -70,6 +70,8 @@ def observe_checkpoint(base, session):
                 return bool(block)
 
             while True:
+                if cancelled():
+                    return None
                 if not buffer and not more():
                     return None
                 if buffer[0] == "]":

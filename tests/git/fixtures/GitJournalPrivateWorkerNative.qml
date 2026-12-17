@@ -19,6 +19,8 @@ ShellRoot {
     readonly property bool brokerOnly: Quickshell.env("GITW_PRIVATE_FIXTURE_BROKER_ONLY") === "1"
     property bool brokerAdmitted: false
     readonly property bool brokerPull: brokerOnly && Quickshell.env("GITW_PRIVATE_FIXTURE_BROKER_PULL") === "1"
+    readonly property bool usePrepared: brokerPull && Quickshell.env("GITW_FIXTURE_PREPARED_PULL") === "1"
+    property var preparation: null
     property double lastRequest: 0
     property var active: null
     property double reviewRevision: 0
@@ -128,6 +130,32 @@ ShellRoot {
                         return;
                     }
 
+                    if (worker.usePrepared && message.prepare) {
+                        if (text.length > 1536 || worker.preparation || journal.loadRequested || worker.active
+                                || message.prepare.repository !== worker.repo
+                                || !Number.isSafeInteger(message.prepare.selection)
+                                || !Number.isSafeInteger(message.prepare.generation)
+                                || typeof message.prepare.nonce !== "string") {
+                            connection.connected = false;
+                            return;
+                        }
+                        // Fixture-only activation seam. Preserve the exact
+                        // FileView paths across an observation/promotion so
+                        // they cannot load a second huge QML graph.
+                        const prep = message.prepare;
+                        journal.observingManaged = true;
+                        if (journal.load(true) !== true || journal.checkpointGeneration !== prep.generation
+                                || journal.entries.some(r => r.status === "RUNNING" && !Boolean((r.metadata || {}).durableSession))) {
+                            connection.connected = false;
+                            return;
+                        }
+                        worker.preparation = prep;
+                        connection.write(JSON.stringify({type:"PREPARED", epoch:worker.epoch,
+                            prepare:prep, writes:false}) + "\n");
+                        connection.flush();
+                        return;
+                    }
+
                     if (worker.brokerOnly && (!worker.brokerPull || !ticket || ticket.action !== "pull")) {
                         connection.connected = false;
                         return;
@@ -166,6 +194,19 @@ ShellRoot {
                             || message.snapshot.repository !== worker.repo) {
                         connection.connected = false;
                         return;
+                    }
+                    if (worker.usePrepared && ticket.phase === "BEFORE") {
+                        const prep = worker.preparation;
+                        if (!prep || journal.loadRequested || journal.storageReady || journal.checkpointGeneration !== prep.generation
+                                || prep.selection !== ticket.epoch || prep.repository !== ticket.repository
+                                || !message.metadata || message.metadata.preparedNonce !== prep.nonce) {
+                            connection.connected = false;
+                            return;
+                        }
+                        worker.preparation = null;
+                        journal.loadRequested = true;
+                        journal.observingManaged = false;
+                        journal.storageReady = true;
                     }
                     worker.lastRequest = ticket.requestId;
                     let operationId = ticket.operationId;

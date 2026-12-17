@@ -8,10 +8,29 @@ GitJournalClientCore {
     writerKind: "WORKER"
     readonly property string session: Quickshell.env("GITW_PRIVATE_BROKER_SESSION")
     readonly property string epoch: Quickshell.env("GITW_PRIVATE_FIXTURE_EPOCH")
+    readonly property bool usePreparation: Quickshell.env("GITW_FIXTURE_PREPARED_PULL") === "1"
+    property bool preparationStarted: false
+    property bool preparationComplete: false
+    property bool preparationLost: false
+    property int preparedSelection: -1
+    property string prepareNonce: ""
     property bool admitted: false
     property bool released: false
     property int sequence: 0
     property var endpoint: null
+    function prepareFixturePull() {
+        if (!admitted || !endpoint || preparationStarted) return false;
+        preparationStarted = true;
+        preparedSelection = selectionEpoch;
+        prepareNonce = String(Date.now()) + ":" + String(sequence);
+        endpoint.send({verb:"PREPARE_PULL", sequence:++sequence, session:session,
+            repository:repositoryPath, selection:preparedSelection, nonce:prepareNonce});
+        return true;
+    }
+    function revokeFixturePreparation() {
+        if (endpoint && preparationStarted)
+            endpoint.send({verb:"REVOKE_PREPARATION", sequence:++sequence, session:session});
+    }
     function release() { if (endpoint) endpoint.release(); }
     function abortFixtureBroker() { if (endpoint) endpoint.abortFixtureBroker(); }
     writerComponent: Component {
@@ -22,10 +41,12 @@ GitJournalClientCore {
             Component.onCompleted: journal.endpoint = transport
             function send(data) { broker.write(JSON.stringify(data) + "\n"); }
             function requestJournal(ticket, request) {
-                if (!journal.admitted || !broker.running || ticket.action !== "pull")
+                if (!journal.admitted || !broker.running || ticket.action !== "pull"
+                        || (journal.usePreparation && (!journal.preparationComplete
+                            || ticket.epoch !== journal.preparedSelection)))
                     return false;
                 send({verb:"PULL_JOURNAL", sequence:++journal.sequence, session:journal.session,
-                    ticket:ticket, snapshot:request.snapshot, metadata:request.metadata,
+                    ticket:ticket, snapshot:request.snapshot, metadata:request.metadata, preparedNonce:journal.prepareNonce,
                     detail:request.detail, succeeded:request.succeeded});
                 return true;
             }
@@ -49,6 +70,16 @@ GitJournalClientCore {
                         if (msg.type === "ADMITTED" && msg.sequence === 1 && msg.lease === "CHILD_HELD" && msg.write === false) {
                             journal.admitted = true;
                             console.warn("BROKER_PULL_ADMITTED " + msg.workerPid + " " + msg.startupUs + " " + msg.brokerPid);
+                        } else if (msg.type === "PREPARED" && journal.usePreparation && journal.preparationStarted) {
+                            if (msg.writes !== false || msg.prepare.repository !== journal.repositoryPath
+                                    || msg.prepare.selection !== journal.preparedSelection
+                                    || journal.selectionEpoch !== journal.preparedSelection
+                                    || msg.prepare.nonce !== journal.prepareNonce) {
+                                journal.revokeFixturePreparation();
+                                return;
+                            }
+                            journal.preparationComplete = true;
+                            console.warn("BROKER_PULL_PREPARED " + msg.prepareUs + " " + msg.prepare.generation);
                         } else if (msg.type === "RECEIPT" && journal.admitted) {
                             console.warn("BROKER_PULL_PHASE " + msg.receipt.phase + " " + msg.ownerUs + " " + msg.verifyUs
                                          + " " + msg.preflightUs + " " + msg.verification);
@@ -60,8 +91,11 @@ GitJournalClientCore {
                 }
                 stderr: StdioCollector {}
                 onExited: (code, status) => {
-                    if (!journal.released)
+                    if (!journal.released) {
+                        if (journal.preparationStarted && !journal.preparationComplete)
+                            journal.preparationLost = true;
                         transport.journalTransportLost();
+                    }
                     journal.admitted = false;
                 }
             }

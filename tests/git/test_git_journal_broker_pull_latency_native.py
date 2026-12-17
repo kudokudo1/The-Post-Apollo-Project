@@ -19,6 +19,7 @@ MOUNT = re.search(r"(?ms)^    GitJournalClient \{\n        id: operationJournalS
                   (ROOT / "widgets/GitW.qml").read_text()).group()
 FIX = ROOT / "tests/git/fixtures"
 REALISTIC = os.environ.get("GITW_FIXTURE_REALISTIC") == "1"
+PREPARED = os.environ.get("GITW_FIXTURE_PREPARED_PULL") == "1"
 
 def pss_kib(pid):
     try:
@@ -82,13 +83,13 @@ def wait_match(log, pattern, proc):
     raise AssertionError(log.read_text())
 
 
-def scenario(mode, fault="", verify="full", shape="canonical"):
+def scenario(mode, fault="", verify="full", shape="canonical", prep_fault=""):
     with tempfile.TemporaryDirectory(prefix="gitw-private-owner-", dir="/tmp") as directory:
         root = Path(directory)
         scene = root / "scene"
         shutil.copytree(ROOT / "services/git", scene / "services/git")
         for name in ("GitJournalPrivateReview.js", "GitJournalPrivateWorkerNative.qml", "GitJournalBrokerPullFixture.qml",
-                     "gitw_private_qt_broker.py", "gitw_private_custody.py", "gitw_bounded_terminal.py"):
+                     "gitw_private_qt_broker.py", "gitw_private_custody.py", "gitw_bounded_terminal.py", "gitw_private_preparation.py"):
             shutil.copy2(FIX / name, scene / name)
         mount = MOUNT if mode == "inline" else MOUNT.replace("GitJournalClient {", "GitJournalBrokerPullFixture {", 1)
         (scene / "shell.qml").write_text((FIX / "GitBrokerPullLatencyNative.qml").read_text()
@@ -113,7 +114,7 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
                    GITW_PRIVATE_FIXTURE_EPOCH=secrets.token_hex(20), GITW_PRIVATE_FIXTURE_TOKEN=secrets.token_hex(24),
                    GITW_PRIVATE_BROKER_SESSION=secrets.token_hex(24), GITW_PRIVATE_BENCH_MODE=mode,
                    GITW_PRIVATE_BENCH_GO=str(root / "go"), GITW_PRIVATE_QT_BROKER_PULL="1",
-                   GITW_PRIVATE_BROKER_PULL_FAULT=fault, GITW_PRIVATE_BROKER_VERIFY=verify)
+                   GITW_PRIVATE_BROKER_PULL_FAULT=fault, GITW_PRIVATE_BROKER_VERIFY=verify, GITW_PREPARATION_FAULT=prep_fault)
 
         def git(*args):
             return subprocess.check_output(["git", *map(str, args)], cwd=root, env=env, text=True).strip()
@@ -171,22 +172,27 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
             else:
                 seed_delta = [dict(entries[0], id=f"existing-delta-{i}", before=None, after=None)
                               for i in range(47)] if shape == "rollover" else []
-                delta.write_text(json.dumps({"deltaVersion":1,"baseGeneration":7,"records":seed_delta}))
+                delta.write_text(json.dumps({"deltaVersion":1,"baseGeneration":6 if prep_fault == "invalid" else 7,"records":seed_delta}))
+            if prep_fault:
+                byte_proof = (checksum(base), checksum(delta))
             (root / "go").write_text("ready")
             stats = observe_processes(front, worker, broker, log) if REALISTIC else None
             front.wait(timeout=23)
             output = log.read_text()
+            if stats is not None:
+                print(f"REALISTIC_RAW_PSS {mode} {stats}", flush=True)
             assert front.returncode == 0 and not any(t in output for t in ("BROKER_PULL_FAIL", "TypeError:", "ReferenceError:")), output
+            prep_held = "BROKER_PULL_OUTCOME PREP_HELD" in output
             before_held = "BROKER_PULL_OUTCOME HELD" in output
             after_held = "BROKER_PULL_OUTCOME AFTER_HELD" in output
-            held = before_held or after_held
-            newest = old if before_held else new
+            held = prep_held or before_held or after_held
+            newest = old if prep_held or before_held else new
             assert git("-C", local, "rev-parse", "HEAD") == newest
             assert git("-C", local, "rev-parse", "origin/main") == newest
             if mode == "broker":
                 assert not list(frontdata.glob("git-operation-journal*")), "no second, inline frontend writer"
                 assert (root / "held-intent.json").is_file() == held
-                assert (root / "held-pull.json").is_file() == held
+                assert (root / "held-pull.json").is_file() == (held and not prep_held)
             if REALISTIC:
                 assert checksum(base) == initial, "managed base and protected RUNNING must remain byte-identical"
             else:
@@ -194,7 +200,7 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
                 protected, = (e for e in after["entries"] if e["id"] == "protected-running")
                 assert protected["status"] == "RUNNING" and protected["metadata"]["durableSession"]
             rows = json.loads(delta.read_bytes())["records"] if delta.is_file() else []
-            if fault == "write" or (REALISTIC and held and not rows):
+            if fault in ("write","write-after-prep") or prep_held or (REALISTIC and held and not rows):
                 assert not rows
             else:
                 if mode == "broker" and shape == "rollover":
@@ -213,8 +219,18 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
             peak_gap, wall, heartbeats = map(int, re.search(r"BROKER_PULL_STATS (\d+) (\d+) (\d+)", output).groups())
             print(f"BROKER_PULL_PAIRED_PASS {mode} {fault or 'ok'} {verify} {shape} checkpoint_bytes={size} max_gap_ms={peak_gap} wall_ms={wall} pulses={heartbeats}", flush=True)
             print(" ".join(re.findall(r"BROKER_PULL_RECEIPT \w+ \w+ \d+", output)), flush=True)
+            if PREPARED and mode == "broker":
+                if prep_fault:
+                    assert (checksum(base), checksum(delta)) == byte_proof
+                    assert prep_held and not any(key in output for key in ("BROKER_PULL_DURABLE_CLOCK","BROKER_PULL_RECEIPT"))
+                    print(f"PREPARATION_REFUSED {prep_fault}", flush=True)
+                elif not prep_held:
+                    measured = re.search(r"BROKER_PULL_PREPARED (\d+) (\d+)", output)
+                    dispatch = re.search(r"BROKER_PULL_DURABLE_CLOCK (\d+)", output)
+                    assert measured and dispatch
+                    print(f"PREPARATION_TIMING owner_and_witness_us={measured[1]} generation={measured[2]} durable_front_ms={dispatch[1]}", flush=True)
             if stats is not None:
-                print(f"REALISTIC_PSS {mode} {before_held=} {after_held=} frontend_worker_combined_settled_kib={stats}", flush=True)
+                print(f"REALISTIC_PSS {mode} {prep_held=} {before_held=} {after_held=} frontend_worker_combined_settled_kib={stats}", flush=True)
                 assert stats[0] > 0 and stats[2] > 0 and stats[3] > 0
                 if mode == "broker":
                     assert stats[4], "private worker did not retire"
@@ -232,8 +248,15 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
 if REALISTIC:
     available = int(re.search(r"^MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text(), re.M).group(1))
     assert available >= 8 * 1024 * 1024, "isolated realistic run requires >=8GiB immediately available"
-    scenario("inline")
+    if not PREPARED:
+        scenario("inline")
     scenario("broker", verify="bounded")
+elif PREPARED:
+    scenario("broker", verify="bounded")
+    for case in ("cancel","stale","timeout","invalid"):
+        scenario("broker", verify="bounded", prep_fault=case)
+    scenario("broker", "lost-before", verify="bounded")
+    scenario("broker", "write-after-prep", verify="bounded")
 elif os.environ.get("POST_APOLLO_BOUNDED_TERMINAL_ABBA") == "1":
     for verify in ("full", "bounded", "bounded", "full"):
         scenario("broker", verify=verify)

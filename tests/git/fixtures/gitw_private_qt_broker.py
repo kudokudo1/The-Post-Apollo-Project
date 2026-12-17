@@ -16,6 +16,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gitw_private_custody import Custody, Hold, pid_identity
 from gitw_bounded_terminal import observe_checkpoint, terminal_from_unchanged_checkpoint
+from gitw_private_preparation import prepare_worker, verify_pair
 
 MAX_LINE = 512
 MAX_PULL = 1024 * 1024
@@ -78,7 +79,21 @@ def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
     before_base = None
     active = ""
     finished = False
-    for sequence in (2, 3, 4):
+    prepared = pair = None
+    offset = 0
+    if env.get("GITW_FIXTURE_PREPARED_PULL") == "1":
+        request = read_command(poll, parent_fd, custody.pidfd)
+        if (not isinstance(request, dict) or set(request) != {"verb","sequence","session","repository","selection","nonce"}
+                or request["verb"] != "PREPARE_PULL" or request["sequence"] != 2 or request["session"] != session
+                or request["repository"] != str(custody.repo) or type(request["selection"]) is not int
+                or not isinstance(request["nonce"], str) or not 1 <= len(request["nonce"]) <= 64):
+            raise Hold("INVALID PREPARATION REQUEST")
+        prepared, pair, preflight_us = prepare_worker(custody, parent_fd, reader, env, request)
+        emit({"type":"PREPARED","sequence":2,"session":session,"epoch":env["GITW_PRIVATE_FIXTURE_EPOCH"],
+              "brokerPid":os.getpid(),"prepare":prepared,"writes":False,"prepareUs":preflight_us})
+        offset = 1
+    for sequence in (2 + offset, 3 + offset, 4 + offset):
+        step = sequence - offset
         msg = read_command(poll, parent_fd, custody.pidfd, MAX_PULL)
         if msg == {"verb": "RELEASE", "sequence": sequence, "session": session}:
             if active or not finished:
@@ -91,16 +106,25 @@ def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
             raise Hold("INVALID_TYPED_PULL_REQUEST")
         phase = ticket.get("phase")
         if (finished or set(ticket) != {"requestId", "phase", "action", "repository", "epoch", "operationId"}
-                or ticket["requestId"] != sequence - 1 or ticket["action"] != "pull"
+                or ticket["requestId"] != step - 1 or ticket["action"] != "pull"
                 or ticket["repository"] != str(custody.repo) or snapshot.get("repository") != str(custody.repo)
-                or (sequence == 2 and (phase != "BEFORE" or ticket["operationId"] != ""))
-                or (sequence == 3 and (phase not in ("AFTER", "CANCEL") or ticket["operationId"] != active))
-                or sequence == 4):
+                or (step == 2 and (phase != "BEFORE" or ticket["operationId"] != ""))
+                or (step == 3 and (phase not in ("AFTER", "CANCEL") or ticket["operationId"] != active))
+                or step == 4):
             raise Hold("INVALID_TYPED_PULL_REQUEST")
-        if sequence == 2:
+        if step == 2:
+            if prepared:
+                if (ticket["epoch"] != prepared["selection"] or msg.get("preparedNonce") != prepared["nonce"]
+                        or not verify_pair(*pair)):
+                    raise Hold("PREPARATION STALE BEFORE DURABLE BEGIN")
+                msg["metadata"] = dict(msg.get("metadata") or {}, preparedNonce=prepared["nonce"])
             custody.marker = custody.root / "held-pull.json"
             custody.fence(ticket, snapshot)
-            if env.get("GITW_PRIVATE_BROKER_VERIFY") == "bounded":
+            if prepared and env.get("GITW_PRIVATE_BROKER_PULL_FAULT") == "write-after-prep":
+                # Deliberate disposable post-witness FileView failure.
+                pair[1].unlink()
+                pair[1].mkdir()
+            if not prepared and env.get("GITW_PRIVATE_BROKER_VERIFY") == "bounded":
                 candidates = list((custody.root / "private-data").rglob("git-operation-journal.json"))
                 if len(candidates) == 1:
                     before_base, = candidates
@@ -118,7 +142,7 @@ def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
         owner_us = (time.monotonic_ns() - write_started) // 1000
         verify_us = 0
         verification = "none"
-        if sequence == 2:
+        if step == 2:
             active = receipt["operationId"]
             if env.get("GITW_PRIVATE_BROKER_PULL_FAULT") == "lost-before":
                 custody.kill_worker()
@@ -131,8 +155,11 @@ def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
             base, = matches
             delta = base.with_name("git-operation-journal-delta.json")
             bounded = None
-            if future is not None and base == before_base:
-                witness, preflight_us = future.result(timeout=3)
+            if (prepared and base == pair[0]) or (future is not None and base == before_base):
+                if prepared:
+                    witness = pair[2]
+                else:
+                    witness, preflight_us = future.result(timeout=3)
                 intent = json.loads(custody.marker.read_bytes())
                 bounded = lambda: terminal_from_unchanged_checkpoint(base, delta, witness,
                     intent, active, phase, msg.get("succeeded") is True, snapshot.get("head"))

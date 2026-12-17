@@ -506,6 +506,7 @@ jobs:
                       const cut = selectCut.mapToItem(frame, 0, 0);
                       console.info("HIFI_SHARP_CUT_SAMPLE", Math.round(cut.x), Math.round(cut.y),
                           Math.round(selectCut.width), Math.round(selectCut.height));
+                      console.info("HIFI_SHARP_CAP_BASE", String(deck.plasticMaterial.base));
                       const screenInside = screen.mapToItem(frame, screen.width - 18, screen.height - 18);
                       const transportRoot = transport.mapToItem(frame, 0, 0);
                       const transportGlyph = named(transport, "mediaDeckTransportGlyph");
@@ -664,7 +665,10 @@ jobs:
           corner = image.getpixel((tx+2,ty+2))[:3]
           # Grain can darken one dot. Require a patch near the original
           # molded material beside the chamfer rather than one fixed pixel.
-          material = (25, 23, 31)
+          material_witness = re.search(r"HIFI_SHARP_CAP_BASE (#[0-9a-fA-F]{6})", open(sys.argv[2]).read())
+          assert material_witness, "No original cap color from the mounted deck"
+          code = material_witness.group(1)
+          material = tuple(int(code[pos:pos+2],16) for pos in (1,3,5))
           patch = [image.getpixel((a,b))[:3] for a in range(tx+6,tx+18) for b in range(ty+7,ty+15)]
           exposed = [p for p in patch if max(abs(a-b) for a,b in zip(p, material)) <= 13]
           assert len(exposed) >= 8, (corner, len(exposed), sorted(set(patch))[-10:])

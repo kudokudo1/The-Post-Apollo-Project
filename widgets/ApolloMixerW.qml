@@ -28,6 +28,7 @@ PanelWindow {
     property var lastSavedSize: null
     property bool restorePending: true
     property bool choseSize: false
+    property bool resizeKeyHeld: false
     readonly property var chassisFrame: resizePreview
         || (chassisLevel === "custom" && customSize
             ? CustomSize.clamp(customSize.width, customSize.height, customBounds)
@@ -35,7 +36,25 @@ PanelWindow {
                 chassisTopInset, chassisBottomGap, chassisRightMargin))
 
     function toggle() { menuOpen = !menuOpen; }
-    onMenuOpenChanged: if (!menuOpen) cancelCustomResize()
+    function handleResizeKey(key, modifiers, pressed, repeat) {
+        if (key !== Qt.Key_QuoteLeft) return false;
+        if (!pressed) {
+            if (!resizeKeyHeld) return false;
+            if (!repeat) {
+                resizeKeyHeld = false;
+                finishCustomResize();
+            }
+            return true;
+        }
+        if (!menuOpen || chassisLevel === "fullscreen" || modifiers !== Qt.NoModifier)
+            return false;
+        if (!repeat) resizeKeyHeld = true;
+        return resizeKeyHeld;
+    }
+    onMenuOpenChanged: if (!menuOpen) {
+        resizeKeyHeld = false;
+        cancelCustomResize();
+    }
 
     function requestChassisSize(level) {
         if (!menuOpen || sizeBeforeDrag || level === chassisLevel
@@ -64,16 +83,16 @@ PanelWindow {
         return true;
     }
 
-    function beginCustomResize(x, y) {
+    function beginCustomResize(rightDistance, topDistance) {
         if (!menuOpen || sizeBeforeDrag || chassisLevel === "fullscreen") return false;
-        sizeBeforeDrag = { x: x, y: y, height: chassisFrame.height };
+        sizeBeforeDrag = { rightDistance: rightDistance, topDistance: topDistance,
+                           width: chassisFrame.width, height: chassisFrame.height };
         return true;
     }
 
-    function previewCustomResize(x, y) {
+    function previewCustomResize(rightDistance, topDistance) {
         if (!sizeBeforeDrag) return;
-        resizePreview = CustomSize.drag(width, x, y,
-                                        sizeBeforeDrag, customBounds);
+        resizePreview = CustomSize.drag(rightDistance, topDistance, sizeBeforeDrag, customBounds);
     }
 
     function cancelCustomResize() {
@@ -132,96 +151,128 @@ PanelWindow {
     focusable: menuOpen
     visible: menuOpen
 
-    WindowPanelFrame {
-        objectName: "apolloMixerFrame"
+    FocusScope {
+        id: gestureScope
         anchors.fill: parent
-        fillColor: Colors.black
-        fillOpacity: 0.96
-        borderColor: Colors.cyan
-        borderWidth: 1
-        radius: 0
-        glowVisible: mixer.menuOpen
-        glowColor: Colors.cyan
-        closeGlowSpread: 4
-        closeGlowOpacity: 0.30
-        wideGlowSpread: 14
-        wideGlowOpacity: 0.10
-        managed: true
-        tesseractResizeParent: true
-        widgetName: "Apollo Mixer"
-        widgetHeading: "APOLLO MIXER //"
-        managedHeadingColor: Colors.magenta
-        managedDividerColor: Colors.cyan
-        sizeOptions: ChassisSize.levels.concat(["custom"]).map(level => ({ id: level, label: level.toUpperCase() }))
-        currentSize: mixer.chassisLevel
-        soulExplanation: "Apollo Mixer is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
-        prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
-        onManagedSizeRequested: level => mixer.requestChassisSize(level)
-        onManagedCloseRequested: mixer.menuOpen = false
-
-        managedBody: Component {
-            ApolloMixerVolumePane {
-                objectName: "apolloMixerVolumePane"
-                anchors.fill: parent
-                monitoring: mixer.menuOpen
-            }
+        focus: mixer.menuOpen
+        onActiveFocusChanged: if (!activeFocus && mixer.resizeKeyHeld) {
+            mixer.resizeKeyHeld = false;
+            mixer.cancelCustomResize();
         }
-    }
-    // Bottom-left grip: the top/right edges stay anchored.
-    MouseArea {
-        id: grip
-        objectName: "apolloMixerResizeGrip"
-        z: 100
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        width: 31
-        height: 31
-        visible: mixer.menuOpen && mixer.chassisLevel !== "fullscreen"
-        acceptedButtons: Qt.LeftButton
-        hoverEnabled: true
-        cursorShape: Qt.SizeBDiagCursor
-        preventStealing: true
-        activeFocusOnTab: visible
-        Accessible.role: Accessible.Button
-        Accessible.name: "Resize Apollo Mixer"
-        Accessible.description: "Drag the bottom-left corner or use the arrow keys. Shift uses a larger step."
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 3
-            color: "transparent"
-            border.color: grip.activeFocus || grip.containsMouse
-                          ? Colors.cyan : "transparent"
-        }
-
-        GohuText {
-            anchors.centerIn: parent
-            text: "↙"
-            color: Colors.cyan
-        }
-
-        onPressed: event => {
-            const point = mapToItem(null, event.x, event.y);
-            if (!mixer.beginCustomResize(point.x, point.y)) {
-                event.accepted = false;
-                return;
-            }
-            forceActiveFocus(Qt.MouseFocusReason);
-        }
-        onPositionChanged: event => {
-            if (!pressed) return;
-            const point = mapToItem(null, event.x, event.y);
-            mixer.previewCustomResize(point.x, point.y);
-        }
-        onReleased: mixer.finishCustomResize()
-        onCanceled: mixer.cancelCustomResize()
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Left || event.key === Qt.Key_Right
-                    || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                mixer.nudgeCustomSize(event.key, !!(event.modifiers & Qt.ShiftModifier));
+            if (mixer.handleResizeKey(event.key, event.modifiers, true, event.isAutoRepeat))
                 event.accepted = true;
+        }
+        Keys.onReleased: event => {
+            if (mixer.handleResizeKey(event.key, event.modifiers, false, event.isAutoRepeat))
+                event.accepted = true;
+        }
+
+        WindowPanelFrame {
+            objectName: "apolloMixerFrame"
+            anchors.fill: parent
+            fillColor: Colors.black
+            fillOpacity: 0.96
+            borderColor: Colors.cyan
+            borderWidth: 1
+            radius: 0
+            glowVisible: mixer.menuOpen
+            glowColor: Colors.cyan
+            closeGlowSpread: 4
+            closeGlowOpacity: 0.30
+            wideGlowSpread: 14
+            wideGlowOpacity: 0.10
+            managed: true
+            tesseractResizeParent: true
+            widgetName: "Apollo Mixer"
+            widgetHeading: "APOLLO MIXER //"
+            managedHeadingColor: Colors.magenta
+            managedDividerColor: Colors.cyan
+            sizeOptions: ChassisSize.levels.concat(["custom"]).map(level => ({ id: level, label: level.toUpperCase() }))
+            currentSize: mixer.chassisLevel
+            soulExplanation: "Apollo Mixer is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
+            prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
+            onManagedSizeRequested: level => mixer.requestChassisSize(level)
+            onManagedCloseRequested: mixer.menuOpen = false
+
+            managedBody: Component {
+                ApolloMixerVolumePane {
+                    objectName: "apolloMixerVolumePane"
+                    anchors.fill: parent
+                    monitoring: mixer.menuOpen
+                }
             }
         }
-    }
+        // Bottom-left grip: the top/right edges stay anchored.
+        MouseArea {
+            id: grip
+            objectName: "apolloMixerResizeGrip"
+            z: 100
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            width: mixer.resizeKeyHeld ? parent.width : 31
+            height: mixer.resizeKeyHeld ? 8 : 31
+            onVisibleChanged: if (!visible) mixer.cancelCustomResize()
+            visible: mixer.menuOpen && mixer.chassisLevel !== "fullscreen"
+            acceptedButtons: Qt.LeftButton
+            hoverEnabled: true
+            cursorShape: Qt.SizeBDiagCursor
+            preventStealing: true
+            activeFocusOnTab: visible
+            Accessible.role: Accessible.Button
+            Accessible.name: "Resize Apollo Mixer"
+            Accessible.description: "Drag the bottom-left corner or use the arrow keys. Hold backtick while Mixer has keyboard focus to drag the bottom chassis. Shift uses a larger arrow-key step."
 
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 3
+                color: "transparent"
+                border.color: mixer.resizeKeyHeld || grip.activeFocus || grip.containsMouse
+                              ? Colors.cyan : "transparent"
+            }
+
+            GohuText {
+                anchors.centerIn: parent
+                text: mixer.resizeKeyHeld ? "" : "↙"
+                color: Colors.cyan
+            }
+
+            // Measure both distances in the same configured item. Do not mix
+            // surface-local events with the next width requested from layer-shell.
+            function sample(event) {
+                const point = mapToItem(parent, event.x, event.y);
+                return { right: parent.width - point.x, top: point.y };
+            }
+
+            onPressed: event => {
+                const point = sample(event);
+                if (!mixer.beginCustomResize(point.right, point.top)) {
+                    event.accepted = false;
+                    return;
+                }
+                forceActiveFocus(Qt.MouseFocusReason);
+            }
+            onPositionChanged: event => {
+                if (!pressed) return;
+                const point = sample(event);
+                mixer.previewCustomResize(point.right, point.top);
+            }
+            onReleased: event => {
+                // Qt may coalesce the last move. Commit the actual release point.
+                if (!mixer.sizeBeforeDrag) return;
+                const point = sample(event);
+                mixer.previewCustomResize(point.right, point.top);
+                mixer.finishCustomResize();
+            }
+            onCanceled: mixer.cancelCustomResize()
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                        || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                    mixer.nudgeCustomSize(event.key, !!(event.modifiers & Qt.ShiftModifier));
+                    event.accepted = true;
+                }
+            }
+        }
+
+    }
 }

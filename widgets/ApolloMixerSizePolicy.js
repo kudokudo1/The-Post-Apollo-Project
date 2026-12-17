@@ -11,11 +11,11 @@ function clamp(width, height, bounds) {
     };
 }
 
-// Measure from the fixed right and top anchors. The local origin moves
-// horizontally as the left edge resizes; scene X alone is not a delta.
-function drag(widthNow, pointerX, pointerY, start, bounds) {
-    return clamp(widthNow - pointerX + start.x,
-                 start.height + pointerY - start.y, bounds);
+// Both values describe the pointer relative to the configured item's fixed
+// right/top edges. They remain comparable when the bottom-left grip moves.
+function drag(rightDistance, topDistance, start, bounds) {
+    return clamp(start.width + rightDistance - start.rightDistance,
+                 start.height + topDistance - start.topDistance, bounds);
 }
 
 function savedSize(raw) {

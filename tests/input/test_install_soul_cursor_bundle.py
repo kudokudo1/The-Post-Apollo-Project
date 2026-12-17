@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Verify the checked-in bundle and native-tool-free installation."""
 import importlib.util
+import json
+import hashlib
 from pathlib import Path
 import tempfile
+import struct
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -27,6 +30,28 @@ class Bundle(unittest.TestCase):
                     self.assertEqual((output / "cursors/left_ptr").read_bytes(), installer.payload(size, animated))
                     self.assertTrue((output / "cursors/default").is_symlink())
                     self.assertIn("Inherits=default", (output / "index.theme").read_text())
+    def test_padded_bundle_retains_nominal_hotspot_and_animation_metadata(self):
+        with zipfile.ZipFile(installer.BUNDLE) as archive:
+            entries = json.loads(archive.read("manifest.json"))["entries"]
+        self.assertEqual(set(entries), set(installer.HASHES))
+        for size in builder.SIZES:
+            for animated in (False, True):
+                data = installer.payload(size, animated)
+                key = f"{size}-{'animated' if animated else 'static'}"
+                self.assertEqual(entries[key], {"file": key + ".xcursor", "bytes": len(data),
+                                                "sha256": hashlib.sha256(data).hexdigest()})
+                expected = builder.expected_rasters(size, animated)
+                builder.validate_cursor_bytes(data, [
+                    (nominal, nominal, height, xhot, yhot, delay)
+                    for nominal, _, height, xhot, yhot, delay in expected
+                ])
+                for index, (nominal, art_width, height, _, _, _) in enumerate(expected):
+                    pos = struct.unpack_from("<I", data, 16 + index * 12 + 8)[0] + 36
+                    for row in range(height):
+                        start = pos + (row * nominal + art_width) * 4
+                        self.assertFalse(any(data[start:start + (nominal - art_width) * 4]),
+                                         (size, animated, index, row))
+
     def test_reuse_refuses_modified_or_redirected_package(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -51,6 +76,15 @@ class Bundle(unittest.TestCase):
             redirected.symlink_to(output, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, "UNSAFE_EXISTING_CURSOR_PACKAGE"):
                 installer.install(redirected, "default", 24, False, builder, reuse=True)
+
+    def test_variant_size_limit_refuses_before_decompression(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "oversized.zip"
+            with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
+                z.writestr("24-static.xcursor", bytes(32768))
+            with patch.object(zipfile.ZipFile, "read", side_effect=AssertionError("oversized data inflated")):
+                with self.assertRaisesRegex(ValueError, "INVALID_CURSOR_BUNDLE_ENTRY"):
+                    installer.payload(24, False, archive)
 
     def test_tampering_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

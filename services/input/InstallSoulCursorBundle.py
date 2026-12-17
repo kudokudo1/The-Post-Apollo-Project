@@ -7,18 +7,18 @@ import tempfile
 import zipfile
 
 BUNDLE = Path(__file__).resolve().parents[2] / "assets/prism/soul-cursor-bundle.zip"
-# Exact payload digests from verified CI artifact 16612035677.
+# Verified CI artifact 16612035677 rasters, with transparent cursor-canvas padding.
 HASHES = {
-    "24-animated": "edf8f78761711220aeeacb2b15ce18470e3c3db9f13abbcc8ada855ac563c8bb",
-    "24-static": "26aee63301126351dbca1aabdefe922b6930c1cf0f29c4ddbf8fb8d85df242df",
-    "32-animated": "11d1da14d4a429da40476556523ec3acaa61ceab368ec8a337a2b3c3b3856a2c",
-    "32-static": "5f8df9e38ef68c16185aa06279211182cdea4646bd0a1bcc58a6e8ef948ea607",
-    "48-animated": "42b0b34c03e33cec2cc6b84abcf80ec3ae6b4e3a5f35a0f47d89d11c03528431",
-    "48-static": "91cf72f8703c9d5c9adfdf9cb2210d76447b56d002be9490f805a8dcf4125e5b",
-    "64-animated": "b96b80a8e4dee3108b6d05a6df06f76fefe42ff40893d6017df7e29ac8b9d3a6",
-    "64-static": "d574b7e039b7f36e9fd08967d6a731178844e38bf79e146703ff5bf8c881d4f8",
-    "96-animated": "0d380a636f40bdd5426d0ece9981eaf9d8d321a74312ec920e6a931430ca12b0",
-    "96-static": "e700445dc04cee7c05b4ff5e858db8d9de2708d9d7a9d3a1ec456a2311c19eaf",
+    "24-animated": "9bcf2d783ce059bc89def853af8024a12f62cd635b9db2eb456bfe4c462c6a98",
+    "24-static": "09c721f4d3c426d7d1d4d68090595517cfa0cb3eedbe056472a3d3588bcdb2cb",
+    "32-animated": "b90f974e04afd9ff71386b32af07e02b67fcd6cbf6bbae7e1a3549b014eeb2f2",
+    "32-static": "beb8a2fa05936a4f25d6ad83543967af6b73a2bd99828edcc6edd12cd40829be",
+    "48-animated": "b91365203b7f3d33c4845bcedf660d603bd0e4517c5d52d050d8105d5bb266cf",
+    "48-static": "01d6c439538403ada98a4c71e490aa7bc789aced0089302c196f204da689f680",
+    "64-animated": "34922cfa28e88fa37bb2b1e8428d2990c2a6adbcc7fc067279bb4cdca46816f3",
+    "64-static": "3ee54fa23a1bbe29cad1ae5e7bb2a37db8ad34dd7127386c4782772622977e82",
+    "96-animated": "c77b7e13b7f587d5be3fd68cb6f048b22be8f73d480b2a724c337ed548bab227",
+    "96-static": "2e5b8ae9b506f05101997f2d0fde1e746deb66385de5604f4235aba2063d2bdd",
 }
 
 def payload(size, animated, bundle=None):
@@ -28,10 +28,15 @@ def payload(size, animated, bundle=None):
     archive = BUNDLE if bundle is None else Path(bundle)
     if not archive.is_file():
         raise ValueError("PREBUILT_CURSOR_BUNDLE_MISSING")
+    # Exact format upper bound for this pinned variant, including all
+    # square ARGB sizes, Xcursor header, TOC and per-image headers.
+    frames_per_scale = 78 if animated else 1
+    max_bytes = 16 + frames_per_scale * sum(48 + 4 * extent ** 2
+                                            for extent in (size, size * 2, size * 3))
     with zipfile.ZipFile(archive) as source:
         filename = key + ".xcursor"
         matches = [item for item in source.infolist() if item.filename == filename]
-        if len(matches) != 1 or not 0 < matches[0].file_size <= 32 * 1024 * 1024:
+        if len(matches) != 1 or not 0 < matches[0].file_size <= max_bytes:
             raise ValueError("INVALID_CURSOR_BUNDLE_ENTRY")
         data = source.read(matches[0])
     if hashlib.sha256(data).hexdigest() != HASHES[key]:
@@ -111,11 +116,9 @@ def install(output, fallback, size, animated, builder, bundle=None, reuse=False)
         cursors.mkdir(parents=True)
         target = cursors / "left_ptr"
         target.write_bytes(data)
-        expected = []
-        for nominal in (size, size * 2, size * 3):
-            w, h, x, y = builder.geometry(nominal)
-            expected.extend([(nominal, w, h, x, y, builder.DELAY_MS if animated else 0)]
-                            * (builder.POSES if animated else 1))
+        expected = [(nominal, nominal, height, xhot, yhot, delay)
+                    for nominal, _, height, xhot, yhot, delay
+                    in builder.expected_rasters(size, animated)]
         builder.validate_cursor(target, expected)
         for alias in ALIASES:
             (cursors / alias).symlink_to("left_ptr")

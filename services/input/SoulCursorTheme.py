@@ -73,8 +73,7 @@ def geometry(size):
     return width, size, round(width * 44 / 88), round(size * 77 / 112)
 
 
-def validate_cursor(path, expected):
-    data = path.read_bytes()
+def validate_cursor_bytes(data, expected):
     if len(data) < 16:
         raise ValueError("SHORT_XCURSOR")
     magic, header, version, count = struct.unpack_from("<4I", data)
@@ -93,6 +92,43 @@ def validate_cursor(path, expected):
             raise ValueError("SHORT_XCURSOR_PIXELS")
         if not any(data[pos + chunk + 3:pos + chunk + w * h * 4:4]):
             raise ValueError("EMPTY_XCURSOR_FRAME")
+
+
+def validate_cursor(path, expected):
+    validate_cursor_bytes(path.read_bytes(), expected)
+
+
+def pad_cursor_canvas(data, expected):
+    """Right-pad every raster with transparent ARGB, preserving its anchor."""
+    validate_cursor_bytes(data, expected)
+    header = data[:16]
+    offset = 16 + len(expected) * 12
+    table, frames, padded = [], [], []
+    for index, (size, width, height, xhot, yhot, delay) in enumerate(expected):
+        if height != size or not 0 < width <= height or height % 8:
+            raise ValueError("INVALID_CURSOR_CANVAS")
+        kind, _, src_offset = struct.unpack_from("<3I", data, 16 + index * 12)
+        src_offset += 36
+        pitch = width * 4
+        pad = bytes((height - width) * 4)
+        rows = b"".join(data[src_offset + y * pitch:src_offset + (y + 1) * pitch] + pad
+                        for y in range(height))
+        chunk = struct.pack("<9I", 36, kind, size, 1, height, height, xhot, yhot, delay) + rows
+        table.append(struct.pack("<3I", kind, size, offset))
+        frames.append(chunk)
+        offset += len(chunk)
+        padded.append((size, height, height, xhot, yhot, delay))
+    output = header + b"".join(table) + b"".join(frames)
+    validate_cursor_bytes(output, padded)
+    return output
+
+
+def expected_rasters(size, animated):
+    delay = DELAY_MS if animated else 0
+    count = POSES if animated else 1
+    return [(nominal, *geometry(nominal), delay)
+            for nominal in (size, size * 2, size * 3)
+            for _ in range(count)]
 
 
 def publish_new_directory(source, target):
@@ -145,7 +181,10 @@ def build(output, fallback, size, animated):
         subprocess.run([tools["xcursorgen"], str(config), str(target)],
                        cwd=work, check=True, timeout=30, stdout=subprocess.DEVNULL,
                        stderr=subprocess.PIPE)
-        validate_cursor(target, expected)
+        # SceneFX/wlroots cursor-buffer rendering on llvmpipe faults on
+        # widths such as 38px. Every square nominal canvas has a 32-byte
+        # aligned ARGB row without scaling or moving any of the artwork.
+        target.write_bytes(pad_cursor_canvas(target.read_bytes(), expected))
         for alias in ("default", "arrow", "top_left_arrow", "left-arrow"):
             (cursors / alias).symlink_to("left_ptr")
         (theme / "index.theme").write_text(

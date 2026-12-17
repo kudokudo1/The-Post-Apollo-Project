@@ -18,10 +18,16 @@ ENDPOINT = PREFIX + "SOCKET"
 HELPER = PREFIX + "HELPER"
 
 
-STAGES = (("CONFIGURED", 45, "Desktop configuration initialized"),
-          ("FIRST_FRAME", 75, "First desktop surface painted"),
-          ("READY", 100, "Desktop ready"))
-FLAGS = {"--configured": "CONFIGURED", "--first-frame": "FIRST_FRAME", "--ready": "READY"}
+STAGES = (
+    {"CONFIGURED": (45, "Loading Top Bar + Bottom Dock", 0)},
+    {"TOP_FRAME": (75, "Top Bar ready // Loading Bottom Dock", 1),
+     "DOCK_FRAME": (75, "Bottom Dock ready // Loading Top Bar", 1)},
+    {"READY": (100, "Top Bar + Bottom Dock ready", 2)},
+)
+FLAGS = {"--configured": "CONFIGURED", "--top-frame": "TOP_FRAME",
+         "--dock-frame": "DOCK_FRAME", "--ready": "READY"}
+COMPLETE_VISIBLE_MS = 220
+FIRST_PAINT_LIMIT_MS = 360
 
 
 def notify(stage):
@@ -58,11 +64,13 @@ def verified_stage(listener, token, target, expected):
                 socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
             if not (uid == os.getuid()
                     and parent_pid(pid) == target.pid
-                    and os.readlink(f"/proc/{pid}/ns/pid") == os.readlink(f"/proc/{target.pid}/ns/pid")
-                    and secrets.compare_digest(payload, (expected + " " + token).encode("ascii"))):
+                    and os.readlink(f"/proc/{pid}/ns/pid") == os.readlink(f"/proc/{target.pid}/ns/pid")):
                 return False
-            conn.sendall(b"OK")
-            return True
+            for stage in expected:
+                if secrets.compare_digest(payload, (stage + " " + token).encode("ascii")):
+                    conn.sendall(b"OK")
+                    return stage
+            return None
         except (ValueError, OSError):
             return False
 
@@ -158,6 +166,8 @@ def main():
             stage_index = 0
             percent = 0
             label = "Starting Quickshell"
+            panel_count = None
+            last_verified = "overlay only"
             completion_drawn = False
             completion = None
 
@@ -166,7 +176,7 @@ def main():
 
             def draw(widget,cr):
                 nonlocal completion_drawn
-                render(cr, cairo, colors, elapsed(), label, percent)
+                render(cr, cairo, colors, elapsed(), label, percent, panel_count)
                 if percent == 100:
                     completion_drawn = True
                 return False
@@ -182,12 +192,13 @@ def main():
                 return False
 
             def start_target(witness=True):
-                nonlocal target, spawned, percent, label
+                nonlocal target, spawned, percent, label, last_verified
                 if not finished and target is None:
                     try:
                         spawned = time.monotonic_ns()
                         target = subprocess.Popen(argv,env=launch_env if witness else base_env,start_new_session=True)
-                        percent, label = 12, "Quickshell started"
+                        percent, label = 12, "Quickshell // Loading configuration"
+                        last_verified = "Quickshell spawned"
                     except OSError:
                         return finish("could not start Quickshell",1)
                 return False
@@ -206,35 +217,37 @@ def main():
                 area.queue_resize()
 
             def complete_frame():
-                # Only retire on the next compositor-driven GTK frame, not
-                # in the same event turn as rendering/uploading the 100%.
+                # The success dwell starts only after the completion frame
+                # was drawn. It never delays or changes the target process.
+                def first_paint_deadline():
+                    if not finished:
+                        return finish(completion + "; overlay presentation not confirmed", 0)
+                    return False
+                deadline_source = GLib.timeout_add(FIRST_PAINT_LIMIT_MS, first_paint_deadline)
                 def after_paint(clock):
                     if completion_drawn and not finished:
                         clock.disconnect(handler)
-                        def next_frame(widget, frame_clock):
-                            GLib.idle_add(finish, completion, 0)
-                            return False
-                        area.add_tick_callback(next_frame)
+                        GLib.source_remove(deadline_source)
+                        GLib.timeout_add(COMPLETE_VISIBLE_MS, finish, completion, 0)
                 clock = area.get_frame_clock()
                 if clock:
                     handler = clock.connect("after-paint", after_paint)
                 area.queue_draw()
-                def completion_deadline():
-                    if not finished:
-                        return finish(completion + "; overlay presentation not confirmed", 0)
-                    return False
-                GLib.timeout_add(260, completion_deadline)
 
             def tick():
-                nonlocal stage_index, percent, label, completion
+                nonlocal stage_index, percent, label, panel_count, completion, last_verified
                 if target and (time.monotonic_ns()-spawned)/1e9 >= args.timeout:
-                    return finish("readiness timed out; Quickshell left running",0)
+                    return finish(f"readiness timed out; last verified: {last_verified}; Quickshell left running",0)
                 if target and stage_index < len(STAGES):
-                    expected, value, text = STAGES[stage_index]
-                    if verified_stage(listener, token, target, expected):
+                    expected = STAGES[stage_index]
+                    received = verified_stage(listener, token, target, expected)
+                    if received:
                         stage_index += 1
-                        percent, label = value, text
-                        if value == 100:
+                        last_verified = received
+                        percent, label, panel_count = expected[received]
+                        if percent < 100:
+                            print(f"POST APOLLO STARTUP // {percent}% // {label}", flush=True)
+                        if percent == 100:
                             load=(time.monotonic_ns()-spawned)/1e9
                             completion = f"top + dock buffers ready in {load:.2f}s"
                             complete_frame()

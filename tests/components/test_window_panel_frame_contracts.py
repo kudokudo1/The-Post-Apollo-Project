@@ -6,6 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = (ROOT / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
 QMLDIR = (ROOT / "components/qmldir").read_text(encoding="utf-8")
+APP_CONTROL_PANEL = (ROOT / "components/AppControlPanel.qml").read_text(encoding="utf-8")
+SHELL = (ROOT / "shell.qml").read_text(encoding="utf-8")
 APP_CONTROL = (ROOT / "widgets/AppControlW.qml").read_text(encoding="utf-8")
 HOSPITAL = (ROOT / "widgets/HospitalW.qml").read_text(encoding="utf-8")
 CPU_PLUS = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
@@ -47,9 +49,11 @@ for forbidden in (
 
 require(QMLDIR, "WindowPanelFrame 1.0 WindowPanelFrame.qml", "component registration")
 
+require(APP_CONTROL_PANEL, "readonly property int chassisInset: 12", "AppControl 12px glow gutter")
+require(SHELL, "anchors.margins: appControlPreview.chassisInset", "AppControl preview inherits the glow gutter")
 for needle, message in (
     ("WindowPanelFrame {\n        id: background", "AppControl shared chassis"),
-    ("anchors.margins: 12\n\n        // Geometry anchor for the outer border/glow only.", "AppControl 12px glow gutter"),
+    ("anchors.margins: appControlWindow.chassisInset\n\n        // Geometry anchor for the outer border/glow only.", "AppControl live chassis inherits the glow gutter"),
     ("glowColor: Colors.orange\n        closeGlowSpread: 6\n        closeGlowOpacity: relationshipFocusModeActive\n                          ? (relationshipFocused ? 0.68 : 0.12) : 0.38\n        wideGlowSpread: 12\n        wideGlowOpacity: relationshipFocusModeActive\n                         ? (relationshipFocused ? 0.22 : 0.03) : 0.12", "AppControl glow values"),
 ):
     require(APP_CONTROL, needle, message)

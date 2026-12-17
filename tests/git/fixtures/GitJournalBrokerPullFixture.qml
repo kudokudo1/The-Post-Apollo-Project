@@ -80,6 +80,8 @@ GitJournalClientCore {
                             }
                             journal.preparationComplete = true;
                             console.warn("BROKER_PULL_PREPARED " + msg.prepareUs + " " + msg.prepare.generation);
+                            if (msg.prepare.projected === true)
+                                console.warn("BROKER_PULL_INDEX " + msg.selected.rows + " " + msg.selected.selectedBytes + " " + msg.selected.selectedSha);
                         } else if (msg.type === "RECEIPT" && journal.admitted) {
                             console.warn("BROKER_PULL_PHASE " + msg.receipt.phase + " " + msg.ownerUs + " " + msg.verifyUs
                                          + " " + msg.preflightUs + " " + msg.verification);

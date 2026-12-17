@@ -26,10 +26,10 @@ assert 'undoState: String(row.undoState || "NOT_IMPLEMENTED")' in journal
 # files are read-only migration sources and never written.
 assert 'Quickshell.dataDir + "/git-operation-journal.json"' in journal
 assert 'Quickshell.dataDir + "/git-operation-journal-delta.json"' in journal
-assert 'path: (root.loadRequested || root.observingManaged) ? root.journalPath' in journal
+assert 'path: !root.checkpointWritesProhibited && (root.loadRequested || root.observingManaged) ? root.journalPath' in journal
 assert 'path: (root.loadRequested || root.observingManaged) ? root.deltaPath' in journal
-assert journal.count('path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal.json")') == 1
-assert journal.count('path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal-delta.json")') == 1
+assert journal.count('path: root.loadRequested && !root.checkpointWritesProhibited ? Qt.resolvedUrl("../../git-operation-journal.json")') == 1
+assert journal.count('path: root.loadRequested && !root.checkpointWritesProhibited ? Qt.resolvedUrl("../../git-operation-journal-delta.json")') == 1
 assert 'legacyJournalFile.setText' not in journal and 'legacyDeltaFile.setText' not in journal
 migrate=section('function migrateLegacyStorage() {','\n    function load(observeOnly) {')
 assert migrate.index('deltaFile, deltaVerifyFile') < migrate.index('journalFile, journalVerifyFile'), \
@@ -46,6 +46,9 @@ assert 'Component.onCompleted:' in journal
 assert 'onLoaded: root.load()' not in journal
 
 save=section('function persist(record) {','\n    FileView {')
+assert '.setText(serialized)' in save[:save.index('if (checkpointWritesProhibited)')]
+assert save.index('if (checkpointWritesProhibited)') < save.index('journalFile.setText(data)')
+assert 'if (checkpointWritesProhibited || !Number.isSafeInteger(sourceIndex)' in journal
 assert 'record.kind === "CONTROL/FETCH"' in save
 assert 'record.kind === "CONTROL/PULL"' in save
 assert 'DeltaCodec.upsert(deltaRecords, record)' in save
@@ -127,6 +130,6 @@ print("Git journal opt-in partition storage source contracts: PASS")
 
 assert 'if (!deferInitialLoad && !storageReady)' in journal
 assert 'if (!needle || !ensureLoaded())' in journal
-assert journal.count('path: root.loadRequested ?') == 2
-assert journal.count('path: (root.loadRequested || root.observingManaged) ?') == 2
+assert journal.count('path: root.loadRequested && !root.checkpointWritesProhibited ?') == 2
+assert journal.count('path: (root.loadRequested || root.observingManaged) ?') == 1
 assert journal.index('ensureLoaded();', journal.index('function beginOperation')) < journal.index('if (!repo || !operationKind || !storageReady)')

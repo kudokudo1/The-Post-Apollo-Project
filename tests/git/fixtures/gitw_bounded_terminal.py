@@ -42,9 +42,11 @@ class Witness:
     digest: bytes
     ids: frozenset
     session: str
+    projected: tuple = ()
+    slots: tuple = ()
 
 
-def observe_checkpoint(base, session, cancelled=lambda: False):
+def observe_checkpoint(base, session, cancelled=lambda: False, projected=False):
     """Validate once record by record. No decoded records outlive the scan."""
     try:
         stream, start = regular_open(base, CHECKPOINT_CAP)
@@ -58,7 +60,8 @@ def observe_checkpoint(base, session, cancelled=lambda: False):
             # even a line escaped by JSON remains a valid ASCII canonical row.
             buffer = head[header.end():].decode("ascii")
             digest = hashlib.sha256(head)
-            ids = set()
+            ids, projection, slots = set(), [], []
+            offset = header.end()
             decoder = json.JSONDecoder()
             need_record = False
 
@@ -81,7 +84,7 @@ def observe_checkpoint(base, session, cancelled=lambda: False):
                         pass
                     if buffer != "]}" or stream.read(1) or not stable(base, stream, start):
                         return None
-                    return Witness(generation, start, digest.digest(), frozenset(ids), session)
+                    return Witness(generation, start, digest.digest(), frozenset(ids), session, tuple(projection), tuple(slots))
                 while True:
                     try:
                         row, end = decoder.raw_decode(buffer)
@@ -93,19 +96,64 @@ def observe_checkpoint(base, session, cancelled=lambda: False):
                         or not row["id"] or len(row["id"]) > 128 or row["id"] in ids or len(ids) >= 500
                         or row.get("metadata", {}).get("custodySession") == session):
                     return None
+                if projected:
+                    projection.append(project_record(row))
+                    slots.append((row["id"],offset,end,hashlib.sha256(buffer[:end].encode("ascii")).hexdigest()))
                 ids.add(row["id"])
                 del row
+                offset += end
                 buffer = buffer[end:]
                 if not buffer and not more():
                     return None
                 if buffer[0] == ",":
                     buffer = buffer[1:]
+                    offset += 1
                     need_record = True
                 elif buffer[0] == "]":
                     need_record = False
                 else:
                     return None
-    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
+        return None
+
+
+def project_record(row):
+    def scalar(value, bound):
+        if not isinstance(value, str) or len(value) > bound:
+            raise ValueError("noncanonical summary field")
+        return value
+    metadata = row.get("metadata", {})
+    state = scalar(row["status"], 24)
+    if state not in {"COMPLETE","FAILED","INTERRUPTED","RUNNING"} or (state == "RUNNING" and metadata.get("durableSession") is not True):
+        raise ValueError("history requires full repair")
+    def head(key):
+        value = row.get(key) or {}
+        return {"head":scalar(value.get("head", ""), 64)}
+    return {"id":scalar(row["id"],128),"repository":scalar(row["repository"],512),
+            "kind":scalar(row["kind"],96),"status":state,"metadata":{"durableSession":metadata.get("durableSession") is True},
+            "startedAt":scalar(row.get("startedAt",""),50),"undoState":scalar(row.get("undoState","NOT_IMPLEMENTED"),24),
+            "before":head("before"),"after":head("after")}
+
+
+def selected_record_bytes(base, witness, index, expected_id):
+    # No full journal goes to a renderer. Selected native preview evidence
+    # must use exact slot identity/digest, never projection-as-record.
+    try:
+        if type(index) is not int or not 0 <= index < len(witness.slots):
+            return None
+        record_id, offset, length, digest = witness.slots[index]
+        if record_id != expected_id or not 0 < length <= RECORD_CAP:
+            return None
+        stream, state = regular_open(base, CHECKPOINT_CAP)
+        with stream:
+            if state != witness.file:
+                return None
+            stream.seek(offset)
+            raw = stream.read(length)
+            if len(raw) != length or hashlib.sha256(raw).hexdigest() != digest or not stable(base, stream, state):
+                return None
+        return raw
+    except (OSError, ValueError, TypeError, AttributeError):
         return None
 
 

@@ -37,7 +37,9 @@ assert "operationJournal: operationJournalService" in operations
 assert "property var entries: []" in journal
 assert "function reviewRows()" in journal
 assert "function reviewRecordAt(sourceIndex, expectedId)" in journal
-assert "operationJournal.reviewRecordAt(selectedRow.sourceIndex, selectedRow.id)" in view
+assert "operationJournal.reviewUndoSelectionAt(selectedRow.sourceIndex, selectedRow.id)" in view
+assert "root.recoveryService.executeSelected(root.selectedReview.selection)" in view
+assert "root.recoveryService.execute(" not in view
 assert "operationJournalService.recordById(operationId)" in menu
 assert "operationJournalService.entries[" not in menu
 assert "operationJournal.repositoryEntries" not in view

@@ -410,13 +410,13 @@ for strategy, label in (
         f"{label} must have an explicit Undo strategy",
     )
 require(
-    "services/git/GitOperationRecoveryService.qml",
-    '"UNDO/"',
-    "Undo attempts must create their own journal operation kind",
+    "services/git/GitJournalClientCore.qml",
+    '"UNDO/" + String(running.record.kind || "")',
+    "the one owner derives Undo kind from the admitted record",
 )
 require_regex(
     "services/git/GitOperationRecoveryService.qml",
-    r'snapshotPhase = "BEFORE";.*snapshotService\.capture\(.*operationJournal\.beginOperation\(.*executeRecoveryProcess\(\)',
+    r'snapshotPhase = "BEFORE";.*snapshotService\.capture\(.*writer\.undoAdmissionCurrent\(admission\).*writer\.beginSelectedUndo\(.*executeRecoveryProcess\(\)',
     "Undo must capture BEFORE state and open a journal record before mutation",
 )
 require_regex(
@@ -426,7 +426,7 @@ require_regex(
 )
 require(
     "services/git/GitOperationRecoveryService.qml",
-    "operationJournal.markUndoResult(",
+    "pendingUndoWriter.finishSelectedUndo(",
     "Undo completion must annotate the original journal operation",
 )
 require(

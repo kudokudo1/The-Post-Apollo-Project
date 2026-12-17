@@ -103,6 +103,24 @@ Scope {
             ? record : null;
     }
 
+    // The legacy terminal marker resolves by ID. Do not admit a selected
+    // row if another retained row (including another repository) shares it.
+    // This scans scalar IDs without cloning any journal evidence.
+    function isUniqueRetainedUndoRecord(record, reserveNextSlot) {
+        if (!record || !record.id || !storageReady)
+            return false;
+        let selectedIndex = -1;
+        for (let i = 0; i < entries.length; ++i) {
+            const row = entries[i];
+            if (!row || row.id !== record.id)
+                continue;
+            if (row !== record || selectedIndex >= 0)
+                return false;
+            selectedIndex = i;
+        }
+        return selectedIndex >= 0 && (!reserveNextSlot || selectedIndex < maxEntries - 1);
+    }
+
     function recordById(operationId) {
         const index = entryIndex(operationId);
         return index < 0 ? null : entries[index] || null;

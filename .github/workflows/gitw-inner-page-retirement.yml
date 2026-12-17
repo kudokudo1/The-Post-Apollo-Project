@@ -8,6 +8,9 @@ on:
       - "services/git/GitOperationJournalService.qml"
       - "services/git/GitJournalClient.qml"
       - "services/git/GitJournalClientCore.qml"
+      - "services/git/GitOperationRecoveryService.qml"
+      - "tests/git/test_git_undo_selected_admission_native.py"
+      - "tests/git/fixtures/GitUndoSelectedAdmissionNative.qml"
       - "tests/git/test_git_journal_private_worker_native.py"
       - "tests/git/fixtures/GitJournalPrivateWorker*.qml"
       - "services/git/GitService.qml"
@@ -45,6 +48,7 @@ jobs:
         run: |
           python3 -B tests/git/test_inner_page_retirement_native.py
           python3 -B tests/git/test_git_journal_client_native.py
+          python3 -B tests/git/test_git_undo_selected_admission_native.py
           python3 -B tests/git/test_git_branch_create_receipt_native.py
           python3 -B tests/git/test_git_commit_create_receipt_native.py
           python3 -B tests/git/test_git_journal_private_worker_native.py

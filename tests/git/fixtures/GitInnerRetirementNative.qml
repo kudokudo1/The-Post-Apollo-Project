@@ -26,6 +26,10 @@ ShellRoot {
         id: journal
         deferInitialLoad: true
         repositoryPath: "fixture"
+        function reviewUndoSelectionAt(index, id) {
+            const row = reviewRecordAt(index, id);
+            return row ? {record: row, selection: null} : null;
+        }
     }
     Component.onCompleted: {
         journal.entries = inventory(0);
@@ -64,7 +68,7 @@ ShellRoot {
             return {allowed:false,strategy:"REFUSE",
                 reason: record.before.refs[0].ref === "secret detail" ? "DISPOSABLE FIXTURE" : "EVIDENCE NOT PROVIDED"};
         }
-        function execute(operationId, record) {
+        function executeSelected(selection) {
             harness.dispatches++;
             harness.require(false,"unexpected recovery dispatch");
         }

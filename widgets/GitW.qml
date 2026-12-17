@@ -2763,6 +2763,7 @@ PanelWindow {
 
     GitJournalClient {
         id: operationJournalService
+        selectionEpoch: gitService.repoSelectionEpoch
         repositoryPath:
             gitService.repoIsLocal
             ? gitService.operationRepoRoot

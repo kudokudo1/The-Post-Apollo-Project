@@ -12,6 +12,7 @@ ShellRoot {
     QtObject {
         id: gitService
         property bool repoIsLocal: true
+        property int repoSelectionEpoch: 0
         property string operationRepoRoot: "/fixture/repo-a"
         property string cloneDestinationPath: ""
     }

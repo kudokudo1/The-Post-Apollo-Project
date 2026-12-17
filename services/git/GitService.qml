@@ -340,6 +340,9 @@ Scope {
         && (!selectedLocalBranch || selectedLocalBranch === coldControlIdentity.branch)
         ? coldControlIdentity : null
     property var pendingEarlyPull: null
+    property var requestedPullJournalIntent: null
+    property var pendingPullJournalReceipt: null
+    property var activePullJournalIntent: null
 
     property string pullSourceMode: "upstream"
     readonly property string pullSourceLabel:
@@ -2123,6 +2126,9 @@ Scope {
 
     function clearPendingControlAction() {
         pendingJournalId = "";
+        requestedPullJournalIntent = null;
+        pendingPullJournalReceipt = null;
+        activePullJournalIntent = null;
         pendingSnapshotRequest = "";
         pendingEarlyPull = null;
         snapshotPhase = "";
@@ -2287,9 +2293,89 @@ Scope {
         return "";
     }
 
+    function pullJournalContextCurrent(intent) {
+        if (!actionBusy || pendingProcessAction !== "pull" || !intent
+                || repoSelectionEpoch !== intent.epoch || repoPath !== intent.path
+                || operationRepoRoot !== intent.repository
+                || operationJournal !== intent.writer)
+            return false;
+        const target = controlContext();
+        return target.target === intent.target && target.localTarget === intent.localTarget;
+    }
+
+    function receivePullJournalReceipt(receipt) {
+        const pending = pendingPullJournalReceipt;
+        if (!pending || !receipt || operationJournal !== pending.intent.writer)
+            return;
+        const ticket = pending.ticket;
+        if (receipt.requestId !== ticket.requestId || receipt.phase !== ticket.phase
+                || receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch
+                || (ticket.phase !== "BEFORE" && receipt.operationId !== ticket.operationId))
+            return;
+        pendingPullJournalReceipt = null;
+
+        if (ticket.phase === "BEFORE") {
+            if (receipt.acknowledged !== true || typeof receipt.operationId !== "string" || !receipt.operationId) {
+                failBeforeSnapshot("JOURNAL RECORD COULD NOT START // "
+                    + String(receipt.error || "NO DURABLE BEFORE RECORD"));
+                return;
+            }
+            if (!pullJournalContextCurrent(pending.intent)) {
+                // Saved BEFORE belongs to a now-cancelled original intent.
+                // Close that exact record, never fire Git for either selection.
+                const cancel = pending.intent.writer.requestPullJournal("CANCEL",
+                    ticket.repository, ticket.epoch, receipt.operationId, pending.before,
+                    null, "PULL CANCELLED BEFORE GIT // REPOSITORY OR TARGET CHANGED", false);
+                if (!cancel) {
+                    failBeforeSnapshot("PULL CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+                    return;
+                }
+                pendingPullJournalReceipt = {ticket: cancel, intent: pending.intent};
+                return;
+            }
+
+            pendingJournalId = receipt.operationId;
+            activePullJournalIntent = pending.intent;
+            finishControlBeforeJournal(pending.metrics);
+            return;
+        }
+
+        if (ticket.phase === "CANCEL") {
+            failBeforeSnapshot(receipt.acknowledged === true
+                ? "PULL CANCELLED // REPOSITORY OR TARGET CHANGED"
+                : "PULL CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+            return;
+        }
+
+        if (ticket.phase === "AFTER" && activePullJournalIntent === pending.intent
+                && pendingJournalId === receipt.operationId)
+            finishControlAfterJournal(pending.metrics, receipt.acknowledged === true, receipt.error);
+    }
+
+    function finishControlBeforeJournal(metrics) {
+        if (operationJournal && !pendingJournalId) {
+            failBeforeSnapshot("JOURNAL RECORD COULD NOT START // "
+                + String(operationJournal.storageError || "NO DURABLE BEFORE RECORD"));
+            return;
+        }
+
+        traceSyncPhase("JOURNAL_STARTED");
+        if (metrics.syncPreparation) {
+            const journalStartedMs = metrics.journalStartedMs;
+            const writer = operationJournal;
+            actionOutput += "\nPREPARED // snapshot "
+                + metrics.snapshotMs + " ms // journal "
+                + Math.max(0, Date.now() - journalStartedMs)
+                + " ms (encode " + (writer ? writer.lastPersistSerializationMs : 0)
+                + " ms / disk " + (writer ? writer.lastPersistWriteMs : 0) + " ms)"
+                + journalProfileLine("BEGIN", metrics.snapshotCloneMs);
+        }
+        startPendingActionProcess();
+    }
+
     function finalizeControlAction(afterSnapshot, snapshotWarning) {
         const processAction = String(pendingProcessAction || "");
-        const warning = String(snapshotWarning || "");
+        let warning = String(snapshotWarning || "");
         const detail =
             String(
                 pendingActionDetail
@@ -2309,12 +2395,17 @@ Scope {
             syncAfterSnapshotStartedMs > 0
             ? Math.max(0, finalizationStarted - syncAfterSnapshotStartedMs)
             : 0;
+        const intent = activePullJournalIntent;
+        if (intent && afterSnapshot && afterSnapshot.repository !== intent.repository) {
+            afterSnapshot = null;
+            warning = "AFTER SNAPSHOT REPOSITORY CHANGED";
+        }
         const snapshot =
             afterSnapshot
             ? journalSnapshot(afterSnapshot)
             : {
                 snapshotVersion: 1,
-                repository: String(repoRoot || repoPath || ""),
+                repository: intent ? intent.repository : String(repoRoot || repoPath || ""),
                 capturedAt: new Date().toISOString(),
                 captureFailed: true,
                 recoveryClass: "EVIDENCE_ONLY",
@@ -2323,6 +2414,21 @@ Scope {
                     || "CONTROL AFTER SNAPSHOT UNAVAILABLE"
             };
         const snapshotCloneMs = Date.now() - finalizationStarted;
+
+        const metrics = {processAction: processAction, warning: warning, success: success,
+            afterSnapshotMs: afterSnapshotMs, finalizationStarted: finalizationStarted,
+            snapshotCloneMs: snapshotCloneMs};
+        if (intent && pendingJournalId) {
+            const ticket = intent.writer.requestPullJournal("AFTER",
+                intent.repository, intent.epoch, pendingJournalId, snapshot, null,
+                warning ? detail + " // " + warning : detail, success);
+            if (!ticket) {
+                finishControlAfterJournal(metrics, false, intent.writer.storageError);
+                return;
+            }
+            pendingPullJournalReceipt = {ticket: ticket, intent: intent, metrics: metrics};
+            return;
+        }
 
         let journalRecorded = true;
         if (pendingJournalId && operationJournal) {
@@ -2344,6 +2450,16 @@ Scope {
                 );
         }
 
+        finishControlAfterJournal(metrics, journalRecorded, "");
+    }
+
+    function finishControlAfterJournal(metrics, journalRecorded, receiptError) {
+        const processAction = metrics.processAction;
+        const warning = metrics.warning;
+        const success = metrics.success;
+        const afterSnapshotMs = metrics.afterSnapshotMs;
+        const finalizationStarted = metrics.finalizationStarted;
+        const snapshotCloneMs = metrics.snapshotCloneMs;
         if (processAction === "fetch" || processAction === "pull") {
             const metrics = operationJournal;
             actionOutput += (actionOutput.length ? "\n" : "")
@@ -2369,9 +2485,9 @@ Scope {
                 + "JOURNAL NOT RECORDED // Git subprocess "
                 + (success ? "succeeded" : "failed")
                 + "; AFTER journal save unconfirmed // "
-                + String(operationJournal
+                + String(receiptError || (operationJournal
                     ? operationJournal.storageError
-                    : "JOURNAL SERVICE UNAVAILABLE");
+                    : "JOURNAL SERVICE UNAVAILABLE"));
         }
 
         actionBusy = false;
@@ -2833,6 +2949,14 @@ Scope {
         pendingEarlyPull = early;
         pendingActionCommand = command;
 
+        if (processAction === "pull" && operationJournal
+                && typeof operationJournal.requestPullJournal === "function") {
+            const context = controlContext();
+            requestedPullJournalIntent = {writer: operationJournal, path: repoPath,
+                repository: early ? early.root : operationRepoRoot,
+                epoch: repoSelectionEpoch, target: context.target, localTarget: context.localTarget};
+        }
+
         if (processAction === "fetch" || processAction === "pull") {
             syncStartedMs = Date.now();
             syncPhaseMs = syncStartedMs;
@@ -2995,6 +3119,14 @@ Scope {
     }
 
     Connections {
+        target: gitService.operationJournal
+        ignoreUnknownSignals: true
+        function onJournalReceipt(receipt) {
+            gitService.receivePullJournalReceipt(receipt);
+        }
+    }
+
+    Connections {
         target: gitService.snapshotService
         enabled: gitService.snapshotService !== null
         ignoreUnknownSignals: true
@@ -3028,44 +3160,35 @@ Scope {
                     gitService.journalSnapshot(snapshot);
                 const snapshotCloneMs = Date.now() - journalStartedMs;
 
-                gitService.pendingJournalId =
-                    gitService.operationJournal
-                    ? gitService.operationJournal.beginOperation(
-                        "CONTROL/"
-                            + String(
-                                gitService.pendingProcessAction || ""
-                              ).toUpperCase(),
-                        beforeSnapshot,
-                        gitService.controlContext()
-                    )
-                    : "";
-
-                if (gitService.operationJournal
-                        && !gitService.pendingJournalId) {
-                    gitService.failBeforeSnapshot(
-                        "JOURNAL RECORD COULD NOT START // "
-                        + String(gitService.operationJournal.storageError
-                            || "NO DURABLE BEFORE RECORD")
-                    );
+                const metrics = {syncPreparation: syncPreparation, snapshotMs: snapshotMs,
+                    journalStartedMs: journalStartedMs, snapshotCloneMs: snapshotCloneMs};
+                const writer = gitService.operationJournal;
+                const context = gitService.controlContext();
+                const intent = gitService.requestedPullJournalIntent;
+                if (intent) {
+                    if (!snapshot || snapshot.repository !== intent.repository
+                            || !gitService.pullJournalContextCurrent(intent)) {
+                        gitService.failBeforeSnapshot("PULL REPOSITORY OR TARGET CHANGED");
+                        return;
+                    }
+                    const ticket = writer.requestPullJournal("BEFORE", intent.repository,
+                        intent.epoch, "", beforeSnapshot, context, "", false);
+                    if (!ticket) {
+                        gitService.failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + writer.storageError);
+                        return;
+                    }
+                    gitService.pendingPullJournalReceipt = {ticket: ticket, intent: intent,
+                        metrics: metrics, before: beforeSnapshot};
                     return;
                 }
 
-                gitService.traceSyncPhase("JOURNAL_STARTED");
-                if (syncPreparation) {
-                    const metrics = gitService.operationJournal;
-                    gitService.actionOutput += "\nPREPARED // snapshot "
-                        + snapshotMs + " ms // journal "
-                        + Math.max(0, Date.now() - journalStartedMs)
-                        + " ms (encode "
-                        + (metrics ? metrics.lastPersistSerializationMs : 0)
-                        + " ms / disk "
-                        + (metrics ? metrics.lastPersistWriteMs : 0)
-                        + " ms)"
-                        + gitService.journalProfileLine(
-                            "BEGIN", snapshotCloneMs
-                        );
-                }
-                gitService.startPendingActionProcess();
+                gitService.pendingJournalId = writer
+                    ? gitService.operationJournal.beginOperation(
+                        "CONTROL/" + String(gitService.pendingProcessAction || "").toUpperCase(),
+                        beforeSnapshot, context
+                    )
+                    : "";
+                gitService.finishControlBeforeJournal(metrics);
                 return;
             }
 

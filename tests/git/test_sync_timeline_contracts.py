@@ -21,9 +21,20 @@ assert "const finalizeMs = pipelineRefreshStartedMs - syncCommandFinishedMs;" in
 assert "syncCommandStartedMs = 0;" in body
 assert "syncCommandFinishedMs = 0;" in body
 
-# The timing is presentation-only, not a substitute for the BEFORE/AFTER gate.
+# Both legacy and deferred Pull paths must keep the BEFORE/AFTER gate.
 before = service.split('if (gitService.snapshotPhase === "BEFORE")', 1)[1]
 assert 'operationJournal.beginOperation(' in before
+enqueue = before.split('writer.requestPullJournal("BEFORE"', 1)[1].split('gitService.pendingJournalId = writer', 1)[0]
+assert 'pendingPullJournalReceipt = {ticket: ticket' in enqueue
+assert 'return;' in enqueue and 'startPendingActionProcess' not in enqueue
+receive = service.split("function receivePullJournalReceipt(", 1)[1].split(
+    "function finishControlBeforeJournal(", 1
+)[0]
+assert "receipt.requestId !== ticket.requestId" in receive
+assert "receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch" in receive
+assert receive.index("receipt.acknowledged !== true") < receive.index("finishControlBeforeJournal(pending.metrics)")
+assert receive.index("!pullJournalContextCurrent(pending.intent)") < receive.index("finishControlBeforeJournal(pending.metrics)")
+assert 'if (ticket.phase === "AFTER"' in receive and 'receipt.acknowledged === true' in receive
 finalize = service.split("function finalizeControlAction(", 1)[1].split(
     "function finishActionProcess(", 1
 )[0]
@@ -31,6 +42,8 @@ after = finalize.index('operationJournal.completeOperation(')
 unlock = finalize.index('actionBusy = false;', after)
 refresh = finalize.rindex('refresh();')
 assert after < unlock < refresh
+assert 'requestPullJournal("AFTER"' in finalize
+assert "pendingPullJournalReceipt = {ticket: ticket" in finalize
 assert service.index('syncCommandStartedMs = Date.now();') < service.index(
     'actionProcess.exec(pendingActionCommand);'
 )

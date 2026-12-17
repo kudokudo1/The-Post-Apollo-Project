@@ -35,12 +35,19 @@ def _runtime(path: Path) -> Path:
     return path
 
 
-def dedicated_config(runtime: Path, *, target: str) -> str:
+def dedicated_config(runtime: Path, *, target: str, music: Path | None = None) -> str:
     """Construct a one-output config, but do not write it or launch anything."""
     root = _runtime(runtime)
     if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", target):
         raise HifiGainError("Hi-Fi output target is not an explicit node name")
-    return f"""music_directory "{root}/music"
+    directory = root / "music" if music is None else Path(music)
+    if (not directory.is_absolute() or (music is not None and
+            (directory.resolve(strict=True) != directory or not directory.is_dir()))
+            or any(ch in str(directory) for ch in ('"', '\\', '\n', '\r'))):
+        raise HifiGainError("Hi-Fi needs a canonical local music directory")
+    return f"""music_directory "{directory}"
+follow_inside_symlinks "no"
+follow_outside_symlinks "no"
 playlist_directory "{root}/playlists"
 db_file "{root}/tag_cache"
 log_file "{root}/mpd.log"
@@ -57,10 +64,11 @@ audio_output {{
 class DedicatedHifiGain:
     """MPD software gain, independent of the shared/default MPD and system sink."""
 
-    def __init__(self, runtime: Path, process: subprocess.Popen, *, target: str):
+    def __init__(self, runtime: Path, process: subprocess.Popen, *, target: str,
+                 music: Path | None = None):
         self.runtime = _runtime(runtime)
         self.process = process
-        self.expected_config = dedicated_config(self.runtime, target=target).encode()
+        self.expected_config = dedicated_config(self.runtime, target=target, music=music).encode()
         self.config = self.runtime / CONFIG_NAME
         self.sock = self.runtime / SOCKET_NAME
 

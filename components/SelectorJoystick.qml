@@ -25,6 +25,7 @@ Item {
     property bool flash: false
     readonly property real magnitude: Math.sqrt(dx*dx+dy*dy)
     readonly property real direction: Math.atan2(dy,dx)
+    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging)
     signal moved(real x, real y)
     signal stepped(int horizontal, int vertical)
     signal rotated(int steps)
@@ -229,11 +230,35 @@ Item {
         y: 8
         readonly property real travel: width*0.19
         Rectangle {
+            id: socket
+            objectName: "selectorJoystickSocket"
             anchors.fill: parent
             radius: width/2
             color: "#101115"
-            border.color: "#45474c"
+            border.color: stick.socketLit ? stick.hoverColor : "#45474c"
             border.width: 2
+            // Keep the real rim visible with or without shader support.
+            // Sample a matching outline behind it, never the socket fill.
+            Loader {
+                anchors.fill: parent
+                z: -1
+                active: stick.socketLit && stick.visible
+                sourceComponent: Rectangle {
+                    radius: width/2
+                    color: "transparent"
+                    border.color: stick.hoverColor
+                    border.width: 2
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        shadowEnabled: true
+                        shadowColor: stick.hoverColor
+                        shadowBlur: 0.65
+                        shadowOpacity: 0.85
+                        shadowHorizontalOffset: 0
+                        shadowVerticalOffset: 0
+                    }
+                }
+            }
         }
         Rectangle {
             anchors.centerIn: parent
@@ -294,20 +319,9 @@ Item {
                     GradientStop {position:1;color:Qt.darker(stick.faceColor,1.55)}
                 }
                 border.width: 2
-                border.color: stick.flash?stick.selectionColor:(stick.interactive&&(mouse.containsMouse||stick.dragging)?stick.hoverColor:"#82858b")
-                layer.enabled: stick.flash || (stick.interactive && (mouse.containsMouse||stick.dragging))
+                border.color: stick.flash ? stick.selectionColor : "#82858b"
+                layer.enabled: stick.flash
                 layer.effect: MultiEffect { shadowEnabled:true;shadowColor:face.border.color;shadowBlur:0.65;shadowOpacity:0.85;shadowHorizontalOffset:0;shadowVerticalOffset:0 }
-            }
-            // Same orange, spread and shadow strength as the grabbed slider
-            // thumb, with only a light tint on the center of this gray cap.
-            RectangularShadow {
-                objectName: "selectorJoystickGrabGlow"
-                anchors.fill: innerPad
-                radius: innerPad.radius
-                spread: 3
-                opacity: 0.42
-                color: Colors.orange
-                visible: stick.dragging
             }
             Rectangle {
                 id: innerPad
@@ -325,8 +339,11 @@ Item {
                 anchors.fill: innerPad
                 anchors.margins: 1
                 radius: width/2
-                color: Colors.orange
-                opacity: 0.14
+                // SelectorSlider's exact grabbed thumb ink: solid yellow
+                // enamel with a 1px orange border. No shadow leaks off this disk.
+                color: Colors.yellow
+                border.color: Colors.orange
+                border.width: 1
                 visible: stick.dragging
             }
             Rectangle {

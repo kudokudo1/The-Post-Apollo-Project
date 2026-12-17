@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 import "../components"
 
@@ -33,103 +32,136 @@ Item {
         return audio && Number.isFinite(audio.volume) && audio.volume >= 0
             ? Math.round(audio.volume * 100) + "%" : "—";
     }
-    function step(node, audio, master, delta) {
+    function setPercent(node, audio, master, percent) {
         if (!connected || !node || !node.ready || !audio || node.audio !== audio
-                || (delta !== -5 && delta !== 5))
+                || !Number.isFinite(percent) || percent < 0)
             return false;
         if (master ? node !== output : rows.indexOf(node) < 0)
             return false;
         const previous = audio.volume;
-        if (!Number.isFinite(previous) || previous < 0)
-            return false;
-        // Leave existing boosted values intact until an explicit decrease.
-        // No boost can be created by this control.
-        const next = delta > 0 ? Math.min(1, previous + 0.05)
-                               : Math.max(0, previous - 0.05);
-        if (delta > 0 ? next <= previous : next >= previous)
+        const next = percent / 100;
+        if (!Number.isFinite(previous) || previous < 0 || next > Math.max(1, previous)
+                || next === previous)
             return false;
         audio.volume = next;
         return true;
     }
 
-    component VolumeRow: RowLayout {
-        id: line
+    readonly property int stripWidth: 112
+    readonly property int stripGap: 8
+    component VolumeStrip: Item {
+        id: strip
         required property var node
         required property bool master
+        width: pane.stripWidth
         readonly property var audio: pane.connected && node && node.ready ? node.audio : null
         readonly property string label: {
-            if (master)
-                return "PC OUTPUT // " + (node ? (node.nickname || node.description || node.name) : "NO DEFAULT OUTPUT");
-            if (!node)
-                return "Playback stream";
+            if (master) return "PC OUTPUT";
+            if (!node) return "Playback stream";
             const props = node.properties || {};
-            const app = props["application.name"] || node.nickname || node.description || node.name || "Playback stream";
-            return app + " // STREAM " + node.id;
+            return String(props["application.name"] || node.nickname || node.description || node.name || "Playback stream");
         }
-        spacing: 6
+        readonly property string detail:
+            master ? (node ? String(node.nickname || node.description || node.name || "") : "NO DEFAULT")
+                   : (node ? "STREAM " + node.id : "")
+        property var gestureNode: null
+        property var gestureAudio: null
+
         GohuText {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            text: line.label
+            id: icon
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            font.pixelSize: 22
+            text: strip.master ? "🖥" : "♫"
+            color: Colors.cyan
+        }
+        GohuText {
+            id: stripLabel
+            anchors.top: icon.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            horizontalAlignment: Text.AlignHCenter
+            text: strip.label
             textFormat: Text.PlainText
             elide: Text.ElideRight
             color: Colors.white
         }
         GohuText {
-            Layout.preferredWidth: 48
-            horizontalAlignment: Text.AlignRight
-            text: pane.displayVolume(line.audio)
+            id: detailText
+            anchors.top: stripLabel.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            horizontalAlignment: Text.AlignHCenter
+            text: strip.detail
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
             color: Colors.cyan
         }
-        ActionButton {
-            Layout.preferredWidth: 34
-            Layout.preferredHeight: 26
-            accentColor: Colors.cyan
-            objectName: line.master ? "master-volume-down" : "stream-volume-down"
-            label: "−"
-            Accessible.name: "Decrease volume: " + line.label
-            available: !!line.audio && Number.isFinite(line.audio.volume) && line.audio.volume > 0
-            onLeftClicked: pane.step(line.node, line.audio, line.master, -5)
+        SelectorSlider {
+            id: fader
+            objectName: strip.master ? "master-volume-fader" : "stream-volume-fader"
+            anchors.top: detailText.bottom
+            anchors.topMargin: 5
+            anchors.bottom: level.top
+            anchors.bottomMargin: 5
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 39
+            selectorProfile: "step"
+            compactVerticalStep: true
+            responsiveHardware: true
+            enabledSlider: !!strip.audio && Number.isFinite(strip.audio.volume) && strip.audio.volume >= 0
+            minimumValue: 0
+            maximumValue: Math.max(100, Math.ceil(currentValue))
+            currentValue: enabledSlider ? strip.audio.volume * 100 : 0
+            valueStep: 1
+            Accessible.name: strip.label + " " + strip.detail + " volume"
+            onStepGestureActiveChanged: {
+                strip.gestureNode = stepGestureActive ? strip.node : null;
+                strip.gestureAudio = stepGestureActive ? strip.audio : null;
+            }
+            onValueRequested: percent => {
+                if (stepGestureActive && (strip.gestureNode !== strip.node
+                        || strip.gestureAudio !== strip.audio))
+                    return;
+                pane.setPercent(strip.node, strip.audio, strip.master, percent);
+            }
         }
-        ActionButton {
-            Layout.preferredWidth: 34
-            Layout.preferredHeight: 26
-            accentColor: Colors.cyan
-            objectName: line.master ? "master-volume-up" : "stream-volume-up"
-            label: "+"
-            Accessible.name: "Increase volume: " + line.label
-            available: !!line.audio && Number.isFinite(line.audio.volume) && line.audio.volume >= 0 && line.audio.volume < 1
-            onLeftClicked: pane.step(line.node, line.audio, line.master, 5)
+        GohuText {
+            id: level
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: pane.displayVolume(strip.audio)
+            color: Colors.cyan
         }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
+    GohuText {
+        id: status
+        anchors.top: parent.top
+        anchors.left: parent.left
         anchors.margins: 12
-        spacing: 8
-        VolumeRow {
-            Layout.fillWidth: true
-            master: true
-            node: pane.output
-        }
-        GohuText {
-            Layout.fillWidth: true
-            text: !pane.connected ? "AUDIO DISCONNECTED"
-                  : pane.rows.length ? "APP PLAYBACK // LIVE STREAMS"
-                  : "NO ACTIVE APP PLAYBACK"
-            color: Colors.cyan
-        }
-        ListView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            model: pane.rows
-            delegate: VolumeRow {
-                required property var modelData
-                width: ListView.view.width
-                master: false
-                node: modelData
-            }
+        text: !pane.connected ? "AUDIO DISCONNECTED"
+              : pane.rows.length ? "APP PLAYBACK // LIVE STREAMS"
+              : "NO ACTIVE APP PLAYBACK"
+        color: Colors.cyan
+    }
+    ListView {
+        anchors.top: status.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: 12
+        objectName: "mixer-strip-list"
+        clip: true
+        orientation: ListView.Horizontal
+        spacing: pane.stripGap
+        model: [pane.output].concat(pane.rows)
+        delegate: VolumeStrip {
+            required property var modelData
+            required property int index
+            height: ListView.view.height
+            master: index === 0
+            node: modelData
         }
     }
 }

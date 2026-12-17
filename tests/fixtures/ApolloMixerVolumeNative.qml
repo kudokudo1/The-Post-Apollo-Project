@@ -45,18 +45,22 @@ ShellRoot {
             try {
                 check(pane.rows.length === 2, "only playback streams, siblings distinct");
                 check(pane.displayVolume(outputAudio) === "115%", "boost not clamped on read");
-                find(pane,"master-volume-down").leftClicked(null);
-                check(near(outputAudio.volume,1.1), "actual button lowers boost without snap");
-                const button = find(pane,"stream-volume-up");
-                check(!!button, "narrow playback row mounted");
-                button.leftClicked(null);
-                check(near(firstAudio.volume,0.65) && near(secondAudio.volume,0.3), "only addressed stream changed");
+                const master = find(pane,"master-volume-fader");
+                const app = find(pane,"stream-volume-fader");
+                const list = find(pane,"mixer-strip-list");
+                check(!!master && !!app && !!list, "master and playback faders mounted");
+                check(master.width === app.width && master.height === app.height, "identical instrument geometry");
+                check(list.contentWidth > list.width, "compact viewport horizontally scrolls");
+                master.requestStepDelta(-1);
+                check(near(outputAudio.volume,1.14), "shared fader lowers boost without snap");
+                app.requestStepDelta(1);
+                check(near(firstAudio.volume,0.61) && near(secondAudio.volume,0.3), "only addressed stream changed");
                 inventory.values = [output,second,capture];
-                check(!pane.step(first,firstAudio,false,-5), "removed object refused");
+                check(!pane.setPercent(first,firstAudio,false,5), "removed object refused");
                 observer.defaultAudioSink = null;
-                check(!pane.step(output,outputAudio,true,-5), "changed default refused");
+                check(!pane.setPercent(output,outputAudio,true,5), "changed default refused");
                 observer.ready = false;
-                check(!pane.step(second,secondAudio,false,-5), "disconnected backend refused");
+                check(!pane.setPercent(second,secondAudio,false,5), "disconnected backend refused");
                 console.warn("MIXER_VOLUME_PASS");
             } catch (err) {
                 console.error("MIXER_VOLUME_FAIL " + err);

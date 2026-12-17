@@ -187,8 +187,15 @@ jobs:
               function transportIsUnpowered() {
                   const key = named(deck.contentItem, "mediaDeckTransportKey_play");
                   const ink = named(key, "mediaDeckTransportInk");
-                  return key && ink && !key.enabled && key.opacity === 1 &&
-                      Qt.colorEqual(key.color, deck.plasticMaterial.base) && Qt.colorEqual(ink.color, Components.Colors.black);
+                  const cap = named(key, "mediaDeckTransportInsetCap");
+                  const glowLip = named(key, "mediaDeckTransportSocketLip");
+                  const legendLip = named(key, "mediaDeckTransportLegendLip");
+                  return key && ink && cap && glowLip && legendLip && !key.enabled && key.opacity === 1 &&
+                      Qt.colorEqual(key.color, deck.plasticMaterial.recess) &&
+                      Qt.colorEqual(cap.color, deck.plasticMaterial.base) &&
+                      Qt.colorEqual(legendLip.color, deck.plasticMaterial.highlight) &&
+                      cap.x === 2 && cap.y === 2 && key.height - cap.height === 4 &&
+                      Qt.colorEqual(ink.color, Components.Colors.black);
               }
               Timer {
                   interval: 250
@@ -371,6 +378,30 @@ jobs:
                           return;
                       }
                       console.info("HIFI_HEADER_STATE_RIM_PASS");
+                      const selectKey = named(deck.contentItem, "mediaDeckBrowserSelectKey");
+                      const selectInk = named(selectKey, "actionButtonRenderedLabel");
+                      const selectLip = named(selectKey, "moldedLegendLowerLip");
+                      const screen = named(deck.contentItem, "mediaDeckMainScreenPocket");
+                      const housingLip = named(deck.contentItem, "mediaDeckMoldedOuterLip");
+                      const transport = named(deck.contentItem, "mediaDeckTransportKey_play");
+                      const transportCap = named(transport, "mediaDeckTransportInsetCap");
+                      if (!selectInk || !selectLip || !screen || !housingLip || !transportCap ||
+                          selectKey.available || !Qt.colorEqual(selectInk.color, Components.Colors.black) ||
+                          selectLip.opacity !== 0.86 || selectLip.text !== "SELECT" ||
+                          !Qt.colorEqual(screen.fillColor, Components.Colors.black) ||
+                          housingLip.border.color.a <= 0) {
+                          console.error("HIFI_ETCHED_SOCKET_FAIL");
+                          Qt.quit();
+                          return;
+                      }
+                      const legend = selectLip.mapToItem(frame, 0, 0);
+                      const screenInside = screen.mapToItem(frame, screen.width - 18, screen.height - 18);
+                      const transportRoot = transport.mapToItem(frame, 0, 0);
+                      console.info("HIFI_ETCHED_SOCKET_POINTS", Math.round(legend.x), Math.round(legend.y),
+                          Math.round(selectLip.width), Math.round(selectLip.height), Math.round(screenInside.x),
+                          Math.round(screenInside.y), Math.round(transportRoot.x), Math.round(transportRoot.y),
+                          Math.round(transport.height));
+                      console.info("HIFI_ETCHED_SOCKET_PASS");
                       input.mouseMove(close, close.width / 2, close.height / 2);
                       const capOrigin = closeFace.mapToItem(frame, 0, 0);
                       console.info("HIFI_HOVER_CAP_PIXELS", Math.round(capOrigin.x), Math.round(capOrigin.y),
@@ -434,6 +465,15 @@ jobs:
                   for a in range(x + 5, x + w - 5) for b in range(y + 4, y + h - 4)]
           assert any(max(abs(a-b) for a,b in zip(p, (209,96,65))) <= 24 for p in core), "No red hover glyph"
           print("HIFI_HEADER_HOVER_PIXELS_PASS")
+          physical = re.search(r"HIFI_ETCHED_SOCKET_POINTS (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
+          assert physical, "No native sockets/engraving geometry"
+          lx, ly, lw, lh, sx, sy, tx, ty, th = map(int, physical.groups())
+          legend_pixels = [image.getpixel((a,b))[:3] for a in range(lx, lx+lw) for b in range(ly, ly+lh)]
+          assert max(max(p) for p in legend_pixels) >= 57, "No readable reflected light under black ink"
+          screen, housing = image.getpixel((sx,sy)), image.getpixel((3,420))
+          assert sum(housing[:3]) > sum(screen[:3]) + 35, (housing, screen)
+          assert image.getpixel((tx+3, ty+th-2)) != image.getpixel((tx+6,ty+th-6)), "Socket indistinct from cap"
+          print("HIFI_ETCHED_SOCKET_PIXELS_PASS")
           print("HIFI_BEVEL_PIXELS_PASS")
           PY
           grep -q 'INFO qml: HIFI_HEADER_STATE_RIM_PASS' "$work/log"

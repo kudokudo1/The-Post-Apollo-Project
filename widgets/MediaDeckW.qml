@@ -491,6 +491,7 @@ PanelWindow {
         managedHeadingColor: Colors.cyan
         managedHeaderTitle: ShelfEngravedText {
             objectName: "mediaDeckEngravedTitle"
+            sharpDeepCut: true
             text: deckFrame.widgetHeading
             ink: deckFrame.managedHeadingColor
             recess: deck.housingMaterial.recess
@@ -934,6 +935,7 @@ PanelWindow {
 
                     ShelfEngravedText {
                         objectName: "mediaDeckEngravedControls"
+                        sharpDeepCut: true
                         anchors { top: parent.top; left: parent.left }
                         width: implicitWidth
                         height: implicitHeight

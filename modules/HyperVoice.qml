@@ -788,9 +788,10 @@ Scope {
                            {symbol:"pause",action:"PAUSE",name:"Pause"},
                            {symbol:"stop",action:"STOP",name:"Stop"},
                            {symbol:"forward",action:"FORWARD",name:"Fast forward 10 seconds"}]
-                    DeckButton {
+                    PlaybackTransportKey {
                         required property var modelData
                         objectName:"cherryTransport"+modelData.action
+                        symbol:modelData.symbol
                         uiScale:deck.keyScale
                         accessibleLabel:modelData.name
                         property var captured:null
@@ -800,11 +801,6 @@ Scope {
                             :action==="STOP"?deck.canStop
                             :deck.controlsReady && (action==="PLAY"?deck.paused
                                 :action==="PAUSE"?!deck.paused:true)
-                        artwork: MediaTransportGlyph {
-                            anchors.fill:parent
-                            symbol:modelData.symbol
-                            ink:modelData.symbol==="play"?Colors.green:Colors.white
-                        }
                         onPressStateChanged: down => { if(down) captured=deck.capture(action); }
                         onTriggered: {
                             if (available) deck.perform(deck.chatTransport?captured:(captured || deck.capture(action)));

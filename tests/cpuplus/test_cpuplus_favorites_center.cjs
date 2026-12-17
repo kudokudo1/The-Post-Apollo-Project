@@ -2436,22 +2436,22 @@ test("CPU++ stage-1 Favorites++ scroll indicators cover both left lists and midd
 test("CPU++ stage-1 Location panes use viewport-bound rounded bars and clear gutters",()=>{
   const panes=[
     ["widgets/cpuplus/CpuPlusSettingsLocationOverviewPane.qml",
-     "overviewScroll","locationOverview","locationBody"],
+     "overviewScroll","locationOverview","overviewScroll","locationBody"],
     ["widgets/cpuplus/CpuPlusSettingsLocationSelectionPane.qml",
-     "selectedPlacesScroll","savedPlacesViewport","locationBody"],
+     "selectedPlacesScroll","savedPlacesViewport","savedPlacesViewport","locationBody"],
     ["widgets/cpuplus/CpuPlusSettingsLocationPane.qml",
-     "locationScroll","locationPane","body"],
+     "locationScroll","locationPane","locationScroll","body"],
     ["widgets/cpuplus/CpuPlusPlaceSearchPanel.qml",
-     "matchesScroll","matchesViewport","resultCard"]
+     "matchesScroll","matchesViewport","matchesViewport","resultCard"]
   ];
-  for(const [file,scroll,host,body] of panes) {
+  for(const [file,scroll,host,geometry,body] of panes) {
     const src=read(file);
     const pos=src.indexOf("NeonScrollBar {");
     assert.ok(pos>=0,file);
     const bar=src.slice(pos,src.indexOf("}",pos)+1);
     assert.match(bar,new RegExp("flickable: "+scroll));
     assert.match(bar,new RegExp("mountingParent: "+host));
-    assert.match(bar,new RegExp("geometryHost: "+(scroll==="selectedPlacesScroll"?host:scroll)));
+    assert.match(bar,new RegExp("geometryHost: "+geometry));
     assert.match(bar,/handleStyle: "bar"/);
     assert.match(bar,/maximumBarHandleHeight: 42/);
     assert.match(bar,/visible: .*scrollable/);

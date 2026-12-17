@@ -10,6 +10,12 @@ Scope {
 
     property bool polling: false
     property bool ownedHifiRoute: false
+    property string ownedHifiPeer: ""
+    property bool routeReady: true
+    property bool requireOwnedPeer: false
+    readonly property bool permittedRoute: routeReady && (!requireOwnedPeer || ownedHifiPeer !== "")
+    readonly property string routeKey: !permittedRoute ? "blocked" : ownedHifiRoute ? "owned:" + ownedHifiPeer : "shared"
+    property string requestRoute: ""
     // Legacy Hi-Fi leaves default; Weather RADIO uses a scoped catalog.
     // Only browsing/selection are per-client, MPD playback stays shared.
     property string radioClient: "default"
@@ -36,19 +42,22 @@ Scope {
     function issue(action, additionalArgs) {
         // One CLI request at a time. Never overlap a transport command and
         // polling snapshot or accidentally target a different MPD item.
-        if (commandProcess.running)
+        if (commandProcess.running || !permittedRoute)
             return false;
         const argv = [
             "/usr/bin/python3",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")
         ];
-        if (ownedHifiRoute)
+        if (ownedHifiRoute) {
             argv.push("--owned-hifi");
+            if (ownedHifiPeer) argv.push("--owned-hifi-peer",ownedHifiPeer);
+        }
         argv.push(action);
         const args = additionalArgs || [];
         for (let i = 0; i < args.length; i++)
             argv.push(String(args[i]));
         pendingAction = action;
+        requestRoute = routeKey;
         commandProcess.exec(argv);
         return true;
     }
@@ -187,17 +196,28 @@ Scope {
         }
     }
 
+    onRouteKeyChanged: {
+        requestRoute="";
+        snapshot=null;
+        inspectedItem=null;
+        errorText="";
+        message="SELECT A STATION TO LOAD";
+        followup.stop();
+        if (commandProcess.running) commandProcess.running=false;
+        if (permittedRoute && polling) followup.restart();
+    }
+
     Process {
         id: commandProcess
 
         stdout: StdioCollector {
-            onStreamFinished: bridge.acceptResponse(text)
+            onStreamFinished: if (bridge.requestRoute === bridge.routeKey) bridge.acceptResponse(text)
         }
 
         stderr: StdioCollector {
             onStreamFinished: {
                 const detail = String(text || "").trim();
-                if (detail.length > 0) {
+                if (detail.length > 0 && bridge.requestRoute === bridge.routeKey) {
                     bridge.errorText = "CONTROLLER CONNECTION FAILED";
                     bridge.message = bridge.errorText;
                 }

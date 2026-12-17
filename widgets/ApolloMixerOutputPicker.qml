@@ -9,6 +9,10 @@ FocusScope {
     property var currentOutput: null
     property var preferredOutput: null
     property string requestStatus: ""
+    property string outputPurpose: "Choose system sound output"
+    property string currentTitle: "CURRENT OUTPUT"
+    property string defaultHint: "SYSTEM DEFAULT // APPS MAY KEEP THEIR ROUTE"
+    property string activeLabel: "current default"
     property real maximumPopupWidth: 320
     property real maximumPopupHeight: 260
     readonly property bool opened: popup.opened
@@ -29,7 +33,7 @@ FocusScope {
         available: root.active
         selected: popup.opened
         accentColor: Colors.cyan
-        Accessible.name: "Choose system sound output"
+        Accessible.name: root.outputPurpose
         Accessible.description: "Current output: " + root.nameOf(root.currentOutput)
         onLeftClicked: popup.opened ? popup.close() : popup.open()
     }
@@ -52,14 +56,14 @@ FocusScope {
             spacing: 4
             GohuText {
                 width: parent.width
-                text: "CURRENT OUTPUT // " + root.nameOf(root.currentOutput)
+                text: root.currentTitle + " // " + root.nameOf(root.currentOutput)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Colors.white
             }
             GohuText {
                 width: parent.width
-                text: root.requestStatus || "SYSTEM DEFAULT // APPS MAY KEEP THEIR ROUTE"
+                text: root.requestStatus || root.defaultHint
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Colors.cyan
@@ -88,7 +92,7 @@ FocusScope {
                             && modelData !== root.currentOutput && modelData !== root.preferredOutput
                     accentColor: Colors.cyan
                     Accessible.name: label
-                       + (modelData === root.currentOutput ? ", current default"
+                       + (modelData === root.currentOutput ? ", " + root.activeLabel
                           : modelData === root.preferredOutput ? ", preferred, not current" : "")
                     onLeftClicked: if (available) root.outputRequested(modelData)
                 }

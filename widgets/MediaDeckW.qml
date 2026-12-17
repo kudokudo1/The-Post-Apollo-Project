@@ -180,6 +180,10 @@ PanelWindow {
     // MPD remains the default. MPRIS is opt-in and targets one explicitly
     // selected external player; it is not a loaded YouTube playlist.
     property string transportMode: "mpd"
+    property var dedicatedSetupOwner: null
+    readonly property bool inDeckDedicated: !!dedicatedSetupOwner?.dedicatedRequested
+    readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
+    onInDeckDedicatedChanged: if (inDeckDedicated) catalogSource="local-mpd"
     readonly property bool moldedTransportControls: transportMode === "mpd" || transportMode === "mpris"
     property string catalogSource: "local-mpd"
     property int browseIndex: 0
@@ -223,6 +227,7 @@ PanelWindow {
     }
 
     function toggleCatalogSource() {
+        if (inDeckDedicated) return;
         catalogSource = catalogSource === "local-mpd" ? "radio-browser"
             : catalogSource === "radio-browser" ? "youtube"
             : catalogSource === "youtube" ? "direct-stream" : "local-mpd";
@@ -363,8 +368,12 @@ PanelWindow {
 
     HeadlessMediaController {
         id: headless
-        ownedHifiRoute: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
-        polling: deck.menuOpen && deck.transportMode === "mpd"
+        ownedHifiRoute: deck.inDeckDedicated || deck.manualDedicated
+        requireOwnedPeer: deck.inDeckDedicated
+        ownedHifiPeer: deck.inDeckDedicated ? (deck.dedicatedSetupOwner.peer || "") : ""
+        routeReady: (!deck.dedicatedSetupOwner || deck.dedicatedSetupOwner.preferenceReady)
+            && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
+        polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady
     }
 
     MprisPlaybackAdapter {
@@ -1454,13 +1463,31 @@ PanelWindow {
                         objectName: "mediaDeckOwnedGain"
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
-                            left: parent.left; right: parent.right
+                            left: parent.left; right: hifiSetup.visible ? hifiSetup.left : parent.right
+                            rightMargin: hifiSetup.visible ? 5 : 0
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
-                        monitoring: deck.menuOpen && visible && headless.ownedHifiRoute
+                        monitoring: deck.menuOpen && visible && headless.ownedHifiRoute && headless.routeReady
                         horizontalPresentation: true
                         dedicatedRouteOnly: true
+                        dedicatedRouteSelected: headless.ownedHifiRoute
+                        dedicatedOwnerPeer: headless.ownedHifiPeer
+                        requireDedicatedPeer: deck.inDeckDedicated
+                    }
+
+                    MediaDeckHifiSetup {
+                        id: hifiSetup
+                        objectName: "mediaDeckHifiSetup"
+                        anchors.top: ownedGain.top
+                        anchors.right: parent.right
+                        width: 63; height: 25
+                        visible: !!deck.dedicatedSetupOwner && deck.transportMode === "mpd"
+                        active: visible && deck.menuOpen
+                        owner: deck.dedicatedSetupOwner
+                        onOpenedChangedByUser: open => {
+                            if (owner) owner.setupVisible=open
+                        }
                     }
 
                     Loader {

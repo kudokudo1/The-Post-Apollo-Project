@@ -9,21 +9,27 @@ Item {
     required property bool monitoring
     property bool horizontalPresentation: false
     property bool dedicatedRouteOnly: false
-    readonly property bool dedicatedRouteSelected: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
+    property string dedicatedOwnerPeer: ""
+    property bool requireDedicatedPeer: false
+    property bool dedicatedRouteSelected: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
     readonly property bool observesOwner: monitoring && (!dedicatedRouteOnly || dedicatedRouteSelected)
+        && (!requireDedicatedPeer || dedicatedOwnerPeer !== "")
     readonly property bool sliderHasFocus: scale.activeFocus
     property string epoch: ""
     property string gestureEpoch: ""
     property int gain: -1
     property string operation: ""
+    property string requestPeer: ""
     property string note: "VERIFYING OWNER"
     readonly property bool available: observesOwner && epoch.length === 32 && gain >= 0 && !command.running
 
     function gainCommand(operation) {
         const args = ["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")];
-        if (dedicatedRouteSelected)
+        if (dedicatedRouteSelected) {
             args.push("--owned-hifi");
+            if (dedicatedOwnerPeer) args.push("--owned-hifi-peer",dedicatedOwnerPeer);
+        }
         args.push(operation);
         return args;
     }
@@ -32,6 +38,7 @@ Item {
         if (!observesOwner || command.running)
             return;
         operation = "read";
+        requestPeer = dedicatedOwnerPeer;
         command.exec(gainCommand("hifi-gain-read"));
     }
     function setGain(value) {
@@ -39,7 +46,15 @@ Item {
                 || (scale.stepGestureActive && strip.gestureEpoch !== epoch))
             return;
         operation = "set";
+        requestPeer = dedicatedOwnerPeer;
         command.exec(gainCommand("hifi-gain-set").concat([epoch, String(value)]));
+    }
+    onDedicatedOwnerPeerChanged: {
+        epoch = "";
+        gain = -1;
+        gestureEpoch = "";
+        if (command.running) command.running = false;
+        else if (observesOwner) Qt.callLater(refresh);
     }
     Component.onCompleted: refresh()
     onObservesOwnerChanged: {
@@ -55,9 +70,13 @@ Item {
 
     Process {
         id: command
+        onExited: {
+            if (strip.observesOwner && strip.requestPeer !== strip.dedicatedOwnerPeer)
+                Qt.callLater(strip.refresh);
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!strip.observesOwner) return;
+                if (!strip.observesOwner || strip.requestPeer !== strip.dedicatedOwnerPeer) return;
                 try {
                     const result = JSON.parse(text);
                     const current = result && result.ok && result.result;

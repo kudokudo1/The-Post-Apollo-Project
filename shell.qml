@@ -979,21 +979,19 @@ PanelWindow {
                 shellBindings: appControlMountBindings
             }
 
-            PanelWindow {
-                visible: appControlHost.showPlaceholder
-                screen: shellRoot.screen
-                anchors { top: true; left: true }
-                margins { top: 72; left: 20 }
-                exclusiveZone: 0
-                WlrLayershell.layer: WlrLayer.Overlay
+            AppControlPanel {
+                id: appControlPreview
+                readonly property bool waitingForFrame: appControlHost.menuOpen
+                    && !!appControlHost.window && !appControlHost.window.firstContentFrame
+                visible: appControlHost.showPlaceholder || waitingForFrame
+                screen: appControlMountBindings.output
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-                implicitWidth: 320
-                implicitHeight: 88
-                color: Colors.black
-                Rectangle {
+                WindowPanelFrame {
                     anchors.fill: parent
-                    color: "transparent"
-                    border.color: Colors.cyan
+                    anchors.margins: appControlPreview.chassisInset
+                    fillColor: Colors.black
+                    borderColor: Colors.orange
+                    glowColor: Colors.orange
                     GohuText {
                         anchors { top: parent.top; left: parent.left; margins: 9 }
                         text: "APP CONTROL"
@@ -1019,7 +1017,7 @@ PanelWindow {
                     }
                     Shortcut {
                         sequence: "Esc"
-                        enabled: appControlHost.showPlaceholder
+                        enabled: appControlPreview.visible
                         onActivated: appControlHost.close()
                     }
                 }
@@ -1027,6 +1025,7 @@ PanelWindow {
 
             QtObject {
                 id: appControlMountBindings
+                readonly property var output: shellRoot.screen
                 readonly property var registry: sharedWidgetRegistry
                 readonly property var telemetry: sharedSystemTelemetry
                 readonly property var nameplates: sharedHardwareNameplates

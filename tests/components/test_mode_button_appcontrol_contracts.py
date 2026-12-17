@@ -41,7 +41,9 @@ print("AppControl Main Mode: PASS")
 # local mode/search/action contracts intact. Confirmation remains higher.
 assert "id: appControlChrome" in source
 assert "managed: true" in source
-assert "implicitHeight: 674 + managedHeaderHeight" in source
+panel = (r / "components/AppControlPanel.qml").read_text()
+assert "AppControlPanel {" in source
+assert "implicitHeight: 674 + managedHeaderHeight" in panel
 assert source.count("anchors.topMargin: 12 + appControlWindow.managedHeaderHeight") == 3
 assert "anchors.top: detailPane.top" in source
 assert "anchors.top: resultsPane.top" in source

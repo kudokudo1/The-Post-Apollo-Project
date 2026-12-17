@@ -24,7 +24,7 @@ import "thermal"
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 
-PanelWindow {
+AppControlPanel {
     id: appControlWindow
 
     // Long-lived machine state is owned by shell.qml and shared with CPU++.
@@ -12153,29 +12153,6 @@ PanelWindow {
     // WINDOW
     // ============================================================
 
-    // Preserve the established 834x674 workspace, adding only the shared
-    // header band. No new resize stages or actuator authority are invented.
-    readonly property int managedHeaderHeight: 56
-    implicitWidth: 834
-    implicitHeight: 674 + managedHeaderHeight
-
-    // Top-right popup placement.
-    // Applauncher is 50px tall with an 8px top offset, so 58px
-    // starts this window directly underneath it.
-    anchors {
-        top: true
-        left: true
-    }
-
-    margins {
-        top: -3
-        left: 2
-    }
-
-    color: "transparent"
-
-    surfaceFormat.opaque: false
-
     focusable: !relationshipFocusModeActive || relationshipFocused
     WlrLayershell.keyboardFocus:
         !menuOpen || (relationshipFocusModeActive && !relationshipFocused)
@@ -12193,7 +12170,7 @@ PanelWindow {
         id: background
 
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: appControlWindow.chassisInset
 
         // Geometry anchor for the outer border/glow only.
         // Individual panels provide their own backgrounds.

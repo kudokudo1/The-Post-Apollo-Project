@@ -62,7 +62,7 @@ test("active drag targets survive layer-shell size and padding updates",()=>{
     const strips=owner.slice(owner.indexOf("Repeater {"));
     assert.match(strips,/model: 4\s+delegate: MouseArea/);
     assert.match(strips,/required property int index/);
-    assert.match(strips,/width: horizontal \? scope.width/);
+    assert.match(strips,/width: horizontal \? mixer.resizeHitWidth/);
     assert.doesNotMatch(strips,/model: \[|required property var modelData/);
 });
 
@@ -87,4 +87,15 @@ test("vertical drag reaches FULL even with a capped, rounded final plateau",()=>
     const start={tick:67,rightDistance:1000,topDistance:400,xSign:0,ySign:1};
     assert.equal(policy.dragTick(1000,450,start,capped,67),100);
     assert.equal(policy.dragTick(1000,400,start,capped,67),67);
+});
+
+test("perimeter accepts deeper inside starts without capturing the center",()=>{
+    for (const [x,y,xSign,ySign] of [[16,400,1,0],[984,400,-1,0],[500,16,0,-1],[500,684,0,1]]) {
+        assert.deepEqual({...policy.perimeterAxes(x,y,1000,700)},{hit:true,x:xSign,y:ySign});
+    }
+    assert.equal(policy.perimeterAxes(19,400,1000,700).hit,false);
+    const owner=read("widgets/ApolloMixerW.qml");
+    assert.match(owner,/margins \{ top: 0; right: 0 \}/);
+    assert.match(owner,/right: scope.width - point.x,\s*top: point.y/);
+    assert.match(owner,/mixer.resizeKeyHeld \? Math.min\(mixer.width, mixer.resizeHitWidth\)/);
 });

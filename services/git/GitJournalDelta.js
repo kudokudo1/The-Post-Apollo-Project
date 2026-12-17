@@ -112,7 +112,9 @@ function encodeSidecarCached(checkpointGeneration, rows, previous) {
             known[item.id] = item;
     }
 
-    const payloads = [];
+    // Keep complete bytes identical, but build one flat QV4 string for FileView.
+    const parts = ['{"deltaVersion":1,"baseGeneration":',
+        JSON.stringify(generation), ',"records":['];
     const cache = [];
     let reusedCount = 0;
     for (let i = 0; i < input.length; ++i) {
@@ -123,16 +125,17 @@ function encodeSidecarCached(checkpointGeneration, rows, previous) {
         const encoded = reuse ? prior.text : JSON.stringify(record);
         if (typeof encoded !== "string")
             throw new Error("INVALID JOURNAL DELTA RECORD // CANNOT SERIALIZE");
-        payloads.push(encoded);
+        if (i)
+            parts.push(",");
+        parts.push(encoded);
         cache.push({ id: record.id, record: record, text: encoded });
         if (reuse)
             reusedCount += 1;
     }
 
+    parts.push(']}');
     return {
-        text: '{"deltaVersion":1,"baseGeneration":'
-            + JSON.stringify(generation)
-            + ',"records":[' + payloads.join(",") + ']}',
+        text: parts.join(""),
         cache: cache,
         reusedCount: reusedCount
     };

@@ -104,6 +104,7 @@ jobs:
           chmod +x "$work/bin/git"
           cat > "$fixture" <<'QML'
           import QtQuick
+          import QtTest
           import Quickshell
           import qs.components as Components
           import "widgets"
@@ -118,11 +119,48 @@ jobs:
                   return null;
               }
               MediaDeckW { id: deck; menuOpen: false }
+              FloatingWindow {
+                  implicitWidth: 240
+                  implicitHeight: 120
+                  visible: true
+                  Components.ActionButton {
+                      id: pointerProbe
+                      x: 30; y: 25; width: 150; height: 44
+                      label: "A / B - C"
+                      moldedInkStates: true
+                      plasticMaterial: Components.Colors.forestPlastic("post-apollo-black")
+                  }
+                  TestCase { id: input; when: false }
+              }
+              function verifyInkStates() {
+                  const cap = named(pointerProbe, "moldedActionKeyFace");
+                  if (!cap || !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) ||
+                      !pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.white.toString()))
+                      return false;
+                  input.mouseMove(pointerProbe, 40, 20);
+                  if (!pointerProbe.hovered || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.yellow) ||
+                      !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
+                      return false;
+                  input.mousePress(pointerProbe, 40, 20);
+                  if (!pointerProbe.pressed || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) ||
+                      !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
+                      return false;
+                  input.mouseRelease(pointerProbe, 40, 20);
+                  pointerProbe.selected = true;
+                  return Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
+                      pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.magenta.toString());
+              }
               Timer {
                   interval: 250
                   running: true
                   onTriggered: {
                       const finish = Components.Colors.shelfPlastic;
+                      if (!verifyInkStates()) {
+                          console.error("HIFI_INK_STATES_FAIL", pointerProbe.hovered, pointerProbe.pressed);
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_INK_STATES_PASS");
                       const housing = named(deck.contentItem, 'mediaDeckPlasticHousing');
                       const well = named(deck.contentItem, "mediaDeckControlMountingWell");
                       function keyVariants(item, labels, matches) {
@@ -191,3 +229,4 @@ jobs:
           grep -q 'INFO qml: MP3_SHELF_HOUSING_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"

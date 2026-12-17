@@ -279,7 +279,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(deck, /plasticPreset: "post-apollo-black"/);
     assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
     assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
-    assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 1);
+    assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 2);
     assert.match(deck, /borderColor: deck\.housingMaterial\.edge/);
     assert.match(deck, /\? Colors\.shelfPlastic : plasticMaterial/);
     const shelf = fs.readFileSync(path.join(base, "widgets/ShelfW.qml"), "utf8");
@@ -291,6 +291,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
     const controls = deck.slice(deck.indexOf("id: controlSection"));
     assert.match(controls, /fillVisible: false\s*borderVisible: false/);
+    assert.match(controls, /objectName: "mediaDeckMpdControlPlastic"[\s\S]*?materialActive: deck\.transportMode === "mpd"[\s\S]*?plastic: deck\.housingMaterial\.edge/);
     assert.match(controls, /PlasticGrain\s*\{/);
     assert.match(controls, /onClicked: deck\.runTransport\(transportKey\.modelData\.action\)/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");

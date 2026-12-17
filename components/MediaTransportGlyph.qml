@@ -36,7 +36,7 @@ Canvas {
             ctx.restore();
         }
         if (engravedLip.a > 0) {
-            ctx.save(); ctx.translate(0.45/scale, 1.0/scale);
+            ctx.save(); ctx.translate(0.55/scale, 1.45/scale);
             drawSymbol(ctx, engravedLip, engravedLip);
             ctx.restore();
         }

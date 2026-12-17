@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify the five requested control surfaces share FinanceW's visible top."""
 from pathlib import Path
+import re
 
 root = Path(__file__).resolve().parents[2]
 
@@ -45,7 +46,10 @@ assert "{ width: 432, height: 790 }" in time
 
 assert "property int panelTopMargin: 9" in deck
 assert "        top: panelTopMargin" in deck
-assert "    WindowPanelFrame {\n        id: deckFrame\n        anchors.fill: parent" in deck
+deck_frame = re.search(r"(?m)^    WindowPanelFrame \{\n(?P<body>[\s\S]*?)^    \}", deck)
+assert deck_frame is not None
+assert re.search(r"(?m)^        id:\s*deckFrame\s*$", deck_frame["body"])
+assert re.search(r"(?m)^        anchors\.fill:\s*parent\s*$", deck_frame["body"])
 assert "property int panelHeight: 850" in deck
 
 # Weather Station still starts at its 1000x700 compact frame, with the same

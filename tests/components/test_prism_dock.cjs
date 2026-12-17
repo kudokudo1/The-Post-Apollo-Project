@@ -8,6 +8,9 @@ const base=path.resolve(__dirname,"../..");
 const dock=fs.readFileSync(path.join(base,"modules/ProjectorDock.qml"),"utf8");
 const panel=fs.readFileSync(path.join(base,"widgets/ProjectorW.qml"),"utf8");
 const chrome=fs.readFileSync(path.join(base,"components/WidgetChrome.qml"),"utf8");
+const shelf=fs.readFileSync(path.join(base,"widgets/ShelfW.qml"),"utf8");
+const deck=fs.readFileSync(path.join(base,"widgets/MediaDeckW.qml"),"utf8");
+const resizeCube=fs.readFileSync(path.join(base,"components/ResizeCubeButton.qml"),"utf8");
 const frame=fs.readFileSync(path.join(base,"components/WindowPanelFrame.qml"),"utf8");
 const shell=fs.readFileSync(path.join(base,"shell.qml"),"utf8");
 const tomograph=fs.readFileSync(path.join(base,"modules/TomographDock.qml"),"utf8");
@@ -80,8 +83,20 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.equal((chrome.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
     assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|ResizeButton)\s*\{/);
     const cube=chrome.slice(chrome.indexOf("ResizeCubeButton {"),chrome.indexOf("CrossCloseButton {"));
-    assert.match(cube,/width: root\.headerPlasticMaterial \? 42 : implicitWidth/);
-    assert.match(cube,/height: root\.headerPlasticMaterial \? 40 : width \* 16 \/ 17/);
+    assert.match(cube,/width: root\.enlargedPlasticKeys \? 42 : implicitWidth/);
+    assert.match(cube,/height: root\.enlargedPlasticKeys \? 40 : width \* 16 \/ 17/);
+    // Shared normal keys keep the 34x32 cube. Shelf opts into the 42x40
+    // plastic key; Media Deck's material expressly keeps normal geometry.
+    assert.match(resizeCube,/implicitWidth: 34/);
+    assert.match(resizeCube,/implicitHeight: 32/);
+    assert.match(chrome,/enlargedPlasticKeys:\s*!!headerPlasticMaterial && !headerPlasticKeepsGeometry/);
+    assert.match(frame,/headerPlasticKeepsGeometry: panelFrame\.managedHeaderPlasticKeepsGeometry/);
+    assert.match(frame,/property bool managedHeaderPlasticKeepsGeometry: false/);
+    assert.doesNotMatch(panel,/managedHeaderPlasticMaterial\s*:/);
+    assert.match(shelf,/managedHeaderPlasticMaterial: shelfMaterial/);
+    assert.doesNotMatch(shelf,/managedHeaderPlasticKeepsGeometry:\s*true/);
+    assert.match(deck,/managedHeaderPlasticMaterial: deck\.housingMaterial/);
+    assert.match(deck,/managedHeaderPlasticKeepsGeometry: true/);
     assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\biconScale\s*:/);
     assert.match(cube,/managementEnabled: true/);
     assert.match(cube,/onResizeStepRequested: delta => root.stepSize\(delta\)/);

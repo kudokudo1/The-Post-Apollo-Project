@@ -51,7 +51,7 @@ test("UI polling follows deck visibility; backend survives closure", () => {
 test("live streams disallow seek/next and transport requires ownership", () => {
     assert.match(deck, /!headless\.loaded\.item\.live/);
     assert.match(deck, /headless\.ownsPlayback/);
-    assert.match(deck, /enabled:\s*transportKey\.canControl/);
+    assert.match(deck, /enabled:\s*canControl\s+available:\s*canControl/);
     assert.match(deck, /!headless\.busy/);
 });
 
@@ -294,8 +294,11 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(controls, /objectName: "mediaDeckControlMountingWell"[\s\S]*?backingEnabled: !deck\.moldedTransportControls[\s\S]*?visible: backingEnabled && modelData\.visible/);
     assert.match(controls, /moldedKeys: deck\.moldedTransportControls/);
     assert.match(controls, /id: audioTestButtons[\s\S]*?plasticMaterial: deck\.moldedTransportControls[\s\S]*?onClicked: deck\.handleAudioExperiment/);
-    assert.match(controls, /PlasticGrain\s*\{/);
-    assert.match(controls, /onClicked: deck\.runTransport\(transportKey\.modelData\.action\)/);
+    assert.match(controls, /PlaybackTransportKey\s*\{[\s\S]*?compactMaterial: deck\.plasticMaterial/);
+    assert.match(controls, /onTriggered: if \(canControl\) deck\.runTransport\(modelData\.action\)/);
+    const renderSwitch = fs.readFileSync(path.join(base, "components/PlaybackTransportKey.qml"), "utf8");
+    assert.match(renderSwitch, /PlasticGrain\s*\{/);
+    assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?color: key\.compactMaterial\.recess/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(browser, /color: bay\.plasticMaterial\.recess/);
 });

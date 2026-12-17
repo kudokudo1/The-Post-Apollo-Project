@@ -189,21 +189,20 @@ jobs:
               }
               function transportIsUnpowered() {
                   const key = named(deck.contentItem, "mediaDeckTransportKey_play");
-                  const ink = named(key, "mediaDeckTransportInk");
                   const cap = named(key, "mediaDeckTransportInsetCap");
                   const glowLip = named(key, "mediaDeckTransportSocketLip");
-                  const legendLip = named(key, "mediaDeckTransportLegendLip");
                   const socket = named(key, "mediaDeckTransportSocket");
                   const glyph = named(key, "mediaDeckTransportGlyph");
-                  return key && ink && cap && glowLip && legendLip && socket && glyph &&
+                  const badge = named(key, "mediaDeckTransportSeekBadge");
+                  return key && cap && glowLip && socket && glyph && badge && !badge.visible &&
                       key.compactTransport && !key.enabled && !key.available && key.opacity === 1 &&
-                      key.accessibleLabel === "Play or resume" &&
+                      key.accessibleLabel === "Play or resume" && !key.buttonText.length &&
                       glyph.symbol === "play" && Qt.colorEqual(glyph.ink, Components.Colors.black) &&
                       Qt.colorEqual(socket.color, deck.plasticMaterial.recess) &&
                       Qt.colorEqual(cap.color, deck.plasticMaterial.base) &&
-                      Qt.colorEqual(legendLip.color, deck.plasticMaterial.highlight) &&
-                      cap.x === 2 && cap.y === 2 && key.height - cap.height === 4 &&
-                      Qt.colorEqual(ink.color, Components.Colors.black);
+                      Qt.colorEqual(glyph.engravedCut, deck.plasticMaterial.recess) &&
+                      glyph.engravedLip.a > 0.8 &&
+                      cap.x === 2 && cap.y === 2 && key.height - cap.height === 4;
               }
               Timer {
                   interval: 250
@@ -299,11 +298,13 @@ jobs:
                           return;
                       }
                       const mpdInk = named(matches["HI-FI / MPD"], "actionButtonRenderedLabel");
-                      const rewindInk = named(named(deck.contentItem, "mediaDeckTransportKey_rewind5"), "mediaDeckTransportInk");
+                      const rewind = named(deck.contentItem, "mediaDeckTransportKey_rewind5");
+                      const rewindGlyph = named(rewind, "mediaDeckTransportGlyph");
+                      const rewindBadge = named(rewind, "mediaDeckTransportSeekBadge");
                       if (!mpdInk || !mpdInk.text.includes(Components.Colors.yellow.toString()) ||
-                          !Qt.colorEqual(mpdInk.color, Components.Colors.magenta) || !rewindInk ||
-                          rewindInk.text !== "-5 SEC" ||
-                          !Qt.colorEqual(rewindInk.color, Components.Colors.black)) {
+                          !Qt.colorEqual(mpdInk.color, Components.Colors.magenta) || !rewindGlyph ||
+                          !rewindBadge || rewindBadge.text !== "5s" || rewind.accessibleLabel !== "Rewind 5 seconds" ||
+                          !Qt.colorEqual(rewindGlyph.ink, Components.Colors.black)) {
                           console.error("HIFI_RENDERED_MPD_INK_FAIL");
                           Qt.quit();
                           return;
@@ -313,8 +314,11 @@ jobs:
                       if (!routePairs.every(([action,symbol]) => {
                           const key = named(deck.contentItem, "mediaDeckTransportKey_" + action);
                           const glyph = named(key, "mediaDeckTransportGlyph");
+                          const badge = named(key, "mediaDeckTransportSeekBadge");
                           return key && key.height === 38 && key.modelData.action === action &&
-                              glyph && glyph.symbol === symbol;
+                              key.accessibleLabel.length > 0 && !key.buttonText.length &&
+                              glyph && glyph.symbol === symbol && glyph.engravedLip.a > 0 &&
+                              badge && badge.text === (["rewind5","forward5"].includes(action) ? "5s" : "");
                       })) {
                           console.error("HIFI_SHARED_PLAYBACK_GRID_FAIL");
                           Qt.quit();
@@ -418,6 +422,10 @@ jobs:
                       const legend = selectLip.mapToItem(frame, 0, 0);
                       const screenInside = screen.mapToItem(frame, screen.width - 18, screen.height - 18);
                       const transportRoot = transport.mapToItem(frame, 0, 0);
+                      const transportGlyph = named(transport, "mediaDeckTransportGlyph");
+                      const glyphOrigin = transportGlyph.mapToItem(frame, 0, 0);
+                      console.info("HIFI_ETCHED_ICON_SAMPLE", Math.round(glyphOrigin.x), Math.round(glyphOrigin.y),
+                          Math.round(transportGlyph.width), Math.round(transportGlyph.height));
                       console.info("HIFI_ETCHED_SOCKET_POINTS", Math.round(legend.x), Math.round(legend.y),
                           Math.round(selectLip.width), Math.round(selectLip.height), Math.round(screenInside.x),
                           Math.round(screenInside.y), Math.round(transportRoot.x), Math.round(transportRoot.y),
@@ -527,6 +535,13 @@ jobs:
           socket, cap = image.getpixel((tx+6, ty+th-2)), image.getpixel((tx+6,ty+th-6))
           assert sum(socket[:3]) > sum(cap[:3]) + 15, (socket, cap)
           print("HIFI_ETCHED_SOCKET_PIXELS_PASS")
+          icon = re.search(r"HIFI_ETCHED_ICON_SAMPLE (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
+          assert icon, "No etched transport glyph region"
+          ax, ay, aw, ah = map(int, icon.groups())
+          icon_pixels = [image.getpixel((a,b))[:3] for a in range(ax,ax+aw) for b in range(ay,ay+ah)]
+          assert any(max(abs(a-b) for a,b in zip(p, (27,6,35))) <= 12 for p in icon_pixels), "No dark engraved icon floor"
+          assert any(p[0] > 78 and p[1] > 60 and p[2] > 82 for p in icon_pixels), "No reflected icon lip"
+          print("HIFI_ETCHED_TRANSPORT_ICON_PIXELS_PASS")
           print("HIFI_BEVEL_PIXELS_PASS")
           PY
           grep -q 'INFO qml: HIFI_HEADER_STATE_RIM_PASS' "$work/log"

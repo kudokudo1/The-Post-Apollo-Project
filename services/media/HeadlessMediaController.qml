@@ -9,6 +9,7 @@ Scope {
     id: bridge
 
     property bool polling: false
+    property bool ownedHifiRoute: false
     // Legacy Hi-Fi leaves default; Weather RADIO uses a scoped catalog.
     // Only browsing/selection are per-client, MPD playback stays shared.
     property string radioClient: "default"
@@ -39,9 +40,11 @@ Scope {
             return false;
         const argv = [
             "/usr/bin/python3",
-            Quickshell.shellPath("scripts/media/media_controller_cli.py"),
-            action
+            Quickshell.shellPath("scripts/media/media_controller_cli.py")
         ];
+        if (ownedHifiRoute)
+            argv.push("--owned-hifi");
+        argv.push(action);
         const args = additionalArgs || [];
         for (let i = 0; i < args.length; i++)
             argv.push(String(args[i]));

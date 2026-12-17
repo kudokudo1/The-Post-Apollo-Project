@@ -39,7 +39,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Hi-Fi // Universal Controller v0 (local MPD source)"
     )
-    parser.add_argument("--socket", type=Path, default=None)
+    endpoint = parser.add_mutually_exclusive_group()
+    endpoint.add_argument("--socket", type=Path, default=None)
+    endpoint.add_argument("--owned-hifi", action="store_true")
+
     subs = parser.add_subparsers(dest="action", required=True)
     for name in ("health", "sources", "snapshot", "audio-evidence", "queue", "play",
                  "pause", "stop", "next", "previous"):
@@ -108,7 +111,8 @@ def main() -> int:
             data["client"] = args.client
 
     try:
-        result = send(args.socket or default_socket(), op, data)
+        result = send((default_socket().with_name("owned-hifi.sock") if args.owned_hifi
+                       else args.socket or default_socket()), op, data)
     except (OSError, RuntimeError, ValueError) as exc:
         print("HI-FI // CONNECTION ERROR // " + str(exc), file=sys.stderr)
         return 2

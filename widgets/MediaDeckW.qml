@@ -186,6 +186,7 @@ PanelWindow {
 
     HeadlessMediaController {
         id: headless
+        ownedHifiRoute: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
         polling: deck.menuOpen && deck.transportMode === "mpd"
     }
 

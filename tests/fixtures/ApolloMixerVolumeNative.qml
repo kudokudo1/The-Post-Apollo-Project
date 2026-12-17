@@ -1,10 +1,12 @@
 // Stage at the checkout root and replace ../../widgets with widgets for Quickshell's config resolver.
 import QtQuick
+import QtTest
 import Quickshell
 import Quickshell.Services.Pipewire
 import "../../widgets"
 
 ShellRoot {
+    TestEvent { id: pointer }
     QtObject { id: outputAudio; property real volume: 1.15; property bool muted: false }
     QtObject { id: firstAudio; property real volume: 0.6; property bool muted: false }
     QtObject { id: secondAudio; property real volume: 0.3; property bool muted: false }
@@ -26,7 +28,10 @@ ShellRoot {
         visible: true
         ApolloMixerVolumePane {
             id: pane
-            anchors.fill: parent
+            // Exercise a compact viewport even on a compositor that tiles
+            // the fixture window to the entire output.
+            width: Math.min(230, parent.width)
+            height: Math.min(300, parent.height)
             backend: observer
             desktopApps: [
                 {id: "chatgpt", name: "ChatGPT", command: ["chatgpt"], icon: "chatgpt"},
@@ -60,11 +65,36 @@ ShellRoot {
                       "physical speakers/headphones only");
                 check(!pane.requestSpeaker(phones) && observer.preferredDefaultAudioSink === null,
                       "closed picker cannot write");
-                launcher.leftClicked(null);
-                check(outputPicker.opened && observer.preferredDefaultAudioSink === null, "opening is read-only");
-                launcher.leftClicked(null);
-                check(!outputPicker.opened && observer.preferredDefaultAudioSink === null, "cancel is read-only");
-                launcher.leftClicked(null);
+                const x = launcher.width / 2;
+                const y = launcher.height / 2;
+                const clickOut = () => check(pointer.mouseClick(launcher, x, y,
+                    Qt.LeftButton, Qt.NoModifier, 0), "Qt delivered OUT click");
+                clickOut();
+                check(outputPicker.opened && observer.preferredDefaultAudioSink === null,
+                      "opening is read-only");
+                check(pointer.mousePress(launcher, x, y, Qt.LeftButton, Qt.NoModifier, 0),
+                      "Qt delivered second OUT press");
+                check(outputPicker.opened, "opener press must not dismiss as an outside press");
+                check(pointer.mouseRelease(launcher,x,y,Qt.LeftButton,Qt.NoModifier,0),
+                      "Qt delivered second OUT release");
+                check(!outputPicker.opened && observer.preferredDefaultAudioSink === null,
+                      "second OUT click closes and is read-only");
+                clickOut();
+                check(outputPicker.opened, "OUT can reopen once after a toggle");
+                pointer.mouseClick(pane, pane.width - 4, 4, Qt.LeftButton, Qt.NoModifier, 0);
+                check(!outputPicker.opened, "actual outside press still closes");
+                clickOut();
+                check(outputPicker.opened, "OUT can reopen after outside press");
+                pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!outputPicker.opened, "Escape still closes");
+                clickOut();
+                check(outputPicker.opened, "OUT can reopen after Escape");
+                pane.monitoring = false;
+                check(!outputPicker.opened && observer.preferredDefaultAudioSink === null,
+                      "closing owner retires picker without selecting device");
+                pane.monitoring = true;
+                clickOut();
+                check(outputPicker.opened, "owner can reopen OUT on next use");
                 check(!pane.requestSpeaker(output) && !pane.requestSpeaker(virtualOutput), "current and virtual requests refused");
                 inventory.values = [output, virtualOutput, first, second, capture];
                 check(!pane.requestSpeaker(phones), "removed output object is refused");
@@ -80,7 +110,8 @@ ShellRoot {
                 observer.defaultAudioSink = phones;
                 check(pane.output === phones && pane.speakerRequestStatus.includes("CONFIRMED"), "observed default confirms request");
                 observer.defaultAudioSink = output;
-                launcher.leftClicked(null);
+                clickOut();
+                console.warn("MIXER_OUT_PASS toggle, outside, Escape, owner close, and output acknowledgement");
                 check(pane.rows.length === 2, "only playback streams, siblings distinct");
                 check(pane.displayVolume(outputAudio) === "115%", "boost not clamped on read");
                 const master = find(pane,"master-volume-fader");

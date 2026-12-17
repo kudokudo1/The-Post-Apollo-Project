@@ -12,9 +12,9 @@ MENU = (ROOT / "widgets/FinanceW.qml").read_text(encoding="utf-8")
 assert SHELL.count("        Mediaplayer {") == 1
 assert SHELL.index("        Mediaplayer {") < SHELL.index("        // Hospital") < SHELL.index("HospitalW {") < SHELL.index("        // Finance") < SHELL.index("FinanceW {") < SHELL.index("        // Git", SHELL.index("        // Finance"))
 assert SHELL.count("            Finance {") == 1
-assert SHELL.count("            FinanceW {") == 1
-assert "menuOpen: financeWindow.menuOpen" in SHELL
-assert "onToggleRequested: financeWindow.toggle()" in SHELL
+assert SHELL.count("                    FinanceW {") == 1
+assert "menuOpen: financeWidgetHost.menuOpen" in SHELL
+assert "onToggleRequested: financeWidgetHost.toggle()" in SHELL
 assert "dockCenterX: shellRoot.margins.left + leftModules.x" in SHELL
 assert "chassisTopY: hospitalWindow.panelTopMargin" in SHELL
 assert "+ hospitalWindow.topGlowGutter" in SHELL
@@ -80,7 +80,13 @@ assert "WindowPanelFrame {" in MENU
 assert "glowColor: Colors.omnitrix" in MENU
 assert "radius: 0" in MENU
 assert "borderColor: Colors.omnitrix" in MENU
-assert "menuOpen = !menuOpen;" in MENU
+assert "function open() { menuOpen = true; }" in MENU
+assert "function close() { menuOpen = false; }" in MENU
+assert "if (menuOpen) close();" in MENU and "else open();" in MENU
+host = SHELL.split("id: financeWidgetHost", 1)[1].split("// Git", 1)[0]
+assert 'widgetId: "finance"' in host and "asynchronousFirstOpen: true" in host
+assert "component: Component {" in host and "FinanceW {" in host
+assert "owner: financeWidgetHost.window" in SHELL
 
 for forbidden in ("Process {", "Actual", "fetch(", "Qt.openUrlExternally"):
     assert forbidden not in MENU, forbidden

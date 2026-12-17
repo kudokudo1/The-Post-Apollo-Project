@@ -573,8 +573,11 @@ PanelWindow {
         keyboardOwnershipRequested();
         return true;
     }
+    function open() { menuOpen = true; }
+    function close() { menuOpen = false; }
     function toggle() {
-        menuOpen = !menuOpen;
+        if (menuOpen) close();
+        else open();
     }
 
     onMenuOpenChanged: {

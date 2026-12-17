@@ -248,7 +248,7 @@ assert 'keyboardLock: keyboardOwnership.boostOwner === "finance"' in shell
 assert 'shellRoot.requestControlKeyboard("finance", "open")' in shell
 assert 'shellRoot.requestControlKeyboard("finance", "pointer")' in shell
 assert 'keyboardOwnership.release("finance")' in shell
-assert 'finance: financeWindow' in shell
+assert 'finance: financeWidgetHost.window' in shell
 assert '|| (hospitalWindow.menuOpen && gitWindow.menuOpen)' not in shell
 assert 'keyboardOwnership.claim(owner, "koinoikos")' in shell
 assert 'if (active && owner !== "")' in shell

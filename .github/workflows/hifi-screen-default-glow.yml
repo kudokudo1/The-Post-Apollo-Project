@@ -77,4 +77,27 @@ jobs:
                       assert len(whites) >= 10, (mode, "missing white ink", len(whites))
                       assert sum(min(a[j]) >= 180 for j in whites) >= 0.75 * len(whites), (mode,"foreground washed out")
                   print(f"HIFI_SCREEN_GLOW_PIXEL_PASS {mode} area={i//4} halo_pixels={extra}")
+              no_wash = Image.open(root / f"{mode}-no-wash.png").convert("RGB")
+              faces = re.search(rf"HIFI_GLASS_PIXEL_RECTS {mode} ((?:\d+ +){{7}}\d+)", log)
+              assert faces and no_wash.size == on.size, (mode, "missing paired glass render")
+              face = list(map(int, faces[1].split()))
+              rectangles = [tuple(face[i:i+4]) for i in (0,4)]
+              counts = [0,0]
+              outside = 0
+              for j,(lit,dark) in enumerate(zip(on.getdata(),no_wash.getdata())):
+                  xx,yy = j % on.width,j // on.width
+                  area = next((i for i,(x,y,w,h) in enumerate(rectangles)
+                               if x-1 <= xx < x+w+1 and y-1 <= yy < y+h+1), None)
+                  if area is None:
+                      outside += sum(abs(a-b) for a,b in zip(lit,dark)) >= 6
+                  else:
+                      x,y,w,h = rectangles[area]
+                      if x+w*.20 <= xx < x+w*.80 and y+h*.20 <= yy < y+h*.80:
+                          counts[area] += (max(dark) < 100 and lit[1]-dark[1] >= 3
+                                           and lit[1]-dark[1] > lit[0]-dark[0])
+              assert outside == 0, (mode,"wash crossed glass edge",outside)
+              for i,amount in enumerate(counts):
+                  x,y,w,h = rectangles[i]
+                  assert amount > max(100,w*h*.09), (mode,"not a full-face wash",i,amount)
+                  print(f"HIFI_GLASS_WASH_PIXEL_PASS {mode} area={i} center_cyan_pixels={amount} outside={outside}")
           PY

@@ -503,19 +503,14 @@ Scope {
         // app crashes between writes, generation rules ignore the stale
         // overlay because all of its rows are already in the new base.
         const start = Date.now();
-        const encoded = JournalCodec.serializeJournal(
-            schemaVersion, entries, encodedEntries
-        );
         const nextGeneration = deltaActive
             ? checkpointGeneration + 1
             : checkpointGeneration;
-        const data = deltaActive
-            ? JSON.stringify({
-                schemaVersion: schemaVersion,
-                checkpointGeneration: nextGeneration,
-                entries: entries
-            })
-            : encoded.text;
+        const encoded = JournalCodec.serializeJournal(
+            schemaVersion, entries, encodedEntries,
+            deltaActive ? nextGeneration : undefined
+        );
+        const data = encoded.text;
         const writeStarted = Date.now();
         journalWriteStatus = 0;
         journalWriteError = "";

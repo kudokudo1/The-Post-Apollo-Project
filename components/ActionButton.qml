@@ -77,9 +77,11 @@ Rectangle {
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
+    readonly property bool moldedKeyUnpowered: moldedInksActive && !available
 
     function moldedPunctuationLabel(value) {
-        const punctuation = effectiveSelected && !pressed ? Colors.yellow : Colors.white;
+        const punctuation = moldedKeyUnpowered ? Colors.black
+            : effectiveSelected && !pressed ? Colors.yellow : Colors.white;
         return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/[\/\-–—]/g, mark => "<font color='" + punctuation + "'>" + mark + "</font>");
     }
@@ -251,7 +253,8 @@ Rectangle {
         : idleFillColor
 
     readonly property color foregroundColor:
-        pressed
+        moldedKeyUnpowered ? Colors.black
+        : pressed
         ? (moldedInksActive ? (destructive ? destructiveColor : Colors.black) : pressedForegroundColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedForegroundColor
@@ -306,7 +309,8 @@ Rectangle {
         : contentGlowIdleOpacity
 
     readonly property real effectiveContentGlowOpacity:
-        !available && unavailableContentGlowOpacity >= 0.0
+        moldedKeyUnpowered ? 0.0
+        : !available && unavailableContentGlowOpacity >= 0.0
         ? unavailableContentGlowOpacity
         : stateContentGlowOpacity
 
@@ -333,7 +337,8 @@ Rectangle {
         : softGlowIdleOpacity
 
     readonly property real effectiveSoftGlowOpacity:
-        !available && unavailableSoftGlowOpacity >= 0.0
+        moldedKeyUnpowered ? 0.0
+        : !available && unavailableSoftGlowOpacity >= 0.0
         ? unavailableSoftGlowOpacity
         : stateSoftGlowOpacity
 
@@ -360,7 +365,8 @@ Rectangle {
         : wideGlowIdleOpacity
 
     readonly property real effectiveWideGlowOpacity:
-        !available && unavailableWideGlowOpacity >= 0.0
+        moldedKeyUnpowered ? 0.0
+        : !available && unavailableWideGlowOpacity >= 0.0
         ? unavailableWideGlowOpacity
         : stateWideGlowOpacity
 
@@ -370,7 +376,7 @@ Rectangle {
     clip: false
 
     opacity:
-        available
+        available || moldedKeyUnpowered
         ? availableOpacity
         : plasticFace ? Math.max(0.78, unavailableOpacity) : unavailableOpacity
 

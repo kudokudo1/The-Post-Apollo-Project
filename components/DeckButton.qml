@@ -16,12 +16,9 @@ Item {
     property color offwhite: "#DCF3FA"
     property string pixelFont: "GohuFont 11 Nerd Font Mono"
     property alias artwork: artworkHost.data
-    // The wide Mini key stays unchanged; Hi-Fi uses the same switch and
-    // artwork in a lower travel pocket sized by the existing transport grid.
-    property var compactMaterial: null
-    readonly property bool compact: compactMaterial !== null
+    // Alternate paint, same accessible switch, input and press lifecycle.
+    property Component alternateFace: null
     readonly property bool hovered: available && pointer.containsMouse
-    property color artworkGlowColor: pressed ? Colors.magenta : Colors.yellow
     readonly property bool pressed: available && (pointer.pressed || keyHeld)
     property bool keyHeld: false
     signal triggered()
@@ -33,7 +30,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: accessibleLabel
     Accessible.onPressAction: if (available && enabled) triggered()
-    opacity: available || compact ? 1 : 0.45
+    opacity: available || alternateFace ? 1 : 0.45
     Keys.onPressed: event => {
         if (available && [Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)) {
             if (!event.isAutoRepeat) keyHeld=true;
@@ -55,55 +52,39 @@ Item {
     implicitHeight: 62 * uiScale
 
     Item {
-        width: buttonRoot.compact ? buttonRoot.width : 84
-        height: buttonRoot.compact ? buttonRoot.height : 62
-        scale: buttonRoot.compact ? 1 : buttonRoot.uiScale
+        visible: !buttonRoot.alternateFace
+        width: 84
+        height: 62
+        scale: buttonRoot.uiScale
         transformOrigin: Item.TopLeft
 
         Rectangle {
             anchors.fill: parent
-            objectName: "mediaDeckTransportSocket"
-            color: buttonRoot.compact ? buttonRoot.compactMaterial.recess : "#07010A"
-            radius: buttonRoot.compact ? 3 : 0
+            color: "#07010A"
 
             border {
                 width: 1
-                color: buttonRoot.compact ? buttonRoot.compactMaterial.edge : "#281B2E"
-            }
-            Rectangle {
-                objectName: "mediaDeckTransportSocketLip"
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                          leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
-                height: 1
-                visible: buttonRoot.compact
-                color: !buttonRoot.compact ? "transparent"
-                    : buttonRoot.pressed ? Colors.magenta
-                    : buttonRoot.hovered ? Colors.cyan : buttonRoot.compactMaterial.highlight
-                opacity: 0.58
+                color: "#281B2E"
             }
         }
 
         Rectangle {
-            objectName: "mediaDeckTransportInsetCap"
-            x: buttonRoot.compact ? 2 : 5
-            y: buttonRoot.compact ? (buttonRoot.pressed ? 3 : 2) : (buttonRoot.pressed ? 8 : 5)
-            width: parent.width - (buttonRoot.compact ? 4 : 10)
-            height: buttonRoot.compact ? parent.height - 4 : 50
-            radius: buttonRoot.compact ? 2 : 0
+            x: 5
+            y: buttonRoot.pressed ? 8 : 5
+            width: parent.width - 10
+            height: 50
 
-            color: buttonRoot.compact ? buttonRoot.compactMaterial.base : buttonRoot.plastic
+            color: buttonRoot.plastic
             clip: true
 
             border {
                 width: 1
-                color: !buttonRoot.compact ? buttonRoot.plasticEdge
-                    : buttonRoot.pressed ? Colors.magenta
-                    : buttonRoot.hovered ? Colors.cyan : buttonRoot.compactMaterial.edge
+                color: buttonRoot.plasticEdge
             }
 
             // The button itself keeps a small physical drop because it is
             // meant to project from its dock.
-            layer.enabled: !buttonRoot.compact
+            layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
                 shadowOpacity: buttonRoot.pressed ? 0.22 : 0.58
@@ -120,10 +101,9 @@ Item {
                     rightMargin: 4
                     topMargin: 3
                 }
-                height: buttonRoot.compact ? 1 : 3
-                color: !buttonRoot.compact ? buttonRoot.plasticHighlight
-                    : buttonRoot.pressed ? Colors.magenta : buttonRoot.compactMaterial.highlight
-                opacity: buttonRoot.compact && buttonRoot.pressed ? 0.30 : 0.60
+                height: 3
+                color: buttonRoot.plasticHighlight
+                opacity: 0.60
             }
 
             Rectangle {
@@ -135,8 +115,8 @@ Item {
                     rightMargin: 4
                     bottomMargin: 3
                 }
-                height: buttonRoot.compact ? 2 : 5
-                color: buttonRoot.compact ? buttonRoot.compactMaterial.recess : "#070609"
+                height: 5
+                color: "#070609"
             }
 
             PlasticGrain {
@@ -147,61 +127,14 @@ Item {
                 mottleStrength: 0.040
             }
 
-            Rectangle {
-                objectName: "mediaDeckTransportHeldShade"
-                anchors.fill: parent
-                radius: parent.radius
-                visible: buttonRoot.compact && buttonRoot.pressed
-                color: Colors.black
-                opacity: 0.34
-            }
-
             Item {
                 id: artworkHost
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: buttonRoot.compact ? -4 : 0
-                width: buttonRoot.compact ? 24 : 36
-                height: buttonRoot.compact ? 18 : 28
-            }
-            Loader {
-                anchors.fill: artworkHost
-                active: buttonRoot.compact && (buttonRoot.hovered || buttonRoot.pressed)
-                sourceComponent: SafeDropShadow {
-                    safeSource: artworkHost
-                    color: buttonRoot.artworkGlowColor
-                    radius: 5
-                    samples: 11
-                    opacity: 0.65
-                }
-            }
-            Loader {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
-                active: buttonRoot.compact && buttonRoot.buttonText.length > 0
-                sourceComponent: Item {
-                    width: transportInk.implicitWidth
-                    height: transportInk.implicitHeight
-                    GohuText {
-                        objectName: "mediaDeckTransportLegendLip"
-                        x: 0; y: 1
-                        text: buttonRoot.buttonText
-                        textFormat: Text.PlainText
-                        font.pixelSize: 9
-                        color: buttonRoot.compact ? buttonRoot.compactMaterial.highlight : "transparent"
-                        opacity: buttonRoot.available ? 0.58 : 0.86
-                    }
-                    GohuText {
-                        id: transportInk
-                        objectName: "mediaDeckTransportInk"
-                        text: buttonRoot.buttonText
-                        textFormat: Text.PlainText
-                        font.pixelSize: 9
-                        color: !buttonRoot.available || buttonRoot.pressed ? Colors.black
-                            : buttonRoot.hovered ? Colors.orange : Colors.white
-                    }
-                }
+                width: 36
+                height: 28
             }
             Text {
-                visible: !buttonRoot.compact && artworkHost.children.length === 0
+                visible: artworkHost.children.length === 0
                 anchors.centerIn: parent
                 text: buttonRoot.buttonText
                 color: buttonRoot.offwhite
@@ -213,11 +146,16 @@ Item {
             }
         }
     }
+    Loader {
+        anchors.fill: parent
+        active: !!buttonRoot.alternateFace
+        sourceComponent: buttonRoot.alternateFace
+    }
     MouseArea {
         id: pointer
-        objectName: "transportKeyPointer"
+        objectName: "deckButtonPointer"
+        hoverEnabled: !!buttonRoot.alternateFace
         anchors.fill: parent
-        hoverEnabled: buttonRoot.compact
         enabled: buttonRoot.available
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor

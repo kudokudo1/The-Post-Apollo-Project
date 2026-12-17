@@ -1,8 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import "../components"
 import "weather/StationChassisSizePolicy.js" as ChassisSize
+import "ApolloMixerSizePolicy.js" as CustomSize
 
 // The pane observes existing PipeWire audio objects; the chassis owns layout.
 PanelWindow {
@@ -15,18 +17,108 @@ PanelWindow {
     readonly property int chassisBottomGap: 8
     readonly property int chassisRightMargin:
         chassisLevel === "fullscreen" ? 0 : 20
-    readonly property var chassisFrame: ChassisSize.frame(
-        chassisLevel, screen ? screen.width : 2560,
-        screen ? screen.height : 1440, chassisTopInset,
-        chassisBottomGap, chassisRightMargin)
+    readonly property int viewportWidth: screen ? screen.width : 2560
+    readonly property int viewportHeight: screen ? screen.height : 1440
+    readonly property var customBounds: ChassisSize.frame(
+        "fullscreen", viewportWidth, viewportHeight,
+        chassisTopInset, chassisBottomGap, 20)
+    property var customSize: null
+    property var sizeBeforeDrag: null
+    property var resizePreview: null
+    property var lastSavedSize: null
+    property bool restorePending: true
+    property bool choseSize: false
+    readonly property var chassisFrame: resizePreview
+        || (chassisLevel === "custom" && customSize
+            ? CustomSize.clamp(customSize.width, customSize.height, customBounds)
+            : ChassisSize.frame(chassisLevel, viewportWidth, viewportHeight,
+                chassisTopInset, chassisBottomGap, chassisRightMargin))
 
     function toggle() { menuOpen = !menuOpen; }
+    onMenuOpenChanged: if (!menuOpen) cancelCustomResize()
+
     function requestChassisSize(level) {
-        if (!menuOpen || ChassisSize.levels.indexOf(level) < 0
-                || level === chassisLevel)
+        if (!menuOpen || sizeBeforeDrag || level === chassisLevel
+                || (level !== "custom" && ChassisSize.levels.indexOf(level) < 0))
             return false;
+        choseSize = true;
+        if (level === "custom" && !customSize) {
+            customSize = CustomSize.clamp(chassisFrame.width,
+                                          chassisFrame.height, customBounds);
+        }
         chassisLevel = level;
         return true;
+    }
+
+    function requestCustomSize(width, height) {
+        if (!menuOpen || sizeBeforeDrag) return false;
+        const next = CustomSize.clamp(width, height, customBounds);
+        if (!next || (next.width === chassisFrame.width
+                   && next.height === chassisFrame.height)) return false;
+        choseSize = true;
+        customSize = next;
+        chassisLevel = "custom";
+        if ((!lastSavedSize || lastSavedSize.width !== next.width
+                            || lastSavedSize.height !== next.height))
+            resizeFile.setText(JSON.stringify(next) + "\n");
+        return true;
+    }
+
+    function beginCustomResize(x, y) {
+        if (!menuOpen || sizeBeforeDrag || chassisLevel === "fullscreen") return false;
+        sizeBeforeDrag = { x: x, y: y, height: chassisFrame.height };
+        return true;
+    }
+
+    function previewCustomResize(x, y) {
+        if (!sizeBeforeDrag) return;
+        resizePreview = CustomSize.drag(width, x, y,
+                                        sizeBeforeDrag, customBounds);
+    }
+
+    function cancelCustomResize() {
+        sizeBeforeDrag = null;
+        resizePreview = null;
+    }
+
+    function finishCustomResize() {
+        const next = resizePreview;
+        cancelCustomResize();
+        return !!next && requestCustomSize(next.width, next.height);
+    }
+
+    function nudgeCustomSize(key, largeStep) {
+        if (chassisLevel === "fullscreen") return false;
+        const step = largeStep ? 64 : 16;
+        const dx = key === Qt.Key_Left ? step : key === Qt.Key_Right ? -step : 0;
+        const dy = key === Qt.Key_Down ? step : key === Qt.Key_Up ? -step : 0;
+        return (dx !== 0 || dy !== 0)
+            && requestCustomSize(chassisFrame.width + dx, chassisFrame.height + dy);
+    }
+
+    // One small preference owned by this lazily loaded widget. Nothing is
+    // written during drag; the shared geometry schema cannot store custom extents.
+    FileView {
+        id: resizeFile
+        path: Quickshell.dataDir + "/apollo-mixer-size.json"
+        watchChanges: false
+        atomicWrites: true
+        blockWrites: true
+        printErrors: false
+        onLoaded: {
+            if (!mixer.restorePending) return;
+            mixer.restorePending = false;
+            const size = CustomSize.savedSize(text());
+            if (!size) return;
+            mixer.lastSavedSize = size;
+            if (!mixer.choseSize) {
+                mixer.customSize = size;
+                mixer.chassisLevel = "custom";
+            }
+        }
+        onLoadFailed: mixer.restorePending = false
+        onSaved: mixer.lastSavedSize = mixer.customSize
+        onSaveFailed: console.warn("Apollo Mixer custom size was not saved")
     }
 
     anchors { top: true; right: true }
@@ -36,7 +128,8 @@ PanelWindow {
     color: "transparent"
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    focusable: menuOpen
     visible: menuOpen
 
     WindowPanelFrame {
@@ -54,11 +147,12 @@ PanelWindow {
         wideGlowSpread: 14
         wideGlowOpacity: 0.10
         managed: true
+        tesseractResizeParent: true
         widgetName: "Apollo Mixer"
         widgetHeading: "APOLLO MIXER //"
         managedHeadingColor: Colors.magenta
         managedDividerColor: Colors.cyan
-        sizeOptions: ChassisSize.levels.map(level => ({ id: level, label: level.toUpperCase() }))
+        sizeOptions: ChassisSize.levels.concat(["custom"]).map(level => ({ id: level, label: level.toUpperCase() }))
         currentSize: mixer.chassisLevel
         soulExplanation: "Apollo Mixer is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
         prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
@@ -73,4 +167,61 @@ PanelWindow {
             }
         }
     }
+    // Bottom-left grip: the top/right edges stay anchored.
+    MouseArea {
+        id: grip
+        objectName: "apolloMixerResizeGrip"
+        z: 100
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        width: 31
+        height: 31
+        visible: mixer.menuOpen && mixer.chassisLevel !== "fullscreen"
+        acceptedButtons: Qt.LeftButton
+        hoverEnabled: true
+        cursorShape: Qt.SizeBDiagCursor
+        preventStealing: true
+        activeFocusOnTab: visible
+        Accessible.role: Accessible.Button
+        Accessible.name: "Resize Apollo Mixer"
+        Accessible.description: "Drag the bottom-left corner or use the arrow keys. Shift uses a larger step."
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 3
+            color: "transparent"
+            border.color: grip.activeFocus || grip.containsMouse
+                          ? Colors.cyan : "transparent"
+        }
+
+        GohuText {
+            anchors.centerIn: parent
+            text: "↙"
+            color: Colors.cyan
+        }
+
+        onPressed: event => {
+            const point = mapToItem(null, event.x, event.y);
+            if (!mixer.beginCustomResize(point.x, point.y)) {
+                event.accepted = false;
+                return;
+            }
+            forceActiveFocus(Qt.MouseFocusReason);
+        }
+        onPositionChanged: event => {
+            if (!pressed) return;
+            const point = mapToItem(null, event.x, event.y);
+            mixer.previewCustomResize(point.x, point.y);
+        }
+        onReleased: mixer.finishCustomResize()
+        onCanceled: mixer.cancelCustomResize()
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                    || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                mixer.nudgeCustomSize(event.key, !!(event.modifiers & Qt.ShiftModifier));
+                event.accepted = true;
+            }
+        }
+    }
+
 }

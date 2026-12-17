@@ -294,13 +294,24 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         def standard_backing(stage, expected):
             QTest.qWait(45)
             assert color(managed_x, "fillColor") == expected, stage
-            check_safe(managed_x)
+            assert color(managed_x, "foregroundColor") == "#ffffff", stage
+            assert color(managed_x, "contentGlowColor") == color(managed_x, "accentColor"), stage
+            assert not outline(managed_x).property("active")
+            assert not broad(managed_x, "actionButtonBroadSoftGlow").property("visible")
+            assert not broad(managed_x, "actionButtonBroadWideGlow").property("visible")
             image = window.grabWindow()
             assert not image.isNull(), stage + " grab"
             ratio = image.devicePixelRatio()
-            point = close_point(7, 7)
-            pixel = image.pixelColor(round(point.x()*ratio), round(point.y()*ratio))
-            assert max(abs(a-b) for a,b in zip(pixel.getRgb()[:3], QColor(expected).getRgb()[:3])) <= 24, (stage, pixel.name())
+            def pixel(x, y):
+                point = close_point(x, y)
+                return image.pixelColor(round(point.x()*ratio), round(point.y()*ratio))
+            face = pixel(7, 7)
+            assert max(abs(a-b) for a,b in zip(face.getRgb()[:3], QColor(expected).getRgb()[:3])) <= 24, (stage, face.name())
+            glyph = [pixel(x,y) for x in range(9,25) for y in range(5,27)]
+            assert any(min(mark.getRgb()[:3]) >= 220 for mark in glyph), (stage, "no white glyph core")
+            if "idle" in stage:
+                assert any(mark.red() > mark.green() + 30 and mark.red() > mark.blue() + 20
+                           for mark in glyph), (stage, "no local red halo")
 
         move(452, 220)
         standard_backing("managed CPU++ idle", color(managed_x, "idleFillColor"))

@@ -237,5 +237,63 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert git("-C", track_local, "rev-parse", "HEAD") == git("-C", author, "rev-parse", "HEAD")
     assert git("-C", track_local, "rev-parse", "main") == track_first_main
 
+    # Push only targets generated file endpoints. Force config and refs to
+    # change from the native saved-BEFORE callback, while its receipt is pending.
+    push_local, push_remote, push_redirect = (scratch / name for name in
+        ("push-local", "push-origin.git", "push-redirect.git"))
+    git("clone", "-q", "--bare", remote, push_remote)
+    git("clone", "-q", "--bare", remote, push_redirect)
+    git("clone", "-q", push_remote, push_local)
+    original_tip = git("-C", push_local, "rev-parse", "main")
+    git("-C", push_local, "switch", "-qc", "publish-source")
+    git("-C", push_local, "commit", "-qm", "private push candidate", "--allow-empty")
+    publish_tip = git("-C", push_local, "rev-parse", "HEAD")
+    push_home = scratch / "XDG_DATA_HOME" / "push"
+    push_home.mkdir(mode=0o700)
+    push_env = dict(git_env, XDG_DATA_HOME=str(push_home),
+                   GIT_JOURNAL_FIXTURE_REPO=str(push_local), GIT_JOURNAL_FIXTURE_ACTION="push",
+                   GIT_JOURNAL_FIXTURE_REDIRECT=str(push_redirect),
+                   GIT_JOURNAL_FIXTURE_PREVIOUS_OID=original_tip)
+    push_data = verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS",
+                            condition="push-target-switch", settings=push_env)
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS",
+                       condition="push-source-switch", settings=push_env) == push_data
+    def assert_neither_remote_written():
+        for endpoint in (push_remote, push_redirect):
+            assert git("-C", endpoint, "for-each-ref", "--format=%(refname)", "refs/heads/publish-target", "refs/heads/wrong-target") == ""
+            assert git("-C", endpoint, "rev-parse", "main") == original_tip
+    assert_neither_remote_written()
+    push_delta = push_data / "git-operation-journal-delta.json"
+    push_delta.unlink()
+    push_delta.mkdir()
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS",
+                       fail=True, settings=push_env) == push_data
+    push_delta.rmdir()
+    assert_neither_remote_written()
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PUSH_REFUSED_PASS",
+                       condition="push-route-switch", settings=push_env) == push_data
+    assert git("-C", push_local, "remote", "get-url", "--push", "origin") == str(push_redirect)
+    assert_neither_remote_written()
+    git("-C", push_local, "config", "--unset", "remote.origin.pushurl")
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PUSH_REFUSED_PASS",
+                       condition="push-tip-switch", settings=push_env) == push_data
+    assert git("-C", push_local, "rev-parse", "publish-source") == original_tip
+    assert_neither_remote_written()
+    git("-C", push_local, "update-ref", "refs/heads/publish-source", publish_tip, original_tip)
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS", settings=push_env) == push_data
+    assert verify_pull("1", "GIT_JOURNAL_CLIENT_PULL_FRESH_REPLAY_PASS", settings=push_env) == push_data
+    assert git("-C", push_remote, "rev-parse", "refs/heads/publish-target") == publish_tip
+    assert git("-C", push_local, "rev-parse", "--abbrev-ref", "@{upstream}") == "origin/publish-target"
+    assert git("-C", push_redirect, "for-each-ref", "--format=%(refname)", "refs/heads/publish-target") == ""
+    assert git("-C", push_remote, "rev-parse", "main") == original_tip
+    # A diverged upstream remains protected by ordinary Git non-FF rejection,
+    # not silently force-pushed by the new fully qualified refspec.
+    diverged_tip = git("-C", push_remote, "rev-parse", "refs/heads/fixture-track")
+    git("-C", push_remote, "update-ref", "refs/heads/publish-target", diverged_tip, publish_tip)
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PUSH_REFUSED_PASS",
+                       condition="push-diverged", settings=push_env) == push_data
+    assert git("-C", push_remote, "rev-parse", "refs/heads/publish-target") == diverged_tip
+
+
 
 print("Single-owner GitW native mount, journal receipts, and disk partitions: PASS")

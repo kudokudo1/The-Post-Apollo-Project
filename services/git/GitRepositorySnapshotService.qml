@@ -60,15 +60,27 @@ Scope {
         const selectedProfile = profile === "REFS_ONLY" || profile === "PULL_REF_SAFE"
             ? profile : "FULL";
 
+        // A Push writes through configured pushurl/url rewrites rather than
+        // necessarily to the displayed fetch origin. Return only a private
+        // route fingerprint for the pre-dispatch check, never the URL.
+        const pushRemote = pendingLabel === "CONTROL BEFORE // PUSH"
+                && pendingContext.processAction === "push"
+            ? String(pendingContext.target || "").split("/")[0] : "";
+
         snapshotProcess.exec([
             "bash",
             "-lc",
             [
                 'repo="$1"',
                 'profile="$2"',
+                'push_remote="$3"',
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "ERROR\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
+                'fi',
+                'if [ -n "$push_remote" ]; then',
+                '  push_route="$(set -o pipefail; git -C "$repo" remote get-url --push --all -- "$push_remote" 2>/dev/null | sha256sum)" || { printf "ERROR\\tPUSH ROUTE UNAVAILABLE\\n"; exit 22; }',
+                '  printf "PUSHROUTE\\t%s\\n" "${push_route%% *}"',
                 'fi',
                 'gitdir="$(git -C "$repo" rev-parse --git-dir 2>/dev/null || true)"',
                 'case "$gitdir" in /*) ;; "") ;; *) gitdir="$repo/$gitdir" ;; esac',
@@ -127,7 +139,8 @@ Scope {
             ].join("\n"),
             "git-repository-snapshot",
             repo,
-            selectedProfile
+            selectedProfile,
+            pushRemote
         ]);
 
         return requestId;
@@ -143,6 +156,7 @@ Scope {
         let branch = "";
         let head = "";
         let headRef = "";
+        let pushRouteDigest;
         let indexTree = "";
         let indexHash = "";
 
@@ -176,6 +190,13 @@ Scope {
 
             if (line.indexOf("PROFILE\t") === 0) {
                 snapshotProfile = line.slice(8);
+                continue;
+            }
+
+            if (line.indexOf("PUSHROUTE\t") === 0) {
+                const digest = line.slice(10);
+                if (/^[a-f0-9]{64}$/.test(digest))
+                    pushRouteDigest = digest;
                 continue;
             }
 
@@ -298,6 +319,7 @@ Scope {
         return {
             snapshotVersion: 1,
             snapshotProfile: snapshotProfile,
+            pushRouteDigest: pushRouteDigest,
             requestId: pendingRequestId,
             repository: String(repositoryPath || ""),
             label: pendingLabel,

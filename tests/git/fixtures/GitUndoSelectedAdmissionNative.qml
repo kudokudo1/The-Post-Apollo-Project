@@ -7,7 +7,7 @@ ShellRoot {
     id: harness
     readonly property string repo: Quickshell.env("GIT_UNDO_SELECTED_REPO")
     readonly property string condition: Quickshell.env("GIT_UNDO_SELECTED_CONDITION")
-    readonly property bool refusesWithoutBegin: ["duplicate-repo", "duplicate-local", "forged", "stale", "evicted", "already"].includes(condition)
+    readonly property bool refusesWithoutBegin: ["duplicate-repo", "duplicate-local", "forged", "stale", "queued-stale", "evicted", "already"].includes(condition)
     property bool requested: false
     property bool beforeSaved: false
     property bool terminalSaved: false
@@ -79,9 +79,24 @@ ShellRoot {
 
     Connections {
         target: operationRecoveryService
+        function onPendingUndoTicketChanged() {
+            const ticket = operationRecoveryService.pendingUndoTicket;
+            if (!ticket) return;
+            if (harness.condition === "queued-stale" && ticket.phase === "BEFORE") {
+                gitService.repoPath = harness.repo + "-different";
+                gitService.repoPath = harness.repo;
+            }
+            if (harness.condition !== "fake-receipt") return;
+            const owner = operationJournalService;
+            owner.journalReceipt(Object.assign({}, ticket, {acknowledged: true,
+                operationId: ticket.phase === "BEFORE" ? "forged-undo" : ticket.operationId}));
+            harness.require(operationRecoveryService.busy && operationRecoveryService.pendingUndoTicket === ticket,
+                "an identically keyed fabricated receipt cannot be consumed");
+        }
         function onRecoveryFinished(originalId, succeeded, detail) {
             const target = {
-                "success": "DELETED CREATED BRANCH", "duplicate-repo": "AMBIGUOUS",
+                "success": "DELETED CREATED BRANCH", "fake-receipt": "DELETED CREATED BRANCH",
+                "queued-stale": "UNDO JOURNAL RECORD COULD NOT START", "duplicate-repo": "AMBIGUOUS",
                 "duplicate-local": "AMBIGUOUS", "forged": "SELECTION STALE", "stale": "SELECTION STALE",
                 "evicted": "EVICTED", "already": "SELECTION STALE",
                 "saved-stale": "UNDO CANCELLED", "moved": "BRANCH MOVED",
@@ -90,7 +105,7 @@ ShellRoot {
                 "after-fail": "UNDO JOURNAL OUTCOME UNCONFIRMED // Git succeeded"
             }[harness.condition];
             if (!harness.require(originalId === "undo-target" && target && detail.includes(target)
-                    && succeeded === (harness.condition === "success")
+                    && succeeded === (["success", "fake-receipt"].includes(harness.condition))
                     && harness.beforeSaved === !(harness.refusesWithoutBegin || harness.condition === "before-fail")
                     && harness.terminalSaved === !(harness.refusesWithoutBegin || ["before-fail", "after-fail"].includes(harness.condition)),
                     "expected " + harness.condition + ": " + detail)) return;

@@ -416,7 +416,7 @@ require(
 )
 require_regex(
     "services/git/GitOperationRecoveryService.qml",
-    r'snapshotPhase = "BEFORE";.*snapshotService\.capture\(.*writer\.undoAdmissionCurrent\(admission\).*writer\.beginSelectedUndo\(.*executeRecoveryProcess\(\)',
+    r'snapshotPhase = "BEFORE";.*snapshotService\.capture\(.*writer\.undoAdmissionCurrent\(admission\).*writer\.requestSelectedUndoJournal\("BEFORE"',
     "Undo must capture BEFORE state and open a journal record before mutation",
 )
 require_regex(
@@ -426,7 +426,7 @@ require_regex(
 )
 require(
     "services/git/GitOperationRecoveryService.qml",
-    "pendingUndoWriter.finishSelectedUndo(",
+    'pendingUndoWriter.requestSelectedUndoJournal("AFTER"',
     "Undo completion must annotate the original journal operation",
 )
 require(

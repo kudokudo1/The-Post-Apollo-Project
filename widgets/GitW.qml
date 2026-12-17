@@ -2794,17 +2794,8 @@ PanelWindow {
             if (!success)
                 return;
 
-            const index =
-                operationJournalService.entryIndex(operationId);
-
-            if (index < 0
-                    || index >= operationJournalService.entries.length)
-                return;
-
-            const record =
-                operationJournalService.entries[index] || {};
-
-            if (String(record.kind || "") !== "CONTROL/CLONE")
+            const record = operationJournalService.recordById(operationId);
+            if (!record || String(record.kind || "") !== "CONTROL/CLONE")
                 return;
 
             gitService.discoverRepos();

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "widgets"
+import "services/git"
 
 ShellRoot {
     Window {
@@ -17,11 +18,11 @@ ShellRoot {
         property int phase: 0
         property int ticks: 0
 
-        QtObject {
+        GitOperationJournalService {
             id: operationJournalService
-            property var repositoryEntries: [{id:"fixture-0",kind:"SYNTHETIC",status:"COMPLETE"}]
-            signal operationStarted(string operationId, var record)
-            signal operationFinished(string operationId, bool success, var record)
+            deferInitialLoad: true
+            repositoryPath: "fixture"
+            entries: [{id:"fixture-0",repository:"fixture",kind:"SYNTHETIC",status:"COMPLETE"}]
         }
         QtObject {
             id: operationRecoveryService
@@ -69,7 +70,7 @@ ShellRoot {
                     if (!root.require(loader.retainedStatus==="UNDO // COMPLETE // fixture finished","completed status preserved")) return;
                     operationRecoveryService.recoveryStarted("fixture-1");
                     operationRecoveryService.recoveryFinished("fixture-1",false,"offline refusal");
-                    operationJournalService.repositoryEntries=[{id:"fixture-1",kind:"SYNTHETIC",status:"COMPLETE"}];
+                    operationJournalService.entries=[{id:"fixture-1",repository:"fixture",kind:"SYNTHETIC",status:"COMPLETE"}];
                     root.menuOpen=true;
                     root.phase=4;
                 } else if (root.phase===4) {
@@ -98,7 +99,7 @@ ShellRoot {
                     root.phase=8;
                 } else {
                     if (!root.require(!!loader.item && !loader.asynchronous,"default policy retains synchronous page")) return;
-                    console.log("GIT_RETIREMENT_INTEGRATION_PASS");
+                    console.warn("GIT_RETIREMENT_INTEGRATION_PASS");
                     Qt.exit(0);
                 }
             }

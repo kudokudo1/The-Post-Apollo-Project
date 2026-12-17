@@ -65,11 +65,48 @@ Scope {
     signal operationStarted(string operationId, var record)
     signal operationFinished(string operationId, bool success, var record)
 
-    readonly property var repositoryEntries:
-        entries.filter(function(record) {
-            return String((record || {}).repository || "")
-                === String(root.repositoryPath || "");
-        })
+    // Presentation can list every retained entry without receiving any of
+    // the heavyweight snapshots. This is an observation of the current
+    // owner only; opening Operations decides when to request disk loading.
+    function reviewRows() {
+        const repo = String(root.repositoryPath || "");
+        const rows = [];
+        for (let index = 0; index < entries.length; ++index) {
+            const row = entries[index] || {};
+            if (String(row.repository || "") !== repo)
+                continue;
+
+            rows.push({
+                sourceIndex: index,
+                id: String(row.id || ""),
+                kind: String(row.kind || "UNKNOWN"),
+                status: String(row.status || ""),
+                startedAt: String(row.startedAt || ""),
+                undoState: String(row.undoState || "NOT_IMPLEMENTED"),
+                beforeHead: String((row.before || {}).head || "").slice(0, 12),
+                afterHead: String((row.after || {}).head || "").slice(0, 12)
+            });
+        }
+        return rows;
+    }
+
+    // Match the exact current summary slot, not merely the first equal ID.
+    // The full record stays on the selected detail/recovery path only.
+    function reviewRecordAt(sourceIndex, expectedId) {
+        if (!Number.isSafeInteger(sourceIndex) || sourceIndex < 0
+                || sourceIndex >= entries.length)
+            return null;
+
+        const record = entries[sourceIndex] || {};
+        return String(record.id || "") === expectedId
+                && String(record.repository || "") === String(root.repositoryPath || "")
+            ? record : null;
+    }
+
+    function recordById(operationId) {
+        const index = entryIndex(operationId);
+        return index < 0 ? null : entries[index] || null;
+    }
 
     function nowIso() {
         return new Date().toISOString();

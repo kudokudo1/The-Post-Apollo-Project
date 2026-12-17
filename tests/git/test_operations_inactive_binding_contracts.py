@@ -13,11 +13,11 @@ menu = (ROOT / "widgets/GitW.qml").read_text()
 journal = (ROOT / "services/git/GitOperationJournalService.qml").read_text()
 
 body = view.split("readonly property var entries:", 1)[1].split(
-    "readonly property var selectedRecord:", 1
+    "readonly property var selectedRow:", 1
 )[0]
 expression = " ".join(line.strip() for line in body.splitlines() if line.strip())
 assert expression == (
-    "root.visible && operationJournal ? operationJournal.repositoryEntries : []"
+    "root.visible && operationJournal ? operationJournal.reviewRows() : []"
 ), expression
 assert "model: root.entries" in view
 assert "root.selectedRecord" in view
@@ -35,7 +35,12 @@ assert "operationJournal: operationJournalService" in operations
 # The optimization is presentation-only: do not defer durable journal writes,
 # signals, recovery or public record access to make the UI seem faster.
 assert "property var entries: []" in journal
-assert "readonly property var repositoryEntries:" in journal
+assert "function reviewRows()" in journal
+assert "function reviewRecordAt(sourceIndex, expectedId)" in journal
+assert "operationJournal.reviewRecordAt(selectedRow.sourceIndex, selectedRow.id)" in view
+assert "operationJournalService.recordById(operationId)" in menu
+assert "operationJournalService.entries[" not in menu
+assert "operationJournal.repositoryEntries" not in view
 assert "operationStarted(operationId, cloneValue(record));" in journal
 assert "operationFinished(operationId, true, cloneValue(record));" in journal
 assert "operationFinished(operationId, false, cloneValue(record));" in journal
@@ -47,10 +52,9 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 let reads = 0;
 let rows = [{id:'old'}];
-const journal = {};
-Object.defineProperty(journal, 'repositoryEntries', {
-    get() { reads++; return rows; }
-});
+const journal = {
+    reviewRows() { reads++; return rows; }
+};
 function run(visible) {
     return vm.runInNewContext(EXPRESSION, {
         root: {visible}, operationJournal: journal

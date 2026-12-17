@@ -60,15 +60,28 @@ Scope {
         const selectedProfile = profile === "REFS_ONLY" || profile === "PULL_REF_SAFE"
             ? profile : "FULL";
 
+        // A Push writes through configured pushurl/url rewrites rather than
+        // necessarily to the displayed fetch origin. Return only a private
+        // route fingerprint for the pre-dispatch check, never the URL.
+        const pushRemote = pendingLabel === "CONTROL BEFORE // PUSH"
+                && pendingContext.processAction === "push"
+            ? String(pendingContext.target || "").split("/")[0] : "";
+
         snapshotProcess.exec([
             "bash",
             "-lc",
             [
                 'repo="$1"',
                 'profile="$2"',
+                'push_remote="$3"',
+                'branch_create_start="$4"',
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "ERROR\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
+                'fi',
+                'if [ -n "$push_remote" ]; then',
+                '  push_route="$(set -o pipefail; git -C "$repo" remote get-url --push --all -- "$push_remote" 2>/dev/null | sha256sum)" || { printf "ERROR\\tPUSH ROUTE UNAVAILABLE\\n"; exit 22; }',
+                '  printf "PUSHROUTE\\t%s\\n" "${push_route%% *}"',
                 'fi',
                 'gitdir="$(git -C "$repo" rev-parse --git-dir 2>/dev/null || true)"',
                 'case "$gitdir" in /*) ;; "") ;; *) gitdir="$repo/$gitdir" ;; esac',
@@ -79,8 +92,8 @@ Scope {
                 'git -C "$repo" for-each-ref --format="REF%09%(refname)%09%(objectname)%09%(objecttype)" refs/heads refs/tags refs/remotes 2>/dev/null',
                 'git -C "$repo" for-each-ref --format="UPSTREAM%09%(refname:short)%09%(upstream:short)" refs/heads 2>/dev/null',
                 'printf "PROFILE\\t%s\\n" "$profile"',
-                'if [ -n "$3" ]; then',
-                '  create_start="$(git -C "$repo" rev-parse --verify --end-of-options "${3}^{commit}" 2>/dev/null)" || create_start=""',
+                'if [ -n "$branch_create_start" ]; then',
+                '  create_start="$(git -C "$repo" rev-parse --verify --end-of-options "${branch_create_start}^{commit}" 2>/dev/null)" || create_start=""',
                 '  printf "CREATESTART\\t%s\\n" "$create_start"',
                 'fi',
                 'if [ "$profile" = "REFS_ONLY" ]; then exit 0; fi',
@@ -132,6 +145,7 @@ Scope {
             "git-repository-snapshot",
             repo,
             selectedProfile,
+            pushRemote,
             branchCreateStartSpec()
         ]);
 
@@ -157,6 +171,7 @@ Scope {
         let branch = "";
         let head = "";
         let headRef = "";
+        let pushRouteDigest;
         let indexTree = "";
         let indexHash = "";
 
@@ -195,6 +210,13 @@ Scope {
 
             if (line.indexOf("CREATESTART\t") === 0) {
                 branchCreateStartOid = line.slice(12);
+                continue;
+            }
+
+            if (line.indexOf("PUSHROUTE\t") === 0) {
+                const digest = line.slice(10);
+                if (/^[a-f0-9]{64}$/.test(digest))
+                    pushRouteDigest = digest;
                 continue;
             }
 
@@ -318,6 +340,7 @@ Scope {
             snapshotVersion: 1,
             branchCreateStartOid: branchCreateStartOid,
             snapshotProfile: snapshotProfile,
+            pushRouteDigest: pushRouteDigest,
             requestId: pendingRequestId,
             repository: String(repositoryPath || ""),
             label: pendingLabel,

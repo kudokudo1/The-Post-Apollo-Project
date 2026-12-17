@@ -8,7 +8,23 @@ ShellRoot {
     readonly property string repo: Quickshell.env("GIT_JOURNAL_FIXTURE_REPO")
     readonly property bool expectSaveRefusal: Quickshell.env("GIT_JOURNAL_FIXTURE_SAVE_FAIL") === "1"
     readonly property bool verifyOnly: Quickshell.env("GIT_JOURNAL_FIXTURE_VERIFY") === "1"
-    readonly property string action: Quickshell.env("GIT_JOURNAL_FIXTURE_ACTION") === "fetch" ? "fetch" : "pull"
+    readonly property string action: Quickshell.env("GIT_JOURNAL_FIXTURE_ACTION") || "pull"
+    readonly property bool tracking: action === "track-checkout"
+    readonly property bool pushing: action === "push"
+    readonly property bool switchPushTarget: condition === "push-target-switch"
+    readonly property bool switchPushSource: condition === "push-source-switch"
+    readonly property bool switchPushRoute: condition === "push-route-switch"
+    readonly property bool switchPushTip: condition === "push-tip-switch"
+    readonly property bool pushDiverged: condition === "push-diverged"
+    readonly property bool pushRefused: switchPushRoute || switchPushTip || pushDiverged
+    readonly property bool fullCheckpoint: tracking || pushing
+    readonly property string trackTarget: Quickshell.env("GIT_JOURNAL_FIXTURE_TRACK_TARGET") || "origin/fixture-track"
+    readonly property bool switchTrackTarget: condition === "track-target-switch"
+    readonly property bool switchTrackMode: condition === "track-mode-switch"
+    readonly property bool switchPullMode: condition === "pull-mode-switch"
+    readonly property string condition: Quickshell.env("GIT_JOURNAL_FIXTURE_CONDITION")
+    readonly property bool trackFails: tracking && (condition === "track-dirty" || condition === "track-duplicate" || condition === "track-missing")
+    readonly property bool cancelsReceipt: switchBeforeReceipt || switchTrackTarget || switchTrackMode || switchPullMode || switchPushTarget || switchPushSource
     readonly property string kind: "CONTROL/" + action.toUpperCase()
     readonly property bool fetchFails: Quickshell.env("GIT_JOURNAL_FIXTURE_CONDITION") === "fetch-failure"
     property string receiptId: ""
@@ -47,9 +63,41 @@ ShellRoot {
         printErrors: false
     }
 
+    FileView {
+        id: pushFixtureFile
+        path: ""
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+        onSaved: harness.pushFixtureSaved = true
+    }
+    property bool pushFixtureSaved: false
+
     function journalEvidenceMatches(record) {
         if (!record || record.kind !== harness.kind || !record.before || !record.after)
             return false;
+        if (harness.pushing) {
+            if (record.before.snapshotProfile !== "FULL" || record.after.snapshotProfile !== "FULL"
+                    || record.metadata.target !== "origin/publish-target"
+                    || record.metadata.localTarget !== "publish-source"
+                    || record.metadata.processAction !== "push"
+                    || record.recoveryClass !== "EVIDENCE_ONLY"
+                    || record.before.pushRouteDigest !== undefined || record.after.pushRouteDigest !== undefined)
+                return false;
+            return harness.pushRefused || record.after.branchUpstreams.some(
+                r => r.branch === "publish-source" && r.upstream === "origin/publish-target");
+        }
+        if (harness.tracking) {
+            if (record.before.snapshotProfile !== "FULL" || record.after.snapshotProfile !== "FULL"
+                    || record.metadata.target !== harness.trackTarget
+                    || record.metadata.processAction !== "track-checkout")
+                return false;
+            return harness.trackFails
+                ? record.before.branch === record.after.branch && record.before.head === record.after.head
+                : record.before.branch === "main" && record.after.branch === harness.trackTarget.split("/").slice(1).join("/")
+                    && record.before.head !== record.after.head
+                    && record.after.branchUpstreams.some(r => r.branch === record.after.branch && r.upstream === harness.trackTarget);
+        }
         if (harness.action !== "fetch")
             return record.before.head !== record.after.head;
         if (record.before.snapshotProfile !== "REFS_ONLY" || record.after.snapshotProfile !== "REFS_ONLY"
@@ -75,10 +123,12 @@ ShellRoot {
             if (!harness.require(gitService.actionStage !== "RUNNING" && record.status === "RUNNING",
                     "no Git process launched before journal signal")) return;
             harness.receiptId = id;
-            saved.path = Quickshell.dataDir + "/git-operation-journal-delta.json";
+            saved.path = Quickshell.dataDir + (harness.fullCheckpoint
+                ? "/git-operation-journal.json" : "/git-operation-journal-delta.json");
             const evidence = JSON.parse(saved.text() || "{}");
-            harness.checkedBefore = harness.require(Array.isArray(evidence.records)
-                && evidence.records.some(r => r.id === id
+            const persisted = harness.fullCheckpoint ? evidence.entries : evidence.records;
+            harness.checkedBefore = harness.require(Array.isArray(persisted)
+                && persisted.some(r => r.id === id
                     && r.status === "RUNNING" && r.kind === harness.kind && r.before.repository === harness.repo),
                 "fresh native disk read proves durable BEFORE before Git launch");
             const pending = gitService.pendingSyncJournalReceipt;
@@ -100,6 +150,30 @@ ShellRoot {
                 gitService.selectedRemoteBranch = "origin/unrelated-on-map";
                 gitService.selectedLocalBranch = "unrelated-on-map";
             }
+            if (harness.switchPushTarget)
+                gitService.selectedRemoteBranch = "origin/wrong-target";
+            if (harness.switchPushSource)
+                gitService.selectedLocalBranch = "main";
+            if (harness.switchPushRoute || harness.switchPushTip) {
+                // These files and values are generated by the harness and
+                // never resolve outside its throwaway repository.
+                pushFixtureFile.path = harness.repo + (harness.switchPushRoute
+                    ? "/.git/config" : "/.git/refs/heads/publish-source");
+                const original = pushFixtureFile.text();
+                const updated = harness.switchPushRoute
+                    ? original.replace('[remote "origin"]\n', '[remote "origin"]\n\tpushurl = '
+                        + Quickshell.env("GIT_JOURNAL_FIXTURE_REDIRECT") + "\n")
+                    : Quickshell.env("GIT_JOURNAL_FIXTURE_PREVIOUS_OID") + "\n";
+                if (!harness.require(original && updated !== original, "private mutation between BEFORE save and dispatch")) return;
+                pushFixtureFile.setText(updated);
+                if (!harness.require(harness.pushFixtureSaved, "private config/ref mutation acknowledged")) return;
+            }
+            if (harness.switchTrackTarget)
+                gitService.selectedRemoteBranch = "origin/injected-target";
+            if (harness.switchTrackMode)
+                gitService.localTrackCheckoutMode = false;
+            if (harness.switchPullMode)
+                gitService.pullMode = "merge";
             if (harness.switchBeforeReceipt) {
                 gitService.repoPath = harness.repo + "-other";
                 gitService.repoRoot = gitService.repoPath;
@@ -108,17 +182,17 @@ ShellRoot {
         function onOperationFinished(id, success, record) {
             const pending = gitService.pendingSyncJournalReceipt;
             if (!harness.require(gitService.actionBusy && pending
-                        && pending.ticket.phase === (harness.switchBeforeReceipt ? "CANCEL" : "AFTER"),
+                        && pending.ticket.phase === (harness.cancelsReceipt ? "CANCEL" : "AFTER"),
                     "terminal save does not unlock until its deferred matching receipt")) return;
-            if (harness.switchBeforeReceipt) {
+            if (harness.cancelsReceipt) {
                 harness.done = harness.require(!success && id === harness.receiptId
                     && record.repository === harness.repo && record.status === "FAILED"
                     && record.detail.includes(harness.action.toUpperCase() + " CANCELLED BEFORE GIT"),
                     "stale success receipt terminalizes only the original BEFORE");
                 return;
             }
-            harness.done = harness.require(success === !harness.fetchFails && harness.checkedBefore && id === harness.receiptId
-                && record.status === (harness.fetchFails ? "FAILED" : "COMPLETE")
+            harness.done = harness.require(success === !(harness.fetchFails || harness.trackFails || harness.pushRefused) && harness.checkedBefore && id === harness.receiptId
+                && record.status === (harness.fetchFails || harness.trackFails || harness.pushRefused ? "FAILED" : "COMPLETE")
                 && harness.journalEvidenceMatches(record),
                 "same owner returned exact durable terminal evidence after real local Git");
         }
@@ -151,7 +225,15 @@ ShellRoot {
                     if (!harness.require(!!gitService.earlyPullTarget,
                             "known early branch/upstream with no model scan")) return;
                 }
-                gitService.runSyncAction(harness.action);
+                if (harness.tracking) {
+                    if (!harness.require(gitService.selectTrackCheckoutRemote(), "select original explicit mode")) return;
+                    gitService.selectedRemoteBranch = harness.trackTarget;
+                }
+                if (harness.pushing) {
+                    gitService.selectedLocalBranch = "publish-source";
+                    gitService.selectedRemoteBranch = "origin/publish-target";
+                }
+                gitService.runSyncAction(harness.tracking ? "pull" : harness.action);
                 if (harness.earlyControl && !harness.require(!!gitService.pendingEarlyPull,
                         "native call took the pre-map Pull path")) return;
                 if (harness.switchBeforeSnapshot) {
@@ -170,7 +252,7 @@ ShellRoot {
                 Qt.exit(0);
                 return;
             }
-            if (harness.switchBeforeReceipt) {
+            if (harness.cancelsReceipt) {
                 if (!harness.require(harness.done && harness.forgedBeforeRefusals === 1
                         && gitService.actionExitCode !== 0 && gitService.syncCommandStartedMs === 0
                         && gitService.actionOutput.includes(harness.action.toUpperCase() + " CANCELLED // REPOSITORY OR TARGET CHANGED"),
@@ -205,6 +287,29 @@ ShellRoot {
                 Qt.exit(0);
                 return;
             }
+            if (harness.pushRefused) {
+                const marker = harness.switchPushRoute ? "CONFIGURED PUSH ROUTE CHANGED"
+                    : harness.switchPushTip ? "SOURCE BRANCH TIP CHANGED" : "[rejected]";
+                if (!harness.require(harness.done && (harness.pushDiverged || harness.pushFixtureSaved)
+                        && gitService.actionExitCode !== 0
+                        && gitService.actionOutput.includes(marker),
+                        "actual child refuses changed push route or tip before Git push")) return;
+                console.warn("GIT_JOURNAL_CLIENT_PUSH_REFUSED_PASS");
+                Qt.exit(0);
+                return;
+            }
+            if (harness.trackFails) {
+                const marker = harness.condition === "track-dirty" ? "LIVE checkout is dirty"
+                    : harness.condition === "track-duplicate" ? "local branch already exists" : "remote branch not found";
+                if (!harness.require(harness.done && gitService.actionExitCode !== 0
+                        && gitService.actionOutput.includes(marker),
+                        "existing checkout gate refuses and records exact failed terminal evidence")) return;
+                console.warn("GIT_JOURNAL_CLIENT_TRACK_REFUSED_PASS");
+                Qt.exit(0);
+                return;
+            }
+            if (harness.tracking && !harness.require(!gitService.localTrackCheckoutMode,
+                    "successful checkout leaves explicit track mode only after terminal acknowledgment")) return;
             if (!harness.require(harness.done && gitService.actionExitCode === 0,
                     "UI's exact Pull path finished cleanly")) return;
             console.warn("GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS");

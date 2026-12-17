@@ -125,7 +125,7 @@ Scope {
             authority.error = "JOURNAL OWNER WRITE OUTCOME UNKNOWN";
     }
 
-    // Pull and Fetch share this receipt seam. Production still uses the
+    // Pull, Fetch, Track/Checkout and Push share this receipt seam. Production still uses the
     // same native inline save. A selected fixture transport is exclusive:
     // tickets and replies cannot reach or fall back to the inline owner.
     // Fix the ticket before either its work or its reply runs.
@@ -146,7 +146,8 @@ Scope {
         const current = authority.activeSync;
         const original = String(operationId || "");
         if (authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
-                || (action !== "pull" && action !== "fetch" && action !== "branch-create")
+                || (action !== "pull" && action !== "fetch" && action !== "track-checkout"
+                    && action !== "push" && action !== "branch-create")
                 || !snapshot || snapshot.repository !== repo
                 || (phase !== "BEFORE" && phase !== "AFTER" && phase !== "CANCEL")
                 || (phase === "BEFORE" ? (!!current || !!original)

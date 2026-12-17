@@ -2100,6 +2100,7 @@ Scope {
         const out = cloneSnapshot(snapshot);
 
         if (pendingProcessAction === "push") {
+            delete out.pushRouteDigest; // Admission-only; not journal evidence.
             out.recoveryClass = "EVIDENCE_ONLY";
             out.recoveryReason =
                 "CONTROL PUSH MUTATES REMOTE REF STATE";
@@ -2304,7 +2305,16 @@ Scope {
         if (intent.action === "fetch")
             return true;
         const target = controlContext();
-        return target.target === intent.target && target.localTarget === intent.localTarget;
+        if (intent.action === "track-checkout")
+            // Both the selected remote and the explicit checkout mode
+            // matter: identical targets do not turn Pull into Checkout.
+            return localTrackCheckoutMode && target.target === intent.target;
+        if (intent.action === "push")
+            return repoIsLocal && !localTrackCheckoutMode && target.target === intent.target
+                && target.localTarget === intent.localTarget;
+        return !localTrackCheckoutMode && target.target === intent.target
+            && target.localTarget === intent.localTarget
+            && target.pullMode === intent.pullMode && pullSourceMode === intent.pullSourceMode;
     }
 
     function receiveSyncJournalReceipt(receipt) {
@@ -2744,6 +2754,9 @@ Scope {
                 'repo_label="$7"',
                 'remote_url="$8"',
                 'checked_out_upstream_only="$9"',
+                'require_push_witness="${10}"',
+                'expected_push_route="${11}"',
+                'expected_push_head="${12}"',
                 'rc=0',
                 'fingerprint_tree() {',
                 '  python3 - "$1" <<\'PY\'',
@@ -2915,12 +2928,25 @@ Scope {
                 '  push)',
                 '    remote="${target%%/*}"',
                 '    remote_branch="${target#*/}"',
-                '    if git -C "$repo" show-ref --verify --quiet "refs/remotes/$target"; then',
+                '    if [ "$require_push_witness" = "yes" ]; then',
+                '      live_route="$(set -o pipefail; git -C "$repo" remote get-url --push --all -- "$remote" 2>/dev/null | sha256sum)" || live_route=""',
+                '      live_head="$(git -C "$repo" rev-parse --verify "refs/heads/$local_target" 2>/dev/null)" || live_head=""',
+                '      if [ -z "$expected_push_route" ] || [ "${live_route%% *}" != "$expected_push_route" ]; then',
+                '        printf "PUSH STOPPED // CONFIGURED PUSH ROUTE CHANGED OR UNAVAILABLE\\n"',
+                '        rc=1',
+                '      elif [ -z "$expected_push_head" ] || [ "$live_head" != "$expected_push_head" ]; then',
+                '        printf "PUSH STOPPED // SOURCE BRANCH TIP CHANGED OR UNAVAILABLE\\n"',
+                '        rc=1',
+                '      fi',
+                '    fi',
+                '    if [ "$rc" -eq 0 ] && git -C "$repo" show-ref --verify --quiet "refs/remotes/$target"; then',
                 '      printf "PUSH // %s -> %s\\n" "$local_target" "$target"',
-                '    else',
+                '    elif [ "$rc" -eq 0 ]; then',
                 '      printf "CREATE REMOTE BRANCH // %s -> %s\\n" "$local_target" "$target"',
                 '    fi',
-                '    git -C "$repo" push -u "$remote" "$local_target:$remote_branch" || rc=$?',
+                '    if [ "$rc" -eq 0 ]; then',
+                '      git -C "$repo" push -u -- "$remote" "refs/heads/$local_target:refs/heads/$remote_branch" || rc=$?',
+                '    fi',
                 '    ;;',
                 'esac',
                 'printf "__PA_RC__\\t%s\\n" "$rc"',
@@ -2935,7 +2961,8 @@ Scope {
             repoRemoteSlug,
             repoLabel,
             repoRemoteUrl,
-            early ? "yes" : "no"
+            early ? "yes" : "no",
+            processAction === "push" && operationJournal ? "yes" : "no"
         ];
 
         if (processAction !== "clone"
@@ -2954,12 +2981,14 @@ Scope {
         pendingEarlyPull = early;
         pendingActionCommand = command;
 
-        if ((processAction === "pull" || processAction === "fetch") && operationJournal
-                && typeof operationJournal.requestSyncJournal === "function") {
+        if ((processAction === "pull" || processAction === "fetch" || processAction === "track-checkout"
+                || processAction === "push")
+                && operationJournal && typeof operationJournal.requestSyncJournal === "function") {
             const context = controlContext();
             requestedSyncJournalIntent = {writer: operationJournal, path: repoPath, action: processAction,
                 repository: early ? early.root : operationRepoRoot,
-                epoch: repoSelectionEpoch, target: context.target, localTarget: context.localTarget};
+                epoch: repoSelectionEpoch, target: context.target, localTarget: context.localTarget,
+                pullMode: context.pullMode, pullSourceMode: pullSourceMode};
         }
 
         if (processAction === "fetch" || processAction === "pull") {
@@ -3175,6 +3204,17 @@ Scope {
                             || !gitService.syncJournalContextCurrent(intent)) {
                         gitService.failBeforeSnapshot(intent.action.toUpperCase() + " REPOSITORY OR TARGET CHANGED");
                         return;
+                    }
+                    if (intent.action === "push") {
+                        const source = Array.isArray(snapshot.refs)
+                            && snapshot.refs.find(r => r.ref === "refs/heads/" + intent.localTarget);
+                        if (!/^[a-f0-9]{64}$/.test(String(snapshot.pushRouteDigest || "")) || !source
+                                || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(String(source.sha || ""))) {
+                            gitService.failBeforeSnapshot("PUSH ROUTE OR SOURCE BRANCH NOT VERIFIED");
+                            return;
+                        }
+                        gitService.pendingActionCommand = gitService.pendingActionCommand.concat(
+                            [snapshot.pushRouteDigest, source.sha]);
                     }
                     const ticket = writer.requestSyncJournal("BEFORE", intent.action, intent.repository,
                         intent.epoch, "", beforeSnapshot, context, "", false);

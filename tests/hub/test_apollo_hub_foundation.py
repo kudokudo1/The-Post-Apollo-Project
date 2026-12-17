@@ -1702,8 +1702,8 @@ for token in (
     'network: "NETWORK", social: "SOCIAL", audio: "SYSTEM AUDIO"',
 ):
     assert token in layout, f"System Audio layout missing {token}"
+assert len(re.findall(r"Volumebar\s*\{\s*id:\s*sharedVolumeDock\b", shell)) == 1
 for token in (
-    'Volumebar { id: sharedVolumeDock }',
     'audioSnapshot: sharedVolumeDock.hubOutputSnapshot',
     'onAudioVolumeRequested: function(percent)',
     'sharedVolumeDock.requestHubVolumePercent(percent);',

@@ -484,6 +484,7 @@ PanelWindow {
         managedChrome.z: 20
         managedHeaderPlasticMaterial: deck.housingMaterial
         managedHeaderPlasticKeepsGeometry: true
+        managedHeaderPlasticPressRimOnly: true
         managedCloseBlackBacking: true
         widgetName: "Media Deck"
         widgetHeading: "HI-FI // MEDIA DECK"
@@ -1023,10 +1024,10 @@ PanelWindow {
                                 enabled: transportKey.canControl
                                 Accessible.role: Accessible.Button
                                 Accessible.name: modelData.label
-                                color: keyMouse.pressed ? deck.plasticMaterial.recess
-                                    : keyMouse.containsMouse ? Qt.lighter(deck.plasticMaterial.base, 1.25) : deck.plasticMaterial.base
+                                color: keyMouse.containsMouse && !keyMouse.pressed ? Qt.lighter(deck.plasticMaterial.base, 1.25)
+                                    : deck.plasticMaterial.base
                                 border.width: 1
-                                border.color: keyMouse.pressed ? Colors.orange
+                                border.color: keyMouse.pressed ? Colors.magenta
                                     : keyMouse.containsMouse ? Colors.cyan : deck.plasticMaterial.edge
                                 transform: Translate { y: keyMouse.pressed ? 1 : 0 }
                                 PlasticGrain {
@@ -1038,8 +1039,8 @@ PanelWindow {
                                 }
                                 Rectangle {
                                     x: 4; y: 3; width: parent.width - 8; height: 1
-                                    color: deck.plasticMaterial.highlight
-                                    opacity: keyMouse.pressed ? 0.16 : 0.60
+                                    color: keyMouse.pressed ? Colors.magenta : deck.plasticMaterial.highlight
+                                    opacity: keyMouse.pressed ? 0.30 : 0.60
                                 }
                                 Rectangle {
                                     x: 4; y: parent.height - 5; width: parent.width - 8; height: 2

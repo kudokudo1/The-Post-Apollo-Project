@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // Visual switch only. Mini Forest and Hi-Fi keep their own action custody.
 DeckButton {
@@ -24,11 +25,48 @@ DeckButton {
 
     alternateFace: compactTransport ? compactHousing : null
 
+    // A short straight 45-degree cut on the physical surface. The
+    // inherited rectangular input region and travel are unchanged.
+    component HardKeySurface: Item {
+        id: hardFace
+        property color color: "transparent"
+        property real chamfer: 2
+        property alias border: paintBorder
+        QtObject {
+            id: paintBorder
+            property color color: "transparent"
+            property real width: 0
+        }
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                id: contour
+                startX: r
+                startY: e
+                strokeColor: paintBorder.color
+                strokeWidth: paintBorder.width > 0 ? paintBorder.width : -1
+                fillColor: hardFace.color
+                joinStyle: ShapePath.MiterJoin
+                readonly property real e: paintBorder.width / 2
+                readonly property real r: Math.min(hardFace.chamfer, hardFace.width / 2, hardFace.height / 2)
+                readonly property real w: hardFace.width - e
+                readonly property real h: hardFace.height - e
+                PathPolyline {
+                    path: [Qt.point(contour.r, contour.e), Qt.point(contour.w-contour.r, contour.e),
+                           Qt.point(contour.w, contour.r), Qt.point(contour.w, contour.h-contour.r),
+                           Qt.point(contour.w-contour.r, contour.h), Qt.point(contour.r, contour.h),
+                           Qt.point(contour.e, contour.h-contour.r), Qt.point(contour.e, contour.r),
+                           Qt.point(contour.r, contour.e)]
+                }
+            }
+        }
+    }
+
     Component {
         id: compactHousing
-        Rectangle {
+        HardKeySurface {
             objectName: "mediaDeckTransportSocket"
-            radius: 3
+            chamfer: 3
             color: key.compactMaterial.recess
             border.width: 1
             border.color: key.compactMaterial.edge
@@ -40,13 +78,13 @@ DeckButton {
                 color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
                 opacity: 0.58
             }
-            Rectangle {
+            HardKeySurface {
                 objectName: "mediaDeckTransportInsetCap"
                 x: 2
                 y: key.pressed ? 3 : 2
                 width: parent.width - 4
                 height: parent.height - 4
-                radius: 2
+                chamfer: 2
                 color: key.compactMaterial.base
                 border.width: 1
                 border.color: key.compactRim
@@ -66,9 +104,9 @@ DeckButton {
                     x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
                     color: key.compactMaterial.recess
                 }
-                Rectangle {
+                HardKeySurface {
                     anchors.fill: parent
-                    radius: parent.radius
+                    chamfer: parent.chamfer
                     visible: key.pressed
                     color: Colors.black
                     opacity: 0.34
@@ -83,7 +121,8 @@ DeckButton {
                         width: 27; height: 23
                         symbol: key.symbol
                         ink: key.compactInk
-                        engravedCut: key.compactMaterial.recess
+                        engravedCut: Qt.darker(key.compactMaterial.recess, 1.30)
+                        engravedDepth: 1.40
                         engravedLip: Qt.alpha(key.compactMaterial.highlight, key.available ? 0.65 : 0.90)
                         stopColor: key.available ? Colors.red : key.compactMaterial.recess
                     }

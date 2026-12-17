@@ -8,6 +8,7 @@ Canvas {
     property color stopColor: "#D16041"
     property color engravedCut: "transparent"
     property color engravedLip: "transparent"
+    property real engravedDepth: 0.80
     implicitWidth: 28
     implicitHeight: 24
     onSymbolChanged: requestPaint()
@@ -15,6 +16,7 @@ Canvas {
     onStopColorChanged: requestPaint()
     onEngravedCutChanged: requestPaint()
     onEngravedLipChanged: requestPaint()
+    onEngravedDepthChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     Component.onCompleted: requestPaint()
@@ -31,7 +33,7 @@ Canvas {
         ctx.translate((width-32*scale)/2,(height-24*scale)/2);ctx.scale(scale,scale);
         // Paint both walls of the incision in the same glyph texture.
         if (engravedCut.a > 0) {
-            ctx.save(); ctx.translate(-0.4/scale, -0.8/scale);
+            ctx.save(); ctx.translate(-0.55/scale, -engravedDepth/scale);
             drawSymbol(ctx, engravedCut, engravedCut);
             ctx.restore();
         }

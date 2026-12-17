@@ -225,7 +225,8 @@ jobs:
                       glyph.symbol === "play" && Qt.colorEqual(glyph.ink, Components.Colors.black) &&
                       Qt.colorEqual(socket.color, deck.plasticMaterial.recess) &&
                       Qt.colorEqual(cap.color, deck.plasticMaterial.base) &&
-                      Qt.colorEqual(glyph.engravedCut, deck.plasticMaterial.recess) &&
+                      Qt.colorEqual(glyph.engravedCut, Qt.darker(deck.plasticMaterial.recess, 1.30)) &&
+                      glyph.engravedDepth === 1.40 && socket.chamfer === 3 && cap.chamfer === 2 &&
                       glyph.engravedLip.a > 0.8 &&
                       cap.x === 2 && cap.y === 2 && key.height - cap.height === 4;
               }
@@ -472,11 +473,17 @@ jobs:
                       const selectKey = named(deck.contentItem, "mediaDeckBrowserSelectKey");
                       const selectInk = named(selectKey, "actionButtonRenderedLabel");
                       const selectLip = named(selectKey, "moldedLegendLowerLip");
+                      const selectCut = named(selectKey, "moldedLegendUpperWall");
+                      const housingTitle = named(deck.contentItem, "mediaDeckEngravedTitle");
+                      const housingTitleCut = named(housingTitle, "engravedTextUpperWall");
                       const screen = named(deck.contentItem, "mediaDeckMainScreenPocket");
                       const housingLip = named(deck.contentItem, "mediaDeckMoldedOuterLip");
                       const transport = named(deck.contentItem, "mediaDeckTransportKey_play");
                       const transportCap = named(transport, "mediaDeckTransportInsetCap");
-                      if (!selectInk || !selectLip || !screen || !housingLip || !transportCap ||
+                      if (!selectInk || !selectLip || !selectCut || !housingTitle?.sharpDeepCut || !housingTitleCut ||
+                          !Qt.colorEqual(selectCut.color, Qt.darker(selectKey.plasticMaterial.recess, 1.30)) ||
+                          selectCut.y !== -1.5 || selectLip.y !== 1 ||
+                          !screen || !housingLip || !transportCap ||
                           selectKey.available || !Qt.colorEqual(selectInk.color, Components.Colors.black) ||
                           selectLip.opacity !== 0.86 || selectLip.text !== "SELECT" ||
                           !Qt.colorEqual(screen.fillColor, Components.Colors.black) ||
@@ -486,6 +493,9 @@ jobs:
                           return;
                       }
                       const legend = selectLip.mapToItem(frame, 0, 0);
+                      const cut = selectCut.mapToItem(frame, 0, 0);
+                      console.info("HIFI_SHARP_CUT_SAMPLE", Math.round(cut.x), Math.round(cut.y),
+                          Math.round(selectCut.width), Math.round(selectCut.height));
                       const screenInside = screen.mapToItem(frame, screen.width - 18, screen.height - 18);
                       const transportRoot = transport.mapToItem(frame, 0, 0);
                       const transportGlyph = named(transport, "mediaDeckTransportGlyph");
@@ -616,6 +626,16 @@ jobs:
           socket, cap = image.getpixel((tx+6, ty+th-2)), image.getpixel((tx+6,ty+th-6))
           assert sum(socket[:3]) > sum(cap[:3]) + 15, (socket, cap)
           print("HIFI_ETCHED_SOCKET_PIXELS_PASS")
+          cut = re.search(r"HIFI_SHARP_CUT_SAMPLE (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
+          assert cut, "No engraved upper wall region"
+          ux, uy, uw, uh = map(int, cut.groups())
+          upper_pixels = [image.getpixel((a,b))[:3] for a in range(ux,ux+uw) for b in range(uy,uy+uh)]
+          assert any(sum(p) < 42 for p in upper_pixels), "No dark engraved boundary"
+          corner = image.getpixel((tx+2,ty+2))[:3]
+          flat_cap = image.getpixel((tx+7,ty+9))[:3]
+          assert sum(flat_cap) > sum(corner) + 25, (corner, flat_cap)
+          assert max(abs(a-b) for a,b in zip(flat_cap, (25,23,31))) <= 20, flat_cap
+          print("HIFI_SHARP_CUT_PIXELS_PASS")
           icon_points = dict((row[0], tuple(map(int, row[1:]))) for row in
                              re.findall(r"HIFI_ETCHED_ICON_SAMPLE ([a-z0-9]+) (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read()))
           assert set(icon_points) == {"play", "previous", "next", "rewind5", "forward5"}, icon_points

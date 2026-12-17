@@ -1,0 +1,359 @@
+import QtQuick
+import Quickshell
+import "GitJournalOwnerLease.js" as Custody
+
+// Shared, one-shot composition. The production wrapper fixes an inline
+// component. Only disposable tests supply a private transport component.
+Scope {
+    id: client
+
+    required property Component writerComponent
+    required property string writerKind
+    property string repositoryPath: ""
+    property int selectionEpoch: 0
+    readonly property bool loadRequested: isInline() && authority.instance.loadRequested
+    readonly property string storageError: authority.holdReason || authority.error
+        || (isInline() ? authority.instance.storageError : "")
+    readonly property var lastMutationProfile: isInline()
+        ? authority.instance.lastMutationProfile : authority.metrics.profile
+    readonly property int lastPersistSerializationMs: isInline()
+        ? authority.instance.lastPersistSerializationMs : authority.metrics.encodeMs
+    readonly property int lastPersistWriteMs: isInline()
+        ? authority.instance.lastPersistWriteMs : authority.metrics.writeMs
+    readonly property string reviewAvailability: isInline() ? "AVAILABLE"
+        : "HISTORY HELD // OWNER DOES NOT SERVE HISTORY"
+
+    signal journalReceipt(var receipt)
+    signal operationStarted(string operationId, var record)
+    signal operationFinished(string operationId, bool success, var record)
+
+    QtObject {
+        id: authority
+        readonly property var custody: Custody.create()
+        property var lease: null
+        property var instance: null
+        property var metrics: ({profile: {}, encodeMs: 0, writeMs: 0})
+        property string error: ""
+        property string holdReason: ""
+        property double nextReceiptId: 0
+        property var queued: null
+        property var activePull: null
+    }
+
+    Component.onCompleted: {
+        const mode = writerKind;
+        const factory = writerComponent;
+        if (!factory)
+            return;
+        authority.lease = Custody.claim(authority.custody, mode);
+        if (!authority.lease)
+            return;
+        // Never watch or reapply caller properties after selecting ownership.
+        // Failed instantiation holds this grant; a second owner cannot win.
+        authority.instance = factory.createObject(client);
+        if (!authority.instance)
+            markWriteUncertain();
+    }
+
+    function isInline() {
+        return !!authority.instance && !!authority.lease && authority.lease.kind === "INLINE";
+    }
+
+    function holdsExternal() {
+        return !!authority.lease && authority.lease.kind === "WORKER";
+    }
+
+    Connections {
+        target: authority.instance
+        ignoreUnknownSignals: true
+        function onOperationStarted(operationId, record) {
+            if (client.isInline()) client.operationStarted(operationId, record);
+        }
+        function onOperationFinished(operationId, success, record) {
+            if (client.isInline()) client.operationFinished(operationId, success, record);
+        }
+        function onExternalJournalReceipt(receipt) {
+            client.finishExternalJournalRequest(receipt);
+        }
+        function onJournalTransportLost() {
+            client.holdExternalWriter("JOURNAL WRITER CONNECTION LOST");
+        }
+    }
+
+    Timer {
+        id: receiptTimeout
+        interval: 5000
+        onTriggered: client.holdExternalWriter("JOURNAL WRITER RECEIPT TIMED OUT")
+    }
+
+    function ensureLoaded() {
+        // Opening existing data may run the existing migration/repair write.
+        // It must be owned just like an explicit mutation.
+        if (!isInline()) {
+            authority.error = reviewAvailability;
+            return false;
+        }
+        if (!Custody.owns(authority.custody, authority.lease))
+            return false;
+        try {
+            const ready = authority.instance.ensureLoaded();
+            if (!ready && authority.instance.storageError)
+                markWriteUncertain();
+            return ready;
+        } catch (_) {
+            markWriteUncertain();
+            return false;
+        }
+    }
+
+    function reviewRows() {
+        return isInline() ? authority.instance.reviewRows() : [];
+    }
+
+    function reviewRecordAt(sourceIndex, expectedId) {
+        return isInline() ? authority.instance.reviewRecordAt(sourceIndex, expectedId) : null;
+    }
+
+    function recordById(operationId) {
+        return String(operationId || "") && ensureLoaded()
+            ? authority.instance.recordById(operationId) : null;
+    }
+
+    function markWriteUncertain() {
+        Custody.markUncertain(authority.custody, authority.lease);
+        if (!authority.instance || !isInline() || !authority.instance.storageError)
+            authority.error = "JOURNAL OWNER WRITE OUTCOME UNKNOWN";
+    }
+
+    // Only Pull uses this receipt seam today. Production still uses the
+    // same native inline save. A selected fixture transport is exclusive:
+    // tickets and replies cannot reach or fall back to the inline owner.
+    // Fix the ticket before either its work or its reply runs.
+    function requestPullJournal(phase, repository, epoch, operationId,
+            snapshot, metadata, detail, succeeded) {
+        if (!authority.instance || !Custody.owns(authority.custody, authority.lease)) {
+            if (!authority.error)
+                authority.error = "JOURNAL WRITER IS NOT READY";
+            return null;
+        }
+        const repo = String(repository || "").trim();
+        const current = authority.activePull;
+        const original = String(operationId || "");
+        if (authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
+                || !snapshot || snapshot.repository !== repo
+                || (phase !== "BEFORE" && phase !== "AFTER" && phase !== "CANCEL")
+                || (phase === "BEFORE" ? (!!current || !!original)
+                    : (!current || current.operationId !== original
+                        || current.repository !== repo || current.epoch !== epoch))) {
+            authority.error = "INVALID OR BUSY PULL JOURNAL REQUEST";
+            return null;
+        }
+        if (authority.nextReceiptId >= Number.MAX_SAFE_INTEGER) {
+            authority.error = "PULL JOURNAL TICKET EXHAUSTED";
+            return null;
+        }
+
+        const ticket = Object.freeze({requestId: ++authority.nextReceiptId,
+            phase: phase, repository: repo, epoch: epoch, operationId: original});
+        authority.queued = {ticket: ticket, snapshot: snapshot, metadata: metadata,
+            detail: detail, succeeded: succeeded === true};
+        Qt.callLater(client.dispatchPullJournal);
+        return ticket;
+    }
+
+    function dispatchPullJournal() {
+        const request = authority.queued;
+        if (!request || request.dispatched)
+            return;
+        request.dispatched = true;
+        const ticket = request.ticket;
+        if (holdsExternal()) {
+            if (ticket.phase === "BEFORE" && (repositoryPath.trim() !== ticket.repository
+                    || selectionEpoch !== ticket.epoch)) {
+                emitPullReceipt(ticket, ticket.operationId, false, "PULL JOURNAL REPOSITORY OR SELECTION CHANGED");
+                return;
+            }
+            try {
+                receiptTimeout.restart();
+                if (authority.instance.requestJournal(ticket, request) !== true)
+                    holdExternalWriter("JOURNAL WRITER COULD NOT ACCEPT TICKET");
+            } catch (_) {
+                holdExternalWriter("JOURNAL WRITER TRANSPORT FAILED");
+            }
+            return;
+        }
+        let operationId = ticket.operationId;
+        let acknowledged = false;
+        if (ticket.phase === "BEFORE") {
+            // Refuse before touching disk if UI intent changed in the queue.
+            if (repositoryPath.trim() !== ticket.repository || selectionEpoch !== ticket.epoch)
+                authority.error = "PULL JOURNAL REPOSITORY OR SELECTION CHANGED";
+            else {
+                operationId = beginForOwner("CONTROL/PULL", request.snapshot, request.metadata, request);
+                acknowledged = !!operationId;
+                if (acknowledged)
+                    authority.activePull = {operationId: operationId,
+                        repository: ticket.repository, epoch: ticket.epoch};
+            }
+        } else {
+            // Terminalize the original ID even when the UI now reviews B.
+            acknowledged = finishOperation(operationId, request.snapshot, request.detail,
+                ticket.phase === "AFTER" && request.succeeded);
+            if (acknowledged)
+                authority.activePull = null;
+        }
+        emitPullReceipt(ticket, operationId, acknowledged, client.storageError);
+    }
+
+    function holdExternalWriter(reason) {
+        if (!holdsExternal())
+            return;
+        Custody.markUncertain(authority.custody, authority.lease);
+        if (!authority.holdReason)
+            authority.holdReason = reason + " // NO FALLBACK";
+        receiptTimeout.stop();
+        const pending = authority.queued;
+        if (pending && !pending.receiptReady)
+            emitPullReceipt(pending.ticket, pending.ticket.operationId, false, authority.holdReason);
+    }
+
+    function finishExternalJournalRequest(reply) {
+        const pending = authority.queued;
+        if (!holdsExternal() || !Custody.owns(authority.custody, authority.lease)
+                || !pending || !pending.dispatched || pending.receiptReady || !reply)
+            return;
+        const ticket = pending.ticket;
+        if (reply.requestId !== ticket.requestId || reply.phase !== ticket.phase
+                || reply.repository !== ticket.repository || reply.epoch !== ticket.epoch
+                || (ticket.phase !== "BEFORE" && reply.operationId !== ticket.operationId)
+                || (reply.acknowledged !== true && reply.acknowledged !== false)
+                || (ticket.phase === "BEFORE" && reply.acknowledged === true
+                    && (typeof reply.operationId !== "string" || !reply.operationId)))
+            return; // Unmatched/late receipts do not extend the deadline.
+
+        receiptTimeout.stop();
+        const operationId = reply.operationId || ticket.operationId;
+        authority.metrics = {profile: reply.profile || {},
+            encodeMs: Number(reply.encodeMs || 0), writeMs: Number(reply.writeMs || 0)};
+        if (reply.acknowledged) {
+            authority.error = "";
+            authority.activePull = ticket.phase === "BEFORE" ? {operationId: operationId,
+                repository: ticket.repository, epoch: ticket.epoch} : null;
+        } else {
+            holdExternalWriter(String(reply.error || "JOURNAL WRITER DID NOT ACKNOWLEDGE SAVE"));
+            return;
+        }
+        emitPullReceipt(ticket, operationId, true, "");
+    }
+
+    function emitPullReceipt(ticket, operationId, acknowledged, error) {
+        const receipt = Object.freeze({requestId: ticket.requestId,
+            phase: ticket.phase, repository: ticket.repository, epoch: ticket.epoch,
+            operationId: operationId, acknowledged: acknowledged,
+            error: acknowledged ? "" : error});
+        // Release any captured state before notifying the initiating service.
+        authority.queued = {ticket: ticket, dispatched: true, receiptReady: true};
+        Qt.callLater(function() {
+            if (!authority.queued || authority.queued.ticket !== ticket)
+                return;
+            authority.queued = null;
+            // A valid saved BEFORE isn't an authorization to start Git if
+            // its external writer was lost before handing the receipt back.
+            if (receipt.phase === "BEFORE" && receipt.acknowledged && holdsExternal()
+                    && !Custody.owns(authority.custody, authority.lease)) {
+                client.journalReceipt(Object.assign({}, receipt, {
+                    acknowledged: false, error: client.storageError
+                }));
+                return;
+            }
+            client.journalReceipt(receipt);
+        });
+    }
+
+    function beginOperation(kind, beforeState, metadata) {
+        return beginForOwner(kind, beforeState, metadata, null);
+    }
+
+    function beginForOwner(kind, beforeState, metadata, queuedRequest) {
+        if (!isInline()) {
+            authority.error = "SYNCHRONOUS JOURNAL MUTATIONS HELD // NO INLINE FALLBACK";
+            return "";
+        }
+        if (authority.queued && authority.queued !== queuedRequest) {
+            authority.error = "PULL JOURNAL RECEIPT STILL PENDING";
+            return "";
+        }
+        const repository = String(repositoryPath || "").trim();
+        const attempt = Custody.reserveBegin(authority.custody, authority.lease, repository);
+        authority.error = attempt.error || "";
+        if (!attempt.reservation)
+            return "";
+
+        let operationId = "";
+        try {
+            operationId = authority.instance.beginOperation(kind, beforeState, metadata);
+        } catch (_) {
+            markWriteUncertain();
+            return "";
+        }
+
+        Custody.finishBegin(authority.custody, authority.lease, attempt.reservation, operationId);
+        if (!operationId && authority.instance.storageError)
+            markWriteUncertain();
+        return operationId;
+    }
+
+    function finishOperation(operationId, afterState, detail, success) {
+        if (!isInline()) {
+            authority.error = "SYNCHRONOUS JOURNAL MUTATIONS HELD // NO INLINE FALLBACK";
+            return false;
+        }
+        if (!Custody.owns(authority.custody, authority.lease)
+                || authority.custody.reservation)
+            return false;
+        authority.error = "";
+        let acknowledged;
+        try {
+            acknowledged = success
+                ? authority.instance.completeOperation(operationId, afterState, detail)
+                : authority.instance.failOperation(operationId, afterState, detail);
+        } catch (_) {
+            markWriteUncertain();
+            return false;
+        }
+        Custody.finishTerminal(authority.custody, authority.lease, operationId, acknowledged);
+        if (!acknowledged && authority.instance.storageError)
+            markWriteUncertain();
+        return acknowledged;
+    }
+
+    function completeOperation(operationId, afterState, detail) {
+        return finishOperation(operationId, afterState, detail, true);
+    }
+
+    function failOperation(operationId, afterState, detail) {
+        return finishOperation(operationId, afterState, detail, false);
+    }
+
+    function markUndoResult(operationId, undoOperationId, success, detail) {
+        if (!isInline()) {
+            authority.error = "SYNCHRONOUS JOURNAL MUTATIONS HELD // NO INLINE FALLBACK";
+            return false;
+        }
+        if (!Custody.owns(authority.custody, authority.lease)
+                || authority.custody.reservation)
+            return false;
+        authority.error = "";
+        try {
+            const acknowledged = authority.instance.markUndoResult(
+                operationId, undoOperationId, success, detail
+            );
+            if (!acknowledged && authority.instance.storageError)
+                markWriteUncertain();
+            return acknowledged;
+        } catch (_) {
+            markWriteUncertain();
+            return false;
+        }
+    }
+}

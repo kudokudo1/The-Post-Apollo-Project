@@ -21,7 +21,7 @@ assert "const finalizeMs = pipelineRefreshStartedMs - syncCommandFinishedMs;" in
 assert "syncCommandStartedMs = 0;" in body
 assert "syncCommandFinishedMs = 0;" in body
 
-# Both legacy and deferred Pull/Fetch paths must keep the BEFORE/AFTER gate.
+# Both legacy and deferred Pull/Fetch/Track paths must keep the BEFORE/AFTER gate.
 before = service.split('if (gitService.snapshotPhase === "BEFORE")', 1)[1]
 assert 'operationJournal.beginOperation(' in before
 enqueue = before.split('writer.requestSyncJournal("BEFORE"', 1)[1].split('gitService.pendingJournalId = writer', 1)[0]
@@ -32,7 +32,10 @@ receive = service.split("function receiveSyncJournalReceipt(", 1)[1].split(
 )[0]
 assert "receipt.requestId !== ticket.requestId" in receive
 assert "receipt.action !== ticket.action" in receive
-assert '(processAction === "pull" || processAction === "fetch") && operationJournal' in service
+assert '(processAction === "pull" || processAction === "fetch" || processAction === "track-checkout")' in service
+guard = service.split("function syncJournalContextCurrent(", 1)[1].split("function receiveSyncJournalReceipt(", 1)[0]
+assert 'return localTrackCheckoutMode && target.target === intent.target' in guard
+assert 'target.pullMode === intent.pullMode && pullSourceMode === intent.pullSourceMode' in guard
 assert "receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch" in receive
 assert receive.index("receipt.acknowledged !== true") < receive.index("finishControlBeforeJournal(pending.metrics)")
 assert receive.index("!syncJournalContextCurrent(pending.intent)") < receive.index("finishControlBeforeJournal(pending.metrics)")

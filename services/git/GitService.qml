@@ -2304,7 +2304,13 @@ Scope {
         if (intent.action === "fetch")
             return true;
         const target = controlContext();
-        return target.target === intent.target && target.localTarget === intent.localTarget;
+        if (intent.action === "track-checkout")
+            // Both the selected remote and the explicit checkout mode
+            // matter: identical targets do not turn Pull into Checkout.
+            return localTrackCheckoutMode && target.target === intent.target;
+        return !localTrackCheckoutMode && target.target === intent.target
+            && target.localTarget === intent.localTarget
+            && target.pullMode === intent.pullMode && pullSourceMode === intent.pullSourceMode;
     }
 
     function receiveSyncJournalReceipt(receipt) {
@@ -2954,12 +2960,13 @@ Scope {
         pendingEarlyPull = early;
         pendingActionCommand = command;
 
-        if ((processAction === "pull" || processAction === "fetch") && operationJournal
-                && typeof operationJournal.requestSyncJournal === "function") {
+        if ((processAction === "pull" || processAction === "fetch" || processAction === "track-checkout")
+                && operationJournal && typeof operationJournal.requestSyncJournal === "function") {
             const context = controlContext();
             requestedSyncJournalIntent = {writer: operationJournal, path: repoPath, action: processAction,
                 repository: early ? early.root : operationRepoRoot,
-                epoch: repoSelectionEpoch, target: context.target, localTarget: context.localTarget};
+                epoch: repoSelectionEpoch, target: context.target, localTarget: context.localTarget,
+                pullMode: context.pullMode, pullSourceMode: pullSourceMode};
         }
 
         if (processAction === "fetch" || processAction === "pull") {

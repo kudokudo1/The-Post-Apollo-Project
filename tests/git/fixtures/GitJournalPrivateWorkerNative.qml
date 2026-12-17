@@ -69,7 +69,8 @@ ShellRoot {
                     if (!ticket || !Number.isSafeInteger(ticket.requestId)
                             || ticket.requestId !== worker.lastRequest + 1
                             || !Number.isSafeInteger(ticket.epoch) || ticket.epoch < 0
-                            || (ticket.action !== "pull" && ticket.action !== "fetch")
+                            || (ticket.action !== "pull" && ticket.action !== "fetch"
+                                && ticket.action !== "track-checkout")
                             || ticket.repository !== worker.repo || !message.snapshot
                             || message.snapshot.repository !== worker.repo) {
                         connection.connected = false;

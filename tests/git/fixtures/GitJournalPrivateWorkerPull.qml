@@ -6,7 +6,7 @@ ShellRoot {
     id: harness
     readonly property string repo: Quickshell.env("GITW_PRIVATE_FIXTURE_REPO")
     readonly property string fault: Quickshell.env("GITW_PRIVATE_FIXTURE_FAULT")
-    readonly property string action: Quickshell.env("GITW_PRIVATE_FIXTURE_ACTION") === "fetch" ? "fetch" : "pull"
+    readonly property string action: Quickshell.env("GITW_PRIVATE_FIXTURE_ACTION") || "pull"
     property bool requested: false
     property bool settled: false
     property int elapsed: 0
@@ -70,7 +70,11 @@ ShellRoot {
                 // backend: the sealed fixture transport must still win.
                 journal.writerKind = "INLINE";
                 console.warn("PRIVATE_FRONTEND_START " + Date.now());
-                gitService.runSyncAction(harness.action);
+                if (harness.action === "track-checkout") {
+                    if (!harness.require(gitService.selectTrackCheckoutRemote(), "exact Track mode")) return;
+                    gitService.selectedRemoteBranch = "origin/fixture-track";
+                }
+                gitService.runSyncAction(harness.action === "track-checkout" ? "pull" : harness.action);
                 return;
             }
             if (!harness.settled) {

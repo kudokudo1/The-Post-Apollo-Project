@@ -780,10 +780,23 @@ PanelWindow {
                 height: deckSections.height - displaySection.height
                         - cassetteSection.height - 2 * deckSections.spacing
                 inset: 14
-                // The control layout is inset for clearance, not a separate
-                // panel. The continuous housing is visible through this slot.
                 fillVisible: false
                 borderVisible: false
+
+                // A lighter molded insert under the existing dark hardware.
+                // Display and cassette pockets remain opaque screen surfaces.
+                PlasticTopDeck {
+                    objectName: "mediaDeckMpdControlPlastic"
+                    parent: controlSection
+                    anchors.fill: parent
+                    z: -1
+                    readonly property bool materialActive: deck.transportMode === "mpd"
+                    visible: materialActive
+                    plastic: deck.housingMaterial.edge
+                    plasticEdge: Qt.darker(deck.housingMaterial.edge, 1.2)
+                    plasticHighlight: deck.housingMaterial.highlight
+                    recessShadow: deck.housingMaterial.recess
+                }
 
                 FocusScope {
                     id: controlKeys

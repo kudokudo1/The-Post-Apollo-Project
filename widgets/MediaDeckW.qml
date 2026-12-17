@@ -1115,6 +1115,16 @@ PanelWindow {
                         dedicatedRouteOnly: true
                     }
 
+                    Loader {
+                        id: externalStreamGain
+                        anchors.fill: ownedGain
+                        active: deck.menuOpen && deck.transportMode === "mpris"
+                            && Quickshell.env("POST_APOLLO_MPRIS_EXPLICIT_GAIN_UI") === "1"
+                        sourceComponent: MediaDeckMprisStreamGain {
+                            player: mediaAdapter.activePlayer
+                        }
+                    }
+
                     GohuText {
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
                         font.pixelSize: 10

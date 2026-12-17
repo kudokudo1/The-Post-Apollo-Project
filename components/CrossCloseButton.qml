@@ -63,11 +63,23 @@ ActionButton {
     property bool useStandardActionFace: false
     accentColor: Colors.red
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
-    hoverForegroundColor: useStandardActionFace ? Colors.orange : Colors.red
+    idleForegroundColor: useStandardActionFace || redActionFace ? Colors.white : accentColor
+    hoverForegroundColor: useStandardActionFace ? Colors.white : Colors.red
+    pressedForegroundColor: useStandardActionFace ? Colors.white : Colors.black
+    selectedForegroundColor: useStandardActionFace ? Colors.white : redActionFace ? Colors.red : Colors.magenta
+
+    // The sampled artwork is the cross itself. Keep its red light on the
+    // glyph; only keyboard focus retains the normal outer focus indicator.
+    perimeterGlowEnabled: (!useStandardActionFace || cursorPrimaryNotActivated)
+        && (normalFace || (washSafePerimeter && softGlowEnabled))
+    idleContentGlowColor: useStandardActionFace ? Colors.red : accentColor
+    hoverContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.orange
+    selectedContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.magenta
+    keyboardSelectedContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.orange
 
     pressedFillColor: useStandardActionFace ? Colors.magenta : Colors.red
     pressedBorderColor: useStandardActionFace ? Colors.magenta : Colors.black
-    pressedContentGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
+    pressedContentGlowColor: Colors.red
     pressedSoftGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
     pressedWideGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
 

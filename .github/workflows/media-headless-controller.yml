@@ -237,7 +237,9 @@ jobs:
                           soul.width !== 32 || soul.height !== 32 || prism.width !== 34 ||
                           prism.height !== 32 || cube.width !== cube.implicitWidth ||
                           close.width !== close.implicitWidth || !closeFace ||
-                          close.redActionFace ||
+                          close.redActionFace || !Qt.colorEqual(close.foregroundColor, Components.Colors.white) ||
+                          !Qt.colorEqual(close.contentGlowColor, Components.Colors.red) ||
+                          close.perimeterGlowEnabled ||
                           !Qt.colorEqual(close.plasticMaterial.edge, deck.housingMaterial.edge) ||
                           !Qt.colorEqual(closeFace.color, deck.housingMaterial.base)) {
                           console.error("HIFI_HEADER_KEYS_FAIL");

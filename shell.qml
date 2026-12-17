@@ -584,6 +584,18 @@ PanelWindow {
     function armBottomDockMapping() {
         bottomDockMayMap = bottomDockOutput !== null;
     }
+    // Do not compile the startup witness or start a side process by default.
+    Loader {
+        id: startupReadinessWitness
+        active: !!Quickshell.env("POST_APOLLO_STARTUP_TOKEN")
+        source: active ? Qt.resolvedUrl("components/StartupReadinessWitness.qml") : ""
+        onLoaded: {
+            item.topPanel = shellRoot;
+            item.bottomPanel = bottomCenterTrayWindow;
+            item.targetOutput = Qt.binding(() => shellRoot.bottomDockOutput);
+        }
+    }
+
     onBottomDockOutputChanged: {
         if (bottomDockOutput === null)
             bottomDockMayMap = false;

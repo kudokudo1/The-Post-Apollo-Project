@@ -102,6 +102,11 @@ def main():
         return fallback("private runtime directory unavailable")
 
     try:
+        from startup_overlay_visual import SIZE, MARGINS, palette, render
+    except ImportError:
+        return fallback("startup appearance files unavailable")
+    colors = palette(args.path)
+    try:
         private_directory = tempfile.TemporaryDirectory(prefix="pa-load-",dir=runtime)
     except OSError:
         return fallback("private runtime directory unavailable")
@@ -124,12 +129,20 @@ def main():
             Layer.set_namespace(win,"post-apollo-startup")
             Layer.set_layer(win,Layer.Layer.OVERLAY)
             Layer.set_exclusive_zone(win,0)
+            Layer.set_anchor(win,Layer.Edge.TOP,True)
+            Layer.set_anchor(win,Layer.Edge.RIGHT,True)
+            Layer.set_margin(win,Layer.Edge.TOP,MARGINS[0])
+            Layer.set_margin(win,Layer.Edge.RIGHT,MARGINS[1])
             Layer.set_keyboard_mode(win,Layer.KeyboardMode.NONE)
             win.set_accept_focus(False)
             win.set_resizable(False)
-            win.set_default_size(400,104)
+            win.set_app_paintable(True)
+            visual = win.get_screen().get_rgba_visual()
+            if visual is not None:
+                win.set_visual(visual)
+            win.set_default_size(*SIZE)
             area=Gtk.DrawingArea()
-            area.set_size_request(400,104)
+            area.set_size_request(*SIZE)
             win.add(area)
             started = time.monotonic_ns()
             spawned = 0
@@ -141,28 +154,8 @@ def main():
                 return (time.monotonic_ns()-started)/1e9
 
             def draw(widget,cr):
-                # EnergyProgressFace / Colors.qml: Omnitrix, white, dark.
-                # EnergyBeamFlow.trackGeometry uses a bounded recessed inset.
-                w,h=widget.get_allocated_width(),widget.get_allocated_height()
-                cr.set_source_rgb(0x16/255,0x05/255,0x1f/255); cr.paint()
-                cr.set_source_rgb(0,0xf7/255,0x82/255); cr.rectangle(0,0,w,5); cr.fill()
-                cr.set_source_rgb(0xdc/255,0xf3/255,0xfa/255)
-                cr.select_font_face("sans",cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD)
-                cr.set_font_size(17); cr.move_to(18,30); cr.show_text("POST APOLLO  //  STARTUP")
-                cr.select_font_face("sans",cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_NORMAL)
-                t = elapsed()
-                label = "Waiting for both bars" if target else "Starting up"
-                cr.set_font_size(13); cr.move_to(18,58); cr.show_text(f"{label}  ·  {t:.2f} s")
-                bar_h=16
-                inset=min(1+min(6,3*bar_h/34),(w-36)/4,bar_h/4)
-                cr.set_source_rgb(0x1b/255,0x06/255,0x23/255)
-                cr.rectangle(18,73,w-36,bar_h);cr.fill()
-                cr.set_source_rgba(0,0xf7/255,0x82/255,.36)
-                cr.rectangle(18.5,73.5,w-37,bar_h-1);cr.stroke()
-                # Indeterminate motion, not inferred percent complete.
-                x=18+inset+((t*85)%(w-100-2*inset))
-                cr.set_source_rgb(0,0xf7/255,0x82/255)
-                cr.rectangle(x,73+inset,62,bar_h-2*inset);cr.fill()
+                label = "Waiting for top bar and dock" if target else "Starting Quickshell"
+                render(cr, cairo, colors, elapsed(), label)
                 return False
 
             def finish(reason, code):

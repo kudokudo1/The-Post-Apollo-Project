@@ -8,7 +8,7 @@ for the same config already running:
 python3 ~/.config/quickshell/scripts/startup_overlay.py
 ```
 
-The overlay borrows the appearance of the EnergyProgressFace. Its moving bar
+The upper-right overlay uses the Notifications toast chassis and the Omnitrix EnergyProgressFace look. Its moving bar
 shows activity, not an estimated percentage. Its stopwatch measures elapsed
 monotonic time. The completion line reports time from spawning Quickshell to
 both top and dock buffers. This is a rendered-buffer boundary, not proof of

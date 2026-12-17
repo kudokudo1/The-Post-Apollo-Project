@@ -100,6 +100,7 @@ DeckButton {
                     }
                 }
                 SafeDropShadow {
+                    objectName: "mediaDeckTransportArtworkHalo"
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
                     requestedVisible: key.pressed || key.hovered

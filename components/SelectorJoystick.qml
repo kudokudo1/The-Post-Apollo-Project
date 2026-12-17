@@ -229,6 +229,18 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 8
         readonly property real travel: width*0.19
+        // A visual-only half-pixel lip on each side. Keep the socket itself,
+        // its halo, and the pointer's art bounds at their original dimensions.
+        Rectangle {
+            objectName: "selectorJoystickSocketBacking"
+            x: -0.5
+            y: -0.5
+            width: art.width + 1
+            height: art.height + 1
+            radius: width/2
+            color: socket.color
+            antialiasing: true
+        }
         Rectangle {
             id: socket
             objectName: "selectorJoystickSocket"
@@ -339,9 +351,9 @@ Item {
                 anchors.fill: innerPad
                 anchors.margins: 1
                 radius: width/2
-                // SelectorSlider's exact grabbed thumb ink: solid yellow
+                // SelectorSlider's grabbed thumb ink: translucent yellow
                 // enamel with a 1px orange border. No shadow leaks off this disk.
-                color: Colors.yellow
+                color: Qt.alpha(Colors.yellow, 0.80)
                 border.color: Colors.orange
                 border.width: 1
                 visible: stick.dragging

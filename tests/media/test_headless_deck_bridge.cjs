@@ -57,7 +57,7 @@ test("live streams disallow seek/next and transport requires ownership", () => {
 
 test("original browser audio experiment remains isolated to MPRIS", () => {
     assert.match(deck, /transportMode\s*!==\s*"mpris"/);
-    assert.match(deck, /enabled:\s*deck\.transportMode\s*===\s*"mpris"/);
+    assert.match(deck, /id: audioExperimentRail[\s\S]*?visible: deck\.transportMode === "mpris"\s+enabled: visible/);
     assert.match(deck, /audioProbe\.refresh\(\)/);
 });
 
@@ -286,7 +286,13 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(shelf, /shelfMaterial: Colors\.shelfPlastic/);
     assert.match(deck, /idleFillColor: deck\.plasticMaterial\.base/);
     const middle = deck.slice(deck.indexOf("id: displaySection"), deck.indexOf("id: controlSection"));
-    assert.doesNotMatch(middle, /PlasticTopDeck|plasticMaterial|PlasticGrain/);
+    const railStart = middle.indexOf("id: audioExperimentRail");
+    const railEnd = middle.indexOf("id: resultViewport", railStart);
+    assert.ok(railStart > 0 && railEnd > railStart);
+    assert.doesNotMatch(middle.slice(0, railStart) + middle.slice(railEnd), /PlasticTopDeck|plasticMaterial|PlasticGrain/);
+    const rail = middle.slice(railStart, railEnd);
+    assert.match(rail, /mediaDeckMprisExperiment_[\s\S]*?plasticMaterial:/);
+    assert.doesNotMatch(rail, /PlasticTopDeck|PlasticGrain/);
     assert.match(middle, /id: grooveCassette/);
     assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
     const controls = deck.slice(deck.indexOf("id: controlSection"));

@@ -252,7 +252,7 @@ Rectangle {
 
     readonly property color foregroundColor:
         pressed
-        ? (moldedInksActive ? (destructive ? destructiveColor : Colors.magenta) : pressedForegroundColor)
+        ? (moldedInksActive ? (destructive ? destructiveColor : Colors.black) : pressedForegroundColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedForegroundColor
         : selected
@@ -285,7 +285,7 @@ Rectangle {
 
     readonly property color contentGlowColor:
         pressed
-        ? (moldedInksActive ? foregroundColor : pressedContentGlowColor)
+        ? (moldedInksActive ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedContentGlowColor
         : selected
@@ -457,7 +457,7 @@ Rectangle {
                         anchors.fill: parent
                         visible: actionButton.moldedInksActive && actionButton.pressed
                         color: Colors.black
-                        opacity: 0.22
+                        opacity: 0.34
                     }
                 }
             }

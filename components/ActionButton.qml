@@ -74,6 +74,7 @@ Rectangle {
     // Optional molded face. Existing consumers retain their exact flat recipe.
     property var plasticMaterial: null
     readonly property bool plasticFace: plasticMaterial !== null
+    readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
     // Hi-Fi can lock its material palette and leave state color on the
@@ -506,11 +507,13 @@ Rectangle {
                 objectName: "moldedIconUpperCut"
                 safeSource: contentHost
                 requestedVisible: actionButton.plasticFace
-                horizontalOffset: -0.8
-                verticalOffset: -1
-                radius: 1.5
-                samples: 5
-                color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
+                horizontalOffset: actionButton.deeperMoldedArtwork ? -1.2 : -0.8
+                verticalOffset: actionButton.deeperMoldedArtwork ? -1.5 : -1
+                radius: actionButton.deeperMoldedArtwork ? 1 : 1.5
+                samples: actionButton.deeperMoldedArtwork ? 3 : 5
+                color: !actionButton.plasticMaterial ? "transparent"
+                    : actionButton.deeperMoldedArtwork ? Qt.darker(actionButton.plasticMaterial.recess, 1.50)
+                    : actionButton.plasticMaterial.recess
                 opacity: 0.95
                 transparentBorder: true
             }

@@ -370,7 +370,10 @@ Scope {
         for (let i = 0; i < source.length; ++i) {
             const row = source[i] || {};
             const status = String(row.status || "UNKNOWN");
-            const metadata = cloneValue(row.metadata || {}) || {};
+            // JSON.parse created these values exclusively for this journal owner.
+            // Adopt the immutable nested snapshots; later mutations replace
+            // records and clone any caller-owned values at the boundary.
+            const metadata = row.metadata || {};
             const durableRunning =
                 status === "RUNNING"
                 && Boolean(metadata.durableSession);
@@ -393,8 +396,8 @@ Scope {
                     interrupted
                     ? nowIso()
                     : String(row.completedAt || ""),
-                before: cloneValue(row.before),
-                after: cloneValue(row.after),
+                before: row.before === undefined ? null : row.before,
+                after: row.after === undefined ? null : row.after,
                 metadata: metadata,
                 detail:
                     interrupted

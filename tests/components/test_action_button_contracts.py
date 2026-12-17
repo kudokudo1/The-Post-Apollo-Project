@@ -793,7 +793,7 @@ print("Temperature fan action family: PASS // four guarded shared actions")
 for needle in (
     "property bool redActionFace: !normalFace && Qt.colorEqual(accentColor, Colors.red)",
     "property color idleForegroundColor: redActionFace ? Colors.white : accentColor",
-    "property color hoverForegroundColor: redActionFace ? Colors.white : Colors.orange",
+    "property color hoverForegroundColor: Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange",
     "property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta",
     "property color selectedFillColor: redActionFace ? Colors.black : Colors.yellow",
     "property color hoverBorderColor: redActionFace ? Colors.red : Colors.orange",

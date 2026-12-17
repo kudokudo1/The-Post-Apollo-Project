@@ -7,6 +7,7 @@ Item {
     id: bay
     required property var deckHost
     required property var controller
+    property bool moldedKeys: false
     property alias queryText: searchInput.text
     readonly property bool searchEditing: searchInput.activeFocus
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
@@ -18,6 +19,10 @@ Item {
 
         ActionButton {
             idleFillColor: bay.plasticMaterial.base
+            plasticMaterial: bay.moldedKeys ? ({
+                base: idleFillColor, edge: activeBorderColor,
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
             anchors { right: parent.right; top: parent.top }
@@ -76,6 +81,10 @@ Item {
 
         ActionButton {
             idleFillColor: bay.plasticMaterial.base
+            plasticMaterial: bay.moldedKeys ? ({
+                base: idleFillColor, edge: activeBorderColor,
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             anchors { left: parent.left; top: parent.top }
@@ -145,6 +154,10 @@ Item {
 
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                plasticMaterial: bay.moldedKeys ? ({
+                    base: idleFillColor, edge: activeBorderColor,
+                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                    }) : null
                 idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "SELECT"
@@ -155,6 +168,10 @@ Item {
             }
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                plasticMaterial: bay.moldedKeys ? ({
+                    base: idleFillColor, edge: activeBorderColor,
+                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                    }) : null
                 idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "ENTER"
@@ -164,6 +181,10 @@ Item {
             }
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                plasticMaterial: bay.moldedKeys ? ({
+                    base: idleFillColor, edge: activeBorderColor,
+                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                    }) : null
                 idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "LOAD"
@@ -178,6 +199,10 @@ Item {
             }
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                plasticMaterial: bay.moldedKeys ? ({
+                    base: idleFillColor, edge: activeBorderColor,
+                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                    }) : null
                 idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width
                 height: 16

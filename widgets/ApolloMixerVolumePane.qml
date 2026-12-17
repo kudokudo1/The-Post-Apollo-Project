@@ -31,6 +31,93 @@ Item {
         return node && !node.isStream && node.type === PwNodeType.AudioSink ? node : null;
     }
 
+    readonly property var inputCandidate: {
+        const node = connected ? backend.defaultAudioSource : null;
+        return node && !node.isStream && node.type === PwNodeType.AudioSource ? node : null;
+    }
+    readonly property var input: {
+        const node = inputCandidate;
+        if (!node || !node.ready) return null;
+        const props = node.properties || {};
+        const name = String(props["node.name"] || node.name || "");
+        // Unknown, virtual and monitor nodes do not get microphone controls.
+        return props["media.class"] === "Audio/Source"
+            && /^(alsa_input|bluez_input)\./.test(name)
+            && !/(?:^|[._-])(?:monitor|loopback)(?:$|[._-])/i.test(name)
+            && props["device.class"] !== "monitor" ? node : null;
+    }
+
+    // Immutable serial only: never use a reusable node ID or "auto".
+    readonly property string desiredMeterSerial: {
+        if (backend !== Pipewire || !input || !input.audio || input.audio.muted !== false)
+            return "";
+        const serial = input.properties["object.serial"];
+        const value = typeof serial === "string" ? serial
+            : Number.isSafeInteger(serial) ? String(serial) : "";
+        return /^[1-9][0-9]{0,19}$/.test(value) ? value : "";
+    }
+    property string meterSerial: ""
+    property var meterNode: null
+    property bool meterPending: false
+    property bool meterStopping: false
+    property real meterPeak: -1
+    readonly property bool meterMatches: !meterStopping && !!meterSerial && meterNode === input
+                                          && meterSerial === desiredMeterSerial
+    onDesiredMeterSerialChanged: refreshMeter()
+    onInputChanged: refreshMeter()
+    Component.onCompleted: syncMeter()
+
+    function refreshMeter() {
+        if (meterSerial)
+            syncMeter();
+        else
+            Qt.callLater(syncMeter);
+    }
+
+    function syncMeter() {
+        if (meterSerial) {
+            if (!meterMatches) {
+                meterPeak = -1;
+                meterPending = !!desiredMeterSerial;
+                // Stop the old process and wait for exit before starting another.
+                if (!meterStopping) {
+                    meterStopping = true;
+                    micMeter.running = false;
+                }
+            }
+            return;
+        }
+        if (!desiredMeterSerial)
+            return;
+        meterPending = false;
+        meterPeak = -1;
+        meterNode = input;
+        meterSerial = desiredMeterSerial;
+        micMeter.command = ["/usr/bin/python3", "-B", "-I",
+            Quickshell.shellPath("scripts/audio/apollo_mixer_mic_peak.py"), meterSerial];
+        micMeter.running = true;
+    }
+
+    Process {
+        id: micMeter
+        stdout: SplitParser {
+            onRead: line => {
+                if (pane.meterMatches && /^(?:1000|[0-9]{1,3})$/.test(line))
+                    pane.meterPeak = Number(line) / 1000;
+            }
+        }
+        onExited: {
+            pane.meterSerial = "";
+            pane.meterStopping = false;
+            pane.meterNode = null;
+            pane.meterPeak = -1;
+            if (pane.meterPending) {
+                pane.meterPending = false;
+                Qt.callLater(pane.syncMeter);
+            }
+        }
+    }
+
     property string sourceSettingsPath: backend === Pipewire
         ? Quickshell.dataDir + "/apollo-mixer-sources.json" : ""
     property bool sourceSettingsReady: !sourceSettingsPath
@@ -50,7 +137,7 @@ Item {
     }
     readonly property var sourceRows: Sources.rows(sourceState, observedSources)
     readonly property var stripRows: {
-        const channels = [{node: output, retained: null}];
+        const channels = [{node: output, retained: null}, {node: input, retained: null}];
         const hidden = new Set(sourceRows.filter(source => source.mode === "hide").map(source => source.key));
         for (const node of rows) {
             if (!hidden.has(appIdentity(node).key))
@@ -105,7 +192,7 @@ Item {
 
     PwObjectTracker {
         objects: pane.backend === Pipewire && pane.connected
-                 ? (pane.output ? [pane.output].concat(pane.rows) : pane.rows) : []
+                 ? [pane.output, pane.inputCandidate].filter(node => !!node).concat(pane.rows) : []
     }
 
     function displayVolume(audio) {
@@ -129,21 +216,38 @@ Item {
         return true;
     }
 
+    function toggleMute(node, audio, kind) {
+        if (!connected || !node || !node.ready || !audio || node.audio !== audio
+                || typeof audio.muted !== "boolean")
+            return false;
+        if (kind === "output" ? node !== output
+                : kind === "input" ? node !== input
+                : kind !== "stream" || rows.indexOf(node) < 0
+                    || Sources.modeFor(sourceState, appIdentity(node).key) === "hide")
+            return false;
+        audio.muted = !audio.muted;
+        return true;
+    }
+
     readonly property int stripWidth: 112
     readonly property int stripGap: 8
     component VolumeStrip: Item {
         id: strip
         required property var node
-        required property bool master
+        required property string kind
+        readonly property bool master: kind === "output"
+        readonly property bool microphone: kind === "input"
+        readonly property bool endpoint: master || microphone
         required property var retained
         width: pane.stripWidth
         readonly property var audio: pane.connected && node && node.ready ? node.audio : null
-        readonly property var identity: master ? null : (retained || pane.appIdentity(node))
-        readonly property string label: master ? "PC OUTPUT" : identity.label
-        readonly property string iconSource: !master && identity.icon
+        readonly property var identity: endpoint ? null : (retained || pane.appIdentity(node))
+        readonly property string label: master ? "PC OUTPUT" : microphone ? "PC INPUT" : identity.label
+        readonly property string iconSource: !endpoint && identity.icon
             ? Quickshell.iconPath(identity.icon, true) : ""
         readonly property string detail:
-            master ? (node ? String(node.nickname || node.description || node.name || "") : "NO DEFAULT")
+            endpoint ? (node ? String(node.nickname || node.description || node.name || "")
+                             : microphone ? "NO VERIFIED MIC" : "NO DEFAULT")
                    : (retained ? "NOT CONNECTED" : node ? "STREAM " + node.id : "")
         property var gestureNode: null
         property var gestureAudio: null
@@ -166,7 +270,7 @@ Item {
                 anchors.centerIn: parent
                 visible: appIcon.status !== Image.Ready
                 font.pixelSize: 22
-                text: strip.master ? "🖥" : "♫"
+                text: strip.master ? "🖥" : strip.microphone ? "🎙" : "♫"
                 color: Colors.cyan
             }
         }
@@ -201,10 +305,11 @@ Item {
             anchors.bottomMargin: 5
             anchors.horizontalCenter: parent.horizontalCenter
             width: 39
+            visible: !strip.microphone
             selectorProfile: "step"
             compactVerticalStep: true
             responsiveHardware: true
-            enabledSlider: !!strip.audio && Number.isFinite(strip.audio.volume) && strip.audio.volume >= 0
+            enabledSlider: !strip.microphone && !!strip.audio && Number.isFinite(strip.audio.volume) && strip.audio.volume >= 0
             minimumValue: 0
             maximumValue: Math.max(100, Math.ceil(currentValue))
             currentValue: enabledSlider ? strip.audio.volume * 100 : 0
@@ -223,10 +328,52 @@ Item {
         }
         GohuText {
             id: level
+            anchors.bottom: mute.top
+            anchors.bottomMargin: 4
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: !strip.microphone ? pane.displayVolume(strip.audio)
+                  : !strip.audio ? "NO DEFAULT MIC"
+                  : strip.audio.muted ? "MIC MUTED"
+                  : pane.meterMatches && pane.meterPeak >= 0 ? "MIC LIVE"
+                  : pane.meterMatches ? "METER STARTING" : "METER OFF"
+            color: Colors.cyan
+        }
+        Rectangle {
+            id: meterTrack
+            objectName: "microphone-peak-meter"
+            visible: strip.microphone
+            anchors.top: detailText.bottom
+            anchors.topMargin: 5
+            anchors.bottom: level.top
+            anchors.bottomMargin: 5
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 23
+            color: Colors.black
+            border.color: Colors.cyan
+            clip: true
+            Accessible.role: Accessible.Indicator
+            Accessible.name: "Default microphone peak level"
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width - 4
+                height: pane.meterMatches ? Math.max(0, pane.meterPeak) * Math.max(0, parent.height - 4) : 0
+                color: Colors.cyan
+            }
+        }
+        ActionButton {
+            id: mute
+            objectName: strip.kind + "-mute"
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            text: pane.displayVolume(strip.audio)
-            color: Colors.cyan
+            width: 80
+            height: 25
+            label: strip.audio && strip.audio.muted ? "UNMUTE" : "MUTE"
+            accentColor: strip.audio && strip.audio.muted ? Colors.red : Colors.cyan
+            available: !!strip.audio && typeof strip.audio.muted === "boolean"
+            Accessible.name: label + " " + strip.label + " " + strip.detail
+            onLeftClicked: pane.toggleMute(strip.node, strip.audio, strip.kind)
         }
     }
 
@@ -255,7 +402,7 @@ Item {
             required property var modelData
             required property int index
             height: ListView.view.height
-            master: index === 0
+            kind: index === 0 ? "output" : index === 1 ? "input" : "stream"
             node: modelData.node
             retained: modelData.retained
         }

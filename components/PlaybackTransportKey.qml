@@ -40,6 +40,9 @@ DeckButton {
         Shape {
             anchors.fill: parent
             ShapePath {
+                id: contour
+                startX: r
+                startY: e
                 strokeColor: paintBorder.color
                 strokeWidth: paintBorder.width > 0 ? paintBorder.width : -1
                 fillColor: hardFace.color
@@ -49,11 +52,11 @@ DeckButton {
                 readonly property real w: hardFace.width - e
                 readonly property real h: hardFace.height - e
                 PathPolyline {
-                    path: [Qt.point(parent.r, parent.e), Qt.point(parent.w-parent.r, parent.e),
-                           Qt.point(parent.w, parent.r), Qt.point(parent.w, parent.h-parent.r),
-                           Qt.point(parent.w-parent.r, parent.h), Qt.point(parent.r, parent.h),
-                           Qt.point(parent.e, parent.h-parent.r), Qt.point(parent.e, parent.r),
-                           Qt.point(parent.r, parent.e)]
+                    path: [Qt.point(contour.r, contour.e), Qt.point(contour.w-contour.r, contour.e),
+                           Qt.point(contour.w, contour.r), Qt.point(contour.w, contour.h-contour.r),
+                           Qt.point(contour.w-contour.r, contour.h), Qt.point(contour.r, contour.h),
+                           Qt.point(contour.e, contour.h-contour.r), Qt.point(contour.e, contour.r),
+                           Qt.point(contour.r, contour.e)]
                 }
             }
         }

@@ -16,6 +16,7 @@ on:
       - 'components/qmldir'
       - 'components/DeckButton.qml'
       - 'components/MediaTransportGlyph.qml'
+      - 'components/PlaybackTransportKey.qml'
       - 'services/speech/HyperVoice*.qml'
       - 'scripts/hypervoice-seekable-read.py'
       - 'tests/components/hypervoice-seekable-null-entry.py'

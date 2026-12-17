@@ -243,7 +243,7 @@ jobs:
                       const housing = named(deck.contentItem, 'mediaDeckPlasticHousing');
                       const frame = named(deck.contentItem, "mediaDeckHousingFrame");
                       const seam = named(housing, "plasticTopDeckScreenSeam");
-                      if (!frame || !seam || frame.radius !== 15 || housing.radius !== 15 ||
+                      if (!frame || !seam || frame.radius !== 0 || frame.fillOpacity !== 0 || frame.borderWidth !== 0 || housing.straightCornerCut !== 15 ||
                           seam.anchors.leftMargin !== 15 || seam.anchors.rightMargin !== 15) {
                           console.error("HIFI_BEVEL_CLOSED_FAIL");
                           Qt.quit();
@@ -442,7 +442,7 @@ jobs:
                       }
                       console.info("HIFI_MPRIS_EXPERIMENT_RAIL_PASS");
                       const frame = named(deck.contentItem, "mediaDeckHousingFrame");
-                      if (!frame || !deck.visible || frame.radius !== 15 ||
+                      if (!frame || !deck.visible || frame.radius !== 0 || frame.fillOpacity !== 0 || frame.borderWidth !== 0 ||
                           frame.width !== deck.panelWidth || frame.height !== deck.panelHeight + deck.managedHeaderHeight) {
                           console.error("HIFI_BEVEL_OPEN_FAIL", frame?.width, frame?.height);
                           Qt.quit();
@@ -473,14 +473,14 @@ jobs:
                       const selectInk = named(selectKey, "actionButtonRenderedLabel");
                       const selectLip = named(selectKey, "moldedLegendLowerLip");
                       const screen = named(deck.contentItem, "mediaDeckMainScreenPocket");
-                      const housingLip = named(deck.contentItem, "mediaDeckMoldedOuterLip");
+                      const housingLip = named(deck.contentItem, "plasticTopDeckChamferLip");
                       const transport = named(deck.contentItem, "mediaDeckTransportKey_play");
                       const transportCap = named(transport, "mediaDeckTransportInsetCap");
                       if (!selectInk || !selectLip || !screen || !housingLip || !transportCap ||
                           selectKey.available || !Qt.colorEqual(selectInk.color, Components.Colors.black) ||
                           selectLip.opacity !== 0.86 || selectLip.text !== "SELECT" ||
                           !Qt.colorEqual(screen.fillColor, Components.Colors.black) ||
-                          housingLip.border.color.a <= 0) {
+                          housingLip.edge.a <= 0) {
                           console.error("HIFI_ETCHED_SOCKET_FAIL");
                           Qt.quit();
                           return;
@@ -597,6 +597,13 @@ jobs:
           assert all(image.getpixel(pt)[3] < 64 for pt in recessed), [image.getpixel(pt) for pt in recessed]
           assert all(image.getpixel(pt)[3] < 64 for pt in corners), [image.getpixel(pt) for pt in corners]
           assert all(image.getpixel(pt)[3] > 192 for pt in straight_edges), [image.getpixel(pt) for pt in straight_edges]
+          # A planar corner has x+y=15 across its full slope. An arc is solid at (6,6).
+          for x, y in ((6, 6), (9, 3), (3, 9)):
+              assert all(image.getpixel((px, py))[3] < 64
+                         for px, py in ((x,y),(width-1-x,y),(x,height-1-y),(width-1-x,height-1-y)))
+          for x, y in ((9, 9), (12, 6), (6, 12)):
+              assert all(image.getpixel((px, py))[3] > 192
+                         for px, py in ((x,y),(width-1-x,y),(x,height-1-y),(width-1-x,height-1-y)))
           witness = re.search(r"HIFI_HOVER_CAP_PIXELS (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
           assert witness, "Missing actual hover cap sample location"
           x, y, w, h = map(int, witness.groups())

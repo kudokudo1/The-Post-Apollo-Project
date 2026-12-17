@@ -849,7 +849,7 @@ PanelWindow {
                             return;
                         }
                         shiftCandidate = false;
-                        if (browserControls.searchEditing
+                        if (browserControls.searchEditing || ownedGain.sliderHasFocus
                                 || event.modifiers !== Qt.NoModifier)
                             return;
                         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -1043,6 +1043,20 @@ PanelWindow {
                                 onTriggered: if (canControl) deck.runTransport(modelData.action)
                             }
                         }
+                    }
+
+                    ApolloMixerHifiFader {
+                        id: ownedGain
+                        objectName: "mediaDeckOwnedGain"
+                        anchors {
+                            top: transportGrid.bottom; topMargin: 5
+                            left: parent.left; right: parent.right
+                        }
+                        height: 32
+                        visible: deck.transportMode === "mpd"
+                        monitoring: deck.menuOpen && visible && headless.ownedHifiRoute
+                        horizontalPresentation: true
+                        dedicatedRouteOnly: true
                     }
 
                     Row {

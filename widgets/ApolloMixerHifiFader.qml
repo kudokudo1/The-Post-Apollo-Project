@@ -6,24 +6,29 @@ import "../components"
 Item {
     id: strip
     required property bool monitoring
+    property bool horizontalPresentation: false
+    property bool dedicatedRouteOnly: false
+    readonly property bool dedicatedRouteSelected: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
+    readonly property bool observesOwner: monitoring && (!dedicatedRouteOnly || dedicatedRouteSelected)
+    readonly property bool sliderHasFocus: scale.activeFocus
     property string epoch: ""
     property string gestureEpoch: ""
     property int gain: -1
     property string operation: ""
     property string note: "VERIFYING OWNER"
-    readonly property bool available: monitoring && epoch.length === 32 && gain >= 0 && !command.running
+    readonly property bool available: observesOwner && epoch.length === 32 && gain >= 0 && !command.running
 
     function gainCommand(operation) {
         const args = ["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")];
-        if (Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1")
+        if (dedicatedRouteSelected)
             args.push("--owned-hifi");
         args.push(operation);
         return args;
     }
 
     function refresh() {
-        if (!monitoring || command.running)
+        if (!observesOwner || command.running)
             return;
         operation = "read";
         command.exec(gainCommand("hifi-gain-read"));
@@ -36,11 +41,13 @@ Item {
         command.exec(gainCommand("hifi-gain-set").concat([epoch, String(value)]));
     }
     Component.onCompleted: refresh()
-    onMonitoringChanged: {
-        if (monitoring) refresh();
+    onObservesOwnerChanged: {
+        if (observesOwner) refresh();
         else {
             epoch = "";
             gain = -1;
+            gestureEpoch = "";
+            note = "VERIFYING OWNER";
             command.running = false;
         }
     }
@@ -49,7 +56,7 @@ Item {
         id: command
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!strip.monitoring) return;
+                if (!strip.observesOwner) return;
                 try {
                     const result = JSON.parse(text);
                     const current = result && result.ok && result.result;
@@ -74,6 +81,7 @@ Item {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         height: 28
+        visible: !strip.horizontalPresentation
         text: "♫"
         font.pixelSize: 22
         color: Colors.cyan
@@ -82,6 +90,7 @@ Item {
         id: title
         anchors.top: icon.bottom
         anchors.horizontalCenter: parent.horizontalCenter
+        visible: !strip.horizontalPresentation
         text: "HI-FI DECK"
         color: Colors.white
     }
@@ -89,6 +98,7 @@ Item {
         id: status
         anchors.top: title.bottom
         anchors.horizontalCenter: parent.horizontalCenter
+        visible: !strip.horizontalPresentation
         text: strip.note
         color: Colors.cyan
         font.pixelSize: 9
@@ -96,14 +106,18 @@ Item {
     SelectorSlider {
         id: scale
         objectName: "hifi-owned-volume-fader"
-        anchors.top: status.bottom
-        anchors.topMargin: 5
-        anchors.bottom: refreshButton.top
-        anchors.bottomMargin: 5
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: strip.horizontalPresentation ? parent.top : status.bottom
+        anchors.topMargin: strip.horizontalPresentation ? 0 : 5
+        anchors.bottom: strip.horizontalPresentation ? parent.bottom : refreshButton.top
+        anchors.bottomMargin: strip.horizontalPresentation ? 0 : 5
+        anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
+        anchors.left: strip.horizontalPresentation ? parent.left : undefined
+        anchors.right: strip.horizontalPresentation ? refreshButton.left : undefined
+        anchors.rightMargin: strip.horizontalPresentation ? 8 : 0
         width: 39
         selectorProfile: "step"
-        compactVerticalStep: true
+        compactVerticalStep: !strip.horizontalPresentation
+        horizontalStepPresentation: strip.horizontalPresentation
         responsiveHardware: true
         enabledSlider: strip.available
         currentValue: Math.max(0, strip.gain)
@@ -117,13 +131,16 @@ Item {
         id: refreshButton
         objectName: "hifi-owned-refresh"
         anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: 86
+        anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
+        anchors.right: strip.horizontalPresentation ? parent.right : undefined
+        width: strip.horizontalPresentation ? 126 : 86
         height: 25
-        label: strip.gain < 0 ? "VERIFY" : strip.gain + "% // SYNC"
+        label: strip.horizontalPresentation
+            ? (strip.gain >= 0 ? "HI-FI // " + strip.gain + "%" : "HI-FI UNAVAILABLE")
+            : (strip.gain < 0 ? "VERIFY" : strip.gain + "% // SYNC")
         labelPixelSize: 9
         accentColor: Colors.cyan
-        available: strip.monitoring && !command.running
+        available: strip.observesOwner && !command.running
         Accessible.name: "Verify the dedicated Hi-Fi owner and current gain"
         onLeftClicked: strip.refresh()
     }

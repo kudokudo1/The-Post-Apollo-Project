@@ -210,7 +210,12 @@ test("K8e1a priority presets stage only explicit priority; quota is not implied"
     assert.ok(ui.includes('snapContinuousToStep: true'));
     assert.ok(ui.includes('onLeftClicked: root.choosePriorityPreset(modelData.key)'));
     assert.ok(ui.includes('root.stageNumber("cpu","nice",Math.round(value))'));
-    assert.ok(ui.includes('showInstrumentChassis: false'));
+    const priorityDial=ui.slice(ui.indexOf('objectName: "cpuPlusPriorityDial"'),
+        ui.indexOf("id: priorityPresetColumn"));
+    const selector=fs.readFileSync(path.resolve(__dirname,"../../components/SelectorDial.qml"),"utf8");
+    assert.match(selector,/property bool showInstrumentChassis: true/);
+    assert.match(priorityDial,/preserveUnplatedDialScale: true/);
+    assert.doesNotMatch(priorityDial,/showInstrumentChassis\s*:\s*false/);
 });
 
 test("K8e2a CPU editor defaults to editable without creating a draft",()=>{

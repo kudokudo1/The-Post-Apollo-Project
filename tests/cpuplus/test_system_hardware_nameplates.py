@@ -122,7 +122,14 @@ class HardwareIdentityTests(unittest.TestCase):
             "services/system/SystemHardwareNameplates.qml",
             "services/system/SystemHardwareSerial.qml")}
         shell,app,cpu,pane,cache,serial=files.values()
-        self.assertEqual(shell.count("hardwareNameplates: sharedHardwareNameplates"),2)
+        mount = (ROOT/"widgets/AppControlShellMount.qml").read_text()
+        self.assertEqual(shell.count("hardwareNameplates: sharedHardwareNameplates"),1)
+        self.assertRegex(shell, r"(?s)id: cpuPlusWindow\b.*?hardwareNameplates: sharedHardwareNameplates")
+        self.assertRegex(shell, r"(?s)AppControlColdHost\s*\{[^}]*sourceUrl: Qt\.resolvedUrl"
+                                r'\("widgets/AppControlShellMount.qml"\)\s+shellBindings: appControlMountBindings')
+        self.assertRegex(shell, r"(?s)id: appControlMountBindings\b.*?"
+                                r"readonly property var nameplates: sharedHardwareNameplates")
+        self.assertIn("hardwareNameplates: shellBindings.nameplates",mount)
         self.assertIn("demanded: (cpuPlusWindow.menuOpen",shell)
         self.assertIn("appControlHost.window.menuOpen",shell)
         self.assertIn("hardwareNameplates.titleFor(entry",app)

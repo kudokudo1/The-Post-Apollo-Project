@@ -126,6 +126,7 @@ Item {
     signal lifecycleRequested(bool keep, bool reopen)
     signal geometrySaveRequested(bool replaceOtherOutput)
     signal closeRequested()
+    signal closePointerPressDispatched()
     signal reloadRequested()
     signal sizeRequested(string level)
 
@@ -351,6 +352,7 @@ Item {
                 objectName: "managedHeaderClose"
                 Accessible.name: root.closeAccessibleName
                 available: root.contextActive
+                onPressStateChanged: pressed => { if (pressed) root.closePointerPressDispatched(); }
                 onCloseRequested: root.closeRequested()
             }
         },

@@ -17,6 +17,24 @@ PanelWindow {
     readonly property bool gitLifecycleTraceEnabled:
         Quickshell.env("POST_APOLLO_GIT_LIFECYCLE_TRACE") === "1"
     property int gitLifecycleSequence: 0
+    property int gitTraceOpenCycle: 0
+    property bool gitTraceCloseFramePending: false
+    function traceGitClose(event) {
+        if (!gitLifecycleTraceEnabled)
+            return;
+        traceGitLifecycle("menu", event, "cycle=" + gitTraceOpenCycle
+            + " control-ready=" + openContentReady
+            + " map-demand=" + controlMapDemand
+            + " map-loader=" + controlMapLoader.status
+            + " refreshing=" + gitService.refreshing);
+    }
+    FrameAnimation {
+        running: root.gitLifecycleTraceEnabled && root.gitTraceCloseFramePending
+        onTriggered: {
+            root.gitTraceCloseFramePending = false;
+            root.traceGitClose("close-next-qt-frame-opportunity");
+        }
+    }
     function traceGitLifecycle(page, event, detail) {
         if (!gitLifecycleTraceEnabled)
             return;
@@ -2502,8 +2520,13 @@ PanelWindow {
     }
 
     onMenuOpenChanged: {
-        if (root.gitLifecycleTraceEnabled)
-            root.traceGitLifecycle("menu", root.menuOpen ? "open-handler-enter" : "close-handler-enter", "");
+        if (root.gitLifecycleTraceEnabled) {
+            if (root.menuOpen) {
+                root.gitTraceCloseFramePending = false;
+                root.gitTraceOpenCycle++;
+            }
+            root.traceGitClose(root.menuOpen ? "open-handler-enter" : "close-handler-enter");
+        }
         if (root.menuOpen && root.keyboardActive)
             gitOpenFocusRetry.restart();
         else if (!root.menuOpen)
@@ -2516,8 +2539,10 @@ PanelWindow {
             if (root.dialFxDemoRunning)
                 root.stopDialFxDemo();
             root.clearGitKeyboardControl();
-            if (root.gitLifecycleTraceEnabled)
-                root.traceGitLifecycle("menu", "close-handler-return", "");
+            if (root.gitLifecycleTraceEnabled) {
+                root.traceGitClose("close-handler-return");
+                root.gitTraceCloseFramePending = true;
+            }
             return;
         }
 
@@ -4485,7 +4510,15 @@ PanelWindow {
             managedReloadAccessibleName: root.activePage === "github"
                      ? "Resync visible GitHub information" : "Refresh local Git information"
             onManagedReloadRequested: root.invokeGitHotkey("REFRESH")
-            onManagedCloseRequested: root.close()
+            onManagedClosePointerPressDispatched: root.traceGitClose("close-pointer-press-dispatched")
+            onManagedCloseRequested: {
+                root.traceGitClose("close-activation-dispatched");
+                root.close();
+            }
+            onVisibleChanged: {
+                if (!visible && root.gitTraceOpenCycle > 0)
+                    root.traceGitClose("close-frame-logically-hidden");
+            }
             managedHeaderExtras: Component {
                 Item {
                     implicitWidth: gitStatusRow.implicitWidth

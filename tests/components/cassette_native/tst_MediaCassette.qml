@@ -28,12 +28,16 @@ Item {
         function test_approved_assets() {
             mini.detailed = false
             mini.cassettePalette = "apollo"
+            compare(mini.implicitWidth, 32)
+            compare(mini.implicitHeight, 32)
             tryCompare(mini,"status",Image.Ready)
             verify(mini.source.toString().endsWith("mp3-apollo-mini.svg"))
             mini.cassettePalette = "retro-apollo"
             tryCompare(mini,"status",Image.Ready)
             verify(mini.source.toString().endsWith("mp3-retro-apollo-mini.svg"))
             mini.detailed = true
+            compare(mini.implicitWidth, 280)
+            compare(mini.implicitHeight, 165)
             tryCompare(mini,"status",Image.Ready)
             verify(mini.source.toString().endsWith("mp3-retro-apollo-cassette.svg"))
         }

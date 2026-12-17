@@ -311,8 +311,11 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
             face = pixel(7, 7)
             assert max(abs(a-b) for a,b in zip(face.getRgb()[:3], QColor(expected).getRgb()[:3])) <= 24, (stage, face.name())
             glyph = [pixel(x,y) for x in range(9,25) for y in range(5,27)]
-            assert any(max(abs(a-b) for a,b in zip(mark.getRgb()[:3], ink.getRgb()[:3])) <= 16
-                       for mark in glyph), (stage, "no expected glyph core")
+            # Software raster isolates the exact painted core; the shader pass
+            # below instead compares the same frame with the halo on and off.
+            if not verify_shader_pixels:
+                assert any(max(abs(a-b) for a,b in zip(mark.getRgb()[:3], ink.getRgb()[:3])) <= 16
+                           for mark in glyph), (stage, "no expected glyph core")
             glow = managed_x.findChild(QObject, "buttonSampledArtworkGlow")
             assert glow.property("sourceAttached") and glow.property("visible")
             if verify_shader_pixels and stage == "managed CPU++ idle":

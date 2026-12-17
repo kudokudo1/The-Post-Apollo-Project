@@ -133,7 +133,7 @@ assert.match(view,/sourceComponent: SoulPopup\s*\{\s*id: systemSoulPopup/);
 assert.ok(view.indexOf('id: systemSoulStrip') < view.indexOf('objectName: "systemMonitorMetricBox"'));
 assert.match(read("components/SystemSlashText.qml"),/color === Colors.white \? Colors.cyan/);
 
-// CPU++ opts in to floating Soul geometry and a black managed close while
+// CPU++ opts in to floating Soul geometry and a standard managed close while
 // the shared view's ordinary App Control host keeps the old inline strip.
 const frame = read("components/WindowPanelFrame.qml");
 const chrome = read("components/WidgetChrome.qml");
@@ -145,7 +145,7 @@ assert.match(cpu,/managedCloseBlackBacking: true/);
 assert.match(frame,/property bool managedCloseBlackBacking: true/);
 assert.match(frame,/closeBlackBacking: panelFrame.managedCloseBlackBacking/);
 assert.match(chrome,/washSafePerimeter: root.washSafePerimeter \|\| root.closeBlackBacking/);
-assert.match(chrome,/pressedFillColor: root.closeBlackBacking \? "#000000" : Colors.red/);
+assert.match(chrome,/useStandardActionFace: root.closeBlackBacking/);
 
 const fixture = read("tests/cpuplus/fixtures/SystemMonitorPinnedNative.qml");
 const soulY = /y: Math.max\(selectedMonitorIdentity\.y, Math.min\(systemMonitorBody\.y - height,[^}]+?selectedMonitorIdentityRole\.height - height\) \/ 2\)\)/;

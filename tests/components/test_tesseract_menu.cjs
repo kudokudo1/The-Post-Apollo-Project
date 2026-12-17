@@ -519,3 +519,18 @@ test("incremental dimensions emit adjacent values without manufacturing acknowle
     assert.deepEqual(requests,[32,33]);
     assert.doesNotMatch(m,/child\.ownerResizeProgress\s*=/);
 });
+
+test("progress owners step strictly to the nearest named stop in cube direction",()=>{
+    const chrome=file("components/WidgetChrome.qml"), vm=require("node:vm");
+    const fn=vm.runInNewContext("("+chrome.match(/function nextResizeStop\(delta, current, stops\) \{[\s\S]*?^    \}/m)[0]+")");
+    const stops=[{tick:100},{tick:33},{tick:0},{tick:67},{tick:33},null,{tick:101}];
+    assert.equal(fn(1,45,stops),67);
+    assert.equal(fn(-1,45,stops),33);
+    assert.equal(fn(1,33,stops),67);
+    assert.equal(fn(-1,67,stops),33);
+    assert.equal(fn(-1,0,stops),-1);
+    assert.equal(fn(1,100,stops),-1);
+    assert.equal(fn(1,33.5,stops),-1);
+    assert.match(chrome,/requestResizeProgress\(nextResizeStop\(delta, tesseractResizeProgress, tesseractResizeStops\)\)/);
+    assert.match(chrome,/if \(!contextActive \|\| !geometryReady \|\| dimensionLocked \|\| !tesseractResizeParent/);
+});

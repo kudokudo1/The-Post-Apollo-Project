@@ -141,7 +141,28 @@ Item {
         sizeRequested(level);
         return true;
     }
+    function requestResizeProgress(progress) {
+        if (!contextActive || !geometryReady || dimensionLocked || !tesseractResizeParent
+                || !Number.isInteger(progress) || progress < 0 || progress > 100
+                || progress === tesseractResizeProgress) return false;
+        resizeProgressRequested(progress);
+        return true;
+    }
+    function nextResizeStop(delta, current, stops) {
+        if (!delta || !Number.isInteger(current) || current < 0 || current > 100) return -1;
+        let next = -1;
+        for (const stop of stops) {
+            const tick = stop ? stop.tick : -1;
+            if (!Number.isInteger(tick) || tick < 0 || tick > 100) continue;
+            if (delta > 0 ? tick > current && (next < 0 || tick < next)
+                          : tick < current && (next < 0 || tick > next))
+                next = tick;
+        }
+        return next;
+    }
     function stepSize(delta) {
+        if (tesseractResizeParent && tesseractResizeProgress !== -1)
+            return requestResizeProgress(nextResizeStop(delta, tesseractResizeProgress, tesseractResizeStops));
         if (!delta || sizeIndex < 0) return false;
         const next = Math.max(0, Math.min(sizeOptions.length - 1,
                     sizeIndex + (delta > 0 ? 1 : -1)));
@@ -429,9 +450,7 @@ Item {
             ownerResizeProgress: root.tesseractResizeProgress
             ownerResizeStops: root.tesseractResizeStops
             onResizeProgressRequested: progress => {
-                if (root.contextActive && root.geometryReady && !root.dimensionLocked
-                        && root.tesseractResizeParent && root.tesseractOpen)
-                    root.resizeProgressRequested(progress);
+                if (root.tesseractOpen) root.requestResizeProgress(progress);
             }
             open: root.tesseractOpen
             contextActive: root.contextActive

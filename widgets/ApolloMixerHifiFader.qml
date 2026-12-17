@@ -20,6 +20,8 @@ Item {
     property int gain: -1
     property string operation: ""
     property string requestPeer: ""
+    property int targetGeneration: 0
+    property int requestGeneration: -1
     property string note: "VERIFYING OWNER"
     readonly property bool available: observesOwner && epoch.length === 32 && gain >= 0 && !command.running
 
@@ -39,6 +41,7 @@ Item {
             return;
         operation = "read";
         requestPeer = dedicatedOwnerPeer;
+        requestGeneration = targetGeneration;
         command.exec(gainCommand("hifi-gain-read"));
     }
     function setGain(value) {
@@ -47,9 +50,11 @@ Item {
             return;
         operation = "set";
         requestPeer = dedicatedOwnerPeer;
+        requestGeneration = targetGeneration;
         command.exec(gainCommand("hifi-gain-set").concat([epoch, String(value)]));
     }
     onDedicatedOwnerPeerChanged: {
+        ++targetGeneration;
         epoch = "";
         gain = -1;
         gestureEpoch = "";
@@ -58,6 +63,7 @@ Item {
     }
     Component.onCompleted: refresh()
     onObservesOwnerChanged: {
+        ++targetGeneration;
         if (observesOwner) refresh();
         else {
             epoch = "";
@@ -71,12 +77,14 @@ Item {
     Process {
         id: command
         onExited: {
-            if (strip.observesOwner && strip.requestPeer !== strip.dedicatedOwnerPeer)
+            if (strip.observesOwner && (strip.requestPeer !== strip.dedicatedOwnerPeer
+                    || strip.requestGeneration !== strip.targetGeneration))
                 Qt.callLater(strip.refresh);
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!strip.observesOwner || strip.requestPeer !== strip.dedicatedOwnerPeer) return;
+                if (!strip.observesOwner || strip.requestPeer !== strip.dedicatedOwnerPeer
+                    || strip.requestGeneration !== strip.targetGeneration) return;
                 try {
                     const result = JSON.parse(text);
                     const current = result && result.ok && result.result;

@@ -11,8 +11,9 @@ const mediaDock = fs.readFileSync(path.join(base, "modules/Mediaplayer.qml"), "u
 const bridge = fs.readFileSync(path.join(base, "services/media/HeadlessMediaController.qml"), "utf8");
 
 test("deck uses persistent CLI bridge, never detached mpc for MPD", () => {
-    assert.match(deck, /HeadlessMediaController\s*\{\s*id:\s*headless/);
-    assert.match(deck, /headless\.transport\(action\)/);
+    assert.match(deck, /HeadlessMediaController\s*\{\s*id:\s*ownedMpd/);
+    assert.match(deck, /HeadlessMediaController\s*\{\s*id:\s*sharedMpd/);
+    assert.match(deck, /playbackController\.transport\(action\)/);
     assert.doesNotMatch(deck, /Quickshell\.execDetached/);
     assert.doesNotMatch(deck, /\[\s*["']mpc["']/);
 });
@@ -24,8 +25,8 @@ test("MPRIS transport is kept explicitly separate", () => {
 });
 
 test("radio station load is explicit and does not autoplay", () => {
-    assert.match(deck, /headless\.loadRadio\(item\.ref\.id\)/);
-    assert.match(deck, /headless\.loadMedia\(item\.ref\)/);
+    assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
+    assert.match(deck, /controller\.loadMedia\(ref\)/);
     assert.match(deck, /catalogSource === "direct-stream"/);
     assert.doesNotMatch(deck, /onClicked:\s*headless\.loadRadio/);
     assert.match(bridge, /issue\("load",\s*\["--source",\s*"direct-stream",\s*"--uri",\s*url\]\)/);
@@ -39,7 +40,7 @@ test("controller response determines UI status, not command launch", () => {
     assert.match(bridge, /if\s*\(!payload\.ok\)/);
     assert.match(bridge, /snapshot\s*=\s*payload\.result/);
     assert.match(bridge, /ownsPlayback:/);
-    assert.match(deck, /headless\.ownsPlayback/);
+    assert.match(deck, /playbackController\.ownsPlayback/);
 });
 
 test("UI polling follows deck visibility; backend survives closure", () => {
@@ -49,10 +50,10 @@ test("UI polling follows deck visibility; backend survives closure", () => {
 });
 
 test("live streams disallow seek/next and transport requires ownership", () => {
-    assert.match(deck, /!headless\.loaded\.item\.live/);
-    assert.match(deck, /headless\.ownsPlayback/);
+    assert.match(deck, /!deck\.playbackController\.loaded\.item\.live/);
+    assert.match(deck, /playbackController\.ownsPlayback/);
     assert.match(deck, /enabled:\s*canControl\s+available:\s*canControl/);
-    assert.match(deck, /!headless\.busy/);
+    assert.match(deck, /!deck\.playbackController\.busy/);
 });
 
 test("original browser audio experiment remains isolated to MPRIS", () => {
@@ -155,8 +156,8 @@ test("Shift selection remains fail-closed; bare grave is reserved", () => {
 test("radio cassette is display-only; its SELECT and LOAD are on the bay", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(deck, /catalogSource === "direct-stream"/);
-    assert.match(deck, /headless\.loadRadio\(item\.ref\.id\)/);
-    assert.match(deck, /headless\.loadMedia\(item\.ref\)/);
+    assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
+    assert.match(deck, /controller\.loadMedia\(ref\)/);
     assert.match(deck, /function selectHighlighted\(\)/);
     assert.match(bridge, /ref\.source !== "direct-stream"/);
     assert.match(ui, /label: bay\.deckHost\.catalogSource === "youtube"/);
@@ -204,8 +205,8 @@ test("radio directory supports paging and station-specific guarded loading", () 
     assert.match(deck, /catalogSource === "radio-browser"/);
     assert.match(deck, /function nextRadioPage\(\)/);
     assert.match(deck, /headless\.searchMedia\("radio-browser", browserControls\.queryText, nextBrowseCursor\)/);
-    assert.match(deck, /headless\.loadRadio\(item\.ref\.id\)/);
-    assert.match(deck, /headless\.loadMedia\(item\.ref\)/);
+    assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
+    assert.match(deck, /controller\.loadMedia\(ref\)/);
     assert.match(deck, /headless\.browse\.nextCursor/);
     assert.match(ui, /label: "NEXT 50"/);
     assert.match(ui, /onClicked: bay\.deckHost\.nextRadioPage\(\)/);
@@ -308,4 +309,15 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?color: key\.compactMaterial\.recess/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(browser, /color: bay\.plasticMaterial\.recess/);
+});
+
+test("catalog navigation cannot change the exact routed transport or dedicated gain", () => {
+    assert.match(deck, /property var headless: catalogSource === "local-mpd"/);
+    assert.match(deck, /property var playbackController: loadedMpdRoute === "shared"/);
+    assert.match(deck, /monitoring: deck\.menuOpen && visible && deck\.playbackController === ownedMpd && ownedMpd\.permittedRoute/);
+    assert.match(deck, /controller === ownedMpd && ref\.source !== "local-mpd"/);
+    assert.match(deck, /current\.state !== "stop" && current\.state !== "unloaded"/);
+    assert.match(deck, /acknowledged\.source === expected\.source && acknowledged\.id === expected\.id/);
+    assert.match(bridge, /result\.commandIssued === true/);
+    assert.match(bridge, /bridge\.requestRoute === bridge\.routeKey\) bridge\.acceptResponse/);
 });

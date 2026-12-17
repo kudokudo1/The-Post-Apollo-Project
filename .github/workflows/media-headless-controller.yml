@@ -148,7 +148,12 @@ jobs:
                   if (!pointerProbe.hovered || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.orange) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
+                  const pointerInk = named(pointerProbe, "actionButtonRenderedLabel");
+                  if (!pointerInk || !pointerInk.text.includes(Components.Colors.white.toString())) return false;
                   input.mousePress(pointerProbe, 40, 20);
+                  if (!pointerInk.text.includes(Components.Colors.black.toString()) ||
+                      pointerInk.text.includes(Components.Colors.white.toString()) ||
+                      !Qt.colorEqual(pointerInk.color, Components.Colors.black)) return false;
                   if (!pointerProbe.pressed || !shade.visible || shade.opacity !== 0.34 || shade.parent !== cap || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.black) ||
                       !Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
@@ -156,6 +161,7 @@ jobs:
                   input.mouseRelease(pointerProbe, 40, 20);
                   pointerProbe.selected = true;
                   const selectedAppearance = !shade.visible && Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
+                      pointerInk.text.includes(Components.Colors.yellow.toString()) &&
                       Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) &&
                       Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) &&
                       pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.yellow.toString());
@@ -267,6 +273,16 @@ jobs:
                           Qt.quit();
                           return;
                       }
+                      const mpdInk = named(matches["HI-FI / MPD"], "actionButtonRenderedLabel");
+                      const rewindInk = named(named(deck.contentItem, "mediaDeckTransportKey_rewind5"), "mediaDeckTransportInk");
+                      if (!mpdInk || !mpdInk.text.includes(Components.Colors.yellow.toString()) ||
+                          !Qt.colorEqual(mpdInk.color, Components.Colors.magenta) || !rewindInk ||
+                          !rewindInk.text.includes(Components.Colors.black.toString()) ||
+                          !Qt.colorEqual(rewindInk.color, Components.Colors.black)) {
+                          console.error("HIFI_RENDERED_MPD_INK_FAIL");
+                          Qt.quit();
+                          return;
+                      }
                       console.info("HIFI_UPPER_KEYS_PASS");
                       if (housing && well && !well.backingEnabled && !deck.menuOpen && Qt.colorEqual(housing.plastic, finish.base) &&
                           Qt.colorEqual(housing.plasticEdge, finish.edge) &&
@@ -293,6 +309,13 @@ jobs:
                               Qt.quit();
                               return;
                           }
+                          const mprisInk = named(mprisKeys["MUTE / 3S"], "actionButtonRenderedLabel");
+                          if (!mprisInk || !mprisInk.text.includes(Components.Colors.white.toString())) {
+                              console.error("HIFI_RENDERED_MPRIS_INK_FAIL");
+                              Qt.quit();
+                              return;
+                          }
+                          console.info("HIFI_RENDERED_WHITE_INK_PASS");
                           console.info("HIFI_UNPOWERED_KEYS_PASS");
                           console.info("HIFI_MPRIS_KEYS_PASS");
                           deck.plasticPreset = "apollo-purple";
@@ -352,6 +375,7 @@ jobs:
           grep -q 'INFO qml: HIFI_UNPOWERED_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_RENDERED_WHITE_INK_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_BEVEL_OPEN_PASS' "$work/log"
           python3 - "$work/housing.png" <<'PY'

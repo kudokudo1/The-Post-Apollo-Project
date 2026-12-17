@@ -22,14 +22,14 @@ PanelWindow {
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
-    // The cyan floor line sits *in* the cut, not on top of the
-    // housing. Only the two dark screen pockets get this treatment.
+    // The divider's engraved lip wraps over the adjacent plastic while
+    // the independently shaded pocket still starts at the original screen edge.
     component RecessedScreenPocket: SectionFrame {
         id: pocket
         required property var housingPalette
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
-        readonly property real inlay: Math.floor(inner * 0.65) + 0.5
+        readonly property real outerLipOffset: 2
         readonly property color shadow: Qt.darker(housingPalette.recess, 2.35)
         readonly property color plasticHighlight: housingPalette.highlight
         readonly property color reflection: Qt.rgba(plasticHighlight.r,
@@ -46,8 +46,7 @@ PanelWindow {
             visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
 
-            // Square mitered walls. The small cyan reflection is deep in
-            // the bevel, separated from the plastic face by a dark groove.
+            // Keep the mitered inner walls and their directional reflection.
             ShapePath {
                 strokeWidth: -1
                 startX: 0; startY: 0
@@ -104,21 +103,33 @@ PanelWindow {
                 PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width; y: pocket.height }
             }
-            ShapePath {
-                strokeColor: pocket.cyan(0.83)
-                strokeWidth: 1
-                fillColor: "transparent"
-                startX: pocket.inlay; startY: pocket.height - pocket.inlay
-                PathLine { x: pocket.inlay; y: pocket.inlay }
-                PathLine { x: pocket.width - pocket.inlay; y: pocket.inlay }
-            }
-            ShapePath {
-                strokeColor: pocket.cyan(1)
-                strokeWidth: 1
-                fillColor: "transparent"
-                startX: pocket.width - pocket.inlay; startY: pocket.inlay
-                PathLine { x: pocket.width - pocket.inlay; y: pocket.height - pocket.inlay }
-                PathLine { x: pocket.inlay; y: pocket.height - pocket.inlay }
+        }
+
+        // Rotate the existing title divider into four sides. Its one-pixel
+        // lit cut is at local y=1, so the cut is now one pixel OUTSIDE the
+        // screen. The shading straddles the bevel without moving anything.
+        Repeater {
+            parent: pocket.surfaceItem
+            model: [
+                { side: "top", x: -2, y: -pocket.outerLipOffset, angle: 0, span: pocket.width + 4, strength: 0.83 },
+                { side: "right", x: pocket.width + pocket.outerLipOffset, y: -2, angle: 90, span: pocket.height + 4, strength: 1 },
+                { side: "bottom", x: pocket.width + 2, y: pocket.height + pocket.outerLipOffset, angle: 180, span: pocket.width + 4, strength: 1 },
+                { side: "left", x: -pocket.outerLipOffset, y: pocket.height + 2, angle: -90, span: pocket.height + 4, strength: 0.83 }
+            ]
+            EngravedPlasticDivider {
+                required property var modelData
+                objectName: "mediaDeckScreenOuterLip_" + modelData.side
+                x: modelData.x
+                y: modelData.y
+                width: modelData.span
+                height: 1
+                transformOrigin: Item.TopLeft
+                rotation: modelData.angle
+                material: pocket.housingPalette
+                ink: pocket.cyan(modelData.strength)
+                glowActive: deck.menuOpen
+                visible: pocket.inner > 2
+                z: 0.75
             }
         }
     }

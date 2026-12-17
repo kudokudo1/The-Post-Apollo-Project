@@ -29,6 +29,9 @@ Scope {
     property bool deferInitialLoad: false
     property bool loadRequested: false
     property bool observingManaged: false
+    // An explicitly projected owner has no full checkpoint records to write.
+    // No production mount enables this opt-in guard.
+    property bool checkpointWritesProhibited: false
     property bool storageReady: false
 
     function ensureLoaded() {
@@ -94,7 +97,7 @@ Scope {
     // Match the exact current summary slot, not merely the first equal ID.
     // The full record stays on the selected detail/recovery path only.
     function reviewRecordAt(sourceIndex, expectedId) {
-        if (!Number.isSafeInteger(sourceIndex) || sourceIndex < 0
+        if (checkpointWritesProhibited || !Number.isSafeInteger(sourceIndex) || sourceIndex < 0
                 || sourceIndex >= entries.length)
             return null;
 
@@ -394,6 +397,8 @@ Scope {
     }
 
     function load(observeOnly) {
+        if (checkpointWritesProhibited)
+            return blockStorage("PROJECTED OWNER CANNOT LOAD FULL HISTORY");
         const observing = observeOnly === true;
         if (!observing)
             loadRequested = true;
@@ -584,6 +589,9 @@ Scope {
             }
         }
 
+        if (checkpointWritesProhibited)
+            return blockStorage("PROJECTED OWNER CANNOT WRITE CHECKPOINT");
+
         // Existing behavior remains the default. A delta-active checkpoint
         // writes the full base FIRST and clears the sidecar SECOND. If the
         // app crashes between writes, generation rules ignore the stale
@@ -629,7 +637,7 @@ Scope {
     FileView {
         id: journalFile
 
-        path: (root.loadRequested || root.observingManaged) ? root.journalPath : ""
+        path: !root.checkpointWritesProhibited && (root.loadRequested || root.observingManaged) ? root.journalPath : ""
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -658,14 +666,14 @@ Scope {
     // Pre-#3404 locations, read-only. Used only by migrateLegacyStorage().
     FileView {
         id: legacyJournalFile
-        path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal.json") : ""
+        path: root.loadRequested && !root.checkpointWritesProhibited ? Qt.resolvedUrl("../../git-operation-journal.json") : ""
         blockLoading: true
         printErrors: false
     }
 
     FileView {
         id: legacyDeltaFile
-        path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal-delta.json") : ""
+        path: root.loadRequested && !root.checkpointWritesProhibited ? Qt.resolvedUrl("../../git-operation-journal-delta.json") : ""
         blockLoading: true
         printErrors: false
     }

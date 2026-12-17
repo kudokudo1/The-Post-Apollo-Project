@@ -21,6 +21,7 @@ MOUNT = re.search(r"(?ms)^    GitJournalClient \{\n        id: operationJournalS
 FIX = ROOT / "tests/git/fixtures"
 REALISTIC = os.environ.get("GITW_FIXTURE_REALISTIC") == "1"
 PREPARED = os.environ.get("GITW_FIXTURE_PREPARED_PULL") == "1"
+PROJECTED = os.environ.get("GITW_FIXTURE_PROJECTED_PULL") == "1"
 
 def pss_kib(pid):
     try:
@@ -154,6 +155,7 @@ def scenario(mode, fault="", verify="full", shape="canonical", prep_fault=""):
             size = stream_fixture(generated, dict(entries[0], id="ROW_ID"), entries[-1], 482)
             assert 448 * 1024 * 1024 <= size <= 464 * 1024 * 1024, size
             initial = checksum(generated)
+            selected_fixture = dict(entries[0], id="prior-0")
         log = root / "front.log"
         with log.open("w") as stream:
             front = subprocess.Popen(["qs", "-p", str(scene / "shell.qml"), "--no-color"],
@@ -174,6 +176,7 @@ def scenario(mode, fault="", verify="full", shape="canonical", prep_fault=""):
             else:
                 size = len(raw)
                 base.write_bytes(raw)
+                selected_fixture = entries[0]
             if fault == "write":
                 delta.mkdir()
             else:
@@ -236,6 +239,14 @@ def scenario(mode, fault="", verify="full", shape="canonical", prep_fault=""):
                     dispatch = re.search(r"BROKER_PULL_DURABLE_CLOCK (\d+)", output)
                     assert measured and dispatch
                     print(f"PREPARATION_TIMING owner_and_witness_us={measured[1]} generation={measured[2]} durable_front_ms={dispatch[1]}", flush=True)
+                    indexed = re.search(r"BROKER_PULL_INDEX (\d+) (\d+) ([0-9a-f]{64})", output)
+                    if PROJECTED and shape == "canonical":
+                        evidence = json.dumps(selected_fixture,separators=(",", ":")).encode()
+                        assert indexed and int(indexed[1]) == (483 if REALISTIC else len(entries))
+                        assert int(indexed[2]) == len(evidence) and indexed[3] == hashlib.sha256(evidence).hexdigest()
+                        print("PRIVATE_SELECTED_FULL_EVIDENCE_MATCH", indexed[1], indexed[2], flush=True)
+                    else:
+                        assert not indexed, "unsupported checkpoint unexpectedly used the projection"
             if stats is not None:
                 print(f"REALISTIC_PSS {mode} {prep_held=} {before_held=} {after_held=} frontend_worker_combined_settled_kib={stats}", flush=True)
                 assert stats[0] > 0 and stats[2] > 0 and stats[3] > 0
@@ -264,6 +275,9 @@ elif PREPARED:
         scenario("broker", verify="bounded", prep_fault=case)
     scenario("broker", "lost-before", verify="bounded")
     scenario("broker", "write-after-prep", verify="bounded")
+    if PROJECTED:
+        scenario("broker", verify="bounded", shape="rollover")
+        scenario("broker", verify="bounded", shape="legacy", prep_fault="legacy")
 elif os.environ.get("POST_APOLLO_BOUNDED_TERMINAL_ABBA") == "1":
     for verify in ("full", "bounded", "bounded", "full"):
         scenario("broker", verify=verify)

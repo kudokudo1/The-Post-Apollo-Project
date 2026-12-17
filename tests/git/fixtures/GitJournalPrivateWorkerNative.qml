@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "services/git"
 import "GitJournalPrivateReview.js" as Review
+import "services/git/GitJournalDelta.js" as Delta
 
 ShellRoot {
     id: worker
@@ -131,7 +132,7 @@ ShellRoot {
                     }
 
                     if (worker.usePrepared && message.prepare) {
-                        if (text.length > 1536 || worker.preparation || journal.loadRequested || worker.active
+                        if (text.length > 1024 * 1024 || worker.preparation || journal.loadRequested || worker.active
                                 || message.prepare.repository !== worker.repo
                                 || !Number.isSafeInteger(message.prepare.selection)
                                 || !Number.isSafeInteger(message.prepare.generation)
@@ -143,8 +144,26 @@ ShellRoot {
                         // FileView paths across an observation/promotion so
                         // they cannot load a second huge QML graph.
                         const prep = message.prepare;
-                        journal.observingManaged = true;
-                        if (journal.load(true) !== true || journal.checkpointGeneration !== prep.generation
+                        if (prep.projected === true) {
+                            const projection = message.projection;
+                            if (!projection || !Array.isArray(projection.rows) || projection.rows.length > journal.maxEntries
+                                    || !Array.isArray(projection.deltas) || projection.deltas.length >= journal.maxDeltaRecords - 1) {
+                                connection.connected = false;
+                                return;
+                            }
+                            journal.checkpointWritesProhibited = true;
+                            journal.checkpointGeneration = prep.generation;
+                            journal.deltaActive = true;
+                            journal.deltaRecords = projection.deltas;
+                            journal.entries = Delta.overlay(projection.rows, projection.deltas, journal.maxEntries);
+                        } else {
+                            journal.observingManaged = true;
+                            if (journal.load(true) !== true) {
+                                connection.connected = false;
+                                return;
+                            }
+                        }
+                        if (journal.checkpointGeneration !== prep.generation
                                 || journal.entries.some(r => r.status === "RUNNING" && !Boolean((r.metadata || {}).durableSession))) {
                             connection.connected = false;
                             return;
@@ -207,6 +226,17 @@ ShellRoot {
                         journal.loadRequested = true;
                         journal.observingManaged = false;
                         journal.storageReady = true;
+                        if (prep.projected === true && (journal.persist() !== false || journal.storageReady
+                                || !journal.storageError.includes("PROJECTED OWNER CANNOT WRITE CHECKPOINT"))) {
+                            connection.connected = false;
+                            return;
+                        }
+                        if (prep.projected === true) {
+                            // Exercise the fail-closed checkpoint guard on
+                            // this exact owner BEFORE arming a real mutation.
+                            journal.storageError = "";
+                            journal.storageReady = true;
+                        }
                     }
                     worker.lastRequest = ticket.requestId;
                     let operationId = ticket.operationId;

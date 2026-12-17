@@ -88,9 +88,9 @@ def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
                 or request["repository"] != str(custody.repo) or type(request["selection"]) is not int
                 or not isinstance(request["nonce"], str) or not 1 <= len(request["nonce"]) <= 64):
             raise Hold("INVALID PREPARATION REQUEST")
-        prepared, pair, preflight_us = prepare_worker(custody, parent_fd, reader, env, request)
+        prepared, pair, preflight_us, selected = prepare_worker(custody, parent_fd, reader, env, request)
         emit({"type":"PREPARED","sequence":2,"session":session,"epoch":env["GITW_PRIVATE_FIXTURE_EPOCH"],
-              "brokerPid":os.getpid(),"prepare":prepared,"writes":False,"prepareUs":preflight_us})
+              "brokerPid":os.getpid(),"prepare":prepared,"writes":False,"prepareUs":preflight_us,"selected":selected})
         offset = 1
     for sequence in (2 + offset, 3 + offset, 4 + offset):
         step = sequence - offset
@@ -115,6 +115,7 @@ def run_pull_receipts(custody, poll, parent_fd, reader, session, env, executor):
         if step == 2:
             if prepared:
                 if (ticket["epoch"] != prepared["selection"] or msg.get("preparedNonce") != prepared["nonce"]
+                        or (prepared["projected"] and len(json.dumps(snapshot).encode()) > 256 * 1024)
                         or not verify_pair(*pair)):
                     raise Hold("PREPARATION STALE BEFORE DURABLE BEGIN")
                 msg["metadata"] = dict(msg.get("metadata") or {}, preparedNonce=prepared["nonce"])

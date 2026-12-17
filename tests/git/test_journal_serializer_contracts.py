@@ -50,6 +50,14 @@ assert.equal(uncached.text, fourth.text);
 assert.equal(uncached.reusedCount, 0);
 assert.equal(serialize(2, reloaded.entries, fourth.cache).text,
              JSON.stringify({schemaVersion: 2, entries: reloaded.entries}));
+const checkpoint = serialize(1, finished, fourth.cache, 18);
+assert.equal(checkpoint.reusedCount, 500);
+assert.equal(checkpoint.text, JSON.stringify({
+  schemaVersion: 1, checkpointGeneration: 18, entries: finished
+}));
+assert.equal(serialize(1, [], [], 0).text,
+             JSON.stringify({schemaVersion: 1, checkpointGeneration: 0, entries: []}));
+assert.equal(serialize(1, finished, checkpoint.cache).text, fourth.text);
 console.log('Git journal incremental serialization synthetic runtime: PASS');
 """
 completed = subprocess.run(

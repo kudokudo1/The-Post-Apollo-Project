@@ -217,7 +217,7 @@ for marker in (
 ):
     require(JOURNAL, marker, "journal encoding cache and durability")
 for marker in (
-    'function serializeJournal(schemaVersion, entries, previous)',
+    'function serializeJournal(schemaVersion, entries, previous, checkpointGeneration)',
     'cache.record === record',
     'JSON.stringify(record)',
     'JSON.stringify(schemaVersion)',

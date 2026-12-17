@@ -314,7 +314,7 @@ require(
 )
 require_regex(
     "widgets/GitW.qml",
-    r"GitRepositorySnapshotService \{.*id: repositorySnapshotService.*GitOperationJournalService \{.*id: operationJournalService.*GitBranchWorkspaceService \{.*operationJournal: operationJournalService.*snapshotService: repositorySnapshotService",
+    r"GitRepositorySnapshotService \{.*id: repositorySnapshotService.*GitJournalClient \{.*id: operationJournalService.*GitBranchWorkspaceService \{.*operationJournal: operationJournalService.*snapshotService: repositorySnapshotService",
     "GitW must inject shared snapshot + journal services into branch/workspace mutations",
 )
 require(

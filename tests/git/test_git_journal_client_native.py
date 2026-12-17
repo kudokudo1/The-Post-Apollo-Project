@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Exercise the GitW production owner mount and real FileView against synthetic data."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+assert os.environ.get("POST_APOLLO_GIT_RETIREMENT_SMOKE") == "CI_DISPOSABLE_ONLY"
+shell = (ROOT / "widgets/GitW.qml").read_text()
+client = (ROOT / "services/git/GitJournalClient.qml").read_text()
+mount = re.search(r"(?ms)^    GitJournalClient \{\n        id: operationJournalService\n.*?^    \}", shell)
+assert mount and shell.count("GitJournalClient {") == 1 and "GitOperationJournalService {" not in shell
+assert client.count("GitOperationJournalService {") == 1
+assert "deferInitialLoad: true" in client and 'Custody.claim(custody, "INLINE")' in client
+for forbidden in ("Quickshell.env(", "Process {", "Socket {", "FileView {", 'Custody.claim(custody, "WORKER")'):
+    assert forbidden not in client, forbidden
+
+with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
+    scratch = Path(tmp)
+    scene = scratch / "scene"
+    (scene / "services").mkdir(parents=True)
+    shutil.copytree(ROOT / "services/git", scene / "services/git")
+    qml = (ROOT / "tests/git/fixtures/GitJournalClientNative.qml").read_text()
+    assert qml.count("// EXACT_PRODUCTION_CLIENT") == 1
+    (scene / "shell.qml").write_text(qml.replace("// EXACT_PRODUCTION_CLIENT", mount.group()))
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    for key in ("HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR"):
+        path = scratch / key
+        path.mkdir(mode=0o700)
+        env[key] = str(path)
+    env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", DISPLAY="",
+               WAYLAND_DISPLAY="", POST_APOLLO_GIT_JOURNAL_DELTA="1")
+    run = subprocess.run(["qs", "-p", str(scene / "shell.qml"), "--no-color"],
+                         cwd=scene, env=env, text=True, capture_output=True, timeout=25)
+    output = run.stdout + run.stderr
+    print(output)
+    assert run.returncode == 0 and "GIT_JOURNAL_CLIENT_NATIVE_PASS" in output
+    assert not any(s in output for s in ("GIT_JOURNAL_CLIENT_FAIL", "TypeError:", "ReferenceError:", "Binding loop"))
+    data = Path(re.search(r"GIT_JOURNAL_CLIENT_DATA (.+)", output).group(1))
+    assert data.is_relative_to(scratch / "XDG_DATA_HOME")
+    checkpoint = json.loads((data / "git-operation-journal.json").read_text())
+    sidecar = json.loads((data / "git-operation-journal-delta.json").read_text())
+    assert checkpoint["checkpointGeneration"] == sidecar["baseGeneration"]
+    assert checkpoint["checkpointGeneration"] > 0 and sidecar["records"] == []
+    assert [(r["kind"], r["status"], r["repository"], r["undoState"]) for r in checkpoint["entries"]] == [
+        ("UNDO/FIXTURE", "COMPLETE", "/fixture/repo-a", "NOT_IMPLEMENTED"),
+        ("CONTROL/PULL", "FAILED", "/fixture/repo-b", "NOT_IMPLEMENTED"),
+        ("CONTROL/PULL", "COMPLETE", "/fixture/repo-a", "UNDONE"),
+    ]
+
+    # A separate fresh app goes through the actual PHASE BEFORE -> Git
+    # subprocess -> AFTER callbacks, against a synthetic file-only remote.
+    qml = (ROOT / "tests/git/fixtures/GitJournalClientPullNative.qml").read_text()
+    assert qml.count("// EXACT_PRODUCTION_CLIENT") == 1
+    (scene / "pull.qml").write_text(qml.replace("// EXACT_PRODUCTION_CLIENT", mount.group()))
+    git_env = dict(env, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_COUNT="1",
+                   GIT_CONFIG_KEY_0="core.hooksPath", GIT_CONFIG_VALUE_0=os.devnull, GIT_AUTHOR_NAME="Fixture",
+                   GIT_COMMITTER_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
+                   GIT_COMMITTER_EMAIL="fixture@example.test", GIT_TERMINAL_PROMPT="0")
+
+    def git(*args):
+        return subprocess.check_output(["git", *map(str,args)], env=git_env,
+                                       cwd=scratch, text=True).strip()
+
+    remote, author, local = (scratch / x for x in ("remote.git", "author", "local"))
+    git("init", "-q", "--bare", "-b", "main", remote)
+    git("init", "-q", "-b", "main", author)
+    git("-C", author, "commit", "-qm", "initial", "--allow-empty")
+    git("-C", author, "push", "-q", remote, "main")
+    git("clone", "-q", remote, local)
+    git("-C", author, "commit", "-qm", "advance", "--allow-empty")
+    git("-C", author, "push", "-q", remote, "main")
+    assert git("-C", local, "rev-parse", "HEAD") != git("-C", author, "rev-parse", "HEAD")
+
+    pull_env = dict(git_env, GIT_JOURNAL_FIXTURE_REPO=str(local))
+    def verify_pull(mode, expected, fail=False):
+        r = subprocess.run(["qs", "-p", str(scene / "pull.qml"), "--no-color"],
+                           cwd=scene, env=dict(pull_env, GIT_JOURNAL_FIXTURE_VERIFY=mode,
+                                               GIT_JOURNAL_FIXTURE_SAVE_FAIL="1" if fail else "0"),
+                           text=True, capture_output=True, timeout=25)
+        outcome = r.stdout + r.stderr
+        print(outcome)
+        assert r.returncode == 0 and expected in outcome
+        assert not any(s in outcome for s in ("GIT_JOURNAL_CLIENT_PULL_FAIL", "TypeError:", "ReferenceError:"))
+        directory = Path(re.search(r"GIT_JOURNAL_CLIENT_PULL_DATA (.+)", outcome).group(1))
+        assert directory.is_relative_to(scratch / "XDG_DATA_HOME")
+        return directory
+
+    pull_data = verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS")
+    assert verify_pull("1", "GIT_JOURNAL_CLIENT_PULL_FRESH_REPLAY_PASS") == pull_data
+    local_head = git("-C", local, "rev-parse", "HEAD")
+    assert local_head == git("-C", author, "rev-parse", "HEAD")
+
+    git("-C", author, "commit", "-qm", "must not be pulled", "--allow-empty")
+    git("-C", author, "push", "-q", remote, "main")
+    assert local_head != git("-C", author, "rev-parse", "HEAD")
+    target = pull_data / "git-operation-journal-delta.json"
+    target.rename(pull_data / "disposable-first-pull-sidecar.json")
+    target.mkdir()
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS", fail=True) == pull_data
+    assert git("-C", local, "rev-parse", "HEAD") == local_head
+
+print("Single-owner GitW native mount, journal receipts, and disk partitions: PASS")

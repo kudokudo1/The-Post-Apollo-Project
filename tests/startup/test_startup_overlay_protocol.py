@@ -56,6 +56,26 @@ class StartupIdentity(unittest.TestCase):
         qs_witness=(ROOT/"components/StartupReadinessWitness.qml").read_text()
         self.assertEqual(qs_witness.count("function onFrameSwapped()"),2)
         self.assertIn("topPainted && bottomPainted",qs_witness)
+    def test_appearance_matches_toast_source(self):
+        path = ROOT/"scripts/startup_overlay_visual.py"
+        spec = importlib.util.spec_from_file_location("appearance", path)
+        appearance = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(appearance)
+        popup = (ROOT/"modules/Notifications.qml").read_text()
+        self.assertEqual(appearance.SIZE, (444,164))
+        self.assertEqual(appearance.MARGINS, (2,3))
+        self.assertEqual(appearance.CARD, (12,2,420,150))
+        self.assertIn("implicitWidth: 444", popup)
+        self.assertIn("implicitHeight: 164", popup)
+        self.assertIn("closeGlowSpread: 4", popup)
+        self.assertIn("closeGlowOpacity: 0.55", popup)
+        self.assertIn("wideGlowSpread: 12", popup)
+        self.assertIn("wideGlowOpacity: 0.14", popup)
+        palette=appearance.palette(ROOT)
+        for name, hex_color in appearance.DEFAULT_INK.items():
+            self.assertEqual(palette[name], tuple(int(hex_color[i:i+2],16) / 255
+                                                  for i in (1,3,5)))
+
 
 if __name__=="__main__":
     unittest.main()

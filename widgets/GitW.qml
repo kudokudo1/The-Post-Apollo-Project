@@ -2805,6 +2805,7 @@ PanelWindow {
     GitBranchWorkspaceService {
         id: branchWorkspaceService
         operationJournal: operationJournalService
+        selectionEpoch: gitService.repoSelectionEpoch
         snapshotService: repositorySnapshotService
         repositoryPath:
             gitService.repoIsLocal

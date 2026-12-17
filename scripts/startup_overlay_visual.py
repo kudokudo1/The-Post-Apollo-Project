@@ -20,7 +20,7 @@ def palette(root):
             for name, fallback in DEFAULT_INK.items()}
 
 
-def render(cr, cairo, colors, elapsed, label, percent):
+def render(cr, cairo, colors, elapsed, label, percent, panel_count):
     rim, ink, dark = colors["orange"], colors["omnitrix"], colors["dark"]
     x,y,w,h = CARD
     cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -43,6 +43,12 @@ def render(cr, cairo, colors, elapsed, label, percent):
             (137,10,"cyan",f"ELAPSED  //  {elapsed:.2f} s")):
         cr.set_source_rgb(*colors[token]); cr.set_font_size(size)
         cr.move_to(x+15,baseline); cr.show_text(text)
+
+    if panel_count is not None:
+        stages = f"PANELS  //  {panel_count}/2 ({panel_count * 50}%)"
+        cr.set_font_size(10)
+        cr.move_to(x+w-15-cr.text_extents(stages).x_advance,137)
+        cr.show_text(stages)
 
     # EnergyProgressFace / EnergyBeamFlow: recessed track, dark-to-green
     # voltage gradient with light stripes and a broad rounded optical head.

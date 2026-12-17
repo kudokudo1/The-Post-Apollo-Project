@@ -149,6 +149,7 @@ AppControlPanel {
     property int recentModeIndex: appsModeIndex
     property double lastMenuCloseMs: 0
     property int selectedModeIndex: appsModeIndex
+    property string initialOpenMode: ""
     property int selectedResultIndex: 0
 
     property bool keyboardActive: false
@@ -28046,8 +28047,11 @@ AppControlPanel {
             const recentEnough =
                 lastMenuCloseMs > 0
                 && (nowMs - lastMenuCloseMs) <= modeMemoryDurationMs;
-            const reopenMode =
-                recentEnough
+            const explicitEarlyMode = lastMenuCloseMs === 0
+                ? initialOpenMode : "";
+            const reopenMode = explicitEarlyMode === "FAVORITES" ? favoritesModeIndex
+                : explicitEarlyMode === "APPS" ? appsModeIndex
+                : recentEnough
                 && recentModeIndex >= 0
                 && recentModeIndex < modes.length
                 ? recentModeIndex
@@ -28080,6 +28084,8 @@ AppControlPanel {
             openStage = traceAppControlOpen("selection-row", openTrace, openStage);
 
             resetDetailActionSelection();
+            if (explicitEarlyMode === "FAVORITES" && favoritesScopeMode === favoritesScopeCombi)
+                ensureCombiCatalog();
             traceAppControlOpen("selection-detail", openTrace, openStage);
             openStage = traceAppControlOpen("selection", openTrace, selectionStart);
             scheduleRunKillProbe();

@@ -656,7 +656,7 @@ PanelWindow {
                     shadowHorizontalOffset: -1
                     shadowVerticalOffset: 6
                     shadowColor: deck.housingMaterial.recess
-                    shadowOpacity: 0.88
+                    shadowOpacity: 0.94
                 }
                 ShapePath {
                     id: castOutline
@@ -689,7 +689,7 @@ PanelWindow {
             // blur. The bottom band has smooth tails, no new hard outline.
             component ShadowWeightStrip: Canvas {
                 id: strip
-                required property int edge // -1 left, 0 bottom, 1 right
+                required property int edge // -1 left, 0 bottom, 1 right, 2 top
                 property color ink: deck.housingMaterial.recess
                 property real corner: housing.cut
                 visible: width > 0 && height > 0
@@ -709,7 +709,7 @@ PanelWindow {
                     if (edge===0) {
                         // Keep the lobe's depth fixed when the output clips it.
                         falloff=ctx.createLinearGradient(0,0,0,20);
-                        [[0,0.08],[0.20,0.21],[0.40,0.43],[0.55,0.34],
+                        [[0,0.08],[0.20,0.21],[0.40,0.48],[0.55,0.38],
                          [0.72,0.12],[0.88,0.03],[1,0]].forEach(stop =>
                             falloff.addColorStop(stop[0],color(stop[1])))
                         taper=ctx.createLinearGradient(0,0,w,0);
@@ -718,13 +718,25 @@ PanelWindow {
                         [[0,0],[end,0.08],[shoulder,1],[1-shoulder,1],
                          [1-end,0.08],[1,0]].forEach(stop =>
                             taper.addColorStop(stop[0],opacity(stop[1])))
+                    } else if (edge===2) {
+                        // Carry the side weight along both shoulders, then
+                        // feather it away toward the center of the upper lip.
+                        const top=deck.castTop
+                        falloff=ctx.createLinearGradient(0,0,0,Math.max(1,h));
+                        [[0,0.06],[Math.min(0.45,(top+1)/h),0.36],[0.63,0.23],[1,0]].forEach(stop =>
+                            falloff.addColorStop(stop[0],color(stop[1])))
+                        taper=ctx.createLinearGradient(0,0,w,0);
+                        const shoulder=Math.min(0.13,(corner+deck.castLeft)/w);
+                        [[0,0],[shoulder,1],[0.22,0.77],[0.39,0.26],[0.50,0],
+                         [0.61,0.26],[0.78,0.77],[1-shoulder,1],[1,0]].forEach(stop =>
+                            taper.addColorStop(stop[0],opacity(stop[1])))
                     } else {
                         const start=edge<0 ? w : 0
                         falloff=ctx.createLinearGradient(start,0,start+(edge<0 ? -14 : 14),0);
                         [[0,0.34],[0.30,0.28],[0.58,0.13],[0.82,0.03],[1,0]].forEach(stop =>
                             falloff.addColorStop(stop[0],color(stop[1])))
                         taper=ctx.createLinearGradient(0,0,0,h);
-                        [[0,0],[0.27,0.04],[0.56,0.44],[0.82,0.90],
+                        [[0,0.49],[0.27,0.43],[0.56,0.65],[0.82,0.95],
                          [0.96,1],[1,0.04]].forEach(stop =>
                             taper.addColorStop(stop[0],opacity(stop[1])))
                     }
@@ -745,6 +757,12 @@ PanelWindow {
                 edge: 1
                 x: deckFrame.x + deckFrame.width; y: deckFrame.y
                 width: deck.castRight; height: deckFrame.height
+            }
+            ShadowWeightStrip {
+                edge: 2
+                x: 0; y: 0
+                width: parent.width
+                height: deck.castTop > 0 ? deck.castTop + housing.topRise + 3 : 0
             }
             ShadowWeightStrip {
                 edge: 0

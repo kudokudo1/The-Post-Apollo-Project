@@ -13,6 +13,8 @@ on:
       - "tests/git/test_git_journal_private_custody_native.py"
       - "tests/git/test_git_journal_private_qt_broker_native.py"
       - "tests/git/test_git_journal_broker_pull_latency_native.py"
+      - "tests/git/test_git_journal_bounded_terminal_contract.py"
+      - "tests/git/fixtures/gitw_bounded_terminal.py"
       - "tests/git/fixtures/GitBrokerPullLatencyNative.qml"
       - "tests/git/fixtures/GitJournalBrokerPullFixture.qml"
       - "tests/git/fixtures/gitw_private_qt_broker.py"
@@ -65,6 +67,7 @@ jobs:
           python3 -B tests/git/test_git_journal_private_custody_native.py
           python3 -B tests/git/test_git_journal_private_qt_broker_native.py
           python3 -B tests/git/test_git_journal_broker_pull_latency_native.py
+          python3 -B tests/git/test_git_journal_bounded_terminal_contract.py
           python3 -B tests/git/test_git_branch_create_receipt_native.py
           python3 -B tests/git/test_git_commit_create_receipt_native.py
           python3 -B tests/git/test_git_stash_create_receipt_native.py

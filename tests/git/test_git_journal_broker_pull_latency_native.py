@@ -29,13 +29,13 @@ def wait_match(log, pattern, proc):
     raise AssertionError(log.read_text())
 
 
-def scenario(mode, fault=""):
+def scenario(mode, fault="", verify="full", shape="canonical"):
     with tempfile.TemporaryDirectory(prefix="gitw-private-owner-", dir="/tmp") as directory:
         root = Path(directory)
         scene = root / "scene"
         shutil.copytree(ROOT / "services/git", scene / "services/git")
         for name in ("GitJournalPrivateReview.js", "GitJournalPrivateWorkerNative.qml", "GitJournalBrokerPullFixture.qml",
-                     "gitw_private_qt_broker.py", "gitw_private_custody.py"):
+                     "gitw_private_qt_broker.py", "gitw_private_custody.py", "gitw_bounded_terminal.py"):
             shutil.copy2(FIX / name, scene / name)
         mount = MOUNT if mode == "inline" else MOUNT.replace("GitJournalClient {", "GitJournalBrokerPullFixture {", 1)
         (scene / "shell.qml").write_text((FIX / "GitBrokerPullLatencyNative.qml").read_text()
@@ -59,7 +59,7 @@ def scenario(mode, fault=""):
                    GITW_PRIVATE_FIXTURE_EPOCH=secrets.token_hex(20), GITW_PRIVATE_FIXTURE_TOKEN=secrets.token_hex(24),
                    GITW_PRIVATE_BROKER_SESSION=secrets.token_hex(24), GITW_PRIVATE_BENCH_MODE=mode,
                    GITW_PRIVATE_BENCH_GO=str(root / "go"), GITW_PRIVATE_QT_BROKER_PULL="1",
-                   GITW_PRIVATE_BROKER_PULL_FAULT=fault)
+                   GITW_PRIVATE_BROKER_PULL_FAULT=fault, GITW_PRIVATE_BROKER_VERIFY=verify)
 
         def git(*args):
             return subprocess.check_output(["git", *map(str, args)], cwd=root, env=env, text=True).strip()
@@ -81,6 +81,8 @@ def scenario(mode, fault=""):
         entries.append({"id":"protected-running", "status":"RUNNING", "repository":str(local),
                         "kind":"FIXTURE/DURABLE", "metadata":{"durableSession":True}})
         raw = json.dumps({"schemaVersion":1, "checkpointGeneration":7, "entries":entries}, separators=(",", ":")).encode()
+        if shape == "legacy":
+            raw = b" " + raw
         assert fault or 45_000_000 <= len(raw) <= 60_000_000
         log = root / "front.log"
         with log.open("w") as stream:
@@ -100,7 +102,9 @@ def scenario(mode, fault=""):
             if fault == "write":
                 delta.mkdir()
             else:
-                delta.write_text(json.dumps({"deltaVersion":1,"baseGeneration":7,"records":[]}))
+                seed_delta = [dict(entries[0], id=f"existing-delta-{i}", before=None, after=None)
+                              for i in range(47)] if shape == "rollover" else []
+                delta.write_text(json.dumps({"deltaVersion":1,"baseGeneration":7,"records":seed_delta}))
             (root / "go").write_text("ready")
             front.wait(timeout=23)
             output = log.read_text()
@@ -119,17 +123,25 @@ def scenario(mode, fault=""):
             if fault == "write":
                 assert not rows
             else:
-                record, = rows
+                if mode == "broker" and shape == "rollover":
+                    replay = {item["id"]: item for item in after["entries"]}
+                    replay.update({item["id"]: item for item in rows})
+                    record, = (r for r in replay.values()
+                               if r.get("metadata", {}).get("custodySession") == env["GITW_PRIVATE_FIXTURE_EPOCH"])
+                    assert after["checkpointGeneration"] > 7
+                else:
+                    record, = rows
                 assert record["status"] == ("RUNNING" if fault else "COMPLETE")
                 assert record["before"]["head"] == old
                 if not fault:
                     assert record["after"]["head"] == new
             peak_gap, wall, heartbeats = map(int, re.search(r"BROKER_PULL_STATS (\d+) (\d+) (\d+)", output).groups())
-            print(f"BROKER_PULL_PAIRED_PASS {mode} {fault or 'ok'} {len(raw)=} max_gap_ms={peak_gap} wall_ms={wall} pulses={heartbeats}", flush=True)
+            print(f"BROKER_PULL_PAIRED_PASS {mode} {fault or 'ok'} {verify} {shape} {len(raw)=} max_gap_ms={peak_gap} wall_ms={wall} pulses={heartbeats}", flush=True)
             print(" ".join(re.findall(r"BROKER_PULL_RECEIPT \w+ \w+ \d+", output)), flush=True)
             if mode == "broker" and not fault:
-                phases = re.findall(r"BROKER_PULL_PHASE (\w+) (\d+) (\d+)", output)
+                phases = re.findall(r"BROKER_PULL_PHASE (\w+) (\d+) (\d+) (\d+) (\w+)", output)
                 assert [row[0] for row in phases] == ["BEFORE", "AFTER"]
+                assert phases[-1][-1] == ("bounded" if verify == "bounded" and shape == "canonical" else "full"), output
                 print(f"BROKER_PULL_PHASE_US {phases}", flush=True)
         finally:
             if front.poll() is None:
@@ -137,8 +149,16 @@ def scenario(mode, fault=""):
                 front.wait(timeout=5)
 
 
-sequence = ("inline", "broker", "broker", "inline") if os.environ.get("POST_APOLLO_BROKER_REPEAT_PAIR") == "1" else ("inline", "broker")
-for branch in sequence:
-    scenario(branch)
-for fault in ("write", "lost-before"):
-    scenario("broker", fault)
+if os.environ.get("POST_APOLLO_BOUNDED_TERMINAL_ABBA") == "1":
+    for verify in ("full", "bounded", "bounded", "full"):
+        scenario("broker", verify=verify)
+    for shape in ("legacy", "rollover"):
+        scenario("broker", verify="bounded", shape=shape)
+else:
+    sequence = ("inline", "broker", "broker", "inline") if os.environ.get("POST_APOLLO_BROKER_REPEAT_PAIR") == "1" else ("inline", "broker")
+    for branch in sequence:
+        scenario(branch)
+    scenario("broker", verify="bounded")
+    for fault in ("write", "lost-before"):
+        scenario("broker", fault)
+        scenario("broker", fault, verify="bounded")

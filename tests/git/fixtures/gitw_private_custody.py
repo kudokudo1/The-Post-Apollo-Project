@@ -125,7 +125,7 @@ class Custody:
             raise Hold("NO EXACT RECEIPT")
         return receipt
 
-    def reconcile_held(self, base, delta):
+    def reconcile_held(self, base, delta, *, terminal_status=None, after_head=None):
         """Observe a clean fixture pair. Never repair or release a crash hold."""
         def load(path, maximum):
             if not path.is_relative_to(self.root):
@@ -169,19 +169,30 @@ class Custody:
                 return ("PAIR_INVALID_HELD", None)
             if row["status"] == "RUNNING" and row["metadata"].get("durableSession") is True:
                 return ("DURABLE_RUNNING_HELD", row["id"])
-            if row["status"] in ("COMPLETE", "FAILED") and row.get("after", {}).get("repository") == str(self.repo):
+            if (row["status"] in ("COMPLETE", "FAILED")
+                    and (terminal_status is None or row["status"] == terminal_status)
+                    and row.get("after", {}).get("repository") == str(self.repo)
+                    and (after_head is None or row["after"].get("head") == after_head)):
                 return ("TERMINAL_FOUND_WITHOUT_RELEASE_HELD", row["id"])
         except (KeyError, OSError, TypeError, ValueError, AttributeError, Hold):
             pass
         return ("PAIR_INVALID_HELD", None)
 
-    def clear_after_verified_terminal(self, receipt, operation_id, phase, base, delta):
+    def clear_after_verified_terminal(self, receipt, operation_id, phase, base, delta, *, bounded=None,
+                                      terminal_status=None, after_head=None):
         if (phase not in ("AFTER", "CANCEL") or receipt.get("phase") != phase
-                or receipt.get("operationId") != operation_id or self.child.poll() is not None
-                or self.reconcile_held(base, delta) != ("TERMINAL_FOUND_WITHOUT_RELEASE_HELD", operation_id)):
+                or receipt.get("acknowledged") is not True or receipt.get("operationId") != operation_id
+                or self.child.poll() is not None):
             raise Hold("TERMINAL RECEIPT OR READBACK MISSING")
+        independent = bool(bounded and bounded())
+        if not independent and self.reconcile_held(base, delta, terminal_status=terminal_status, after_head=after_head) \
+                != ("TERMINAL_FOUND_WITHOUT_RELEASE_HELD", operation_id):
+            raise Hold("TERMINAL RECEIPT OR READBACK MISSING")
+        if self.child.poll() is not None:
+            raise Hold("TERMINAL OWNER LOST DURING VERIFICATION")
         self.marker.unlink()
         self.sync_dir()
+        return "bounded" if independent else "full"
 
     def hand_lock_to_child(self):
         info = os.fstat(self.lease)

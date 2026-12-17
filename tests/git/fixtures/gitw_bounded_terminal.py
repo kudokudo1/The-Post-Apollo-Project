@@ -1,0 +1,149 @@
+"""Fixture-only independent checkpoint witness, no file writes/reader authority."""
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+
+CHUNK = 128 * 1024
+CHECKPOINT_CAP = 64 * 1024 * 1024
+RECORD_CAP = 2 * 1024 * 1024
+SIDECAR_CAP = 1024 * 1024
+HEADER = re.compile(rb'\{"schemaVersion":1,"checkpointGeneration":([1-9][0-9]{0,8}),"entries":\[')
+
+
+def identity(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns, info.st_mtime_ns
+
+
+def regular_open(file, cap):
+    fd = os.open(file, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    stream = os.fdopen(fd, "rb")
+    info = os.fstat(fd)
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_nlink != 1 or not 0 < info.st_size <= cap):
+        stream.close()
+        raise ValueError("managed regular file outside bound")
+    return stream, identity(info)
+
+
+def stable(file, stream, expected):
+    return identity(os.fstat(stream.fileno())) == expected == identity(file.lstat())
+
+
+@dataclass(frozen=True)
+class Witness:
+    generation: int
+    file: tuple
+    digest: bytes
+    ids: frozenset
+    session: str
+
+
+def observe_checkpoint(base, session):
+    """Validate once record by record. No decoded records outlive the scan."""
+    try:
+        stream, start = regular_open(base, CHECKPOINT_CAP)
+        with stream:
+            head = stream.read(CHUNK)
+            header = HEADER.match(head)
+            if not header:
+                return None
+            generation = int(header[1])
+            # Canonical fast lane is ASCII. Non-ASCII legacy goes to full;
+            # even a line escaped by JSON remains a valid ASCII canonical row.
+            buffer = head[header.end():].decode("ascii")
+            digest = hashlib.sha256(head)
+            ids = set()
+            decoder = json.JSONDecoder()
+            need_record = False
+
+            def more():
+                nonlocal buffer
+                block = stream.read(CHUNK)
+                digest.update(block)
+                buffer += block.decode("ascii")
+                return bool(block)
+
+            while True:
+                if not buffer and not more():
+                    return None
+                if buffer[0] == "]":
+                    if need_record:
+                        return None
+                    while len(buffer) < 2 and more():
+                        pass
+                    if buffer != "]}" or stream.read(1) or not stable(base, stream, start):
+                        return None
+                    return Witness(generation, start, digest.digest(), frozenset(ids), session)
+                while True:
+                    try:
+                        row, end = decoder.raw_decode(buffer)
+                        break
+                    except ValueError:
+                        if len(buffer) > RECORD_CAP or not more():
+                            return None
+                if (end > RECORD_CAP or not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                        or not row["id"] or len(row["id"]) > 128 or row["id"] in ids or len(ids) >= 500
+                        or row.get("metadata", {}).get("custodySession") == session):
+                    return None
+                ids.add(row["id"])
+                del row
+                buffer = buffer[end:]
+                if not buffer and not more():
+                    return None
+                if buffer[0] == ",":
+                    buffer = buffer[1:]
+                    need_record = True
+                elif buffer[0] == "]":
+                    need_record = False
+                else:
+                    return None
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+        return None
+
+
+def terminal_from_unchanged_checkpoint(base, delta, witness, intent, operation, phase, succeeded, after_head):
+    """No full terminal JSON parse. Still stream the unchanged base SHA-256."""
+    if witness is None or witness.session != intent.get("session"):
+        return False
+    try:
+        stream, opened = regular_open(base, CHECKPOINT_CAP)
+        with stream:
+            if (opened != witness.file or hashlib.file_digest(stream, "sha256").digest() != witness.digest
+                    or not stable(base, stream, opened)):
+                return False
+        stream, observed = regular_open(delta, SIDECAR_CAP)
+        with stream:
+            raw = stream.read(SIDECAR_CAP + 1)
+            if len(raw) != observed[2] or not stable(delta, stream, observed):
+                return False
+        side = json.loads(raw)
+        records = side["records"]
+        if (side["deltaVersion"] != 1 or type(side["baseGeneration"]) is not int
+                or side["baseGeneration"] != witness.generation or not isinstance(records, list)
+                or not 0 < len(records) < 48 or operation in witness.ids):
+            return False
+        ids = set()
+        expected, = (row for row in records if row["id"] == operation)
+        for row in records:
+            if not isinstance(row["id"], str) or not row["id"] or row["id"] in ids:
+                return False
+            ids.add(row["id"])
+        metadata = expected["metadata"]
+        wanted = "COMPLETE" if phase == "AFTER" and succeeded else "FAILED"
+        return (sum(r.get("metadata", {}).get("custodySession") == intent["session"]
+                    and r.get("metadata", {}).get("custodyRequestId") == intent["before"]["requestId"]
+                    for r in records) == 1
+                and metadata["custodySession"] == intent["session"]
+                and metadata["custodyRequestId"] == intent["before"]["requestId"]
+                and metadata["durableSession"] is True and expected["kind"] == "CONTROL/PULL"
+                and expected["status"] == wanted and expected["repository"] == intent["before"]["repository"]
+                and expected["before"]["head"] == intent["head"]
+                and expected["after"]["repository"] == intent["before"]["repository"]
+                and expected["after"]["head"] == after_head
+                and identity(base.lstat()) == opened and identity(delta.lstat()) == observed)
+    except (OSError, KeyError, AttributeError, ValueError, TypeError, RecursionError):
+        return False

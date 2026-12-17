@@ -38,7 +38,7 @@ for mode in ("clean", "wrong-session", "wrong-release", "qt-loss", "broker-loss"
         scene = root / "scene"
         shutil.copytree(ROOT / "services/git", scene / "services/git")
         for name in ("GitJournalPrivateReview.js", "GitJournalPrivateWorkerNative.qml",
-                     "GitJournalPrivateQtBrokerNative.qml", "gitw_private_qt_broker.py", "gitw_private_custody.py"):
+                     "GitJournalPrivateQtBrokerNative.qml", "gitw_private_qt_broker.py", "gitw_private_custody.py", "gitw_bounded_terminal.py"):
             shutil.copy2(ROOT / "tests/git/fixtures" / name, scene / name)
         env = {k:v for k,v in os.environ.items() if k not in ("WAYLAND_SOCKET", "SWAYSOCK", "DBUS_SESSION_BUS_ADDRESS")}
         for key in ("HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"):

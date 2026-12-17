@@ -900,7 +900,7 @@ PanelWindow {
                             return;
                         }
                         shiftCandidate = false;
-                        if (browserControls.searchEditing || ownedGain.sliderHasFocus
+                        if (browserControls.searchEditing || ownedGain.sliderHasFocus || seekBar.sliderHasFocus
                                 || event.modifiers !== Qt.NoModifier)
                             return;
                         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -1054,6 +1054,20 @@ PanelWindow {
                             left: parent.left; right: parent.right
                         }
                         height: 2 * keyHeight + spacing
+
+                        MediaDeckSeekBar {
+                            id: seekBar
+                            objectName: "mediaDeckSeekBar"
+                            x: transportGrid.keyWidth + transportGrid.spacing
+                            y: transportGrid.keyHeight + transportGrid.spacing
+                            width: 3 * transportGrid.keyWidth + 2 * transportGrid.spacing
+                            height: transportGrid.keyHeight
+                            exposed: deck.menuOpen
+                            externalMode: deck.transportMode === "mpris"
+                            player: externalMode && exposed ? mediaAdapter.activePlayer : null
+                            localSession: !externalMode && exposed && headless.loaded?.ref?.source === "local-mpd"
+                                && headless.snapshot ? headless.snapshot.session : null
+                        }
 
                         Repeater {
                             model: [

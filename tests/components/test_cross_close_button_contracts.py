@@ -65,17 +65,19 @@ for scope in ("widgets", "modules", "components"):
 # stock, and Close is never marked destructive.
 allowed = {
     "accentColor": "Colors.red",
-    "hoverForegroundColor": "Colors.red",
-    "pressedFillColor": "Colors.red",
-    "pressedBorderColor": "Colors.black",
-    "pressedContentGlowColor": "Colors.red",
-    "pressedSoftGlowColor": "Colors.red",
-    "pressedWideGlowColor": "Colors.red",
+    "redActionFace": "!useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)",
+    "hoverForegroundColor": "useStandardActionFace ? Colors.orange : Colors.red",
+    "pressedFillColor": "useStandardActionFace ? Colors.magenta : Colors.red",
+    "pressedBorderColor": "useStandardActionFace ? Colors.magenta : Colors.black",
+    "pressedContentGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
+    "pressedSoftGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
+    "pressedWideGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
 }
 color_or_glow = re.compile(
     r"(?m)^\s*(\w*(?:Color|Opacity|Enabled|Spread|Margin|Radius|Samples|BorderWidth)"
     r"|redActionFace|normalFace|destructive|trackLabelGlowLocally)\s*:\s*(.*?)\s*$"
 )
+has("property bool useStandardActionFace: false")
 found = color_or_glow.findall(CROSS)
 assert sorted(k for k, _ in found) == sorted(allowed), found
 for key, value in found:

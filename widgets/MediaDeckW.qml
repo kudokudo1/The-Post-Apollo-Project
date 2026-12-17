@@ -972,7 +972,7 @@ PanelWindow {
                         deckHost: deck
                         controller: headless
                         moldedKeys: deck.moldedTransportControls
-                        opacity: deck.transportMode === "mpd" ? 1.0 : 0.30
+                        unavailableDecorationOpacity: 0.30
                         enabled: deck.transportMode === "mpd"
                     }
 
@@ -1015,7 +1015,10 @@ PanelWindow {
                                 width: (transportGrid.width - 3 * transportGrid.spacing) / 4
                                 height: 38
                                 radius: 3
-                                opacity: transportKey.canControl ? 1.0 : 0.45
+                                objectName: "mediaDeckTransportKey_" + modelData.action
+                                enabled: transportKey.canControl
+                                Accessible.role: Accessible.Button
+                                Accessible.name: modelData.label
                                 color: keyMouse.pressed ? deck.plasticMaterial.recess
                                     : keyMouse.containsMouse ? Qt.lighter(deck.plasticMaterial.base, 1.25) : deck.plasticMaterial.base
                                 border.width: 1
@@ -1049,10 +1052,12 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     textFormat: Text.StyledText
                                     id: transportInk
+                                    objectName: "mediaDeckTransportInk"
                                     text: transportKey.modelData.label.replace(/[-–—]/g,
-                                        mark => "<font color='" + Colors.white + "'>" + mark + "</font>")
+                                        mark => "<font color='" + (transportKey.canControl ? Colors.white : Colors.black) + "'>" + mark + "</font>")
                                     font.pixelSize: 11
-                                    color: keyMouse.pressed ? Colors.black : keyMouse.containsMouse ? Colors.orange : Colors.white
+                                    color: !transportKey.canControl || keyMouse.pressed ? Colors.black
+                                        : keyMouse.containsMouse ? Colors.orange : Colors.white
                                 }
                                 SafeDropShadow {
                                     anchors.fill: transportInk

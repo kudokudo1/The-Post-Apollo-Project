@@ -1290,20 +1290,18 @@ Scope {
             started = Date.now();
         }
 
-        if (!localUnchanged) {
-            for (let i = 0; i < nextLocalRows.length; ++i)
-                localBranchRows.append(nextLocalRows[i]);
-        }
+        // Publish each changed list in one Qt model insertion. Inserting
+        // one ref at a time repeatedly updates the menu's dependent views.
+        if (!localUnchanged && nextLocalRows.length > 0)
+            localBranchRows.append(nextLocalRows);
 
         if (trace) {
             localMs = Date.now() - started;
             started = Date.now();
         }
 
-        if (!remoteUnchanged) {
-            for (let i = 0; i < nextRemoteRows.length; ++i)
-                remoteBranchRows.append(nextRemoteRows[i]);
-        }
+        if (!remoteUnchanged && nextRemoteRows.length > 0)
+            remoteBranchRows.append(nextRemoteRows);
 
         if (trace) {
             remoteMs = Date.now() - started;

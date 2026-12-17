@@ -37,8 +37,8 @@ for name in ("metadata=", "clears=", "local=", "remote=", "topology=", "total=")
 assert "function branchModelMatches(model, rows, roles)" in service
 assert "if (!localUnchanged)" in service
 assert "if (!remoteUnchanged)" in service
-assert "localBranchRows.append(nextLocalRows[i]);" in service
-assert "remoteBranchRows.append(nextRemoteRows[i]);" in service
+assert "localBranchRows.append(nextLocalRows);" in service
+assert "remoteBranchRows.append(nextRemoteRows);" in service
 # Preserve BranchMap delegates by SHA across repeated GitService publications.
 assert "function reconcileTopologyRows()" in service
 assert "const topologyDelta = reconcileTopologyRows();" in service

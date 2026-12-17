@@ -2900,6 +2900,15 @@ PanelWindow {
                             ? Colors.orange
                             : Colors.cyan
 
+                        readonly property bool semanticSystemReadout:
+                            !!modelData && !!modelData._systemRecord
+                        readonly property color dataAccent:
+                            cpuPlusWindow.monitorEntryAccent(modelData)
+
+                        readonly property bool dataInViewport:
+                            y + height > monitorSelectorScroll.contentY
+                            && y < monitorSelectorScroll.contentY + monitorSelectorScroll.height
+
                         width: monitorSelectorColumn.width
                         height: 50
 
@@ -3064,29 +3073,29 @@ PanelWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 3
 
-                                GohuText {
+                                SystemSlashText {
                                     width: parent.width
-
-                                    text:
-                                        cpuPlusWindow.monitorEntryTitle(
-                                            monitorRowButton.modelData
-                                        )
+                                    useSlashInk: false
+                                    useDataInk: monitorRowButton.semanticSystemReadout && !monitorRowButton.isPressed
+                                    halo: monitorRowButton.dataInViewport
+                                    haloColor: monitorRowButton.dataAccent
+                                    plainValue: cpuPlusWindow.monitorEntryTitle(monitorRowButton.modelData)
 
                                     font.pixelSize: 10
-                                    color: monitorRowButton.foreground
+                                    color: useDataInk ? monitorRowButton.dataAccent : monitorRowButton.foreground
                                     elide: Text.ElideRight
                                 }
 
-                                GohuText {
+                                SystemSlashText {
                                     width: parent.width
-
-                                    text:
-                                        cpuPlusWindow.monitorEntryMetric(
-                                            monitorRowButton.modelData
-                                        )
+                                    useSlashInk: false
+                                    useDataInk: monitorRowButton.semanticSystemReadout && !monitorRowButton.isPressed
+                                    halo: monitorRowButton.dataInViewport
+                                    haloColor: monitorRowButton.dataAccent
+                                    plainValue: cpuPlusWindow.monitorEntryMetric(monitorRowButton.modelData)
 
                                     font.pixelSize: 8
-                                    color: monitorRowButton.foreground
+                                    color: useDataInk ? monitorRowButton.dataAccent : monitorRowButton.foreground
                                     opacity: 0.88
                                     elide: Text.ElideRight
                                 }

@@ -645,7 +645,7 @@ PanelWindow {
                     shadowHorizontalOffset: -1
                     shadowVerticalOffset: 6
                     shadowColor: deck.housingMaterial.recess
-                    shadowOpacity: 0.76
+                    shadowOpacity: 0.88
                 }
                 ShapePath {
                     id: castOutline
@@ -671,6 +671,74 @@ PanelWindow {
                         ]
                     }
                 }
+            }
+
+            // A little extra contact weight only where the chassis is lower.
+            // Each texture is a narrow edge strip, not a second deck-sized
+            // blur. The bottom band has smooth tails, no new hard outline.
+            component ShadowWeightStrip: Canvas {
+                id: strip
+                required property int edge // -1 left, 0 bottom, 1 right
+                property color ink: deck.housingMaterial.recess
+                property real corner: housing.cut
+                visible: width > 0 && height > 0
+                onInkChanged: requestPaint()
+                onCornerChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    const w=width, h=height
+                    if (w<=0 || h<=0) return
+                    const ctx=getContext("2d")
+                    ctx.save()
+                    ctx.clearRect(0,0,w,h)
+                    const color=alpha => Qt.rgba(ink.r,ink.g,ink.b,alpha)
+                    const opacity=alpha => Qt.rgba(0,0,0,alpha)
+                    let falloff, taper
+                    if (edge===0) {
+                        // Keep the lobe's depth fixed when the output clips it.
+                        falloff=ctx.createLinearGradient(0,0,0,20);
+                        [[0,0.08],[0.20,0.21],[0.40,0.43],[0.55,0.34],
+                         [0.72,0.12],[0.88,0.03],[1,0]].forEach(stop =>
+                            falloff.addColorStop(stop[0],color(stop[1])))
+                        taper=ctx.createLinearGradient(0,0,w,0);
+                        const shoulder=Math.min(0.44,(corner+38)/w)
+                        const end=Math.min(shoulder,(corner+1)/w);
+                        [[0,0],[end,0.08],[shoulder,1],[1-shoulder,1],
+                         [1-end,0.08],[1,0]].forEach(stop =>
+                            taper.addColorStop(stop[0],opacity(stop[1])))
+                    } else {
+                        const start=edge<0 ? w : 0
+                        falloff=ctx.createLinearGradient(start,0,start+(edge<0 ? -14 : 14),0);
+                        [[0,0.34],[0.30,0.28],[0.58,0.13],[0.82,0.03],[1,0]].forEach(stop =>
+                            falloff.addColorStop(stop[0],color(stop[1])))
+                        taper=ctx.createLinearGradient(0,0,0,h);
+                        [[0,0],[0.27,0.04],[0.56,0.44],[0.82,0.90],
+                         [0.96,1],[1,0.04]].forEach(stop =>
+                            taper.addColorStop(stop[0],opacity(stop[1])))
+                    }
+                    ctx.fillStyle=falloff
+                    ctx.fillRect(0,0,w,h)
+                    ctx.globalCompositeOperation="destination-in"
+                    ctx.fillStyle=taper
+                    ctx.fillRect(0,0,w,h)
+                    ctx.restore()
+                }
+            }
+            ShadowWeightStrip {
+                edge: -1
+                x: 0; y: deckFrame.y
+                width: deck.castLeft; height: deckFrame.height
+            }
+            ShadowWeightStrip {
+                edge: 1
+                x: deckFrame.x + deckFrame.width; y: deckFrame.y
+                width: deck.castRight; height: deckFrame.height
+            }
+            ShadowWeightStrip {
+                edge: 0
+                x: deckFrame.x; y: deckFrame.y + deckFrame.height
+                width: deckFrame.width; height: deck.castBottom
             }
         }
     }

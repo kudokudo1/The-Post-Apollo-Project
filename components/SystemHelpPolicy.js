@@ -9,14 +9,18 @@ function slashInk(value) {
 }
 
 // Data text inherits the section ink; only punctuation and units are white.
-function dataInk(value) {
+function dataInk(value, separatorInk) {
+    const interactiveInk = /^#[0-9a-f]{6}$/i.test(separatorInk || "") ? separatorInk : "";
     const raw = String(value ?? "");
-    const syntax = /\/+|%|[.,](?=\d)|°[CF]\b|\b(?:[KMGTPE]i?B|B|[kKMGT]?Hz|W|RPM|MT\/s)\b(?:\/s\b)?/g;
+    const syntax = /\/+|•|%|[.,](?=\d)|°[CF]\b|\b(?:[KMGTPE]i?B|B|[kKMGT]?Hz|W|RPM|MT\/s)\b(?:\/s\b)?/g;
     let result = "", offset = 0, token;
     const escaped = text => text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
     while ((token = syntax.exec(raw)) !== null) {
         if (/^[A-Za-z]/.test(token[0]) && !/\d[ \t]*$/.test(raw.slice(0, token.index))) continue;
-        result += escaped(raw.slice(offset, token.index)) + '<font color="#ffffff">' + escaped(token[0]) + '</font>';
+        if (token[0] === "•" && !interactiveInk) continue;
+        const ink = interactiveInk && (/^\/+$/.test(token[0]) || token[0] === "•")
+            ? interactiveInk : "#ffffff";
+        result += escaped(raw.slice(offset, token.index)) + '<font color="' + ink + '">' + escaped(token[0]) + '</font>';
         offset = syntax.lastIndex;
     }
     return result + escaped(raw.slice(offset));

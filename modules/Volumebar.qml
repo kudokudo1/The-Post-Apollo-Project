@@ -12,6 +12,11 @@ DockButton {
     // Semantic border // follows the live % text color
     borderEnabled: true
     normalBorderColor: Colors.white
+    // Shared dock palette: the owner window also clears selection on header X.
+    open: !!mixerWindow && mixerWindow.menuOpen
+    openFillColor: Colors.yellow
+    openForegroundColor: Colors.magenta
+    openGlowColor: Colors.magenta
 
     property int contentEdgePadding: 2
 
@@ -191,6 +196,7 @@ DockButton {
             // Both mute stars and all face parentheses remain white.
             GohuText {
                 id: volumebarIcon
+                objectName: "volume-dock-face"
                 anchors.fill: parent
                 textFormat: Text.StyledText
                 text: {
@@ -201,7 +207,8 @@ DockButton {
                     return root.icon;
                 }
                 font.pixelSize: 20
-                color: !root.ready
+                color: volumebarDock.open ? volumebarDock.foregroundColor
+                       : !root.ready
                        ? Colors.blue
                        : root.muted
                        ? Colors.yellow
@@ -210,6 +217,7 @@ DockButton {
 
             SafeDropShadow {
                 id: iconGlow
+                objectName: "volume-dock-face-glow"
 
                 anchors.fill: volumebarIcon
                 safeSource: volumebarIcon
@@ -223,7 +231,8 @@ DockButton {
 
                 opacity: volumebarDock.pressed ? 1.0 : volumebarDock.hovered ? 0.95 : 0.75
 
-                color: !root.ready ? Colors.blue : root.muted ? Colors.yellow : root.vol <= 15 ? Colors.cyan : root.volumeColor
+                color: volumebarDock.open ? volumebarDock.contentGlowColor
+                       : !root.ready ? Colors.blue : root.muted ? Colors.yellow : root.vol <= 15 ? Colors.cyan : root.volumeColor
 
                 transparentBorder: true
             }
@@ -238,6 +247,7 @@ DockButton {
 
             Text {
                 id: volumebarText
+                objectName: "volume-dock-readout"
                 anchors.fill: parent
                 textFormat: Text.StyledText
                 text: {
@@ -248,15 +258,14 @@ DockButton {
                     return root.vol.toString() + "<font color='" + Colors.white + "'>%</font>";
                 }
                 font.pixelSize: 20
-                color: !root.ready
-                       ? Colors.blue
-                       : root.muted
-                       ? Colors.white
-                       : root.volumeColor
+                color: root.ready && root.muted ? Colors.white
+                       : volumebarDock.open ? volumebarDock.foregroundColor
+                       : !root.ready ? Colors.blue : root.volumeColor
             }
 
             SafeDropShadow {
                 id: textGlow
+                objectName: "volume-dock-readout-glow"
                 anchors.fill: volumebarText
                 safeSource: volumebarText
                 horizontalOffset: 0
@@ -265,7 +274,8 @@ DockButton {
                 samples: 15
                 z: 2
                 opacity: volumebarDock.pressed ? 1.0 : volumebarDock.hovered ? 0.95 : 0.75
-                color: !root.ready ? Colors.blue : root.muted ? Colors.yellow : root.vol <= 15 ? Colors.cyan : root.volumeColor
+                color: volumebarDock.open ? volumebarDock.contentGlowColor
+                       : !root.ready ? Colors.blue : root.muted ? Colors.yellow : root.vol <= 15 ? Colors.cyan : root.volumeColor
                 transparentBorder: true
             }
         }

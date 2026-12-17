@@ -117,8 +117,15 @@ assert 'id: volumebarPercent' not in volume
 assert 'root.vol.toString() + "<font color=\'" + Colors.white + "\'>%</font>"' in volume
 assert 'text: "⊹˖"' not in volume
 assert 'return "<font color=\'" + Colors.white + "\'>⊹˖(</font>ᴗ˳ᴗ' in volume
-assert 'color: !root.ready' in volume
-assert 'root.muted\n                       ? Colors.white' in volume
+assert "open: !!mixerWindow && mixerWindow.menuOpen" in volume
+assert "openFillColor: Colors.yellow" in volume
+assert "openForegroundColor: Colors.magenta" in volume
+assert "openGlowColor: Colors.magenta" in volume
+assert volume.count("volumebarDock.open ? volumebarDock.foregroundColor") == 2
+assert volume.count("volumebarDock.open ? volumebarDock.contentGlowColor") == 2
+assert "color: root.ready && root.muted ? Colors.white" in volume
+assert ": !root.ready ? Colors.blue : root.volumeColor" in volume
+assert "if (mixerWindow) mixerWindow.toggle();" in volume
 assert volume.count("opacity: volumebarDock.pressed ? 1.0 : volumebarDock.hovered ? 0.95 : 0.75") == 2
 
 

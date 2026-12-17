@@ -35,6 +35,7 @@ PanelWindow {
     // MPD remains the default. MPRIS is opt-in and targets one explicitly
     // selected external player; it is not a loaded YouTube playlist.
     property string transportMode: "mpd"
+    readonly property bool moldedTransportControls: transportMode === "mpd" || transportMode === "mpris"
     property string catalogSource: "local-mpd"
     property int browseIndex: 0
     property int navigationZone: 1 // SOURCE / RESULTS / NOW
@@ -852,14 +853,14 @@ PanelWindow {
                         color: Colors.cyan
                         font.pixelSize: 16
                     }
-                    // MPD exposes the existing continuous molded housing under the controls.
-                    // Other transport modes retain their recessed mounting wells.
+                    // Both deck transports show continuous molded housing below.
+                    // Unrecognized modes retain the original mounting wells.
                     Repeater {
                         model: [modeRow, browserControls, transportGrid, audioTestButtons]
                         delegate: Rectangle {
                             required property var modelData
                             objectName: "mediaDeckControlMountingWell"
-                            readonly property bool backingEnabled: deck.transportMode !== "mpd"
+                            readonly property bool backingEnabled: !deck.moldedTransportControls
                             visible: backingEnabled && modelData.visible
                             x: modelData.x - 3
                             y: modelData.y - 2
@@ -881,7 +882,7 @@ PanelWindow {
 
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
-                            plasticMaterial: deck.transportMode === "mpd" ? ({
+                            plasticMaterial: deck.moldedTransportControls ? ({
                                 base: idleFillColor, edge: activeBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
@@ -895,7 +896,7 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
-                            plasticMaterial: deck.transportMode === "mpd" ? ({
+                            plasticMaterial: deck.moldedTransportControls ? ({
                                 base: idleFillColor, edge: activeBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
@@ -914,7 +915,7 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
-                            plasticMaterial: deck.transportMode === "mpd" ? ({
+                            plasticMaterial: deck.moldedTransportControls ? ({
                                 base: idleFillColor, edge: activeBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
@@ -942,7 +943,7 @@ PanelWindow {
                         height: 194
                         deckHost: deck
                         controller: headless
-                        moldedKeys: deck.transportMode === "mpd"
+                        moldedKeys: deck.moldedTransportControls
                         opacity: deck.transportMode === "mpd" ? 1.0 : 0.30
                         enabled: deck.transportMode === "mpd"
                     }
@@ -1053,6 +1054,10 @@ PanelWindow {
                                 height: 29
                                 label: modelData.label
                                 labelPixelSize: 10
+                                plasticMaterial: deck.moldedTransportControls ? ({
+                                    base: idleFillColor, edge: activeBorderColor,
+                                    highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                                }) : null
                                 available: deck.transportMode === "mpris"
                                 enabled: deck.transportMode === "mpris"
                                 onClicked: deck.handleAudioExperiment(modelData.action)

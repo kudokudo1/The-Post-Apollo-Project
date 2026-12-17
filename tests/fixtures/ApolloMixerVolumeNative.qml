@@ -54,7 +54,8 @@ ShellRoot {
             try {
                 const outputPicker = find(pane,"mixer-output-picker");
                 const launcher = find(outputPicker,"mixer-output-launcher");
-                check(launcher.width <= 120 && launcher.x === 0, "compact top-right output control");
+                check(launcher.width === launcher.height && launcher.label === "OUT" && outputPicker.x === 12,
+                      "compact square OUT above first strip on left");
                 check(pane.speakerOptions.length === 2 && pane.speakerOptions.indexOf(virtualOutput) < 0,
                       "physical speakers/headphones only");
                 check(!pane.requestSpeaker(phones) && observer.preferredDefaultAudioSink === null,
@@ -91,9 +92,14 @@ ShellRoot {
                 check(!!master && !!app && !!list, "master and playback faders mounted");
                 check(pane.input === input, "only exact current microphone is eligible");
                 check(!outputAudio.muted && !micAudio.muted && !firstAudio.muted, "opening never writes mute");
-                find(pane,"output-mute").leftClicked(null);
-                find(pane,"input-mute").leftClicked(null);
-                find(firstStrip,"stream-mute").leftClicked(null);
+                const muteButtons = [find(pane,"output-mute"), find(pane,"input-mute"), find(firstStrip,"stream-mute")];
+                for (const button of muteButtons) {
+                    check(button.redActionFace && Qt.colorEqual(button.color, button.idleFillColor)
+                          && !button.selected && button.label === "MUTE", "canonical red mute face");
+                    button.leftClicked(null);
+                    check(button.selected && button.label === "UNMUTE"
+                          && Qt.colorEqual(button.color, button.selectedFillColor), "canonical muted red face");
+                }
                 check(outputAudio.muted && micAudio.muted && firstAudio.muted && !secondAudio.muted,
                       "three distinct mute actions isolate exact endpoints and stream");
                 check(near(outputAudio.volume,1.15) && near(micAudio.volume,0.7)

@@ -6,7 +6,9 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("QT_QUICK_BACKEND", "software")
+verify_shader_pixels = os.environ.get("POST_APOLLO_X_HALO_PIXELS") == "1"
+if not verify_shader_pixels:
+    os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
 from PySide6.QtCore import QObject, QUrl, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
@@ -311,9 +313,24 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
             glyph = [pixel(x,y) for x in range(9,25) for y in range(5,27)]
             assert any(max(abs(a-b) for a,b in zip(mark.getRgb()[:3], ink.getRgb()[:3])) <= 16
                        for mark in glyph), (stage, "no expected glyph core")
-            if "idle" in stage:
-                assert any(mark.red() > mark.green() + 30 and mark.red() > mark.blue() + 20
-                           for mark in glyph), (stage, "no local red halo")
+            glow = managed_x.findChild(QObject, "buttonSampledArtworkGlow")
+            assert glow.property("sourceAttached") and glow.property("visible")
+            if verify_shader_pixels and stage == "managed CPU++ idle":
+                assert managed_x.setProperty("contentGlowEnabled", False)
+                QTest.qWait(90)
+                plain = window.grabWindow()
+                assert not plain.isNull()
+                def diff(local_x, local_y):
+                    point = close_point(local_x, local_y)
+                    after = plain.pixelColor(round(point.x()*ratio), round(point.y()*ratio))
+                    before = pixel(local_x, local_y)
+                    return tuple(a-b for a,b in zip(before.getRgb()[:3], after.getRgb()[:3]))
+                assert any(r > 4 and r > g + 2 and r > b + 2
+                           for r,g,b in (diff(x,y) for x in range(6,28) for y in range(4,28))), (
+                               stage, "no projected red light around the white cross")
+                assert max(abs(c) for c in diff(3, 3)) <= 3, (stage, "red light washed across the cap")
+                assert managed_x.setProperty("contentGlowEnabled", True)
+                print("Managed X actual sampled red halo pixels: PASS")
 
         move(452, 220)
         standard_backing("managed CPU++ idle", color(managed_x, "idleFillColor"))

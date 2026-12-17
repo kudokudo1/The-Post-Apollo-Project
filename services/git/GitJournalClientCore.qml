@@ -125,10 +125,27 @@ Scope {
             authority.error = "JOURNAL OWNER WRITE OUTCOME UNKNOWN";
     }
 
-    // Pull and Fetch share this receipt seam. Production still uses the
+    // Pull, Fetch, Track/Checkout and Push share this receipt seam. Production still uses the
     // same native inline save. A selected fixture transport is exclusive:
     // tickets and replies cannot reach or fall back to the inline owner.
     // Fix the ticket before either its work or its reply runs.
+    function journalKindForAction(action) {
+        switch (action) {
+        case "pull": return "CONTROL/PULL";
+        case "fetch": return "CONTROL/FETCH";
+        case "track-checkout": return "CONTROL/TRACK-CHECKOUT";
+        case "push": return "CONTROL/PUSH";
+        case "branch-create": return "BRANCH_WORKSPACE/CREATE";
+        case "commit-create": return "CHANGES/COMMIT";
+        default: return "";
+        }
+    }
+
+    function requestBranchCreateJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
+        return requestSyncJournal(phase, "branch-create", repository, epoch, operationId,
+            snapshot, metadata, detail, succeeded);
+    }
+
     function requestCommitCreateJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
         return requestSyncJournal(phase, "commit-create", repository, epoch, operationId,
             snapshot, metadata, detail, succeeded);
@@ -145,7 +162,7 @@ Scope {
         const current = authority.activeSync;
         const original = String(operationId || "");
         if (authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
-                || (action !== "pull" && action !== "fetch" && action !== "commit-create")
+                || !journalKindForAction(action)
                 || !snapshot || snapshot.repository !== repo
                 || (phase !== "BEFORE" && phase !== "AFTER" && phase !== "CANCEL")
                 || (phase === "BEFORE" ? (!!current || !!original)
@@ -195,8 +212,7 @@ Scope {
             if (repositoryPath.trim() !== ticket.repository || selectionEpoch !== ticket.epoch)
                 authority.error = "SYNC JOURNAL REPOSITORY OR SELECTION CHANGED";
             else {
-                const kind = ticket.action === "commit-create" ? "CHANGES/COMMIT"
-                    : "CONTROL/" + ticket.action.toUpperCase();
+                const kind = journalKindForAction(ticket.action);
                 operationId = beginForOwner(kind, request.snapshot, request.metadata, request);
                 acknowledged = !!operationId;
                 if (acknowledged)

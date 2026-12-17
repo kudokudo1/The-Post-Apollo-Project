@@ -61,6 +61,13 @@ Scope {
         const selectedProfile = profile === "REFS_ONLY" || profile === "PULL_REF_SAFE"
             ? profile : "FULL";
 
+        // A Push writes through configured pushurl/url rewrites rather than
+        // necessarily to the displayed fetch origin. Return only a private
+        // route fingerprint for the pre-dispatch check, never the URL.
+        const pushRemote = pendingLabel === "CONTROL BEFORE // PUSH"
+                && pendingContext.processAction === "push"
+            ? String(pendingContext.target || "").split("/")[0] : "";
+
         snapshotProcess.exec([
             "bash",
             "-lc",
@@ -68,13 +75,19 @@ Scope {
                 'repo="$1"',
                 CommitCreateWitness.shellFunction(),
                 'commit_create_start=""',
-                'if [ "$3" = "commit-create" ]; then',
+                'if [ "$5" = "commit-create" ]; then',
                 '  commit_create_start="$(commit_create_witness "$repo" staging)" || commit_create_start=""',
                 'fi',
                 'profile="$2"',
+                'push_remote="$3"',
+                'branch_create_start="$4"',
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "ERROR\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
+                'fi',
+                'if [ -n "$push_remote" ]; then',
+                '  push_route="$(set -o pipefail; git -C "$repo" remote get-url --push --all -- "$push_remote" 2>/dev/null | sha256sum)" || { printf "ERROR\\tPUSH ROUTE UNAVAILABLE\\n"; exit 22; }',
+                '  printf "PUSHROUTE\\t%s\\n" "${push_route%% *}"',
                 'fi',
                 'gitdir="$(git -C "$repo" rev-parse --git-dir 2>/dev/null || true)"',
                 'case "$gitdir" in /*) ;; "") ;; *) gitdir="$repo/$gitdir" ;; esac',
@@ -85,6 +98,10 @@ Scope {
                 'git -C "$repo" for-each-ref --format="REF%09%(refname)%09%(objectname)%09%(objecttype)" refs/heads refs/tags refs/remotes 2>/dev/null',
                 'git -C "$repo" for-each-ref --format="UPSTREAM%09%(refname:short)%09%(upstream:short)" refs/heads 2>/dev/null',
                 'printf "PROFILE\\t%s\\n" "$profile"',
+                'if [ -n "$branch_create_start" ]; then',
+                '  create_start="$(git -C "$repo" rev-parse --verify --end-of-options "${branch_create_start}^{commit}" 2>/dev/null)" || create_start=""',
+                '  printf "CREATESTART\\t%s\\n" "$create_start"',
+                'fi',
                 'if [ "$profile" = "REFS_ONLY" ]; then exit 0; fi',
                 'git -C "$repo" stash list --format="STASH%x09%gd%x09%H%x09%gs" 2>/dev/null || true',
                 'index_tree="$(git -C "$repo" write-tree 2>/dev/null || true)"',
@@ -130,7 +147,7 @@ Scope {
                 '  wt_dirty="$(git -C "$wt" status --porcelain=v1 --untracked-files=all 2>/dev/null | wc -l | tr -d " ")"',
                 '  printf "WORKTREE\\t%s\\t%s\\t%s\\t%s\\n" "$wt" "$wt_head" "$wt_branch" "$wt_dirty"',
                 'done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | sed -n "s/^worktree //p")',
-                'if [ "$3" = "commit-create" ]; then',
+                'if [ "$5" = "commit-create" ]; then',
                 '  admission="$(commit_create_witness "$repo")" || admission=""',
                 '  commit_create_end="$(commit_create_witness "$repo" staging)" || commit_create_end=""',
                 '  if [ -z "$commit_create_start" ] || [ "$commit_create_start" != "$commit_create_end" ]; then admission=""; fi',
@@ -140,10 +157,20 @@ Scope {
             "git-repository-snapshot",
             repo,
             selectedProfile,
+            pushRemote,
+            branchCreateStartSpec(),
             CommitCreateWitness.applies(pendingLabel, pendingContext) ? "commit-create" : ""
         ]);
 
         return requestId;
+    }
+
+    function branchCreateStartSpec() {
+        const context = pendingContext || {};
+        return pendingLabel === "BEFORE // CREATE"
+            && context.source === "GitBranchWorkspaceService" && context.operation === "create"
+            && Array.isArray(context.arguments)
+            ? String(context.arguments[1] || "HEAD") : "";
     }
 
     function parseSnapshot(text) {
@@ -154,9 +181,11 @@ Scope {
         const lines = String(text || "").split("\n");
 
         let commitCreateWitness;
+        let branchCreateStartOid;
         let branch = "";
         let head = "";
         let headRef = "";
+        let pushRouteDigest;
         let indexTree = "";
         let indexHash = "";
 
@@ -195,6 +224,18 @@ Scope {
 
             if (line.indexOf("COMMITCREATE\t") === 0) {
                 commitCreateWitness = line.slice(13);
+                continue;
+            }
+
+            if (line.indexOf("CREATESTART\t") === 0) {
+                branchCreateStartOid = line.slice(12);
+                continue;
+            }
+
+            if (line.indexOf("PUSHROUTE\t") === 0) {
+                const digest = line.slice(10);
+                if (/^[a-f0-9]{64}$/.test(digest))
+                    pushRouteDigest = digest;
                 continue;
             }
 
@@ -317,7 +358,9 @@ Scope {
         return {
             snapshotVersion: 1,
             commitCreateWitness: commitCreateWitness,
+            branchCreateStartOid: branchCreateStartOid,
             snapshotProfile: snapshotProfile,
+            pushRouteDigest: pushRouteDigest,
             requestId: pendingRequestId,
             repository: String(repositoryPath || ""),
             label: pendingLabel,

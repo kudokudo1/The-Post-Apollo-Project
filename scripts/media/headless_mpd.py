@@ -78,12 +78,15 @@ class MpdBackend:
         self.port = port
         self.timeout = timeout
 
+    def connect(self):
+        return socket.create_connection((self.host, self.port), self.timeout)
+
     def command(self, verb: str, *args: str | int | float) -> list[str]:
         if not verb.isascii() or not verb.replace("_", "").isalnum():
             raise MediaBackendError("INVALID_ARGUMENT", "Invalid MPD command")
         wire = verb + "".join(" " + mpd_quote(arg) for arg in args) + "\n"
         try:
-            with socket.create_connection((self.host, self.port), self.timeout) as conn:
+            with self.connect() as conn:
                 conn.settimeout(self.timeout)
                 with conn.makefile("r", encoding="utf-8", errors="replace") as reader:
                     greeting = reader.readline(256)

@@ -13,20 +13,27 @@ Item {
     property string note: "VERIFYING OWNER"
     readonly property bool available: monitoring && epoch.length === 32 && gain >= 0 && !command.running
 
+    function gainCommand(operation) {
+        const args = ["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/media_controller_cli.py")];
+        if (Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1")
+            args.push("--owned-hifi");
+        args.push(operation);
+        return args;
+    }
+
     function refresh() {
         if (!monitoring || command.running)
             return;
         operation = "read";
-        command.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/media/media_controller_cli.py"), "hifi-gain-read"]);
+        command.exec(gainCommand("hifi-gain-read"));
     }
     function setGain(value) {
         if (!available || !Number.isInteger(value) || value < 0 || value > 100 || value === gain
                 || (scale.stepGestureActive && strip.gestureEpoch !== epoch))
             return;
         operation = "set";
-        command.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/media/media_controller_cli.py"), "hifi-gain-set", epoch, String(value)]);
+        command.exec(gainCommand("hifi-gain-set").concat([epoch, String(value)]));
     }
     Component.onCompleted: refresh()
     onMonitoringChanged: {

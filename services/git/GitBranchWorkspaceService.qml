@@ -12,6 +12,9 @@ Scope {
     property string repositoryPath: ""
     property var operationJournal: null
     property var snapshotService: null
+    property int selectionEpoch: 0
+    property var branchCreateIntent: null
+    property var branchCreatePending: null
 
     property string pendingJournalId: ""
     property string pendingSnapshotRequest: ""
@@ -80,6 +83,8 @@ Scope {
 
     function clearPendingMutation() {
         pendingJournalId = "";
+        branchCreateIntent = null;
+        branchCreatePending = null;
         pendingSnapshotRequest = "";
         snapshotPhase = "";
         pendingOperation = "";
@@ -109,15 +114,68 @@ Scope {
         actionFinished(action, false, message);
     }
 
+    function createIntentCurrent(intent) {
+        return intent && actionBusy && pendingOperation === "create"
+            && operationJournal === intent.writer && selectionEpoch === intent.epoch
+            && String(repositoryPath || "").trim() === intent.repository
+            && pendingArguments.length === intent.arguments.length
+            && pendingArguments.every((value, i) => value === intent.arguments[i]);
+    }
+
+    function receiveCreateReceipt(receipt) {
+        const pending = branchCreatePending;
+        const intent = branchCreateIntent;
+        if (!pending || !intent || !receipt || receipt.action !== "branch-create")
+            return;
+        const ticket = pending.ticket;
+        if (receipt.requestId !== ticket.requestId || receipt.phase !== ticket.phase
+                || receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch
+                || (ticket.phase !== "BEFORE" && receipt.operationId !== ticket.operationId))
+            return;
+        branchCreatePending = null;
+
+        if (ticket.phase === "BEFORE") {
+            if (receipt.acknowledged !== true || typeof receipt.operationId !== "string" || !receipt.operationId) {
+                failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + String(receipt.error || "NO DURABLE BEFORE RECORD"));
+                return;
+            }
+            if (!createIntentCurrent(intent)) {
+                const cancel = intent.writer.requestBranchCreateJournal("CANCEL", intent.repository, intent.epoch,
+                    receipt.operationId, pending.before, null, "CREATE CANCELLED BEFORE GIT // REPOSITORY OR TARGET CHANGED", false);
+                if (cancel)
+                    branchCreatePending = {ticket: cancel};
+                else
+                    failBeforeSnapshot("CREATE CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+                return;
+            }
+            pendingJournalId = receipt.operationId;
+            actionStatus = actionName + " // RUNNING";
+            executePendingAction(pending.startOid);
+            return;
+        }
+        if (ticket.phase === "CANCEL") {
+            failBeforeSnapshot(receipt.acknowledged === true
+                ? "CREATE CANCELLED // REPOSITORY OR TARGET CHANGED"
+                : "CREATE CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+            return;
+        }
+        if (ticket.phase === "AFTER" && pendingJournalId === receipt.operationId)
+            finishMutationUi(pending.detail, pending.warning, receipt.acknowledged === true, receipt.error);
+    }
+
     function finalizeMutation(afterSnapshot, snapshotWarning) {
-        const action = String(actionName || pendingOperation || "ACTION");
         const detail = String(pendingActionDetail || "");
-        const warning = String(snapshotWarning || "");
+        let warning = String(snapshotWarning || "");
+        const intent = branchCreateIntent;
+        if (intent && afterSnapshot && afterSnapshot.repository !== intent.repository) {
+            afterSnapshot = null;
+            warning = "AFTER SNAPSHOT REPOSITORY CHANGED";
+        }
         const snapshot =
             afterSnapshot
             || {
                 snapshotVersion: 1,
-                repository: String(repositoryPath || ""),
+                repository: intent ? intent.repository : String(repositoryPath || ""),
                 capturedAt: new Date().toISOString(),
                 captureFailed: true,
                 recoveryClass: "EVIDENCE_ONLY",
@@ -125,6 +183,16 @@ Scope {
                     warning
                     || "AFTER SNAPSHOT UNAVAILABLE"
             };
+
+        if (intent && pendingJournalId) {
+            const ticket = intent.writer.requestBranchCreateJournal("AFTER", intent.repository, intent.epoch,
+                pendingJournalId, snapshot, null, warning ? detail + " // " + warning : detail, pendingActionSuccess);
+            if (ticket)
+                branchCreatePending = {ticket: ticket, detail: detail, warning: warning};
+            else
+                finishMutationUi(detail, warning, false, intent.writer.storageError);
+            return;
+        }
 
         if (pendingJournalId && operationJournal) {
             if (pendingActionSuccess)
@@ -145,6 +213,17 @@ Scope {
                 );
         }
 
+        finishMutationUi(detail, warning, true, "");
+    }
+
+    function finishMutationUi(detail, warning, journalRecorded, receiptError) {
+        const action = String(actionName || pendingOperation || "ACTION");
+        if (!journalRecorded) {
+            detail = "JOURNAL NOT RECORDED // Git subprocess "
+                + (pendingActionSuccess ? "succeeded" : "failed")
+                + "; AFTER journal save unconfirmed // " + String(receiptError || "NO DURABLE AFTER RECORD");
+            pendingActionSuccess = false;
+        }
         actionBusy = false;
 
         if (pendingActionSuccess) {
@@ -364,7 +443,7 @@ Scope {
         refreshed();
     }
 
-    function executePendingAction() {
+    function executePendingAction(createStartOid) {
         const repo = String(repositoryPath || "").trim();
         const op = String(pendingOperation || "").trim();
         const args =
@@ -392,6 +471,7 @@ Scope {
                 'a="$3"',
                 'b="$4"',
                 'c="$5"',
+                'expected_create_start="$6"',
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "REFUSED\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
@@ -433,7 +513,11 @@ Scope {
                 '    [ -n "$start" ] || start="HEAD"',
                 '    git check-ref-format --branch "$name" >/dev/null 2>&1 || { printf "REFUSED\\tINVALID BRANCH NAME\\n"; exit 31; }',
                 '    git -C "$repo" show-ref --verify --quiet "refs/heads/$name" && { printf "REFUSED\\tLOCAL BRANCH ALREADY EXISTS\\n"; exit 32; }',
-                '    git -C "$repo" branch "$name" "$start" >/dev/null 2>&1 || { printf "REFUSED\\tBRANCH CREATE FAILED\\n"; exit 33; }',
+                '    if [ -n "$expected_create_start" ]; then',
+                '      live_start="$(git -C "$repo" rev-parse --verify --end-of-options "${start}^{commit}" 2>/dev/null)" || live_start=""',
+                '      [ "$live_start" = "$expected_create_start" ] || { printf "REFUSED\\tBRANCH START COMMIT CHANGED\\n"; exit 34; }',
+                '    fi',
+                '    git -C "$repo" branch -- "$name" "$start" >/dev/null 2>&1 || { printf "REFUSED\\tBRANCH CREATE FAILED\\n"; exit 33; }',
                 '    printf "OK\\tCREATED %s FROM %s\\n" "$name" "$start"',
                 '    ;;',
                 '  rename)',
@@ -510,7 +594,8 @@ Scope {
             op,
             String(a || ""),
             String(b || ""),
-            String(c || "")
+            String(c || ""),
+            String(createStartOid || "")
         ]);
 
 
@@ -559,6 +644,11 @@ Scope {
 
         if (!operationJournal && !snapshotService)
             return executePendingAction();
+
+        if (op === "create" && typeof operationJournal.requestBranchCreateJournal === "function") {
+            branchCreateIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
+                writer: operationJournal, arguments: Object.freeze(pendingArguments.slice())});
+        }
 
         snapshotPhase = "BEFORE";
         pendingSnapshotRequest = snapshotService.capture(
@@ -650,6 +740,10 @@ Scope {
             return;
         }
 
+        if (branchCreateIntent && String(repositoryPath || "").trim() !== branchCreateIntent.repository) {
+            finalizeMutation(null, "AFTER SNAPSHOT REPOSITORY CHANGED");
+            return;
+        }
         actionStatus = actionName + " // SNAPSHOT AFTER";
         snapshotPhase = "AFTER";
         pendingSnapshotRequest = snapshotService.capture(
@@ -666,6 +760,12 @@ Scope {
     }
 
     Connections {
+        target: root.operationJournal
+        ignoreUnknownSignals: true
+        function onJournalReceipt(receipt) { root.receiveCreateReceipt(receipt); }
+    }
+
+    Connections {
         target: root.snapshotService
         enabled: root.snapshotService !== null
         ignoreUnknownSignals: true
@@ -679,6 +779,29 @@ Scope {
 
             if (root.snapshotPhase === "BEFORE") {
                 root.snapshotPhase = "";
+
+                const intent = root.branchCreateIntent;
+                if (intent) {
+                    if (!snapshot || snapshot.repository !== intent.repository || !root.createIntentCurrent(intent)) {
+                        root.failBeforeSnapshot("CREATE REPOSITORY OR TARGET CHANGED");
+                        return;
+                    }
+                    const startOid = String(snapshot.branchCreateStartOid || "");
+                    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(startOid)) {
+                        root.failBeforeSnapshot("CREATE START DOES NOT RESOLVE TO A COMMIT");
+                        return;
+                    }
+                    const evidence = Object.assign({}, snapshot);
+                    delete evidence.branchCreateStartOid;
+                    const ticket = intent.writer.requestBranchCreateJournal("BEFORE", intent.repository, intent.epoch,
+                        "", evidence, root.mutationContext(), "", false);
+                    if (!ticket) {
+                        root.failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + intent.writer.storageError);
+                        return;
+                    }
+                    root.branchCreatePending = {ticket: ticket, startOid: startOid, before: evidence};
+                    return;
+                }
 
                 root.pendingJournalId =
                     root.operationJournal

@@ -11,8 +11,11 @@ on:
       - "tests/git/fixtures/GitJournalPrivateWorker*.qml"
       - "services/git/GitService.qml"
       - "services/git/GitJournalOwnerLease.js"
-      - "services/git/GitChangesService.qml"
+      - "services/git/GitBranchWorkspaceService.qml"
       - "services/git/GitRepositorySnapshotService.qml"
+      - "tests/git/test_git_branch_create_receipt_native.py"
+      - "tests/git/fixtures/GitBranchCreateReceiptNative.qml"
+      - "services/git/GitChangesService.qml"
       - "services/git/GitCommitCreateWitness.js"
       - "tests/git/test_git_commit_create_receipt_native.py"
       - "tests/git/fixtures/GitCommitCreateReceiptNative.qml"
@@ -41,5 +44,6 @@ jobs:
         run: |
           python3 -B tests/git/test_inner_page_retirement_native.py
           python3 -B tests/git/test_git_journal_client_native.py
+          python3 -B tests/git/test_git_branch_create_receipt_native.py
           python3 -B tests/git/test_git_commit_create_receipt_native.py
           python3 -B tests/git/test_git_journal_private_worker_native.py

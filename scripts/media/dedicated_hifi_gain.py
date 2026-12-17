@@ -104,24 +104,32 @@ class DedicatedHifiGain:
             raise HifiGainError("Dedicated Hi-Fi software volume out of range")
         return value
 
-    def _observe(self, percent=None):
+    def connect_owned(self) -> socket.socket:
+        """Return a connected socket only after validating its kernel peer."""
+        conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             self._attest()
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
-                conn.settimeout(1.0)
-                conn.connect(str(self.sock))
-                raw = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
-                pid, uid, _ = struct.unpack("3i", raw)
-                if pid != self.process.pid or uid != os.getuid():
-                    raise HifiGainError("Dedicated socket peer does not match its owned process")
-                with conn.makefile("rb") as stream:
-                    if not re.fullmatch(rb"OK MPD [0-9.]+\n", stream.readline(128)):
-                        raise HifiGainError("Dedicated socket did not identify as MPD")
-                    previous = self._volume(self._reply(conn, stream, b"status\n"))
-                    if percent is None or percent == previous:
-                        return previous
-                    self._reply(conn, stream, f"setvol {percent}\n".encode("ascii"))
-                    return self._volume(self._reply(conn, stream, b"status\n"))
+            conn.settimeout(1.0)
+            conn.connect(str(self.sock))
+            raw = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            pid, uid, _ = struct.unpack("3i", raw)
+            if pid != self.process.pid or uid != os.getuid():
+                raise HifiGainError("Dedicated socket peer does not match its owned process")
+            return conn
+        except BaseException:
+            conn.close()
+            raise
+
+    def _observe(self, percent=None):
+        try:
+            with self.connect_owned() as conn, conn.makefile("rb") as stream:
+                if not re.fullmatch(rb"OK MPD [0-9.]+\n", stream.readline(128)):
+                    raise HifiGainError("Dedicated socket did not identify as MPD")
+                previous = self._volume(self._reply(conn, stream, b"status\n"))
+                if percent is None or percent == previous:
+                    return previous
+                self._reply(conn, stream, f"setvol {percent}\n".encode("ascii"))
+                return self._volume(self._reply(conn, stream, b"status\n"))
         except OSError as exc:
             raise HifiGainError("Dedicated Hi-Fi gain endpoint unavailable") from exc
 

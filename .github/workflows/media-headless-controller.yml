@@ -126,6 +126,7 @@ jobs:
                   return null;
               }
               MediaDeckW { id: deck; menuOpen: false }
+              MediaDeckW { id: compactDeck; menuOpen: false; panelWidth: 360 }
               FloatingWindow {
                   implicitWidth: 240
                   implicitHeight: 120
@@ -196,6 +197,21 @@ jobs:
                       Qt.colorEqual(glyph.ink, Components.Colors.black) && halo && !halo.requestedVisible;
               }
               readonly property var unavailableSeekActions: ["previous", "next", "rewind5", "forward5"]
+              function transportLayoutFits(instance) {
+                  const grid = named(instance.contentItem, "mediaDeckTransportGrid");
+                  const order = ["previous","play","stop","pause","next","rewind5","forward5"];
+                  const keys = order.map(action => named(grid, "mediaDeckTransportKey_" + action));
+                  if (!grid || keys.some(key => !key)) return false;
+                  const pos = keys.map(key => key.mapToItem(grid, 0, 0));
+                  const eps = (a,b) => Math.abs(a-b) < 0.25;
+                  return grid.width > 240 && keys.every(key => eps(key.width, (grid.width - 24)/5) &&
+                      key.height === 38 && key.accessibleLabel.length > 0) &&
+                      pos.slice(0,5).every(p => eps(p.y, 0)) &&
+                      pos.slice(1,5).every((p,i) => eps(p.x - pos[i].x - keys[i].width, 6)) &&
+                      eps(pos[0].x, 0) && eps(pos[4].x + keys[4].width, grid.width) &&
+                      eps(pos[5].x,pos[0].x) && eps(pos[6].x,pos[4].x) &&
+                      eps(pos[5].y,44) && eps(pos[6].y,44);
+              }
               function transportIsUnpowered() {
                   const key = named(deck.contentItem, "mediaDeckTransportKey_play");
                   const cap = named(key, "mediaDeckTransportInsetCap");
@@ -386,6 +402,13 @@ jobs:
                   interval: 350
                   running: deck.menuOpen
                   onTriggered: {
+                      if (!transportLayoutFits(deck) || !transportLayoutFits(compactDeck) ||
+                          deck.panelWidth === compactDeck.panelWidth) {
+                          console.error("HIFI_TRANSPORT_LAYOUT_FAIL");
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_TRANSPORT_LAYOUT_PASS");
                       const frame = named(deck.contentItem, "mediaDeckHousingFrame");
                       if (!frame || !deck.visible || frame.radius !== 15 ||
                           frame.width !== deck.panelWidth || frame.height !== deck.panelHeight + deck.managedHeaderHeight) {
@@ -518,6 +541,7 @@ jobs:
           grep -q 'INFO qml: HIFI_HEADER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_ENGRAVED_HOUSING_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UNPOWERED_KEYS_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_TRANSPORT_LAYOUT_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_SHARED_PLAYBACK_GRID_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"

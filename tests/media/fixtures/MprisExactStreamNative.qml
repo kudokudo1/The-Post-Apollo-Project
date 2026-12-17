@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
-import "../../../services/media/MprisExactStreamSelection.js" as Exact
+import "services/media/MprisExactStreamSelection.js" as Exact
 
 ShellRoot {
     id: root

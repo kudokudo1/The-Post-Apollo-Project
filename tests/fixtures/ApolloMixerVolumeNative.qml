@@ -74,23 +74,38 @@ ShellRoot {
                 check(near(outputAudio.volume,1.14), "shared fader lowers boost without snap");
                 app.requestStepDelta(1);
                 check(near(firstAudio.volume,0.61) && near(secondAudio.volume,0.3), "only addressed stream changed");
+                const microphone = list.itemAtIndex(1);
+                const gain = find(microphone,"input-volume-fader");
+                const meter = find(microphone,"microphone-peak-meter");
+                check(gain.visible && meter.visible && meter.x + meter.width < gain.x,
+                      "input meter and gain fader side by side at compact width");
+                check(near(micAudio.volume,0.7) && pane.meterPeak === -1, "opening or muting does not touch gain");
+                gain.requestStepDelta(1);
+                check(near(micAudio.volume,0.71) && near(outputAudio.volume,1.14)
+                      && near(firstAudio.volume,0.61) && pane.meterPeak === -1,
+                      "explicit gain adjusts exact microphone only, not measured peak");
+                gain.beginStepPreview(0);
+                check(gain.stepGestureActive && near(micAudio.volume,0.71), "drag preview is not a write");
                 observer.defaultAudioSource = monitor;
+                check(!pane.setPercent(input,micAudio,"input",55)
+                      && !pane.setPercent(monitor,otherAudio,"input",55)
+                      && near(micAudio.volume,0.71), "lost source refuses a stale gain commit");
                 check(pane.input === null && !pane.toggleMute(input,micAudio,"input")
                       && !pane.toggleMute(monitor,otherAudio,"input"), "stale and monitor inputs refused");
                 check(pane.appIdentity(first).label === "ChatGPT" && pane.appIdentity(first).icon === "chatgpt", "verified installed desktop name and icon");
                 const picker = find(pane, "mixer-source-picker");
                 check(!!picker && pane.sourceRows.length === 2, "mounted picker seeded with verified sources");
                 picker.sourceModeRequested("chatgpt", "hide");
-                check(pane.stripRows.length === 3 && !pane.setPercent(first,firstAudio,false,5), "hidden source removed and refuses stale UI writes");
+                check(pane.stripRows.length === 3 && !pane.setPercent(first,firstAudio,"stream",5), "hidden source removed and refuses stale UI writes");
                 picker.sourceModeRequested("chatgpt", "pin");
                 inventory.values = [output,second,capture];
                 check(pane.stripRows.length === 4 && pane.stripRows[3].retained.key === "chatgpt"
                       && pane.stripRows[3].node === null, "pinned idle strip retains identity without writable node");
-                check(!pane.setPercent(first,firstAudio,false,5), "removed object refused");
+                check(!pane.setPercent(first,firstAudio,"stream",5), "removed object refused");
                 observer.defaultAudioSink = null;
-                check(!pane.setPercent(output,outputAudio,true,5), "changed default refused");
+                check(!pane.setPercent(output,outputAudio,"output",5), "changed default refused");
                 observer.ready = false;
-                check(!pane.setPercent(second,secondAudio,false,5), "disconnected backend refused");
+                check(!pane.setPercent(second,secondAudio,"stream",5), "disconnected backend refused");
                 console.warn("MIXER_VOLUME_PASS");
             } catch (err) {
                 console.error("MIXER_VOLUME_FAIL " + err);

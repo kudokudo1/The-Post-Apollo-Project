@@ -114,7 +114,8 @@ assert 'safeSource: volumebarIcon' in volume
 assert 'safeSource: volumebarText' in volume
 assert 'safeSource: volumebarPercent' not in volume
 assert 'id: volumebarPercent' not in volume
-assert 'root.vol.toString() + "<font color=\'" + Colors.white + "\'>%</font>"' in volume
+assert ("root.vol.toString() + \"<font color='\" + (volumebarDock.open" in volume
+        and "? volumebarDock.openForegroundColor : Colors.white) + \"'>%</font>\"" in volume)
 assert 'text: "⊹˖"' not in volume
 assert 'return "<font color=\'" + Colors.white + "\'>⊹˖(</font>ᴗ˳ᴗ' in volume
 assert "open: !!mixerWindow && mixerWindow.menuOpen" in volume

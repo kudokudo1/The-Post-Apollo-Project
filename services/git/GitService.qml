@@ -1110,6 +1110,15 @@ Scope {
         let removed = 0;
         let unchanged = 0;
 
+        // A cold snapshot is already complete. Append it as one batch so
+        // consumers are notified once instead of per row on the GUI thread.
+        // Keep the existing identity-preserving reconciliation for warm updates.
+        if (topologyRows.count === 0 && pendingTopology.length > 0) {
+            topologyRows.append(pendingTopology);
+            return {inserted: pendingTopology.length, moved: 0, updated: 0,
+                removed: 0, unchanged: 0};
+        }
+
         for (let i = 0; i < pendingTopology.length; ++i) {
             const incoming = pendingTopology[i];
 

@@ -255,7 +255,8 @@ DockButton {
                         return "ᕒ";
                     if (root.muted)
                         return " ࣪ ˖ ";
-                    return root.vol.toString() + "<font color='" + Colors.white + "'>%</font>";
+                    return root.vol.toString() + "<font color='" + (volumebarDock.open
+                        ? volumebarDock.openForegroundColor : Colors.white) + "'>%</font>";
                 }
                 font.pixelSize: 20
                 color: root.ready && root.muted ? Colors.white

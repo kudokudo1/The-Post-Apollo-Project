@@ -1729,12 +1729,10 @@ PanelWindow {
 
         // Volume
 
-        ApolloMixerLauncher {
-            id: apolloMixerLauncher
-            selectedOutput: shellRoot.preferredShellOutput
+        Volumebar {
+            id: sharedVolumeDock
+            mixerOutput: shellRoot.preferredShellOutput
         }
-
-        Volumebar { id: sharedVolumeDock }
 
         // Messaging
 

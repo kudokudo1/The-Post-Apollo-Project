@@ -28,3 +28,19 @@ more frame after that panel is mapped on the intended output. The private
 readiness socket is per launch. The helper must be a direct child of the exact
 Quickshell process, in the same PID namespace, with that launch's token. The
 ordinary shell does not load the witness.
+
+## Startup diagnostics
+
+Click **DETAILS** while the loading card is visible to open its startup timeline.
+Launch, QML configuration, Top Bar and Bottom Dock have independent completion
+rows. An unknown task denominator is labeled RUNNING rather than showing
+a made-up percentage; its bar fills once that task has a verified result.
+Times measure elapsed wall time to verification and can overlap. They are
+not a breakdown of CPU time, and the optional menu never loads lazy widgets
+or guesses which widget the QML compiler is working on.
+
+Opening details keeps the card after success or failure; click **×** to close
+it or **COLLAPSE** to return to the usual direct dismissal. The launcher
+always continues independently. The compact card only takes clicks on DETAILS,
+and the expanded card does not take input outside its bounds. No diagnostic
+report is saved to disk.

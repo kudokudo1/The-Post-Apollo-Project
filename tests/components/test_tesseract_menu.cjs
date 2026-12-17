@@ -21,9 +21,9 @@ test("Tesseract menu inherits process-information chassis without invented state
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/^SoulPopup\s*\{/m);
     assert.match(m,/SoulPopupText\s*\{/);
-    assert.match(m,/currentValue: root.sizeLevel/);
-    assert.match(m,/root.setLocalSize\(index\)/);
-    assert.doesNotMatch(m,/root.sizeRequested\(/);
+    assert.match(m,/currentValue: Math.max\(0, root.dimensionIndex\)/);
+    assert.match(m,/return setLocalSize\(index\)/);
+    assert.match(m,/property bool resizeParent: false/);
     assert.match(m,/not connected for this widget yet/);
     assert.doesNotMatch(m,/\b(?:Process|FileView|PanelWindow)\s*\{/);
     assert.match(p,/visible: root.menuOpen/);
@@ -67,7 +67,11 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     assert.match(file("components/WidgetChrome.qml"),/if \(!delta \|\| sizeIndex < 0\) return false/);
     assert.match(s,/selectedFillColor: root.headerManagementEnabled \? Colors.black : Colors.yellow/);
     assert.match(s,/wideGlowEnabled: !root.headerManagementEnabled && redActionFace/);
-    assert.doesNotMatch(m,/child\.(?:currentSize|sizeOptions) =/);
+    assert.match(m,/child.sizeOptions = Qt.binding\(\(\) => root.surfaceSizes\)/);
+    assert.match(m,/child.currentSize = Qt.binding\(\(\) => root.surfaceSizes\[root.sizeLevel\].id\)/);
+    const nestedOwner=m.slice(m.indexOf("target: nestedLoader.item"),m.indexOf("id: viewportHost"));
+    assert.match(nestedOwner,/root.setLocalSize\(root.surfaceSizes.findIndex/);
+    assert.doesNotMatch(nestedOwner,/root.sizeRequested\(/);
     assert.match(m,/width: horizontalAllocation.width/);
     assert.match(m,/x: horizontalAllocation.x/);
     assert.match(m,/fullTop: compactTop/);
@@ -425,8 +429,8 @@ test("each menu slider changes its own size, not the widget or adjacent layers",
         assert.equal(simulate(layer,1.5,true,true,sizes),false);
         assert.equal(layer.sizeLevel,1);
     }
-    assert.match(m,/model: root.surfaceSizes/);
-    assert.match(m,/maximumValue: root.surfaceSizes.length - 1/);
+    assert.match(m,/model: root.dimensionOptions/);
+    assert.match(m,/maximumValue: Math\.max\(0, root.dimensionOptions.length - 1\)/);
 });
 
 test("T3 horizontal allocation follows the trigger and stays within each immediate parent",()=>{
@@ -471,4 +475,28 @@ test("managed Tesseracts expose every section, without granting unsupported acti
         }
         assert.ok(m.includes("visible: root." + capability + "Supported || root.showUnsupportedOwnerControls"), capability);
     }
+});
+
+test("owner dimensions return semantic requests and change only on owner readback",()=>{
+    const m=file("components/TesseractMenu.qml");
+    const chrome=file("components/WidgetChrome.qml");
+    const frame=file("components/WindowPanelFrame.qml");
+    assert.match(m,/dimensionIndex: resizeParent \? ownerIndex : sizeLevel/);
+    assert.match(m,/ownerControlsActive && !dimensionLocked && ownerIndex >= 0/);
+    assert.match(chrome,/resizeParent: root.tesseractResizeParent/);
+    assert.match(chrome,/onSizeRequested: level => root.requestSize\(level\)/);
+    assert.match(frame,/tesseractResizeParent: panelFrame.tesseractResizeParent/);
+    assert.match(frame,/onSizeRequested: level => panelFrame.managedSizeRequested\(level\)/);
+    const vm=require("node:vm");
+    const api=vm.runInNewContext("("+m.match(/function requestDimensionIndex\(index\) \{[\s\S]*?^    \}/m)[0]+")", {
+        dimensionOptions:[{id:"compact"},{id:"full"}],
+        dimensionEnabled:true, dimensionIndex:0, resizeParent:true,
+        sizeRequested: level=>requests.push(level),
+        setLocalSize: ()=>assert.fail("owner request touched popup size"),
+    });
+    const requests=[];
+    assert.equal(api(-1),false);
+    assert.equal(api(0),false);
+    assert.equal(api(1),true);
+    assert.deepEqual(requests,["full"]);
 });

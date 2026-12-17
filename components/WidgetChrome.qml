@@ -96,6 +96,7 @@ Item {
         { id: "fullscreen", label: "FULL" }
     ]
     property string currentSize: "compact"
+    property bool tesseractResizeParent: false
     property int inset: 12
     property bool specialistHeaderOrder: false
     property bool statusHeaderOrder: false
@@ -421,6 +422,7 @@ Item {
         TesseractMenu {
             id: tesseract
             showUnsupportedOwnerControls: true
+            resizeParent: root.tesseractResizeParent
             open: root.tesseractOpen
             contextActive: root.contextActive
             widgetName: root.widgetName

@@ -34,6 +34,21 @@ SoulPopup {
         { id: "full", label: "FULL" }
     ]
     readonly property int ownerIndex: sizeOptions.findIndex(option => option.id === currentSize)
+    property bool resizeParent: false
+    readonly property var dimensionOptions: resizeParent ? sizeOptions : surfaceSizes
+    readonly property int dimensionIndex: resizeParent ? ownerIndex : sizeLevel
+    readonly property bool dimensionEnabled: resizeParent
+        ? ownerControlsActive && !dimensionLocked && ownerIndex >= 0 && sizeOptions.length > 1
+        : contextActive && open && dimensionIndex >= 0
+    function requestDimensionIndex(index) {
+        if (!dimensionEnabled || !Number.isInteger(index) || index < 0 || index >= dimensionOptions.length
+                || index === dimensionIndex) return false;
+        if (resizeParent) {
+            sizeRequested(dimensionOptions[index].id);
+            return true;
+        }
+        return setLocalSize(index);
+    }
     signal sizeRequested(string level)
     // Position capability is explicitly supplied by the immediate owner.
     // Nested menus do not inherit the outer widget's movement authority.
@@ -159,6 +174,9 @@ SoulPopup {
             onLoaded: {
                 const child = item;
                 child.widgetName = "TESSERACT";
+                child.resizeParent = Qt.binding(() => root.resizeParent);
+                child.sizeOptions = Qt.binding(() => root.surfaceSizes);
+                child.currentSize = Qt.binding(() => root.surfaceSizes[root.sizeLevel].id);
                 child.stackHost = Qt.binding(() => root.stackHost ? root.stackHost : stackViewport.contentItem);
                 child.stackDepth = root.stackDepth + 1;
                 child.stackHeight = Qt.binding(() => root.stackHost ? root.stackHeight : stackViewport.height);
@@ -177,6 +195,11 @@ SoulPopup {
         Connections {
             target: nestedLoader.item
             function onCloseRequested() { root.descendantOpen = false }
+            function onSizeRequested(level) {
+                // This child was opened by this popup. Never forward outward.
+                if (!root.resizeParent || !root.descendantOpen) return;
+                root.setLocalSize(root.surfaceSizes.findIndex(option => option.id === level));
+            }
         }
     }
 
@@ -202,13 +225,13 @@ SoulPopup {
                 spacing: root.gap
                 SoulPopupText {
                     width: parent.width
-                    text: "DIMENSIONS"
+                    text: root.resizeParent ? "PARENT DIMENSIONS" : "DIMENSIONS"
                     color: Colors.yellow
                     font.pixelSize: 12
                 }
                 SoulPopupText {
                     width: parent.width
-                    text: root.surfaceSizes[root.sizeLevel].label
+                    text: root.dimensionIndex >= 0 ? root.dimensionOptions[root.dimensionIndex].label : "UNAVAILABLE"
                     color: Colors.magenta
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -225,10 +248,10 @@ SoulPopup {
                         horizontalStepPresentation: true
                         selectorProfile: "step"
                         minimumValue: 0
-                        maximumValue: root.surfaceSizes.length - 1
+                        maximumValue: Math.max(0, root.dimensionOptions.length - 1)
                         valueStep: 1
-                        currentValue: root.sizeLevel
-                        enabledSlider: validStepDomain && root.contextActive && root.open
+                        currentValue: Math.max(0, root.dimensionIndex)
+                        enabledSlider: validStepDomain && root.dimensionEnabled
                         responsiveHardware: true
                         energizedValueFill: true
                         frameColor: Colors.white
@@ -239,19 +262,19 @@ SoulPopup {
                         focusBorderColor: Colors.magenta
                         onValueRequested: function(value) {
                             const index = Math.round(value);
-                            root.setLocalSize(index);
+                            root.requestDimensionIndex(index);
                         }
                     }
                 }
                 Row {
                     width: parent.width
                     Repeater {
-                        model: root.surfaceSizes
+                        model: root.dimensionOptions
                         delegate: SoulPopupText {
                             required property var modelData
-                            width: controls.width / root.surfaceSizes.length
+                            width: controls.width / Math.max(1, root.dimensionOptions.length)
                             text: String(modelData.label)
-                            color: root.surfaceSizes[root.sizeLevel].id === modelData.id ? Colors.magenta : Colors.white
+                            color: root.dimensionIndex >= 0 && root.dimensionOptions[root.dimensionIndex].id === modelData.id ? Colors.magenta : Colors.white
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: 10
                             elide: Text.ElideRight
@@ -278,7 +301,7 @@ SoulPopup {
                 SoulPopupText {
                     visible: help.informationOpen
                     width: parent.width
-                    text: "This slider changes this menu only. Use the widget header Tesseract to resize the widget. Left / right click or scroll this menu's Tesseract to change its size; middle click or hold left to open another menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
+                    text: root.resizeParent ? "This slider resizes the menu whose Tesseract opened this panel. The size shown is the parent’s current size." : "This slider changes this menu only. Use the widget header Tesseract to resize the widget. Left / right click or scroll this menu's Tesseract to change its size; middle click or hold left to open another menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
                     color: Colors.white
                     wrapMode: Text.Wrap
                     font.pixelSize: 11

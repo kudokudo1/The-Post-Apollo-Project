@@ -2,6 +2,7 @@
 """Cursor package contracts, including real rasterization and Xcursor compilation."""
 import importlib.util
 import shutil
+import struct
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -35,6 +36,25 @@ class CursorPackageTests(unittest.TestCase):
                 self.assertTrue(0 <= x < w and 0 <= y < h)
                 self.assertLessEqual(abs(x - w / 2), 0.5)
                 self.assertLessEqual(abs(y - h * 77 / 112), 0.5)
+
+    def test_canvas_padding_preserves_every_pixel_and_hotspot(self):
+        nominal, width, height, xhot, yhot, delay = (48, 38, 48, 19, 33, 33)
+        pixels = b"".join(bytes((row, col, 20, 80))
+                          for row in range(height) for col in range(width))
+        pack = lambda *words: struct.pack("<" + "I" * len(words), *words)
+        raw = (pack(0x72756358, 16, 0x10000, 1)
+               + pack(0xfffd0002, nominal, 28)
+               + pack(36, 0xfffd0002, nominal, 1, width, height, xhot, yhot, delay)
+               + pixels)
+        padded = theme.pad_cursor_canvas(raw, [(nominal, width, height, xhot, yhot, delay)])
+        self.assertEqual(struct.unpack_from("<9I", padded, 28),
+                         (36, 0xfffd0002, nominal, 1, nominal, height, xhot, yhot, delay))
+        for row in range(height):
+            start = 64 + row * nominal * 4
+            self.assertEqual(padded[start:start + width * 4], pixels[row * width * 4:(row + 1) * width * 4])
+            self.assertEqual(padded[start + width * 4:start + nominal * 4], bytes((nominal - width) * 4))
+        with self.assertRaisesRegex(ValueError, "SHORT_XCURSOR_PIXELS"):
+            theme.pad_cursor_canvas(raw[:-1], [(nominal, width, height, xhot, yhot, delay)])
 
     def test_does_not_replace_existing_directory(self):
         with tempfile.TemporaryDirectory() as temp:

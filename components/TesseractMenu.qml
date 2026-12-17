@@ -37,6 +37,7 @@ SoulPopup {
     property bool resizeParent: false
     // Only the immediate owner may supply acknowledged resize progress.
     property real ownerResizeProgress: -1
+    property var ownerResizeStops: []
     readonly property bool incrementalDimensions: resizeParent && ownerResizeProgress !== -1
     readonly property bool incrementalReady: Number.isInteger(ownerResizeProgress)
         && ownerResizeProgress >= 0 && ownerResizeProgress <= 100
@@ -281,6 +282,49 @@ SoulPopup {
                             const index = Math.round(value);
                             if (root.incrementalDimensions) root.requestDimensionProgress(index);
                             else root.requestDimensionIndex(index);
+                        }
+                    }
+                }
+                Item {
+                    width: parent.width
+                    height: visible ? 23 : 0
+                    visible: root.incrementalDimensions && root.ownerResizeStops.length > 0
+                    Repeater {
+                        model: parent.visible ? 21 : 0
+                        Rectangle {
+                            required property int index
+                            width: 1
+                            height: 3
+                            x: Math.round(index * (parent.width - width) / 20)
+                            color: Colors.white
+                            opacity: 0.4
+                        }
+                    }
+                    Repeater {
+                        model: root.ownerResizeStops
+                        Item {
+                            required property var modelData
+                            width: parent.width / 4
+                            height: parent.height
+                            x: Math.max(0, Math.min(parent.width - width,
+                                Math.round(modelData.tick * parent.width / 100 - width / 2)))
+                            Rectangle {
+                                width: 2
+                                height: 6
+                                x: Math.max(0, Math.min(parent.width - width,
+                                    Math.round(modelData.tick * parent.parent.width / 100 - parent.x)))
+                                color: Colors.magenta
+                            }
+                            SoulPopupText {
+                                anchors.top: parent.top
+                                anchors.topMargin: 7
+                                width: parent.width
+                                text: modelData.label
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                font.pixelSize: 9
+                                color: root.ownerResizeProgress === modelData.tick ? Colors.magenta : Colors.white
+                            }
                         }
                     }
                 }

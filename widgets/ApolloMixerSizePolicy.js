@@ -1,35 +1,51 @@
 .pragma library
+var stops = [0, 33, 67, 100];
 
-function clamp(width, height, bounds) {
-    if (!Number.isFinite(width) || !Number.isFinite(height))
-        return null;
-    return {
-        width: Math.max(Math.min(480, bounds.width),
-                        Math.min(bounds.width, Math.round(width))),
-        height: Math.max(Math.min(320, bounds.height),
-                         Math.min(bounds.height, Math.round(height)))
-    };
+function validTick(tick) {
+    return Number.isInteger(tick) && tick >= 0 && tick <= 100;
 }
-
-// Both values describe the pointer relative to the configured item's fixed
-// right/top edges. They remain comparable when the bottom-left grip moves.
-function drag(rightDistance, topDistance, start, bounds) {
-    return clamp(start.width + rightDistance - start.rightDistance,
-                 start.height + topDistance - start.topDistance, bounds);
+function frameAt(tick, knots) {
+    let i = 0;
+    while (i < stops.length - 2 && tick > stops[i + 1]) ++i;
+    const fraction = (tick - stops[i]) / (stops[i + 1] - stops[i]);
+    const lerp = key => Math.round(knots[i][key] + fraction * (knots[i + 1][key] - knots[i][key]));
+    return { width: lerp("width"), height: lerp("height"), right: lerp("right") };
 }
-
-function savedSize(raw) {
-    if (typeof raw !== "string" || raw.length > 160)
-        return null;
+function nearestTick(width, height, knots, prefer, includeMargin = false) {
+    let best = 0, bestError = Infinity;
+    for (let tick = 0; tick <= 100; ++tick) {
+        const size = frameAt(tick, knots);
+        const error = (size.width + (includeMargin ? size.right : 0) - width) ** 2 + (size.height - height) ** 2;
+        if (error < bestError || (error === bestError
+                && Math.abs(tick - prefer) < Math.abs(best - prefer))) {
+            bestError = error;
+            best = tick;
+        }
+    }
+    return best;
+}
+function dragTick(rightDistance, topDistance, start, knots, previous) {
+    const baseline = frameAt(start.tick, knots);
+    const raw = nearestTick(baseline.width + baseline.right + rightDistance - start.rightDistance,
+                            baseline.height + topDistance - start.topDistance, knots, previous, true);
+    for (const stop of stops) {
+        if (Math.abs(raw - stop) <= (previous === stop ? 3 : 1))
+            return stop;
+    }
+    return raw;
+}
+function restoredTick(raw, knots) {
+    if (typeof raw !== "string" || raw.length > 160) return null;
     try {
         const value = JSON.parse(raw);
-        if (!value || Array.isArray(value)
-                || Object.keys(value).sort().join(",") !== "height,width"
-                || !Number.isInteger(value.width) || !Number.isInteger(value.height)
-                || value.width < 1 || value.width > 32768
-                || value.height < 1 || value.height > 32768)
-            return null;
-        return value;
+        if (!value || Array.isArray(value)) return null;
+        const keys = Object.keys(value).sort().join(",");
+        if (keys === "tick,version" && value.version === 2)
+            return validTick(value.tick) ? value.tick : null;
+        if (keys !== "height,width" || !Number.isInteger(value.width)
+                || !Number.isInteger(value.height) || value.width < 1 || value.width > 32768
+                || value.height < 1 || value.height > 32768) return null;
+        return nearestTick(value.width, value.height, knots, 0);
     } catch (error) {
         return null;
     }

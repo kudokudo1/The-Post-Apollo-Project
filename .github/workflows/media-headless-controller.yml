@@ -145,7 +145,9 @@ jobs:
                       !pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.white.toString()))
                       return false;
                   input.mouseMove(pointerProbe, 40, 20);
-                  if (!pointerProbe.hovered || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.orange) ||
+                  if (!pointerProbe.hovered || !pointerProbe.moldedRimFeedbackActive ||
+                      !Qt.colorEqual(cap.border.color, pointerProbe.activeBorderColor) ||
+                      !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.orange) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
                   const pointerInk = named(pointerProbe, "actionButtonRenderedLabel");
@@ -162,7 +164,9 @@ jobs:
                       return false;
                   input.mouseRelease(pointerProbe, 40, 20);
                   pointerProbe.selected = true;
-                  const selectedAppearance = !shade.visible && Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
+                  const selectedAppearance = !shade.visible && pointerProbe.moldedRimFeedbackActive &&
+                      Qt.colorEqual(cap.border.color, pointerProbe.activeBorderColor) &&
+                      Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
                       pointerInk.text.includes(Components.Colors.yellow.toString()) &&
                       Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) &&
                       Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) &&
@@ -235,13 +239,13 @@ jobs:
                       const cube = named(deck.contentItem, "managedHeaderCube");
                       const close = named(deck.contentItem, "managedHeaderClose");
                       const closeFace = named(close, "moldedActionKeyFace");
-                      if (![soul, prism, cube, close].every(key => key && key.plasticFace && key.moldedPressRimOnly) ||
+                      if (![soul, prism, cube, close].every(key => key && key.plasticFace && key.moldedStateRimOnly) ||
                           soul.width !== 32 || soul.height !== 32 || prism.width !== 34 ||
                           prism.height !== 32 || cube.width !== cube.implicitWidth ||
                           close.width !== close.implicitWidth || !closeFace ||
                           close.redActionFace || !Qt.colorEqual(close.foregroundColor, Components.Colors.white) ||
                           !Qt.colorEqual(close.contentGlowColor, Components.Colors.red) ||
-                          close.perimeterGlowEnabled ||
+                          close.perimeterGlowEnabled || close.opacity !== 1 ||
                           !Qt.colorEqual(close.plasticMaterial.edge, deck.housingMaterial.edge) ||
                           !Qt.colorEqual(closeFace.color, deck.housingMaterial.base)) {
                           console.error("HIFI_HEADER_KEYS_FAIL");
@@ -349,18 +353,24 @@ jobs:
                       const close = named(deck.contentItem, "managedHeaderClose");
                       const closeFace = named(close, "moldedActionKeyFace");
                       const shade = named(close, "moldedActionKeyPressedShade");
+                      input.mouseMove(close, close.width / 2, close.height / 2);
+                      const hoverRimOnly = close.hovered && close.moldedRimFeedbackActive &&
+                          !Qt.colorEqual(close.fillColor, deck.housingMaterial.base) &&
+                          Qt.colorEqual(closeFace.color, deck.housingMaterial.base) &&
+                          Qt.colorEqual(closeFace.border.color, close.activeBorderColor) &&
+                          Qt.colorEqual(close.foregroundColor, Components.Colors.red);
                       input.mousePress(close, close.width / 2, close.height / 2);
                       const heldRimOnly = close.pressed && close.moldedPressedRimActive && shade.visible &&
                           !Qt.colorEqual(close.fillColor, deck.housingMaterial.base) &&
                           Qt.colorEqual(closeFace.color, deck.housingMaterial.base) &&
                           Qt.colorEqual(closeFace.border.color, close.activeBorderColor);
                       input.mouseRelease(close, -10, -10);
-                      if (!heldRimOnly || close.pressed || shade.visible || !deck.menuOpen) {
-                          console.error("HIFI_HEADER_PRESS_RIM_FAIL", heldRimOnly, close.pressed, shade.visible);
+                      if (!hoverRimOnly || !heldRimOnly || close.pressed || shade.visible || !deck.menuOpen) {
+                          console.error("HIFI_HEADER_STATE_RIM_FAIL", hoverRimOnly, heldRimOnly, close.pressed, shade.visible);
                           Qt.quit();
                           return;
                       }
-                      console.info("HIFI_HEADER_PRESS_RIM_PASS");
+                      console.info("HIFI_HEADER_STATE_RIM_PASS");
                       if (!frame.grabToImage(image => {
                           if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG")))
                               console.info("HIFI_BEVEL_OPEN_PASS");
@@ -412,4 +422,4 @@ jobs:
           assert all(image.getpixel(pt)[3] > 192 for pt in straight_edges), [image.getpixel(pt) for pt in straight_edges]
           print("HIFI_BEVEL_PIXELS_PASS")
           PY
-          grep -q 'INFO qml: HIFI_HEADER_PRESS_RIM_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_HEADER_STATE_RIM_PASS' "$work/log"

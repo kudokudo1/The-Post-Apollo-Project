@@ -500,7 +500,7 @@ Rectangle {
         }
         Loader {
             anchors.fill: contentHost
-            active: actionButton.plasticFace
+            active: actionButton.plasticFace && !actionButton.moldedLegendCut
             visible: active
             sourceComponent: SafeDropShadow {
                 objectName: "moldedIconUpperCut"
@@ -523,27 +523,39 @@ Rectangle {
                 corner: actionButton.radius
             }
         }
-        // At small label sizes a sharp lower lip reads better than another
-        // blur. The black legend remains the floor of the cut.
+        // Only the carved outline is darkened. Both fine edge impressions
+        // reuse the face's text metrics; no shadow tint washes over the cap.
         Loader {
             x: contentHost.x + labelText.x
-            y: contentHost.y + labelText.y + 1
+            y: contentHost.y + labelText.y
             width: labelText.width
             height: labelText.height
             active: actionButton.moldedLegendCut
             visible: active
-            sourceComponent: GohuText {
-                objectName: "moldedLegendLowerLip"
-                text: actionButton.label
-                textFormat: Text.PlainText
-                font: labelText.font
-                fontSizeMode: labelText.fontSizeMode
-                minimumPixelSize: labelText.minimumPixelSize
-                horizontalAlignment: labelText.horizontalAlignment
-                verticalAlignment: labelText.verticalAlignment
-                elide: labelText.elide
-                color: actionButton.plasticMaterial.highlight
-                opacity: actionButton.available ? 0.58 : 0.86
+            sourceComponent: Item {
+                component CutText: GohuText {
+                    width: parent.width
+                    height: parent.height
+                    text: actionButton.label
+                    textFormat: Text.PlainText
+                    font: labelText.font
+                    fontSizeMode: labelText.fontSizeMode
+                    minimumPixelSize: labelText.minimumPixelSize
+                    horizontalAlignment: labelText.horizontalAlignment
+                    verticalAlignment: labelText.verticalAlignment
+                    elide: labelText.elide
+                }
+                CutText {
+                    objectName: "moldedLegendUpperWall"
+                    y: -1.5
+                    color: Qt.darker(actionButton.plasticMaterial.recess, 1.30)
+                }
+                CutText {
+                    objectName: "moldedLegendLowerLip"
+                    y: 1
+                    color: actionButton.plasticMaterial.highlight
+                    opacity: actionButton.available ? 0.58 : 0.86
+                }
             }
         }
         Item {

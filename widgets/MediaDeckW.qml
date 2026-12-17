@@ -27,6 +27,7 @@ PanelWindow {
     property int panelWidth: 520
     property int panelHeight: 850
     readonly property int managedHeaderHeight: 56
+    readonly property int housingCornerRadius: 5
     // The SurfaceFrame begins at the PanelWindow origin; no internal top gutter.
     property int panelTopMargin: 9
     property int panelLeftMargin: 200
@@ -470,7 +471,9 @@ PanelWindow {
 
     WindowPanelFrame {
         id: deckFrame
+        objectName: "mediaDeckHousingFrame"
         anchors.fill: parent
+        radius: deck.housingCornerRadius
 
         fillColor: deck.housingMaterial.base
         fillOpacity: 1
@@ -514,6 +517,7 @@ PanelWindow {
             objectName: "mediaDeckPlasticHousing"
             parent: deckFrame.contentItem
             anchors.fill: parent
+            radius: deck.housingCornerRadius
             plastic: deck.housingMaterial.base
             plasticEdge: deck.housingMaterial.edge
             plasticHighlight: deck.housingMaterial.highlight

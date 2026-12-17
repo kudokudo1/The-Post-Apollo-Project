@@ -69,6 +69,7 @@ ShellRoot {
                     if (!ticket || !Number.isSafeInteger(ticket.requestId)
                             || ticket.requestId !== worker.lastRequest + 1
                             || !Number.isSafeInteger(ticket.epoch) || ticket.epoch < 0
+                            || (ticket.action !== "pull" && ticket.action !== "fetch")
                             || ticket.repository !== worker.repo || !message.snapshot
                             || message.snapshot.repository !== worker.repo) {
                         connection.connected = false;
@@ -78,13 +79,13 @@ ShellRoot {
                     let operationId = ticket.operationId;
                     let acknowledged = false;
                     if (ticket.phase === "BEFORE" && !worker.active && !operationId) {
-                        operationId = journal.beginOperation("CONTROL/PULL", message.snapshot, message.metadata);
+                        operationId = journal.beginOperation("CONTROL/" + ticket.action.toUpperCase(), message.snapshot, message.metadata);
                         acknowledged = !!operationId;
                         if (acknowledged)
-                            worker.active = {operationId:operationId, epoch:ticket.epoch};
+                            worker.active = {operationId:operationId, epoch:ticket.epoch, action:ticket.action};
                     } else if ((ticket.phase === "AFTER" || ticket.phase === "CANCEL")
                             && worker.active && operationId === worker.active.operationId
-                            && ticket.epoch === worker.active.epoch) {
+                            && ticket.epoch === worker.active.epoch && ticket.action === worker.active.action) {
                         acknowledged = ticket.phase === "AFTER" && message.succeeded
                             ? journal.completeOperation(operationId, message.snapshot, message.detail)
                             : journal.failOperation(operationId, message.snapshot, message.detail);
@@ -93,7 +94,7 @@ ShellRoot {
                             worker.terminalAcknowledged = true;
                         }
                     }
-                    const receipt = {requestId:ticket.requestId,phase:ticket.phase,repository:ticket.repository,
+                    const receipt = {requestId:ticket.requestId,phase:ticket.phase,action:ticket.action,repository:ticket.repository,
                         epoch:ticket.epoch,operationId:operationId,acknowledged:acknowledged,error:journal.storageError,
                         profile:journal.lastMutationProfile,encodeMs:journal.lastPersistSerializationMs,
                         writeMs:journal.lastPersistWriteMs};
@@ -107,6 +108,7 @@ ShellRoot {
                         // even though the private writer actually saved BEFORE.
                         connection.send(receipt, worker.epoch + "-stale");
                         connection.send(Object.assign({}, receipt, {epoch:ticket.epoch + 1}), worker.epoch);
+                        connection.send(Object.assign({}, receipt, {action:ticket.action === "fetch" ? "pull" : "fetch"}), worker.epoch);
                         return;
                     }
                     connection.send(receipt, worker.epoch);

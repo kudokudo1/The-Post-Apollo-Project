@@ -37,7 +37,7 @@ Scope {
         property string holdReason: ""
         property double nextReceiptId: 0
         property var queued: null
-        property var activePull: null
+        property var activeSync: null
     }
 
     Component.onCompleted: {
@@ -125,11 +125,11 @@ Scope {
             authority.error = "JOURNAL OWNER WRITE OUTCOME UNKNOWN";
     }
 
-    // Only Pull uses this receipt seam today. Production still uses the
+    // Pull and Fetch share this receipt seam. Production still uses the
     // same native inline save. A selected fixture transport is exclusive:
     // tickets and replies cannot reach or fall back to the inline owner.
     // Fix the ticket before either its work or its reply runs.
-    function requestPullJournal(phase, repository, epoch, operationId,
+    function requestSyncJournal(phase, action, repository, epoch, operationId,
             snapshot, metadata, detail, succeeded) {
         if (!authority.instance || !Custody.owns(authority.custody, authority.lease)) {
             if (!authority.error)
@@ -137,31 +137,32 @@ Scope {
             return null;
         }
         const repo = String(repository || "").trim();
-        const current = authority.activePull;
+        const current = authority.activeSync;
         const original = String(operationId || "");
         if (authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
+                || (action !== "pull" && action !== "fetch")
                 || !snapshot || snapshot.repository !== repo
                 || (phase !== "BEFORE" && phase !== "AFTER" && phase !== "CANCEL")
                 || (phase === "BEFORE" ? (!!current || !!original)
                     : (!current || current.operationId !== original
-                        || current.repository !== repo || current.epoch !== epoch))) {
-            authority.error = "INVALID OR BUSY PULL JOURNAL REQUEST";
+                        || current.repository !== repo || current.epoch !== epoch || current.action !== action))) {
+            authority.error = "INVALID OR BUSY SYNC JOURNAL REQUEST";
             return null;
         }
         if (authority.nextReceiptId >= Number.MAX_SAFE_INTEGER) {
-            authority.error = "PULL JOURNAL TICKET EXHAUSTED";
+            authority.error = "SYNC JOURNAL TICKET EXHAUSTED";
             return null;
         }
 
         const ticket = Object.freeze({requestId: ++authority.nextReceiptId,
-            phase: phase, repository: repo, epoch: epoch, operationId: original});
+            phase: phase, action: action, repository: repo, epoch: epoch, operationId: original});
         authority.queued = {ticket: ticket, snapshot: snapshot, metadata: metadata,
             detail: detail, succeeded: succeeded === true};
-        Qt.callLater(client.dispatchPullJournal);
+        Qt.callLater(client.dispatchSyncJournal);
         return ticket;
     }
 
-    function dispatchPullJournal() {
+    function dispatchSyncJournal() {
         const request = authority.queued;
         if (!request || request.dispatched)
             return;
@@ -170,7 +171,7 @@ Scope {
         if (holdsExternal()) {
             if (ticket.phase === "BEFORE" && (repositoryPath.trim() !== ticket.repository
                     || selectionEpoch !== ticket.epoch)) {
-                emitPullReceipt(ticket, ticket.operationId, false, "PULL JOURNAL REPOSITORY OR SELECTION CHANGED");
+                emitSyncReceipt(ticket, ticket.operationId, false, "SYNC JOURNAL REPOSITORY OR SELECTION CHANGED");
                 return;
             }
             try {
@@ -187,22 +188,22 @@ Scope {
         if (ticket.phase === "BEFORE") {
             // Refuse before touching disk if UI intent changed in the queue.
             if (repositoryPath.trim() !== ticket.repository || selectionEpoch !== ticket.epoch)
-                authority.error = "PULL JOURNAL REPOSITORY OR SELECTION CHANGED";
+                authority.error = "SYNC JOURNAL REPOSITORY OR SELECTION CHANGED";
             else {
-                operationId = beginForOwner("CONTROL/PULL", request.snapshot, request.metadata, request);
+                operationId = beginForOwner("CONTROL/" + ticket.action.toUpperCase(), request.snapshot, request.metadata, request);
                 acknowledged = !!operationId;
                 if (acknowledged)
-                    authority.activePull = {operationId: operationId,
-                        repository: ticket.repository, epoch: ticket.epoch};
+                    authority.activeSync = {operationId: operationId,
+                        repository: ticket.repository, epoch: ticket.epoch, action: ticket.action};
             }
         } else {
             // Terminalize the original ID even when the UI now reviews B.
             acknowledged = finishOperation(operationId, request.snapshot, request.detail,
                 ticket.phase === "AFTER" && request.succeeded);
             if (acknowledged)
-                authority.activePull = null;
+                authority.activeSync = null;
         }
-        emitPullReceipt(ticket, operationId, acknowledged, client.storageError);
+        emitSyncReceipt(ticket, operationId, acknowledged, client.storageError);
     }
 
     function holdExternalWriter(reason) {
@@ -214,7 +215,7 @@ Scope {
         receiptTimeout.stop();
         const pending = authority.queued;
         if (pending && !pending.receiptReady)
-            emitPullReceipt(pending.ticket, pending.ticket.operationId, false, authority.holdReason);
+            emitSyncReceipt(pending.ticket, pending.ticket.operationId, false, authority.holdReason);
     }
 
     function finishExternalJournalRequest(reply) {
@@ -223,7 +224,7 @@ Scope {
                 || !pending || !pending.dispatched || pending.receiptReady || !reply)
             return;
         const ticket = pending.ticket;
-        if (reply.requestId !== ticket.requestId || reply.phase !== ticket.phase
+        if (reply.requestId !== ticket.requestId || reply.phase !== ticket.phase || reply.action !== ticket.action
                 || reply.repository !== ticket.repository || reply.epoch !== ticket.epoch
                 || (ticket.phase !== "BEFORE" && reply.operationId !== ticket.operationId)
                 || (reply.acknowledged !== true && reply.acknowledged !== false)
@@ -237,18 +238,18 @@ Scope {
             encodeMs: Number(reply.encodeMs || 0), writeMs: Number(reply.writeMs || 0)};
         if (reply.acknowledged) {
             authority.error = "";
-            authority.activePull = ticket.phase === "BEFORE" ? {operationId: operationId,
-                repository: ticket.repository, epoch: ticket.epoch} : null;
+            authority.activeSync = ticket.phase === "BEFORE" ? {operationId: operationId,
+                repository: ticket.repository, epoch: ticket.epoch, action: ticket.action} : null;
         } else {
             holdExternalWriter(String(reply.error || "JOURNAL WRITER DID NOT ACKNOWLEDGE SAVE"));
             return;
         }
-        emitPullReceipt(ticket, operationId, true, "");
+        emitSyncReceipt(ticket, operationId, true, "");
     }
 
-    function emitPullReceipt(ticket, operationId, acknowledged, error) {
+    function emitSyncReceipt(ticket, operationId, acknowledged, error) {
         const receipt = Object.freeze({requestId: ticket.requestId,
-            phase: ticket.phase, repository: ticket.repository, epoch: ticket.epoch,
+            phase: ticket.phase, action: ticket.action, repository: ticket.repository, epoch: ticket.epoch,
             operationId: operationId, acknowledged: acknowledged,
             error: acknowledged ? "" : error});
         // Release any captured state before notifying the initiating service.
@@ -280,7 +281,7 @@ Scope {
             return "";
         }
         if (authority.queued && authority.queued !== queuedRequest) {
-            authority.error = "PULL JOURNAL RECEIPT STILL PENDING";
+            authority.error = "SYNC JOURNAL RECEIPT STILL PENDING";
             return "";
         }
         const repository = String(repositoryPath || "").trim();

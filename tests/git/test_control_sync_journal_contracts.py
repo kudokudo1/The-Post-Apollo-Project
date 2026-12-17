@@ -97,12 +97,12 @@ before_gate = read(SERVICE).split("function finishControlBeforeJournal(", 1)[1].
 )[0]
 assert before_gate.index("operationJournal && !pendingJournalId") < before_gate.index("startPendingActionProcess()")
 assert before_gate.index("return;") < before_gate.index("startPendingActionProcess()")
-receipt_gate = read(SERVICE).split("function receivePullJournalReceipt(", 1)[1].split(
+receipt_gate = read(SERVICE).split("function receiveSyncJournalReceipt(", 1)[1].split(
     "function finishControlBeforeJournal(", 1
 )[0]
 assert receipt_gate.index("receipt.requestId !== ticket.requestId") < receipt_gate.index("pendingJournalId = receipt.operationId")
 assert receipt_gate.index("receipt.acknowledged !== true") < receipt_gate.index("pendingJournalId = receipt.operationId")
-assert receipt_gate.index("!pullJournalContextCurrent(pending.intent)") < receipt_gate.index("finishControlBeforeJournal(pending.metrics)")
+assert receipt_gate.index("!syncJournalContextCurrent(pending.intent)") < receipt_gate.index("finishControlBeforeJournal(pending.metrics)")
 require_regex(
     SERVICE,
     r"function finishActionProcess\(\).*"

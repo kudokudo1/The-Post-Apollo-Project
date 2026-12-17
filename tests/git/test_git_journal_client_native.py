@@ -81,9 +81,9 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert git("-C", local, "rev-parse", "HEAD") != git("-C", author, "rev-parse", "HEAD")
 
     pull_env = dict(git_env, GIT_JOURNAL_FIXTURE_REPO=str(local))
-    def verify_pull(mode, expected, fail=False, condition="", hooks=os.devnull):
+    def verify_pull(mode, expected, fail=False, condition="", hooks=os.devnull, settings=None):
         r = subprocess.run(["qs", "-p", str(scene / "pull.qml"), "--no-color"],
-                           cwd=scene, env=dict(pull_env, GIT_JOURNAL_FIXTURE_VERIFY=mode,
+                           cwd=scene, env=dict(settings or pull_env, GIT_JOURNAL_FIXTURE_VERIFY=mode,
                                                GIT_JOURNAL_FIXTURE_SAVE_FAIL="1" if fail else "0",
                                                GIT_JOURNAL_FIXTURE_CONDITION=condition, GIT_CONFIG_VALUE_0=str(hooks)),
                            text=True, capture_output=True, timeout=25)
@@ -132,5 +132,47 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert target.is_dir() and git("-C", local, "rev-parse", "HEAD") != local_head
     after_failed = json.loads((pull_data / "disposable-after-failed-sidecar.json").read_text())
     assert len([r for r in after_failed["records"] if r["status"] == "RUNNING"]) == 1
+
+    # A distinct checkout and journal start at the same origin, then origin
+    # advances. Prove real Fetch changes only tracking refs, never HEAD.
+    fetch_local = scratch / "fetch-local"
+    git("clone", "-q", remote, fetch_local)
+    git("-C", author, "commit", "-qm", "fetch candidate", "--allow-empty")
+    git("-C", author, "push", "-q", remote, "main")
+    fetch_head = git("-C", fetch_local, "rev-parse", "HEAD")
+    assert fetch_head == git("-C", fetch_local, "rev-parse", "origin/main")
+    fetch_home = scratch / "XDG_DATA_HOME" / "fetch"
+    fetch_home.mkdir(mode=0o700)
+    fetch_env = dict(git_env, XDG_DATA_HOME=str(fetch_home),
+                     GIT_JOURNAL_FIXTURE_REPO=str(fetch_local), GIT_JOURNAL_FIXTURE_ACTION="fetch")
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SNAPSHOT_EPOCH_PASS",
+                       condition="snapshot-switch", settings=fetch_env).is_relative_to(fetch_home)
+    fetch_data = verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS",
+                             condition="switch", settings=fetch_env)
+    assert git("-C", fetch_local, "rev-parse", "origin/main") == fetch_head
+    fetch_delta = fetch_data / "git-operation-journal-delta.json"
+    cancelled = json.loads(fetch_delta.read_text())["records"]
+    assert len(cancelled) == 1
+    assert (cancelled[0]["kind"], cancelled[0]["status"], cancelled[0]["repository"]) == (
+        "CONTROL/FETCH", "FAILED", str(fetch_local))
+    fetch_delta.rename(fetch_data / "fixture-suspend-write.json")
+    fetch_delta.mkdir()
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS",
+                       fail=True, settings=fetch_env) == fetch_data
+    assert git("-C", fetch_local, "rev-parse", "origin/main") == fetch_head
+    fetch_delta.rmdir()
+    (fetch_data / "fixture-suspend-write.json").rename(fetch_delta)
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS", settings=fetch_env) == fetch_data
+    assert verify_pull("1", "GIT_JOURNAL_CLIENT_PULL_FRESH_REPLAY_PASS", settings=fetch_env) == fetch_data
+    assert git("-C", fetch_local, "rev-parse", "HEAD") == fetch_head
+    fetched = git("-C", fetch_local, "rev-parse", "origin/main")
+    assert fetched == git("-C", author, "rev-parse", "HEAD") and fetched != fetch_head
+    git("-C", fetch_local, "remote", "set-url", "origin", str(scratch / "missing-remote.git"))
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_FETCH_FAILURE_PASS", condition="fetch-failure", settings=fetch_env) == fetch_data
+    assert git("-C", fetch_local, "rev-parse", "HEAD") == fetch_head
+    assert git("-C", fetch_local, "rev-parse", "origin/main") == fetched
+    assert sorted((r["kind"], r["status"]) for r in json.loads(fetch_delta.read_text())["records"]) == [
+        ("CONTROL/FETCH", "COMPLETE"), ("CONTROL/FETCH", "FAILED"), ("CONTROL/FETCH", "FAILED")]
+
 
 print("Single-owner GitW native mount, journal receipts, and disk partitions: PASS")

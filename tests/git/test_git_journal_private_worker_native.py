@@ -39,7 +39,7 @@ def pss(pid):
         return 0
 
 
-def scenario(mode, fault=""):
+def scenario(mode, fault="", action="pull"):
     with tempfile.TemporaryDirectory(prefix="gitw-private-owner-", dir="/tmp") as tmp:
         run = Path(tmp)
         scene = run / "scene"
@@ -83,7 +83,8 @@ def scenario(mode, fault=""):
                    GITW_PRIVATE_FIXTURE_SOCKET=str(run / "private.sock"),
                    GITW_PRIVATE_FIXTURE_EPOCH=secrets.token_hex(20),
                    GITW_PRIVATE_FIXTURE_TOKEN=secrets.token_hex(24),
-                   GITW_PRIVATE_FIXTURE_FAULT=fault, GIT_JOURNAL_FIXTURE_REPO=str(local))
+                   GITW_PRIVATE_FIXTURE_FAULT=fault, GITW_PRIVATE_FIXTURE_ACTION=action,
+                   GIT_JOURNAL_FIXTURE_REPO=str(local))
 
         def git(*args):
             return subprocess.check_output(["git", *map(str,args)], cwd=run, env=env, text=True).strip()
@@ -162,7 +163,7 @@ def scenario(mode, fault=""):
                 if helper and "PRIVATE_FRONTEND_SETTLED" in screen and not retired:
                     # Same process credentials and previously used ticket:
                     # the private server must reject replay before any write.
-                    assert send_control(ticket={"requestId":1,"phase":"BEFORE",
+                    assert send_control(ticket={"requestId":1,"phase":"BEFORE","action":action,
                         "repository":str(local),"epoch":0,"operationId":""},
                         snapshot={"repository":str(local)}) == b""
                     assert send_control(retire=True) == b"RETIRED"
@@ -185,7 +186,8 @@ def scenario(mode, fault=""):
                 assert not (front_data/"git-operation-journal-delta.json").exists()
 
             if fault not in ("timeout", "disconnect", "write", "handoff-loss"):
-                assert git("-C", local, "rev-parse", "HEAD") == newest
+                assert git("-C", local, "rev-parse", "HEAD") == (newest if action == "pull" else old)
+                assert git("-C", local, "rev-parse", "origin/main") == newest
                 if mode == "worker":
                     assert before_seen and after_seen and retired, helper_log.read_text()
                 else:
@@ -193,13 +195,23 @@ def scenario(mode, fault=""):
                 sidecar = json.loads((data/"git-operation-journal-delta.json").read_text())
                 assert len(sidecar["records"]) == 1 and sidecar["records"][0]["status"] == "COMPLETE"
                 assert sidecar["records"][0]["before"]["head"] == old
-                assert sidecar["records"][0]["after"]["head"] == newest
+                record = sidecar["records"][0]
+                assert record["kind"] == "CONTROL/" + action.upper()
+                assert record["after"]["head"] == (newest if action == "pull" else old)
+                if action == "fetch":
+                    assert record["before"]["snapshotProfile"] == record["after"]["snapshotProfile"] == "REFS_ONLY"
+                    assert next(r["sha"] for r in record["before"]["refs"]
+                                if r["ref"] == "refs/remotes/origin/main") == old
+                    assert next(r["sha"] for r in record["after"]["refs"]
+                                if r["ref"] == "refs/remotes/origin/main") == newest
             else:
                 assert f"PRIVATE_FRONTEND_REFUSED {fault}" in screen, screen
                 assert not after_seen and git("-C", local, "rev-parse", "HEAD") == old
+                assert git("-C", local, "rev-parse", "origin/main") == old
                 if fault != "write":
                     sidecar = json.loads((data/"git-operation-journal-delta.json").read_text())
                     assert before_seen and sidecar["records"][0]["status"] == "RUNNING"
+                    assert sidecar["records"][0]["kind"] == "CONTROL/" + action.upper()
                 if fault == "timeout":
                     assert send_control(retire=True) == b"HOLD"
                 if fault == "write":
@@ -208,7 +220,7 @@ def scenario(mode, fault=""):
             # No rollover was requested; either mode must retain the exact
             # synthetic checkpoint and preserve its protected RUNNING record.
             assert (data/"git-operation-journal.json").read_text() == checkpoint
-            print("PRIVATE_WRITER_SCENARIO_PASS", mode, fault or "happy",
+            print("PRIVATE_WRITER_SCENARIO_PASS", mode, action, fault or "happy",
                   f"frontPeakPssKiB={peak_front} helperPeakPssKiB={peak_worker} "
                   f"combinedPeakPssKiB={combined} frontAtExitPssKiB={post_exit_front} inlineSettledPssKiB={inline_steady}")
         except Exception:
@@ -228,4 +240,6 @@ if PROBE_MEMORY:
 else:
     for fault in ("replay", "write", "disconnect", "handoff-loss", "timeout"):
         scenario("worker", fault)
+    for fault in ("replay", "timeout"):
+        scenario("worker", fault, action="fetch")
 print("PRIVATE_WRITER_NATIVE_INTEGRATION_PASS")

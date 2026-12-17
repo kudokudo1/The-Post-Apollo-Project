@@ -14,6 +14,7 @@ Item {
     property int alignment: Text.AlignLeft
     // Continuous plastic lettering shares a thicker, lit cut.
     property bool luminousCut: false
+    property bool sharpDeepCut: false
     property bool strongStroke: luminousCut
     property real innerStrength: luminousCut ? 0.50 : 0.32
     property real outerStrength: luminousCut ? 0.56 : 0.24
@@ -36,7 +37,7 @@ Item {
         text: engraving.text
         textFormat: Text.PlainText
         color: engraving.highlight
-        opacity: engraving.luminousCut ? 0.77 : 0.90
+        opacity: engraving.sharpDeepCut ? 0.62 : engraving.luminousCut ? 0.77 : 0.90
         font.bold: engraving.strongStroke
         font.pixelSize: engraving.pixelSize
         horizontalAlignment: engraving.alignment
@@ -49,9 +50,10 @@ Item {
         anchors.rightMargin: engraving.haloInset
         text: engraving.text
         textFormat: Text.PlainText
-        color: engraving.recess
+        objectName: "engravedTextUpperWall"
+        color: engraving.sharpDeepCut ? Qt.darker(engraving.recess, 1.30) : engraving.recess
         // Keep a dark groove visible above the illuminated floor.
-        anchors.bottomMargin: engraving.luminousCut ? 3 : 2
+        anchors.bottomMargin: engraving.sharpDeepCut ? 4 : engraving.luminousCut ? 3 : 2
         font.pixelSize: engraving.pixelSize
         font.bold: true
         horizontalAlignment: engraving.alignment

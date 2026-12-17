@@ -97,3 +97,8 @@ for path, label in (
 
 print("Window panel frame contracts: PASS")
 
+
+assert "property bool managedCloseBlackBacking: true" in COMPONENT
+assert "closeBlackBacking: panelFrame.managedCloseBlackBacking" in COMPONENT
+assert "property bool closeBlackBacking: true" in (ROOT / "components/WidgetChrome.qml").read_text()
+assert "pressedFillColor: Colors.red" in (ROOT / "components/CrossCloseButton.qml").read_text()

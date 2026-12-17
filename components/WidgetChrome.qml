@@ -18,7 +18,7 @@ Item {
     property color dividerColor: borderColor
     property color reloadColor: Colors.yellow
     property bool washSafePerimeter: false
-    property bool closeBlackBacking: false
+    property bool closeBlackBacking: true
     property var headerPlasticMaterial: null
     property string closeAccessibleName: "Close " + widgetName
     property string reloadAccessibleName: "Reload " + widgetName
@@ -337,7 +337,7 @@ Item {
                 washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
                 // The theme's Colors.black is deep purple. This local
-                // backing is neutral black; the stock palette remains default.
+                // header backing is neutral black; standalone close stock is unchanged.
                 idleFillColor: root.closeBlackBacking ? "#000000" : Colors.black
                 hoverFillColor: root.closeBlackBacking ? "#000000" : Colors.yellow
                 pressedFillColor: root.closeBlackBacking ? "#000000" : Colors.red
@@ -346,7 +346,7 @@ Item {
                 keyboardSelectedFillColor: root.closeBlackBacking ? "#000000"
                     : redActionFace ? Colors.yellow : selectedFillColor
                 // The stock black press glyph assumes a red face; keep this
-                // opt-in black face legible without changing the glyph asset.
+                // managed black face legible without changing the glyph asset.
                 pressedForegroundColor: root.closeBlackBacking ? Colors.white : Colors.black
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial

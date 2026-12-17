@@ -882,8 +882,9 @@ PanelWindow {
 
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            moldedInkStates: deck.moldedTransportControls
                             plasticMaterial: deck.moldedTransportControls ? ({
-                                base: idleFillColor, edge: activeBorderColor,
+                                base: idleFillColor, edge: idleBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
@@ -896,8 +897,9 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            moldedInkStates: deck.moldedTransportControls
                             plasticMaterial: deck.moldedTransportControls ? ({
-                                base: idleFillColor, edge: activeBorderColor,
+                                base: idleFillColor, edge: idleBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
@@ -915,8 +917,9 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            moldedInkStates: deck.moldedTransportControls
                             plasticMaterial: deck.moldedTransportControls ? ({
-                                base: idleFillColor, edge: activeBorderColor,
+                                base: idleFillColor, edge: idleBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
@@ -1012,10 +1015,11 @@ PanelWindow {
                                 }
                                 GohuText {
                                     anchors.centerIn: parent
-                                    text: transportKey.modelData.label
+                                    textFormat: Text.StyledText
+                                    text: transportKey.modelData.label.replace(/[-–—]/g,
+                                        mark => "<font color='" + Colors.white + "'>" + mark + "</font>")
                                     font.pixelSize: 11
-                                    color: keyMouse.pressed ? Colors.orange
-                                        : keyMouse.containsMouse ? Colors.cyan : Colors.white
+                                    color: keyMouse.pressed ? Colors.magenta : keyMouse.containsMouse ? Colors.yellow : Colors.white
                                 }
                                 MouseArea {
                                     id: keyMouse
@@ -1054,8 +1058,9 @@ PanelWindow {
                                 height: 29
                                 label: modelData.label
                                 labelPixelSize: 10
-                                plasticMaterial: deck.moldedTransportControls ? ({
-                                    base: idleFillColor, edge: activeBorderColor,
+                                moldedInkStates: deck.moldedTransportControls
+                            plasticMaterial: deck.moldedTransportControls ? ({
+                                    base: idleFillColor, edge: idleBorderColor,
                                     highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                                 }) : null
                                 available: deck.transportMode === "mpris"

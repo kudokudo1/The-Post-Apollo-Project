@@ -131,6 +131,8 @@ jobs:
                       id: pointerProbe
                       x: 30; y: 25; width: 150; height: 44
                       label: "A / B - C"
+                      property int pointerHits: 0
+                      onClicked: pointerHits++
                       moldedInkStates: true
                       plasticMaterial: Components.Colors.forestPlastic("post-apollo-black")
                   }
@@ -153,10 +155,28 @@ jobs:
                       return false;
                   input.mouseRelease(pointerProbe, 40, 20);
                   pointerProbe.selected = true;
-                  return !shade.visible && Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
+                  const selectedAppearance = !shade.visible && Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
                       Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) &&
                       Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) &&
                       pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.yellow.toString());
+                  pointerProbe.available = false;
+                  const previousHits = pointerProbe.pointerHits;
+                  input.mouseClick(pointerProbe, 40, 20);
+                  return selectedAppearance && pointerProbe.pointerHits === previousHits && isUnpowered(pointerProbe);
+              }
+              function isUnpowered(key) {
+                  const cap = named(key, "moldedActionKeyFace");
+                  return key && cap && !key.available && !key.interactive && !key.pressed && key.opacity === 1 &&
+                      Qt.colorEqual(key.foregroundColor, Components.Colors.black) &&
+                      Qt.colorEqual(cap.color, key.plasticMaterial.base) &&
+                      key.effectiveContentGlowOpacity === 0 &&
+                      key.moldedPunctuationLabel(key.label).includes(Components.Colors.black.toString());
+              }
+              function transportIsUnpowered() {
+                  const key = named(deck.contentItem, "mediaDeckTransportKey_play");
+                  const ink = named(key, "mediaDeckTransportInk");
+                  return key && ink && !key.enabled && key.opacity === 1 &&
+                      Qt.colorEqual(key.color, deck.plasticMaterial.base) && Qt.colorEqual(ink.color, Components.Colors.black);
               }
               Timer {
                   interval: 250
@@ -241,6 +261,12 @@ jobs:
                           Qt.quit();
                           return;
                       }
+                      if (!isUnpowered(matches.SELECT) || !isUnpowered(matches.LOAD) ||
+                          !matches.SEARCH.available || !transportIsUnpowered()) {
+                          console.error("HIFI_UNPOWERED_MPD_FAIL");
+                          Qt.quit();
+                          return;
+                      }
                       console.info("HIFI_UPPER_KEYS_PASS");
                       if (housing && well && !well.backingEnabled && !deck.menuOpen && Qt.colorEqual(housing.plastic, finish.base) &&
                           Qt.colorEqual(housing.plasticEdge, finish.edge) &&
@@ -261,6 +287,13 @@ jobs:
                               Qt.quit();
                               return;
                           }
+                          if (!["LIBRARY", "SEARCH", "SELECT", "ENTER", "LOAD"].every(label =>
+                              isUnpowered(mprisKeys[label]) && !mprisKeys[label].enabled) || !transportIsUnpowered()) {
+                              console.error("HIFI_UNPOWERED_MPRIS_FAIL");
+                              Qt.quit();
+                              return;
+                          }
+                          console.info("HIFI_UNPOWERED_KEYS_PASS");
                           console.info("HIFI_MPRIS_KEYS_PASS");
                           deck.plasticPreset = "apollo-purple";
                           if (deck.housingMaterial.base === deck.plasticMaterial.base)
@@ -316,6 +349,7 @@ jobs:
           grep -q 'INFO qml: MP3_SHELF_HOUSING_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_HEADER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_ENGRAVED_HOUSING_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_UNPOWERED_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"

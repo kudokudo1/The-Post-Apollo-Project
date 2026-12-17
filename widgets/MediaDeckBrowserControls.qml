@@ -8,6 +8,8 @@ Item {
     required property var deckHost
     required property var controller
     property bool moldedKeys: false
+    property real unavailableDecorationOpacity: 1.0
+    readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
     readonly property bool searchEditing: searchInput.activeFocus
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
@@ -33,12 +35,14 @@ Item {
                 : bay.deckHost.catalogSource === "radio-browser" ? "RADIO"
                 : bay.deckHost.catalogSource === "direct-stream" ? "PRESET" : "LIBRARY"
             labelPixelSize: 10
+            available: !bay.moldedKeys || bay.enabled
             // Ordinary ActionButton: no specialized/latched selection face.
             onClicked: bay.deckHost.toggleCatalogSource()
         }
 
         Rectangle {
             id: queryBezel
+            opacity: bay.decorationOpacity
             anchors {
                 left: searchKey.right; right: sourceKey.left
                 top: parent.top; bottom: parent.bottom
@@ -94,7 +98,7 @@ Item {
             height: parent.height
             label: "SEARCH"
             labelPixelSize: 10
-            available: !bay.controller.busy
+            available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
                        && bay.deckHost.catalogSource !== "direct-stream"
             onClicked: bay.deckHost.searchLibrary()
         }
@@ -114,6 +118,7 @@ Item {
         // Leftmost vertical slider: precise result-by-result movement.
         SelectorSlider {
             id: resultSlider
+            opacity: bay.decorationOpacity
             width: 40
             height: 151
             anchors.verticalCenter: parent.verticalCenter
@@ -131,6 +136,7 @@ Item {
         Item {
             width: 110
             height: navigationRig.height
+            opacity: bay.decorationOpacity
             SelectorDial {
                 id: navigationDial
                 objectName: "mediaDeckNavigationDial"
@@ -167,7 +173,7 @@ Item {
                 width: parent.width; height: 42
                 label: "SELECT"
                 labelPixelSize: 12
-                available: !!bay.deckHost.highlightedItem && !bay.controller.busy
+                available: (!bay.moldedKeys || bay.enabled) && !!bay.deckHost.highlightedItem && !bay.controller.busy
                            && bay.deckHost.transportMode === "mpd"
                 onClicked: bay.deckHost.selectHighlighted()
             }
@@ -182,7 +188,7 @@ Item {
                 width: parent.width; height: 42
                 label: "ENTER"
                 labelPixelSize: 12
-                available: !bay.controller.busy && bay.deckHost.transportMode === "mpd"
+                available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy && bay.deckHost.transportMode === "mpd"
                 onClicked: bay.deckHost.enterHighlighted()
             }
             ActionButton {
@@ -196,7 +202,7 @@ Item {
                 width: parent.width; height: 42
                 label: "LOAD"
                 labelPixelSize: 12
-                available: !!bay.controller.selection
+                available: (!bay.moldedKeys || bay.enabled) && !!bay.controller.selection
                            && (bay.controller.selection.source === "local-mpd"
                                || bay.controller.selection.source === "direct-stream"
                                || bay.controller.selection.source === "radio-browser")
@@ -217,13 +223,14 @@ Item {
                 visible: bay.deckHost.catalogSource === "radio-browser"
                 label: "NEXT 50"
                 labelPixelSize: 9
-                available: !!bay.deckHost.nextBrowseCursor && !bay.controller.busy
+                available: (!bay.moldedKeys || bay.enabled) && !!bay.deckHost.nextBrowseCursor && !bay.controller.busy
                 onClicked: bay.deckHost.nextRadioPage()
             }
             GohuText {
                 width: parent.width
                 visible: bay.deckHost.catalogSource !== "radio-browser"
                 horizontalAlignment: Text.AlignHCenter
+                opacity: bay.decorationOpacity
                 text: "SHIFT / SELECT"
                 color: Colors.orange
                 font.pixelSize: 9
@@ -234,6 +241,7 @@ Item {
         Item {
             width: 150
             height: navigationRig.height
+            opacity: bay.decorationOpacity
             SelectorDial {
                 id: tuningDial
                 objectName: "mediaDeckTuningDial"

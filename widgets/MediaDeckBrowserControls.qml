@@ -139,15 +139,17 @@ Item {
             opacity: bay.decorationOpacity
             SelectorDial {
                 id: navigationDial
+                objectName: "mediaDeckNavigationDial"
                 anchors.centerIn: parent
                 scale: 0.77
                 labelText: "HORIZONTAL"
                 options: ["SOURCE", "RESULTS", "NOW"]
                 currentIndex: bay.deckHost.navigationZone
+                interactive: bay.enabled && bay.deckHost.transportMode === "mpd" && options.length > 1
                 accentColor: Colors.cyan
                 markerColor: Colors.orange
                 onSelectionRequested: function(index, value) {
-                    bay.deckHost.navigationZone = index;
+                    if (interactive) bay.deckHost.navigationZone = index;
                 }
             }
         }
@@ -242,15 +244,17 @@ Item {
             opacity: bay.decorationOpacity
             SelectorDial {
                 id: tuningDial
+                objectName: "mediaDeckTuningDial"
                 anchors.centerIn: parent
                 scale: 1.0
                 labelText: "TUNE"
                 options: bay.deckHost.tuningGroups
                 currentIndex: bay.deckHost.tuningGroup
+                interactive: bay.enabled && bay.deckHost.transportMode === "mpd" && options.length > 1
                 accentColor: Colors.cyan
                 markerColor: Colors.orange
                 onSelectionRequested: function(index, value) {
-                    bay.deckHost.tuneToGroup(index);
+                    if (interactive) bay.deckHost.tuneToGroup(index);
                 }
             }
         }

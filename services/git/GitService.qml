@@ -340,9 +340,9 @@ Scope {
         && (!selectedLocalBranch || selectedLocalBranch === coldControlIdentity.branch)
         ? coldControlIdentity : null
     property var pendingEarlyPull: null
-    property var requestedPullJournalIntent: null
-    property var pendingPullJournalReceipt: null
-    property var activePullJournalIntent: null
+    property var requestedSyncJournalIntent: null
+    property var pendingSyncJournalReceipt: null
+    property var activeSyncJournalIntent: null
 
     property string pullSourceMode: "upstream"
     readonly property string pullSourceLabel:
@@ -2126,9 +2126,9 @@ Scope {
 
     function clearPendingControlAction() {
         pendingJournalId = "";
-        requestedPullJournalIntent = null;
-        pendingPullJournalReceipt = null;
-        activePullJournalIntent = null;
+        requestedSyncJournalIntent = null;
+        pendingSyncJournalReceipt = null;
+        activeSyncJournalIntent = null;
         pendingSnapshotRequest = "";
         pendingEarlyPull = null;
         snapshotPhase = "";
@@ -2293,26 +2293,31 @@ Scope {
         return "";
     }
 
-    function pullJournalContextCurrent(intent) {
-        if (!actionBusy || pendingProcessAction !== "pull" || !intent
+    function syncJournalContextCurrent(intent) {
+        if (!actionBusy || !intent || pendingProcessAction !== intent.action
                 || repoSelectionEpoch !== intent.epoch || repoPath !== intent.path
                 || operationRepoRoot !== intent.repository
                 || operationJournal !== intent.writer)
             return false;
+        // Fetch always updates origin and has no branch selector; map selection
+        // can change as it loads without invalidating this repository-level intent.
+        if (intent.action === "fetch")
+            return true;
         const target = controlContext();
         return target.target === intent.target && target.localTarget === intent.localTarget;
     }
 
-    function receivePullJournalReceipt(receipt) {
-        const pending = pendingPullJournalReceipt;
+    function receiveSyncJournalReceipt(receipt) {
+        const pending = pendingSyncJournalReceipt;
         if (!pending || !receipt || operationJournal !== pending.intent.writer)
             return;
         const ticket = pending.ticket;
         if (receipt.requestId !== ticket.requestId || receipt.phase !== ticket.phase
+                || receipt.action !== ticket.action
                 || receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch
                 || (ticket.phase !== "BEFORE" && receipt.operationId !== ticket.operationId))
             return;
-        pendingPullJournalReceipt = null;
+        pendingSyncJournalReceipt = null;
 
         if (ticket.phase === "BEFORE") {
             if (receipt.acknowledged !== true || typeof receipt.operationId !== "string" || !receipt.operationId) {
@@ -2320,34 +2325,34 @@ Scope {
                     + String(receipt.error || "NO DURABLE BEFORE RECORD"));
                 return;
             }
-            if (!pullJournalContextCurrent(pending.intent)) {
+            if (!syncJournalContextCurrent(pending.intent)) {
                 // Saved BEFORE belongs to a now-cancelled original intent.
                 // Close that exact record, never fire Git for either selection.
-                const cancel = pending.intent.writer.requestPullJournal("CANCEL",
+                const cancel = pending.intent.writer.requestSyncJournal("CANCEL", ticket.action,
                     ticket.repository, ticket.epoch, receipt.operationId, pending.before,
-                    null, "PULL CANCELLED BEFORE GIT // REPOSITORY OR TARGET CHANGED", false);
+                    null, ticket.action.toUpperCase() + " CANCELLED BEFORE GIT // REPOSITORY OR TARGET CHANGED", false);
                 if (!cancel) {
-                    failBeforeSnapshot("PULL CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+                    failBeforeSnapshot(ticket.action.toUpperCase() + " CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
                     return;
                 }
-                pendingPullJournalReceipt = {ticket: cancel, intent: pending.intent};
+                pendingSyncJournalReceipt = {ticket: cancel, intent: pending.intent};
                 return;
             }
 
             pendingJournalId = receipt.operationId;
-            activePullJournalIntent = pending.intent;
+            activeSyncJournalIntent = pending.intent;
             finishControlBeforeJournal(pending.metrics);
             return;
         }
 
         if (ticket.phase === "CANCEL") {
-            failBeforeSnapshot(receipt.acknowledged === true
-                ? "PULL CANCELLED // REPOSITORY OR TARGET CHANGED"
-                : "PULL CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+            failBeforeSnapshot(ticket.action.toUpperCase() + " CANCELLED // " + (receipt.acknowledged === true
+                ? "REPOSITORY OR TARGET CHANGED"
+                : "ORIGINAL JOURNAL OUTCOME UNCONFIRMED"));
             return;
         }
 
-        if (ticket.phase === "AFTER" && activePullJournalIntent === pending.intent
+        if (ticket.phase === "AFTER" && activeSyncJournalIntent === pending.intent
                 && pendingJournalId === receipt.operationId)
             finishControlAfterJournal(pending.metrics, receipt.acknowledged === true, receipt.error);
     }
@@ -2395,7 +2400,7 @@ Scope {
             syncAfterSnapshotStartedMs > 0
             ? Math.max(0, finalizationStarted - syncAfterSnapshotStartedMs)
             : 0;
-        const intent = activePullJournalIntent;
+        const intent = activeSyncJournalIntent;
         if (intent && afterSnapshot && afterSnapshot.repository !== intent.repository) {
             afterSnapshot = null;
             warning = "AFTER SNAPSHOT REPOSITORY CHANGED";
@@ -2419,14 +2424,14 @@ Scope {
             afterSnapshotMs: afterSnapshotMs, finalizationStarted: finalizationStarted,
             snapshotCloneMs: snapshotCloneMs};
         if (intent && pendingJournalId) {
-            const ticket = intent.writer.requestPullJournal("AFTER",
+            const ticket = intent.writer.requestSyncJournal("AFTER", intent.action,
                 intent.repository, intent.epoch, pendingJournalId, snapshot, null,
                 warning ? detail + " // " + warning : detail, success);
             if (!ticket) {
                 finishControlAfterJournal(metrics, false, intent.writer.storageError);
                 return;
             }
-            pendingPullJournalReceipt = {ticket: ticket, intent: intent, metrics: metrics};
+            pendingSyncJournalReceipt = {ticket: ticket, intent: intent, metrics: metrics};
             return;
         }
 
@@ -2949,10 +2954,10 @@ Scope {
         pendingEarlyPull = early;
         pendingActionCommand = command;
 
-        if (processAction === "pull" && operationJournal
-                && typeof operationJournal.requestPullJournal === "function") {
+        if ((processAction === "pull" || processAction === "fetch") && operationJournal
+                && typeof operationJournal.requestSyncJournal === "function") {
             const context = controlContext();
-            requestedPullJournalIntent = {writer: operationJournal, path: repoPath,
+            requestedSyncJournalIntent = {writer: operationJournal, path: repoPath, action: processAction,
                 repository: early ? early.root : operationRepoRoot,
                 epoch: repoSelectionEpoch, target: context.target, localTarget: context.localTarget};
         }
@@ -3122,7 +3127,7 @@ Scope {
         target: gitService.operationJournal
         ignoreUnknownSignals: true
         function onJournalReceipt(receipt) {
-            gitService.receivePullJournalReceipt(receipt);
+            gitService.receiveSyncJournalReceipt(receipt);
         }
     }
 
@@ -3164,20 +3169,20 @@ Scope {
                     journalStartedMs: journalStartedMs, snapshotCloneMs: snapshotCloneMs};
                 const writer = gitService.operationJournal;
                 const context = gitService.controlContext();
-                const intent = gitService.requestedPullJournalIntent;
+                const intent = gitService.requestedSyncJournalIntent;
                 if (intent) {
                     if (!snapshot || snapshot.repository !== intent.repository
-                            || !gitService.pullJournalContextCurrent(intent)) {
-                        gitService.failBeforeSnapshot("PULL REPOSITORY OR TARGET CHANGED");
+                            || !gitService.syncJournalContextCurrent(intent)) {
+                        gitService.failBeforeSnapshot(intent.action.toUpperCase() + " REPOSITORY OR TARGET CHANGED");
                         return;
                     }
-                    const ticket = writer.requestPullJournal("BEFORE", intent.repository,
+                    const ticket = writer.requestSyncJournal("BEFORE", intent.action, intent.repository,
                         intent.epoch, "", beforeSnapshot, context, "", false);
                     if (!ticket) {
                         gitService.failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + writer.storageError);
                         return;
                     }
-                    gitService.pendingPullJournalReceipt = {ticket: ticket, intent: intent,
+                    gitService.pendingSyncJournalReceipt = {ticket: ticket, intent: intent,
                         metrics: metrics, before: beforeSnapshot};
                     return;
                 }

@@ -8,6 +8,9 @@ ShellRoot {
     readonly property string repo: Quickshell.env("GIT_JOURNAL_FIXTURE_REPO")
     readonly property bool expectSaveRefusal: Quickshell.env("GIT_JOURNAL_FIXTURE_SAVE_FAIL") === "1"
     readonly property bool verifyOnly: Quickshell.env("GIT_JOURNAL_FIXTURE_VERIFY") === "1"
+    readonly property string action: Quickshell.env("GIT_JOURNAL_FIXTURE_ACTION") === "fetch" ? "fetch" : "pull"
+    readonly property string kind: "CONTROL/" + action.toUpperCase()
+    readonly property bool fetchFails: Quickshell.env("GIT_JOURNAL_FIXTURE_CONDITION") === "fetch-failure"
     property string receiptId: ""
     property int elapsedTicks: 0
     property bool requested: false
@@ -44,6 +47,19 @@ ShellRoot {
         printErrors: false
     }
 
+    function journalEvidenceMatches(record) {
+        if (!record || record.kind !== harness.kind || !record.before || !record.after)
+            return false;
+        if (harness.action !== "fetch")
+            return record.before.head !== record.after.head;
+        if (record.before.snapshotProfile !== "REFS_ONLY" || record.after.snapshotProfile !== "REFS_ONLY"
+                || record.before.head !== record.after.head)
+            return false;
+        const original = record.before.refs.find(r => r.ref === "refs/remotes/origin/main");
+        const terminal = record.after.refs.find(r => r.ref === "refs/remotes/origin/main");
+        return original && terminal && (harness.fetchFails ? original.sha === terminal.sha : original.sha !== terminal.sha);
+    }
+
     function require(ok, label) {
         if (!ok) {
             console.error("GIT_JOURNAL_CLIENT_PULL_FAIL // " + label + " // " + gitService.actionOutput);
@@ -63,39 +79,48 @@ ShellRoot {
             const evidence = JSON.parse(saved.text() || "{}");
             harness.checkedBefore = harness.require(Array.isArray(evidence.records)
                 && evidence.records.some(r => r.id === id
-                    && r.status === "RUNNING" && r.before.repository === harness.repo),
+                    && r.status === "RUNNING" && r.kind === harness.kind && r.before.repository === harness.repo),
                 "fresh native disk read proves durable BEFORE before Git launch");
-            const pending = gitService.pendingPullJournalReceipt;
+            const pending = gitService.pendingSyncJournalReceipt;
             if (!harness.require(pending && pending.ticket.phase === "BEFORE", "deferred BEFORE still pending despite inline save")) return;
-            // Same request ID and operation ID, but wrong epoch: must not start Git.
-            gitService.receivePullJournalReceipt({requestId: pending.ticket.requestId,
-                phase: "BEFORE", repository: pending.ticket.repository,
-                epoch: pending.ticket.epoch + 1, operationId: id, acknowledged: true});
-            if (!harness.require(gitService.pendingPullJournalReceipt === pending
-                    && gitService.actionStage === "PREPARING",
-                    "forged/late epoch receipt cannot consume live ticket")) return;
+            const ticket = pending.ticket;
+            const forged = {requestId: ticket.requestId, phase: "BEFORE", action: ticket.action,
+                repository: ticket.repository, epoch: ticket.epoch, operationId: id, acknowledged: true};
+            // Prove phase/ID agreement cannot compensate for wrong action or selection epoch.
+            gitService.receiveSyncJournalReceipt(Object.assign({}, forged, {epoch: ticket.epoch + 1}));
+            gitService.receiveSyncJournalReceipt(Object.assign({}, forged,
+                {action: ticket.action === "fetch" ? "pull" : "fetch"}));
+            if (!harness.require(gitService.pendingSyncJournalReceipt === pending
+                    && gitService.actionStage === "PREPARING" && gitService.syncCommandStartedMs === 0,
+                    "wrong action and epoch cannot consume the exact BEFORE ticket")) return;
             ++harness.forgedBeforeRefusals;
+            if (harness.action === "fetch") {
+                // Fetch is repository-wide: branch-map selection changes while waiting
+                // for AFTER must not contextualize it as Pull or cancel it.
+                gitService.selectedRemoteBranch = "origin/unrelated-on-map";
+                gitService.selectedLocalBranch = "unrelated-on-map";
+            }
             if (harness.switchBeforeReceipt) {
                 gitService.repoPath = harness.repo + "-other";
                 gitService.repoRoot = gitService.repoPath;
             }
         }
         function onOperationFinished(id, success, record) {
-            const pending = gitService.pendingPullJournalReceipt;
+            const pending = gitService.pendingSyncJournalReceipt;
             if (!harness.require(gitService.actionBusy && pending
                         && pending.ticket.phase === (harness.switchBeforeReceipt ? "CANCEL" : "AFTER"),
                     "terminal save does not unlock until its deferred matching receipt")) return;
             if (harness.switchBeforeReceipt) {
                 harness.done = harness.require(!success && id === harness.receiptId
                     && record.repository === harness.repo && record.status === "FAILED"
-                    && record.detail.includes("PULL CANCELLED BEFORE GIT"),
+                    && record.detail.includes(harness.action.toUpperCase() + " CANCELLED BEFORE GIT"),
                     "stale success receipt terminalizes only the original BEFORE");
                 return;
             }
-            harness.done = harness.require(success && harness.checkedBefore && id === harness.receiptId
-                && record.kind === "CONTROL/PULL" && record.status === "COMPLETE"
-                && record.before.head !== record.after.head,
-                "same owner returned durable terminal receipt after real local Pull");
+            harness.done = harness.require(success === !harness.fetchFails && harness.checkedBefore && id === harness.receiptId
+                && record.status === (harness.fetchFails ? "FAILED" : "COMPLETE")
+                && harness.journalEvidenceMatches(record),
+                "same owner returned exact durable terminal evidence after real local Git");
         }
     }
 
@@ -109,10 +134,10 @@ ShellRoot {
             if (harness.verifyOnly) {
                 if (!harness.require(operationJournalService.ensureLoaded(), "fresh owner loaded checkpoint and sidecar")) return;
                 const records = operationJournalService.reviewRows();
-                const row = records.find(r => r.kind === "CONTROL/PULL");
+                const row = records.find(r => r.kind === harness.kind && r.status === "COMPLETE");
                 const record = row && operationJournalService.reviewRecordAt(row.sourceIndex, row.id);
                 if (!harness.require(record && record.status === "COMPLETE"
-                        && record.before.head !== record.after.head,
+                        && harness.journalEvidenceMatches(record),
                         "reopen reads the exact saved terminal evidence")) return;
                 console.warn("GIT_JOURNAL_CLIENT_PULL_FRESH_REPLAY_PASS");
                 Qt.exit(0);
@@ -126,7 +151,7 @@ ShellRoot {
                     if (!harness.require(!!gitService.earlyPullTarget,
                             "known early branch/upstream with no model scan")) return;
                 }
-                gitService.runSyncAction("pull");
+                gitService.runSyncAction(harness.action);
                 if (harness.earlyControl && !harness.require(!!gitService.pendingEarlyPull,
                         "native call took the pre-map Pull path")) return;
                 if (harness.switchBeforeSnapshot) {
@@ -139,7 +164,7 @@ ShellRoot {
             if (harness.switchBeforeSnapshot) {
                 if (!harness.require(!harness.receiptId && gitService.actionExitCode !== 0
                         && gitService.syncCommandStartedMs === 0
-                        && gitService.actionOutput.includes("PULL REPOSITORY OR TARGET CHANGED"),
+                        && gitService.actionOutput.includes(harness.action.toUpperCase() + " REPOSITORY OR TARGET CHANGED"),
                         "A to B to A during BEFORE snapshot cannot reuse old selection epoch")) return;
                 console.warn("GIT_JOURNAL_CLIENT_PULL_SNAPSHOT_EPOCH_PASS");
                 Qt.exit(0);
@@ -148,7 +173,7 @@ ShellRoot {
             if (harness.switchBeforeReceipt) {
                 if (!harness.require(harness.done && harness.forgedBeforeRefusals === 1
                         && gitService.actionExitCode !== 0 && gitService.syncCommandStartedMs === 0
-                        && gitService.actionOutput.includes("PULL CANCELLED // REPOSITORY OR TARGET CHANGED"),
+                        && gitService.actionOutput.includes(harness.action.toUpperCase() + " CANCELLED // REPOSITORY OR TARGET CHANGED"),
                         "repo switch across saved BEGIN receipt never dispatches Git")) return;
                 console.warn("GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS");
                 Qt.exit(0);
@@ -169,6 +194,14 @@ ShellRoot {
                         && operationJournalService.storageError.includes("WRITE FAILED"),
                         "real BEFORE save refusal leaves Git unstarted")) return;
                 console.warn("GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS");
+                Qt.exit(0);
+                return;
+            }
+            if (harness.fetchFails) {
+                if (!harness.require(harness.done && gitService.actionExitCode !== 0
+                        && gitService.syncCommandStartedMs > 0,
+                        "real Fetch failure receives durable FAILED AFTER and leaves origin unchanged")) return;
+                console.warn("GIT_JOURNAL_CLIENT_FETCH_FAILURE_PASS");
                 Qt.exit(0);
                 return;
             }

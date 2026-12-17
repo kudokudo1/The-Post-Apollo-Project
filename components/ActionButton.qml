@@ -76,10 +76,12 @@ Rectangle {
     readonly property bool plasticFace: plasticMaterial !== null
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
-    // Hi-Fi can retain the physical plastic on press without changing a
-    // caller's existing hover/selected or glyph style.
-    property bool moldedPressRimOnly: false
-    readonly property bool moldedPressedRimActive: plasticFace && pressed && (moldedInkStates || moldedPressRimOnly)
+    // Hi-Fi can lock its material palette and leave state color on the
+    // engraved layers, without changing a caller's existing glyph style.
+    property bool moldedStateRimOnly: false
+    readonly property bool moldedMaterialLocked: plasticFace && (moldedInkStates || moldedStateRimOnly)
+    readonly property bool moldedRimFeedbackActive: moldedMaterialLocked && available && (pressed || hovered || effectiveSelected)
+    readonly property bool moldedPressedRimActive: moldedMaterialLocked && pressed
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
     readonly property bool moldedKeyUnpowered: moldedInksActive && !available
 
@@ -380,7 +382,7 @@ Rectangle {
     clip: false
 
     opacity:
-        available || moldedKeyUnpowered
+        available || moldedMaterialLocked
         ? availableOpacity
         : plasticFace ? Math.max(0.78, unavailableOpacity) : unavailableOpacity
 
@@ -445,10 +447,10 @@ Rectangle {
                     width: actionButton.artworkFaceWidth
                     height: actionButton.artworkFaceHeight
                     objectName: "moldedActionKeyFace"
-                    color: !actionButton.moldedInksActive && !actionButton.moldedPressedRimActive
+                    color: !actionButton.moldedMaterialLocked
                         && (actionButton.selected || actionButton.hovered || actionButton.pressed)
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
-                    border.color: actionButton.moldedPressedRimActive ? actionButton.activeBorderColor
+                    border.color: actionButton.moldedRimFeedbackActive ? actionButton.activeBorderColor
                         : actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                     border.width: 1
                     clip: true
@@ -456,7 +458,7 @@ Rectangle {
                     Rectangle {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 2; height: 1
-                        color: actionButton.moldedPressedRimActive ? actionButton.contentGlowColor
+                        color: actionButton.moldedRimFeedbackActive ? actionButton.contentGlowColor
                             : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
                         opacity: actionButton.pressed ? 0.45 : 0.9
                     }

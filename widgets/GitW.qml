@@ -2496,6 +2496,8 @@ PanelWindow {
         id: controlMapFrames
         property bool sawControlFrame: false
         running: root.controlPageDemand && !root.controlMapFrameReady
+            && !gitService.initialControlReadPending
+        onRunningChanged: if (!running && !root.controlMapFrameReady) sawControlFrame = false
         onTriggered: {
             if (!sawControlFrame) {
                 sawControlFrame = true;
@@ -2732,7 +2734,7 @@ PanelWindow {
         id: repositorySnapshotService
         repositoryPath:
             gitService.repoIsLocal
-            ? gitService.repoRoot
+            ? gitService.operationRepoRoot
             : ""
     }
 
@@ -2751,7 +2753,7 @@ PanelWindow {
         deferInitialLoad: true
         repositoryPath:
             gitService.repoIsLocal
-            ? gitService.repoRoot
+            ? gitService.operationRepoRoot
             : gitService.cloneDestinationPath
     }
 
@@ -3530,6 +3532,13 @@ PanelWindow {
         readonly property bool showCompactIcon:
             !fullTextFits
             && (leftIcon.length > 0 || rightIcon.length > 0)
+
+        // Shared ActionButton.triggered takes an event; keyboard routing
+        // has no pointer event. Preserve the same availability gate.
+        function activateFromGitKeyboard() {
+            if (enabledAction)
+                triggered(null);
+        }
 
         Component.onCompleted: root.registerGitKeyboardControl(gitAction)
         Component.onDestruction: root.unregisterGitKeyboardControl(gitAction)
@@ -5894,7 +5903,10 @@ PanelWindow {
                                                     : "NO REMOTE"
                                                   )
                                                 + " → NEW LOCAL + LIVE CHECKOUT"
-                                              : "PULL "
+                                              : gitService.earlyPullTarget
+                                                ? "PULL " + gitService.earlyPullTarget.upstream
+                                                  + " → " + gitService.earlyPullTarget.branch
+                                                : "PULL "
                                                 + (
                                                     gitService.pullSourceMode === "upstream"
                                                     ? "UPSTREAM "
@@ -5935,6 +5947,8 @@ PanelWindow {
                                             ? "REMOTE ONLY // CLONE CREATES THE LOCAL BED"
                                             : gitService.localTrackCheckoutMode
                                               ? "TRACK MODE // PULL WILL CREATE + SWITCH LIVE CHECKOUT"
+                                              : gitService.earlyPullTarget
+                                                ? "CHECKED-OUT UPSTREAM // FULL REPOSITORY VIEW LOADING"
                                               : (
                                                   gitService.selectedLocalUpstream
                                                   || gitService.selectedLocalMatchingRemote
@@ -5953,7 +5967,8 @@ PanelWindow {
                                             !gitService.repoIsLocal
                                             ? Colors.blue
                                             : (
-                                                gitService.selectedLocalUpstream
+                                                gitService.earlyPullTarget
+                                                || gitService.selectedLocalUpstream
                                                 || gitService.selectedLocalMatchingRemote
                                               )
                                               ? Colors.cyan
@@ -5967,6 +5982,7 @@ PanelWindow {
                                     height: 36
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.verticalCenterOffset: 2
+                                    objectName: "gitControlFetch"
                                     label: "FETCH"
                                     operationKey: "fetch"
                                     keyboardRow: 0
@@ -5986,6 +6002,7 @@ PanelWindow {
                                         gitService.repoIsLocal
                                         ? "PULL"
                                         : "CLONE"
+                                    objectName: "gitControlPull"
                                     operationKey: gitService.repoIsLocal ? "pull" : "clone"
                                     keyboardRow: 0
                                     leftIcon: "◂"

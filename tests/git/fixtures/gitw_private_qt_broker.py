@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gitw_private_custody import Custody, Hold, pid_identity
 
 MAX_LINE = 512
+MAX_PULL = 1024 * 1024
 
 
 def parent_pipe(pid, fd):
@@ -39,19 +40,93 @@ def emit(message):
     os.write(1, data + b"\n")
 
 
-def read_command(poll, parent, child=None):
-    ready = dict(poll.poll(6500))
-    if parent in ready or (child is not None and child in ready):
-        raise Hold("PROCESS_LOST")
-    if not ready.get(0, 0) & select.POLLIN:
-        raise Hold("NO_LIVE_CONTROLLER")
-    data = os.read(0, MAX_LINE + 1)
-    if not data or len(data) > MAX_LINE or data.count(b"\n") != 1 or not data.endswith(b"\n"):
-        raise Hold("INVALID_FRAME")
-    try:
-        return json.loads(data)
-    except (ValueError, UnicodeError):
-        raise Hold("INVALID_FRAME")
+def read_command(poll, parent, child=None, limit=MAX_LINE):
+    end = time.monotonic() + 6.5
+    parts = bytearray()
+    while time.monotonic() < end:
+        ready = dict(poll.poll(max(0, int((end - time.monotonic()) * 1000))))
+        if parent in ready or (child is not None and child in ready):
+            raise Hold("PROCESS_LOST")
+        if not ready.get(0, 0) & select.POLLIN:
+            raise Hold("NO_LIVE_CONTROLLER")
+        data = os.read(0, min(8192, limit + 1 - len(parts)))
+        if not data:
+            raise Hold("INVALID_FRAME")
+        parts.extend(data)
+        if len(parts) > limit:
+            raise Hold("INVALID_FRAME")
+        if b"\n" in parts:
+            if parts.count(b"\n") != 1 or not parts.endswith(b"\n"):
+                raise Hold("INVALID_FRAME")
+            try:
+                return json.loads(parts)
+            except (ValueError, UnicodeError):
+                raise Hold("INVALID_FRAME")
+    raise Hold("NO_LIVE_CONTROLLER")
+
+
+def send_pull_receipts(custody, poll, parent_fd, reader, session, env):
+    active = ""
+    finished = False
+    for sequence in (2, 3, 4):
+        msg = read_command(poll, parent_fd, custody.pidfd, MAX_PULL)
+        if msg == {"verb": "RELEASE", "sequence": sequence, "session": session}:
+            if active or not finished:
+                raise Hold("PULL_STILL_HELD")
+            return sequence
+        if not isinstance(msg, dict) or msg.get("verb") != "PULL_JOURNAL" or msg.get("sequence") != sequence or msg.get("session") != session:
+            raise Hold("INVALID_TYPED_PULL_REQUEST")
+        ticket, snapshot = msg.get("ticket"), msg.get("snapshot")
+        if not isinstance(ticket, dict) or not isinstance(snapshot, dict):
+            raise Hold("INVALID_TYPED_PULL_REQUEST")
+        phase = ticket.get("phase")
+        if (finished or set(ticket) != {"requestId", "phase", "action", "repository", "epoch", "operationId"}
+                or ticket["requestId"] != sequence - 1 or ticket["action"] != "pull"
+                or ticket["repository"] != str(custody.repo) or snapshot.get("repository") != str(custody.repo)
+                or (sequence == 2 and (phase != "BEFORE" or ticket["operationId"] != ""))
+                or (sequence == 3 and (phase not in ("AFTER", "CANCEL") or ticket["operationId"] != active))
+                or sequence == 4):
+            raise Hold("INVALID_TYPED_PULL_REQUEST")
+        if sequence == 2:
+            custody.marker = custody.root / "held-pull.json"
+            custody.fence(ticket, snapshot)
+            selected_epoch = ticket["epoch"]
+        elif ticket["epoch"] != selected_epoch:
+            raise Hold("STALE_PULL_SELECTION")
+        write_started = time.monotonic_ns()
+        receipt = custody.request(reader, ticket, snapshot, succeeded=msg.get("succeeded") is True,
+                                  metadata=msg.get("metadata"), detail=msg.get("detail", ""))
+        owner_us = (time.monotonic_ns() - write_started) // 1000
+        verify_us = 0
+        if sequence == 2:
+            active = receipt["operationId"]
+            if env.get("GITW_PRIVATE_BROKER_PULL_FAULT") == "lost-before":
+                custody.kill_worker()
+                raise Hold("WRITER_LOST_BEFORE_RELAY")
+        else:
+            verify_started = time.monotonic_ns()
+            matches = list((custody.root / "private-data").rglob("git-operation-journal.json"))
+            if len(matches) != 1:
+                raise Hold("NO_EXACT_FIXTURE_CHECKPOINT")
+            base, = matches
+            custody.clear_after_verified_terminal(receipt, active, phase, base,
+                base.with_name("git-operation-journal-delta.json"))
+            verify_us = (time.monotonic_ns() - verify_started) // 1000
+            custody.marker = custody.root / "held-intent.json"
+            active = ""
+            finished = True
+        compact = {key: receipt[key] for key in ("requestId", "phase", "action", "repository",
+            "epoch", "operationId", "acknowledged", "error")}
+        # Receipt-only transport; do not forward snapshots, raw history, or
+        # caller text. The bound is distinct from the input snapshot bound.
+        reply = {"type":"RECEIPT", "sequence":sequence, "session":session,
+            "epoch":env["GITW_PRIVATE_FIXTURE_EPOCH"], "brokerPid":os.getpid(), "receipt":compact,
+            "ownerUs":owner_us, "verifyUs":verify_us}
+        raw = json.dumps(reply, separators=(",", ":")).encode()
+        if len(raw) > 4096:
+            raise Hold("PULL_RECEIPT_LIMIT")
+        os.write(1, raw + b"\n")
+    raise Hold("MISSING_RELEASE")
 
 
 def run():
@@ -77,7 +152,9 @@ def run():
     if read_command(poll, parent_fd) != want or pid_identity(requester) != requester_start:
         raise Hold("UNVERIFIED_ADMISSION")
 
-    custody = Custody(root, root / "local", dict(env, GITW_PRIVATE_FIXTURE_BROKER_ONLY="1"), scene)
+    pull = env.get("GITW_PRIVATE_QT_BROKER_PULL") == "1"
+    custody = Custody(root, root / "local", dict(env, XDG_DATA_HOME=str(root / "private-data"), GITW_PRIVATE_FIXTURE_BROKER_ONLY="1",
+        GITW_PRIVATE_FIXTURE_BROKER_PULL="1" if pull else "0"), scene)
     custody.acquire()
     broker_pid = os.getpid()
     prctl = ctypes.CDLL(None, use_errno=True).prctl
@@ -98,7 +175,8 @@ def run():
             time.sleep(.01)
         # This binds Linux peer PID/start to the exact spawned process.
         # No caller-provided token, PID, command or file path is forwarded.
-        with custody.bind() as child_reply:
+        child_reply = custody.bind()
+        if child_reply:
             challenge = secrets.token_hex(24)
             data = json.dumps({"actor": challenge, "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"],
                                "token": env["GITW_PRIVATE_FIXTURE_TOKEN"]}, separators=(",", ":"))
@@ -124,15 +202,20 @@ def run():
               "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"], "brokerPid": broker_pid,
               "requesterPid": requester, "workerPid": custody.child.pid, "workerStart": worker_start,
               "lease": "CHILD_HELD", "write": False, "startupUs": (time.monotonic_ns() - start_ns) // 1000})
-        if read_command(poll, parent_fd, custody.pidfd) != {"verb": "RELEASE", "sequence": 2, "session": client_session}:
-            raise Hold("UNVERIFIED_RELEASE")
+        if pull:
+            release_sequence = send_pull_receipts(custody, poll, parent_fd, child_reply, client_session, env)
+        else:
+            release_sequence = 2
+            if read_command(poll, parent_fd, custody.pidfd) != {"verb": "RELEASE", "sequence": 2, "session": client_session}:
+                raise Hold("UNVERIFIED_RELEASE")
+        child_reply.close()
         custody.kill_worker()
         # The child is already dead before removing the admission fence;
         # checked replacements are blocked by that fence until this step.
         # Existing acquire() rejects fenced paths; the marker still fully holds.
         custody.marker.unlink()
         custody.sync_dir()
-        emit({"type": "RELEASED", "sequence": 2, "session": client_session,
+        emit({"type": "RELEASED", "sequence": release_sequence, "session": client_session,
               "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"], "brokerPid": broker_pid,
               "write": False})
     finally:

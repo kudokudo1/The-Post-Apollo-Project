@@ -14,6 +14,19 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    // The shell may retire its cold chassis only after an open GitW
+    // window actually queued a rendered controls frame, not on Loader.active.
+    property bool firstOpenControlsFrame: false
+    Connections {
+        target: root.menuOpen && !root.firstOpenControlsFrame
+            ? root.contentItem.Window.window : null
+        function onFrameSwapped() {
+            if (root.firstOpenControlsFrame || !root.menuOpen || !gitChromeFrame.visible)
+                return;
+            root.firstOpenControlsFrame = true;
+            root.traceGitLifecycle("menu", "first-open-controls-frame-swapped", "");
+        }
+    }
     readonly property bool gitLifecycleTraceEnabled:
         Quickshell.env("POST_APOLLO_GIT_LIFECYCLE_TRACE") === "1"
     property int gitLifecycleSequence: 0

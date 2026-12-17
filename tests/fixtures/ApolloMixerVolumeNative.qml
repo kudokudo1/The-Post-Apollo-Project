@@ -9,15 +9,17 @@ ShellRoot {
     QtObject { id: firstAudio; property real volume: 0.6; property bool muted: false }
     QtObject { id: secondAudio; property real volume: 0.3; property bool muted: false }
     QtObject { id: otherAudio; property real volume: 0.4; property bool muted: false }
-    QtObject { id: output; property int type: PwNodeType.AudioSink; property bool isStream: false; property bool ready: true; property var audio: outputAudio; property string nickname: "Fixture speakers" }
+    QtObject { id: output; property int type: PwNodeType.AudioSink; property bool isStream: false; property bool ready: true; property var audio: outputAudio; property string nickname: "Fixture speakers"; property string name: "alsa_output.fixture_speakers" }
     QtObject { id: first; property int streamNumber: 11; property int type: PwNodeType.AudioOutStream; property bool isStream: true; property bool ready: true; property var audio: firstAudio; property var properties: ({"application.name": "Chromium", "application.process.binary": "ChatGPT"}) }
     QtObject { id: second; property int streamNumber: 12; property int type: PwNodeType.AudioOutStream; property bool isStream: true; property bool ready: true; property var audio: secondAudio; property var properties: ({"application.process.binary": "brave"}) }
     QtObject { id: capture; property int type: PwNodeType.AudioInStream; property bool isStream: true; property bool ready: true; property var audio: otherAudio }
     QtObject { id: micAudio; property real volume: 0.7; property bool muted: false }
     QtObject { id: input; property int type: PwNodeType.AudioSource; property bool isStream: false; property bool ready: true; property var audio: micAudio; property var properties: ({"media.class": "Audio/Source", "node.name": "alsa_input.fixture"}) }
     QtObject { id: monitor; property int type: PwNodeType.AudioSource; property bool isStream: false; property bool ready: true; property var audio: otherAudio; property var properties: ({"media.class": "Audio/Source", "node.name": "alsa_input.fixture.monitor"}) }
-    QtObject { id: inventory; property var values: [output, first, second, capture] }
-    QtObject { id: observer; property bool ready: true; property var nodes: inventory; property var defaultAudioSink: output; property var defaultAudioSource: input }
+    QtObject { id: phones; property int type: PwNodeType.AudioSink; property bool isStream: false; property bool ready: true; property var audio: otherAudio; property string name: "bluez_output.fixture"; property string nickname: "Fixture headphones" }
+    QtObject { id: virtualOutput; property int type: PwNodeType.AudioSink; property bool isStream: false; property bool ready: true; property var audio: otherAudio; property string name: "fixture_null_sink" }
+    QtObject { id: inventory; property var values: [output, phones, virtualOutput, first, second, capture] }
+    QtObject { id: observer; property bool ready: true; property var nodes: inventory; property var defaultAudioSink: output; property var preferredDefaultAudioSink: null; property var defaultAudioSource: input }
     FloatingWindow {
         implicitWidth: 230
         implicitHeight: 300
@@ -50,6 +52,34 @@ ShellRoot {
         running: true
         onTriggered: {
             try {
+                const outputPicker = find(pane,"mixer-output-picker");
+                const launcher = find(outputPicker,"mixer-output-launcher");
+                check(launcher.width <= 120 && launcher.x === 0, "compact top-right output control");
+                check(pane.speakerOptions.length === 2 && pane.speakerOptions.indexOf(virtualOutput) < 0,
+                      "physical speakers/headphones only");
+                check(!pane.requestSpeaker(phones) && observer.preferredDefaultAudioSink === null,
+                      "closed picker cannot write");
+                launcher.leftClicked(null);
+                check(outputPicker.opened && observer.preferredDefaultAudioSink === null, "opening is read-only");
+                launcher.leftClicked(null);
+                check(!outputPicker.opened && observer.preferredDefaultAudioSink === null, "cancel is read-only");
+                launcher.leftClicked(null);
+                check(!pane.requestSpeaker(output) && !pane.requestSpeaker(virtualOutput), "current and virtual requests refused");
+                inventory.values = [output, virtualOutput, first, second, capture];
+                check(!pane.requestSpeaker(phones), "removed output object is refused");
+                inventory.values = [output, phones, virtualOutput, first, second, capture];
+                outputPicker.outputRequested(phones);
+                check(observer.preferredDefaultAudioSink === phones && pane.output === output
+                      && pane.speakerRequestStatus.includes("WAITING"), "request without actual ack does not relabel");
+                check(!pane.requestSpeaker(phones), "duplicate preference is refused");
+                const timeout = pane.data.find(item => item.objectName === "mixer-output-confirmation-timeout");
+                timeout.triggered();
+                check(pane.output === output && pane.speakerRequestStatus.includes("NOT CONFIRMED"),
+                      "unacknowledged preference reports failure without relabeling");
+                observer.defaultAudioSink = phones;
+                check(pane.output === phones && pane.speakerRequestStatus.includes("CONFIRMED"), "observed default confirms request");
+                observer.defaultAudioSink = output;
+                launcher.leftClicked(null);
                 check(pane.rows.length === 2, "only playback streams, siblings distinct");
                 check(pane.displayVolume(outputAudio) === "115%", "boost not clamped on read");
                 const master = find(pane,"master-volume-fader");

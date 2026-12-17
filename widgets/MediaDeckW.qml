@@ -484,7 +484,7 @@ PanelWindow {
         managedChrome.z: 20
         managedHeaderPlasticMaterial: deck.housingMaterial
         managedHeaderPlasticKeepsGeometry: true
-        managedHeaderPlasticPressRimOnly: true
+        managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true
         widgetName: "Media Deck"
         widgetHeading: "HI-FI // MEDIA DECK"
@@ -1024,8 +1024,7 @@ PanelWindow {
                                 enabled: transportKey.canControl
                                 Accessible.role: Accessible.Button
                                 Accessible.name: modelData.label
-                                color: keyMouse.containsMouse && !keyMouse.pressed ? Qt.lighter(deck.plasticMaterial.base, 1.25)
-                                    : deck.plasticMaterial.base
+                                color: deck.plasticMaterial.base
                                 border.width: 1
                                 border.color: keyMouse.pressed ? Colors.magenta
                                     : keyMouse.containsMouse ? Colors.cyan : deck.plasticMaterial.edge

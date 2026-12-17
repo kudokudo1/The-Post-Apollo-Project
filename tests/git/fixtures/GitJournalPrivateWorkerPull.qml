@@ -74,6 +74,10 @@ ShellRoot {
                     if (!harness.require(gitService.selectTrackCheckoutRemote(), "exact Track mode")) return;
                     gitService.selectedRemoteBranch = "origin/fixture-track";
                 }
+                if (harness.action === "push") {
+                    gitService.selectedLocalBranch = "publish-source";
+                    gitService.selectedRemoteBranch = "origin/publish-target";
+                }
                 gitService.runSyncAction(harness.action === "track-checkout" ? "pull" : harness.action);
                 return;
             }

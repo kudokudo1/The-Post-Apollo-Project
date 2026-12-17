@@ -32,7 +32,8 @@ receive = service.split("function receiveSyncJournalReceipt(", 1)[1].split(
 )[0]
 assert "receipt.requestId !== ticket.requestId" in receive
 assert "receipt.action !== ticket.action" in receive
-assert '(processAction === "pull" || processAction === "fetch" || processAction === "track-checkout")' in service
+assert all(f'processAction === "{kind}"' in service.split('const context = controlContext();\n            requestedSyncJournalIntent', 1)[0].rsplit('pendingActionCommand = command;', 1)[1]
+           for kind in ("pull", "fetch", "track-checkout", "push"))
 guard = service.split("function syncJournalContextCurrent(", 1)[1].split("function receiveSyncJournalReceipt(", 1)[0]
 assert 'return localTrackCheckoutMode && target.target === intent.target' in guard
 assert 'target.pullMode === intent.pullMode && pullSourceMode === intent.pullSourceMode' in guard

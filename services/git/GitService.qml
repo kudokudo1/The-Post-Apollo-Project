@@ -203,7 +203,10 @@ Scope {
     property int refreshRepoEpoch: 0
     property int repoSelectionEpoch: 0
     readonly property bool refreshReadBusy: refreshing || refreshFinalizing || refreshProcess.running
-    onRepoPathChanged: repoSelectionEpoch++
+    onRepoPathChanged: {
+        repoSelectionEpoch++;
+        earlyControlIdentity = null;
+    }
     function refreshContextChanged() {
         return refreshRepoPath !== repoPath || refreshRepoEpoch !== repoSelectionEpoch;
     }
@@ -317,6 +320,27 @@ Scope {
     readonly property string pullModeIcon:
         pullMode === "ff-only" ? "⏭" : "⇄"
 
+    // The first read emits the checked-out branch and its configured
+    // upstream before scanning branch/history models. Do not guess a target
+    // from old rows or replace an explicitly selected branch.
+    property var earlyControlIdentity: null
+    property int publishedControlEpoch: -1
+    readonly property var coldControlIdentity: earlyControlIdentity
+        && publishedControlEpoch !== repoSelectionEpoch
+        && earlyControlIdentity.epoch === repoSelectionEpoch
+        && earlyControlIdentity.path === repoPath && repoIsLocal && !lastError
+        ? earlyControlIdentity : null
+    readonly property bool initialControlReadPending: discoveringRepos
+        || (refreshing && publishedControlEpoch !== repoSelectionEpoch && !coldControlIdentity)
+    readonly property string operationRepoRoot: coldControlIdentity
+        ? coldControlIdentity.root : repoRoot
+    readonly property var earlyPullTarget: coldControlIdentity && !localTrackCheckoutMode
+        && pullSourceMode === "upstream"
+        && coldControlIdentity.upstream
+        && (!selectedLocalBranch || selectedLocalBranch === coldControlIdentity.branch)
+        ? coldControlIdentity : null
+    property var pendingEarlyPull: null
+
     property string pullSourceMode: "upstream"
     readonly property string pullSourceLabel:
         localTrackCheckoutMode
@@ -332,7 +356,7 @@ Scope {
         localTrackCheckoutMode
         ? selectedRemoteBranch
         : pullSourceMode === "upstream"
-        ? (selectedLocalUpstream || selectedLocalMatchingRemote)
+        ? (earlyPullTarget ? earlyPullTarget.upstream : (selectedLocalUpstream || selectedLocalMatchingRemote))
         : selectedRemoteBranch
     readonly property bool pullSourceTargetValid:
         isRemoteBranchTarget(pullSourceTarget)
@@ -1574,6 +1598,15 @@ Scope {
                 'name="$(basename "$root")"',
                 'branch="$(git -C "$root" branch --show-current)"',
                 'if [ -z "$branch" ]; then branch="DETACHED"; fi',
+                'early_remote="$(git -C "$root" for-each-ref --format="%(upstream:remotename)" "refs/heads/$branch")"',
+                'early_upstream="$(git -C "$root" rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>/dev/null || true)"',
+                'control_upstream=""',
+                'case "$early_remote" in ""|.|-*) ;; *)',
+                '  case "$early_upstream" in "$early_remote/"?*)',
+                '    if [ "$branch" != "DETACHED" ] && git -C "$root" remote get-url "$early_remote" >/dev/null 2>&1 && git -C "$root" show-ref --verify --quiet "refs/remotes/$early_upstream"; then',
+                '      control_upstream="$early_upstream"',
+                '    fi ;; esac ;; esac',
+                'printf "CONTROL_IDENTITY\t%s\t%s\t%s\n" "$root" "$branch" "$control_upstream"',
                 'head="$(git -C "$root" rev-parse --short=10 HEAD)"',
                 'head_full="$(git -C "$root" rev-parse HEAD)"',
                 'trace_refresh_stage "metadata"',
@@ -1754,6 +1787,18 @@ Scope {
 
         const value = parts.length > 1 ? parts.slice(1).join("\t") : "";
 
+        if (key === "CONTROL_IDENTITY") {
+            if (!refreshContextChanged() && !lastError && parts.length === 4
+                    && parts[1].startsWith("/") && !/[\x00-\x1f]/.test(parts[1])
+                    && parts[2] && !parts[2].startsWith("-")
+                    && (!parts[3] || /^[^\s/\-][^\s/]*\/[^\s]+$/.test(parts[3]))) {
+                earlyControlIdentity = {
+                    path: refreshRepoPath, epoch: refreshRepoEpoch,
+                    root: parts[1], branch: parts[2], upstream: parts[3]
+                };
+            }
+            return;
+        }
         if (key === "ROOT")
             pendingRepoRoot = value;
         else if (key === "REPO")
@@ -1866,6 +1911,7 @@ Scope {
                 started = Date.now();
             }
             ensureRemoteSelection();
+            publishedControlEpoch = repoSelectionEpoch;
             if (trace) {
                 remoteSelectionMs = Date.now() - started;
                 started = Date.now();
@@ -2078,6 +2124,7 @@ Scope {
     function clearPendingControlAction() {
         pendingJournalId = "";
         pendingSnapshotRequest = "";
+        pendingEarlyPull = null;
         snapshotPhase = "";
         pendingProcessAction = "";
         pendingActionCommand = [];
@@ -2157,10 +2204,10 @@ Scope {
             target:
                 pendingProcessAction === "pull"
                 || pendingProcessAction === "track-checkout"
-                ? String(pullSourceTarget || selectedRemoteBranch || "")
+                ? String(pendingEarlyPull ? pendingEarlyPull.upstream : (pullSourceTarget || selectedRemoteBranch || ""))
                 : String(selectedRemoteBranch || ""),
             pullMode: String(pullMode || ""),
-            localTarget: String(selectedLocalBranch || branch || ""),
+            localTarget: String(pendingEarlyPull ? pendingEarlyPull.branch : (selectedLocalBranch || branch || "")),
             repositorySlug: String(repoRemoteSlug || ""),
             destinationPath:
                 pendingProcessAction === "clone"
@@ -2370,6 +2417,7 @@ Scope {
             return;
         }
 
+        const finishedEarlyPull = pendingEarlyPull !== null;
         clearPendingControlAction();
         if (processAction === "fetch" || processAction === "pull") {
             syncAfterRefreshStartedMs = Date.now();
@@ -2378,7 +2426,12 @@ Scope {
                     syncAfterRefreshStartedMs - syncCommandFinishedMs;
         }
         syncAfterSnapshotStartedMs = 0;
-        refresh();
+        // A cold Pull can finish while the earlier read is still working.
+        // Do not lose its post-mutation refresh behind that older read.
+        if (finishedEarlyPull && refreshReadBusy)
+            refreshPending = true;
+        else
+            refresh();
     }
 
     function finishActionProcess() {
@@ -2500,7 +2553,8 @@ Scope {
             return;
         }
 
-        const localTarget = selectedLocalBranch || branch;
+        const early = processAction === "pull" ? earlyPullTarget : null;
+        const localTarget = early ? early.branch : (selectedLocalBranch || branch);
         const syncTarget =
             action === "pull"
             ? pullSourceTarget
@@ -2568,6 +2622,7 @@ Scope {
                 'remote_slug="$6"',
                 'repo_label="$7"',
                 'remote_url="$8"',
+                'checked_out_upstream_only="$9"',
                 'rc=0',
                 'fingerprint_tree() {',
                 '  python3 - "$1" <<\'PY\'',
@@ -2701,7 +2756,12 @@ Scope {
                 '    remote="${target%%/*}"',
                 '    remote_branch="${target#*/}"',
                 '    current_branch="$(git -C "$repo" branch --show-current)"',
-                '    if [ "$local_target" = "$current_branch" ]; then',
+                '    current_upstream=""',
+                '    if [ "$checked_out_upstream_only" = "yes" ]; then current_upstream="$(git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>/dev/null || true)"; fi',
+                '    if [ "$checked_out_upstream_only" = "yes" ] && { [ "$local_target" != "$current_branch" ] || [ "$target" != "$current_upstream" ]; }; then',
+                '      printf "PULL STOPPED // checked-out branch or upstream changed\n"',
+                '      rc=1',
+                '    elif [ "$local_target" = "$current_branch" ]; then',
                 '      case "$pull_mode" in',
                 '        ff-only)',
                 '          printf "PULL // FF ONLY // %s -> checked-out %s\\n" "$target" "$local_target"',
@@ -2753,7 +2813,8 @@ Scope {
             localTarget,
             repoRemoteSlug,
             repoLabel,
-            repoRemoteUrl
+            repoRemoteUrl,
+            early ? "yes" : "no"
         ];
 
         if (processAction !== "clone"
@@ -2769,6 +2830,7 @@ Scope {
 
         clearPendingControlAction();
         pendingProcessAction = processAction;
+        pendingEarlyPull = early;
         pendingActionCommand = command;
 
         if (processAction === "fetch" || processAction === "pull") {
@@ -2953,6 +3015,14 @@ Scope {
                 const snapshotMs = syncPreparation
                     ? Math.max(0, Date.now() - gitService.syncStartedMs)
                     : 0;
+                const early = gitService.pendingEarlyPull;
+                if (early && (gitService.repoSelectionEpoch !== early.epoch || gitService.repoPath !== early.path
+                        || !snapshot || snapshot.repository !== early.root || snapshot.branch !== early.branch
+                        || !Array.isArray(snapshot.branchUpstreams)
+                        || !snapshot.branchUpstreams.some(value => value.branch === early.branch && value.upstream === early.upstream))) {
+                    gitService.failBeforeSnapshot("CHECKED-OUT BRANCH OR UPSTREAM CHANGED");
+                    return;
+                }
                 const journalStartedMs = Date.now();
                 const beforeSnapshot =
                     gitService.journalSnapshot(snapshot);

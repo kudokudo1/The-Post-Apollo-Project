@@ -58,15 +58,18 @@ ActionButton {
     acceptedButtons: Qt.LeftButton
     Accessible.name: "Close"
 
+    // Managed headers can use a regular ActionButton palette orbit with
+    // red as the semantic accent, without the legacy red-face press recipe.
+    property bool useStandardActionFace: false
     accentColor: Colors.red
-    hoverForegroundColor: Colors.red
+    redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
+    hoverForegroundColor: useStandardActionFace ? Colors.orange : Colors.red
 
-    // Red-button press. Glyph stays the stock black; opacities stay stock.
-    pressedFillColor: Colors.red
-    pressedBorderColor: Colors.black
-    pressedContentGlowColor: Colors.red
-    pressedSoftGlowColor: Colors.red
-    pressedWideGlowColor: Colors.red
+    pressedFillColor: useStandardActionFace ? Colors.magenta : Colors.red
+    pressedBorderColor: useStandardActionFace ? Colors.magenta : Colors.black
+    pressedContentGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
+    pressedSoftGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
+    pressedWideGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
 
     // A close request is not authority to destroy records or kill processes.
     signal closeRequested()

@@ -143,7 +143,8 @@ jobs:
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
                   input.mousePress(pointerProbe, 40, 20);
-                  if (!pointerProbe.pressed || !shade.visible || shade.opacity !== 0.22 || shade.parent !== cap || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) ||
+                  if (!pointerProbe.pressed || !shade.visible || shade.opacity !== 0.34 || shade.parent !== cap || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.black) ||
+                      !Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
                   input.mouseRelease(pointerProbe, 40, 20);

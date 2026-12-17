@@ -29,6 +29,13 @@ ShellRoot {
             const play = named(bar.parent, "mediaDeckTransportKey_play");
             const pause = named(bar.parent, "mediaDeckTransportKey_pause");
             if (!rew || !fwd || !play || !pause || !vol) return;
+            const seekScale = named(bar, "mediaDeckSeekScale");
+            const gainScale = named(vol, "hifi-owned-volume-fader");
+            const seekTrack = named(seekScale, "selectorHorizontalTrack");
+            const gainTrack = named(gainScale, "selectorHorizontalTrack");
+            if (!seekScale || !gainScale || !seekScale.nativeHorizontalStep || !gainScale.nativeHorizontalStep
+                || !seekTrack || !gainTrack || seekTrack.width <= seekTrack.height || gainTrack.width <= gainTrack.height)
+                throw Error("Hi-Fi seek and gain require native horizontal tracks");
             if (bar.x !== play.x || Math.abs(bar.x + bar.width - pause.x - pause.width) > .1 ||
                 bar.y !== rew.y || bar.height !== rew.height ||
                 rew.x + rew.width >= bar.x || bar.x + bar.width >= fwd.x ||

@@ -117,7 +117,7 @@ Item {
         width: 39
         selectorProfile: "step"
         compactVerticalStep: !strip.horizontalPresentation
-        horizontalStepPresentation: strip.horizontalPresentation
+        horizontalLayout: strip.horizontalPresentation
         responsiveHardware: true
         enabledSlider: strip.available
         currentValue: Math.max(0, strip.gain)

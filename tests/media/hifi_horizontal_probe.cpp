@@ -1,0 +1,38 @@
+#include <QGuiApplication>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QtQml>
+#include <QQmlExtensionPlugin>
+#include <QTest>
+#include <QtMath>
+class Probe : public QObject {
+ Q_OBJECT
+public:
+ using QObject::QObject;
+ Q_INVOKABLE bool drag(QQuickItem *item, int from, int to) {
+  auto *w=item ? item->window() : nullptr;
+  if (!w || !w->isExposed() || QGuiApplication::platformName()!="offscreen") return false;
+  QPoint a=item->mapToScene({qreal(from),item->height()/2}).toPoint();
+  QPoint b=item->mapToScene({qreal(to),item->height()/2}).toPoint();
+  QTest::mousePress(w,Qt::LeftButton,Qt::NoModifier,a);
+  QTest::mouseMove(w,b,40);
+  QTest::mouseRelease(w,Qt::LeftButton,Qt::NoModifier,b);
+  return true;
+ }
+ Q_INVOKABLE void right(QQuickItem *item) {
+  if (item && item->window() && QGuiApplication::platformName()=="offscreen")
+    QTest::keyClick(item->window(),Qt::Key_Right);
+ }
+ Q_INVOKABLE bool pixels(QQuickItem *thumb) {
+  if (!thumb || !thumb->window() || QGuiApplication::platformName()!="offscreen") return false;
+  const auto p=thumb->mapToScene({3,3}).toPoint();
+  auto im=thumb->window()->grabWindow();
+  return im.valid(p) && im.pixelColor(p).lightness()>125;
+ }
+};
+class Plugin : public QQmlExtensionPlugin {
+ Q_OBJECT
+ Q_PLUGIN_METADATA(IID "org.qt-project.Qt.QQmlExtensionInterface")
+ void registerTypes(const char *uri) override {qmlRegisterType<Probe>(uri,1,0,"Probe");}
+};
+#include "Probe.moc"

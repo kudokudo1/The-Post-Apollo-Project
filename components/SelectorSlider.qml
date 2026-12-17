@@ -38,10 +38,13 @@ Rectangle {
     // The host provides upright external reference labels/readout. All existing
     // vertical INDEX/VALUE/STEP/RANGE consumers retain their defaults.
     property bool horizontalStepPresentation: false
+    // True unrotated STEP geometry for hosts that provide upright readouts.
+    property bool horizontalLayout: false
+    readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
     property color focusBorderColor: Colors.cyan
     readonly property bool externalStepReadout: horizontalStep || (stepMode && compactVerticalStep)
-    readonly property bool horizontalStep: stepMode && horizontalStepPresentation
+    readonly property bool horizontalStep: stepMode && (horizontalStepPresentation || horizontalLayout)
     // F2 VALUE is opt-in. Existing INDEX users retain the exact default.
     property string selectorProfile: "index" // "index" | "value" | "step" | "range"
     readonly property bool valueMode: selectorProfile === "value"
@@ -205,6 +208,14 @@ Rectangle {
         if (horizontalStep && !enabledSlider && stepGestureActive)
             cancelStepPreview();
     }
+    onWidthChanged: {
+        if (nativeHorizontalStep && stepGestureActive)
+            cancelStepPreview();
+    }
+    onNativeHorizontalStepChanged: {
+        if (stepGestureActive)
+            cancelStepPreview();
+    }
     onHeightChanged: {
         if (horizontalStep && stepGestureActive)
             cancelStepPreview();
@@ -222,7 +233,8 @@ Rectangle {
     }
     onCurrentValueChanged: {
         // External owner updates supersede an unfinished STEP candidate.
-        if (stepMode && stepGestureActive && dragArea && dragArea.pressed)
+        if (stepMode && stepGestureActive
+                && (nativeHorizontalStep ? pointer.pressed : dragArea.pressed))
             cancelStepPreview();
     }
     onMinimumValueChanged: {
@@ -386,7 +398,7 @@ Rectangle {
     }
 
     function handleTravel() {
-        return Math.max(0, slot.height - thumb.height);
+        return nativeHorizontalStep ? horizontalTrack.travel : Math.max(0, slot.height - thumb.height);
     }
 
     function handleYForIndex(index) {
@@ -428,7 +440,7 @@ Rectangle {
 
     Item {
         id: scaleArea
-        visible: !slider.rangeMode
+        visible: !slider.rangeMode && !slider.nativeHorizontalStep
 
         anchors {
             top: parent.top
@@ -844,10 +856,10 @@ Rectangle {
                 }
 
                 width: slider.width
-                enabled: slider.numericMode
+                enabled: !slider.nativeHorizontalStep && (slider.numericMode
                     ? slider.enabledSlider
                     : slider.count > 0
-                        && (!slider.indexPilot || slider.enabledSlider)
+                        && (!slider.indexPilot || slider.enabledSlider))
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton
                 preventStealing: slider.horizontalStep
@@ -1056,6 +1068,118 @@ Rectangle {
 
                     wheel.accepted = true;
                 }
+            }
+        }
+    }
+
+    // A real horizontal STEP surface. Y-oriented legacy guides and thumb
+    // stay untouched; both surfaces still share the same detent/owner logic.
+    Item {
+        id: horizontalTrack
+        objectName: "selectorHorizontalTrack"
+        visible: slider.nativeHorizontalStep
+        anchors.fill: parent
+        anchors.margins: 4
+        readonly property real thumbWidth: Math.min(18, Math.max(8, height * 0.72), Math.max(8, width * 0.1))
+        readonly property real travel: Math.max(0, width - thumbWidth)
+        readonly property real lead: thumbWidth / 2
+        readonly property real logicalX: travel - slider.handleYForValue(
+            slider.stepPreviewActive ? slider.pendingStepValue : slider.currentValue)
+        function handleYAt(x) {
+            return travel - (x - pointer.dragOffset);
+        }
+
+        Rectangle {
+            x: horizontalTrack.lead
+            y: Math.round((parent.height - height) / 2)
+            width: horizontalTrack.travel
+            height: 5
+            radius: 2
+            color: "#070509"
+            border.color: "#453649"
+        }
+        Rectangle {
+            x: horizontalTrack.lead
+            y: Math.round((parent.height - height) / 2)
+            width: Math.max(0, horizontalTrack.logicalX)
+            height: 3
+            radius: 1
+            color: slider.valueFillColor
+            opacity: slider.enabledSlider ? 0.7 : 0.35
+        }
+        Repeater {
+            model: slider.validStepDomain ? Math.min(slider.stepDetentCount, 9) : 0
+            Rectangle {
+                required property int index
+                readonly property int detent: Math.round(index * (slider.stepDetentCount - 1)
+                    / Math.max(1, Math.min(slider.stepDetentCount, 9) - 1))
+                x: horizontalTrack.lead + horizontalTrack.travel
+                    - slider.handleYForValue(slider.stepValueAtIndex(detent))
+                y: 1
+                width: 1
+                height: index % 2 === 0 ? 4 : 2
+                color: slider.accentColor
+                opacity: slider.enabledSlider ? 0.68 : 0.3
+            }
+        }
+        Rectangle {
+            id: horizontalThumb
+            objectName: "selectorHorizontalThumb"
+            width: horizontalTrack.thumbWidth
+            height: Math.max(0, parent.height - 2)
+            y: 1
+            x: horizontalTrack.logicalX
+            radius: 2
+            color: pointer.pressed ? Colors.yellow : slider.handleColor
+            border.width: 1
+            border.color: pointer.pressed ? Colors.orange : slider.handleColor
+            opacity: slider.enabledSlider ? 1 : 0.65
+            Row {
+                anchors.centerIn: parent
+                spacing: 2
+                Repeater {
+                    model: horizontalThumb.width >= 13 ? 3 : 1
+                    Rectangle {
+                        width: 1
+                        height: Math.max(1, horizontalThumb.height * 0.47)
+                        radius: 1
+                        color: Colors.black
+                        opacity: 0.65
+                    }
+                }
+            }
+        }
+        MouseArea {
+            id: pointer
+            anchors.fill: parent
+            enabled: slider.nativeHorizontalStep && slider.enabledSlider && horizontalTrack.travel > 0
+            acceptedButtons: Qt.LeftButton
+            preventStealing: true
+            cursorShape: enabled ? Qt.SizeHorCursor : Qt.ArrowCursor
+            property real dragOffset: 0
+            onPressed: function(mouse) {
+                slider.forceActiveFocus();
+                dragOffset = mouse.x >= horizontalThumb.x && mouse.x <= horizontalThumb.x + horizontalThumb.width
+                    ? mouse.x - horizontalThumb.x : horizontalTrack.lead;
+                slider.beginStepPreview(horizontalTrack.handleYAt(mouse.x));
+            }
+            onPositionChanged: function(mouse) {
+                if (pressed && slider.stepPreviewActive)
+                    slider.pendingStepValue = slider.stepValueForHandleY(horizontalTrack.handleYAt(mouse.x));
+            }
+            onReleased: {
+                const next = slider.stepPreviewActive ? slider.pendingStepValue : null;
+                if (next !== null && next !== slider.reportedValue(slider.currentValue))
+                    slider.valueRequested(next);
+                slider.stepGestureActive = false;
+                slider.stepCancelled = false;
+            }
+            onCanceled: slider.cancelStepPreview()
+            onWheel: function(wheel) {
+                const delta = wheel.angleDelta.y || wheel.angleDelta.x;
+                if (delta !== 0)
+                    slider.requestStepDelta(delta > 0 ? 1 : -1);
+                wheel.accepted = true;
             }
         }
     }

@@ -15,7 +15,10 @@ step_demo = (ROOT / "tests/fixtures/SelectorSliderStepDemo.qml").read_text(encod
 step_shell = (ROOT / "SelectorStepTest.qml").read_text(encoding="utf-8")
 
 assert 'property bool horizontalStepPresentation: false' in slider
-assert 'readonly property bool horizontalStep: stepMode && horizontalStepPresentation' in slider
+assert 'property bool horizontalLayout: false' in slider
+assert 'readonly property bool nativeHorizontalStep: stepMode && horizontalLayout' in slider
+assert 'readonly property bool horizontalStep: stepMode && (horizontalStepPresentation || horizontalLayout)' in slider
+assert 'visible: !slider.rangeMode && !slider.nativeHorizontalStep' in slider
 assert 'property bool compactVerticalStep: false' in slider
 assert 'readonly property bool externalStepReadout: horizontalStep || (stepMode && compactVerticalStep)' in slider
 assert 'topMargin: slider.externalStepReadout ? 8 : 38' in slider

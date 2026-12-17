@@ -279,7 +279,7 @@ jobs:
                   onTriggered: {
                       const frame = named(deck.contentItem, "mediaDeckHousingFrame");
                       if (!frame || !deck.visible || frame.radius !== 5 ||
-                          frame.width !== deck.panelWidth || frame.height !== deck.panelHeight) {
+                          frame.width !== deck.panelWidth || frame.height !== deck.panelHeight + deck.managedHeaderHeight) {
                           console.error("HIFI_BEVEL_OPEN_FAIL", frame?.width, frame?.height);
                           Qt.quit();
                           return;
@@ -325,7 +325,7 @@ jobs:
           from PIL import Image
 
           image = Image.open(sys.argv[1]).convert("RGBA")
-          assert image.size == (520, 850), image.size
+          assert image.size == (520, 906), image.size
           width, height = image.size
           corners = [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]
           straight_edges = [(10, 0), (10, height - 1), (0, 10), (width - 1, 10)]

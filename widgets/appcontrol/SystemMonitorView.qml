@@ -1178,7 +1178,7 @@ required property var controller
                         + (footerItem ? footerItem.height : 0)
                     readonly property var rawRows: controller.contributorRows(systemMonitorBody.currentComponent)
                     readonly property var memoryFolders: systemMonitorBody.compactMemoryReading
-                        ? MemoryLabel.appFolders(rawRows, controller.memoryProcessGraph, Date.now()) : []
+                        ? MemoryLabel.displayFolders(rawRows, controller.memoryProcessGraph, Date.now()) : []
                     model: systemMonitorBody.compactMemoryReading
                         ? MemoryLabel.visibleProcesses(memoryFolders, systemMonitorBody.expandedMemoryFolder)
                         : rawRows
@@ -1233,7 +1233,8 @@ required property var controller
                                     label: contributorRow.groupHeader
                                         ? (selected ? "▾ " : "▸ ") + contributorRow.modelData.app
                                             + " // " + contributorRow.modelData.listed.length + " LISTED"
-                                            + " // PID " + contributorRow.modelData.pid : ""
+                                            + (contributorRow.modelData.processFamily ? " // PARENT PID " : " // PID ")
+                                            + contributorRow.modelData.pid : ""
                                     accentColor: systemMonitorBody.accent
                                     labelElide: Text.ElideRight
                                     labelTextFormatter: value => MemoryLabel.processInk(value, String(Colors.magenta))
@@ -1263,7 +1264,8 @@ required property var controller
                                         - termButton.width - processIcon.width - 4 * spacing)
                                     visible: !contributorRow.groupHeader
                                     anchors.fill: parent
-                                    anchors.leftMargin: 7
+                                    anchors.leftMargin: 7 + (systemMonitorBody.compactMemoryReading
+                                        ? Math.min(3, Number(contributorRow.modelData._memoryProcessDepth || 0)) * 5 : 0)
                                     anchors.rightMargin: 7
                                     spacing: 6
 

@@ -141,12 +141,102 @@ function appFolders(rows, graph, nowMs) {
     }
     return output;
 }
+
+/** Display process families without granting app/window ownership. */
+function displayFolders(rows, graph, now) {
+    const appGroups = appFolders(rows, graph, now);
+    if (!Array.isArray(graph) || !Number.isFinite(now)) return appGroups;
+
+    // A verified app folder takes precedence. Only the independently listed
+    // process rows are available to the generic view, not an entire subtree.
+    const listed = new Map(), census = new Map();
+    for (const row of appGroups) {
+        if (!row || row._memoryGroupHeader || !Number.isSafeInteger(row.pid)) continue;
+        listed.set(row.pid, listed.has(row.pid) ? null : row);
+    }
+    for (const proof of graph) {
+        if (!proof || !listed.has(proof.pid)) continue;
+        census.set(proof.pid, census.has(proof.pid) ? null : proof);
+    }
+    function current(pid) {
+        const row = listed.get(pid), proof = census.get(pid);
+        if (!sameProcess(row, proof) || proof.censusLean
+                || typeof proof.user !== "string" || !proof.user
+                || !Number.isFinite(proof.cpuParsedAtMs) || proof.cpuParsedAtMs <= 0
+                || now < proof.cpuParsedAtMs || now - proof.cpuParsedAtMs > 12000
+                || (Number.isSafeInteger(row.ppid) && row.ppid !== proof.ppid))
+            return null;
+        return proof;
+    }
+
+    const redirects = new Map();
+    for (const pid of listed.keys()) {
+        const child = current(pid);
+        if (!child || !Number.isSafeInteger(child.ppid) || child.ppid < 2 || child.ppid === pid)
+            continue;
+        const parent = current(child.ppid);
+        // Strict ordering for the generic edge: equal tick resolution here
+        // cannot prove ordering and also cannot be used to form a cycle.
+        // Do not collapse init/session-level roots or cross-account launches.
+        if (!parent || parent.startTicks >= child.startTicks || parent.ppid <= 1
+                || !Number.isSafeInteger(parent.ppid) || parent.ppid === parent.pid
+                || parent.cpuParsedAtMs !== child.cpuParsedAtMs || parent.user !== child.user)
+            continue;
+        redirects.set(pid, parent.pid);
+    }
+
+    const childrenFor = new Map(), descendants = new Map(), folderFor = new Map();
+    for (const [pid, parentPid] of redirects) {
+        if (!childrenFor.has(parentPid)) childrenFor.set(parentPid, []);
+        childrenFor.get(parentPid).push(pid);
+    }
+    for (const pid of childrenFor.keys()) {
+        if (redirects.has(pid)) continue;
+        const root = listed.get(pid);
+        const nodes = [];
+        function visit(parent, depth) {
+            nodes.push({row: listed.get(parent), depth});
+            if (nodes.length > 10 || depth > 5) return;
+            for (const child of childrenFor.get(parent) || []) {
+                visit(child, depth + 1);
+                if (nodes.length > 10 || nodes[nodes.length - 1].depth > 5) break;
+            }
+        }
+        visit(pid, 0);
+        // An expansive supervisory tree stays flat. A linked, compact tree
+        // gets one folder; direct children appear beneath their real parent.
+        if (nodes.length > 10 || nodes.some(node => node.depth > 5)) continue;
+        folderFor.set(pid, {_memoryGroupHeader:true, processFamily:true,
+            key:"family:" + root.pid + ":" + root.startTicks,
+            app:appName(root), pid:root.pid,
+            listed:nodes.map(node => node.row), processDepths:nodes.map(node => node.depth)});
+        for (const entry of nodes.slice(1)) descendants.set(entry.row.pid, pid);
+    }
+    const seen = new Set();
+    const output = [];
+    for (const row of appGroups) {
+        const folder = row && !row._memoryGroupHeader
+            ? folderFor.get(descendants.get(row.pid) || row.pid) : null;
+        if (!folder) output.push(row);
+        else if (!seen.has(folder)) {
+            seen.add(folder);
+            output.push(folder);
+        }
+    }
+    return output;
+}
+
 function visibleProcesses(folders, expandedKey) {
     const output=[];
     for (const item of folders) {
         output.push(item);
         if (item && item._memoryGroupHeader && item.key===expandedKey) {
-            for (const row of item.listed) output.push(row);
+            for (let i = 0; i < item.listed.length; ++i) {
+                const row = item.listed[i];
+                output.push(item.processFamily
+                    ? Object.assign({}, row, {_memoryProcessDepth: item.processDepths[i]})
+                    : row);
+            }
         }
     }
     return output;

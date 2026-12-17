@@ -478,10 +478,28 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
+        managedHeaderPlasticMaterial: deck.housingMaterial
+        managedHeaderPlasticKeepsGeometry: true
+        managedCloseBlackBacking: true
         widgetName: "Media Deck"
         widgetHeading: "HI-FI // MEDIA DECK"
         managedHeadingColor: Colors.cyan
-        managedDividerColor: Colors.cyan
+        managedHeaderTitle: ShelfEngravedText {
+            objectName: "mediaDeckEngravedTitle"
+            text: deckFrame.widgetHeading
+            ink: deckFrame.managedHeadingColor
+            recess: deck.housingMaterial.recess
+            highlight: deck.housingMaterial.highlight
+            pixelSize: 16
+            luminousCut: true
+        }
+        managedDividerColor: "transparent"
+        managedDividerDecoration: EngravedPlasticDivider {
+            objectName: "mediaDeckEngravedHeaderDivider"
+            material: deck.housingMaterial
+            ink: deckFrame.managedHeadingColor
+            glowActive: deck.menuOpen
+        }
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
         prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."
@@ -847,11 +865,17 @@ PanelWindow {
                         onPressedChanged: if (pressed) controlKeys.shiftCandidate = false
                     }
 
-                    GohuText {
+                    ShelfEngravedText {
+                        objectName: "mediaDeckEngravedControls"
                         anchors { top: parent.top; left: parent.left }
+                        width: implicitWidth
+                        height: implicitHeight
                         text: "CONTROLS"
-                        color: Colors.cyan
-                        font.pixelSize: 16
+                        ink: Colors.cyan
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
+                        pixelSize: 16
+                        luminousCut: true
                     }
                     // Both deck transports show continuous molded housing below.
                     // Unrecognized modes retain the original mounting wells.

@@ -5,6 +5,8 @@ on:
     paths:
       - "widgets/MediaDeckW.qml"
       - "widgets/ShelfW.qml"
+      - "widgets/EngravedPlasticDivider.qml"
+      - "widgets/ShelfEngravedText.qml"
       - "components/Colors.qml"
       - "modules/Mediaplayer.qml"
       - "modules/mediaplayer-cava.conf"
@@ -168,6 +170,54 @@ jobs:
                       console.info("HIFI_INK_STATES_PASS");
                       const housing = named(deck.contentItem, 'mediaDeckPlasticHousing');
                       const well = named(deck.contentItem, "mediaDeckControlMountingWell");
+                      const title = named(deck.contentItem, "mediaDeckEngravedTitle");
+                      const controls = named(deck.contentItem, "mediaDeckEngravedControls");
+                      const divider = named(deck.contentItem, "mediaDeckEngravedHeaderDivider");
+                      const groove = named(divider, "engravedDividerGroove");
+                      const lip = named(divider, "engravedDividerLip");
+                      const halo = named(divider, "engravedDividerGlow");
+                      if (!title || !controls || !groove || !lip || !halo ||
+                          !title.luminousCut || !controls.luminousCut ||
+                          title.text !== "HI-FI // MEDIA DECK" || controls.text !== "CONTROLS" ||
+                          !Qt.colorEqual(title.recess, finish.recess) ||
+                          !Qt.colorEqual(controls.highlight, finish.highlight) ||
+                          !Qt.colorEqual(title.ink, Components.Colors.cyan) ||
+                          !Qt.colorEqual(controls.ink, Components.Colors.cyan) ||
+                          !Qt.colorEqual(divider.ink, Components.Colors.cyan) ||
+                          !Qt.colorEqual(halo.foregroundColor, Components.Colors.cyan) ||
+                          divider.height !== 1 || groove.width !== divider.width ||
+                          !groove.clip || groove.y !== -3 || groove.height !== 11 ||
+                          lip.height !== 1 || lip.x !== 1) {
+                          console.error("HIFI_ENGRAVED_HOUSING_FAIL");
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_ENGRAVED_HOUSING_PASS");
+                      const soul = named(deck.contentItem, "managedHeaderSoul");
+                      const prism = named(deck.contentItem, "managedHeaderPrism");
+                      const cube = named(deck.contentItem, "managedHeaderCube");
+                      const close = named(deck.contentItem, "managedHeaderClose");
+                      const closeFace = named(close, "moldedActionKeyFace");
+                      if (![soul, prism, cube, close].every(key => key && key.plasticFace) ||
+                          soul.width !== 32 || soul.height !== 32 || prism.width !== 34 ||
+                          prism.height !== 32 || cube.width !== cube.implicitWidth ||
+                          close.width !== close.implicitWidth || !closeFace ||
+                          !Qt.colorEqual(closeFace.color, "#000000")) {
+                          console.error("HIFI_HEADER_KEYS_FAIL");
+                          Qt.quit();
+                          return;
+                      }
+                      let closeRequests = 0;
+                      function countClose() { closeRequests++; }
+                      deck.closeRequested.connect(countClose);
+                      close.closeRequested();
+                      deck.closeRequested.disconnect(countClose);
+                      if (closeRequests !== 1) {
+                          console.error("HIFI_HEADER_CLOSE_ROUTE_FAIL", closeRequests);
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_HEADER_KEYS_PASS");
                       function keyVariants(item, labels, matches) {
                           if (!item) return;
                           if (labels.includes(item.label)) matches[item.label] = item;
@@ -232,6 +282,8 @@ jobs:
             timeout 30s quickshell --no-color -p "$fixture" |& tee "$work/log"
 
           grep -q 'INFO qml: MP3_SHELF_HOUSING_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_HEADER_KEYS_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_ENGRAVED_HOUSING_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"

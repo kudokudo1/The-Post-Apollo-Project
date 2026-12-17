@@ -8,6 +8,20 @@ function slashInk(value) {
         .replace(/\n/g,"<br>");
 }
 
+// Data text inherits the section ink; only punctuation and units are white.
+function dataInk(value) {
+    const raw = String(value ?? "");
+    const syntax = /\/+|%|[.,](?=\d)|°[CF]\b|\b(?:[KMGTPE]i?B|B|[kKMGT]?Hz|W|RPM|MT\/s)\b(?:\/s\b)?/g;
+    let result = "", offset = 0, token;
+    const escaped = text => text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
+    while ((token = syntax.exec(raw)) !== null) {
+        if (/^[A-Za-z]/.test(token[0]) && !/\d[ \t]*$/.test(raw.slice(0, token.index))) continue;
+        result += escaped(raw.slice(offset, token.index)) + '<font color="#ffffff">' + escaped(token[0]) + '</font>';
+        offset = syntax.lastIndex;
+    }
+    return result + escaped(raw.slice(offset));
+}
+
 var pages = {
     CPU: ["CPU","The processor runs the instructions that make apps and the operating system work.",
         "Busy is sampled host CPU time; the load figures show how much work is running or waiting. The process list is a CPU snapshot, not a per-core trace.",

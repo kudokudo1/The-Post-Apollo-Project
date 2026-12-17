@@ -104,9 +104,13 @@ assert.match(statusBody.contributorTermFeedback,/RESULT UNAVAILABLE/);
 assert.equal(statusBody.contributorTermGate.pending.id,2);
 
 const soulSource = read("components/SystemHelpPolicy.js");
-const soul = new Function(soulSource.replace(/^\.pragma library/m,"") + "\nreturn {slashInk,page};")();
+const soul = new Function(soulSource.replace(/^\.pragma library/m,"") + "\nreturn {slashInk,dataInk,page};")();
 assert.equal(soul.slashInk("R/W & <live>: n%"), 'R<font color="#ffffff">/</font>W &amp; &lt;live&gt;: n%');
 assert.equal(soul.slashInk("CPU // LOAD"), 'CPU <font color="#ffffff">//</font> LOAD');
+assert.equal(soul.dataInk("CPU 12 // SLOT 2"), 'CPU 12 <font color="#ffffff">//</font> SLOT 2');
+assert.equal(soul.dataInk("62.5% USED / 4 GiB"), '62<font color="#ffffff">.</font>5<font color="#ffffff">%</font> USED <font color="#ffffff">/</font> 4 <font color="#ffffff">GiB</font>');
+assert.equal(soul.dataInk("R 4 MiB/s <sample> & W"), 'R 4 <font color="#ffffff">MiB/s</font> &lt;sample&gt; &amp; W');
+assert.match(cpu,/useDataInk: monitorRowButton\.semanticSystemReadout && !monitorRowButton\.isPressed/);
 for (const category of ["CPU","MEMORY","GPU","STORAGE","NETWORK","SWAP","PSU"]) {
     const entry = soul.page(category);
     assert.equal(entry.length,4);

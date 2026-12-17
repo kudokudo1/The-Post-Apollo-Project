@@ -52,7 +52,10 @@ ShellRoot {
         function selectedResultIsSystemComponent() { return true; }
         function selectedResult() { return record; }
         function favoriteSourceItem(entry) { return entry; }
-        function systemAccent(entry) { return "#55CFCA"; }
+        function systemAccent(entry) {
+            return entry.category === "MEMORY" ? "#de45c8"
+                : entry.category === "CPU" ? "#ff931e" : "#ffffff";
+        }
         function isMonitorBoxFavorite(entry, box) { return false; }
         function toggleMonitorBoxFavorite(entry, box) { calls++; }
         function systemRateMetricParts(entry) { return []; }
@@ -184,6 +187,12 @@ ShellRoot {
                     && available.text.includes("AVAILABLE ") && available.text.includes('<font color="#ffffff">GiB</font>') && used.plainValue === "22 GiB / 32 GiB" && used.text.includes('<font color="#ffffff">/</font>')
                     && available.x < used.x && used.x + used.width <= combined.width + 1,
                     "combined available-first memory row")) return;
+                const value = smoke.find(view, "systemMonitorMetricValue");
+                const divider = smoke.find(view, "systemMonitorMemoryDivider");
+                if (!smoke.check(value && divider
+                    && [value, available, used, divider].every(item => String(item.haloColor) === String(view.accent))
+                    && [value, available, used].every(item => String(item.color) === String(view.accent)),
+                    "Memory digits and white syntax carry the section glow")) return;
                 if (!smoke.check(scroll.height > 50 && scroll.contentHeight > scroll.height && scroll.interactive,
                     "contributor viewport " + scroll.height + "/" + scroll.contentHeight)) return;
                 const folder = smoke.find(scroll,"systemMonitorMemoryFolder");
@@ -346,6 +355,16 @@ ShellRoot {
                 return;
             }
             if (!smoke.check(!soul.pinned && !smoke.find(win.contentItem,"systemMonitorSoulPopup"), "target changed but pinned Soul remained")) return;
+            const value = smoke.find(view, "systemMonitorMetricValue");
+            if (smoke.phase === 9) {
+                if (!smoke.check(value && String(value.color) === "#ff931e"
+                    && String(value.haloColor) === "#ff931e", "CPU value uses orange")) return;
+                fakeController.record = Object.assign({},fakeController.record,{id:"white:next",category:"OTHER"});
+                smoke.phase++;
+                return;
+            }
+            if (!smoke.check(value && String(value.color) === "#ffffff"
+                && String(value.haloColor) === "#ffffff", "White instrument uses white rather than cyan glow")) return;
             console.log("SYSTEM_PIN_NATIVE_PASS");
             smoke.done = true;
             Qt.quit();

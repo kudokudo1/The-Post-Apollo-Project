@@ -2,12 +2,13 @@ import QtQuick
 import Qt5Compat.GraphicalEffects
 import "SystemHelpPolicy.js" as SystemHelp
 
-// Occupies the same layout slot as GohuText. Never used for a text editor
-// or a repeating process/device row.
+// Occupies the same layout slot as GohuText. Repeating readouts can disable
+// the halo explicitly when their rows are outside the viewport.
 GohuText {
     id: root
     property string plainValue: ""
     property bool useSlashInk: true
+    property bool useDataInk: false
     property bool halo: true
     property color haloColor: color === Colors.white ? Colors.cyan
         : color === Colors.yellow ? Colors.orange
@@ -15,9 +16,9 @@ GohuText {
     property real haloOpacity: VisualLanguage.textHashOpacity
     readonly property bool hasSlash: useSlashInk && plainValue.indexOf("/") >= 0
 
-    textFormat: hasSlash ? Text.StyledText : Text.PlainText
-    text: hasSlash ? SystemHelp.slashInk(plainValue) : plainValue
-    layer.enabled: halo && visible && hasSlash && width > 0 && height > 0
+    textFormat: useDataInk || hasSlash ? Text.StyledText : Text.PlainText
+    text: useDataInk ? SystemHelp.dataInk(plainValue) : hasSlash ? SystemHelp.slashInk(plainValue) : plainValue
+    layer.enabled: halo && visible && (useDataInk || hasSlash) && plainValue.length > 0 && width > 0 && height > 0
     layer.samplerName: "source"
     layer.effect: DropShadow {
         horizontalOffset: 0

@@ -387,6 +387,7 @@ required property var controller
 
                                 SystemSlashText {
                                     objectName: "systemMonitorUtilizationValue"
+                                    useDataInk: systemMonitorBody.pinnedInstrument
                                     width: systemMonitorBody.pinnedPsuInstrument ? parent.width : implicitWidth
                                     fontSizeMode: systemMonitorBody.pinnedPsuInstrument ? Text.HorizontalFit : Text.FixedSize
                                     minimumPixelSize: 8
@@ -522,10 +523,10 @@ required property var controller
 
                                     SystemSlashText {
                                         objectName: "systemMonitorMetricValue"
-                                        textFormat: systemMonitorBody.pinnedMemoryInk || hasSlash ? Text.StyledText : Text.PlainText
-                                        text: systemMonitorBody.pinnedMemoryInk
-                                            ? MemoryLabel.measurementInk(plainValue, String(Colors.magenta))
-                                            : hasSlash ? SystemHelp.slashInk(plainValue) : plainValue
+                                        id: systemMetricValue
+                                        useDataInk: systemMonitorBody.pinnedInstrument
+                                        haloColor: systemMonitorBody.pinnedInstrument || systemMonitorBody.categoryTextAccent
+                                            ? systemMonitorBody.accent : Colors.cyan
                                         anchors.fill: parent
                                         visible:
                                             systemMonitorBody.categoryName !== "NETWORK"
@@ -541,7 +542,7 @@ required property var controller
                                         fontSizeMode: Text.HorizontalFit
                                         minimumPixelSize: 8
                                         color:
-                                            systemMonitorBody.categoryTextAccent
+                                            useDataInk || systemMonitorBody.categoryTextAccent
                                             ? systemMonitorBody.accent
                                             : Colors.white
                                         elide: Text.ElideRight
@@ -551,7 +552,7 @@ required property var controller
                                             radius: 6
                                             samples: 5
                                             opacity: 0.48
-                                            color: systemMonitorBody.categoryTextAccent ? systemMonitorBody.accent : Colors.cyan
+                                            color: systemMetricValue.haloColor
                                             transparentBorder: true
                                         }
                                     }
@@ -619,8 +620,10 @@ required property var controller
                                                     height: parent.height
                                                     verticalAlignment: Text.AlignVCenter
                                                     plainValue: String(modelData.unit || "")
+                                                    useDataInk: systemMonitorBody.pinnedInstrument
+                                                    haloColor: systemMonitorBody.pinnedInstrument ? systemMonitorBody.accent : Colors.cyan
                                                     font.pixelSize: 8
-                                                    color: Colors.cyan
+                                                    color: systemMonitorBody.pinnedInstrument ? Colors.white : Colors.cyan
                                                     opacity: 0.82
                                                 }
                                             }
@@ -790,13 +793,14 @@ required property var controller
                     spacing: 0
                     readonly property real remaining: Math.max(0, width - memoryDivider.width)
                     readonly property real naturalSum: Math.max(1, availableMemory.implicitWidth + usedMemory.implicitWidth)
-                    GohuText {
+                    SystemSlashText {
                         id: availableMemory
                         objectName: "systemMonitorAvailableMemory"
-                        text: MemoryLabel.measurementInk(systemMonitorBody.safeComponent.detail, String(Colors.magenta))
-                        textFormat: Text.StyledText
+                        useDataInk: true
+                        plainValue: String(systemMonitorBody.safeComponent.detail || "")
+                        haloColor: systemMonitorBody.accent
                         width: Math.min(implicitWidth, combinedMemory.remaining * implicitWidth / combinedMemory.naturalSum)
-                        color: Colors.cyan
+                        color: systemMonitorBody.accent
                         font.pixelSize: 12
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 8
@@ -805,6 +809,7 @@ required property var controller
                     SystemSlashText {
                         id: memoryDivider
                         objectName: "systemMonitorMemoryDivider"
+                        haloColor: systemMonitorBody.accent
                         plainValue: " // "
                         color: Colors.white
                         font.pixelSize: 12
@@ -812,11 +817,11 @@ required property var controller
                     SystemSlashText {
                         id: usedMemory
                         objectName: "systemMonitorUsedMemory"
-                        textFormat: Text.StyledText
-                        text: MemoryLabel.measurementInk(plainValue, String(Colors.magenta))
+                        useDataInk: true
+                        haloColor: systemMonitorBody.accent
                         plainValue: String(systemMonitorBody.safeComponent.secondary || "")
                         width: Math.min(implicitWidth, combinedMemory.remaining * implicitWidth / combinedMemory.naturalSum)
-                        color: Colors.magenta
+                        color: systemMonitorBody.accent
                         font.pixelSize: 12
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 8

@@ -117,7 +117,7 @@ jobs:
       - name: Install headless Qt runtime libraries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libgl1-mesa-dri libxcb-cursor0 libxcb-keysyms1 libxkbcommon-x11-0 xvfb xauth
       - name: Install Qt runtime bindings
         run: python -m pip install "PySide6>=6.10,<6.12"
       - name: Exercise source-aligned ActionButton geometry
@@ -125,3 +125,8 @@ jobs:
           python tests/components/test_action_button_glow_qt_runtime.py
           python tests/components/test_close_button_qt_runtime.py
           python tests/components/test_cross_close_button_qt_runtime.py
+      - name: Check sampled X glow pixels with Qt's shader renderer
+        run: |
+          xvfb-run -a env -u QT_QUICK_BACKEND QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
+            LIBGL_ALWAYS_SOFTWARE=1 POST_APOLLO_X_HALO_PIXELS=1 \
+            python tests/components/test_action_button_glow_qt_runtime.py

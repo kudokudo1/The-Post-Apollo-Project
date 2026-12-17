@@ -31,6 +31,61 @@ Item {
         return node && !node.isStream && node.type === PwNodeType.AudioSink ? node : null;
     }
 
+    function physicalOutput(node) {
+        if (!node || node.isStream || node.type !== PwNodeType.AudioSink)
+            return false;
+        const properties = node.properties || {};
+        const name = String(properties["node.name"] || node.name || "");
+        return /^(alsa_output|bluez_output)\./.test(name)
+            && !/(?:^|[._-])(?:monitor|loopback)(?:$|[._-])/i.test(name)
+            && properties["node.virtual"] !== "true" && properties["node.virtual"] !== true
+            && properties["device.class"] !== "monitor";
+    }
+    readonly property var speakerCandidates: {
+        const all = connected && backend.nodes ? backend.nodes.values : [];
+        const found = [];
+        for (const node of all) {
+            if (node && !node.isStream && node.type === PwNodeType.AudioSink)
+                found.push(node);
+        }
+        return found;
+    }
+    readonly property var speakerOptions: speakerCandidates.filter(node => physicalOutput(node))
+    property var requestedSpeaker: null
+    property string speakerRequestStatus: ""
+    function requestSpeaker(node) {
+        // Selection must still belong to the open picker and the exact inventory.
+        if (!speakerPicker.opened || !connected || !node || !node.ready || !node.audio
+                || speakerOptions.indexOf(node) < 0 || node === output
+                || node === backend.preferredDefaultAudioSink)
+            return false;
+        requestedSpeaker = node;
+        speakerRequestStatus = "REQUESTED // WAITING FOR DEFAULT";
+        speakerWait.restart();
+        backend.preferredDefaultAudioSink = node;
+        return true;
+    }
+    onOutputChanged: {
+        if (requestedSpeaker && output === requestedSpeaker) {
+            speakerWait.stop();
+            requestedSpeaker = null;
+            speakerRequestStatus = "DEFAULT OUTPUT CONFIRMED";
+        }
+    }
+    onSpeakerOptionsChanged: {
+        if (requestedSpeaker && speakerOptions.indexOf(requestedSpeaker) < 0) {
+            speakerWait.stop();
+            requestedSpeaker = null;
+            speakerRequestStatus = "REQUESTED OUTPUT UNAVAILABLE";
+        }
+    }
+    Timer {
+        id: speakerWait
+        objectName: "mixer-output-confirmation-timeout"
+        interval: 3500
+        onTriggered: pane.speakerRequestStatus = "REQUEST NOT CONFIRMED"
+    }
+
     readonly property var inputCandidate: {
         const node = connected ? backend.defaultAudioSource : null;
         return node && !node.isStream && node.type === PwNodeType.AudioSource ? node : null;
@@ -192,7 +247,8 @@ Item {
 
     PwObjectTracker {
         objects: pane.backend === Pipewire && pane.connected
-                 ? [pane.output, pane.inputCandidate].filter(node => !!node).concat(pane.rows) : []
+                 ? [pane.output, pane.inputCandidate].filter(node => !!node).concat(pane.rows,
+                    speakerPicker.opened ? pane.speakerCandidates : []) : []
     }
 
     function displayVolume(audio) {
@@ -394,10 +450,31 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: 12
+        anchors.right: speakerPicker.left
+        anchors.rightMargin: 8
+        elide: Text.ElideRight
         text: !pane.connected ? "AUDIO DISCONNECTED"
               : pane.rows.length ? "APP PLAYBACK // LIVE STREAMS"
               : "NO ACTIVE APP PLAYBACK"
         color: Colors.cyan
+    }
+    ApolloMixerOutputPicker {
+        id: speakerPicker
+        objectName: "mixer-output-picker"
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 6
+        anchors.rightMargin: 12
+        width: Math.min(155, Math.max(94, pane.width * 0.48))
+        height: 24
+        active: pane.monitoring
+        options: pane.speakerOptions
+        currentOutput: pane.output
+        preferredOutput: pane.connected ? pane.backend.preferredDefaultAudioSink : null
+        requestStatus: pane.speakerRequestStatus
+        maximumPopupWidth: Math.max(100, pane.width - 24)
+        maximumPopupHeight: Math.max(90, pane.height - height - 24)
+        onOutputRequested: node => pane.requestSpeaker(node)
     }
     ListView {
         anchors.top: status.bottom

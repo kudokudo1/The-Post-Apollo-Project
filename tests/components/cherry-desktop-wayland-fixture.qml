@@ -371,6 +371,23 @@ ShellRoot {
                 case 18:
                     if (!fixture.recipient.localTransportMounted) return;
                     check(fixture.recipient.localTransportFits,"compact CRT deck fits the existing chassis");
+                    function playbackItem(item, name) {
+                        if (item?.objectName === name) return item;
+                        for (const child of item?.children || []) {
+                            const found = playbackItem(child, name);
+                            if (found) return found;
+                        }
+                        return null;
+                    }
+                    const miniPlay = playbackItem(fixture.recipient,"cherryTransportPLAY");
+                    const miniPause = playbackItem(fixture.recipient,"cherryTransportPAUSE");
+                    check(miniPlay && miniPause && !miniPlay.compactTransport && !miniPause.compactTransport
+                        && miniPlay.symbol==="play" && miniPause.symbol==="pause"
+                        && miniPlay.accessibleLabel==="Play or resume"
+                        && !Qt.colorEqual(miniPlay.symbolInk, miniPause.symbolInk)
+                        && miniPlay.width===84*miniPlay.uiScale && miniPlay.height===62*miniPlay.uiScale,
+                        "shared playback key preserves Mini Forest's shape, symbols, palette and accessible names");
+                    console.info("CHERRY_SHARED_PLAYBACK_KEY_PASS");
                     fixture.localReadCapture=cherry.captureDeck(fixture.recipient,"START");
                     check(fixture.recipient.edit("A new local passage. ".repeat(30))
                         && !cherry.requestDeck(fixture.recipient,fixture.localReadCapture),"stale deck draft refused");

@@ -409,7 +409,12 @@ test("Notes recognizes bounded standalone knowledge locators without resolving o
 test("Notes navigation is explicit, scope-bound and owner-routed",()=>{
  const panel=read("widgets/hub/NoteKnowledgeReferences.qml"), shell=read("shell.qml"),reader=read("widgets/PrismKnowledgeReader.qml");
  assert.match(panel,/label: "OPEN SOURCE"/);assert.match(panel,/root.openSource\(root.selected.value\)/);
- assert.equal((shell.match(/return projectorWindow.openKnowledgeReference\(value\)/g)||[]).length,2);
+ assert.equal((shell.match(/return projectorEntry.openKnowledgeReference\(value\)/g)||[]).length,2);
+ assert.match(shell, /ProjectorEntryFacade\s*\{\s*id: projectorEntry\s*localOwner: projectorWindow\s*\}/);
+ assert.match(shell, /menuOpen: projectorEntry\.menuOpen\s+onToggleRequested: projectorEntry\.toggle\(\)/);
+ assert.doesNotMatch(shell, /projectorWindow\.(toggle|openKnowledgeReference)\(/);
+ const entry=read("components/ProjectorEntryFacade.qml");
+ assert.doesNotMatch(entry, /PanelWindow|Process\s*\{|FileView|requestPosition|geometryStore|Quickshell\.exec/);
  assert.match(reader,/function acceptReference\(value\)/);assert.match(reader,/pendingRouteReference=value;\s*start\("list",\{\}\)/);
  assert.match(reader,/referenceField.text===value\) openReference\(\)/);
  assert.match(reader,/Reference.resolve\(referenceField.text.trim\(\), documents\)/);

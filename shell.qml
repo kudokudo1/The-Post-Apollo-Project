@@ -1499,7 +1499,7 @@ PanelWindow {
 
             TasksW {
                 id: tasksWindow
-                knowledgeReferenceOpener: function(value) { return projectorWindow.openKnowledgeReference(value); }
+                knowledgeReferenceOpener: function(value) { return projectorEntry.openKnowledgeReference(value); }
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: tasksWindow
@@ -1610,7 +1610,7 @@ PanelWindow {
 
         ApolloHubW {
             id: apolloHubWindow
-            knowledgeReferenceOpener: function(value) { return projectorWindow.openKnowledgeReference(value); }
+            knowledgeReferenceOpener: function(value) { return projectorEntry.openKnowledgeReference(value); }
             TesseractBackend.SpatialWidgetRegistration {
                 registry: sharedWidgetRegistry
                 owner: apolloHubWindow
@@ -2094,8 +2094,8 @@ PanelWindow {
         ProjectorDock {
             id: projectorDock
             x: 131
-            menuOpen: projectorWindow.menuOpen
-            onToggleRequested: projectorWindow.toggle()
+            menuOpen: projectorEntry.menuOpen
+            onToggleRequested: projectorEntry.toggle()
         }
 
         // Preserve the previous 73 px panel inset plus the 10 px face inset.
@@ -2207,6 +2207,11 @@ PanelWindow {
     // One writer for the geometry preferences of all opted-in widgets.
     TesseractBackend.WidgetGeometryStore { id: widgetGeometryStore }
     TesseractBackend.SwayOutputObserver { id: swayOutputObserver }
+
+    ProjectorEntryFacade {
+        id: projectorEntry
+        localOwner: projectorWindow
+    }
 
     ProjectorW {
         id: projectorWindow

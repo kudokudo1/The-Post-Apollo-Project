@@ -1,0 +1,54 @@
+name: Projector single-owner entry native
+on:
+  pull_request:
+    paths:
+      - 'components/ProjectorEntryFacade.qml'
+      - 'components/qmldir'
+      - 'widgets/ProjectorW.qml'
+      - 'shell.qml'
+      - 'tests/fixtures/ProjectorEntryFacadeNative.qml'
+      - 'tests/components/test_prism_soul_origins.cjs'
+      - '.github/workflows/projector-entry-native.yml'
+permissions:
+  contents: read
+jobs:
+  entry-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/components/test_prism_soul_origins.cjs
+  entry-window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container: { image: 'fedora:44' }
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtwayland qt6-qt5compat qt6-qtsvg sway git util-linux
+      - uses: actions/checkout@v4
+      - name: Mount the existing Projector on disposable Wayland
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-projector-entry.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime"
+          chmod 700 "$work/runtime"
+          chown -R nobody "$work/home" "$work/runtime"
+          cp tests/fixtures/ProjectorEntryFacadeNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' > "$work/sway.conf"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          for i in {1..40}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep 0.25
+          done
+          if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software WAYLAND_DISPLAY="$socket" DISPLAY= timeout 20s quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q 'INFO qml: PROJECTOR_ENTRY_NATIVE_PASS' "$work/log"
+          ! grep -q 'ERROR qml: PROJECTOR_ENTRY_FAIL' "$work/log"

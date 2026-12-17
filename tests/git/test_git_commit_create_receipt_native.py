@@ -22,13 +22,20 @@ fixture = (ROOT / "tests/git/fixtures/GitCommitCreateReceiptNative.qml").read_te
 message = "Approved creation\n\nExact second paragraph."
 
 for condition in ("success", "empty", "unborn", "split", "message", "epoch", "index", "head",
-                  "no-staged", "before-fail", "after-fail"):
+                  "no-staged", "before-fail", "after-fail",
+                  "amend-replace", "amend-preserve", "amend-noverify", "amend-epoch", "amend-message",
+                  "amend-index", "amend-head", "amend-oid", "amend-detached", "amend-old-preview", "amend-unborn", "amend-missing-approval",
+                  "amend-before-fail", "amend-after-fail", "amend-sign-refusal", "amend-sign-toggle", "amend-hook-refusal"):
+    amend = condition.startswith("amend-")
+    base_message = "Original subject\n\nOriginal body.\n\nReviewed-by: Example Reviewer <reviewer@example.test>"
+    unborn = condition in ("unborn", "amend-unborn")
+    no_record = condition in ("amend-unborn", "amend-missing-approval", "amend-old-preview")
     with tempfile.TemporaryDirectory(prefix="gitw-commit-receipt-") as tmp:
         scratch = Path(tmp)
         scene = scratch / "scene"
         shutil.copytree(ROOT / "services/git", scene / "services/git")
         mount = changes.group()
-        if condition in ("index", "head"):
+        if condition in ("index", "head", "amend-index", "amend-head", "amend-oid", "amend-sign-toggle"):
             mount = mount.replace("operationJournal: operationJournalService", "operationJournal: delayedReceipt")
         (scene / "config.qml").write_text(fixture.replace("// EXACT_PRODUCTION_JOURNAL", journal.group())
                                         .replace("// EXACT_PRODUCTION_CHANGES", mount))
@@ -50,15 +57,20 @@ for condition in ("success", "empty", "unborn", "split", "message", "epoch", "in
 
         git("init", "-q", "-b", "main", repo)
         baseline = ""
-        if condition != "unborn":
+        if not unborn:
             (repo / "mixed.txt").write_text("baseline\n")
             git("-C", repo, "add", "mixed.txt")
             git("-C", repo, "commit", "-qm", "baseline")
+            if amend:
+                git("-C", repo, "commit", "-qm", base_message, "--allow-empty")
             baseline = git("-C", repo, "rev-parse", "HEAD")
-            if condition == "head":
+            baseline_parent = git("-C", repo, "rev-parse", "HEAD^") if amend else ""
+            if condition in ("head", "amend-head", "amend-old-preview"):
                 git("-C", repo, "branch", "other-head", baseline)
+            if condition == "amend-detached":
+                git("-C", repo, "switch", "--detach", baseline)
 
-        if condition not in ("no-staged", "empty"):
+        if condition not in ("no-staged", "empty", "amend-unborn"):
             (repo / "mixed.txt").write_text("approved stage\n")
             git("-C", repo, "add", "mixed.txt")
             # The same file has different staged and working copies: commit
@@ -71,9 +83,22 @@ for condition in ("success", "empty", "unborn", "split", "message", "epoch", "in
 
         console, go = scratch / "fixture.log", scratch / "fixture-go"
         process_env = dict(env, GIT_COMMIT_CREATE_FIXTURE_REPO=str(repo),
-                           GIT_COMMIT_CREATE_FIXTURE_CONDITION=condition, GIT_COMMIT_CREATE_FIXTURE_GO=str(go))
-        if condition == "after-fail":
+                           GIT_COMMIT_CREATE_FIXTURE_CONDITION=condition, GIT_COMMIT_CREATE_FIXTURE_GO=str(go),
+                           GIT_COMMIT_FIXTURE_PRIOR_PARENT=baseline_parent if amend and not unborn else "")
+        if condition in ("after-fail", "amend-after-fail", "amend-hook-refusal", "amend-noverify"):
             process_env["GIT_CONFIG_VALUE_0"] = str(repo / ".git/hooks")
+        if condition in ("amend-sign-refusal", "amend-sign-toggle"):
+            signer = scratch / "refuse-sign"
+            witness = shlex.quote(str(scratch / "signer-called"))
+            signer.write_text(f"#!/bin/sh\nprintf called > {witness}\nexit 1\n")
+            signer.chmod(0o700)
+            git("-C", repo, "config", "gpg.program", str(signer))
+            git("-C", repo, "config", "commit.gpgSign", "true")
+        if condition in ("amend-hook-refusal", "amend-noverify"):
+            hook = repo / ".git/hooks/pre-commit"
+            witness = shlex.quote(str(scratch / "hook-called"))
+            hook.write_text(f"#!/bin/sh\nprintf called > {witness}\necho 'fixture hook refused' >&2\nexit 1\n")
+            hook.chmod(0o700)
         with console.open("w") as stream:
             process = subprocess.Popen(["qs", "-p", str(scene / "config.qml"), "--no-color"],
                                        cwd=scene, env=process_env, stdout=stream, stderr=subprocess.STDOUT, text=True)
@@ -84,10 +109,10 @@ for condition in ("success", "empty", "unborn", "split", "message", "epoch", "in
                 time.sleep(.02)
             data = Path(match.group(1))
             assert data.is_relative_to(scratch / "XDG_DATA_HOME")
-            if condition == "before-fail":
+            if condition in ("before-fail", "amend-before-fail"):
                 data.mkdir(parents=True, exist_ok=True)
                 (data / "git-operation-journal-delta.json").mkdir()
-            if condition == "after-fail":
+            if condition in ("after-fail", "amend-after-fail"):
                 hook = repo / ".git/hooks/post-commit"
                 path = shlex.quote(str(data / "git-operation-journal-delta.json"))
                 hook.write_text(f"#!/bin/sh\nrm -- {path} && mkdir -- {path}\n")
@@ -103,27 +128,45 @@ for condition in ("success", "empty", "unborn", "split", "message", "epoch", "in
                 process.kill()
                 process.wait(timeout=5)
 
-        created = condition in ("success", "unborn", "split", "empty", "after-fail")
+        if condition == "amend-sign-refusal":
+            assert (scratch / "signer-called").read_text() == "called"
+        if condition == "amend-sign-toggle":
+            assert git("-C", repo, "config", "--bool", "commit.gpgSign") == "false"
+            assert not (scratch / "signer-called").exists()
+        if condition in ("amend-hook-refusal", "amend-noverify"):
+            assert (scratch / "hook-called").exists() == (condition == "amend-hook-refusal")
+        created = condition in ("success", "unborn", "split", "empty", "after-fail",
+                                "amend-replace", "amend-preserve", "amend-noverify", "amend-detached", "amend-after-fail")
         if created:
-            assert git("-C", repo, "log", "-1", "--format=%B") == message
+            assert git("-C", repo, "log", "-1", "--format=%B") == (base_message if condition == "amend-preserve" else message)
             assert git("-C", repo, "show", "HEAD:mixed.txt") == ("baseline" if condition == "empty" else "approved stage")
             assert git("-C", repo, "ls-tree", "--name-only", "HEAD", "other.txt") == ""
             assert git("-C", repo, "rev-parse", "HEAD") != baseline
             assert git("-C", repo, "diff", "--cached", "--name-only") == ""
-        else:
-            assert git("-C", repo, "rev-parse", "HEAD") == baseline
+            if amend:
+                assert git("-C", repo, "rev-parse", "HEAD^") == baseline_parent
+        elif not unborn:
+            assert git("-C", repo, "rev-parse", "HEAD") == (baseline_parent if condition == "amend-oid" else baseline)
             names = git("-C", repo, "diff", "--cached", "--name-only").splitlines()
-            assert names == ([] if condition == "no-staged" else ["mixed.txt", "other.txt"] if condition == "index" else ["mixed.txt"])
-        if condition not in ("no-staged", "empty"):
+            assert names == ([] if condition == "no-staged" else ["mixed.txt", "other.txt"] if condition in ("index", "amend-index") else ["mixed.txt"])
+        if condition not in ("no-staged", "empty", "amend-unborn"):
             assert (repo / "mixed.txt").read_text() == "keep unstaged\n"
         assert (repo / "other.txt").read_text() == "not part of the approved commit\n"
-        assert git("-C", repo, "branch", "--show-current") == ("other-head" if condition == "head" else "main")
+        assert git("-C", repo, "branch", "--show-current") == (
+            "other-head" if condition in ("head", "amend-head", "amend-old-preview")
+            else "" if condition == "amend-detached" else "main")
 
+        if no_record:
+            assert not (data / "git-operation-journal.json").exists()
+            continue
         checkpoint = json.loads((data / "git-operation-journal.json").read_text())
         record, = checkpoint["entries"]
         assert record["kind"] == "CHANGES/COMMIT"
-        assert record["status"] == ("RUNNING" if condition == "before-fail" else "COMPLETE" if created else "FAILED")
-        assert record["metadata"]["arguments"] == [message, "0", "", "1" if condition == "empty" else "0"]
-        assert "commitCreateWitness" not in record["before"]
-        assert record["after"] is None or "commitCreateWitness" not in record["after"]
+        assert record["status"] == ("RUNNING" if condition in ("before-fail", "amend-before-fail") else "COMPLETE" if created else "FAILED")
+        assert record["metadata"]["arguments"] == ["" if condition == "amend-preserve" else message,
+            "1" if amend else "0", "no-verify" if condition == "amend-noverify" else "",
+            "1" if condition == "empty" else "0"]
+        assert "commitCreateWitness" not in record["before"] and "amendSigningDefault" not in record["before"]
+        assert record["after"] is None or ("commitCreateWitness" not in record["after"]
+                                            and "amendSigningDefault" not in record["after"])
 print("Git Changes Commit Create actual native receipt proof: PASS")

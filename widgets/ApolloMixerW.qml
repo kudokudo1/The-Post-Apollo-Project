@@ -190,23 +190,25 @@ PanelWindow {
             z: 98
         }
         Repeater {
-            model: [
-                {x: 0, y: 0, w: scope.width, h: frame.y + 7},
-                {x: 0, y: frame.y + frame.height - 7, w: scope.width,
-                 h: scope.height - frame.y - frame.height + 7},
-                {x: 0, y: frame.y + 7, w: frame.x + 7, h: Math.max(0, frame.height - 14)},
-                {x: frame.x + frame.width - 7, y: frame.y + 7,
-                 w: scope.width - frame.x - frame.width + 7, h: Math.max(0, frame.height - 14)}
-            ]
+            // Keep the active MouseArea alive while Sway reconfigures the
+            // surface. Replacing a geometry-array model destroys its grab.
+            model: 4
             delegate: MouseArea {
                 id: chassis
-                required property var modelData
+                required property int index
+                readonly property bool horizontal: index < 2
+                readonly property bool farEdge: index % 2 === 1
                 objectName: "apolloMixerResizePerimeter"
                 z: 100
-                x: modelData.x
-                y: modelData.y
-                width: modelData.w
-                height: modelData.h
+                x: horizontal || !farEdge ? 0 : frame.x + frame.width - 7
+                y: horizontal
+                    ? (farEdge ? frame.y + frame.height - 7 : 0)
+                    : frame.y + 7
+                width: horizontal ? scope.width
+                    : (farEdge ? scope.width - x : frame.x + 7)
+                height: horizontal
+                    ? (farEdge ? scope.height - y : frame.y + 7)
+                    : Math.max(0, frame.height - 14)
                 enabled: mixer.menuOpen && mixer.resizeKeyHeld
                 acceptedButtons: Qt.LeftButton
                 preventStealing: true

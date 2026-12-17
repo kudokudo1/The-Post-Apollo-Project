@@ -57,6 +57,15 @@ test("only one size owner, focused grave enables a masked perimeter",()=>{
     assert.doesNotMatch(owner,/Qt.RightButton|Qt.MetaModifier|customSize|ResizeGrip|text: "↙"/);
 });
 
+test("active drag targets survive layer-shell size and padding updates",()=>{
+    const owner=read("widgets/ApolloMixerW.qml");
+    const strips=owner.slice(owner.indexOf("Repeater {"));
+    assert.match(strips,/model: 4\s+delegate: MouseArea/);
+    assert.match(strips,/required property int index/);
+    assert.match(strips,/width: horizontal \? scope.width/);
+    assert.doesNotMatch(strips,/model: \[|required property var modelData/);
+});
+
 test("bottom cap uses a mapped same-output reference, otherwise the shared fallback",()=>{
     const reference={panelTopMargin:2,height:1045,frameInset:8};
     assert.equal(policy.visibleBottom(1080,9,reference),1039);

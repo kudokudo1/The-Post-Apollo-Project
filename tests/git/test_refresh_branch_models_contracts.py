@@ -27,7 +27,11 @@ function model(rows) {
     get count() { return this.rows.length; },
     get(i) { return this.rows[i]; },
     clear() { this.clears++; this.rows.length = 0; },
-    append(row) { this.appends++; this.rows.push({...row}); }
+    append(rows) {
+      assert.ok(Array.isArray(rows) && rows.length > 0, 'one nonempty bulk insertion');
+      this.appends++;
+      for (const row of rows) this.rows.push({...row});
+    }
   };
 }
 const l1 = {name:'main', head:'aaa', upstream:'origin/main',unpulledCount:0,lastChangedEpoch:0};
@@ -63,12 +67,14 @@ publish();
 assert.equal(state.localBranchRows.clears,0,'local side unaffected by remote delta');
 assert.equal(state.remoteBranchRows.clears,1);
 assert.equal(state.remoteBranchRows.rows[1].unpulledCount,0);
-assert.equal(state.remoteBranchRows.appends,2);
+assert.equal(state.remoteBranchRows.appends,1,'changed remote inserts all rows in one call');
+assert.deepEqual(state.remoteBranchRows.rows,[r1,{...r2,unpulledCount:0}]);
 
 state.pendingLocalBranches[0].head='changed';
 publish();
 assert.equal(state.localBranchRows.clears,1);
 assert.equal(state.localBranchRows.rows[0].head,'changed');
+assert.equal(state.localBranchRows.appends,1,'changed local inserts all rows in one call');
 assert.equal(state.remoteBranchRows.clears,1);
 
 state.pendingLocalBranches.reverse();
@@ -82,6 +88,8 @@ state.pendingRemoteBranches = [];
 publish();
 assert.equal(state.localBranchRows.rows.length,0);
 assert.equal(state.remoteBranchRows.rows.length,0);
+assert.equal(state.localBranchRows.appends,2,'empty local path only clears');
+assert.equal(state.remoteBranchRows.appends,2,'empty remote path only clears');
 assert.equal(topologies,5);
 state.syntagmaStartupTraceEnabled=true;
 const receipt = publish();

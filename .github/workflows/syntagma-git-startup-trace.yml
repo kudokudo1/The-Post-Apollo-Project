@@ -8,6 +8,7 @@ on:
       - "widgets/HospitalW.qml"
       - "shell.qml"
       - "tests/components/test_syntagma_git_startup_trace.py"
+      - "tests/git/test_refresh_branch_models_contracts.py"
       - "tests/git/test_refresh_stage_trace_contracts.py"
       - "widgets/git/GitDiagnosticsDashboard.qml"
       - "tests/git/test_refresh_merged_ref_prefilter_contracts.py"
@@ -18,6 +19,7 @@ on:
     paths:
       - "services/git/GitService.qml"
       - "tests/components/test_syntagma_git_startup_trace.py"
+      - "tests/git/test_refresh_branch_models_contracts.py"
       - ".github/workflows/syntagma-git-startup-trace.yml"
   workflow_dispatch:
 
@@ -36,6 +38,7 @@ jobs:
       - name: Assert trace opt-in and preserved Git/Hospital lifecycle
         run: |
           python3 tests/components/test_syntagma_git_startup_trace.py
+          python3 tests/git/test_refresh_branch_models_contracts.py
           python3 tests/git/test_refresh_stage_trace_contracts.py
           python3 tests/git/test_refresh_merged_ref_prefilter_contracts.py --benchmark
           python3 tests/git/test_refresh_remote_branch_index_contracts.py

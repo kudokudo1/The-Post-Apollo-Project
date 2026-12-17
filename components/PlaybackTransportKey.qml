@@ -7,6 +7,7 @@ DeckButton {
     property string symbol: "play"
     property color symbolInk: symbol === "play" ? Colors.green : Colors.white
     property var compactMaterial: null
+    property bool deeperCompactGlyph: false
     property string compactSeekBadge: ""
     readonly property bool compactTransport: compactMaterial !== null
     readonly property color compactInk: !available || pressed ? Colors.black
@@ -117,8 +118,9 @@ DeckButton {
                         width: 27; height: 23
                         symbol: key.symbol
                         ink: key.compactInk
-                        engravedCut: Qt.darker(key.compactMaterial.recess, 1.30)
-                        engravedDepth: 1.40
+                        engravedCut: Qt.darker(key.compactMaterial.recess, key.deeperCompactGlyph ? 1.60 : 1.30)
+                        engravedDepth: key.deeperCompactGlyph ? 1.95 : 1.40
+                        engravedLeftDepth: key.deeperCompactGlyph ? 0.90 : 0.55
                         engravedLip: Qt.alpha(key.compactMaterial.highlight, key.available ? 0.65 : 0.90)
                         stopColor: key.available ? Colors.red : key.compactMaterial.recess
                     }

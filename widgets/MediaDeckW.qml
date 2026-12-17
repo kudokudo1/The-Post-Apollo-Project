@@ -480,7 +480,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: deck.housingMaterial
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true
@@ -1092,6 +1092,7 @@ PanelWindow {
                                 height: transportGrid.keyHeight
                                 objectName: "mediaDeckTransportKey_" + modelData.action
                                 compactMaterial: deck.plasticMaterial
+                                deeperCompactGlyph: deck.moldedTransportControls
                                 compactSeekBadge: modelData.badge || ""
                                 accessibleLabel: modelData.name
                                 symbol: modelData.symbol

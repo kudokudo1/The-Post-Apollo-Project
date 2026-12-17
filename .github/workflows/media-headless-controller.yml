@@ -170,7 +170,7 @@ jobs:
                       Qt.colorEqual(key.foregroundColor, Components.Colors.black) &&
                       Qt.colorEqual(cap.color, key.plasticMaterial.base) &&
                       key.effectiveContentGlowOpacity === 0 &&
-                      key.moldedPunctuationLabel(key.label).includes(Components.Colors.black.toString());
+                      key.moldedPunctuationLabel("A / B - C").includes(Components.Colors.black.toString());
               }
               function transportIsUnpowered() {
                   const key = named(deck.contentItem, "mediaDeckTransportKey_play");

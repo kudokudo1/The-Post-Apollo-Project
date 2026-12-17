@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Window
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -97,7 +99,7 @@ PanelWindow {
     property int panelHeight: 850
     readonly property int managedHeaderHeight: 56
     readonly property int housingCornerCut: 15
-    // The SurfaceFrame begins at the PanelWindow origin; no internal top gutter.
+    // Placement refers to the original chassis, not the transparent cast-shadow inset.
     property int panelTopMargin: 9
     property int panelLeftMargin: 200
     property int contentInset: 14
@@ -535,9 +537,26 @@ PanelWindow {
     property var selectedOutput: null
     screen: selectedOutput
 
+    // Budget only room actually available around the chassis, in output
+    // logical coordinates. Changing the surface's extent does not move or
+    // resize the molded hardware or its original rectangular input region.
+    readonly property int chassisHeight: panelHeight + managedHeaderHeight
+    readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
+    readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
+    readonly property int castLeft: Math.max(0, Math.min(18, panelLeftMargin))
+    readonly property int castTop: Math.max(0, Math.min(6, panelTopMargin))
+    readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - panelLeftMargin - panelWidth))
+    readonly property int castBottom: Math.max(0, Math.min(21, shadowOutputHeight - panelTopMargin - chassisHeight))
+
     visible: menuOpen
-    implicitWidth: panelWidth
-    implicitHeight: panelHeight + managedHeaderHeight
+    implicitWidth: panelWidth + castLeft + castRight
+    implicitHeight: chassisHeight + castTop + castBottom
+    mask: Region {
+        x: deck.castLeft
+        y: deck.castTop
+        width: deck.menuOpen ? deckFrame.width : 0
+        height: deck.menuOpen ? deckFrame.height : 0
+    }
     color: "transparent"
     exclusiveZone: 0
 
@@ -564,16 +583,74 @@ PanelWindow {
     }
 
     margins {
-        top: panelTopMargin
-        left: panelLeftMargin
+        top: panelTopMargin - castTop
+        left: panelLeftMargin - castLeft
         right: 0
         bottom: 0
+    }
+
+    // Sample a plain silhouette, never the textured chassis. The physical
+    // hardware stays painted independently of its low, leftward cast shadow.
+    Loader {
+        id: castShadow
+        objectName: "mediaDeckCastShadow"
+        anchors.fill: parent
+        active: deck.menuOpen && (deck.castLeft || deck.castTop || deck.castRight || deck.castBottom)
+        sourceComponent: Item {
+            anchors.fill: parent
+            clip: true
+            Shape {
+                id: shadowCaster
+                x: deckFrame.x
+                y: deckFrame.y
+                width: deckFrame.width
+                height: deckFrame.height
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    blurMax: 20
+                    shadowBlur: 0.80
+                    shadowHorizontalOffset: -1
+                    shadowVerticalOffset: 6
+                    shadowColor: deck.housingMaterial.recess
+                    shadowOpacity: 0.76
+                }
+                ShapePath {
+                    id: castOutline
+                    fillColor: deck.housingMaterial.recess
+                    strokeWidth: -1
+                    readonly property real c: housing.cut
+                    readonly property real rise: housing.topRise
+                    readonly property real w: shadowCaster.width
+                    readonly property real h: shadowCaster.height
+                    startX: c
+                    startY: 0
+                    PathPolyline {
+                        path: [
+                            Qt.point(castOutline.c, 0),
+                            Qt.point(castOutline.w - castOutline.c, 0),
+                            Qt.point(castOutline.w, castOutline.rise),
+                            Qt.point(castOutline.w, castOutline.h - castOutline.c),
+                            Qt.point(castOutline.w - castOutline.c, castOutline.h),
+                            Qt.point(castOutline.c, castOutline.h),
+                            Qt.point(0, castOutline.h - castOutline.c),
+                            Qt.point(0, castOutline.rise),
+                            Qt.point(castOutline.c, 0)
+                        ]
+                    }
+                }
+            }
+        }
     }
 
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"
         anchors.fill: parent
+        anchors.leftMargin: deck.castLeft
+        anchors.topMargin: deck.castTop
+        anchors.rightMargin: deck.castRight
+        anchors.bottomMargin: deck.castBottom
         // The plastic hull owns both fill and rim, including corner alpha.
         fillOpacity: 0
         borderColor: deck.housingMaterial.edge
@@ -615,6 +692,7 @@ PanelWindow {
         // One continuous molded housing: header, side rails, lower bay and
         // bottom edge are the same surface, with no seams between them.
         PlasticTopDeck {
+            id: housing
             objectName: "mediaDeckPlasticHousing"
             parent: deckFrame.contentItem
             anchors.fill: parent

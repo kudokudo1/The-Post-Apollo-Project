@@ -402,6 +402,32 @@ jobs:
                           Math.round(screenInside.y), Math.round(transportRoot.x), Math.round(transportRoot.y),
                           Math.round(transport.height));
                       console.info("HIFI_ETCHED_SOCKET_PASS");
+                      // No audio ownership is granted; emulate just the loaded
+                      // cap's pointer press, and release outside its hit target.
+                      const pointer = transport.children.find(child => child.acceptedButtons !== undefined);
+                      const shade = transportCap.children.find(child => child.opacity === 0.34);
+                      const lip = named(transport, "mediaDeckTransportSocketLip");
+                      if (!pointer || !shade || !lip || transport.canControl) {
+                          console.error("HIFI_TRANSPORT_SOCKET_INPUT_FIXTURE_FAIL");
+                          Qt.quit();
+                          return;
+                      }
+                      transport.enabled = true;
+                      pointer.enabled = true;
+                      input.mousePress(transport, transport.width / 2, transport.height / 2);
+                      const held = pointer.pressed && transportCap.y === 3 && shade.visible &&
+                          Qt.colorEqual(transportCap.color, deck.plasticMaterial.base) &&
+                          Qt.colorEqual(lip.color, Components.Colors.magenta);
+                      input.mouseRelease(transport, -10, -10);
+                      input.mouseMove(transport, -10, -10);
+                      pointer.enabled = false;
+                      transport.enabled = false;
+                      if (!held || shade.visible || transportCap.y !== 2 || transport.canControl) {
+                          console.error("HIFI_TRANSPORT_SOCKET_TRAVEL_FAIL", held, shade.visible, transportCap.y);
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_TRANSPORT_SOCKET_TRAVEL_PASS");
                       input.mouseMove(close, close.width / 2, close.height / 2);
                       const capOrigin = closeFace.mapToItem(frame, 0, 0);
                       console.info("HIFI_HOVER_CAP_PIXELS", Math.round(capOrigin.x), Math.round(capOrigin.y),
@@ -443,6 +469,7 @@ jobs:
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_RENDERED_WHITE_INK_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_TRANSPORT_SOCKET_TRAVEL_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_BEVEL_OPEN_PASS' "$work/log"
           python3 - "$work/housing.png" "$work/log" <<'PY'
           import re

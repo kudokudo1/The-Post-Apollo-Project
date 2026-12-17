@@ -80,6 +80,7 @@ Rectangle {
     // engraved layers, without changing a caller's existing glyph style.
     property bool moldedStateRimOnly: false
     readonly property bool moldedMaterialLocked: plasticFace && (moldedInkStates || moldedStateRimOnly)
+    readonly property bool moldedLegendCut: moldedMaterialLocked && showLabel && contentGlowSource === labelText
     readonly property bool moldedRimFeedbackActive: moldedMaterialLocked && available && (pressed || hovered || effectiveSelected)
     readonly property bool moldedPressedRimActive: moldedMaterialLocked && pressed
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
@@ -482,7 +483,7 @@ Rectangle {
         // Both effects sample only artwork, and remain clipped to the moving face.
         Loader {
             anchors.fill: contentHost
-            active: actionButton.plasticFace
+            active: actionButton.plasticFace && !actionButton.moldedLegendCut
             visible: active
             sourceComponent: SafeDropShadow {
                 objectName: "moldedIconLowerLip"
@@ -520,6 +521,29 @@ Rectangle {
             sourceComponent: InteriorStrokeGlow {
                 tint: actionButton.activeBorderColor
                 corner: actionButton.radius
+            }
+        }
+        // At small label sizes a sharp lower lip reads better than another
+        // blur. The black legend remains the floor of the cut.
+        Loader {
+            x: contentHost.x + labelText.x
+            y: contentHost.y + labelText.y + 1
+            width: labelText.width
+            height: labelText.height
+            active: actionButton.moldedLegendCut
+            visible: active
+            sourceComponent: GohuText {
+                objectName: "moldedLegendLowerLip"
+                text: actionButton.label
+                textFormat: Text.PlainText
+                font: labelText.font
+                fontSizeMode: labelText.fontSizeMode
+                minimumPixelSize: labelText.minimumPixelSize
+                horizontalAlignment: labelText.horizontalAlignment
+                verticalAlignment: labelText.verticalAlignment
+                elide: labelText.elide
+                color: actionButton.plasticMaterial.highlight
+                opacity: actionButton.available ? 0.58 : 0.86
             }
         }
         Item {

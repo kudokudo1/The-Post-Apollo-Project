@@ -66,10 +66,18 @@ for scope in ("widgets", "modules", "components"):
 allowed = {
     "accentColor": "Colors.red",
     "redActionFace": "!useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)",
-    "hoverForegroundColor": "useStandardActionFace ? Colors.orange : Colors.red",
+    "idleForegroundColor": "useStandardActionFace || redActionFace ? Colors.white : accentColor",
+    "hoverForegroundColor": "useStandardActionFace ? Colors.white : Colors.red",
+    "pressedForegroundColor": "useStandardActionFace ? Colors.white : Colors.black",
+    "selectedForegroundColor": "useStandardActionFace ? Colors.white : redActionFace ? Colors.red : Colors.magenta",
+    "perimeterGlowEnabled": "(!useStandardActionFace || cursorPrimaryNotActivated)",
+    "idleContentGlowColor": "useStandardActionFace ? Colors.red : accentColor",
+    "hoverContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.orange",
+    "selectedContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.magenta",
+    "keyboardSelectedContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.orange",
     "pressedFillColor": "useStandardActionFace ? Colors.magenta : Colors.red",
     "pressedBorderColor": "useStandardActionFace ? Colors.magenta : Colors.black",
-    "pressedContentGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
+    "pressedContentGlowColor": "Colors.red",
     "pressedSoftGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
     "pressedWideGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
 }
@@ -83,7 +91,7 @@ assert sorted(k for k, _ in found) == sorted(allowed), found
 for key, value in found:
     assert value == allowed[key], (key, value)
 assert not re.search(r"(?m)^\s*destructive\s*:", CROSS), "Close is not destructive"
-assert not re.search(r"(?m)^\s*pressedForegroundColor\s*:", CROSS)
+has("&& (normalFace || (washSafePerimeter && softGlowEnabled))")
 
 assert not re.search(r"\b(?:root|window)\.close\(", CROSS)
 for forbidden in ("MouseArea {", "DropShadow {", "RectangularShadow {"):

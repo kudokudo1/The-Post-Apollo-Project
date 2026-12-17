@@ -18,9 +18,15 @@ ENDPOINT = PREFIX + "SOCKET"
 HELPER = PREFIX + "HELPER"
 
 
-def notify():
+STAGES = (("CONFIGURED", 45, "Desktop configuration initialized"),
+          ("FIRST_FRAME", 75, "First desktop surface painted"),
+          ("READY", 100, "Desktop ready"))
+FLAGS = {"--configured": "CONFIGURED", "--first-frame": "FIRST_FRAME", "--ready": "READY"}
+
+
+def notify(stage):
     """Run only as the instrumented Quickshell child process's one-shot helper."""
-    payload = ("READY " + os.environ[TOKEN]).encode("ascii")
+    payload = (stage + " " + os.environ[TOKEN]).encode("ascii")
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as conn:
         conn.settimeout(0.35)
         conn.connect(os.environ[ENDPOINT])
@@ -36,7 +42,7 @@ def parent_pid(pid):
     return None
 
 
-def verified_ready(listener, token, target):
+def verified_stage(listener, token, target, expected):
     """Accept only this launch's capability from its current direct child."""
     try:
         conn, _ = listener.accept()
@@ -53,7 +59,7 @@ def verified_ready(listener, token, target):
             if not (uid == os.getuid()
                     and parent_pid(pid) == target.pid
                     and os.readlink(f"/proc/{pid}/ns/pid") == os.readlink(f"/proc/{target.pid}/ns/pid")
-                    and secrets.compare_digest(payload, ("READY " + token).encode("ascii"))):
+                    and secrets.compare_digest(payload, (expected + " " + token).encode("ascii"))):
                 return False
             conn.sendall(b"OK")
             return True
@@ -62,9 +68,9 @@ def verified_ready(listener, token, target):
 
 
 def main():
-    if sys.argv[1:] == ["--ready"]:
+    if len(sys.argv) == 2 and sys.argv[1] in FLAGS:
         try:
-            return notify()
+            return notify(FLAGS[sys.argv[1]])
         except (KeyError, OSError):
             return 1
     parser = argparse.ArgumentParser(description=__doc__)
@@ -149,13 +155,20 @@ def main():
             target = None
             result = 1
             finished = False
+            stage_index = 0
+            percent = 0
+            label = "Starting Quickshell"
+            completion_drawn = False
+            completion = None
 
             def elapsed():
                 return (time.monotonic_ns()-started)/1e9
 
             def draw(widget,cr):
-                label = "Waiting for top bar and dock" if target else "Starting Quickshell"
-                render(cr, cairo, colors, elapsed(), label)
+                nonlocal completion_drawn
+                render(cr, cairo, colors, elapsed(), label, percent)
+                if percent == 100:
+                    completion_drawn = True
                 return False
 
             def finish(reason, code):
@@ -169,11 +182,12 @@ def main():
                 return False
 
             def start_target(witness=True):
-                nonlocal target, spawned
+                nonlocal target, spawned, percent, label
                 if not finished and target is None:
                     try:
                         spawned = time.monotonic_ns()
                         target = subprocess.Popen(argv,env=launch_env if witness else base_env,start_new_session=True)
+                        percent, label = 12, "Quickshell started"
                     except OSError:
                         return finish("could not start Quickshell",1)
                 return False
@@ -191,10 +205,40 @@ def main():
                 widget.get_frame_clock().request_phase(Gdk.FrameClockPhase.PAINT)
                 area.queue_resize()
 
+            def complete_frame():
+                # Only retire on the next compositor-driven GTK frame, not
+                # in the same event turn as rendering/uploading the 100%.
+                def after_paint(clock):
+                    if completion_drawn and not finished:
+                        clock.disconnect(handler)
+                        def next_frame(widget, frame_clock):
+                            GLib.idle_add(finish, completion, 0)
+                            return False
+                        area.add_tick_callback(next_frame)
+                clock = area.get_frame_clock()
+                if clock:
+                    handler = clock.connect("after-paint", after_paint)
+                area.queue_draw()
+                def completion_deadline():
+                    if not finished:
+                        return finish(completion + "; overlay presentation not confirmed", 0)
+                    return False
+                GLib.timeout_add(260, completion_deadline)
+
             def tick():
-                if target and verified_ready(listener,token,target):
-                    load=(time.monotonic_ns()-spawned)/1e9
-                    return finish(f"top + dock buffers ready in {load:.2f}s",0)
+                nonlocal stage_index, percent, label, completion
+                if target and (time.monotonic_ns()-spawned)/1e9 >= args.timeout:
+                    return finish("readiness timed out; Quickshell left running",0)
+                if target and stage_index < len(STAGES):
+                    expected, value, text = STAGES[stage_index]
+                    if verified_stage(listener, token, target, expected):
+                        stage_index += 1
+                        percent, label = value, text
+                        if value == 100:
+                            load=(time.monotonic_ns()-spawned)/1e9
+                            completion = f"top + dock buffers ready in {load:.2f}s"
+                            complete_frame()
+                            return False
                 status = target.poll() if target else None
                 if status is not None:
                     return finish(f"Quickshell exited ({status})",status or 1)
@@ -203,8 +247,6 @@ def main():
                     start_target(witness=False)
                     if target:
                         return finish("overlay did not paint; Quickshell left running",0)
-                if target and (time.monotonic_ns()-spawned)/1e9 >= args.timeout:
-                    return finish("readiness timed out; Quickshell left running",0)
                 area.queue_draw()
                 return True
 

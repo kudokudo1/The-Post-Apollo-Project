@@ -36,18 +36,25 @@ class StartupIdentity(unittest.TestCase):
             with subprocess.Popen([sys.executable,"-c","import time; time.sleep(.65)"]) as wrong_owner:
                 with subprocess.Popen(command,env=env("launch-local")) as outsider:
                     await_pending()
-                    self.assertFalse(overlay.verified_ready(listener,"launch-local",wrong_owner))
+                    self.assertFalse(overlay.verified_stage(listener,"launch-local",wrong_owner,"READY"))
                     self.assertEqual(outsider.wait(timeout=2),1,"same UID isn't target custody")
 
             with subprocess.Popen([sys.executable,"-c",launcher,*command],env=env("other-token")) as wrong:
                 await_pending()
-                self.assertFalse(overlay.verified_ready(listener,"launch-local",wrong))
+                self.assertFalse(overlay.verified_stage(listener,"launch-local",wrong,"READY"))
                 self.assertEqual(wrong.wait(timeout=2),1)
 
-            with subprocess.Popen([sys.executable,"-c",launcher,*command],env=env("launch-local")) as actual:
+            with subprocess.Popen([sys.executable,"-c",launcher,*command],env=env("launch-local")) as early:
                 await_pending()
-                self.assertTrue(overlay.verified_ready(listener,"launch-local",actual))
-                self.assertEqual(actual.wait(timeout=2),0)
+                self.assertFalse(overlay.verified_stage(listener,"launch-local",early,"CONFIGURED"))
+                self.assertEqual(early.wait(timeout=2),1,"READY cannot jump ahead of ordered proof")
+            for flag, stage in overlay.FLAGS.items():
+                command = [sys.executable, str(HELPER), flag]
+                with subprocess.Popen([sys.executable,"-c",launcher,*command],env=env("launch-local")) as actual:
+                    await_pending()
+                    self.assertTrue(overlay.verified_stage(listener,"launch-local",actual,stage))
+                    self.assertEqual(actual.wait(timeout=2),0)
+        self.assertEqual([percent for _,percent,_ in overlay.STAGES],[45,75,100])
 
     def test_ordinary_shell_does_not_load_witness(self):
         shell=(ROOT/"shell.qml").read_text()

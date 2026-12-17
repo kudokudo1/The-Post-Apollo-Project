@@ -20,7 +20,7 @@ def palette(root):
             for name, fallback in DEFAULT_INK.items()}
 
 
-def render(cr, cairo, colors, elapsed, label):
+def render(cr, cairo, colors, elapsed, label, percent):
     rim, ink, dark = colors["orange"], colors["omnitrix"], colors["dark"]
     x,y,w,h = CARD
     cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -39,7 +39,7 @@ def render(cr, cairo, colors, elapsed, label):
     cr.rectangle(x+.5,y+.5,w-1,h-1); cr.stroke()
     cr.select_font_face("sans",cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_NORMAL)
     for baseline,size,token,text in ((21,10,"cyan","POST APOLLO  //  STARTUP"),
-            (52,18,"orange","Loading Post Apollo"), (75,14,"white",label),
+            (52,18,"orange","Loading Post Apollo"), (75,14,"white",f"{label}  //  {percent}%"),
             (137,10,"cyan",f"ELAPSED  //  {elapsed:.2f} s")):
         cr.set_source_rgb(*colors[token]); cr.set_font_size(size)
         cr.move_to(x+15,baseline); cr.show_text(text)
@@ -53,24 +53,23 @@ def render(cr, cairo, colors, elapsed, label):
     cr.set_source_rgba(*ink,.82)
     cr.rectangle(bx+.5,by+.5,bw-1,bh-1); cr.stroke()
     fx,fy,iw,ih=bx+inset,by+inset,bw-2*inset,bh-2*inset
-    phase=(elapsed*.46)%1
-    # Indeterminate traveling segment fades at the wrap, never implies %.
-    gain=min(1,phase*12,(1-phase)*12)
-    head=fx+(.06+.9*phase)*iw
-    trail=max(fx,head-iw*.25)
+    if percent <= 0:
+        return
+    head = fx + min(100, percent) * iw / 100
+    trail = fx
     cr.save()
-    cr.rectangle(fx,fy,iw,ih); cr.clip()
+    cr.rectangle(fx,fy,head-fx,ih); cr.clip()
     gradient=cairo.LinearGradient(0,fy,0,fy+ih)
     for stop,mix in ((0,1),(.18,.42),(.5,.80),(.82,.42),(1,1)):
-        gradient.add_color_stop_rgba(stop,*(a+(b-a)*mix for a,b in zip(dark,ink)),gain)
+        gradient.add_color_stop_rgba(stop,*(a+(b-a)*mix for a,b in zip(dark,ink)),1)
     cr.set_source(gradient)
     cr.rectangle(trail,fy,head-trail,ih); cr.fill()
-    cr.set_source_rgba(*colors["white"],.075*gain)
+    cr.set_source_rgba(*colors["white"],.075)
     for row in range(3,int(ih)-1,4):
         cr.rectangle(trail,fy+row,head-trail,1); cr.fill()
     cr.translate(head,fy+ih/2); cr.scale(min(bh*.93,iw*.48),bh*.72)
     orb=cairo.RadialGradient(0,0,0,0,0,1)
     for stop,color,alpha in ((0,colors["white"],1),(.26,ink,.95),(.62,ink,.48),(1,ink,0)):
-        orb.add_color_stop_rgba(stop,*color,alpha*gain)
+        orb.add_color_stop_rgba(stop,*color,alpha)
     cr.set_source(orb); cr.paint()
     cr.restore()

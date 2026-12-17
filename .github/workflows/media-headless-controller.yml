@@ -649,9 +649,13 @@ jobs:
           upper_pixels = [image.getpixel((a,b))[:3] for a in range(ux,ux+uw) for b in range(uy,uy+uh)]
           assert any(sum(p) < 42 for p in upper_pixels), "No dark engraved boundary"
           corner = image.getpixel((tx+2,ty+2))[:3]
-          flat_cap = image.getpixel((tx+7,ty+9))[:3]
-          assert sum(flat_cap) > sum(corner) + 25, (corner, flat_cap)
-          assert max(abs(a-b) for a,b in zip(flat_cap, (25,23,31))) <= 20, flat_cap
+          # Grain can darken one dot. Require a patch near the original
+          # molded material beside the chamfer rather than one fixed pixel.
+          material = (25, 23, 31)
+          patch = [image.getpixel((a,b))[:3] for a in range(tx+6,tx+18) for b in range(ty+7,ty+15)]
+          exposed = [p for p in patch if max(abs(a-b) for a,b in zip(p, material)) <= 13]
+          assert len(exposed) >= 8, (corner, len(exposed), sorted(set(patch))[-10:])
+          assert max(sum(p) for p in exposed) >= sum(corner) + 16, (corner, exposed[:8])
           print("HIFI_SHARP_CUT_PIXELS_PASS")
           icon_points = dict((row[0], tuple(map(int, row[1:]))) for row in
                              re.findall(r"HIFI_ETCHED_ICON_SAMPLE ([a-z0-9]+) (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read()))

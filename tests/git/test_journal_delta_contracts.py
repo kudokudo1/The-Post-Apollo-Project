@@ -12,6 +12,49 @@ const scope = vm.createContext({});
 vm.runInContext(fs.readFileSync('services/git/GitJournalDelta.js','utf8'),scope);
 const d = scope;
 
+{
+// Cold native writer output can seed exact row spans only after replay.
+const refs = Array.from({length:5500}, (_,i) => ({
+    ref:"refs/remotes/origin/test-"+String(i).padStart(5,'0'),
+    sha:i.toString(16).padStart(40,'0'),objectType:"commit"
+}));
+const changed=refs.slice();
+changed[111]={...changed[111],sha:'f'.repeat(40)};
+const spanRows=[0,1,2].map(i=>({id:"cache-"+i,status:i===0?"RUNNING":"COMPLETE",
+    before:{refs},after:{refs:i===1?changed:refs},
+    metadata:{tag:"plain",jargon:"quote \" and braces {[]}, 🟣",count:1,durableSession:i===0}
+}));
+const canonical=d.encodeSidecar(15,spanRows);
+const parsed=d.readSidecar(canonical,15);
+const seed=d.seedCanonicalCache(canonical,15,parsed.rows);
+assert.equal(seed.length,3);
+for(let i=0;i<seed.length;i++) {
+    assert.equal(seed[i].record,parsed.rows[i]);
+    assert.equal(seed[i].text,JSON.stringify(parsed.rows[i]));
+}
+assert.equal(d.encodeSidecarCached(15,parsed.rows,seed).text,canonical);
+const substituted=d.upsert(parsed.rows,{...parsed.rows[0],status:"COMPLETE",detail:"finished"});
+const encodedSubstitution=d.encodeSidecarCached(15,substituted,seed);
+assert.equal(encodedSubstitution.reusedCount,2);
+assert.equal(encodedSubstitution.text,d.encodeSidecar(15,substituted));
+assert.equal(d.seedCanonicalCache(canonical,15,[...parsed.rows].reverse()).length,0);
+assert.equal(d.seedCanonicalCache(canonical,16,d.readSidecar(canonical,16).rows).length,0);
+for(const legacy of [
+    canonical.replace('"baseGeneration":15','"baseGeneration": 15'),
+    canonical.replace('"tag":"plain"','"tag":"\\u0070lain"'),
+    canonical.replace('"count":1','"count":1.0'),
+    canonical.replace('"count":1','"count":0,"count":1'),
+    canonical.replace('"refs":[','"refs":[],"refs":['),
+    canonical.replace('"sha":"0000','"sha":"a","sha":"0000'),
+    canonical.replace('"objectType":"commit"','"objectType": "commit"')
+]) {
+    const decoded=d.readSidecar(legacy,15);
+    assert.equal(d.seedCanonicalCache(legacy,15,decoded.rows).length,0);
+    assert.equal(d.encodeSidecarCached(15,decoded.rows,[]).text,d.encodeSidecar(15,decoded.rows));
+}
+
+}
+
 const make = (i, status='COMPLETE') => ({
     schemaVersion:1, id:'op-'+i, kind:i%2?'CONTROL/PULL':'CONTROL/FETCH',
     repository:'/synthetic', status, before:{refs:[{sha:'a'+i}]},

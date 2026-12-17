@@ -74,6 +74,15 @@ Rectangle {
     // Optional molded face. Existing consumers retain their exact flat recipe.
     property var plasticMaterial: null
     readonly property bool plasticFace: plasticMaterial !== null
+    // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
+    property bool moldedInkStates: false
+    readonly property bool moldedInksActive: plasticFace && moldedInkStates
+
+    function moldedPunctuationLabel(value) {
+        const punctuation = effectiveSelected ? Colors.magenta : Colors.white;
+        return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/[\/\-–—]/g, mark => "<font color='" + punctuation + "'>" + mark + "</font>");
+    }
     // Full socket clearance and four-pixel mechanical travel.
     readonly property int plasticTravel: 4
     readonly property int plasticSideInset: 3
@@ -243,13 +252,13 @@ Rectangle {
 
     readonly property color foregroundColor:
         pressed
-        ? pressedForegroundColor
+        ? (moldedInksActive ? (destructive ? destructiveColor : Colors.magenta) : pressedForegroundColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedForegroundColor
         : selected
         ? selectedForegroundColor
         : hovered
-        ? hoverForegroundColor
+        ? (moldedInksActive && !redActionFace ? Colors.yellow : hoverForegroundColor)
         : idleForegroundColor
 
     readonly property color activeBorderColor:
@@ -276,13 +285,13 @@ Rectangle {
 
     readonly property color contentGlowColor:
         pressed
-        ? pressedContentGlowColor
+        ? (moldedInksActive ? foregroundColor : pressedContentGlowColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedContentGlowColor
         : selected
         ? selectedContentGlowColor
         : hovered
-        ? hoverContentGlowColor
+        ? (moldedInksActive ? foregroundColor : hoverContentGlowColor)
         : idleContentGlowColor
 
     readonly property real stateContentGlowOpacity:
@@ -425,7 +434,8 @@ Rectangle {
                     y: actionButton.plasticFaceTop
                     width: actionButton.artworkFaceWidth
                     height: actionButton.artworkFaceHeight
-                    color: actionButton.selected || actionButton.hovered || actionButton.pressed
+                    objectName: "moldedActionKeyFace"
+                    color: !actionButton.moldedInksActive && (actionButton.selected || actionButton.hovered || actionButton.pressed)
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
                     border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                     border.width: 1
@@ -508,9 +518,11 @@ Rectangle {
                 width: Math.max(0, parent.width - actionButton.contentPadding)
 
                 visible: actionButton.showLabel
-                textFormat: actionButton.labelTextFormatter ? Text.StyledText : Text.AutoText
+                textFormat: actionButton.labelTextFormatter || actionButton.moldedInksActive ? Text.StyledText : Text.AutoText
                 text: actionButton.labelTextFormatter
-                    ? actionButton.labelTextFormatter(actionButton.label) : actionButton.label
+                    ? actionButton.labelTextFormatter(actionButton.label)
+                    : actionButton.moldedInksActive ? actionButton.moldedPunctuationLabel(actionButton.label)
+                    : actionButton.label
 
                 font.pixelSize: actionButton.labelPixelSize
                 fontSizeMode: actionButton.labelFontSizeMode

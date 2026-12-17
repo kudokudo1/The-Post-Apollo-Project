@@ -1,0 +1,80 @@
+name: Hi-Fi screen default text glow
+on:
+  pull_request:
+    paths:
+      - "widgets/MediaDeckW.qml"
+      - "components/TextHashGlow.qml"
+      - "tests/fixtures/MediaDeckScreenGlowNative.qml"
+      - ".github/workflows/hifi-screen-default-glow.yml"
+permissions:
+  contents: read
+jobs:
+  private-screen-ink:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Compare rendered MPD and MPRIS text with default halo on and off
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-hifi-screen-glow.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/bin"
+          chmod 700 "$work/runtime"
+          printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
+          chmod +x "$work/bin/git"
+          cp tests/fixtures/MediaDeckScreenGlowNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..40}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep 0.25
+          done
+          if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" PATH="$work/bin:$PATH" \
+            HIFI_SCREEN_GLOW_OUT="$work" POST_APOLLO_HIFI_DECK_OWNED=0 \
+            QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= \
+            timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q 'HIFI_SCREEN_DEFAULT_GLOW_NATIVE_PASS' "$work/log"
+          python3 - "$work" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          from PIL import Image
+
+          root = Path(sys.argv[1])
+          log = (root / "log").read_text()
+          for mode, width in (("mpd", 520), ("mpris", 360)):
+              on = Image.open(root / f"{mode}-on.png").convert("RGB")
+              off = Image.open(root / f"{mode}-off.png").convert("RGB")
+              assert on.size == off.size and on.width == width, (mode, on.size, off.size)
+              match = re.search(rf"HIFI_SCREEN_PIXEL_RECTS {mode} ((?:\d+ +){{7}}\d+)", log)
+              assert match, log
+              rect = list(map(int, match[1].split()))
+              for i in (0, 4):
+                  x, y, w, h = rect[i:i+4]
+                  box = (max(0, x - 4), max(0, y - 4), min(on.width, x + w + 4), min(on.height, y + h + 4))
+                  a, b = list(on.crop(box).getdata()), list(off.crop(box).getdata())
+                  extra = sum(max(q) < 112 and sum(p) - sum(q) >= 12 and p[1] >= p[0] for p,q in zip(a,b))
+                  assert extra >= 5, (mode, "no visible cyan falloff beyond foreground", i, extra)
+                  if i == 0:
+                      whites = [j for j,q in enumerate(b) if min(q) >= 200]
+                      assert len(whites) >= 10, (mode, "missing white ink", len(whites))
+                      assert sum(min(a[j]) >= 180 for j in whites) >= 0.75 * len(whites), (mode,"foreground washed out")
+                  print(f"HIFI_SCREEN_GLOW_PIXEL_PASS {mode} area={i//4} halo_pixels={extra}")
+          PY

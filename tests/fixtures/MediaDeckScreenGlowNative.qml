@@ -1,0 +1,138 @@
+// Mount only in a private generated Wayland session. No input or playback.
+import QtQuick
+import Quickshell
+import qs.components as Components
+import "widgets"
+
+ShellRoot {
+    id: h
+    property int step: 0
+    property bool capturing: false
+    property var disabledGlows: []
+    property string baselineGeometry: ""
+    MediaDeckW { id: deck; menuOpen: false }
+
+    function require(ok, label) {
+        if (!ok) { console.error("HIFI_SCREEN_GLOW_FAIL " + label); Qt.exit(1); }
+        return ok;
+    }
+    function find(item, name) {
+        if (item.objectName === name) return item;
+        for (const child of item.children || []) {
+            const target = find(child, name);
+            if (target) return target;
+        }
+        return null;
+    }
+    function labels(item) {
+        let matches = item.glowInViewport !== undefined ? [item] : [];
+        for (const child of item.children || [])
+            matches = matches.concat(labels(child));
+        return matches;
+    }
+    function active(item) {
+        return find(item, "mediaDeckScreenTextHashGlow");
+    }
+    function rect(item, frame) {
+        const pos = item.mapToItem(frame, 0, 0);
+        return [Math.round(pos.x),Math.round(pos.y),Math.round(item.width),Math.round(item.height)].join(" ");
+    }
+    function save(frame, suffix) {
+        capturing = true;
+        if (!frame.grabToImage(image => {
+            if (!h.require(image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT") + "/" + suffix + ".png"),
+                    "render file " + suffix)) return;
+            h.step++;
+            h.capturing = false;
+        })) require(false, "unable to render " + suffix);
+    }
+    Component.onCompleted: {
+        deck.hubMediaController.polling = false;
+        deck.hubMediaController.snapshot = {
+            session:{state:"pause",ownedByController:false},
+            loaded:{ref:{source:"radio-browser"},item:{title:"NATIVE FIXTURE"}},
+            browse:{source:"local-mpd",items:Array.from({length:60}, (_,i) => ({
+                title:"FIXTURE TRACK " + i, artist:"TEST PERFORMER",
+                ref:{source:"local-mpd",kind:"track",id:"fixture-" + i}
+            }))}
+        };
+        deck.menuOpen = true;
+    }
+    Timer {
+        interval: 140
+        running: true
+        repeat: true
+        onTriggered: {
+            if (h.capturing || !deck.visible) return;
+            const frame = h.find(deck.contentItem, "mediaDeckHousingFrame");
+            const display = h.find(deck.contentItem, "mediaDeckMainScreenPocket");
+            const cassette = h.find(deck.contentItem, "mediaDeckCassetteScreenPocket");
+            const track = h.find(deck.contentItem, "mediaDeckDisplayTrack");
+            if (!frame || !display || !cassette || !track) return;
+            const displayInk = h.labels(display);
+            const cassetteInk = h.labels(cassette);
+            const header = cassetteInk.find(item => item.text === "CASSETTE BAY");
+            const rows = displayInk.filter(item => item.text.includes("FIXTURE TRACK"));
+            const mode = deck.transportMode;
+            switch (h.step) {
+            case 0:
+                if (!h.require(rows.length === 60 && rows.filter(item => h.active(item)).length > 0
+                    && rows.filter(item => h.active(item)).length < 30
+                    && h.active(rows[0]) && !h.active(rows[59]), "no hidden row mask")) return;
+                deck.browseIndex = 59;
+                h.step++;
+                return;
+            case 1:
+                if (!h.require(!h.active(rows[0]) && h.active(rows[59]), "row mask follows scroll")) return;
+                h.step++;
+                return;
+            case 2:
+            case 5: {
+                if (!h.require(header && h.active(header) && h.active(track) && track.font.pixelSize === 12
+                    && track.elide === Text.ElideRight && Qt.colorEqual(track.color, Components.Colors.white)
+                    && Qt.colorEqual(h.active(track).color, Components.Colors.cyan)
+                    && h.active(track).radius === Components.VisualLanguage.textHashRadius
+                    && h.active(track).samples === Components.VisualLanguage.textHashSamples
+                    && h.active(track).opacity === Components.VisualLanguage.textHashOpacity,
+                    "canonical hash glow and unchanged ink in " + mode)) return;
+                if (!h.require(h.step === 2 ? track.text.includes("NATIVE FIXTURE")
+                        : track.text === "NO EXTERNAL PLAYER" && !rows.some(item => h.active(item)),
+                        "actual mode text and hidden rows")) return;
+                if (!h.require(!h.active(h.find(deck.contentItem,"mediaDeckTransportGrid")), "no new exterior glow")) return;
+                h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
+                console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));
+                h.save(frame, mode + "-on");
+                return;
+            }
+            case 3:
+            case 6:
+                h.disabledGlows = displayInk.concat(cassetteInk).filter(item => h.active(item));
+                for (const item of h.disabledGlows) item.glowInViewport = false;
+                h.step++;
+                return;
+            case 4:
+            case 7:
+                if (!h.require(h.disabledGlows.every(item => !h.active(item))
+                        && h.baselineGeometry === h.rect(track,frame) + "|" + h.rect(header,frame),
+                        "unchanged layout when halo is disabled")) return;
+                h.save(frame, mode + "-off");
+                if (h.step === 4) {
+                    // Switch mode only after this asynchronous capture completes.
+                    h.step = 40;
+                } else h.step = 70;
+                return;
+            case 41:
+                for (const item of h.disabledGlows) item.glowInViewport = true;
+                deck.panelWidth = 360;
+                deck.transportMode = "mpris";
+                h.step = 5;
+                return;
+            case 71:
+                console.info("HIFI_SCREEN_DEFAULT_GLOW_NATIVE_PASS");
+                Qt.exit(0);
+                return;
+            }
+        }
+    }
+    Timer { interval: 16000; running: true; onTriggered: h.require(false,"deadline") }
+}

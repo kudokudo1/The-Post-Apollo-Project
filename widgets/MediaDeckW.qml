@@ -254,6 +254,38 @@ PanelWindow {
     readonly property string radioStreamUrl:
         "https://ice5.somafm.com/groovesalad-128-mp3"
 
+    // Screen ink shares the ordinary Post Apollo hash glow. Keep the
+    // texture source separate from the shadow, and retire it when hidden.
+    component HiFiScreenText: Item {
+        id: screenLabel
+
+        property alias text: ink.text
+        property alias color: ink.color
+        property alias font: ink.font
+        property alias elide: ink.elide
+        property alias horizontalAlignment: ink.horizontalAlignment
+        property alias verticalAlignment: ink.verticalAlignment
+        property bool glowInViewport: true
+
+        implicitWidth: ink.implicitWidth
+        implicitHeight: ink.implicitHeight
+
+        GohuText {
+            id: ink
+            anchors.fill: parent
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: screenLabel.visible && screenLabel.glowInViewport && ink.text.length > 0
+            sourceComponent: TextHashGlow {
+                objectName: "mediaDeckScreenTextHashGlow"
+                safeSource: ink
+                foregroundColor: ink.color
+            }
+        }
+    }
+
     HeadlessMediaController {
         id: headless
         ownedHifiRoute: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
@@ -620,14 +652,14 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
-                GohuText {
+                HiFiScreenText {
                     anchors { left: parent.left; top: parent.top }
                     text: deck.transportMode === "mpd"
                         ? "HI-FI / MUSIC BROWSER" : "DISPLAY / EXTERNAL PLAYER"
                     color: Colors.cyan
                     font.pixelSize: 16
                 }
-                GohuText {
+                HiFiScreenText {
                     objectName: "mediaDeckDisplayTrack"
                     anchors { top: parent.top; topMargin: 27; left: parent.left
                               right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
@@ -643,7 +675,7 @@ PanelWindow {
                     font.pixelSize: 12
                     elide: Text.ElideRight
                 }
-                GohuText {
+                HiFiScreenText {
                     anchors { top: parent.top; topMargin: 49; left: parent.left
                               right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
                               rightMargin: audioExperimentRail.visible ? 8 : 0 }
@@ -655,7 +687,7 @@ PanelWindow {
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
-                GohuText {
+                HiFiScreenText {
                     anchors { top: parent.top; topMargin: 71; left: parent.left
                               right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
                               rightMargin: audioExperimentRail.visible ? 8 : 0 }
@@ -678,7 +710,7 @@ PanelWindow {
                     visible: deck.transportMode === "mpris"
                     enabled: visible
 
-                    GohuText {
+                    HiFiScreenText {
                         width: parent.width
                         font.pixelSize: 9
                         color: Colors.cyan
@@ -740,7 +772,9 @@ PanelWindow {
                                 radius: 2
                                 color: index === deck.browseIndex
                                     ? "#34233D" : "transparent"
-                                GohuText {
+                                HiFiScreenText {
+                                    glowInViewport: resultRow.y + resultRow.height > resultViewport.contentY
+                                        && resultRow.y < resultViewport.contentY + resultViewport.height
                                     anchors { fill: parent; leftMargin: 5; rightMargin: 4 }
                                     verticalAlignment: Text.AlignVCenter
                                     font.pixelSize: 11
@@ -766,7 +800,7 @@ PanelWindow {
                         );
                     }
                 }
-                GohuText {
+                HiFiScreenText {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
                         ? (headless.errorText
@@ -796,7 +830,7 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
-                GohuText {
+                HiFiScreenText {
                     anchors.left: parent.left
                     anchors.top: parent.top
                     text: "CASSETTE BAY"
@@ -815,7 +849,7 @@ PanelWindow {
                     spacing: 4
                     visible: deck.transportMode === "mpd"
 
-                    GohuText {
+                    HiFiScreenText {
                         text: "INTERNET RADIO / NO LOCAL LIBRARY REQUIRED"
                         font.pixelSize: 11
                         color: Colors.orange
@@ -829,7 +863,7 @@ PanelWindow {
                         color: "#29252E"
                         border.width: 1
                         border.color: Colors.cyan
-                        GohuText {
+                        HiFiScreenText {
                             anchors.centerIn: parent
                             text: headless.loaded && headless.loaded.ref.source === "radio-browser"
                                 ? String(headless.loaded.item.title || "RADIO") + " / INSERTED"
@@ -840,7 +874,7 @@ PanelWindow {
                         }
                     }
 
-                    GohuText {
+                    HiFiScreenText {
                         width: parent.width
                         text: headless.loaded && (headless.loaded.ref.source === "direct-stream"
                                              || headless.loaded.ref.source === "radio-browser")
@@ -851,7 +885,7 @@ PanelWindow {
                         elide: Text.ElideRight
                     }
 
-                    GohuText {
+                    HiFiScreenText {
                         text: "LOAD DOES NOT AUTOPLAY / PRESS PLAY BELOW"
                         font.pixelSize: 10
                         color: Colors.white
@@ -872,7 +906,7 @@ PanelWindow {
                     visible: deck.transportMode === "mpris"
                              && deck.audioTargetResolution.mode !== "AUTO_TITLE"
 
-                    GohuText {
+                    HiFiScreenText {
                         text: "STREAM EVIDENCE / READ ONLY"
                               + (deck.audioCandidateInputs.length > 3
                                  ? " / FIRST 3 OF " + deck.audioCandidateInputs.length
@@ -890,7 +924,7 @@ PanelWindow {
                             width: audioEvidenceRows.width
                             spacing: 0
 
-                            GohuText {
+                            HiFiScreenText {
                                 width: parent.width
                                 text: "#" + candidateEvidenceRow.modelData.index
                                       + "  MEDIA: "
@@ -901,7 +935,7 @@ PanelWindow {
                                 elide: Text.ElideRight
                             }
 
-                            GohuText {
+                            HiFiScreenText {
                                 width: parent.width
                                 text: "APP: "
                                       + String((candidateEvidenceRow.modelData.properties || {})

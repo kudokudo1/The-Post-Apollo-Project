@@ -64,7 +64,8 @@ ActionButton {
     accentColor: Colors.red
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
     idleForegroundColor: useStandardActionFace || redActionFace ? Colors.white : accentColor
-    hoverForegroundColor: useStandardActionFace ? Colors.white : Colors.red
+    hoverForegroundColor: Colors.red
+    keyboardSelectedForegroundColor: useStandardActionFace ? Colors.white : hoverForegroundColor
     pressedForegroundColor: useStandardActionFace ? Colors.white : Colors.black
     selectedForegroundColor: useStandardActionFace ? Colors.white : redActionFace ? Colors.red : Colors.magenta
 

@@ -30,6 +30,55 @@ COMPLETE_VISIBLE_MS = 220
 FIRST_PAINT_LIMIT_MS = 360
 
 
+# Ordered elapsed intervals mean time until verification, not exclusive
+# CPU time or a guessed percentage of work in Quickshell.
+TASKS = (
+    ("spawn", "Quickshell launcher", "Process creation confirmed"),
+    ("config", "QML configuration", "Initial configuration event-loop turn"),
+    ("top", "Top Bar", "First verified rendered buffer"),
+    ("dock", "Bottom Dock", "First verified rendered buffer"),
+)
+
+
+class StartupReport:
+    def __init__(self, now):
+        self.start = now
+        self.began = {"spawn": now}
+        self.done = {}
+        self.ended = None
+
+    def note(self, event, now):
+        if self.ended is not None:
+            return
+        if event == "spawn":
+            self.done["spawn"] = now
+            self.began["config"] = now
+        elif event == "CONFIGURED":
+            self.done["config"] = now
+            self.began.update(top=now, dock=now)
+        elif event in ("TOP_FRAME", "DOCK_FRAME"):
+            self.done["top" if event == "TOP_FRAME" else "dock"] = now
+        elif event == "READY":
+            # READY is accepted only after both same-output frame swaps.
+            self.done.setdefault("top", now)
+            self.done.setdefault("dock", now)
+            self.ended = now
+
+    def abort(self, now):
+        if self.ended is None:
+            self.ended = now
+
+    def rows(self, now):
+        stop = self.ended if self.ended is not None else now
+        for key, title, boundary in TASKS:
+            if key in self.done:
+                yield title, boundary, "100%", (self.done[key] - self.began[key]) / 1e9
+            elif key in self.began:
+                yield title, boundary, ("NOT VERIFIED" if self.ended is not None else "RUNNING"), (stop - self.began[key]) / 1e9
+            else:
+                yield title, boundary, ("NOT STARTED" if self.ended is not None else "WAITING"), None
+
+
 def notify(stage):
     """Run only as the instrumented Quickshell child process's one-shot helper."""
     payload = (stage + " " + os.environ[TOKEN]).encode("ascii")
@@ -116,7 +165,7 @@ def main():
         return fallback("private runtime directory unavailable")
 
     try:
-        from startup_overlay_visual import SIZE, MARGINS, palette, render
+        from startup_overlay_visual import SIZE, EXPANDED, MARGINS, POCKET, DISCLOSE, CLOSE, palette, render
     except ImportError:
         return fallback("startup appearance files unavailable")
     colors = palette(args.path)
@@ -159,6 +208,10 @@ def main():
             area.set_size_request(*SIZE)
             win.add(area)
             started = time.monotonic_ns()
+            report = StartupReport(started)
+            expanded = False
+            terminal = None
+            terminal_logged = False
             spawned = 0
             target = None
             result = 1
@@ -176,7 +229,10 @@ def main():
 
             def draw(widget,cr):
                 nonlocal completion_drawn
-                render(cr, cairo, colors, elapsed(), label, percent, panel_count)
+                now = time.monotonic_ns()
+                shown_time = report.ended if report.ended is not None else now
+                render(cr, cairo, colors, (shown_time-started)/1e9, label,
+                       percent, panel_count, tuple(report.rows(now)) if expanded else None)
                 if percent == 100:
                     completion_drawn = True
                 return False
@@ -186,9 +242,58 @@ def main():
                 if not finished:
                     finished = True
                     result = code
-                    print(f"POST APOLLO STARTUP // {reason}", flush=True)
+                    if not terminal_logged:
+                        print(f"POST APOLLO STARTUP // {reason}", flush=True)
                     win.destroy()
                     Gtk.main_quit()
+                return False
+
+            def conclude(reason, code):
+                nonlocal terminal, terminal_logged, label
+                if expanded:
+                    terminal = (reason, code)
+                    if percent < 100:
+                        label = "Startup incomplete // See diagnostics"
+                        report.abort(time.monotonic_ns())
+                    print(f"POST APOLLO STARTUP // {reason}", flush=True)
+                    terminal_logged = True
+                    area.queue_draw()
+                    return False
+                return finish(reason, code)
+
+            def apply_input_shape():
+                window = win.get_window()
+                if window:
+                    # Default click-through except the disclosure. The open
+                    # menu gets only its card, never the rest of the screen.
+                    region = cairo.Region(cairo.RectangleInt(*(POCKET if expanded else DISCLOSE)))
+                    window.input_shape_combine_region(region, 0, 0)
+
+            def set_expanded(value):
+                nonlocal expanded
+                expanded = value
+                size = EXPANDED if expanded else SIZE
+                area.set_size_request(*size)
+                win.resize(*size)
+                apply_input_shape()
+                area.queue_draw()
+                if not expanded and terminal is not None:
+                    return finish(*terminal)
+                return True
+
+            def hit(rect, event):
+                x, y, w, h = rect
+                return x <= event.x < x+w and y <= event.y < y+h
+
+            def release(widget, event):
+                if event.button != 1:
+                    return False
+                if hit(DISCLOSE, event):
+                    return set_expanded(not expanded)
+                if expanded and hit(CLOSE, event):
+                    if target is None:
+                        start_target(witness=False)
+                    return finish(*(terminal or ("diagnostics closed; Quickshell left running", 0)))
                 return False
 
             def start_target(witness=True):
@@ -197,14 +302,15 @@ def main():
                     try:
                         spawned = time.monotonic_ns()
                         target = subprocess.Popen(argv,env=launch_env if witness else base_env,start_new_session=True)
+                        report.note("spawn", time.monotonic_ns())
                         percent, label = 12, "Quickshell // Loading configuration"
                         last_verified = "Quickshell spawned"
                     except OSError:
-                        return finish("could not start Quickshell",1)
+                        return conclude("could not start Quickshell",1)
                 return False
 
             def realize(widget):
-                widget.get_window().input_shape_combine_region(cairo.Region(),0,0)
+                apply_input_shape()
                 clock=widget.get_frame_clock()
                 def painted(frame_clock):
                     frame_clock.disconnect(paint_handler)
@@ -213,6 +319,9 @@ def main():
                 clock.request_phase(Gdk.FrameClockPhase.PAINT)
 
             def mapped(widget):
+                # GTK's layer-window backend can replace the native surface
+                # during map, so set the input shape after map as well.
+                GLib.idle_add(apply_input_shape)
                 widget.get_frame_clock().request_phase(Gdk.FrameClockPhase.PAINT)
                 area.queue_resize()
 
@@ -228,7 +337,7 @@ def main():
                     if completion_drawn and not finished:
                         clock.disconnect(handler)
                         GLib.source_remove(deadline_source)
-                        GLib.timeout_add(COMPLETE_VISIBLE_MS, finish, completion, 0)
+                        GLib.timeout_add(COMPLETE_VISIBLE_MS, conclude, completion, 0)
                 clock = area.get_frame_clock()
                 if clock:
                     handler = clock.connect("after-paint", after_paint)
@@ -237,13 +346,14 @@ def main():
             def tick():
                 nonlocal stage_index, percent, label, panel_count, completion, last_verified
                 if target and (time.monotonic_ns()-spawned)/1e9 >= args.timeout:
-                    return finish(f"readiness timed out; last verified: {last_verified}; Quickshell left running",0)
+                    return conclude(f"readiness timed out; last verified: {last_verified}; Quickshell left running",0)
                 if target and stage_index < len(STAGES):
                     expected = STAGES[stage_index]
                     received = verified_stage(listener, token, target, expected)
                     if received:
                         stage_index += 1
                         last_verified = received
+                        report.note(received, time.monotonic_ns())
                         percent, label, panel_count = expected[received]
                         if percent < 100:
                             print(f"POST APOLLO STARTUP // {percent}% // {label}", flush=True)
@@ -254,7 +364,7 @@ def main():
                             return False
                 status = target.poll() if target else None
                 if status is not None:
-                    return finish(f"Quickshell exited ({status})",status or 1)
+                    return conclude(f"Quickshell exited ({status})",status or 1)
                 if target is None and elapsed() >= min(1,args.timeout):
                     # A compositor that never paints must not block startup.
                     start_target(witness=False)
@@ -263,6 +373,8 @@ def main():
                 area.queue_draw()
                 return True
 
+            area.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK)
+            area.connect("button-release-event", release)
             area.connect("draw",draw)
             win.connect("realize",realize)
             win.connect("map",mapped)

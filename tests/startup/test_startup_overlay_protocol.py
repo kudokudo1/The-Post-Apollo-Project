@@ -60,6 +60,25 @@ class StartupIdentity(unittest.TestCase):
         self.assertIn("Loading Top Bar", overlay.STAGES[1]["DOCK_FRAME"][1])
         self.assertEqual(overlay.COMPLETE_VISIBLE_MS, 220)
 
+    def test_diagnostic_durations_and_incomplete_rows(self):
+        report = overlay.StartupReport(1_000_000_000)
+        self.assertEqual([r[2] for r in report.rows(1_010_000_000)],
+                         ["RUNNING", "WAITING", "WAITING", "WAITING"])
+        report.note("spawn", 1_040_000_000)
+        report.note("CONFIGURED", 2_040_000_000)
+        report.note("DOCK_FRAME", 2_540_000_000)
+        self.assertEqual([r[2:] for r in report.rows(3_040_000_000)],
+                         [("100%", .04), ("100%", 1.0), ("RUNNING", 1.0), ("100%", .5)])
+        report.note("READY", 3_040_000_000)
+        self.assertEqual([r[2:] for r in report.rows(9_040_000_000)],
+                         [("100%", .04), ("100%", 1.0), ("100%", 1.0), ("100%", .5)])
+        timeout = overlay.StartupReport(0)
+        timeout.note("spawn", 100_000_000)
+        timeout.abort(2_000_000_000)
+        timeout.note("CONFIGURED", 3_000_000_000)
+        self.assertEqual([r[2:] for r in timeout.rows(8_000_000_000)],
+                         [("100%", .1), ("NOT VERIFIED", 1.9), ("NOT STARTED", None), ("NOT STARTED", None)])
+
     def test_ordinary_shell_does_not_load_witness(self):
         shell=(ROOT/"shell.qml").read_text()
         self.assertIn('active: !!Quickshell.env("POST_APOLLO_STARTUP_TOKEN")',shell)
@@ -76,6 +95,8 @@ class StartupIdentity(unittest.TestCase):
         self.assertEqual(appearance.SIZE, (444,164))
         self.assertEqual(appearance.MARGINS, (2,3))
         self.assertEqual(appearance.CARD, (12,2,420,150))
+        self.assertEqual(appearance.DISCLOSE, (321,10,78,23))
+        self.assertEqual(appearance.POCKET, (12,2,420,335))
         self.assertIn("implicitWidth: 444", popup)
         self.assertIn("implicitHeight: 164", popup)
         self.assertIn("closeGlowSpread: 4", popup)

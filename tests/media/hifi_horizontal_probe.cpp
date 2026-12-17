@@ -19,6 +19,29 @@ public:
   QTest::mouseRelease(w,Qt::LeftButton,Qt::NoModifier,b);
   return true;
  }
+ Q_INVOKABLE bool capture(QQuickItem *item, const QString &path) {
+  auto *w=item ? item->window() : nullptr;
+  return w && QGuiApplication::platformName()=="offscreen" && w->grabWindow().save(path);
+ }
+ Q_INVOKABLE bool vertical(QQuickItem *item) {
+  auto *w=item ? item->window() : nullptr;
+  if (!w || QGuiApplication::platformName()!="offscreen") return false;
+  const QPoint a=item->mapToScene({item->width()/2,item->height()-8}).toPoint();
+  const QPoint b=item->mapToScene({item->width()/2,8}).toPoint();
+  QTest::mousePress(w,Qt::LeftButton,Qt::NoModifier,a);
+  QTest::mouseMove(w,b,40);
+  QTest::mouseRelease(w,Qt::LeftButton,Qt::NoModifier,b);
+  return true;
+ }
+ Q_INVOKABLE bool typeSearch(QQuickItem *field) {
+  auto *w=field ? field->window() : nullptr;
+  if (!w || QGuiApplication::platformName()!="offscreen") return false;
+  QTest::mouseClick(w,Qt::LeftButton,Qt::NoModifier,field->mapToScene({7,7}).toPoint());
+  QTest::keyClick(w,Qt::Key_H);
+  QTest::keyClick(w,Qt::Key_I);
+  QTest::keyClick(w,Qt::Key_Return);
+  return true;
+ }
  Q_INVOKABLE void right(QQuickItem *item) {
   if (item && item->window() && QGuiApplication::platformName()=="offscreen")
     QTest::keyClick(item->window(),Qt::Key_Right);

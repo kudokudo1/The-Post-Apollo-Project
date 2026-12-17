@@ -1,0 +1,28 @@
+name: Hi-Fi inlaid control faces
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/hifi-inlaid-controls.yml"
+      - "components/PlasticControlRecess.qml"
+      - "components/SelectorSlider.qml"
+      - "widgets/MediaDeckSeekBar.qml"
+      - "widgets/MediaDeckBrowserControls.qml"
+      - "widgets/ApolloMixerHifiFader.qml"
+      - "tests/media/*horizontal*"
+permissions:
+  contents: read
+jobs:
+  native-inset-pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: { image: "fedora:44" }
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qt5compat qt6-qtsvg gcc-c++ pkgconf-pkg-config python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Mount actual controls in private Qt and verify pixel/pointer parity
+        env:
+          HIFI_INSET_PIXEL_TEST: "1"
+        run: python3 -B tests/media/test_hifi_horizontal_qml.py

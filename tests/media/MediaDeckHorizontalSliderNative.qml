@@ -8,6 +8,25 @@ ShellRoot {
     Probe { id: native }
     property int volumeRequests: 0
     property int phase: 0
+    property int trackRequests: 0
+    property int searches: 0
+    readonly property var finish: Colors.forestPlastic("post-apollo-black")
+    QtObject {
+        id: browserDeck
+        property var plasticMaterial: harness.finish
+        property var browseItems: Array.from({length:8}, (_,i)=>({title:"Fixture " + i}))
+        property int browseIndex: 3
+        property int navigationZone: 1
+        property string transportMode: "mpd"
+        property string catalogSource: "local-mpd"
+        property var highlightedItem: browseItems[browseIndex]
+        property var tuningGroups: [0,1]
+        property int tuningGroup: 0
+        property string nextBrowseCursor: ""
+        function highlightRow(value) { browseIndex = Math.max(0, Math.min(7,value)); harness.trackRequests++; }
+        function searchLibrary() { harness.searches++; }
+    }
+    QtObject { id: fakeController; property bool busy: false; property var selection: null }
     QtObject {
         id: player
         property bool lengthSupported: true
@@ -36,6 +55,7 @@ ShellRoot {
         width: 550; height: 400; color: "#19151D"
         MediaDeckSeekBar { id: seek; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
         ApolloMixerHifiFader { id: gain; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
+        MediaDeckBrowserControls { id: browser; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
     Timer {
@@ -50,7 +70,26 @@ ShellRoot {
             const gh=named(gs,"selectorHorizontalThumb");
             const seekReadout=named(seek,"mediaDeckSeekReadout");
             const gainReadout=named(gain,"hifi-owned-refresh");
+            const stencil = Quickshell.env("HIFI_INSET_PIXELS");
+            const picker = named(browser,"mediaDeckTrackSelector");
+            const query = named(browser,"mediaDeckSearchInput");
             if (phase === 0) {
+                if (!verify(!named(ss,"selectorInsetPlasticFace") && !named(vs,"selectorInsetPlasticFace"), "no default engraving")) return;
+                if (!verify(native.capture(seek,stencil + "/before.png"), "unengraved native paint")) return;
+                seek.insetPlastic = harness.finish;
+                gain.insetPlastic = harness.finish;
+                phase++;
+                return;
+            }
+            if (phase === 1) {
+                if (!verify(named(ss,"selectorInsetHorizontalTrack") && named(gs,"selectorInsetHorizontalTrack")
+                            && named(picker,"selectorInsetVerticalTrack") && named(browser,"mediaDeckSearchPlasticRecess")
+                            && !named(vs,"selectorInsetPlasticFace"), "all requested grooves, no vertical mixer change")) return;
+                if (!verify(native.capture(seek,stencil + "/after.png"), "engraved native paint")) return;
+                if (!verify(native.typeSearch(query) && browser.searchEditing && browser.queryText.toLowerCase() === "hi"
+                            && searches === 1,"search focus, typing and Return")) return;
+                if (!verify(native.vertical(picker) && browserDeck.browseIndex !== 3 && trackRequests > 0
+                            && searches === 1, "track gesture never submits search")) return;
                 if (!verify(ss.nativeHorizontalStep && gs.nativeHorizontalStep
                    && !vs.nativeHorizontalStep && st.width>300 && gt.width>200
                    && sth.height>sth.width && gh.height>gh.width

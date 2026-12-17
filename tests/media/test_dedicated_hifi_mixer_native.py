@@ -1,3 +1,10 @@
+"""Run the owned Mixer witness only as an explicit disposable fixture."""
+
+if __name__ != "__main__":
+    import unittest
+
+    raise unittest.SkipTest("Dedicated Hi-Fi Mixer native witness requires explicit isolated-fixture execution")
+
 import os,sys,subprocess,threading,socket
 from pathlib import Path
 sys.path[:0]=[str(Path("scripts/media").resolve()),str(Path("tests/media").resolve())]

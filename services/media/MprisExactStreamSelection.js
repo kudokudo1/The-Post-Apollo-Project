@@ -13,7 +13,7 @@ function identity(snapshot) {
     const session = snapshot && snapshot.session;
     if (!snapshot || !snapshot.graphEpoch || !session ||
             !/^:[A-Za-z0-9_.-]+$/.test(session.uniqueOwner || "") ||
-            !session.selection)
+            typeof session.selection !== "string" || !session.selection)
         return null;
     return {
         graph: snapshot.graphEpoch, owner: session.uniqueOwner, selection: session.selection,
@@ -32,8 +32,12 @@ function alive(snapshot) {
 function directRows(snapshot, captured) {
     if (!captured || !captured.pid || !captured.start || !snapshot.session.directAttribution)
         return [];
-    return alive(snapshot).filter(row => row.client && row.client.direct === true &&
-        row.client.secPid === captured.pid && serial(row.client.startTicks) === captured.start);
+    // A second attributed stream with no bound view/serial is still ambiguity.
+    // Do not obtain a spurious unique answer by dropping a not-yet-ready node.
+    const matches = (snapshot.nodes || []).filter(row => row && row.kind === "audio-out-stream" &&
+        row.client && row.client.direct === true && row.client.secPid === captured.pid &&
+        serial(row.client.startTicks) === captured.start);
+    return matches.length === 1 ? alive(snapshot).filter(row => row === matches[0]) : [];
 }
 
 function ticket(snapshot, row, mode) {

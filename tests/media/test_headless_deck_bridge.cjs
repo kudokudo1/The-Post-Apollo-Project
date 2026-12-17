@@ -293,7 +293,8 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(controls, /fillVisible: false\s*borderVisible: false/);
     assert.match(controls, /objectName: "mediaDeckControlMountingWell"[\s\S]*?backingEnabled: !deck\.moldedTransportControls[\s\S]*?visible: backingEnabled && modelData\.visible/);
     assert.match(controls, /moldedKeys: deck\.moldedTransportControls/);
-    assert.match(controls, /id: audioTestButtons[\s\S]*?plasticMaterial: deck\.moldedTransportControls[\s\S]*?onClicked: deck\.handleAudioExperiment/);
+    assert.match(deck, /id: audioExperimentRail[\s\S]*?visible: deck\.transportMode === "mpris"[\s\S]*?onClicked: deck\.handleAudioExperiment/);
+    assert.doesNotMatch(controls, /handleAudioExperiment/);
     assert.match(controls, /PlaybackTransportKey\s*\{[\s\S]*?compactMaterial: deck\.plasticMaterial/);
     assert.match(controls, /onTriggered: if \(canControl\) deck\.runTransport\(modelData\.action\)/);
     const renderSwitch = fs.readFileSync(path.join(base, "components/PlaybackTransportKey.qml"), "utf8");

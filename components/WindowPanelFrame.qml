@@ -89,6 +89,7 @@ Item {
         return true;
     }
     property string currentSize: "compact"
+    property bool tesseractResizeParent: false
     property var sizeOptions: [
         { id: "compact", label: "COMPACT" },
         { id: "expanded", label: "EXPANDED" },
@@ -231,6 +232,7 @@ Item {
                 persistenceReadout: panelFrame.persistenceReadout
                 onLifecycleRequested: (keep, reopen) => panelFrame.requestLifecycle(keep, reopen)
                 onGeometrySaveRequested: replaceOtherOutput => panelFrame.requestGeometrySave(replaceOtherOutput)
+                tesseractResizeParent: panelFrame.tesseractResizeParent
                 currentSize: panelFrame.currentSize
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody

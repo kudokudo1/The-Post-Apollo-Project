@@ -60,7 +60,7 @@ Item {
     property bool managedCloseBlackBacking: true
     property var managedHeaderPlasticMaterial: null
     property bool managedHeaderPlasticKeepsGeometry: false
-    property bool managedHeaderPlasticPressRimOnly: false
+    property bool managedHeaderPlasticStateRimOnly: false
     property string managedCloseAccessibleName: "Close " + widgetName
     property string managedReloadAccessibleName: "Reload " + widgetName
     property string soulExplanation: ""
@@ -202,7 +202,7 @@ Item {
                 interiorGlowEnabled: panelFrame.managedInteriorGlowEnabled
                 headerPlasticMaterial: panelFrame.managedHeaderPlasticMaterial
                 headerPlasticKeepsGeometry: panelFrame.managedHeaderPlasticKeepsGeometry
-                headerPlasticPressRimOnly: panelFrame.managedHeaderPlasticPressRimOnly
+                headerPlasticStateRimOnly: panelFrame.managedHeaderPlasticStateRimOnly
                 closeAccessibleName: panelFrame.managedCloseAccessibleName
                 reloadAccessibleName: panelFrame.managedReloadAccessibleName
                 borderColor: panelFrame.borderColor

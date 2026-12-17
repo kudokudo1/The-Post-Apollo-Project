@@ -23,10 +23,11 @@ Item {
         entries.length > 0
         ? entries[Math.min(selectedIndex, entries.length - 1)]
         : null
-    readonly property var selectedRecord:
+    readonly property var selectedReview:
         selectedRow && operationJournal
-        ? operationJournal.reviewRecordAt(selectedRow.sourceIndex, selectedRow.id)
+        ? operationJournal.reviewUndoSelectionAt(selectedRow.sourceIndex, selectedRow.id)
         : null
+    readonly property var selectedRecord: selectedReview ? selectedReview.record : null
     readonly property var selectedPreview:
         recoveryService && selectedRecord
         ? recoveryService.preview(selectedRecord)
@@ -448,7 +449,7 @@ Item {
                             anchors.fill: parent
                             enabled:
                                 !!root.recoveryService
-                                && !!root.selectedRecord
+                                && !!root.selectedReview && !!root.selectedReview.selection
                                 && root.selectedPreview.allowed
                                 && !root.recoveryService.busy
                             hoverEnabled: true
@@ -459,10 +460,7 @@ Item {
 
                             onClicked: {
                                 root.statusText = "UNDO // ARMING";
-                                root.recoveryService.execute(
-                                    String(root.selectedRecord.id || ""),
-                                    root.selectedRecord
-                                );
+                                root.recoveryService.executeSelected(root.selectedReview.selection);
                             }
                         }
                     }

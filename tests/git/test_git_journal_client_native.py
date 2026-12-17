@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert checkpoint["checkpointGeneration"] == sidecar["baseGeneration"]
     assert checkpoint["checkpointGeneration"] > 0 and sidecar["records"] == []
     assert [(r["kind"], r["status"], r["repository"], r["undoState"]) for r in checkpoint["entries"]] == [
-        ("UNDO/FIXTURE", "COMPLETE", "/fixture/repo-a", "NOT_IMPLEMENTED"),
+        ("UNDO/CONTROL/PULL", "COMPLETE", "/fixture/repo-a", "NOT_IMPLEMENTED"),
         ("CONTROL/PULL", "FAILED", "/fixture/repo-b", "NOT_IMPLEMENTED"),
         ("CONTROL/PULL", "COMPLETE", "/fixture/repo-a", "UNDONE"),
     ]

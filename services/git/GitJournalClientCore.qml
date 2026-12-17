@@ -38,6 +38,8 @@ Scope {
         property double nextReceiptId: 0
         property var queued: null
         property var activeSync: null
+        readonly property var undoReview: new WeakMap()
+        property var undo: null
     }
 
     Component.onCompleted: {
@@ -114,6 +116,113 @@ Scope {
         return isInline() ? authority.instance.reviewRecordAt(sourceIndex, expectedId) : null;
     }
 
+    function reviewUndoSelectionAt(sourceIndex, expectedId) {
+        const record = reviewRecordAt(sourceIndex, expectedId);
+        if (!record)
+            return null;
+        const selection = Object.freeze({sourceIndex: sourceIndex, id: expectedId,
+            repository: repositoryPath, epoch: selectionEpoch});
+        authority.undoReview.set(selection, record);
+        return {record: record, selection: selection};
+    }
+
+    function acquireUndoAdmission(selection) {
+        // A worker has not been qualified for selected recovery evidence or
+        // original-plus-terminal markers. It must never fall back inline.
+        if (!isInline() || !Custody.owns(authority.custody, authority.lease)
+                || authority.undo || authority.queued || authority.activeSync
+                || authority.custody.reservation || Object.keys(authority.custody.active).length) {
+            authority.error = "UNDO JOURNAL OWNER IS UNAVAILABLE OR BUSY";
+            return null;
+        }
+        const record = selection && authority.undoReview.get(selection);
+        if (!record || selection.repository !== repositoryPath || selection.epoch !== selectionEpoch
+                || reviewRecordAt(selection.sourceIndex, selection.id) !== record
+                || record.status !== "COMPLETE" || record.undoState === "UNDONE"
+                || !authority.instance.isUniqueRetainedUndoRecord(record, true)) {
+            authority.error = "UNDO SELECTION STALE, AMBIGUOUS OR WOULD BE EVICTED";
+            return null;
+        }
+        const admission = Object.freeze({repository: selection.repository, epoch: selection.epoch,
+            originalId: selection.id});
+        authority.undo = {admission: admission, record: record, undoId: "", phase: "ADMITTED"};
+        authority.error = "";
+        return {admission: admission, record: record};
+    }
+
+    function undoAdmissionCurrent(admission) {
+        const running = authority.undo;
+        return !!running && running.admission === admission
+            && Custody.owns(authority.custody, authority.lease)
+            && admission.repository === repositoryPath && admission.epoch === selectionEpoch
+            && authority.instance.isUniqueRetainedUndoRecord(running.record, !running.undoId);
+    }
+
+    function releaseUndoAdmission(admission) {
+        const running = authority.undo;
+        if (running && running.admission === admission && running.phase === "ADMITTED")
+            authority.undo = null;
+    }
+
+    function beginSelectedUndo(admission, snapshot, metadata) {
+        const running = authority.undo;
+        if (!undoAdmissionCurrent(admission) || running.phase !== "ADMITTED"
+                || !snapshot || snapshot.repository !== admission.repository
+                || !metadata || metadata.originalOperationId !== admission.originalId
+                || metadata.originalKind !== running.record.kind)
+            return "";
+        running.phase = "STARTING";
+        const undoId = beginForOwner("UNDO/" + String(running.record.kind || ""), snapshot, metadata, null, admission);
+        running.phase = undoId ? "BEFORE_SAVED" : "ADMITTED";
+        if (undoId)
+            running.undoId = undoId;
+        return undoId;
+    }
+
+    function authorizeSelectedUndoDispatch(admission, undoId) {
+        const running = authority.undo;
+        if (!undoAdmissionCurrent(admission) || running.phase !== "BEFORE_SAVED"
+                || !undoId || running.undoId !== undoId)
+            return false;
+        running.phase = "DISPATCHED";
+        return true;
+    }
+
+    function cancelSelectedUndo(admission, undoId, snapshot, detail) {
+        const running = authority.undo;
+        if (!running || running.admission !== admission || running.phase !== "BEFORE_SAVED"
+                || !undoId || running.undoId !== undoId || !snapshot || snapshot.repository !== admission.repository)
+            return false;
+        running.phase = "CLOSING";
+        const saved = finishOperation(undoId, snapshot, detail, false, admission);
+        if (saved)
+            authority.undo = null;
+        return saved;
+    }
+
+    function finishSelectedUndo(admission, undoId, snapshot, detail, succeeded) {
+        const running = authority.undo;
+        if (!running || running.admission !== admission || running.phase !== "DISPATCHED"
+                || !undoId || running.undoId !== undoId || !snapshot || snapshot.repository !== admission.repository)
+            return false;
+        if (!authority.instance.isUniqueRetainedUndoRecord(running.record, false)) {
+            markWriteUncertain();
+            return false;
+        }
+        running.phase = "CLOSING";
+        if (!finishOperation(undoId, snapshot, detail, succeeded, admission))
+            return false;
+        running.phase = "TERMINAL_SAVED";
+        // The original marker is never attempted after a failed terminal
+        // acknowledgement, and both saves use this same held writer.
+        if (!markSelectedUndoResult(admission, undoId, succeeded, detail)) {
+            markWriteUncertain();
+            return false;
+        }
+        authority.undo = null;
+        return true;
+    }
+
     function recordById(operationId) {
         return String(operationId || "") && ensureLoaded()
             ? authority.instance.recordById(operationId) : null;
@@ -173,7 +282,7 @@ Scope {
         const repo = String(repository || "").trim();
         const current = authority.activeSync;
         const original = String(operationId || "");
-        if (authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
+        if (authority.undo || authority.queued || !repo || !Number.isSafeInteger(epoch) || epoch < 0
                 || !journalKindForAction(action)
                 || !snapshot || snapshot.repository !== repo
                 || (phase !== "BEFORE" && phase !== "AFTER" && phase !== "CANCEL")
@@ -310,9 +419,13 @@ Scope {
         return beginForOwner(kind, beforeState, metadata, null);
     }
 
-    function beginForOwner(kind, beforeState, metadata, queuedRequest) {
+    function beginForOwner(kind, beforeState, metadata, queuedRequest, undoAdmission) {
         if (!isInline()) {
             authority.error = "SYNCHRONOUS JOURNAL MUTATIONS HELD // NO INLINE FALLBACK";
+            return "";
+        }
+        if (authority.undo && (authority.undo.admission !== undoAdmission || authority.undo.phase !== "STARTING")) {
+            authority.error = "UNDO HAS EXCLUSIVE JOURNAL CUSTODY";
             return "";
         }
         if (authority.queued && authority.queued !== queuedRequest) {
@@ -339,11 +452,13 @@ Scope {
         return operationId;
     }
 
-    function finishOperation(operationId, afterState, detail, success) {
+    function finishOperation(operationId, afterState, detail, success, undoAdmission) {
         if (!isInline()) {
             authority.error = "SYNCHRONOUS JOURNAL MUTATIONS HELD // NO INLINE FALLBACK";
             return false;
         }
+        if (authority.undo && (authority.undo.admission !== undoAdmission || authority.undo.phase !== "CLOSING"))
+            return false;
         if (!Custody.owns(authority.custody, authority.lease)
                 || authority.custody.reservation)
             return false;
@@ -371,18 +486,22 @@ Scope {
         return finishOperation(operationId, afterState, detail, false);
     }
 
-    function markUndoResult(operationId, undoOperationId, success, detail) {
+    function markSelectedUndoResult(admission, undoOperationId, success, detail) {
         if (!isInline()) {
             authority.error = "SYNCHRONOUS JOURNAL MUTATIONS HELD // NO INLINE FALLBACK";
             return false;
         }
+        const running = authority.undo;
+        if (!running || running.admission !== admission || running.phase !== "TERMINAL_SAVED"
+                || !undoOperationId || running.undoId !== undoOperationId)
+            return false;
         if (!Custody.owns(authority.custody, authority.lease)
                 || authority.custody.reservation)
             return false;
         authority.error = "";
         try {
             const acknowledged = authority.instance.markUndoResult(
-                operationId, undoOperationId, success, detail
+                admission.originalId, undoOperationId, success, detail
             );
             if (!acknowledged && authority.instance.storageError)
                 markWriteUncertain();

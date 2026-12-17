@@ -116,9 +116,20 @@ ShellRoot {
                     && client.reviewRecordAt(rows[0].sourceIndex, original).before.refs[0].ref === "fixture-ref",
                     "same owner supplies summaries and exact evidence")) return;
 
-            const undo = client.beginOperation("UNDO/FIXTURE", harness.snapshot(repoA, "pre-undo"), {});
-            if (!harness.require(!!undo && client.completeOperation(undo, harness.snapshot(repoA, "post-undo"), "fixture")
-                    && client.markUndoResult(original, undo, true, "fixture only")
+            const review = client.reviewUndoSelectionAt(rows[0].sourceIndex, original);
+            const grant = client.acquireUndoAdmission(review.selection);
+            if (!harness.require(!!grant && client.undoAdmissionCurrent(grant.admission)
+                    && client.beginOperation("OTHER", harness.snapshot(repoA, "wrong"), {}) === "",
+                    "exact selected Undo excludes other mutations")) return;
+            const undo = client.beginSelectedUndo(grant.admission, harness.snapshot(repoA, "pre-undo"),
+                {originalOperationId: original, originalKind: "CONTROL/PULL"});
+            if (!harness.require(!!undo
+                    && !client.markSelectedUndoResult(grant.admission, undo, true, "too early")
+                    && client.authorizeSelectedUndoDispatch(grant.admission, undo)
+                    && !client.authorizeSelectedUndoDispatch(grant.admission, undo)
+                    && !client.markSelectedUndoResult(grant.admission, undo, true, "too early")
+                    && client.finishSelectedUndo(grant.admission, undo,
+                        harness.snapshot(repoA, "post-undo"), "fixture only", true)
                     && client.recordById(original).undoOperationId === undo
                     && client.recordById(original).undoState === "UNDONE",
                     "the same owner finalizes the real Undo journal mark")) return;

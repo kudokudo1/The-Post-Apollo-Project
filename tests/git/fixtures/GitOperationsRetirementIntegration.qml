@@ -22,6 +22,10 @@ ShellRoot {
             id: operationJournalService
             deferInitialLoad: true
             repositoryPath: "fixture"
+            function reviewUndoSelectionAt(index, id) {
+                const row = reviewRecordAt(index, id);
+                return row ? {record: row, selection: null} : null;
+            }
             entries: [{id:"fixture-0",repository:"fixture",kind:"SYNTHETIC",status:"COMPLETE"}]
         }
         QtObject {
@@ -30,7 +34,7 @@ ShellRoot {
             signal recoveryStarted(string operationId)
             signal recoveryFinished(string operationId, bool success, string detail)
             function preview(record) { return {allowed:false,strategy:"REFUSE",reason:"FIXTURE"}; }
-            function execute(operationId, record) { root.require(false,"unexpected dispatch"); }
+            function executeSelected(selection) { root.require(false,"unexpected dispatch"); }
         }
         Item { id: gitModeButtonRow; anchors.bottom: parent.bottom; height: 50 }
         // EXACT_PRODUCTION_LOADER

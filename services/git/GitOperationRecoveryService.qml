@@ -11,6 +11,8 @@ Scope {
 
     property string repositoryPath: ""
     property var operationJournal: null
+    property var pendingUndoAdmission: null
+    property var pendingUndoWriter: null
     property var snapshotService: null
 
     property bool busy: false
@@ -1472,6 +1474,10 @@ Scope {
     }
 
     function clearPending() {
+        if (pendingUndoWriter && pendingUndoAdmission)
+            pendingUndoWriter.releaseUndoAdmission(pendingUndoAdmission);
+        pendingUndoWriter = null;
+        pendingUndoAdmission = null;
         pendingOperationId = "";
         pendingRecord = null;
         pendingPlan = null;
@@ -1503,43 +1509,37 @@ Scope {
         recoveryFinished(operationId, false, message);
     }
 
-    function execute(operationId, record) {
+    function executeSelected(selection) {
         if (busy)
             return false;
 
         const repo = String(repositoryPath || "").trim();
-        const plan = preview(record);
-
-        if (!repo) {
-            recoveryFinished(
-                String(operationId || ""),
-                false,
-                "NO REPOSITORY"
-            );
+        const operationId = selection ? String(selection.id || "") : "";
+        const writer = operationJournal;
+        if (!repo || !writer || !snapshotService || typeof writer.acquireUndoAdmission !== "function") {
+            recoveryFinished(operationId, false, "UNDO REQUIRES THE CURRENT REPOSITORY, JOURNAL AND SNAPSHOT OWNER");
+            return false;
+        }
+        const grant = writer.acquireUndoAdmission(selection);
+        if (!grant || grant.admission.repository !== repo) {
+            if (grant)
+                writer.releaseUndoAdmission(grant.admission);
+            recoveryFinished(operationId, false, String(writer.storageError || "UNDO SELECTION NOT VERIFIED"));
             return false;
         }
 
-        if (!operationJournal || !snapshotService) {
-            recoveryFinished(
-                String(operationId || ""),
-                false,
-                "UNDO REQUIRES JOURNAL + SNAPSHOT SERVICES"
-            );
-            return false;
-        }
-
+        const plan = preview(grant.record);
         if (!plan.allowed) {
-            recoveryFinished(
-                String(operationId || ""),
-                false,
-                String(plan.reason || "UNDO REFUSED")
-            );
+            writer.releaseUndoAdmission(grant.admission);
+            recoveryFinished(operationId, false, String(plan.reason || "UNDO REFUSED"));
             return false;
         }
 
         busy = true;
-        pendingOperationId = String(operationId || "");
-        pendingRecord = record || {};
+        pendingUndoWriter = writer;
+        pendingUndoAdmission = grant.admission;
+        pendingOperationId = grant.admission.originalId;
+        pendingRecord = grant.record;
         pendingPlan = plan;
         pendingJournalId = "";
         pendingRecoverySuccess = false;
@@ -1569,7 +1569,7 @@ Scope {
     }
 
     function executeRecoveryProcess() {
-        const repo = String(repositoryPath || "").trim();
+        const repo = String(pendingUndoAdmission ? pendingUndoAdmission.repository : "").trim();
         const plan = pendingPlan || {};
         const strategy = String(plan.strategy || "");
 
@@ -1783,6 +1783,12 @@ Scope {
             e = String(plan.sourceHead || "");
             f = String(plan.destinationHead || "");
             g = String(plan.fingerprint || "");
+        }
+
+        if (!pendingUndoWriter || !pendingUndoAdmission
+                || !pendingUndoWriter.authorizeSelectedUndoDispatch(pendingUndoAdmission, pendingJournalId)) {
+            failBeforeSnapshot("UNDO DISPATCH NOT AUTHORIZED BY THE DURABLE WRITER");
+            return false;
         }
 
         recoveryProcess.exec([
@@ -2671,6 +2677,11 @@ Scope {
             return;
         }
 
+        if (!pendingUndoAdmission || String(repositoryPath || "").trim() !== pendingUndoAdmission.repository) {
+            finalizeRecovery(null, "UNDO AFTER REPOSITORY CHANGED");
+            return;
+        }
+
         snapshotPhase = "AFTER";
         pendingSnapshotRequest = snapshotService.capture(
             "UNDO AFTER // " + String((pendingPlan || {}).strategy || ""),
@@ -2690,12 +2701,17 @@ Scope {
         const undoId = pendingJournalId;
         const success = pendingRecoverySuccess;
         const detail = String(pendingRecoveryDetail || "");
-        const warning = String(snapshotWarning || "");
+        let warning = String(snapshotWarning || "");
+        const expectedRepository = pendingUndoAdmission ? pendingUndoAdmission.repository : "";
+        if (afterSnapshot && afterSnapshot.repository !== expectedRepository) {
+            afterSnapshot = null;
+            warning = "UNDO AFTER REPOSITORY CHANGED";
+        }
         const snapshot =
             afterSnapshot
             || {
                 snapshotVersion: 1,
-                repository: String(repositoryPath || ""),
+                repository: expectedRepository,
                 capturedAt: new Date().toISOString(),
                 captureFailed: true,
                 recoveryClass: "EVIDENCE_ONLY",
@@ -2708,35 +2724,17 @@ Scope {
             ? detail + " // " + warning
             : detail;
 
-        if (undoId && operationJournal) {
-            if (success)
-                operationJournal.completeOperation(
-                    undoId,
-                    snapshot,
-                    finalDetail
-                );
-            else
-                operationJournal.failOperation(
-                    undoId,
-                    snapshot,
-                    finalDetail
-                );
-
-            operationJournal.markUndoResult(
-                originalId,
-                undoId,
-                success,
-                finalDetail
-            );
-        }
+        const acknowledged = !!undoId && pendingUndoWriter && pendingUndoAdmission
+            && pendingUndoWriter.finishSelectedUndo(pendingUndoAdmission, undoId, snapshot, finalDetail, success);
+        const terminalDetail = acknowledged
+            ? finalDetail || (success ? "UNDO COMPLETE" : "UNDO REFUSED")
+            : "UNDO JOURNAL OUTCOME UNCONFIRMED // Git "
+                + (success ? "succeeded" : "did not report success")
+                + (finalDetail ? " // " + finalDetail : "");
 
         busy = false;
         clearPending();
-        recoveryFinished(
-            originalId,
-            success,
-            finalDetail || (success ? "UNDO COMPLETE" : "UNDO REFUSED")
-        );
+        recoveryFinished(originalId, !!acknowledged && success, terminalDetail);
     }
 
     Connections {
@@ -2770,18 +2768,29 @@ Scope {
                     return;
                 }
 
-                root.pendingJournalId =
-                    root.operationJournal.beginOperation(
-                        "UNDO/"
-                            + String((root.pendingRecord || {}).kind || ""),
-                        snapshot,
-                        root.recoveryContext()
-                    );
-
+                const writer = root.pendingUndoWriter;
+                const admission = root.pendingUndoAdmission;
+                if (!writer || !admission || root.operationJournal !== writer
+                        || !snapshot || snapshot.repository !== admission.repository
+                        || String(root.repositoryPath || "").trim() !== admission.repository
+                        || !writer.undoAdmissionCurrent(admission)) {
+                    root.failBeforeSnapshot("UNDO SELECTION OR REPOSITORY CHANGED");
+                    return;
+                }
+                root.pendingJournalId = writer.beginSelectedUndo(admission, snapshot, root.recoveryContext());
                 if (!root.pendingJournalId) {
-                    root.failBeforeSnapshot(
-                        "UNDO JOURNAL RECORD COULD NOT START"
-                    );
+                    root.failBeforeSnapshot("UNDO JOURNAL RECORD COULD NOT START");
+                    return;
+                }
+                // FileView emits its saved operation while the writer is
+                // still returning. Review may navigate in that signal.
+                if (root.operationJournal !== writer || String(root.repositoryPath || "").trim() !== admission.repository
+                        || !writer.undoAdmissionCurrent(admission)) {
+                    const cancelled = writer.cancelSelectedUndo(admission, root.pendingJournalId, snapshot,
+                        "UNDO CANCELLED BEFORE GIT // REPOSITORY OR SELECTION CHANGED");
+                    root.failBeforeSnapshot(cancelled
+                        ? "UNDO CANCELLED // REPOSITORY OR SELECTION CHANGED"
+                        : "UNDO CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
                     return;
                 }
 

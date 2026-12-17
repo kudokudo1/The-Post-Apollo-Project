@@ -44,11 +44,20 @@ assert re.search(r'LazyWidgetHost \{\s*id: gitHost\s*widgetId: "git"\s*'
 assert shell.count("GitW {") == 1
 assert "AppControlW {" not in shell
 assert 'sourceUrl: Qt.resolvedUrl("widgets/AppControlShellMount.qml")' in shell
-assert 'visible: appControlHost.showPlaceholder' in shell
+assert 'visible: appControlHost.showPlaceholder || waitingForFrame' in shell
+panel = (ROOT / "components/AppControlPanel.qml").read_text()
+appcontrol = (ROOT / "widgets/AppControlW.qml").read_text()
+assert "AppControlPanel {" in appcontrol and "AppControlPanel {" in shell
+assert "anchors.margins: appControlWindow.chassisInset" in appcontrol
+assert "anchors.margins: appControlPreview.chassisInset" in shell
+assert "screen: appControlMountBindings.output" in shell
+assert "readonly property var output: shellRoot.screen" in shell
+assert "implicitWidth: 834" in panel and "margins { top: -3; left: 2 }" in panel
 external = (ROOT / "components/AppControlColdHost.qml").read_text()
 mount = (ROOT / "widgets/AppControlShellMount.qml").read_text()
 assert 'Qt.createComponent(sourceUrl, Component.Asynchronous, host)' in external
 assert 'incubateObject(host, { shellBindings: shellBindings }, Qt.Asynchronous)' in external
+assert "screen: shellBindings.output" in mount and "function onFrameSwapped()" in mount
 assert "AppControlW {" in mount and 'registry: appControlWindow.shellBindings.registry' in mount
 # Outside the components the shell reaches the windows only through hosts.
 assert "appControlWindow.menuOpen" not in shell.replace("appControlWindow.menuOpen = !", "")

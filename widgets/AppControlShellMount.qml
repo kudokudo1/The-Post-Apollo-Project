@@ -6,6 +6,16 @@ import "../services/tesseract" as TesseractBackend
 AppControlW {
     id: appControlWindow
     required property var shellBindings
+    property bool firstContentFrame: false
+
+    Connections {
+        target: !appControlWindow.firstContentFrame
+                ? appControlWindow.contentItem.Window.window : null
+        function onFrameSwapped() {
+            if (appControlWindow.menuOpen)
+                appControlWindow.firstContentFrame = true;
+        }
+    }
 
     TesseractBackend.SpatialWidgetRegistration {
         registry: appControlWindow.shellBindings.registry
@@ -14,6 +24,7 @@ AppControlW {
         displayName: "APP CONTROL"
     }
 
+    screen: shellBindings.output
     systemTelemetry: shellBindings.telemetry
     hardwareNameplates: shellBindings.nameplates
     fanControl: shellBindings.fan

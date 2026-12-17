@@ -89,9 +89,20 @@ require_regex(
     r'if \(gitService\.snapshotPhase === "BEFORE"\).*'
     r'operationJournal\.beginOperation\(.*'
     r'"CONTROL/".*'
-    r'gitService\.startPendingActionProcess\(\)',
+    r'gitService\.finishControlBeforeJournal\(metrics\)',
     "CONTROL mutation execution must wait for snapshot + journal start",
 )
+before_gate = read(SERVICE).split("function finishControlBeforeJournal(", 1)[1].split(
+    "function finalizeControlAction(", 1
+)[0]
+assert before_gate.index("operationJournal && !pendingJournalId") < before_gate.index("startPendingActionProcess()")
+assert before_gate.index("return;") < before_gate.index("startPendingActionProcess()")
+receipt_gate = read(SERVICE).split("function receivePullJournalReceipt(", 1)[1].split(
+    "function finishControlBeforeJournal(", 1
+)[0]
+assert receipt_gate.index("receipt.requestId !== ticket.requestId") < receipt_gate.index("pendingJournalId = receipt.operationId")
+assert receipt_gate.index("receipt.acknowledged !== true") < receipt_gate.index("pendingJournalId = receipt.operationId")
+assert receipt_gate.index("!pullJournalContextCurrent(pending.intent)") < receipt_gate.index("finishControlBeforeJournal(pending.metrics)")
 require_regex(
     SERVICE,
     r"function finishActionProcess\(\).*"

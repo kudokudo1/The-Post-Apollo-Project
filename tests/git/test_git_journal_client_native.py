@@ -78,10 +78,11 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert git("-C", local, "rev-parse", "HEAD") != git("-C", author, "rev-parse", "HEAD")
 
     pull_env = dict(git_env, GIT_JOURNAL_FIXTURE_REPO=str(local))
-    def verify_pull(mode, expected, fail=False):
+    def verify_pull(mode, expected, fail=False, condition="", hooks=os.devnull):
         r = subprocess.run(["qs", "-p", str(scene / "pull.qml"), "--no-color"],
                            cwd=scene, env=dict(pull_env, GIT_JOURNAL_FIXTURE_VERIFY=mode,
-                                               GIT_JOURNAL_FIXTURE_SAVE_FAIL="1" if fail else "0"),
+                                               GIT_JOURNAL_FIXTURE_SAVE_FAIL="1" if fail else "0",
+                                               GIT_JOURNAL_FIXTURE_CONDITION=condition, GIT_CONFIG_VALUE_0=str(hooks)),
                            text=True, capture_output=True, timeout=25)
         outcome = r.stdout + r.stderr
         print(outcome)
@@ -91,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
         assert directory.is_relative_to(scratch / "XDG_DATA_HOME")
         return directory
 
-    pull_data = verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS")
+    pull_data = verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS", condition="early")
     assert verify_pull("1", "GIT_JOURNAL_CLIENT_PULL_FRESH_REPLAY_PASS") == pull_data
     local_head = git("-C", local, "rev-parse", "HEAD")
     assert local_head == git("-C", author, "rev-parse", "HEAD")
@@ -99,10 +100,34 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     git("-C", author, "commit", "-qm", "must not be pulled", "--allow-empty")
     git("-C", author, "push", "-q", remote, "main")
     assert local_head != git("-C", author, "rev-parse", "HEAD")
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SNAPSHOT_EPOCH_PASS", condition="snapshot-switch") == pull_data
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS", condition="switch") == pull_data
+    assert git("-C", local, "rev-parse", "HEAD") == local_head
     target = pull_data / "git-operation-journal-delta.json"
+    sidecar = json.loads(target.read_text())
+    cancellations = [r for r in sidecar["records"] if r["status"] == "FAILED"]
+    assert len(cancellations) == 1 and cancellations[0]["repository"] == str(local)
     target.rename(pull_data / "disposable-first-pull-sidecar.json")
     target.mkdir()
     assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS", fail=True) == pull_data
     assert git("-C", local, "rev-parse", "HEAD") == local_head
+
+    target.rmdir()
+    (pull_data / "disposable-first-pull-sidecar.json").rename(target)
+    hooks = scratch / "fixture-hooks"
+    hooks.mkdir()
+    hook = hooks / "post-merge"
+    # Drop the synthetic sidecar destination after Git mutates the worktree,
+    # but retain the original bytes to verify that BEFORE was recorded exactly.
+    import shlex
+    hook.write_text("#!/bin/sh\nset -eu\nmv -- "
+                    + shlex.quote(str(target)) + " " + shlex.quote(str(pull_data / "disposable-after-failed-sidecar.json"))
+                    + "\nmkdir -- " + shlex.quote(str(target)) + "\n")
+    hook.chmod(0o700)
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_AFTER_SAVE_REFUSAL_PASS",
+                       condition="after-fail", hooks=hooks) == pull_data
+    assert target.is_dir() and git("-C", local, "rev-parse", "HEAD") != local_head
+    after_failed = json.loads((pull_data / "disposable-after-failed-sidecar.json").read_text())
+    assert len([r for r in after_failed["records"] if r["status"] == "RUNNING"]) == 1
 
 print("Single-owner GitW native mount, journal receipts, and disk partitions: PASS")

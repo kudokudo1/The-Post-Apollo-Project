@@ -6,6 +6,7 @@ on:
       - "widgets/GitW.qml"
       - "services/git/GitOperationJournalService.qml"
       - "services/git/GitJournalClient.qml"
+      - "services/git/GitService.qml"
       - "services/git/GitJournalOwnerLease.js"
       - "tests/git/test_git_journal_client_native.py"
       - "tests/git/fixtures/GitJournalClientNative.qml"

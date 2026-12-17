@@ -97,7 +97,11 @@ assert test.returncode == 0, test.stdout + "\n" + test.stderr
 print(test.stdout.strip())
 
 # Existing durable BEFORE/AFTER snapshot and journal barriers are unchanged.
-assert 'pendingJournalId =\n                    gitService.operationJournal' in source
+assert 'pendingJournalId = receipt.operationId' in source
+assert 'gitService.operationJournal.beginOperation(' in source
+assert 'writer.requestPullJournal("BEFORE"' in source
+assert 'intent.writer.requestPullJournal("AFTER"' in source
+assert 'finishControlAfterJournal(pending.metrics, receipt.acknowledged === true, receipt.error)' in source
 assert 'journalRecorded = operationJournal.completeOperation(' in source
 assert 'if (!journalRecorded)' in source
 assert 'clearPendingControlAction();' in source

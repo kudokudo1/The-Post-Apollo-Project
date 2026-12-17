@@ -45,7 +45,15 @@ before = service.split('if (gitService.snapshotPhase === "BEFORE")', 1)[1].split
     'if (gitService.snapshotPhase === "AFTER")', 1
 )[0]
 assert 'const snapshotCloneMs = Date.now() - journalStartedMs;' in before
-assert 'gitService.journalProfileLine(' in before
+prepared = service.split("function finishControlBeforeJournal(", 1)[1].split(
+    "function finalizeControlAction(", 1
+)[0]
+assert 'journalProfileLine("BEGIN", metrics.snapshotCloneMs)' in prepared
+assert 'gitService.finishControlBeforeJournal(metrics)' in before
+assert 'finishControlBeforeJournal(pending.metrics)' in service
+assert 'writer.requestPullJournal("BEFORE"' in before
+assert 'intent.writer.requestPullJournal("AFTER"' in finalize
+assert 'pendingPullJournalReceipt = {ticket: ticket' in finalize
 assert 'journalProfileLine(' in finalize
 assert 'const snapshotCloneMs = Date.now() - finalizationStarted;' in finalize
 

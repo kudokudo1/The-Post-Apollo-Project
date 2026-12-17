@@ -353,6 +353,11 @@ Scope {
                 overlayRaw, checkpointGeneration
             );
             deltaRecords = overlay.rows;
+            // Only trust current, already replay-validated disk records.
+            // Unknown or noncanonical input keeps the ordinary cold encoder.
+            if (overlay.present && !overlay.stale)
+                encodedDeltaRecords = DeltaCodec.seedCanonicalCache(
+                    overlayRaw, checkpointGeneration, deltaRecords);
             deltaActive = deltaRequested || overlay.present;
             source = DeltaCodec.overlay(
                 base.entries, overlay.rows, maxEntries

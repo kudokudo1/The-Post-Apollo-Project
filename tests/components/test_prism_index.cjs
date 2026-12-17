@@ -199,7 +199,16 @@ test("Atlas maps mounted shell groups in their actual order, not Prism installat
         const group=shell.slice(from,to);
         let last=-1;
         for(const entry of zones[i].entries){
-            const pos=group.search(new RegExp("\\b"+entry.mount+"\\s*\\{"));
+            // Keep the public help key stable after the App Control
+            // window moved out of the eagerly parsed shell.
+            let pos;
+            if(entry.mount==="AppControlW"){
+                pos=group.search(/\bApplauncher\s*\{/);
+                assert.match(group,/Applauncher\s*\{[\s\S]*?appControlWindow: appControlHost/);
+                assert.match(group,/AppControlColdHost\s*\{\s*id: appControlHost\s*sourceUrl: Qt\.resolvedUrl\("widgets\/AppControlShellMount.qml"\)/);
+                assert.match(file("widgets/AppControlShellMount.qml"),/AppControlW\s*\{[\s\S]*?owner: appControlWindow\s+widgetId: "appcontrol"/);
+                assert.doesNotMatch(group,/\bAppControlW\s*\{/);
+            }else pos=group.search(new RegExp("\\b"+entry.mount+"\\s*\\{"));
             assert.ok(pos>last,entry.mount+" is mounted in source order");
             assert.ok(!seen.has(entry.mount),entry.mount+" is unique");
             seen.add(entry.mount);

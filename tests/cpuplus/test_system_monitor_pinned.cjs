@@ -142,7 +142,7 @@ assert.match(view,/visible: systemMonitorBody.soulAvailable && !systemMonitorBod
 assert.match(view,/parent: systemMonitorBody.floatingSoul\s*\? systemMonitorBody.soulOverlayHost : systemSoulStrip/);
 assert.match(view,/parent.height - y - inset/);
 assert.match(cpu,/managedCloseBlackBacking: true/);
-assert.match(frame,/property bool managedCloseBlackBacking: false/);
+assert.match(frame,/property bool managedCloseBlackBacking: true/);
 assert.match(frame,/closeBlackBacking: panelFrame.managedCloseBlackBacking/);
 assert.match(chrome,/washSafePerimeter: root.washSafePerimeter \|\| root.closeBlackBacking/);
 assert.match(chrome,/pressedFillColor: root.closeBlackBacking \? "#000000" : Colors.red/);

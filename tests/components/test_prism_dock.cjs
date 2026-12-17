@@ -93,7 +93,12 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.ok(step && request);
     assert.doesNotMatch(step[1], /descendantOpen/);
     const levels = Array.from(policy.levels, id => ({id}));
-    const stepSize = new Function("delta", "sizeIndex", "sizeOptions", "requestSize", step[1]);
+    // Projector still uses the three portrait levels, not progress-based
+    // resizing. Supply the production frame's actual default to this harness.
+    assert.match(frame,/property bool tesseractResizeParent: false/);
+    assert.doesNotMatch(panel,/tesseractResizeParent\s*:/);
+    const stepSize = new Function("delta", "sizeIndex", "sizeOptions", "requestSize",
+        "tesseractResizeParent", step[1]);
     const requestSize = new Function("level", "contextActive", "geometryReady", "dimensionLocked", "sizeOptions", "sizeRequested", request[1]);
     for (const descendantOpen of [false, true])
     for (const contextActive of [false, true])
@@ -104,7 +109,7 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
         const calls = [];
         const next = Math.max(0, Math.min(levels.length - 1, sizeIndex + delta));
         const expected = contextActive && geometryReady && !dimensionLocked && next !== sizeIndex;
-        const run = new Function("tesseract", "stepSize", "delta", "sizeIndex", "sizeOptions", "requestSize", "return stepSize(delta, sizeIndex, sizeOptions, requestSize)");
+        const run = new Function("tesseract", "stepSize", "delta", "sizeIndex", "sizeOptions", "requestSize", "return stepSize(delta, sizeIndex, sizeOptions, requestSize, false)");
         const result = run({descendantOpen}, stepSize, delta, sizeIndex, levels,
             level => requestSize(level, contextActive, geometryReady, dimensionLocked, levels, id => calls.push(id)));
         assert.equal(result, expected);

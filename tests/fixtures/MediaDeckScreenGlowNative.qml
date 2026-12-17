@@ -73,6 +73,11 @@ ShellRoot {
             const cassetteInk = h.labels(cassette);
             const header = cassetteInk.find(item => item.text === "CASSETTE BAY");
             const rows = displayInk.filter(item => item.text.includes("FIXTURE TRACK"));
+            const mainWash = h.find(display, "mediaDeckGlassWash");
+            const cassetteWash = h.find(cassette, "mediaDeckGlassWash");
+            if (!h.require(mainWash && cassetteWash && mainWash.clip && cassetteWash.clip,
+                    "one clipped wash on each live glass face")) return;
+            const washes = [mainWash,cassetteWash].map(item => h.find(item,"mediaDeckGlassWashHash"));
             const mode = deck.transportMode;
             switch (h.step) {
             case 0:
@@ -99,6 +104,11 @@ ShellRoot {
                         : track.text === "NO EXTERNAL PLAYER" && !rows.some(item => h.active(item)),
                         "actual mode text and hidden rows")) return;
                 if (!h.require(!h.active(h.find(deck.contentItem,"mediaDeckTransportGrid")), "no new exterior glow")) return;
+                if (!h.require(washes.every(w => w && w.visible && w.sourceAttached
+                        && w.radius === Components.VisualLanguage.textHashRadius
+                        && w.samples === Components.VisualLanguage.textHashSamples),
+                        "both face masks use the shared hash falloff")) return;
+                console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
                 h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));
                 h.save(frame, mode + "-on");
@@ -106,9 +116,20 @@ ShellRoot {
             }
             case 3:
             case 6:
+                for (const w of washes) w.requestedVisible = false;
+                h.step = h.step === 3 ? 30 : 60;
+                return;
+            case 30:
+            case 60:
+                if (!h.require(washes.every(w => !w.visible && !w.sourceAttached), "disabled masks release sources")) return;
+                h.save(frame, mode + "-no-wash");
+                return;
+            case 31:
+            case 61:
+                for (const w of washes) w.requestedVisible = true;
                 h.disabledGlows = displayInk.concat(cassetteInk).filter(item => h.active(item));
                 for (const item of h.disabledGlows) item.glowInViewport = false;
-                h.step++;
+                h.step = h.step === 31 ? 4 : 7;
                 return;
             case 4:
             case 7:

@@ -46,7 +46,7 @@ PanelWindow {
             visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
 
-            // Keep the mitered inner walls and their directional reflection.
+            // Keep the mitered inner walls and the directional material reflection.
             ShapePath {
                 strokeWidth: -1
                 startX: 0; startY: 0
@@ -54,7 +54,6 @@ PanelWindow {
                     x1: 0; x2: 0; y1: 0; y2: pocket.inner
                     GradientStop { position: 0; color: pocket.shadow }
                     GradientStop { position: 0.28; color: pocket.shadow }
-                    GradientStop { position: 0.63; color: pocket.cyan(0.22) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.width; y: 0 }
@@ -68,7 +67,6 @@ PanelWindow {
                     x1: 0; x2: pocket.inner; y1: 0; y2: 0
                     GradientStop { position: 0; color: pocket.shadow }
                     GradientStop { position: 0.24; color: pocket.shadow }
-                    GradientStop { position: 0.63; color: pocket.cyan(0.19) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.inner }
@@ -82,7 +80,6 @@ PanelWindow {
                     x1: pocket.width; x2: pocket.width - pocket.inner; y1: 0; y2: 0
                     GradientStop { position: 0; color: Qt.alpha(pocket.reflection, 0.27) }
                     GradientStop { position: 0.26; color: pocket.shadow }
-                    GradientStop { position: 0.63; color: pocket.cyan(0.24) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.width; y: pocket.height }
@@ -96,12 +93,45 @@ PanelWindow {
                     x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.inner
                     GradientStop { position: 0; color: pocket.reflection }
                     GradientStop { position: 0.26; color: pocket.shadow }
-                    GradientStop { position: 0.63; color: pocket.cyan(0.30) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width; y: pocket.height }
+            }
+        }
+
+        // The secondary cyan reflection lives in the glass, not on the
+        // plastic walls. Sample one soft face mask with the same hash as
+        // engraved lines and screen text; clip it to the glass plane.
+        Loader {
+            parent: pocket.surfaceItem
+            anchors.fill: parent
+            anchors.margins: pocket.inner
+            active: deck.menuOpen && deck.visible && width > 0 && height > 0
+            z: 0.6
+            sourceComponent: Item {
+                objectName: "mediaDeckGlassWash"
+                clip: true
+
+                Rectangle {
+                    id: faceEmission
+                    anchors.fill: parent
+                    // Source for the hash, not a second visible coat of ink.
+                    visible: false
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: pocket.cyan(0.21) }
+                        GradientStop { position: 0.34; color: pocket.cyan(0.075) }
+                        GradientStop { position: 0.66; color: pocket.cyan(0.058) }
+                        GradientStop { position: 1; color: pocket.cyan(0.13) }
+                    }
+                }
+                TextHashGlow {
+                    objectName: "mediaDeckGlassWashHash"
+                    safeSource: requestedVisible ? faceEmission : null
+                    foregroundColor: pocket.borderColor
+                    opacity: 0.62
+                }
             }
         }
 

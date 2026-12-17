@@ -488,7 +488,15 @@ jobs:
                           selectLip.opacity !== 0.86 || selectLip.text !== "SELECT" ||
                           !Qt.colorEqual(screen.fillColor, Components.Colors.black) ||
                           housingLip.edge.a <= 0) {
-                          console.error("HIFI_ETCHED_SOCKET_FAIL");
+                          console.error("HIFI_ETCHED_SOCKET_FAIL", JSON.stringify({
+                              ink: !!selectInk, lip: !!selectLip, cut: !!selectCut, title: !!housingTitle,
+                              titleCut: !!housingTitleCut, titleOpt: housingTitle?.sharpDeepCut,
+                              cutColor: String(selectCut?.color), expectedCut: String(Qt.darker(selectKey.plasticMaterial.recess, 1.30)),
+                              cutY: selectCut?.y, lipY: selectLip?.y, screen: !!screen, housingLip: !!housingLip,
+                              cap: !!transportCap, available: selectKey?.available, inkColor: String(selectInk?.color),
+                              lipOpacity: selectLip?.opacity, lipText: selectLip?.text, screenFill: String(screen?.fillColor),
+                              housingEdge: String(housingLip?.edge)
+                          }));
                           Qt.quit();
                           return;
                       }

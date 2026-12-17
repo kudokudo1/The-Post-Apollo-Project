@@ -14,7 +14,7 @@ DockButton {
 
     property var appControlWindow
     readonly property bool menuOpen:
-        appControlWindow && appControlWindow.menuOpen
+        appControlWindow && appControlWindow.presenting
 
     open: menuOpen
 
@@ -48,7 +48,7 @@ DockButton {
         console.log("applauncherbutton", "left clicked");
 
         if (appControlWindow)
-            appControlWindow.menuOpen = !appControlWindow.menuOpen;
+            appControlWindow.toggle();
     }
 
     onRightClicked: {

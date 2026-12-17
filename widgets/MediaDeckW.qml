@@ -1003,16 +1003,15 @@ PanelWindow {
 
                         Repeater {
                             model: [
-                                { label: "PREV", action: "previous" },
-                                { label: "PLAY", action: "play" },
-                                { label: "PAUSE", action: "pause" },
-                                { label: "NEXT", action: "next" },
-                                { label: "-5 SEC", action: "rewind5" },
-                                { label: "+5 SEC", action: "forward5" },
-                                { label: "STOP", action: "stop" }
+                                { label: "PREV", action: "previous", symbol: "previous", name: "Previous track" },
+                                { label: "PLAY", action: "play", symbol: "play", name: "Play or resume" },
+                                { label: "PAUSE", action: "pause", symbol: "pause", name: "Pause" },
+                                { label: "NEXT", action: "next", symbol: "next", name: "Next track" },
+                                { label: "-5 SEC", action: "rewind5", symbol: "rewind", name: "Rewind 5 seconds" },
+                                { label: "+5 SEC", action: "forward5", symbol: "forward", name: "Fast-forward 5 seconds" },
+                                { label: "STOP", action: "stop", symbol: "stop", name: "Stop" }
                             ]
-                            Rectangle {
-                                id: transportKey
+                            PlaybackTransportKey {
                                 required property var modelData
                                 readonly property bool localCanControl:
                                     !!headless.loaded && !headless.busy
@@ -1029,97 +1028,14 @@ PanelWindow {
                                     : localCanControl
                                 width: (transportGrid.width - 3 * transportGrid.spacing) / 4
                                 height: 38
-                                radius: 3
                                 objectName: "mediaDeckTransportKey_" + modelData.action
-                                enabled: transportKey.canControl
-                                Accessible.role: Accessible.Button
-                                Accessible.name: modelData.label
-                                color: deck.plasticMaterial.recess
-                                border.width: 1
-                                border.color: deck.plasticMaterial.edge
-                                Rectangle {
-                                    objectName: "mediaDeckTransportSocketLip"
-                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                                              leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
-                                    height: 1
-                                    color: keyMouse.pressed ? Colors.magenta
-                                        : keyMouse.containsMouse && transportKey.canControl ? Colors.cyan : deck.plasticMaterial.highlight
-                                    opacity: 0.58
-                                }
-                                Rectangle {
-                                    objectName: "mediaDeckTransportInsetCap"
-                                    x: 2
-                                    y: keyMouse.pressed ? 3 : 2
-                                    width: transportKey.width - 4
-                                    height: transportKey.height - 4
-                                    radius: 2
-                                    color: deck.plasticMaterial.base
-                                    border.width: 1
-                                    border.color: keyMouse.pressed ? Colors.magenta
-                                        : keyMouse.containsMouse ? Colors.cyan : deck.plasticMaterial.edge
-                                    PlasticGrain {
-                                        anchors.fill: parent
-                                        anchors.margins: 2
-                                        strength: deck.plasticMaterial.grain.strength
-                                        density: deck.plasticMaterial.grain.density
-                                        mottleStrength: deck.plasticMaterial.grain.mottle
-                                    }
-                                    Rectangle {
-                                        x: 4; y: 3; width: parent.width - 8; height: 1
-                                        color: keyMouse.pressed ? Colors.magenta : deck.plasticMaterial.highlight
-                                        opacity: keyMouse.pressed ? 0.30 : 0.60
-                                    }
-                                    Rectangle {
-                                        x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
-                                        color: deck.plasticMaterial.recess
-                                    }
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: transportKey.radius
-                                        visible: keyMouse.pressed
-                                        color: Colors.black
-                                        opacity: 0.34
-                                    }
-                                    GohuText {
-                                        objectName: "mediaDeckTransportLegendLip"
-                                        anchors.centerIn: parent
-                                        anchors.verticalCenterOffset: 1
-                                        text: transportKey.modelData.label
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 11
-                                        color: deck.plasticMaterial.highlight
-                                        opacity: transportKey.canControl ? 0.58 : 0.86
-                                    }
-                                    GohuText {
-                                        anchors.centerIn: parent
-                                        textFormat: Text.StyledText
-                                        id: transportInk
-                                        objectName: "mediaDeckTransportInk"
-                                        text: transportKey.modelData.label.replace(/[-–—]/g,
-                                            mark => "<font color='" + (!transportKey.canControl || keyMouse.pressed ? Colors.black : Colors.white) + "'>" + mark + "</font>")
-                                        font.pixelSize: 11
-                                        color: !transportKey.canControl || keyMouse.pressed ? Colors.black
-                                            : keyMouse.containsMouse ? Colors.orange : Colors.white
-                                    }
-                                    SafeDropShadow {
-                                        anchors.fill: transportInk
-                                        safeSource: transportInk
-                                        requestedVisible: keyMouse.pressed || keyMouse.containsMouse
-                                        color: keyMouse.pressed ? Colors.magenta : Colors.yellow
-                                        radius: 5
-                                        samples: 11
-                                        opacity: 0.65
-                                    }
-                                }
-                                MouseArea {
-                                    id: keyMouse
-                                    anchors.fill: parent
-                                    enabled: transportKey.canControl
-                                    acceptedButtons: Qt.LeftButton
-                                    hoverEnabled: true
-                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: deck.runTransport(transportKey.modelData.action)
-                                }
+                                compactMaterial: deck.plasticMaterial
+                                buttonText: modelData.label
+                                accessibleLabel: modelData.name
+                                symbol: modelData.symbol
+                                enabled: canControl
+                                available: canControl
+                                onTriggered: if (canControl) deck.runTransport(modelData.action)
                             }
                         }
                     }

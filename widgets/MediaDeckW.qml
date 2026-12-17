@@ -544,7 +544,7 @@ PanelWindow {
                     * deck.displayHeightShare
                 )
                 inset: 14
-                fillColor: Colors.black
+                fillColor: Colors.dark
                 // Opaque screen pocket: do not show housing grain through the display.
                 fillOpacity: 1
                 borderColor: Colors.cyan
@@ -718,7 +718,7 @@ PanelWindow {
                     * deck.cassetteHeightShare
                 )
                 inset: 14
-                fillColor: Colors.black
+                fillColor: Colors.dark
                 // Opaque screen pocket: do not show housing grain through the display.
                 fillOpacity: 1
                 borderColor: Colors.cyan

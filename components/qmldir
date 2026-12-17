@@ -25,6 +25,7 @@ NotoText 1.0 NotoText.qml
 ConversationFeed 1.0 ConversationFeed.qml
 ForestConversationPanel 1.0 ForestConversationPanel.qml
 SelectorDial 1.0 SelectorDial.qml
+SelectorJoystick 1.0 SelectorJoystick.qml
 InstrumentChassis 1.0 InstrumentChassis.qml
 AutomotiveDial 1.0 AutomotiveDial.qml
 

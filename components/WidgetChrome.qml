@@ -23,6 +23,7 @@ Item {
     property bool closeBlackBacking: true
     property var headerPlasticMaterial: null
     property bool headerPlasticKeepsGeometry: false
+    property bool headerPlasticPressRimOnly: false
     readonly property bool enlargedPlasticKeys: !!headerPlasticMaterial && !headerPlasticKeepsGeometry
     property string closeAccessibleName: "Close " + widgetName
     property string reloadAccessibleName: "Reload " + widgetName
@@ -246,6 +247,7 @@ Item {
                 id: soul
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
+                moldedPressRimOnly: root.headerPlasticPressRimOnly
                 objectName: "managedHeaderSoul"
                 visible: root.contextualControlsFit
                 width: root.enlargedPlasticKeys ? 42 : 32
@@ -258,6 +260,7 @@ Item {
                 id: prism
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
+                moldedPressRimOnly: root.headerPlasticPressRimOnly
                 objectName: "managedHeaderPrism"
                 visible: root.contextualControlsFit
                 width: root.enlargedPlasticKeys ? 42 : 34
@@ -314,6 +317,7 @@ Item {
                 id: reload
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
+                moldedPressRimOnly: root.headerPlasticPressRimOnly
                 width: root.enlargedPlasticKeys ? 42 : implicitWidth
                 height: root.enlargedPlasticKeys ? 40 : implicitHeight
                 objectName: "managedHeaderReload"
@@ -344,6 +348,7 @@ Item {
                 id: cube
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
+                moldedPressRimOnly: root.headerPlasticPressRimOnly
                 width: root.enlargedPlasticKeys ? 42 : implicitWidth
                 height: root.enlargedPlasticKeys ? 40 : width * 16 / 17
                 parent: root.statusHeaderOrder ? statusCubeHost
@@ -365,6 +370,7 @@ Item {
                 useStandardActionFace: root.closeBlackBacking
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
+                moldedPressRimOnly: root.headerPlasticPressRimOnly
                 width: root.enlargedPlasticKeys ? 42 : implicitWidth
                 height: root.enlargedPlasticKeys ? 40 : width * 16 / 17
                 objectName: "managedHeaderClose"

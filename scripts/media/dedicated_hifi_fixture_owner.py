@@ -6,6 +6,7 @@ choose a verified route and its loss policy before lifting the fixture guard.
 """
 from pathlib import Path
 import argparse
+import json
 import os
 import re
 import signal
@@ -15,7 +16,8 @@ import tempfile
 import time
 import wave
 
-from dedicated_hifi_gain import CONFIG_NAME, SOCKET_NAME, DedicatedHifiGain, HifiGainError, dedicated_config
+from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, SOCKET_NAME,
+                                 DedicatedHifiGain, HifiGainError, dedicated_config)
 from headless_mpd import MediaBackendError, MpdBackend
 from media_controller import MediaController
 from media_controller_server import HiFiServer, default_socket, prepare_directory
@@ -85,6 +87,52 @@ def prepare_mpd(owner, proc):
     return None
 
 
+def private_sink_serial(target):
+    # On a single private graph, immutable object.serial survives numeric node-ID
+    # recycling. If the target disappears immediately afterward the daemon's
+    # pre-link rules below prohibit using a different target.
+    result = subprocess.run(["/usr/bin/pw-dump"], check=True, capture_output=True,
+                            timeout=3)
+    if len(result.stdout) > 1024 * 1024:
+        raise RuntimeError("Oversized private graph inventory")
+    graph = json.loads(result.stdout)
+    matches = []
+    for entry in graph:
+        if entry.get("type") != "PipeWire:Interface:Node":
+            continue
+        props = (entry.get("info") or {}).get("props") or {}
+        if props.get("node.name") == target and props.get("media.class") == "Audio/Sink":
+            serial = props.get("object.serial")
+            if type(serial) is int and 0 < serial < (1 << 64):
+                matches.append(serial)
+            else:
+                raise RuntimeError("Synthetic sink does not advertise a valid serial")
+    if len(matches) != 1:
+        raise RuntimeError("Synthetic sink must have one immutable identity")
+    return matches[0]
+
+
+def private_mpd_env(root, serial):
+    # For the MPD child only. The native PipeWire stream sees these properties
+    # before WirePlumber links it, including on any attempted reopen.
+    config_home = root / "pw-config"
+    rules = config_home / "pipewire/client.conf.d"
+    rules.mkdir(parents=True)
+    (rules / "90-hifi-strict.conf").write_text(f"""stream.rules = [
+        {{ matches = [ {{ node.name = "mpd.{OUTPUT_NAME}" }} ]
+          actions = {{ update-props = {{
+            target.object = "{serial}"
+            node.dont-fallback = true
+            node.dont-reconnect = true
+            node.dont-move = true
+          }} }} }}
+    ]\n""", encoding="utf-8")
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith("PIPEWIRE_CONFIG_") and key != "PIPEWIRE_PROPS"}
+    env["XDG_CONFIG_HOME"] = str(config_home)
+    return env
+
+
 def run(runtime, target):
     destination = default_socket().with_name("owned-hifi.sock")
     prepare_directory(destination)
@@ -96,7 +144,9 @@ def run(runtime, target):
         config = root / CONFIG_NAME
         config.write_text(dedicated_config(root, target=target), encoding="utf-8")
         config.chmod(0o600)
+        serial = private_sink_serial(target)
         with subprocess.Popen(["/usr/bin/mpd", "--no-daemon", str(config)],
+                              env=private_mpd_env(root, serial),
                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL) as mpd:
             try:

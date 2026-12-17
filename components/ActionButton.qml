@@ -76,6 +76,10 @@ Rectangle {
     readonly property bool plasticFace: plasticMaterial !== null
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
+    // Hi-Fi can retain the physical plastic on press without changing a
+    // caller's existing hover/selected or glyph style.
+    property bool moldedPressRimOnly: false
+    readonly property bool moldedPressedRimActive: plasticFace && pressed && (moldedInkStates || moldedPressRimOnly)
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
     readonly property bool moldedKeyUnpowered: moldedInksActive && !available
 
@@ -441,16 +445,19 @@ Rectangle {
                     width: actionButton.artworkFaceWidth
                     height: actionButton.artworkFaceHeight
                     objectName: "moldedActionKeyFace"
-                    color: !actionButton.moldedInksActive && (actionButton.selected || actionButton.hovered || actionButton.pressed)
+                    color: !actionButton.moldedInksActive && !actionButton.moldedPressedRimActive
+                        && (actionButton.selected || actionButton.hovered || actionButton.pressed)
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
-                    border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
+                    border.color: actionButton.moldedPressedRimActive ? actionButton.activeBorderColor
+                        : actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                     border.width: 1
                     clip: true
                     PlasticGrain { anchors.fill: parent; anchors.margins: 1; strength: 0.11; density: 0.075; mottleStrength: 0.040 }
                     Rectangle {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 2; height: 1
-                        color: actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
+                        color: actionButton.moldedPressedRimActive ? actionButton.contentGlowColor
+                            : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
                         opacity: actionButton.pressed ? 0.45 : 0.9
                     }
                     Rectangle {
@@ -461,7 +468,7 @@ Rectangle {
                     Rectangle {
                         objectName: "moldedActionKeyPressedShade"
                         anchors.fill: parent
-                        visible: actionButton.moldedInksActive && actionButton.pressed
+                        visible: actionButton.moldedPressedRimActive
                         color: Colors.black
                         opacity: 0.34
                     }

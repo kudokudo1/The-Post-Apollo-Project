@@ -35,13 +35,28 @@ SoulPopup {
     ]
     readonly property int ownerIndex: sizeOptions.findIndex(option => option.id === currentSize)
     property bool resizeParent: false
+    // Only the immediate owner may supply acknowledged resize progress.
+    property real ownerResizeProgress: -1
+    readonly property bool incrementalDimensions: resizeParent && ownerResizeProgress !== -1
+    readonly property bool incrementalReady: Number.isInteger(ownerResizeProgress)
+        && ownerResizeProgress >= 0 && ownerResizeProgress <= 100
+    readonly property int dimensionSliderMaximum: incrementalDimensions ? 100 : Math.max(0, dimensionOptions.length - 1)
+    readonly property int dimensionSliderValue: incrementalDimensions
+        ? (incrementalReady ? ownerResizeProgress : 0) : Math.max(0, dimensionIndex)
+    signal resizeProgressRequested(int progress)
+    function requestDimensionProgress(progress) {
+        if (!incrementalDimensions || !dimensionEnabled || !Number.isInteger(progress)
+                || progress < 0 || progress > 100 || progress === ownerResizeProgress) return false;
+        resizeProgressRequested(progress);
+        return true;
+    }
     readonly property var dimensionOptions: resizeParent ? sizeOptions : surfaceSizes
     readonly property int dimensionIndex: resizeParent ? ownerIndex : sizeLevel
     readonly property bool dimensionEnabled: resizeParent
-        ? ownerControlsActive && !dimensionLocked && ownerIndex >= 0 && sizeOptions.length > 1
+        ? ownerControlsActive && !dimensionLocked && (incrementalDimensions ? incrementalReady : ownerIndex >= 0 && sizeOptions.length > 1)
         : contextActive && open && dimensionIndex >= 0
     function requestDimensionIndex(index) {
-        if (!dimensionEnabled || !Number.isInteger(index) || index < 0 || index >= dimensionOptions.length
+        if (incrementalDimensions || !dimensionEnabled || !Number.isInteger(index) || index < 0 || index >= dimensionOptions.length
                 || index === dimensionIndex) return false;
         if (resizeParent) {
             sizeRequested(dimensionOptions[index].id);
@@ -231,7 +246,9 @@ SoulPopup {
                 }
                 SoulPopupText {
                     width: parent.width
-                    text: root.dimensionIndex >= 0 ? root.dimensionOptions[root.dimensionIndex].label : "UNAVAILABLE"
+                    text: root.incrementalDimensions
+                        ? (root.incrementalReady ? root.ownerResizeProgress + "%" : "UNAVAILABLE")
+                        : (root.dimensionIndex >= 0 ? root.dimensionOptions[root.dimensionIndex].label : "UNAVAILABLE")
                     color: Colors.magenta
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -248,9 +265,9 @@ SoulPopup {
                         horizontalStepPresentation: true
                         selectorProfile: "step"
                         minimumValue: 0
-                        maximumValue: Math.max(0, root.dimensionOptions.length - 1)
+                        maximumValue: root.dimensionSliderMaximum
                         valueStep: 1
-                        currentValue: Math.max(0, root.dimensionIndex)
+                        currentValue: root.dimensionSliderValue
                         enabledSlider: validStepDomain && root.dimensionEnabled
                         responsiveHardware: true
                         energizedValueFill: true
@@ -262,12 +279,14 @@ SoulPopup {
                         focusBorderColor: Colors.magenta
                         onValueRequested: function(value) {
                             const index = Math.round(value);
-                            root.requestDimensionIndex(index);
+                            if (root.incrementalDimensions) root.requestDimensionProgress(index);
+                            else root.requestDimensionIndex(index);
                         }
                     }
                 }
                 Row {
                     width: parent.width
+                    visible: !root.incrementalDimensions
                     Repeater {
                         model: root.dimensionOptions
                         delegate: SoulPopupText {

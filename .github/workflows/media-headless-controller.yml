@@ -187,6 +187,15 @@ jobs:
                       key.effectiveContentGlowOpacity === 0 &&
                       key.moldedPunctuationLabel("A / B - C").includes(Components.Colors.black.toString());
               }
+              function transportIconIsEtchedWhenUnavailable(action) {
+                  const key = named(deck.contentItem, "mediaDeckTransportKey_" + action);
+                  const glyph = named(key, "mediaDeckTransportGlyph");
+                  const halo = named(key, "mediaDeckTransportArtworkHalo");
+                  return key && !key.canControl && !key.available && !key.enabled && key.opacity === 1 &&
+                      glyph && glyph.engravedLip.a > 0.8 &&
+                      Qt.colorEqual(glyph.ink, Components.Colors.black) && halo && !halo.requestedVisible;
+              }
+              readonly property var unavailableSeekActions: ["previous", "next", "rewind5", "forward5"]
               function transportIsUnpowered() {
                   const key = named(deck.contentItem, "mediaDeckTransportKey_play");
                   const cap = named(key, "mediaDeckTransportInsetCap");
@@ -292,7 +301,8 @@ jobs:
                           return;
                       }
                       if (!isUnpowered(matches.SELECT) || !isUnpowered(matches.LOAD) ||
-                          !matches.SEARCH.available || !transportIsUnpowered()) {
+                          !matches.SEARCH.available || !transportIsUnpowered() ||
+                          !unavailableSeekActions.every(transportIconIsEtchedWhenUnavailable)) {
                           console.error("HIFI_UNPOWERED_MPD_FAIL");
                           Qt.quit();
                           return;
@@ -346,7 +356,8 @@ jobs:
                               return;
                           }
                           if (!["LIBRARY", "SEARCH", "SELECT", "ENTER", "LOAD"].every(label =>
-                              isUnpowered(mprisKeys[label]) && !mprisKeys[label].enabled) || !transportIsUnpowered()) {
+                              isUnpowered(mprisKeys[label]) && !mprisKeys[label].enabled) || !transportIsUnpowered() ||
+                              !unavailableSeekActions.every(transportIconIsEtchedWhenUnavailable)) {
                               console.error("HIFI_UNPOWERED_MPRIS_FAIL");
                               Qt.quit();
                               return;
@@ -424,8 +435,21 @@ jobs:
                       const transportRoot = transport.mapToItem(frame, 0, 0);
                       const transportGlyph = named(transport, "mediaDeckTransportGlyph");
                       const glyphOrigin = transportGlyph.mapToItem(frame, 0, 0);
-                      console.info("HIFI_ETCHED_ICON_SAMPLE", Math.round(glyphOrigin.x), Math.round(glyphOrigin.y),
+                      console.info("HIFI_ETCHED_ICON_SAMPLE play", Math.round(glyphOrigin.x), Math.round(glyphOrigin.y),
                           Math.round(transportGlyph.width), Math.round(transportGlyph.height));
+                      // MPD fixture intentionally has no owned playback; all
+                      // track and seek keys must still show both painted walls.
+                      for (const action of unavailableSeekActions) {
+                          if (!transportIconIsEtchedWhenUnavailable(action)) {
+                              console.error("HIFI_UNAVAILABLE_MPD_ICON_FAIL", action);
+                              Qt.quit();
+                              return;
+                          }
+                          const glyph = named(named(deck.contentItem, "mediaDeckTransportKey_" + action), "mediaDeckTransportGlyph");
+                          const origin = glyph.mapToItem(frame, 0, 0);
+                          console.info("HIFI_ETCHED_ICON_SAMPLE", action, Math.round(origin.x), Math.round(origin.y),
+                              Math.round(glyph.width), Math.round(glyph.height));
+                      }
                       console.info("HIFI_ETCHED_SOCKET_POINTS", Math.round(legend.x), Math.round(legend.y),
                           Math.round(selectLip.width), Math.round(selectLip.height), Math.round(screenInside.x),
                           Math.round(screenInside.y), Math.round(transportRoot.x), Math.round(transportRoot.y),
@@ -535,12 +559,13 @@ jobs:
           socket, cap = image.getpixel((tx+6, ty+th-2)), image.getpixel((tx+6,ty+th-6))
           assert sum(socket[:3]) > sum(cap[:3]) + 15, (socket, cap)
           print("HIFI_ETCHED_SOCKET_PIXELS_PASS")
-          icon = re.search(r"HIFI_ETCHED_ICON_SAMPLE (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
-          assert icon, "No etched transport glyph region"
-          ax, ay, aw, ah = map(int, icon.groups())
-          icon_pixels = [image.getpixel((a,b))[:3] for a in range(ax,ax+aw) for b in range(ay,ay+ah)]
-          assert any(max(abs(a-b) for a,b in zip(p, (27,6,35))) <= 12 for p in icon_pixels), "No dark engraved icon floor"
-          assert any(p[0] > 78 and p[1] > 60 and p[2] > 82 for p in icon_pixels), "No reflected icon lip"
+          icon_points = dict((row[0], tuple(map(int, row[1:]))) for row in
+                             re.findall(r"HIFI_ETCHED_ICON_SAMPLE ([a-z0-9]+) (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read()))
+          assert set(icon_points) == {"play", "previous", "next", "rewind5", "forward5"}, icon_points
+          for action, (ax, ay, aw, ah) in icon_points.items():
+              icon_pixels = [image.getpixel((a,b))[:3] for a in range(ax,ax+aw) for b in range(ay,ay+ah)]
+              assert any(max(abs(a-b) for a,b in zip(p, (27,6,35))) <= 12 for p in icon_pixels), (action, "No dark engraved icon floor")
+              assert any(p[0] > 78 and p[1] > 60 and p[2] > 82 for p in icon_pixels), (action, "No reflected icon lip")
           print("HIFI_ETCHED_TRANSPORT_ICON_PIXELS_PASS")
           print("HIFI_BEVEL_PIXELS_PASS")
           PY

@@ -151,6 +151,7 @@ Item {
         return true;
     }
     signal managedCloseRequested()
+    signal managedClosePointerPressDispatched()
     signal managedReloadRequested()
     signal managedSizeRequested(string level)
     function dismissMenus() {
@@ -234,6 +235,7 @@ Item {
                 sizeOptions: panelFrame.sizeOptions
                 bodyComponent: panelFrame.managedBody
                 externalBody: panelFrame.managedBodyItem
+                onClosePointerPressDispatched: panelFrame.managedClosePointerPressDispatched()
                 onCloseRequested: panelFrame.managedCloseRequested()
                 onReloadRequested: panelFrame.managedReloadRequested()
                 onSizeRequested: level => panelFrame.managedSizeRequested(level)

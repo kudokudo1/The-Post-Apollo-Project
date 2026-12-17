@@ -18,40 +18,8 @@ import wave
 
 from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, SOCKET_NAME,
                                  DedicatedHifiGain, HifiGainError, dedicated_config)
-from headless_mpd import MediaBackendError, MpdBackend
-from media_controller import MediaController
+from dedicated_hifi_owner import OwnedLocalController, OwnedMpdBackend, strict_mpd_env
 from media_controller_server import HiFiServer, default_socket, prepare_directory
-
-
-class OwnedMpdBackend(MpdBackend):
-    def __init__(self, gain):
-        self.gain = gain
-        self.timeout = 1.0
-
-    def connect(self):
-        try:
-            return self.gain.connect_owned()
-        except (HifiGainError, OSError):
-            raise MediaBackendError("BACKEND_OFFLINE", "Dedicated Hi-Fi owner unavailable") from None
-
-    required_kinds = ("mpd-local-track",)
-
-
-class OwnedLocalController(MediaController):
-    def dispatch(self, op, args=None):
-        args = {} if args is None else args
-        if not isinstance(args, dict):
-            raise MediaBackendError("INVALID_REQUEST", "Expected object")
-        ref = args.get("ref") or {}
-        if (not isinstance(ref, dict)
-                or ref.get("source", "local-mpd") != "local-mpd"
-                or args.get("source", "local-mpd") != "local-mpd"
-                or args.get("client", "default") != "default"
-                or op in ("audio_evidence", "list")):
-            raise MediaBackendError("UNSUPPORTED", "Dedicated Hi-Fi profile is local playback only")
-        if op == "sources":
-            return {"sources": [self.sources["local-mpd"].describe()]}
-        return super().dispatch(op, args)
 
 
 def fixture_environment(target):
@@ -112,27 +80,6 @@ def private_sink_serial(target):
     return matches[0]
 
 
-def private_mpd_env(root, serial):
-    # For the MPD child only. The native PipeWire stream sees these properties
-    # before WirePlumber links it, including on any attempted reopen.
-    config_home = root / "pw-config"
-    rules = config_home / "pipewire/client.conf.d"
-    rules.mkdir(parents=True)
-    (rules / "90-hifi-strict.conf").write_text(f"""stream.rules = [
-        {{ matches = [ {{ node.name = "mpd.{OUTPUT_NAME}" }} ]
-          actions = {{ update-props = {{
-            target.object = "{serial}"
-            node.dont-fallback = true
-            node.dont-reconnect = true
-            node.dont-move = true
-          }} }} }}
-    ]\n""", encoding="utf-8")
-    env = {key: value for key, value in os.environ.items()
-           if not key.startswith("PIPEWIRE_CONFIG_") and key != "PIPEWIRE_PROPS"}
-    env["XDG_CONFIG_HOME"] = str(config_home)
-    return env
-
-
 def run(runtime, target):
     destination = default_socket().with_name("owned-hifi.sock")
     prepare_directory(destination)
@@ -146,7 +93,7 @@ def run(runtime, target):
         config.chmod(0o600)
         serial = private_sink_serial(target)
         with subprocess.Popen(["/usr/bin/mpd", "--no-daemon", str(config)],
-                              env=private_mpd_env(root, serial),
+                              env=strict_mpd_env(root, serial),
                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL) as mpd:
             try:

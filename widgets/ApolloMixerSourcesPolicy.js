@@ -72,3 +72,38 @@ function modeFor(state, key) {
     const match = stored(state).find(item => item.key === key)
     return match ? match.mode : "auto"
 }
+
+function inventory(nodes, players, sinkType, sourceType, defaultSink, defaultSource) {
+    const output = [], input = [], sessions = [];
+    for (const node of nodes || []) {
+        if (!node || node.isStream || (node.type !== sinkType && node.type !== sourceType))
+            continue;
+        const props = node.properties || {};
+        const name = String(props["node.name"] || node.name || "");
+        const monitor = props["device.class"] === "monitor" ||
+            /(?:^|[._-])(?:monitor|loopback)(?:$|[._-])/i.test(name) ||
+            /\/Monitor$/i.test(String(props["media.class"] || ""));
+        const virtual = props["node.virtual"] === true || props["node.virtual"] === "true";
+        const isOutput = node.type === sinkType;
+        const label = String(props["node.description"] || node.description ||
+            props["node.nick"] || node.nickname || name || (isOutput ? "Output device" : "Input device"));
+        const isDefault = node === (isOutput ? defaultSink : defaultSource);
+        const kind = monitor ? "LOOPBACK" : isOutput ? "OUTPUT" : "INPUT";
+        (isOutput ? output : input).push({
+            kind, label, detail: (isDefault ? "Default" : "Available") +
+                (virtual && !monitor ? " · Virtual" : "")
+        });
+    }
+    const seen = new Set();
+    for (const player of players || []) {
+        const bus = player && typeof player.dbusName === "string" ? player.dbusName : "";
+        if (!bus.startsWith("org.mpris.MediaPlayer2.") ||
+                bus.startsWith("org.mpris.MediaPlayer2.playerctld") || seen.has(bus))
+            continue;
+        seen.add(bus);
+        sessions.push({ kind: "PLAYER", label: String(player.identity || player.desktopEntry ||
+            bus.slice("org.mpris.MediaPlayer2.".length)), detail: "Registered · stream not assumed" });
+    }
+    const sorted = list => list.sort((a,b) => a.label.localeCompare(b.label));
+    return sorted(output).concat(sorted(input), sorted(sessions));
+}

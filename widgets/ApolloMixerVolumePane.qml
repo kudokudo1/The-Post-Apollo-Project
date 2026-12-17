@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import Quickshell.Services.Mpris
 import "../components"
 import "ApolloMixerAppIdentity.js" as AppIdentity
 import "ApolloMixerSourcesPolicy.js" as Sources
@@ -194,6 +195,13 @@ Item {
         return Array.from(channels.values());
     }
     readonly property var sourceRows: Sources.rows(sourceState, observedSources)
+    // Inventory is observational and only assembled while the picker is open.
+    // It does not become a PipeWire tracker, a fader, or a preference record.
+    property var mediaPlayers: sources.opened ? Mpris.players.values : []
+    readonly property var sourceInventory: Sources.inventory(
+        sources.opened && connected && backend.nodes ? backend.nodes.values : [],
+        sources.opened && monitoring ? mediaPlayers : [],
+        PwNodeType.AudioSink, PwNodeType.AudioSource, output, inputCandidate)
     readonly property var stripRows: {
         const channels = [{node: output, retained: null}, {node: input, retained: null}];
         if (dedicatedHifiPreviewEnabled)
@@ -530,6 +538,7 @@ Item {
         maximumPopupWidth: Math.max(100, pane.width - 24)
         maximumPopupHeight: Math.max(90, pane.height - height - 24)
         sourceRows: pane.sourceRows
+        inventoryRows: pane.sourceInventory
         onSourceModeRequested: (key, mode) => {
             if (active)
                 pane.persistSources(Sources.setMode(

@@ -9,6 +9,7 @@ FocusScope {
 
     // Owned by the enclosing Mixer pane. This component never changes playback.
     property var sourceRows: []
+    property var inventoryRows: []
     property bool active: true
     property real maximumPopupWidth: 392
     property real maximumPopupHeight: 260
@@ -19,11 +20,12 @@ FocusScope {
 
     Shared.ActionButton {
         anchors.fill: parent
+        objectName: "mixer-source-launcher"
         label: "SOURCES"
         available: root.active
         selected: popup.opened
         acceptedButtons: Qt.LeftButton
-        Accessible.name: "Choose which app channels to show"
+        Accessible.name: "Available audio devices, players and app channels"
         onLeftClicked: {
             if (popup.opened)
                 popup.close()
@@ -38,7 +40,7 @@ FocusScope {
         x: root.width - width
         y: -height - 6
         width: Math.min(root.maximumPopupWidth, 392)
-        height: Math.min(root.maximumPopupHeight, Math.max(98, 64 + listing.count * 50))
+        height: Math.min(root.maximumPopupHeight, Math.max(98, 82 + root.sourceRows.length * 50 + root.inventoryRows.length * 29))
         padding: 8
         focus: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
@@ -55,14 +57,14 @@ FocusScope {
             Text {
                 width: parent.width
                 color: "#ffffff"
-                text: "SHOW APP CHANNELS"
+                text: "AVAILABLE AUDIO SOURCES"
                 font.pixelSize: 13
             }
 
             Text {
                 width: parent.width
                 color: "#c9c8d1"
-                text: "Auto shows connected streams. Pin keeps idle apps visible."
+                text: "Choose output with OUT, or input in CPU++ Sound. Pin keeps app strips visible while idle."
                 wrapMode: Text.WordWrap
                 font.pixelSize: 10
             }
@@ -71,7 +73,10 @@ FocusScope {
                 id: listing
                 width: parent.width
                 height: Math.max(24, parent.height - y)
-                model: root.sourceRows
+                model: root.inventoryRows.concat(root.sourceRows.map(row => ({
+                    kind: "APP", label: row.label, key: row.key, mode: row.mode,
+                    liveCount: row.liveCount
+                })))
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -80,7 +85,7 @@ FocusScope {
                     anchors.topMargin: 8
                     visible: listing.count === 0
                     color: "#c9c8d1"
-                    text: "No verified playback apps seen yet."
+                    text: "No available audio devices, players or known apps."
                     font.pixelSize: 11
                 }
 
@@ -88,16 +93,17 @@ FocusScope {
                     id: source
                     required property var modelData
                     width: ListView.view.width
-                    height: 50
+                    height: modelData.kind === "APP" ? 50 : 29
 
                     Text {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         color: "#ffffff"
                         elide: Text.ElideRight
-                        text: source.modelData.label + (source.modelData.liveCount > 0
-                              ? "  ·  " + source.modelData.liveCount + " connected"
-                              : "  ·  Not connected")
+                        text: source.modelData.kind + "  ·  " + source.modelData.label
+                            + "  ·  " + (source.modelData.kind !== "APP"
+                                ? source.modelData.detail : source.modelData.liveCount > 0
+                                    ? source.modelData.liveCount + " connected" : "Not connected")
                         font.pixelSize: 11
                         textFormat: Text.PlainText
                     }
@@ -107,6 +113,7 @@ FocusScope {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 5
                         spacing: 5
+                        visible: source.modelData.kind === "APP"
 
                         Repeater {
                             model: ["auto", "pin", "hide"]

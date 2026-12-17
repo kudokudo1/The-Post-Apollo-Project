@@ -7,6 +7,7 @@ import qs.services.time
 import qs.services.diagnostics
 import "../services/diagnostics/CpuPlusDiagnosticsPolicy.js" as DiagnosticPolicy
 import "../services/notifications/NotificationFacets.js" as NotificationFacets
+import "../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
 import "../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "../services/notifications/NotificationPopupInteraction.js" as PopupInteraction
 
@@ -392,12 +393,15 @@ PanelWindow {
                     anchors.leftMargin: 15
                     anchors.topMargin: 15
 
+                    readonly property string nativeImageSource: NotificationNativeIcon.popupImage(
+                        notificationCard.website, notificationCard.image)
+
                     // Website artwork is local and deterministic, never the
                     // notification.image payload (which may be an attachment).
                     // Nonwebsite app notifications retain the original media.
                     source: notificationCard.website !== ""
                         ? notificationsWindow.localSiteArtwork(notificationCard.websiteHost)
-                        : notificationCard.image !== "" ? notificationCard.image
+                        : nativeImageSource !== "" ? nativeImageSource
                         : notificationCard.appIcon !== "" ? Quickshell.iconPath(notificationCard.appIcon, true) : ""
 
                     // Preserve the exact site image pixels. Some opaque

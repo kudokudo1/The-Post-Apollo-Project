@@ -5,6 +5,7 @@ import qs.components
 import qs.services.notifications
 import "../../services/notifications/NotificationFacets.js" as NotificationFacets
 import "../../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
+import "../../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
 import "../../services/notifications/EmailNotificationActions.js" as EmailNotificationActions
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -1150,6 +1151,7 @@ PanelWindow {
                     "originalTitle": String(entry.originalTitle || entry.title || ""),
                     "message": String(entry.message || ""),
                     "appIcon": String(entry.appIcon || ""),
+                    "nativeImage": String(entry.image || ""),
                     "website": String(entry.website || ""),
                     "websiteHost": String(entry.websiteHost || ""),
                     "websiteIcon": String(entry.websiteIcon || ""),
@@ -3087,6 +3089,7 @@ PanelWindow {
                         required property string originalTitle
                         required property string message
                         required property string appIcon
+                        required property string nativeImage
                         required property string website
                         required property string websiteHost
                         required property string websiteIcon
@@ -3411,12 +3414,26 @@ PanelWindow {
                                     ? Colors.magenta : notificationEntry.sourceColor
 
                                 Image {
+                                    id: nativeAppIconImage
+
+                                    anchors.fill: parent
+                                    anchors.margins: root.appIconInnerMargin
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true
+                                    source: NotificationNativeIcon.historyImage(
+                                        notificationEntry.sourceId, notificationEntry.website, notificationEntry.nativeImage,
+                                        !!NotificationsService.liveExternalNotifications[notificationEntry.notificationId])
+                                    visible: status === Image.Ready
+                                }
+
+                                Image {
                                     id: appIconImage
 
                                     anchors.fill: parent
                                     anchors.margins: root.appIconInnerMargin
 
                                     source: notificationEntry.resolvedAppIcon
+                                    visible: nativeAppIconImage.status !== Image.Ready
 
                                     fillMode: Image.PreserveAspectFit
 
@@ -3434,7 +3451,7 @@ PanelWindow {
                                 GohuText {
                                     anchors.centerIn: parent
 
-                                    visible: appIconImage.status !== Image.Ready
+                                    visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready
 
                                     text: notificationEntry.website !== ""
                                         ? root.websiteMonogram(notificationEntry.website, notificationEntry.websiteHost)

@@ -205,3 +205,30 @@ console.log('Synthetic native metadata, classification, live-action routing: PAS
 """
 subprocess.run(["node","-e",NODE,str(CONVERTER),str(SERVER),str(FACETS),str(SITES),str(SCOPE)],check=True)
 print("External native/browser intake contracts: PASS")
+
+# Live and restored ChatGPT cards use the toast's local payload candidate,
+# with their prior app-icon/glyph when that candidate is missing or expired.
+assert "NotificationNativeIcon.popupImage(" in popup
+assert '"nativeImage": String(entry.image || "")' in hub
+assert "source: NotificationNativeIcon.historyImage(" in hub
+assert "visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready" in hub
+assert '"image": String(notification.image || "")' in server
+subprocess.run(["node", "-e", r"""
+const {readFileSync} = require('fs');
+const assert = require('assert/strict');
+const vm = require('vm'), scope = {};
+vm.runInNewContext(readFileSync(process.argv[1], 'utf8').replace(/^\.pragma library/m, ''), scope);
+const media = 'image://qsimage/notification/414';
+assert.equal(scope.popupImage('', media), media);
+assert.equal(scope.historyImage('chatgpt', '', media, true), media);
+assert.equal(scope.historyImage('chatgpt', '', media, false), '');
+assert.equal(scope.historyImage('chatgpt', '', 'image://icon//tmp/file.png'), 'file:///tmp/file.png');
+assert.equal(scope.historyImage('ChatGPT.desktop', '', 'file:///tmp/fixture.png'), 'file:///tmp/fixture.png');
+assert.equal(scope.historyImage('chatgpt', '', undefined), '');
+assert.equal(scope.historyImage('chatgpt', '', 'https://example.invalid/remote.png'), '');
+assert.equal(scope.historyImage('chatgpt', 'ChatGPT', media, true), '');
+assert.equal(scope.historyImage('unrelated', '', media, true), '');
+assert.equal(scope.historyImage('chatgpt-helper', '', media, true), '');
+assert.equal(scope.popupImage('ChatGPT', media), '');
+""", str(SERVER.with_name("NotificationNativeIcon.js"))], check=True)
+print("ChatGPT native artwork sharing, scope and legacy fallback: PASS")

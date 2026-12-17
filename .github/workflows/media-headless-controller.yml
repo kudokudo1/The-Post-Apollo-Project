@@ -5,6 +5,7 @@ on:
     paths:
       - "widgets/MediaDeckW.qml"
       - "widgets/ShelfW.qml"
+      - "components/PlasticTopDeck.qml"
       - "widgets/EngravedPlasticDivider.qml"
       - "widgets/ShelfEngravedText.qml"
       - "components/Colors.qml"
@@ -91,7 +92,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-pillow git
       - uses: actions/checkout@v4
       - name: Mount the MP3 player without starting playback
         run: |
@@ -169,6 +170,14 @@ jobs:
                       }
                       console.info("HIFI_INK_STATES_PASS");
                       const housing = named(deck.contentItem, 'mediaDeckPlasticHousing');
+                      const frame = named(deck.contentItem, "mediaDeckHousingFrame");
+                      const seam = named(housing, "plasticTopDeckScreenSeam");
+                      if (!frame || !seam || frame.radius !== 5 || housing.radius !== 5 ||
+                          seam.anchors.leftMargin !== 5 || seam.anchors.rightMargin !== 5) {
+                          console.error("HIFI_BEVEL_CLOSED_FAIL");
+                          Qt.quit();
+                          return;
+                      }
                       const well = named(deck.contentItem, "mediaDeckControlMountingWell");
                       const title = named(deck.contentItem, "mediaDeckEngravedTitle");
                       const controls = named(deck.contentItem, "mediaDeckEngravedControls");
@@ -256,8 +265,30 @@ jobs:
                           deck.plasticPreset = "apollo-purple";
                           if (deck.housingMaterial.base === deck.plasticMaterial.base)
                               console.info("MP3_SHELF_HOUSING_PASS");
+                          deck.transportMode = "mpd";
+                          deck.plasticPreset = "post-apollo-black";
+                          deck.menuOpen = true;
+                          return;
                       }
                       Qt.quit();
+                  }
+              }
+              Timer {
+                  interval: 350
+                  running: deck.menuOpen
+                  onTriggered: {
+                      const frame = named(deck.contentItem, "mediaDeckHousingFrame");
+                      if (!frame || !deck.visible || frame.radius !== 5 ||
+                          frame.width !== deck.panelWidth || frame.height !== deck.panelHeight) {
+                          console.error("HIFI_BEVEL_OPEN_FAIL", frame?.width, frame?.height);
+                          Qt.quit();
+                          return;
+                      }
+                      if (!deck.contentItem.grabToImage(image => {
+                          if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG")))
+                              console.info("HIFI_BEVEL_OPEN_PASS");
+                          Qt.quit();
+                      })) Qt.quit();
                   }
               }
           }
@@ -278,6 +309,7 @@ jobs:
           done
           if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" PATH="$work/bin:$PATH" \
+            HIFI_HOUSING_PNG="$work/housing.png" \
             QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software WAYLAND_DISPLAY="$socket" DISPLAY= \
             timeout 30s quickshell --no-color -p "$fixture" |& tee "$work/log"
 
@@ -287,3 +319,17 @@ jobs:
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_MPRIS_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_BEVEL_OPEN_PASS' "$work/log"
+          python3 - "$work/housing.png" <<'PY'
+          import sys
+          from PIL import Image
+
+          image = Image.open(sys.argv[1]).convert("RGBA")
+          assert image.size == (520, 850), image.size
+          width, height = image.size
+          corners = [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]
+          straight_edges = [(10, 0), (10, height - 1), (0, 10), (width - 1, 10)]
+          assert all(image.getpixel(pt)[3] < 64 for pt in corners), [image.getpixel(pt) for pt in corners]
+          assert all(image.getpixel(pt)[3] > 192 for pt in straight_edges), [image.getpixel(pt) for pt in straight_edges]
+          print("HIFI_BEVEL_PIXELS_PASS")
+          PY

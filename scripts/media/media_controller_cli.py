@@ -9,13 +9,16 @@ import socket
 import sys
 
 from media_controller_server import default_socket
+from hifi_owner_identity import verify_socket_peer
 
 
-def send(socket_path: Path, op: str, args: dict | None = None) -> dict:
+def send(socket_path: Path, op: str, args: dict | None = None, *, owner_peer: str | None = None) -> dict:
     message = {"version": 1, "id": "cli", "op": op, "args": args or {}}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(5)
         client.connect(str(socket_path))
+        if owner_peer is not None:
+            verify_socket_peer(client, owner_peer)
         client.sendall((json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"))
         with client.makefile("r", encoding="utf-8") as reply:
             line = reply.readline(5_000_001)
@@ -42,6 +45,7 @@ def main() -> int:
     endpoint = parser.add_mutually_exclusive_group()
     endpoint.add_argument("--socket", type=Path, default=None)
     endpoint.add_argument("--owned-hifi", action="store_true")
+    parser.add_argument("--owned-hifi-peer", help="Require the Deck-launched process PID and birth ticks")
 
     subs = parser.add_subparsers(dest="action", required=True)
     for name in ("health", "sources", "snapshot", "audio-evidence", "queue", "play",
@@ -110,9 +114,11 @@ def main() -> int:
         if args.client != "default":
             data["client"] = args.client
 
+    if args.owned_hifi_peer is not None and not args.owned_hifi:
+        parser.error("--owned-hifi-peer requires --owned-hifi")
     try:
         result = send((default_socket().with_name("owned-hifi.sock") if args.owned_hifi
-                       else args.socket or default_socket()), op, data)
+                       else args.socket or default_socket()), op, data, owner_peer=args.owned_hifi_peer)
     except (OSError, RuntimeError, ValueError) as exc:
         print("HI-FI // CONNECTION ERROR // " + str(exc), file=sys.stderr)
         return 2

@@ -25,6 +25,7 @@ from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, SOCKET_NAME, MPD,
 from headless_mpd import MediaBackendError, MpdBackend
 from media_controller import MediaController
 from media_controller_server import HiFiServer, default_socket, prepare_directory
+from hifi_owner_identity import birth_ticks
 
 PIPEWIRE = Path("/usr/bin/pipewire")
 PW_DUMP = "/usr/bin/pw-dump"
@@ -160,6 +161,8 @@ def exited(pidfd: int) -> bool:
 
 
 def run(music: Path, name: str, serial: int) -> None:
+    if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
+        raise RuntimeError("Choose a music subfolder, not the whole home directory")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     info = runtime.lstat()
     if (runtime.resolve(strict=True) != runtime or not stat.S_ISDIR(info.st_mode)
@@ -197,6 +200,7 @@ def run(music: Path, name: str, serial: int) -> None:
                     identity = owned_socket(destination)
                     server.timeout = 0.20
                     print("HI-FI DEDICATED OWNER // READY // LOCAL ONLY", flush=True)
+                    print(f"HI-FI OWNER PEER {os.getpid()}:{birth_ticks(os.getpid())}", flush=True)
                     try:
                         while not exited(pidfd) and mpd.poll() is None:
                             server.handle_request()

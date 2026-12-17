@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../components"
 import "../widgets"
+import "../services/media"
 import "../services/media/MediaDockMpdStatus.js" as MpdStatus
 
 // Compact music transport placeholder. The full Hi-Fi deck will be a separate
@@ -749,8 +750,13 @@ Item {
     onLeftClicked: mediaRoot.toggleDeck()
     }
 
+    DedicatedHifiSetupOwner {
+        id: dedicatedSetup
+        localOpen: mediaRoot.deckOpen && deckPanel.transportMode === "mpd"
+    }
     MediaDeckW {
         id: deckPanel
+        dedicatedSetupOwner: dedicatedSetup
         selectedOutput: mediaRoot.deckOutput
         // Keep the dock button and panel synchronized through this single
         // owner. Escape must not write into the bound child menuOpen property.

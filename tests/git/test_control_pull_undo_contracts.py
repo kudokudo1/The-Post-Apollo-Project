@@ -22,7 +22,6 @@ def require(path: str, needle: str, message: str) -> None:
 for needle, message in (
     ('pendingProcessAction === "pull"', "CONTROL journaling must preserve pull target metadata"),
     ('pullMode: String(pullMode || "")', "pull journal metadata must preserve FF vs merge mode"),
-    ('localTarget: String(selectedLocalBranch || branch || "")', "pull journal metadata must preserve local target branch"),
     ('git -C "$repo" pull --ff-only', "CONTROL must expose checked-out FF pull"),
     ('git -C "$repo" pull --no-rebase', "CONTROL must expose checked-out merge pull"),
     ('git -C "$repo" branch -f "$local_target" "$target"', "CONTROL must expose background FF sync"),
@@ -50,6 +49,59 @@ def run(args, cwd=None, check=True):
         stderr=subprocess.PIPE,
         check=check,
     )
+
+
+def test_pull_journal_target_metadata():
+    # Exercise the real QML JavaScript rather than matching one spelling of
+    # its target expression. Undo consumes both fields as durable evidence.
+    js = r"""
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const source = fs.readFileSync("services/git/GitService.qml", "utf8");
+const begin = source.indexOf("    function controlContext() {");
+const end = source.indexOf("\n    function failBeforeSnapshot(", begin);
+assert.ok(begin >= 0 && end > begin, "missing journal metadata producer");
+const config = {
+    pendingProcessAction: "pull",
+    pendingEarlyPull: null,
+    pullSourceTarget: "origin/selected",
+    selectedRemoteBranch: "origin/other",
+    pullMode: "ff-only",
+    selectedLocalBranch: "selected",
+    branch: "current",
+    repoRemoteSlug: "",
+    cloneDestinationPath: "",
+    repoRemoteUrl: "",
+};
+const context = vm.createContext(config);
+vm.runInContext(source.slice(begin, end), context);
+function check(local, remote, mode) {
+    const result = context.controlContext();
+    assert.equal(result.localTarget, local, "journal must preserve the executed local target");
+    assert.equal(result.target, remote, "journal must preserve the executed remote target");
+    assert.equal(result.pullMode, mode);
+    assert.equal(result.snapshotProfile, "PULL_REF_SAFE");
+}
+check("selected", "origin/selected", "ff-only");
+context.selectedLocalBranch = "";
+context.pullSourceTarget = "origin/current";
+check("current", "origin/current", "ff-only");
+context.branch = "";
+check("", "origin/current", "ff-only");
+
+context.selectedLocalBranch = "later-selection";
+context.branch = "later-checkout";
+context.pullSourceTarget = "origin/later-selection";
+context.pullMode = "merge";
+context.pendingEarlyPull = {branch:"captured",upstream:"upstream/captured"};
+check("captured", "upstream/captured", "merge");
+"""
+    result = run(["node", "-e", js], cwd=ROOT, check=False)
+    assert result.returncode == 0, result.stderr.decode()
+
+
+test_pull_journal_target_metadata()
 
 
 def git(repo: Path, *args: str, check=True):

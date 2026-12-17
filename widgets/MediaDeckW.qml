@@ -478,6 +478,9 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
+        managedHeaderPlasticMaterial: deck.housingMaterial
+        managedHeaderPlasticKeepsGeometry: true
+        managedCloseBlackBacking: true
         widgetName: "Media Deck"
         widgetHeading: "HI-FI // MEDIA DECK"
         managedHeadingColor: Colors.cyan

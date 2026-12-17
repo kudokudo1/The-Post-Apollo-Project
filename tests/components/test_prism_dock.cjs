@@ -27,8 +27,9 @@ test("Projector dock binds its open state to one real widget, not a cosmetic pre
     assert.match(dock,/objectName: "postApolloProjectorButton"/);
     assert.match(dock,/selected: projectorDock\.menuOpen/);
     assert.match(dock,/onLeftClicked: projectorDock\.toggleRequested\(\)/);
-    assert.match(shell,/menuOpen: projectorWindow\.menuOpen/);
-    assert.match(shell,/onToggleRequested: projectorWindow\.toggle\(\)/);
+    assert.match(shell,/menuOpen: projectorEntry\.menuOpen/);
+    assert.match(shell,/onToggleRequested: projectorEntry\.toggle\(\)/);
+    assert.match(shell,/ProjectorEntryFacade\s*\{\s*id: projectorEntry\s*localOwner: projectorWindow/);
     assert.match(shell,/ProjectorW\s*\{/);
     assert.ok(shell.indexOf("ProjectorW {")>shell.indexOf("ProjectorDock {"));
     assert.match(panel,/function toggle\(\) \{[\s\S]*?if \(menuOpen && keepOpen\) return false;\s*menuOpen = !menuOpen;/);

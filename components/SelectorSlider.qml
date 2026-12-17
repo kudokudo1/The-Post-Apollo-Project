@@ -40,6 +40,7 @@ Rectangle {
     property bool horizontalStepPresentation: false
     // True unrotated STEP geometry for hosts that provide upright readouts.
     property bool horizontalLayout: false
+    property var insetPlastic: null
     readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
     property color focusBorderColor: Colors.cyan
@@ -377,7 +378,7 @@ Rectangle {
         anchors.fill: parent
         spread: 4
         z: -2
-        opacity: slider.enabledSlider ? 0.22 : 0.08
+        opacity: slider.insetPlastic ? 0 : (slider.enabledSlider ? 0.22 : 0.08)
         color: slider.frameGlowColor
     }
 
@@ -388,6 +389,14 @@ Rectangle {
         color: "#120E16"
         border.width: 1
         border.color: "#322739"
+        Loader {
+            anchors.fill: parent
+            active: slider.visible && slider.insetPlastic !== null
+            sourceComponent: PlasticControlRecess {
+                objectName: "selectorInsetPlasticFace"
+                material: slider.insetPlastic
+            }
+        }
     }
 
     function clampedIndex(value) {
@@ -542,12 +551,21 @@ Rectangle {
             color: "#030205"
             border.width: 1
             border.color: "#35283D"
+            Loader {
+                anchors.fill: parent
+                active: slot.visible && slider.insetPlastic !== null
+                sourceComponent: PlasticControlRecess {
+                    objectName: "selectorInsetVerticalTrack"
+                    material: slider.insetPlastic
+                    corner: 5
+                }
+            }
 
             RectangularShadow {
                 anchors.fill: parent
                 spread: 2
                 z: -1
-                opacity: 0.30
+                opacity: slider.insetPlastic ? 0 : 0.30
                 color: Colors.black
             }
 
@@ -1097,6 +1115,14 @@ Rectangle {
             radius: 2
             color: "#070509"
             border.color: "#453649"
+            Loader {
+                anchors.fill: parent
+                active: horizontalTrack.visible && slider.insetPlastic !== null
+                sourceComponent: PlasticControlRecess {
+                    objectName: "selectorInsetHorizontalTrack"
+                    material: slider.insetPlastic
+                }
+            }
         }
         Rectangle {
             x: horizontalTrack.lead

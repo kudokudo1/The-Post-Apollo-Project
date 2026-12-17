@@ -405,9 +405,9 @@ jobs:
                       // No audio ownership is granted; emulate just the loaded
                       // cap's pointer press, and release outside its hit target.
                       const pointer = transport.children.find(child => child.acceptedButtons !== undefined);
-                      const shade = transportCap.children.find(child => child.opacity === 0.34);
+                      const socketShade = transportCap.children.find(child => child.opacity === 0.34);
                       const lip = named(transport, "mediaDeckTransportSocketLip");
-                      if (!pointer || !shade || !lip || transport.canControl) {
+                      if (!pointer || !socketShade || !lip || transport.canControl) {
                           console.error("HIFI_TRANSPORT_SOCKET_INPUT_FIXTURE_FAIL");
                           Qt.quit();
                           return;
@@ -415,15 +415,15 @@ jobs:
                       transport.enabled = true;
                       pointer.enabled = true;
                       input.mousePress(transport, transport.width / 2, transport.height / 2);
-                      const held = pointer.pressed && transportCap.y === 3 && shade.visible &&
+                      const held = pointer.pressed && transportCap.y === 3 && socketShade.visible &&
                           Qt.colorEqual(transportCap.color, deck.plasticMaterial.base) &&
                           Qt.colorEqual(lip.color, Components.Colors.magenta);
                       input.mouseRelease(transport, -10, -10);
                       input.mouseMove(transport, -10, -10);
                       pointer.enabled = false;
                       transport.enabled = false;
-                      if (!held || shade.visible || transportCap.y !== 2 || transport.canControl) {
-                          console.error("HIFI_TRANSPORT_SOCKET_TRAVEL_FAIL", held, shade.visible, transportCap.y);
+                      if (!held || socketShade.visible || transportCap.y !== 2 || transport.canControl) {
+                          console.error("HIFI_TRANSPORT_SOCKET_TRAVEL_FAIL", held, socketShade.visible, transportCap.y);
                           Qt.quit();
                           return;
                       }

@@ -9,6 +9,9 @@ ShellRoot {
     readonly property string mode: Quickshell.env("GITW_PRIVATE_BENCH_MODE")
     readonly property bool realistic: Quickshell.env("GITW_FIXTURE_REALISTIC") === "1"
     readonly property string fault: Quickshell.env("GITW_PRIVATE_BROKER_PULL_FAULT")
+    readonly property bool preparedMode: mode === "broker" && Quickshell.env("GITW_FIXTURE_PREPARED_PULL") === "1"
+    readonly property string prepFault: Quickshell.env("GITW_PREPARATION_FAULT")
+    property bool waitingPreparation: false
     property int pulses: 0
     property int receipts: 0
     property double maxGap: 0
@@ -18,7 +21,7 @@ ShellRoot {
     property bool finalizing: false
     property bool refused: false
     property bool beforeAcknowledged: false
-    property double holdUntil: 0
+    property bool waitingForPssSample: false
 
     GitRepositorySnapshotService { id: snapshot; repositoryPath: h.repo }
     GitService {
@@ -41,6 +44,17 @@ ShellRoot {
         path: Quickshell.env("GITW_PRIVATE_BENCH_GO")
         printErrors: false
         blockLoading: true
+    }
+    FileView {
+        id: settled
+        path: Quickshell.env("GITW_REALISTIC_SETTLED_SAMPLE_GO")
+        printErrors: false
+        blockLoading: true
+    }
+    function markPssSampleReady() {
+        if (waitingForPssSample) return;
+        waitingForPssSample = true;
+        console.warn("BROKER_PULL_SETTLED_READY");
     }
     Component.onCompleted: console.warn("BROKER_PULL_FRONT_DATA " + Quickshell.dataDir)
     function require(ok, why) {
@@ -70,7 +84,29 @@ ShellRoot {
                 if (h.mode !== "inline" && !operationJournalService.admitted) return;
                 if (!go.text()) { go.reload(); return; }
                 h.started = now;
-                gitService.runSyncAction("pull");
+                if (h.preparedMode) {
+                    h.waitingPreparation = true;
+                    if (!h.require(operationJournalService.prepareFixturePull(),"no-write preparation request")) return;
+                    if (h.prepFault === "cancel") revokeTimer.restart();
+                    if (h.prepFault === "stale") {
+                        gitService.repoPath = h.repo + "-other";
+                        gitService.repoPath = h.repo;
+                    }
+                } else gitService.runSyncAction("pull");
+            } else if (h.waitingPreparation && !h.finish) {
+                if (operationJournalService.preparationLost) {
+                    if (!h.require(h.receipts === 0 && !gitService.actionBusy, "no durable phase or Git on preparation refusal")) return;
+                    h.finish = now;
+                    if (h.realistic) h.markPssSampleReady();
+                    console.warn("BROKER_PULL_STATS " + h.maxGap + " " + (h.finish-h.started) + " " + h.pulses);
+                    console.warn("BROKER_PULL_OUTCOME PREP_HELD");
+                    if (!h.realistic) Qt.exit(0);
+                } else if (operationJournalService.preparationComplete) {
+                    h.waitingPreparation = false;
+                    if (!h.require(h.receipts === 0 && !operationJournalService.loadRequested, "preparation not a durable ack")) return;
+                    console.warn("BROKER_PULL_DURABLE_CLOCK " + (now-h.started));
+                    gitService.runSyncAction("pull");
+                }
             } else if (!h.finish && !gitService.actionBusy) {
                 h.finish = now;
                 h.refused = h.fault !== "" || (h.realistic && h.mode === "broker" && gitService.actionExitCode !== 0);
@@ -89,17 +125,19 @@ ShellRoot {
                 if (h.mode === "inline" || h.refused) {
                     if (h.realistic) {
                         if (h.refused) operationJournalService.abortFixtureBroker();
-                        h.holdUntil = now + 500;
+                        h.markPssSampleReady();
                     }
                     else Qt.exit(0);
                 } else operationJournalService.release();
-            } else if (h.finish && h.holdUntil > 0) {
-                if (now >= h.holdUntil) Qt.exit(0);
+            } else if (h.finish && h.waitingForPssSample) {
+                if (settled.text()) Qt.exit(0);
+                else settled.reload();
             } else if (h.finish && operationJournalService.released) {
-                if (h.realistic) h.holdUntil = now + 500;
+                if (h.realistic) h.markPssSampleReady();
                 else Qt.exit(0);
             }
         }
     }
+    Timer { id: revokeTimer; interval: 75; onTriggered: operationJournalService.revokeFixturePreparation() }
     Timer { interval: h.realistic ? 60000 : 22000; running:true; onTriggered: h.require(false, "deadline") }
 }

@@ -199,13 +199,14 @@ Item {
         return audio && Number.isFinite(audio.volume) && audio.volume >= 0
             ? Math.round(audio.volume * 100) + "%" : "—";
     }
-    function setPercent(node, audio, master, percent) {
+    function setPercent(node, audio, kind, percent) {
         if (!connected || !node || !node.ready || !audio || node.audio !== audio
                 || !Number.isFinite(percent) || percent < 0)
             return false;
-        if (master ? node !== output : rows.indexOf(node) < 0)
-            return false;
-        if (!master && Sources.modeFor(sourceState, appIdentity(node).key) === "hide")
+        if (kind === "output" ? node !== output
+                : kind === "input" ? node !== input
+                : kind !== "stream" || rows.indexOf(node) < 0
+                    || Sources.modeFor(sourceState, appIdentity(node).key) === "hide")
             return false;
         const previous = audio.volume;
         const next = percent / 100;
@@ -298,23 +299,24 @@ Item {
         }
         SelectorSlider {
             id: fader
-            objectName: strip.master ? "master-volume-fader" : "stream-volume-fader"
+            objectName: strip.master ? "master-volume-fader"
+                        : strip.microphone ? "input-volume-fader" : "stream-volume-fader"
             anchors.top: detailText.bottom
             anchors.topMargin: 5
             anchors.bottom: level.top
             anchors.bottomMargin: 5
             anchors.horizontalCenter: parent.horizontalCenter
             width: 39
-            visible: !strip.microphone
+            anchors.horizontalCenterOffset: strip.microphone ? 17 : 0
             selectorProfile: "step"
             compactVerticalStep: true
             responsiveHardware: true
-            enabledSlider: !strip.microphone && !!strip.audio && Number.isFinite(strip.audio.volume) && strip.audio.volume >= 0
+            enabledSlider: !!strip.audio && Number.isFinite(strip.audio.volume) && strip.audio.volume >= 0
             minimumValue: 0
             maximumValue: Math.max(100, Math.ceil(currentValue))
             currentValue: enabledSlider ? strip.audio.volume * 100 : 0
             valueStep: 1
-            Accessible.name: strip.label + " " + strip.detail + " volume"
+            Accessible.name: strip.label + " " + strip.detail + (strip.microphone ? " gain" : " volume")
             onStepGestureActiveChanged: {
                 strip.gestureNode = stepGestureActive ? strip.node : null;
                 strip.gestureAudio = stepGestureActive ? strip.audio : null;
@@ -323,7 +325,7 @@ Item {
                 if (stepGestureActive && (strip.gestureNode !== strip.node
                         || strip.gestureAudio !== strip.audio))
                     return;
-                pane.setPercent(strip.node, strip.audio, strip.master, percent);
+                pane.setPercent(strip.node, strip.audio, strip.kind, percent);
             }
         }
         GohuText {
@@ -331,11 +333,20 @@ Item {
             anchors.bottom: mute.top
             anchors.bottomMargin: 4
             anchors.horizontalCenter: parent.horizontalCenter
-            text: !strip.microphone ? pane.displayVolume(strip.audio)
-                  : !strip.audio ? "NO DEFAULT MIC"
-                  : strip.audio.muted ? "MIC MUTED"
-                  : pane.meterMatches && pane.meterPeak >= 0 ? "MIC LIVE"
-                  : pane.meterMatches ? "METER STARTING" : "METER OFF"
+            text: pane.displayVolume(strip.audio)
+            horizontalAlignment: Text.AlignHCenter
+            anchors.horizontalCenterOffset: strip.microphone ? 17 : 0
+            color: Colors.cyan
+        }
+        GohuText {
+            visible: strip.microphone
+            anchors.baseline: level.baseline
+            anchors.horizontalCenter: meterTrack.horizontalCenter
+            font.pixelSize: 9
+            text: !strip.audio ? "—"
+                  : strip.audio.muted ? "MUTED"
+                  : pane.meterMatches && pane.meterPeak >= 0 ? "LIVE"
+                  : pane.meterMatches ? "STARTING" : "OFF"
             color: Colors.cyan
         }
         Rectangle {
@@ -348,6 +359,7 @@ Item {
             anchors.bottomMargin: 5
             anchors.horizontalCenter: parent.horizontalCenter
             width: 23
+            anchors.horizontalCenterOffset: -24
             color: Colors.black
             border.color: Colors.cyan
             clip: true

@@ -60,6 +60,12 @@ class StartupIdentity(unittest.TestCase):
         self.assertIn("Loading Top Bar", overlay.STAGES[1]["DOCK_FRAME"][1])
         self.assertEqual(overlay.COMPLETE_VISIBLE_MS, 220)
 
+    def test_disclosure_requests_both_pointer_events_without_keyboard_focus(self):
+        source = HELPER.read_text()
+        self.assertIn("area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)", source)
+        self.assertIn("Layer.set_keyboard_mode(win,Layer.KeyboardMode.NONE)", source)
+        self.assertIn("POCKET if expanded else DISCLOSE", source)
+
     def test_diagnostic_durations_and_incomplete_rows(self):
         report = overlay.StartupReport(1_000_000_000)
         self.assertEqual([r[2] for r in report.rows(1_010_000_000)],

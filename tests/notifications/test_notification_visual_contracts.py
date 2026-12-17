@@ -231,4 +231,11 @@ assert 'CloseButton {' in top_buttons
 assert 'root.dismissNotification(notificationEntry.notificationId)' in top_buttons
 assert 'onCloseRequested:' in top_buttons
 
+
+# Card dismiss uses the same non-destructive action face as managed Close.
+dismiss = HUB.split('objectName: "dismissNotificationButton"', 1)[1].split("// ===== NOTIFICATION TITLE", 1)[0]
+assert "useStandardActionFace: true" in dismiss
+assert "root.dismissNotification(notificationEntry.notificationId)" in dismiss
+assert "managedCloseBlackBacking: true" in HUB
+
 print("Notification visual contracts: PASS")

@@ -1,0 +1,17 @@
+name: Projector private command wire
+on:
+  pull_request:
+    paths:
+      - tests/projector/private_command_wire_witness.py
+      - .github/workflows/projector-private-command-wire.yml
+permissions:
+  contents: read
+jobs:
+  private-command-wire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -I tests/projector/private_command_wire_witness.py

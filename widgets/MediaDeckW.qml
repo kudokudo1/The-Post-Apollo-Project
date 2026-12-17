@@ -20,71 +20,103 @@ PanelWindow {
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
-    // The dark screen plane and cyan line stay put. The material-colored
-    // wall between them is local to the display and cassette pockets.
+    // The cyan floor line sits *in* the cut, not on top of the
+    // housing. Only the two dark screen pockets get this treatment.
     component RecessedScreenPocket: SectionFrame {
         id: pocket
         required property var housingPalette
-        readonly property real inner: Math.min(6, width / 4, height / 4)
-        readonly property color shadow: Qt.darker(housingPalette.recess, 1.45)
+        borderVisible: false
+        readonly property real inner: Math.min(10, width / 4, height / 4)
+        readonly property real inlay: Math.floor(inner * 0.65) + 0.5
+        readonly property color shadow: Qt.darker(housingPalette.recess, 2.35)
         readonly property color plasticHighlight: housingPalette.highlight
         readonly property color reflection: Qt.rgba(plasticHighlight.r,
-            plasticHighlight.g, plasticHighlight.b, 0.33)
+            plasticHighlight.g, plasticHighlight.b, 0.44)
+
+        function cyan(alpha) {
+            return Qt.rgba(borderColor.r, borderColor.g, borderColor.b,
+                           borderColor.a * borderOpacity * alpha);
+        }
 
         Shape {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            visible: pocket.inner > 1
-            z: 0.5  // above the opaque fill, below content and the cyan rim
+            visible: pocket.inner > 2
+            z: 0.5  // above the dark fill, below the screen contents
 
-            // Mitered corners give four continuous, square inner walls.
+            // Square mitered walls. The small cyan reflection is deep in
+            // the bevel, separated from the plastic face by a dark groove.
             ShapePath {
                 strokeWidth: -1
-                startX: 1; startY: 1
+                startX: 0; startY: 0
                 fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: 1; y2: pocket.inner
+                    x1: 0; x2: 0; y1: 0; y2: pocket.inner
                     GradientStop { position: 0; color: pocket.shadow }
+                    GradientStop { position: 0.28; color: pocket.shadow }
+                    GradientStop { position: 0.63; color: pocket.cyan(0.22) }
                     GradientStop { position: 1; color: "transparent" }
                 }
-                PathLine { x: pocket.width - 1; y: 1 }
+                PathLine { x: pocket.width; y: 0 }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
                 PathLine { x: pocket.inner; y: pocket.inner }
             }
             ShapePath {
                 strokeWidth: -1
-                startX: 1; startY: 1
+                startX: 0; startY: 0
                 fillGradient: LinearGradient {
-                    x1: 1; x2: pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: Qt.rgba(pocket.shadow.r, pocket.shadow.g, pocket.shadow.b, 0.80) }
+                    x1: 0; x2: pocket.inner; y1: 0; y2: 0
+                    GradientStop { position: 0; color: pocket.shadow }
+                    GradientStop { position: 0.24; color: pocket.shadow }
+                    GradientStop { position: 0.63; color: pocket.cyan(0.19) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.inner }
                 PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
-                PathLine { x: 1; y: pocket.height - 1 }
+                PathLine { x: 0; y: pocket.height }
             }
             ShapePath {
                 strokeWidth: -1
-                startX: pocket.width - 1; startY: 1
+                startX: pocket.width; startY: 0
                 fillGradient: LinearGradient {
-                    x1: pocket.width - 1; x2: pocket.width - pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: Qt.rgba(pocket.reflection.r, pocket.reflection.g, pocket.reflection.b, 0.24) }
+                    x1: pocket.width; x2: pocket.width - pocket.inner; y1: 0; y2: 0
+                    GradientStop { position: 0; color: Qt.alpha(pocket.reflection, 0.27) }
+                    GradientStop { position: 0.26; color: pocket.shadow }
+                    GradientStop { position: 0.63; color: pocket.cyan(0.24) }
                     GradientStop { position: 1; color: "transparent" }
                 }
-                PathLine { x: pocket.width - 1; y: pocket.height - 1 }
+                PathLine { x: pocket.width; y: pocket.height }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
             }
             ShapePath {
                 strokeWidth: -1
-                startX: 1; startY: pocket.height - 1
+                startX: 0; startY: pocket.height
                 fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: pocket.height - 1; y2: pocket.height - pocket.inner
+                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.inner
                     GradientStop { position: 0; color: pocket.reflection }
+                    GradientStop { position: 0.26; color: pocket.shadow }
+                    GradientStop { position: 0.63; color: pocket.cyan(0.30) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
-                PathLine { x: pocket.width - 1; y: pocket.height - 1 }
+                PathLine { x: pocket.width; y: pocket.height }
+            }
+            ShapePath {
+                strokeColor: pocket.cyan(0.83)
+                strokeWidth: 1
+                fillColor: "transparent"
+                startX: pocket.inlay; startY: pocket.height - pocket.inlay
+                PathLine { x: pocket.inlay; y: pocket.inlay }
+                PathLine { x: pocket.width - pocket.inlay; y: pocket.inlay }
+            }
+            ShapePath {
+                strokeColor: pocket.cyan(1)
+                strokeWidth: 1
+                fillColor: "transparent"
+                startX: pocket.width - pocket.inlay; startY: pocket.inlay
+                PathLine { x: pocket.width - pocket.inlay; y: pocket.height - pocket.inlay }
+                PathLine { x: pocket.inlay; y: pocket.height - pocket.inlay }
             }
         }
     }

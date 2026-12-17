@@ -121,7 +121,7 @@ Rectangle {
     property color keyboardSelectedFillColor: redActionFace ? Colors.yellow : selectedFillColor
 
     property color idleForegroundColor: redActionFace ? Colors.white : accentColor
-    property color hoverForegroundColor: redActionFace ? Colors.white : Colors.orange
+    property color hoverForegroundColor: Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange
     property color pressedForegroundColor: Colors.black
     property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta
     property color keyboardSelectedForegroundColor: hoverForegroundColor

@@ -59,6 +59,7 @@ Item {
     property bool managedWashSafePerimeter: false
     property bool managedCloseBlackBacking: true
     property var managedHeaderPlasticMaterial: null
+    property bool managedHeaderPlasticKeepsGeometry: false
     property string managedCloseAccessibleName: "Close " + widgetName
     property string managedReloadAccessibleName: "Reload " + widgetName
     property string soulExplanation: ""
@@ -199,6 +200,7 @@ Item {
                 closeBlackBacking: panelFrame.managedCloseBlackBacking
                 interiorGlowEnabled: panelFrame.managedInteriorGlowEnabled
                 headerPlasticMaterial: panelFrame.managedHeaderPlasticMaterial
+                headerPlasticKeepsGeometry: panelFrame.managedHeaderPlasticKeepsGeometry
                 closeAccessibleName: panelFrame.managedCloseAccessibleName
                 reloadAccessibleName: panelFrame.managedReloadAccessibleName
                 borderColor: panelFrame.borderColor

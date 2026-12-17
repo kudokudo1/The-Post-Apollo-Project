@@ -31,23 +31,19 @@ DeckButton {
         id: hardFace
         property color color: "transparent"
         property real chamfer: 2
-        property alias border: paintBorder
-        QtObject {
-            id: paintBorder
-            property color color: "transparent"
-            property real width: 0
-        }
+        property color edgeInk: "transparent"
+        property real edgeWidth: 0
         Shape {
             anchors.fill: parent
             ShapePath {
                 id: contour
                 startX: r
                 startY: e
-                strokeColor: paintBorder.color
-                strokeWidth: paintBorder.width > 0 ? paintBorder.width : -1
+                strokeColor: hardFace.edgeInk
+                strokeWidth: hardFace.edgeWidth > 0 ? hardFace.edgeWidth : -1
                 fillColor: hardFace.color
                 joinStyle: ShapePath.MiterJoin
-                readonly property real e: paintBorder.width / 2
+                readonly property real e: hardFace.edgeWidth / 2
                 readonly property real r: Math.min(hardFace.chamfer, hardFace.width / 2, hardFace.height / 2)
                 readonly property real w: hardFace.width - e
                 readonly property real h: hardFace.height - e
@@ -68,8 +64,8 @@ DeckButton {
             objectName: "mediaDeckTransportSocket"
             chamfer: 3
             color: key.compactMaterial.recess
-            border.width: 1
-            border.color: key.compactMaterial.edge
+            edgeWidth: 1
+            edgeInk: key.compactMaterial.edge
             Rectangle {
                 objectName: "mediaDeckTransportSocketLip"
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
@@ -86,8 +82,8 @@ DeckButton {
                 height: parent.height - 4
                 chamfer: 2
                 color: key.compactMaterial.base
-                border.width: 1
-                border.color: key.compactRim
+                edgeWidth: 1
+                edgeInk: key.compactRim
                 PlasticGrain {
                     anchors.fill: parent
                     anchors.margins: 2

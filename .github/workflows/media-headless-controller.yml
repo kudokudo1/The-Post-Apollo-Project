@@ -371,7 +371,11 @@ jobs:
                           return;
                       }
                       console.info("HIFI_HEADER_STATE_RIM_PASS");
-                      if (!frame.grabToImage(image => {
+                      input.mouseMove(close, close.width / 2, close.height / 2);
+                      const capOrigin = closeFace.mapToItem(frame, 0, 0);
+                      console.info("HIFI_HOVER_CAP_PIXELS", Math.round(capOrigin.x), Math.round(capOrigin.y),
+                          Math.round(closeFace.width), Math.round(closeFace.height));
+                      if (!close.hovered || !frame.grabToImage(image => {
                           if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG")))
                               console.info("HIFI_BEVEL_OPEN_PASS");
                           Qt.quit();
@@ -409,7 +413,8 @@ jobs:
           grep -q 'INFO qml: HIFI_RENDERED_WHITE_INK_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_BEVEL_OPEN_PASS' "$work/log"
-          python3 - "$work/housing.png" <<'PY'
+          python3 - "$work/housing.png" "$work/log" <<'PY'
+          import re
           import sys
           from PIL import Image
 
@@ -420,6 +425,15 @@ jobs:
           straight_edges = [(10, 0), (10, height - 1), (0, 10), (width - 1, 10)]
           assert all(image.getpixel(pt)[3] < 64 for pt in corners), [image.getpixel(pt) for pt in corners]
           assert all(image.getpixel(pt)[3] > 192 for pt in straight_edges), [image.getpixel(pt) for pt in straight_edges]
+          witness = re.search(r"HIFI_HOVER_CAP_PIXELS (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
+          assert witness, "Missing actual hover cap sample location"
+          x, y, w, h = map(int, witness.groups())
+          cap_pixel = image.getpixel((x + w - 6, y + h - 6))[:3]
+          assert max(abs(a-b) for a,b in zip(cap_pixel, (48,28,58))) <= 24, cap_pixel
+          core = [image.getpixel((a,b))[:3]
+                  for a in range(x + 5, x + w - 5) for b in range(y + 4, y + h - 4)]
+          assert any(max(abs(a-b) for a,b in zip(p, (209,96,65))) <= 24 for p in core), "No red hover glyph"
+          print("HIFI_HEADER_HOVER_PIXELS_PASS")
           print("HIFI_BEVEL_PIXELS_PASS")
           PY
           grep -q 'INFO qml: HIFI_HEADER_STATE_RIM_PASS' "$work/log"

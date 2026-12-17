@@ -136,7 +136,8 @@ Scope {
         case "track-checkout": return "CONTROL/TRACK-CHECKOUT";
         case "push": return "CONTROL/PUSH";
         case "branch-create": return "BRANCH_WORKSPACE/CREATE";
-        case "commit-create": return "CHANGES/COMMIT";
+        case "commit-create":
+        case "commit-amend": return "CHANGES/COMMIT";
         default: return "";
         }
     }
@@ -148,6 +149,11 @@ Scope {
 
     function requestCommitCreateJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
         return requestSyncJournal(phase, "commit-create", repository, epoch, operationId,
+            snapshot, metadata, detail, succeeded);
+    }
+
+    function requestCommitAmendJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
+        return requestSyncJournal(phase, "commit-amend", repository, epoch, operationId,
             snapshot, metadata, detail, succeeded);
     }
 

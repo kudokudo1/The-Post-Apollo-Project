@@ -2713,8 +2713,8 @@ Item {
                             && root.changesService.conflictCount === 0
                             && (
                                 root.commitAmend
-                                || root.commitAllowEmpty
-                                || (
+                                ? root.changesService.amendTargetReady
+                                : root.commitAllowEmpty || (
                                     root.changesService.stagedCount > 0
                                     && commitInput.text.trim().length > 0
                                 )
@@ -2725,7 +2725,10 @@ Item {
                                 root.commitAmend,
                                 root.commitSign,
                                 root.commitAllowEmpty,
-                                root.commitNoVerify
+                                root.commitNoVerify,
+                                root.commitAmend ? root.changesService.headSha : "",
+                                root.commitAmend ? root.changesService.currentBranch : "",
+                                root.commitAmend ? root.changesService.signingDefault : undefined
                             )
                     }
 

@@ -4,6 +4,7 @@ on:
     paths:
       - "widgets/GitOperationsView.qml"
       - "widgets/GitW.qml"
+      - "widgets/GitChangesView.qml"
       - "services/git/GitOperationJournalService.qml"
       - "services/git/GitJournalClient.qml"
       - "services/git/GitJournalClientCore.qml"

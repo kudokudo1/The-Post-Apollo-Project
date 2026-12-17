@@ -10,8 +10,15 @@ Scope {
     property var operationJournal: null
     property var snapshotService: null
     property int selectionEpoch: 0
-    property var commitCreateIntent: null
-    property var commitCreatePending: null
+    property var commitReceiptIntent: null
+    property var commitReceiptPending: null
+    property string inspectingRepository: ""
+    property int inspectingEpoch: -1
+    property string inspectedRepository: ""
+    property int inspectedEpoch: -1
+    readonly property bool amendTargetReady: !refreshing && !actionBusy && conflictCount === 0
+        && inspectedRepository.length > 0 && inspectedRepository === String(repositoryPath || "").trim()
+        && inspectedEpoch === selectionEpoch && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(headSha)
 
     property bool refreshing: false
     property bool actionBusy: false
@@ -148,6 +155,8 @@ Scope {
         if (refreshing || actionBusy)
             return false;
 
+        inspectedRepository = "";
+        inspectedEpoch = -1;
         if (!repo) {
             files = [];
             stashes = [];
@@ -178,6 +187,8 @@ Scope {
             return false;
         }
 
+        inspectingRepository = repo;
+        inspectingEpoch = selectionEpoch;
         refreshing = true;
         lastError = "";
 
@@ -223,7 +234,7 @@ Scope {
                 '    [ -n "$trailer" ] && printf "HEADTRAILER\\t%s\\n" "$trailer"',
                 '  done',
                 'fi',
-                "git -C \"$repo\" diff --cached --numstat 2>/dev/null | awk 'BEGIN{a=0;d=0;b=0} $1==\"-\" || $2==\"-\" {b++; next} {a+=$1; d+=$2} END{printf \"STAGEDSTAT\\\\t%d\\\\t%d\\\\t%d\\\\n\",a,d,b}'",
+                "git -C \"$repo\" diff --cached --numstat 2>/dev/null | awk 'BEGIN{a=0;d=0;b=0} $1==\"-\" || $2==\"-\" {b++; next} {a+=$1; d+=$2} END{printf \"STAGEDSTAT\\t%d\\t%d\\t%d\\n\",a,d,b}'",
                 'sign_default="$(git -C "$repo" config --bool commit.gpgSign 2>/dev/null || true)"',
                 'sign_key="$(git -C "$repo" config user.signingkey 2>/dev/null || true)"',
                 'sign_format="$(git -C "$repo" config gpg.format 2>/dev/null || true)"',
@@ -478,7 +489,13 @@ Scope {
             return;
         }
 
+        if (inspectingRepository !== String(repositoryPath || "").trim() || inspectingEpoch !== selectionEpoch) {
+            Qt.callLater(refresh);
+            return;
+        }
         parseInspection(inspectStdoutText);
+        inspectedRepository = inspectingRepository;
+        inspectedEpoch = inspectingEpoch;
         lastError = "";
         refreshed();
     }
@@ -1253,8 +1270,8 @@ Scope {
 
     function clearPendingMutation() {
         pendingJournalId = "";
-        commitCreateIntent = null;
-        commitCreatePending = null;
+        commitReceiptIntent = null;
+        commitReceiptPending = null;
         pendingBeforeSnapshot = null;
         pendingSnapshotRequest = "";
         snapshotPhase = "";
@@ -1347,6 +1364,16 @@ Scope {
                 '    verify_arg=""',
                 '    case ":$commit_opts:" in *:sign:*) sign_arg="-S" ;; esac',
                 '    case ":$commit_opts:" in *:no-verify:*) verify_arg="--no-verify" ;; esac',
+                '    if [ -n "$expected_commit_witness" ]; then',
+                '      signing_scope=""',
+                '      if [ "$amend" = "1" ]; then signing_scope=amend; fi',
+                '      observed="$(commit_create_witness "$repo" exact "$signing_scope")" || observed=""',
+                '      if [ "${observed%% *}" != "$expected_commit_witness" ]; then',
+                '        if [ "$amend" = "1" ]; then printf "REFUSED\\tAMEND REPOSITORY, HEAD, INDEX OR SIGNING POLICY CHANGED OR UNAVAILABLE\\n";',
+                '        else printf "REFUSED\\tCOMMIT REPOSITORY, HEAD OR INDEX CHANGED OR UNAVAILABLE\\n"; fi',
+                '        exit 28',
+                '      fi',
+                '    fi',
                 '    if [ "$amend" = "1" ]; then',
                 '      if [ -n "$message" ]; then',
                 '        git -C "$repo" commit --amend $sign_arg $verify_arg -m "$message" || exit $?',
@@ -1356,10 +1383,6 @@ Scope {
                 '      printf "OK\\tAMENDED HEAD\\n"',
                 '    else',
                 '      [ -n "$message" ] || { printf "REFUSED\\tCOMMIT MESSAGE REQUIRED\\n"; exit 24; }',
-                '      if [ -n "$expected_commit_witness" ]; then',
-                '        observed="$(commit_create_witness "$repo")" || observed=""',
-                '        [ "${observed%% *}" = "$expected_commit_witness" ] || { printf "REFUSED\\tCOMMIT REPOSITORY, HEAD OR INDEX CHANGED OR UNAVAILABLE\\n"; exit 28; }',
-                '      fi',
                 '      if [ "$allow_empty" = "1" ]; then',
                 '        git -C "$repo" commit $sign_arg $verify_arg --allow-empty -m "$message" || exit $?',
                 '      else',
@@ -1689,7 +1712,7 @@ Scope {
         return true;
     }
 
-    function runAction(operation, a, b, c, d) {
+    function runAction(operation, a, b, c, d, amendApproval) {
         const repo = String(repositoryPath || "").trim();
         const op = String(operation || "").trim();
 
@@ -1699,6 +1722,15 @@ Scope {
         if ((operationJournal && !snapshotService)
                 || (snapshotService && !operationJournal)) {
             lastError = "JOURNAL + SNAPSHOT SERVICES MUST BE PAIRED";
+            return false;
+        }
+
+        const isAmend = op === "commit" && String(b || "") === "1";
+        if (isAmend && (!amendTargetReady || !amendApproval
+                || amendApproval.head !== headSha || amendApproval.branch !== currentBranch
+                || amendApproval.signingDefault !== signingDefault
+                || !operationJournal || typeof operationJournal.requestCommitAmendJournal !== "function")) {
+            lastError = "AMEND TARGET NOT CURRENT // REFRESH CHANGES AND CONFIRM THE DISPLAYED HEAD";
             return false;
         }
 
@@ -1730,10 +1762,12 @@ Scope {
         if (!operationJournal && !snapshotService)
             return executePendingAction();
 
-        if (op === "commit" && pendingArguments[1] !== "1"
-                && typeof operationJournal.requestCommitCreateJournal === "function") {
-            commitCreateIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
-                writer: operationJournal, arguments: Object.freeze(pendingArguments.slice())});
+        if (op === "commit" && (isAmend || typeof operationJournal.requestCommitCreateJournal === "function")) {
+            commitReceiptIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
+                action: isAmend ? "commit-amend" : "commit-create", writer: operationJournal,
+                approvedHead: isAmend ? amendApproval.head : "", approvedBranch: isAmend ? amendApproval.branch : "",
+                approvedSigningDefault: isAmend ? amendApproval.signingDefault : undefined,
+                arguments: Object.freeze(pendingArguments.slice())});
         }
         snapshotPhase = "BEFORE";
         pendingSnapshotRequest = snapshotService.capture(
@@ -1765,7 +1799,7 @@ Scope {
         return runAction("unstage-all", "", "", "", "");
     }
 
-    function commit(message, amend, sign, allowEmpty, noVerify) {
+    function commit(message, amend, sign, allowEmpty, noVerify, approvedHead, approvedBranch, approvedSigningDefault) {
         const options = [];
         if (sign)
             options.push("sign");
@@ -1777,7 +1811,9 @@ Scope {
             String(message || "").trim(),
             amend ? "1" : "0",
             options.join(":"),
-            allowEmpty ? "1" : "0"
+            allowEmpty ? "1" : "0",
+            amend ? {head: String(approvedHead || ""), branch: String(approvedBranch || ""),
+                signingDefault: approvedSigningDefault} : null
         );
     }
 
@@ -1933,7 +1969,7 @@ Scope {
         );
     }
 
-    function createCommitIntentCurrent(intent) {
+    function commitIntentCurrent(intent) {
         return intent && actionBusy && pendingOperation === "commit"
             && operationJournal === intent.writer && selectionEpoch === intent.epoch
             && String(repositoryPath || "").trim() === intent.repository
@@ -1941,28 +1977,35 @@ Scope {
             && pendingArguments.every((value, i) => value === intent.arguments[i]);
     }
 
-    function receiveCommitCreateReceipt(receipt) {
-        const pending = commitCreatePending;
-        const intent = commitCreateIntent;
-        if (!pending || !intent || !receipt || receipt.action !== "commit-create")
+    function requestCommitReceipt(intent, phase, id, snapshot, metadata, detail, succeeded) {
+        if (intent.action === "commit-amend")
+            return intent.writer.requestCommitAmendJournal(phase, intent.repository, intent.epoch,
+                id, snapshot, metadata, detail, succeeded);
+        return intent.writer.requestCommitCreateJournal(phase, intent.repository, intent.epoch,
+            id, snapshot, metadata, detail, succeeded);
+    }
+
+    function receiveCommitReceipt(receipt) {
+        const pending = commitReceiptPending;
+        const intent = commitReceiptIntent;
+        if (!pending || !intent || !receipt || receipt.action !== intent.action)
             return;
         const ticket = pending.ticket;
         if (receipt.requestId !== ticket.requestId || receipt.phase !== ticket.phase
                 || receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch
                 || (ticket.phase !== "BEFORE" && receipt.operationId !== ticket.operationId))
             return;
-        commitCreatePending = null;
+        commitReceiptPending = null;
 
         if (ticket.phase === "BEFORE") {
             if (receipt.acknowledged !== true || typeof receipt.operationId !== "string" || !receipt.operationId) {
                 failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + String(receipt.error || "NO DURABLE BEFORE RECORD"));
                 return;
             }
-            if (!createCommitIntentCurrent(intent)) {
-                const cancel = intent.writer.requestCommitCreateJournal("CANCEL", intent.repository, intent.epoch,
-                    receipt.operationId, pendingBeforeSnapshot, null, "COMMIT CANCELLED BEFORE GIT // REPOSITORY OR APPROVED INPUT CHANGED", false);
+            if (!commitIntentCurrent(intent)) {
+                const cancel = requestCommitReceipt(intent, "CANCEL", receipt.operationId, pendingBeforeSnapshot, null, "COMMIT CANCELLED BEFORE GIT // REPOSITORY OR APPROVED INPUT CHANGED", false);
                 if (cancel)
-                    commitCreatePending = {ticket: cancel};
+                    commitReceiptPending = {ticket: cancel};
                 else
                     failBeforeSnapshot("COMMIT CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
                 return;
@@ -1985,7 +2028,7 @@ Scope {
     function finalizeMutation(afterSnapshot, snapshotWarning) {
         const detail = String(pendingActionDetail || "");
         let warning = String(snapshotWarning || "");
-        const intent = commitCreateIntent;
+        const intent = commitReceiptIntent;
         if (intent && afterSnapshot && afterSnapshot.repository !== intent.repository) {
             afterSnapshot = null;
             warning = "AFTER SNAPSHOT REPOSITORY CHANGED";
@@ -2005,10 +2048,9 @@ Scope {
             };
 
         if (intent && pendingJournalId) {
-            const ticket = intent.writer.requestCommitCreateJournal("AFTER", intent.repository, intent.epoch,
-                pendingJournalId, snapshot, null, warning ? detail + " // " + warning : detail, pendingActionSuccess);
+            const ticket = requestCommitReceipt(intent, "AFTER", pendingJournalId, snapshot, null, warning ? detail + " // " + warning : detail, pendingActionSuccess);
             if (ticket)
-                commitCreatePending = {ticket: ticket, detail: detail, warning: warning};
+                commitReceiptPending = {ticket: ticket, detail: detail, warning: warning};
             else
                 finishMutationUi(detail, warning, false, intent.writer.storageError);
             return;
@@ -2124,7 +2166,7 @@ Scope {
             return;
         }
 
-        if (commitCreateIntent && String(repositoryPath || "").trim() !== commitCreateIntent.repository) {
+        if (commitReceiptIntent && String(repositoryPath || "").trim() !== commitReceiptIntent.repository) {
             finalizeMutation(null, "AFTER SNAPSHOT REPOSITORY CHANGED");
             return;
         }
@@ -2146,7 +2188,7 @@ Scope {
     Connections {
         target: root.operationJournal
         ignoreUnknownSignals: true
-        function onJournalReceipt(receipt) { root.receiveCommitCreateReceipt(receipt); }
+        function onJournalReceipt(receipt) { root.receiveCommitReceipt(receipt); }
     }
 
     Connections {
@@ -2163,28 +2205,38 @@ Scope {
 
             if (root.snapshotPhase === "BEFORE") {
                 root.snapshotPhase = "";
-                const intent = root.commitCreateIntent;
+                const intent = root.commitReceiptIntent;
                 if (intent && (!snapshot || snapshot.repository !== intent.repository
-                        || !root.createCommitIntentCurrent(intent))) {
+                        || !root.commitIntentCurrent(intent))) {
                     root.failBeforeSnapshot("COMMIT REPOSITORY OR APPROVED INPUT CHANGED");
                     return;
                 }
                 const beforeSnapshot = root.journalSnapshot(snapshot, "BEFORE");
                 delete beforeSnapshot.commitCreateWitness;
+                delete beforeSnapshot.amendSigningDefault;
                 root.pendingBeforeSnapshot = root.cloneSnapshot(beforeSnapshot);
                 if (intent) {
+                    if (intent.action === "commit-amend"
+                            && (snapshot.head !== intent.approvedHead || snapshot.branch !== intent.approvedBranch
+                                || Number((snapshot.workingState || {}).conflictCount || 0) !== 0)) {
+                        root.failBeforeSnapshot("AMEND DISPLAYED HEAD OR BRANCH CHANGED OR INDEX HAS CONFLICTS");
+                        return;
+                    }
+                    if (intent.action === "commit-amend" && snapshot.amendSigningDefault !== intent.approvedSigningDefault) {
+                        root.failBeforeSnapshot("AMEND DISPLAYED SIGNING POLICY CHANGED OR UNAVAILABLE");
+                        return;
+                    }
                     const witness = String(snapshot.commitCreateWitness || "");
                     if (!/^[a-f0-9]{64}$/.test(witness)) {
                         root.failBeforeSnapshot("COMMIT REPOSITORY, HEAD OR INDEX NOT VERIFIED");
                         return;
                     }
-                    const ticket = intent.writer.requestCommitCreateJournal("BEFORE", intent.repository, intent.epoch,
-                        "", beforeSnapshot, root.mutationContext(), "", false);
+                    const ticket = root.requestCommitReceipt(intent, "BEFORE", "", beforeSnapshot, root.mutationContext(), "", false);
                     if (!ticket) {
                         root.failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + intent.writer.storageError);
                         return;
                     }
-                    root.commitCreatePending = {ticket: ticket, witness: witness};
+                    root.commitReceiptPending = {ticket: ticket, witness: witness};
                     return;
                 }
 

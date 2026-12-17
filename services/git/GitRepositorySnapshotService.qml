@@ -74,9 +74,10 @@ Scope {
             [
                 'repo="$1"',
                 CommitCreateWitness.shellFunction(),
-                'commit_create_start=""',
-                'if [ "$5" = "commit-create" ]; then',
-                '  commit_create_start="$(commit_create_witness "$repo" staging)" || commit_create_start=""',
+                'commit_create_start=""; signing_scope=""',
+                'if [ "$5" = "commit-amend" ]; then signing_scope=amend; fi',
+                'if [ -n "$5" ]; then',
+                '  commit_create_start="$(commit_create_witness "$repo" staging "$signing_scope")" || commit_create_start=""',
                 'fi',
                 'profile="$2"',
                 'push_remote="$3"',
@@ -147,11 +148,11 @@ Scope {
                 '  wt_dirty="$(git -C "$wt" status --porcelain=v1 --untracked-files=all 2>/dev/null | wc -l | tr -d " ")"',
                 '  printf "WORKTREE\\t%s\\t%s\\t%s\\t%s\\n" "$wt" "$wt_head" "$wt_branch" "$wt_dirty"',
                 'done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | sed -n "s/^worktree //p")',
-                'if [ "$5" = "commit-create" ]; then',
-                '  admission="$(commit_create_witness "$repo")" || admission=""',
-                '  commit_create_end="$(commit_create_witness "$repo" staging)" || commit_create_end=""',
+                'if [ -n "$5" ]; then',
+                '  admission="$(commit_create_witness "$repo" exact "$signing_scope")" || admission=""',
+                '  commit_create_end="$(commit_create_witness "$repo" staging "$signing_scope")" || commit_create_end=""',
                 '  if [ -z "$commit_create_start" ] || [ "$commit_create_start" != "$commit_create_end" ]; then admission=""; fi',
-                '  printf "COMMITCREATE\\t%s\\n" "${admission%% *}"',
+                '  printf "COMMITCREATE\\t%s\\t%s\\n" "${admission%% *}" "${admission##* }"',
                 'fi'
             ].join("\n"),
             "git-repository-snapshot",
@@ -159,7 +160,7 @@ Scope {
             selectedProfile,
             pushRemote,
             branchCreateStartSpec(),
-            CommitCreateWitness.applies(pendingLabel, pendingContext) ? "commit-create" : ""
+            CommitCreateWitness.mode(pendingLabel, pendingContext)
         ]);
 
         return requestId;
@@ -181,6 +182,7 @@ Scope {
         const lines = String(text || "").split("\n");
 
         let commitCreateWitness;
+        let amendSigningDefault;
         let branchCreateStartOid;
         let branch = "";
         let head = "";
@@ -223,7 +225,10 @@ Scope {
             }
 
             if (line.indexOf("COMMITCREATE\t") === 0) {
-                commitCreateWitness = line.slice(13);
+                const fields = line.split("\t");
+                commitCreateWitness = fields[1];
+                if (fields[2] === "true" || fields[2] === "false")
+                    amendSigningDefault = fields[2] === "true";
                 continue;
             }
 
@@ -358,6 +363,7 @@ Scope {
         return {
             snapshotVersion: 1,
             commitCreateWitness: commitCreateWitness,
+            amendSigningDefault: amendSigningDefault,
             branchCreateStartOid: branchCreateStartOid,
             snapshotProfile: snapshotProfile,
             pushRouteDigest: pushRouteDigest,

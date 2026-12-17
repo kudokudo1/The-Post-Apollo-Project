@@ -1,10 +1,12 @@
 .pragma library
 
-function applies(label, context) {
+function mode(label, context) {
     const value = context || {};
-    return label === "CHANGES BEFORE // COMMIT"
-        && value.source === "GitChangesService" && value.operation === "commit"
-        && Array.isArray(value.arguments) && value.arguments[1] !== "1";
+    if (label !== "CHANGES BEFORE // COMMIT" || value.source !== "GitChangesService"
+            || value.operation !== "commit" || !Array.isArray(value.arguments))
+        return "";
+    return value.arguments[1] === "1" ? "commit-amend"
+        : value.arguments[1] === "0" ? "commit-create" : "";
 }
 
 // One read-only recipe for admission and dispatch. Use Git's real index path
@@ -26,9 +28,19 @@ function shellFunction() {
         '  fi',
         '  index_file="$(git -C "$1" rev-parse --path-format=absolute --git-path index 2>/dev/null)" || exit 1',
         '  [ -n "$index_file" ] || exit 1',
+        '  sign_default=unbound; sign_format=""; signing_key=""',
+        '  if [ "$3" = "amend" ]; then',
+        '    sign_default="$(git -C "$1" config --bool --get commit.gpgSign 2>/dev/null)"; sign_status=$?',
+        '    if [ "$sign_status" -eq 1 ]; then sign_default=false; elif [ "$sign_status" -ne 0 ]; then exit 1; fi',
+        '    case "$sign_default" in true|false) ;; *) exit 1 ;; esac',
+        '    sign_format="$(git -C "$1" config --get gpg.format 2>/dev/null)"; format_status=$?',
+        '    [ "$format_status" -le 1 ] || exit 1',
+        '    signing_key="$(git -C "$1" config --get user.signingkey 2>/dev/null)"; key_status=$?',
+        '    [ "$key_status" -le 1 ] || exit 1',
+        '  fi',
         '  if [ "$2" = "staging" ]; then',
         '    {',
-        '      printf "%s\\0%s\\0%s\\0%s\\0" "$bed" "$head_name" "$head_oid" "$index_file"',
+        '      printf "%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0" "$bed" "$head_name" "$head_oid" "$index_file" "$sign_default" "$sign_format" "$signing_key"',
         '      git -C "$1" ls-files --stage -z 2>/dev/null || exit 1',
         '      printf "\\0"',
         '      git -C "$1" diff --cached --raw --no-renames --no-ext-diff --no-textconv -z 2>/dev/null || exit 1',
@@ -48,7 +60,8 @@ function shellFunction() {
         '    [ -f "$shared_file" ] || exit 1',
         '    shared_oid="$(git -C "$1" hash-object --no-filters -- "$shared_file" 2>/dev/null)" || exit 1',
         '  fi',
-        '  printf "%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0" "$bed" "$head_name" "$head_oid" "$index_file" "$index_oid" "$shared_file" "$shared_oid" | sha256sum',
+        '  fingerprint="$(printf "%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0%s\\0" "$bed" "$head_name" "$head_oid" "$index_file" "$index_oid" "$shared_file" "$shared_oid" "$sign_default" "$sign_format" "$signing_key" | sha256sum)" || exit 1',
+        '  printf "%s %s\\n" "${fingerprint%% *}" "$sign_default"',
         ')'
     ].join("\n");
 }

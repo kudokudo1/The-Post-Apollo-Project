@@ -96,6 +96,20 @@ test("perimeter accepts deeper inside starts without capturing the center",()=>{
     assert.equal(policy.perimeterAxes(19,400,1000,700).hit,false);
     const owner=read("widgets/ApolloMixerW.qml");
     assert.match(owner,/margins \{ top: 0; right: 0 \}/);
-    assert.match(owner,/right: scope.width - point.x,\s*top: point.y/);
+    assert.match(owner,/right: \(mixer.sizeBeforeDrag \? mixer.sizeBeforeDrag.surfaceWidth : scope.width\) - point.x,\s*top: point.y/);
     assert.match(owner,/mixer.resizeKeyHeld \? Math.min\(mixer.width, mixer.resizeHitWidth\)/);
+});
+
+test("Sway drag samples stay in the press frame and release keeps the last motion",()=>{
+    const owner=read("widgets/ApolloMixerW.qml");
+    assert.match(owner,/surfaceWidth: scope.width/);
+    assert.match(owner,/onReleased: mixer.finishResize\(\)/);
+    assert.doesNotMatch(owner,/onReleased: event => \{[^}]*previewResize/s);
+    const start={tick:0,rightDistance:1025,topDistance:150,xSign:1,ySign:0};
+    const configuredWidths=[1030,1054,1073];
+    const compositorPressWidth=configuredWidths[0];
+    const compositorMotion=[-20,-45,-80];
+    let prior=0;
+    const measured=compositorMotion.map(x=>prior=policy.dragTick(compositorPressWidth-x,150,start,knots,prior));
+    assert.deepEqual(measured,[4,8,14]);
 });

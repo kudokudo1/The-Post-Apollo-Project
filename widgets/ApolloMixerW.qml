@@ -76,7 +76,7 @@ PanelWindow {
     function beginResize(rightDistance, topDistance, xSign, ySign) {
         if (!menuOpen || !resizeKeyHeld || sizeBeforeDrag || (!xSign && !ySign)) return false;
         sizeBeforeDrag = {rightDistance: rightDistance, topDistance: topDistance,
-                          xSign: xSign, ySign: ySign, tick: sizeTick};
+                          surfaceWidth: scope.width, xSign: xSign, ySign: ySign, tick: sizeTick};
         return true;
     }
     function previewResize(rightDistance, topDistance) {
@@ -220,7 +220,9 @@ PanelWindow {
                 function sample(event) {
                     const point = mapToItem(scope, event.x, event.y);
                     return {
-                        right: scope.width - point.x,
+                        // Sway keeps implicit-grab motion in the surface coordinate
+                        // frame from the press. Do not add subsequent width configures.
+                        right: (mixer.sizeBeforeDrag ? mixer.sizeBeforeDrag.surfaceWidth : scope.width) - point.x,
                         top: point.y,
                         axes: CustomSize.perimeterAxes(point.x - frame.x, point.y - frame.y,
                             frame.width, frame.height)
@@ -236,12 +238,9 @@ PanelWindow {
                     const point = sample(event);
                     mixer.previewResize(point.right, point.top);
                 }
-                onReleased: event => {
-                    if (!mixer.sizeBeforeDrag) return;
-                    const point = sample(event);
-                    mixer.previewResize(point.right, point.top);
-                    mixer.finishResize();
-                }
+                // A Wayland button release has no position. Sway may rebase
+                // pointer coordinates as the grab ends; commit last actual motion.
+                onReleased: mixer.finishResize()
                 onCanceled: mixer.cancelResize()
             }
         }

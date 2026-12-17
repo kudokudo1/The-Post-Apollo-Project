@@ -24,7 +24,7 @@ FocusScope {
         id: launcher
         objectName: "mixer-output-launcher"
         anchors.fill: parent
-        label: "OUTPUT"
+        label: "OUT"
         labelPixelSize: 11
         available: root.active
         selected: popup.opened
@@ -37,7 +37,7 @@ FocusScope {
     Controls.Popup {
         id: popup
         objectName: "mixer-output-popup"
-        x: root.width - width
+        x: 0
         y: root.height + 4
         width: Math.min(root.maximumPopupWidth, 315)
         height: Math.min(root.maximumPopupHeight, Math.max(112, 100 + devices.count * 42))

@@ -22,6 +22,17 @@ Item {
     readonly property size artworkRasterSize: dockArtwork ? Qt.size(144,128) : Qt.size(288,256)
     readonly property bool dockCloud: dockArtwork && (/^(cloud-[123]|rain-(light|moderate|heavy))$/.test(candidate) || /^(live\/)?partly-sunny-/.test(candidate))
     readonly property bool dockMagenta: dockCloud && dockOpen
+    // Tint the composed foreground, moon and star planes together. Colorization
+    // retains alpha and luminance, so dark masking and outlines stay dark.
+    // Keep the existing SVG open variants as the software backend fallback.
+    readonly property bool dockTintActive: dockArtwork && dockOpen && available
+        && Window.window !== null && GraphicsInfo.api !== GraphicsInfo.Software
+    layer.enabled: dockTintActive
+    layer.effect: MultiEffect {
+        colorization: 1
+        colorizationColor: Colors.magenta
+        autoPaddingEnabled: false
+    }
     readonly property bool clearNightStars: candidate === CandidatePolicy.CLEAR_NIGHT_STARS
     readonly property string foregroundAsset: clearNightStars ? "night/stars.svg"
         : (dockCloud ? (dockMagenta ? "dock/open/" : "dock/") : "") + (compositeNight ? "night/" : "") + candidate + ".svg"

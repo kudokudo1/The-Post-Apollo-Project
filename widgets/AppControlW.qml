@@ -13538,10 +13538,7 @@ PanelWindow {
 
                         function scheduleResample() {
                             Qt.callLater(function() {
-                                // A queued cold-mode handoff can retire this delegate.
-                                if (selectorAppIconBox
-                                        && typeof selectorAppIconBox.sampleRenderedIcon === "function"
-                                        && selectorAppIconBox.Window.window !== null)
+                                if (selectorAppIconBox.Window.window !== null)
                                     selectorAppIconBox.sampleRenderedIcon();
                             });
                         }
@@ -13617,8 +13614,11 @@ PanelWindow {
                         }
 
                         Component.onCompleted: {
-                            if (visible)
-                                scheduleResample();
+                            if (visible) {
+                                Qt.callLater(function() {
+                                    selectorAppIconBox.sampleRenderedIcon();
+                                });
+                            }
                         }
 
                         Image {

@@ -1473,9 +1473,9 @@ test("U7a OPEN OWNER uses shell's existing windows and never forwards selected I
   assert.match(cpu,/signal favoriteOwnerNavigationRequested\(string owner,string view\)/);
   assert.match(cpu,/onOwnerNavigationRequested: function\(owner,view\)/);
   assert.match(cpu,/cpuPlusWindow\.favoriteOwnerNavigationRequested\(owner,view\)/);
-  assert.match(shell,/function openApolloFavoriteOwner\(owner,view,onAccepted\)/);
+  assert.match(shell,/function openApolloFavoriteOwner\(owner,view\)/);
   assert.match(shell,/onFavoriteOwnerNavigationRequested: function\(owner,view\)/);
-  assert.match(shell,/shellRoot\.openApolloFavoriteOwner\(owner,view, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloFavoriteOwner\(owner,view\)\s*&& !\(owner==="appcontrol" && view==="KILL"\)\)\s*cpuPlusWindow\.close\(\)/);
   const route=shell.slice(shell.indexOf("function openApolloFavoriteOwner("),
                           shell.indexOf("function swapControlKeyboardOwner()"));
   assert.match(route,/appControlWindow\.switchMode\(modes\[view\],false\)/);
@@ -2513,7 +2513,7 @@ test("K6e: KILL owner navigation stays within CPU++ and retains legacy favorite 
   const store={collectionEnabled:true};
   const app={menuOpen:false,appsModeIndex:2,switchMode:(...v)=>calls.push(["app-mode",...v])};
   // AppControl is built on first open through its resident host.
-  const host={menuOpen:false,withWindow:fn=>{calls.push(["app-build"]);return fn(app);}};
+  const host={menuOpen:false,build:()=>{calls.push(["app-build"]);return app;}};
   const route=new Function("KillBackend","cpuPlusWindow","appControlHost","shellRoot",
     shell.slice(a,b)+"\nreturn openApolloFavoriteOwner;")({KillStore:store},cpu,host,
       {requestControlKeyboard:(...v)=>calls.push(["focus",...v])});
@@ -2532,5 +2532,5 @@ test("K6e: KILL owner navigation stays within CPU++ and retains legacy favorite 
   assert.deepEqual(calls,[["app-build"],["app-mode",2,false],["focus","appcontrol","favorites-owner"]]);
   assert.equal(host.menuOpen,true);
   assert.doesNotMatch(shell.slice(a,b),/"KILL":appControlWindow\.killModeIndex/);
-  assert.match(shell,/onFavoriteOwnerNavigationRequested: function\(owner,view\)[\s\S]*?if \(view === "KILL"\)/);
+  assert.match(shell,/onFavoriteOwnerNavigationRequested: function\(owner,view\)[\s\S]*?&& !\(owner==="appcontrol" && view==="KILL"\)/);
 });

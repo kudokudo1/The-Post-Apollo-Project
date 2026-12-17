@@ -108,7 +108,7 @@ test("U7b shell, CPU++ and Weather owner form an allowlisted exact-item chain",(
     assert.match(shell,/onFavoriteExactNavigationRequested: function\(owner,route\)/);
     assert.match(shell,/if\(shellRoot\.openApolloFavoriteItem\(owner,route\)\)\s*cpuPlusWindow\.close\(\)/);
     const routing=shell.split("function openApolloFavoriteItem(owner,route) {")[1]
-        .split("function openApolloFavoriteOwner(owner,view,onAccepted) {")[0];
+        .split("function openApolloFavoriteOwner(owner,view) {")[0];
     assert.ok(routing);
     assert.match(routing,/owner!=="weather"/);
     assert.match(routing,/Object\.prototype\.hasOwnProperty\.call\(homeRoutes,route\)/);

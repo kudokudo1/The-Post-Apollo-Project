@@ -104,14 +104,14 @@ test("CPU++ shell and AppControl select a saved sensor, never activate fan contr
   assert.match(pane,/pane\.systemSelectionRequested\(pane\.systemSelection\.metric\)/);
   assert.match(cpu,/signal favoriteThermalSelectionRequested\(string token\)/);
   assert.match(cpu,/cpuPlusWindow\.favoriteThermalSelectionRequested\(token\)/);
-  const route=shell.split("function openApolloSavedThermal(token, onAccepted) {")[1]
-    .split("function openApolloSavedSystemMetric(metric, onAccepted) {")[0];
+  const route=shell.split("function openApolloSavedThermal(token) {")[1]
+    .split("function openApolloSavedSystemMetric(metric) {")[0];
   assert.ok(route);
   assert.match(route,/ThermalFavoriteSelection\.validToken\(token\)/);
   assert.match(route,/appControlWindow\.selectSavedThermal\(token\)/);
   assert.match(route,/requestControlKeyboard\("appcontrol","favorites-thermal-reading"\)/);
   assert.match(shell,/onFavoriteThermalSelectionRequested: function\(token\)/);
-  assert.match(shell,/openApolloSavedThermal\(token, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloSavedThermal\(token\)\)\s*cpuPlusWindow\.close\(\)/);
   const owner=app.split("function selectSavedThermal(token) {")[1]
     .split("function rememberCurrentAppSelection() {")[0];
   assert.ok(owner);

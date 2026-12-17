@@ -366,60 +366,56 @@ PanelWindow {
 
     // U7b-E: opaque thermal/fan selector only. AppControl resolves against
     // its original saved keys and live sensor rows, never executes a fan action.
-    function openApolloSavedThermal(token, onAccepted) {
+    function openApolloSavedThermal(token) {
         if(!ThermalFavoriteSelection.validToken(token))
             return false;
-        return appControlHost.withWindow(function(appControlWindow) {
-            if (!appControlWindow.selectSavedThermal(token))
-                return false;
-            shellRoot.requestControlKeyboard("appcontrol","favorites-thermal-reading");
-            if (onAccepted) onAccepted();
-            return true;
-        });
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedThermal(token);
+            }))
+            return false;
+        shellRoot.requestControlKeyboard("appcontrol","favorites-thermal-reading");
+        return true;
     }
 
     // U7b-D: SYSTEM view selection is fixed to a four-token allowlist. The
     // AppControl owner independently rechecks its saved key and live metric.
-    function openApolloSavedSystemMetric(metric, onAccepted) {
+    function openApolloSavedSystemMetric(metric) {
         if(!SystemFavoriteSelection.validMetric(metric))
             return false;
-        return appControlHost.withWindow(function(appControlWindow) {
-            if (!appControlWindow.selectSavedSystemMetric(metric))
-                return false;
-            shellRoot.requestControlKeyboard("appcontrol","favorites-system-metric");
-            if (onAccepted) onAccepted();
-            return true;
-        });
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedSystemMetric(metric);
+            }))
+            return false;
+        shellRoot.requestControlKeyboard("appcontrol","favorites-system-metric");
+        return true;
     }
 
     // U7b-J: a short opaque token selects an existing SYSTEM row/watch box.
     // Device targets, commands, URLs, original keys and saved box identities
     // never cross this shell boundary.
-    function openApolloSavedSystemWatch(token, onAccepted) {
+    function openApolloSavedSystemWatch(token) {
         if(!SystemWatchSelection.validToken(token))
             return false;
-        return appControlHost.withWindow(function(appControlWindow) {
-            if (!appControlWindow.selectSavedSystemWatch(token))
-                return false;
-            shellRoot.requestControlKeyboard("appcontrol","favorites-system-watch");
-            if (onAccepted) onAccepted();
-            return true;
-        });
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedSystemWatch(token);
+            }))
+            return false;
+        shellRoot.requestControlKeyboard("appcontrol","favorites-system-watch");
+        return true;
     }
 
     // U7b-C: AppControl-specific desktop selection, never a generic executor.
     // Shell admits only conservative installed-app IDs; the owner rechecks
     // favorite membership and the live DesktopEntries inventory.
-    function openApolloSavedApp(desktopId, onAccepted) {
+    function openApolloSavedApp(desktopId) {
         if(!AppFavoriteSelection.validDesktopId(desktopId))
             return false;
-        return appControlHost.withWindow(function(appControlWindow) {
-            if (!appControlWindow.selectSavedApplication(desktopId))
-                return false;
-            shellRoot.requestControlKeyboard("appcontrol","favorites-saved-app");
-            if (onAccepted) onAccepted();
-            return true;
-        });
+        if(!appControlHost.withWindow(function(appControlWindow) {
+                return appControlWindow.selectSavedApplication(desktopId);
+            }))
+            return false;
+        shellRoot.requestControlKeyboard("appcontrol","favorites-saved-app");
+        return true;
     }
 
     // U7b: separate exact-item path. Shell checks the fixed route allowlist,
@@ -458,7 +454,7 @@ PanelWindow {
     // U7a: explicit Favorites owner navigation only. These destinations
     // contain fixed menu/view names, NEVER saved resource keys, paths, PIDs,
     // process commands, station URLs or Hospital record identities.
-    function openApolloFavoriteOwner(owner,view,onAccepted) {
+    function openApolloFavoriteOwner(owner,view) {
         if (owner==="clock" && (view==="alarm" || view==="angel")) {
             // The Clock owner chooses its existing ALARM or ANGEL view.
             // Do not transfer arbitrary saved IDs or create another window.
@@ -477,24 +473,23 @@ PanelWindow {
             // Validate before building: a rejected route must not build it.
             if (["FAVORITES","APPS","FILES","RUN","WINDOWS","THERMAL","SYSTEM"]
                     .indexOf(view) === -1) return false;
-            return appControlHost.withWindow(function(appControlWindow) {
-                const modes={
-                    "FAVORITES":appControlWindow.favoritesModeIndex,
-                    "APPS":appControlWindow.appsModeIndex,
-                    "FILES":appControlWindow.filesModeIndex,
-                    "RUN":appControlWindow.runModeIndex,
-                    "WINDOWS":appControlWindow.windowsModeIndex,
-                    "THERMAL":appControlWindow.thermalModeIndex,
-                    "SYSTEM":appControlWindow.systemModeIndex
-                };
-                if (!Object.prototype.hasOwnProperty.call(modes,view)) return false;
-                appControlHost.menuOpen=true;
-                // Owner performs its own mode switch. No selected item actuation.
-                appControlWindow.switchMode(modes[view],false);
-                shellRoot.requestControlKeyboard("appcontrol","favorites-owner");
-                if (onAccepted) onAccepted();
-                return true;
-            });
+            const appControlWindow=appControlHost.build();
+            if (!appControlWindow) return false;
+            const modes={
+                "FAVORITES":appControlWindow.favoritesModeIndex,
+                "APPS":appControlWindow.appsModeIndex,
+                "FILES":appControlWindow.filesModeIndex,
+                "RUN":appControlWindow.runModeIndex,
+                "WINDOWS":appControlWindow.windowsModeIndex,
+                "THERMAL":appControlWindow.thermalModeIndex,
+                "SYSTEM":appControlWindow.systemModeIndex
+            };
+            if (!Object.prototype.hasOwnProperty.call(modes,view)) return false;
+            appControlHost.menuOpen=true;
+            // Owner performs its own mode switch. No selected item actuation.
+            appControlWindow.switchMode(modes[view],false);
+            shellRoot.requestControlKeyboard("appcontrol","favorites-owner");
+            return true;
         }
         if(owner==="weather" && (view==="home" || view==="radio")) {
             if(!weatherStationWindow.openNotificationView(view))
@@ -628,7 +623,7 @@ PanelWindow {
         target: "appControl"
 
         function toggle(): void {
-            appControlHost.toggle();
+            appControlHost.menuOpen = !appControlHost.menuOpen;
         }
 
         function open(): void {
@@ -636,18 +631,17 @@ PanelWindow {
         }
 
         function close(): void {
-            appControlHost.close();
+            appControlHost.menuOpen = false;
         }
 
         function isOpen(): bool {
-            return appControlHost.presenting;
+            return appControlHost.menuOpen;
         }
     }
 
     // CPU++ borrows AppControl's display/action helpers (Monitor icons,
     // accents, contributor rows, system actions, favorite descriptors), so
-    // the first CPU++ open starts or joins the mount without opening it.
-    // The existing appControlWindow binding supplies helpers when ready.
+    // the first CPU++ open builds AppControl without opening it.
     Connections {
         target: cpuPlusWindow
         function onMenuOpenChanged() {
@@ -973,82 +967,42 @@ PanelWindow {
                 appControlWindow: appControlHost
             }
 
-            AppControlColdHost {
+            // Built on first open, never torn down (memory: PR 1).
+            LazyWidgetHost {
                 id: appControlHost
-                sourceUrl: Qt.resolvedUrl("widgets/AppControlShellMount.qml")
-                shellBindings: appControlMountBindings
-            }
-
-            PanelWindow {
-                visible: appControlHost.showPlaceholder
-                screen: shellRoot.screen
-                anchors { top: true; left: true }
-                margins { top: 72; left: 20 }
-                exclusiveZone: 0
-                WlrLayershell.layer: WlrLayer.Overlay
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-                implicitWidth: 320
-                implicitHeight: 88
-                color: Colors.black
-                Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
-                    border.color: Colors.cyan
-                    GohuText {
-                        anchors { top: parent.top; left: parent.left; margins: 9 }
-                        text: "APP CONTROL"
-                        color: Colors.cyan
-                    }
-                    GohuText {
-                        anchors.centerIn: parent
-                        text: appControlHost.failed ? "COULD NOT OPEN APP CONTROL" : "OPENING APP CONTROL…"
-                        color: Colors.white
-                    }
-                    Rectangle {
-                        anchors { top: parent.top; right: parent.right; margins: 8 }
-                        width: 54
-                        height: 26
-                        color: Colors.black
-                        border.color: Colors.red
-                        GohuText { anchors.centerIn: parent; text: "CLOSE"; color: Colors.red }
-                        MouseArea {
-                            id: appControlPlaceholderClose
-                            anchors.fill: parent
-                            onClicked: appControlHost.close()
+                widgetId: "appcontrol"
+                component: Component {
+                    AppControlW {
+                        id: appControlWindow
+                        TesseractBackend.SpatialWidgetRegistration {
+                            registry: sharedWidgetRegistry
+                            owner: appControlWindow
+                            widgetId: "appcontrol"
+                            displayName: "APP CONTROL"
                         }
-                    }
-                    Shortcut {
-                        sequence: "Esc"
-                        enabled: appControlHost.showPlaceholder
-                        onActivated: appControlHost.close()
-                    }
-                }
-            }
+                        diagnosticCaptureActive: CpuPlusDiagnostics.appControlCaptureActive || universalLifecycle.measures("appcontrol")
+                        onDiagnosticOpeningStage: function(stage, sequence, elapsedMs, timestampMs) {
+                            CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
+                            if (universalLifecycle.measures("appcontrol"))
+                                universalLifecycle.timing("appcontrol","opening",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        }
+                        onDiagnosticKillWorkStage: function(stage, elapsedMs, timestampMs) {
+                            CpuPlusDiagnostics.recordKillWork(stage, elapsedMs, timestampMs);
+                            if (universalLifecycle.measures("appcontrol"))
+                                universalLifecycle.timing("appcontrol","kill-work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        }
+                        onDiagnosticWorkStage: function(stage, elapsedMs, timestampMs) {
+                            CpuPlusDiagnostics.recordWork(stage, elapsedMs, timestampMs);
+                            if (universalLifecycle.measures("appcontrol"))
+                                universalLifecycle.timing("appcontrol","work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        }
 
-            QtObject {
-                id: appControlMountBindings
-                readonly property var registry: sharedWidgetRegistry
-                readonly property var telemetry: sharedSystemTelemetry
-                readonly property var nameplates: sharedHardwareNameplates
-                readonly property var fan: sharedFanControl
-                readonly property bool relationshipActive: relationshipFocus.active
-                readonly property bool relationshipSelected: relationshipFocus.owner === "appcontrol"
-                readonly property bool captureActive: CpuPlusDiagnostics.appControlCaptureActive
-                    || universalLifecycle.measures("appcontrol")
-                function opening(stage, sequence, elapsedMs, timestampMs) {
-                    CpuPlusDiagnostics.recordOpening(stage, sequence, elapsedMs, timestampMs);
-                    if (universalLifecycle.measures("appcontrol"))
-                        universalLifecycle.timing("appcontrol","opening",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
-                }
-                function killWork(stage, elapsedMs, timestampMs) {
-                    CpuPlusDiagnostics.recordKillWork(stage, elapsedMs, timestampMs);
-                    if (universalLifecycle.measures("appcontrol"))
-                        universalLifecycle.timing("appcontrol","kill-work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
-                }
-                function work(stage, elapsedMs, timestampMs) {
-                    CpuPlusDiagnostics.recordWork(stage, elapsedMs, timestampMs);
-                    if (universalLifecycle.measures("appcontrol"))
-                        universalLifecycle.timing("appcontrol","work",stage,CpuPlusDiagnostics.appControlMode,elapsedMs,timestampMs);
+                        systemTelemetry: sharedSystemTelemetry
+                        hardwareNameplates: sharedHardwareNameplates
+                        fanControl: sharedFanControl
+                        relationshipFocusModeActive: relationshipFocus.active
+                        relationshipFocused: relationshipFocus.owner === "appcontrol"
+                    }
                 }
             }
         }
@@ -1656,8 +1610,8 @@ PanelWindow {
                 screen: shellRoot.screen
                 notificationsReference: notificationsHubWindow
 
-                // CPU++ borrows AppControl's display/action helpers.
-                // The pending mount publishes them here when ready.
+                // CPU++ borrows AppControl's display/action helpers; the
+                // first CPU++ open builds AppControl (see appControlHost).
                 appControlWindow: appControlHost.window
                 systemTelemetry: sharedSystemTelemetry
                 hardwareNameplates: sharedHardwareNameplates
@@ -1684,16 +1638,9 @@ PanelWindow {
                 onFavoriteOwnerNavigationRequested: function(owner,view) {
                     // Only after the destination opens does CPU++ withdraw.
                     // Invalid plans keep the user's current Favorites view.
-                    if (owner === "appcontrol") {
-                        if (view === "KILL")
-                            shellRoot.openApolloFavoriteOwner(owner,view);
-                        else
-                            shellRoot.openApolloFavoriteOwner(owner,view, function() {
-                                cpuPlusWindow.close();
-                            });
-                    } else if (shellRoot.openApolloFavoriteOwner(owner,view)) {
+                    if(shellRoot.openApolloFavoriteOwner(owner,view)
+                            && !(owner==="appcontrol" && view==="KILL"))
                         cpuPlusWindow.close();
-                    }
                 }
                 onFavoriteExactNavigationRequested: function(owner,route) {
                     // A failed/stale owner request leaves CPU++ open.
@@ -1709,26 +1656,22 @@ PanelWindow {
                 onFavoriteAppSelectionRequested: function(desktopId) {
                     // Only the AppControl owner can select its installed app;
                     // denied/stale favorites keep CPU++ open.
-                    shellRoot.openApolloSavedApp(desktopId, function() {
+                    if(shellRoot.openApolloSavedApp(desktopId))
                         cpuPlusWindow.close();
-                    });
                 }
                 onFavoriteSystemSelectionRequested: function(metric) {
                     // No sensor/device path or control action crosses shell.
-                    shellRoot.openApolloSavedSystemMetric(metric, function() {
+                    if(shellRoot.openApolloSavedSystemMetric(metric))
                         cpuPlusWindow.close();
-                    });
                 }
                 onFavoriteSystemWatchSelectionRequested: function(token) {
-                    shellRoot.openApolloSavedSystemWatch(token, function() {
+                    if(shellRoot.openApolloSavedSystemWatch(token))
                         cpuPlusWindow.close();
-                    });
                 }
                 onFavoriteThermalSelectionRequested: function(token) {
                     // Refusal leaves CPU++ on the selected favorite.
-                    shellRoot.openApolloSavedThermal(token, function() {
+                    if(shellRoot.openApolloSavedThermal(token))
                         cpuPlusWindow.close();
-                    });
                 }
                 onTelegramAccessRequested: {
                     // Social exclusively owns the native Telegram session,

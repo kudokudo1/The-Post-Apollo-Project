@@ -37,19 +37,13 @@ assert 'SHOW BRANCH MAP' not in git and 'HIDE BRANCH MAP' not in git
 assert 'target.open();' in host.split("function completeColdHandoff()", 1)[1]
 assert 'OPENING GIT…' in shell
 
-# Git keeps its inline LazyLoader. AppControl is a URL-only dependency
-# resolved by a single asynchronous mount owner after demand.
-assert re.search(r'LazyWidgetHost \{\s*id: gitHost\s*widgetId: "git"\s*'
-                 r'asynchronousFirstOpen: true\s*component: Component \{\s*GitW \{', shell)
-assert shell.count("GitW {") == 1
-assert "AppControlW {" not in shell
-assert 'sourceUrl: Qt.resolvedUrl("widgets/AppControlShellMount.qml")' in shell
-assert 'visible: appControlHost.showPlaceholder' in shell
-external = (ROOT / "components/AppControlColdHost.qml").read_text()
-mount = (ROOT / "widgets/AppControlShellMount.qml").read_text()
-assert 'Qt.createComponent(sourceUrl, Component.Asynchronous, host)' in external
-assert 'incubateObject(host, { shellBindings: shellBindings }, Qt.Asynchronous)' in external
-assert "AppControlW {" in mount and 'registry: appControlWindow.shellBindings.registry' in mount
+# The windows are declared only inside their hosts' components.
+for host_id, widget, window_id in (("appControlHost", "AppControlW", "appControlWindow"),
+                                   ("gitHost", "GitW", "gitWindow")):
+    pattern = (r"LazyWidgetHost \{\s*id: " + host_id + r"\s*widgetId: \"\w+\"\s*"
+               r"(?:asynchronousFirstOpen: true\s*)?component: Component \{\s*" + widget + r" \{\s*id: " + window_id)
+    assert re.search(pattern, shell), host_id
+    assert shell.count(widget + " {") == 1, widget
 # Outside the components the shell reaches the windows only through hosts.
 assert "appControlWindow.menuOpen" not in shell.replace("appControlWindow.menuOpen = !", "")
 assert "gitFullscreenReference: gitHost.window" in shell
@@ -80,20 +74,6 @@ if quickshell:
         assert len(passed) == 14, (passed, out[-2000:])
         assert "TypeError" not in out, out[-2000:]
     print("LazyWidgetHost native fixture: PASS (14 checks)")
-    with tempfile.TemporaryDirectory() as tmp:
-        fixture = ROOT / "tests/components/fixtures/appcontrol_cold_host"
-        for source in fixture.glob("*.qml"):
-            shutil.copy(source, tmp)
-        shutil.copy(ROOT / "components/AppControlColdHost.qml", tmp)
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", POST_APOLLO_PREWARM_WIDGETS="")
-        run = subprocess.run([quickshell, "-p", str(Path(tmp) / "shell.qml")],
-                             capture_output=True, text=True, timeout=60, env=env)
-        out = run.stdout + run.stderr
-        assert not re.findall(r"APP_COLD_FAIL ([^\n]+)", out), out
-        assert len(re.findall(r"APP_COLD_PASS ([^\n]+)", out)) == 11, out
-        assert "TypeError" not in out and "ReferenceError" not in out, out
-    print("AppControl cold host native fixture: PASS (11 checks)")
-
 else:
     print("LazyWidgetHost native fixture: SKIP (no quickshell)")
 print("LazyWidgetHost contract: PASS")

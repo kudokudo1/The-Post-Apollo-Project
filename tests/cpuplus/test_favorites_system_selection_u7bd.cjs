@@ -88,8 +88,8 @@ test("CPU++ forwards fixed metric token to shell, preserves APP and Weather",()=
   assert.match(cpu,/signal favoriteSystemSelectionRequested\(string metric\)/);
   assert.match(cpu,/onSystemSelectionRequested: function\(metric\)/);
   assert.match(cpu,/cpuPlusWindow\.favoriteSystemSelectionRequested\(metric\)/);
-  const section=shell.split("function openApolloSavedSystemMetric(metric, onAccepted) {")[1]
-    .split("function openApolloSavedApp(desktopId, onAccepted) {")[0];
+  const section=shell.split("function openApolloSavedSystemMetric(metric) {")[1]
+    .split("function openApolloSavedApp(desktopId) {")[0];
   assert.ok(section);
   assert.match(section,/SystemFavoriteSelection\.validMetric\(metric\)/);
   assert.match(section,/appControlWindow\.selectSavedSystemMetric\(metric\)/);
@@ -97,7 +97,7 @@ test("CPU++ forwards fixed metric token to shell, preserves APP and Weather",()=
   assert.doesNotMatch(section.replace(/\/\/[^\n]*/g,""),
     /\b(?:execDetached|launchApp|runCommand|killProcess|reboot|openUrlExternally)\s*\(/);
   assert.match(shell,/onFavoriteSystemSelectionRequested: function\(metric\)/);
-  assert.match(shell,/openApolloSavedSystemMetric\(metric, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloSavedSystemMetric\(metric\)\)\s*cpuPlusWindow\.close\(\)/);
 });
 test("AppControl uses its existing one-writer favorites and live system monitor without actions",()=>{
   const app=read("widgets/AppControlW.qml");

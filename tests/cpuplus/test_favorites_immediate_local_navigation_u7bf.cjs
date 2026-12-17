@@ -149,9 +149,9 @@ test("shell closes CPU++ for successful local navigation, not for unsupported ro
     assert.match(body,/requestControlKeyboard\("appcontrol"/);
     assert.match(body,/return true;/);
   }
-  assert.match(shell,/openApolloSavedApp\(desktopId, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
-  assert.match(shell,/openApolloSavedSystemMetric\(metric, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
-  assert.match(shell,/openApolloSavedThermal\(token, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloSavedApp\(desktopId\)\)\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloSavedSystemMetric\(metric\)\)\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloSavedThermal\(token\)\)\s*cpuPlusWindow\.close\(\)/);
 });
 test("UI notice is visible, nonblocking; telemetry refresh retries rather than selecting arbitrary row 0",()=>{
   assert.match(app,/property string favoriteNavigationNotice: ""/);

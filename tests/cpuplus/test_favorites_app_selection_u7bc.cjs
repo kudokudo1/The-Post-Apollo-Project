@@ -89,7 +89,7 @@ test("CPU++ OPEN ITEM is bounded to Weather HOME or read-only AppControl APPS se
 });
 test("shell validates the scoped app ID and closes CPU++ only if AppControl accepts selection",()=>{
   const shell=read("shell.qml");
-  const section=shell.split("function openApolloSavedApp(desktopId, onAccepted) {")[1]
+  const section=shell.split("function openApolloSavedApp(desktopId) {")[1]
     .split("function openApolloFavoriteItem(owner,route) {")[0];
   assert.ok(section);
   assert.match(section,/AppFavoriteSelection\.validDesktopId\(desktopId\)/);
@@ -98,7 +98,7 @@ test("shell validates the scoped app ID and closes CPU++ only if AppControl acce
   const executable=section.replace(/\/\/[^\n]*/g,"");
   assert.doesNotMatch(executable,/\b(?:execDetached|runCommand|launchApp|killProcess|playStation|openUrlExternally)\s*\(/);
   assert.match(shell,/onFavoriteAppSelectionRequested: function\(desktopId\)/);
-  assert.match(shell,/openApolloSavedApp\(desktopId, function\(\) \{\s*cpuPlusWindow\.close\(\)/);
+  assert.match(shell,/if\(shellRoot\.openApolloSavedApp\(desktopId\)\)\s*cpuPlusWindow\.close\(\)/);
 });
 test("AppControl rechecks membership, matches installed desktop ID, selects row, never executes",()=>{
   const app=read("widgets/AppControlW.qml");
@@ -122,7 +122,7 @@ test("existing Weather exact-item path and original AppControl OPEN OWNER remain
   const shell=read("shell.qml");
   const pane=read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml");
   assert.match(shell,/function openApolloFavoriteItem\(owner,route\)/);
-  assert.match(shell,/function openApolloFavoriteOwner\(owner,view,onAccepted\)/);
+  assert.match(shell,/function openApolloFavoriteOwner\(owner,view\)/);
   assert.match(pane,/pane\.ownerNavigationRequested\(target\.owner,target\.view\)/);
   assert.match(pane,/pane\.exactNavigationRequested\(target\.owner,target\.route\)/);
   assert.match(pane,/label: pane\.selectedResource && pane\.selectedResource\.readOnly[\s\S]*?"OPEN ITEM"/);

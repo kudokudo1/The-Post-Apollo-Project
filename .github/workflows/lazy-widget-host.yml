@@ -5,10 +5,6 @@ on:
     paths:
       - "shell.qml"
       - "components/LazyWidgetHost.qml"
-      - "components/AppControlColdHost.qml"
-      - "widgets/AppControlShellMount.qml"
-      - "modules/Applauncher.qml"
-      - "tests/components/fixtures/appcontrol_cold_host/**"
       - "components/qmldir"
       - "widgets/AppControlW.qml"
       - "widgets/GitW.qml"
@@ -22,10 +18,6 @@ on:
     paths:
       - "shell.qml"
       - "components/LazyWidgetHost.qml"
-      - "components/AppControlColdHost.qml"
-      - "widgets/AppControlShellMount.qml"
-      - "modules/Applauncher.qml"
-      - "tests/components/fixtures/appcontrol_cold_host/**"
       - "components/qmldir"
       - "widgets/AppControlW.qml"
       - "widgets/GitW.qml"

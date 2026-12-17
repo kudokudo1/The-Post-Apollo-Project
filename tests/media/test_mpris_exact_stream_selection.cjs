@@ -20,6 +20,8 @@ assert.equal(S.revalidate(base, direct), a);
 const both = {...base, nodes: [base.nodes[0], {...base.nodes[1], client: base.nodes[0].client}]};
 assert.equal(S.chooseDirect(both), null);
 assert.equal(S.revalidate(both, direct), null);
+const secondNotReady = {...both, nodes: [both.nodes[0], {...both.nodes[1], node: null, serial: ""}]};
+assert.equal(S.chooseDirect(secondNotReady), null);
 const broker = {...base, nodes: base.nodes.map(row => ({...row,
     applicationProcessId: 450, client: {direct: false, secPid: 155, startTicks: "20"}
 }))};

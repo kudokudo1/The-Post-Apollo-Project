@@ -452,6 +452,13 @@ Rectangle {
                         anchors.margins: 1; height: 2
                         color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                     }
+                    Rectangle {
+                        objectName: "moldedActionKeyPressedShade"
+                        anchors.fill: parent
+                        visible: actionButton.moldedInksActive && actionButton.pressed
+                        color: Colors.black
+                        opacity: 0.22
+                    }
                 }
             }
         }

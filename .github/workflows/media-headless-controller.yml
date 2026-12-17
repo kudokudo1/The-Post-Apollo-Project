@@ -134,7 +134,8 @@ jobs:
               }
               function verifyInkStates() {
                   const cap = named(pointerProbe, "moldedActionKeyFace");
-                  if (!cap || !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) ||
+                  const shade = named(pointerProbe, "moldedActionKeyPressedShade");
+                  if (!cap || !shade || shade.visible || !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) ||
                       !pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.white.toString()))
                       return false;
                   input.mouseMove(pointerProbe, 40, 20);
@@ -142,12 +143,12 @@ jobs:
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
                   input.mousePress(pointerProbe, 40, 20);
-                  if (!pointerProbe.pressed || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) ||
+                  if (!pointerProbe.pressed || !shade.visible || shade.opacity !== 0.22 || shade.parent !== cap || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
                   input.mouseRelease(pointerProbe, 40, 20);
                   pointerProbe.selected = true;
-                  return Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
+                  return !shade.visible && Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base) &&
                       Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.magenta) &&
                       Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) &&
                       pointerProbe.moldedPunctuationLabel(pointerProbe.label).includes(Components.Colors.yellow.toString());

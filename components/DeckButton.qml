@@ -16,6 +16,9 @@ Item {
     property color offwhite: "#DCF3FA"
     property string pixelFont: "GohuFont 11 Nerd Font Mono"
     property alias artwork: artworkHost.data
+    // Alternate paint, same accessible switch, input and press lifecycle.
+    property Component alternateFace: null
+    readonly property bool hovered: available && pointer.containsMouse
     readonly property bool pressed: available && (pointer.pressed || keyHeld)
     property bool keyHeld: false
     signal triggered()
@@ -27,7 +30,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: accessibleLabel
     Accessible.onPressAction: if (available && enabled) triggered()
-    opacity: available ? 1 : 0.45
+    opacity: available || alternateFace ? 1 : 0.45
     Keys.onPressed: event => {
         if (available && [Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)) {
             if (!event.isAutoRepeat) keyHeld=true;
@@ -49,6 +52,7 @@ Item {
     implicitHeight: 62 * uiScale
 
     Item {
+        visible: !buttonRoot.alternateFace
         width: 84
         height: 62
         scale: buttonRoot.uiScale
@@ -142,8 +146,15 @@ Item {
             }
         }
     }
+    Loader {
+        anchors.fill: parent
+        active: !!buttonRoot.alternateFace
+        sourceComponent: buttonRoot.alternateFace
+    }
     MouseArea {
         id: pointer
+        objectName: "deckButtonPointer"
+        hoverEnabled: !!buttonRoot.alternateFace
         anchors.fill: parent
         enabled: buttonRoot.available
         acceptedButtons: Qt.LeftButton

@@ -1,0 +1,115 @@
+import QtQuick
+
+// Visual switch only. Mini Forest and Hi-Fi keep their own action custody.
+DeckButton {
+    id: key
+    property string symbol: "play"
+    property color symbolInk: symbol === "play" ? Colors.green : Colors.white
+    property var compactMaterial: null
+    readonly property bool compactTransport: compactMaterial !== null
+    readonly property color compactInk: !available || pressed ? Colors.black
+        : hovered ? Colors.orange : Colors.white
+    readonly property color compactRim: pressed ? Colors.magenta
+        : hovered ? Colors.cyan : compactTransport ? compactMaterial.edge : "transparent"
+
+    artwork: Loader {
+        anchors.fill: parent
+        active: !key.compactTransport
+        sourceComponent: MediaTransportGlyph {
+            symbol: key.symbol
+            ink: key.symbolInk
+        }
+    }
+
+    alternateFace: compactTransport ? compactHousing : null
+
+    Component {
+        id: compactHousing
+        Rectangle {
+            objectName: "mediaDeckTransportSocket"
+            radius: 3
+            color: key.compactMaterial.recess
+            border.width: 1
+            border.color: key.compactMaterial.edge
+            Rectangle {
+                objectName: "mediaDeckTransportSocketLip"
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                          leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
+                height: 1
+                color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
+                opacity: 0.58
+            }
+            Rectangle {
+                objectName: "mediaDeckTransportInsetCap"
+                x: 2
+                y: key.pressed ? 3 : 2
+                width: parent.width - 4
+                height: parent.height - 4
+                radius: 2
+                color: key.compactMaterial.base
+                border.width: 1
+                border.color: key.compactRim
+                PlasticGrain {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    strength: key.compactMaterial.grain.strength
+                    density: key.compactMaterial.grain.density
+                    mottleStrength: key.compactMaterial.grain.mottle
+                }
+                Rectangle {
+                    x: 4; y: 3; width: parent.width - 8; height: 1
+                    color: key.pressed ? Colors.magenta : key.compactMaterial.highlight
+                    opacity: key.pressed ? 0.30 : 0.60
+                }
+                Rectangle {
+                    x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
+                    color: key.compactMaterial.recess
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    visible: key.pressed
+                    color: Colors.black
+                    opacity: 0.34
+                }
+                GohuText {
+                    objectName: "mediaDeckTransportLegendLip"
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                    text: key.buttonText
+                    font.pixelSize: 9
+                    color: key.compactMaterial.highlight
+                    opacity: key.available ? 0.58 : 0.86
+                }
+                Item {
+                    id: compactArtwork
+                    anchors.fill: parent
+                    MediaTransportGlyph {
+                        objectName: "mediaDeckTransportGlyph"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 4; width: 24; height: 17
+                        symbol: key.symbol
+                        ink: key.compactInk
+                        stopColor: key.available ? Colors.red : key.compactMaterial.recess
+                    }
+                    GohuText {
+                        objectName: "mediaDeckTransportInk"
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
+                        text: key.buttonText
+                        textFormat: Text.PlainText
+                        font.pixelSize: 9
+                        color: key.compactInk
+                    }
+                }
+                SafeDropShadow {
+                    anchors.fill: compactArtwork
+                    safeSource: compactArtwork
+                    requestedVisible: key.pressed || key.hovered
+                    color: key.pressed ? Colors.magenta : Colors.yellow
+                    radius: 5
+                    samples: 11
+                    opacity: 0.65
+                }
+            }
+        }
+    }
+}

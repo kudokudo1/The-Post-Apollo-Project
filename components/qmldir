@@ -108,4 +108,5 @@ PlasticTopDeck 1.0 PlasticTopDeck.qml
 DeckButton 1.0 DeckButton.qml
 VerticalRockerSwitch 1.0 VerticalRockerSwitch.qml
 MediaTransportGlyph 1.0 MediaTransportGlyph.qml
+PlaybackTransportKey 1.0 PlaybackTransportKey.qml
 DockAnalogClockFace 1.0 DockAnalogClockFace.qml

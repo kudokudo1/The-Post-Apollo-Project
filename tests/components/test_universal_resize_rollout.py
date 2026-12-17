@@ -121,13 +121,15 @@ assert "managementEnabled: true" in cube
 assert "onResizeStepRequested: delta => root.stepSize(delta)" in cube
 assert "onMenuRequested:" in cube
 assert "onLeftClicked:" not in cube and "onRightClicked:" not in cube
-# Opted-in molded keys use the common header socket; flat headers retain the
-# canonical cube footprint. The chassis still cannot repaint the cube.
+# Opted-in molded keys use the common header socket; flat headers and
+# material-only headers retain the canonical cube footprint.
+assert "enlargedPlasticKeys: !!headerPlasticMaterial && !headerPlasticKeepsGeometry" in chrome
+assert "headerPlasticKeepsGeometry: panelFrame.managedHeaderPlasticKeepsGeometry" in frame
 assert re.findall(r"(?m)^\s*width:\s*([^\n]+)", cube) == [
-    "root.headerPlasticMaterial ? 42 : implicitWidth"
+    "root.enlargedPlasticKeys ? 42 : implicitWidth"
 ]
 assert re.findall(r"(?m)^\s*height:\s*([^\n]+)", cube) == [
-    "root.headerPlasticMaterial ? 40 : width * 16 / 17"
+    "root.enlargedPlasticKeys ? 40 : width * 16 / 17"
 ]
 canonical_cube = (ROOT / "components/ResizeCubeButton.qml").read_text(encoding="utf-8")
 assert "implicitWidth: 34" in canonical_cube

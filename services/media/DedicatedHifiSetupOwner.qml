@@ -8,6 +8,7 @@ Item {
     id: control
     visible: false
     property bool localOpen: false
+    property bool librarySelected: true
     property bool setupVisible: false
     property var backend: Pipewire
     property string settingsPath: Quickshell.dataDir + "/hi-fi-dedicated.json"
@@ -92,7 +93,7 @@ Item {
     function startSelection(folder, output, auto) {
         const path=libraryFolder(folder)
         const selected=outputOptions.indexOf(output)!==-1 ? Policy.outputTuple(output) : null
-        if (!path || !selected || !setupVisible || !localOpen || owner.running)
+        if (!path || !selected || !localOpen || !librarySelected || owner.running)
             return false
         if (auto && !offerAuto(path,output)) {
             failure="CHOOSE A UNIQUE STABLE OUTPUT TO REMEMBER"
@@ -100,6 +101,16 @@ Item {
         }
         if (auto)
             remember({version:1,enabled:true,folder:path,key:selected.key})
+        autoAttempted=true
+        return launch(path,selected)
+    }
+    function startFromLibrary(folder) {
+        const output=suggestedOutput
+        if (!localOpen || !librarySelected || preference.shared || owner.running || dedicatedRequested || autoAttempted || !offerAuto(folder,output))
+            return false
+        const selected=Policy.outputTuple(output)
+        const path=libraryFolder(folder)
+        if (!remember({version:1,enabled:true,folder:path,key:selected.key})) return false
         autoAttempted=true
         return launch(path,selected)
     }
@@ -128,15 +139,16 @@ Item {
     }
     function useShared() {
         if (owner.running) return
-        if (preference.enabled && !remember({version:1,enabled:false})) return
+        if (!remember({version:1,enabled:false,shared:true})) return
         explicitRequested=false
         failure=""
         phase="idle"
     }
     function autoTimerKick() {
-        if (localOpen && preferenceReady && preference.enabled && !owner.running && !autoAttempted)
+        if (localOpen && librarySelected && preferenceReady && preference.enabled && !owner.running && !autoAttempted)
             autoDecision.restart()
     }
+    onLibrarySelectedChanged: librarySelected ? autoTimerKick() : autoDecision.stop()
     onLocalOpenChanged: {
         if (localOpen) {
             autoAttempted=false
@@ -167,7 +179,7 @@ Item {
         id: autoDecision
         interval: 360
         onTriggered: {
-            if (!control.localOpen || !control.preference.enabled || control.autoAttempted || owner.running)
+            if (!control.localOpen || !control.librarySelected || !control.preference.enabled || control.autoAttempted || owner.running)
                 return
             const current=Policy.match(control.outputOptions,control.preference.key)
             if (!current) { control.failure="SAVED OUTPUT NOT VERIFIED // RESELECT"; return }

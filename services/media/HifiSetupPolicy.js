@@ -40,7 +40,7 @@ function folderFromUrl(value) {
 function decode(text) {
     const p=JSON.parse(text)
     if (!p || p.version!==1 || typeof p.enabled!=="boolean") return null
-    if (!p.enabled) return {version:1,enabled:false}
+    if (!p.enabled) return {version:1,enabled:false,shared:p.shared===true}
     if (!cleanFolder(p.folder) || typeof p.key!=="string" ||
             !/^[A-Za-z0-9_.:-]{1,128}\|(fixed-pci|device\.serial=[A-Za-z0-9_.:-]+|api\.bluez5\.address=[A-Za-z0-9_.:-]+|device\.bus-path=[A-Za-z0-9_.:-]+)$/.test(p.key))
         return null

@@ -181,9 +181,8 @@ PanelWindow {
     // selected external player; it is not a loaded YouTube playlist.
     property string transportMode: "mpd"
     property var dedicatedSetupOwner: null
-    readonly property bool inDeckDedicated: !!dedicatedSetupOwner?.dedicatedRequested
+    readonly property bool inDeckDedicated: catalogSource === "local-mpd" && !!dedicatedSetupOwner?.dedicatedRequested
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
-    onInDeckDedicatedChanged: if (inDeckDedicated) catalogSource="local-mpd"
     readonly property bool moldedTransportControls: transportMode === "mpd" || transportMode === "mpris"
     property string catalogSource: "local-mpd"
     property int browseIndex: 0
@@ -227,7 +226,6 @@ PanelWindow {
     }
 
     function toggleCatalogSource() {
-        if (inDeckDedicated) return;
         catalogSource = catalogSource === "local-mpd" ? "radio-browser"
             : catalogSource === "radio-browser" ? "youtube"
             : catalogSource === "youtube" ? "direct-stream" : "local-mpd";
@@ -240,6 +238,7 @@ PanelWindow {
               : catalogSource === "direct-stream"
                 ? "RADIO PRESET / SELECT THEN LOAD / NO AUTOPLAY"
                 : "LOCAL MPD LIBRARY";
+        if (catalogSource === "local-mpd") hifiSetup.activateLibrary();
     }
 
     function searchLibrary() {
@@ -247,6 +246,7 @@ PanelWindow {
             browserStatus = "RADIO / USE SELECT THEN LOAD";
             return;
         }
+        if (catalogSource === "local-mpd") hifiSetup.activateLibrary();
         const query = browserControls.queryText;
         if (!query.trim() && catalogSource !== "radio-browser") {
             browserStatus = "ENTER A SEARCH QUERY";
@@ -908,8 +908,8 @@ PanelWindow {
                 HiFiScreenText {
                     objectName: "mediaDeckDisplayTrack"
                     anchors { top: parent.top; topMargin: 27; left: parent.left
-                              right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
-                              rightMargin: audioExperimentRail.visible ? 8 : 0 }
+                              right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
+                              rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("NOW: " + (headless.loaded
                             ? String(headless.loaded.item.title || "LOADED")
@@ -923,8 +923,8 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 49; left: parent.left
-                              right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
-                              rightMargin: audioExperimentRail.visible ? 8 : 0 }
+                              right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
+                              rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("STATE: " + headless.playbackState.toUpperCase()
                            + " / " + (headless.ownsPlayback ? "OWNED" : "NOT OWNED"))
@@ -935,8 +935,8 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 71; left: parent.left
-                              right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
-                              rightMargin: audioExperimentRail.visible ? 8 : 0 }
+                              right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
+                              rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
@@ -945,6 +945,17 @@ PanelWindow {
                     color: Colors.cyan
                     font.pixelSize: 11
                     elide: Text.ElideRight
+                }
+
+                MediaDeckHifiSetup {
+                    id: hifiSetup
+                    objectName: "mediaDeckHifiSetup"
+                    anchors { top: parent.top; topMargin: 27; right: parent.right }
+                    width: Math.min(118, Math.floor(parent.width * 0.40))
+                    visible: !!owner && deck.transportMode === "mpd" && deck.catalogSource === "local-mpd"
+                    active: visible && deck.menuOpen
+                    owner: deck.dedicatedSetupOwner
+                    material: deck.plasticMaterial
                 }
 
                 Column {
@@ -1051,7 +1062,9 @@ PanelWindow {
                     text: deck.transportMode === "mpd"
                         ? (headless.errorText
                            ? "ERROR: " + headless.errorText
-                           : deck.browserStatus + " / " + headless.message)
+                           : hifiSetup.visible && deck.dedicatedSetupOwner?.failure
+                             ? deck.dedicatedSetupOwner.failure
+                             : deck.browserStatus + " / " + headless.message)
                         : (audioProbe.errorText || deck.audioTestStatus)
                     color: headless.errorText ? Colors.orange : Colors.cyan
                     font.pixelSize: 10
@@ -1463,8 +1476,7 @@ PanelWindow {
                         objectName: "mediaDeckOwnedGain"
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
-                            left: parent.left; right: hifiSetup.visible ? hifiSetup.left : parent.right
-                            rightMargin: hifiSetup.visible ? 5 : 0
+                            left: parent.left; right: parent.right
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
@@ -1474,20 +1486,6 @@ PanelWindow {
                         dedicatedRouteSelected: headless.ownedHifiRoute
                         dedicatedOwnerPeer: headless.ownedHifiPeer
                         requireDedicatedPeer: deck.inDeckDedicated
-                    }
-
-                    MediaDeckHifiSetup {
-                        id: hifiSetup
-                        objectName: "mediaDeckHifiSetup"
-                        anchors.top: ownedGain.top
-                        anchors.right: parent.right
-                        width: 63; height: 25
-                        visible: !!deck.dedicatedSetupOwner && deck.transportMode === "mpd"
-                        active: visible && deck.menuOpen
-                        owner: deck.dedicatedSetupOwner
-                        onOpenedChangedByUser: open => {
-                            if (owner) owner.setupVisible=open
-                        }
                     }
 
                     Loader {

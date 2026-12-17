@@ -15,9 +15,11 @@ ShellRoot {
         id: owner
         settingsPath: Quickshell.env("HIFI_FIXTURE_SETTINGS")
         localOpen: test.isOpen && deck.transportMode === "mpd"
+        librarySelected: deck.catalogSource === "local-mpd"
     }
     MediaDeckW {
         id: deck
+        panelWidth: Number(Quickshell.env("HIFI_FIXTURE_WIDTH")) || 520
         menuOpen: test.isOpen
         dedicatedSetupOwner: owner
         selectedOutput: Quickshell.screens[0]
@@ -39,17 +41,28 @@ ShellRoot {
                 phase=1
             } else if (phase===1) {
                 const setup=test.find(deck.contentItem,"mediaDeckHifiSetup")
-                if (!setup || !owner.outputOptions.length) return
+                if (!setup || !owner.suggestedOutput) return
                 test.assert(!owner.running,"first open cannot auto-start")
-                const open=test.find(setup,"hifi-open-owner-setup")
-                open.leftClicked(null)
-                if (!owner.setupVisible) return
-                setup.folder=test.folder
-                setup.output=owner.outputOptions.find(node=>node.name==="apollo-setup-sink")
-                test.assert(!!setup.output && owner.offerAuto(setup.folder,setup.output),"exact stable fixture output")
-                const button=test.find(test.find(setup,"hifi-owner-setup-popup").contentItem,"hifi-enable-auto")
-                test.assert(button.available,"explicit enable available")
-                button.leftClicked(null)
+                const source=test.find(deck.contentItem,"mediaDeckCatalogSourceKey")
+                test.assert(!!source,"existing catalog source button present")
+                for (const key of ["radio-browser","youtube","direct-stream"]) {
+                    source.triggered(null)
+                    test.assert(deck.catalogSource===key && !owner.running && !setup.visible,"other sources retain normal routes")
+                }
+                deck.catalogSource="local-mpd"
+                const out=test.find(setup,"mediaDeckHifiOutput")
+                const start=test.find(setup,"hifi-start-once")
+                const folderButton=test.find(setup,"hifi-select-folder")
+                test.assert(out.visible && start.visible && folderButton.visible && out.width===start.width
+                            && out.y<start.y && start.y<folderButton.y, "three equal-width Music Browser rail controls")
+                test.assert(out.width >= 70 && setup.x>=0 && setup.y>=0 &&
+                            setup.x+setup.width<=setup.parent.width+0.5 &&
+                            folderButton.y+folderButton.height+setup.y<=setup.parent.height+0.5,
+                            "right rail stays inside the actual Music Browser at " + deck.panelWidth)
+                test.assert(!owner.running,"returning without confirmed discovery cannot start")
+                setup.acceptDiscovery({folder:test.folder,sharedStopped:false})
+                test.assert(!owner.running,"active or unknown shared MPD keeps its route")
+                setup.acceptDiscovery({folder:test.folder,sharedStopped:true})
                 phase=2
             } else if (phase===2) {
                 const gain=test.find(deck.contentItem,"mediaDeckOwnedGain")
@@ -72,12 +85,7 @@ ShellRoot {
             } else if (phase===5) {
                 const setup=test.find(deck.contentItem,"mediaDeckHifiSetup")
                 if (!setup || !owner.ready) return
-                const open=test.find(setup,"hifi-open-owner-setup")
-                if (!owner.setupVisible) open.leftClicked(null)
-                if (!owner.setupVisible) return
-                const stop=test.find(test.find(setup,"hifi-owner-setup-popup").contentItem,"hifi-stop-local-owner")
-                test.assert(stop.available,"explicit Stop is available")
-                stop.leftClicked(null)
+                owner.stop()
                 phase=6
             } else if (phase===6) {
                 if (owner.running) return
@@ -91,7 +99,7 @@ ShellRoot {
             } else if (phase===8) {
                 if (!owner.ready) return
                 test.assert(owner.peer!==test.firstPeer,"reopening remembers and starts new exact owner")
-                console.info("HIFI_SETUP_NATIVE_PASS first opt-in, gain 100->99, close retains, stop no fallback, reopen new owner")
+                console.info("HIFI_SETUP_NATIVE_PASS Library auto discovery, right rail isolated to MPD, gain 100->99, close retains, stop no fallback, reopen new owner")
                 owner.stop()
                 phase=9
             } else if (phase===9 && !owner.running) {

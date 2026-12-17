@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 from headless_mpd import MediaBackendError, MpdBackend
@@ -110,7 +111,14 @@ def main():
             folder = verified_user_config_root()
         except (OSError, subprocess.SubprocessError, ValueError, IndexError):
             folder = ""
-    print(json.dumps({"folder": folder}))
+    stopped = False
+    if sys.argv[1:] == ["--auto"]:
+        try:
+            # Exact state, not paused; the old player is never stopped or migrated.
+            stopped = MpdBackend(timeout=0.7).command("status").count("state: stop") == 1
+        except (OSError, MediaBackendError, ValueError):
+            pass
+    print(json.dumps({"folder": folder, "sharedStopped": stopped}))
 
 
 if __name__ == "__main__":

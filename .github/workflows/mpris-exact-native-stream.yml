@@ -22,7 +22,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False pipewire pipewire-utils quickshell qt6-qtbase-gui qt6-qtdeclarative git util-linux
+          dnf install -y --setopt=install_weak_deps=False pipewire pipewire-utils quickshell qt6-qtbase-gui qt6-qtdeclarative git util-linux python3
       - uses: actions/checkout@v4
       - name: Hold and retire one of two fake streams without changing audio
         run: |
@@ -33,7 +33,19 @@ jobs:
           mkdir "$work/runtime" "$work/home"
           chown -R nobody "$work/runtime" "$work/home"
           chmod 700 "$work/runtime"
-          fixture="$PWD/tests/media/fixtures/MprisExactStreamNative.qml"
+          mkdir -p "$work/fixture/services/media"
+          cp tests/media/fixtures/MprisExactStreamNative.qml "$work/fixture/shell.qml"
+          cp services/media/MprisExactStreamSelection.js "$work/fixture/services/media/"
+          fixture="$work/fixture/shell.qml"
+          python3 - "$work/home/zeros.wav" <<'PY'
+          import sys
+          import wave
+          with wave.open(sys.argv[1], "wb") as audio:
+              audio.setnchannels(2)
+              audio.setsampwidth(2)
+              audio.setframerate(48000)
+              audio.writeframes(bytes(48000 * 2 * 2 * 30))
+          PY
           pids=()
           cleanup() {
             for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
@@ -50,7 +62,7 @@ jobs:
             local name="$1" tag="$2"
             private /bin/sh -c '
               printf "%s\n" "$$" > "$XDG_RUNTIME_DIR/$2.pid"
-              exec pw-cat --playback --target 0 --rate 48000 --channels 2 --format s16                 --properties "{ node.name = post-apollo-exact-$1 }" - < /dev/zero
+              exec pw-cat --playback --target 0 --rate 48000 --channels 2 --format s16                 --properties "{ node.name = post-apollo-exact-$1 }" "$HOME/zeros.wav"
             ' fixture "$name" "$tag" >"$work/$tag.log" 2>&1 &
             pids+=("$!")
           }

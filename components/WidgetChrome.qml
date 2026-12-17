@@ -113,6 +113,10 @@ Item {
     property real reloadUnavailableOpacity: 0.34
     property int headerGap: 7
     property int headerTop: inset
+    // Top edge of the visible cap, not the socket or glyph. A housing can
+    // use this alignment without repositioning the shared close control.
+    readonly property real closeCapTop: header.y + close.y
+        + (close.plasticFace ? close.plasticFaceTop : 0)
     property int dividerTopGap: 6
     property int bodyGap: 10
     property int popupCompactTop: body.y

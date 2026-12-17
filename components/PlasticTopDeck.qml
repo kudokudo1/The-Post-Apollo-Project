@@ -16,6 +16,11 @@ Rectangle {
     property real railHeight: 0
     property int recessInset: 3
     property real straightCornerCut: 0
+    // Optional independent vertical rise for the upper 2 cuts, measured
+    // from the top of the housing. Lower corners keep the normal 45° cut.
+    property real straightTopCornerRise: straightCornerCut
+    readonly property real topRise: cut > 0
+        ? Math.max(1, Math.min(straightTopCornerRise, height / 2)) : 0
     readonly property real cut: Math.max(0, Math.min(straightCornerCut, width / 2, height / 2))
     color: cut > 0 ? "transparent" : plastic
     border.color: plasticEdge
@@ -32,6 +37,16 @@ Rectangle {
         property color edge: "transparent"
         property real edgeWidth: 0
         readonly property real corner: Math.max(0, deck.cut - (2 - Math.SQRT2) * inset)
+        // Parallel ledges: preserve the old rim's perpendicular spacing
+        // when the upper x and y intercepts differ.
+        readonly property real parallelInset: inset * (1 - 1 / Math.SQRT2)
+        function intercept(run, rise) {
+            if (rise <= 0) return 0;
+            const slope = run / rise;
+            return Math.max(inset, run + parallelInset * Math.sqrt(1 + slope * slope) - inset * slope);
+        }
+        readonly property real capX: intercept(deck.cut, deck.topRise)
+        readonly property real capY: intercept(deck.topRise, deck.cut)
         anchors.fill: parent
         visible: deck.cut > 0
         ShapePath {
@@ -39,16 +54,16 @@ Rectangle {
             strokeColor: outline.edge
             strokeWidth: outline.edgeWidth
             joinStyle: ShapePath.MiterJoin
-            startX: outline.corner
+            startX: outline.capX
             startY: outline.inset
-            PathLine { x: outline.width - outline.corner; y: outline.inset }
-            PathLine { x: outline.width - outline.inset; y: outline.corner }
+            PathLine { x: outline.width - outline.capX; y: outline.inset }
+            PathLine { x: outline.width - outline.inset; y: outline.capY }
             PathLine { x: outline.width - outline.inset; y: outline.height - outline.corner }
             PathLine { x: outline.width - outline.corner; y: outline.height - outline.inset }
             PathLine { x: outline.corner; y: outline.height - outline.inset }
             PathLine { x: outline.inset; y: outline.height - outline.corner }
-            PathLine { x: outline.inset; y: outline.corner }
-            PathLine { x: outline.corner; y: outline.inset }
+            PathLine { x: outline.inset; y: outline.capY }
+            PathLine { x: outline.capX; y: outline.inset }
         }
     }
     Loader {
@@ -60,6 +75,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: deck.cut > 0 ? 0 : 2
         straightCornerCut: deck.cut
+        straightTopCornerRise: deck.topRise
         strength: 0.11
         density: 0.075
         mottleStrength: 0.040

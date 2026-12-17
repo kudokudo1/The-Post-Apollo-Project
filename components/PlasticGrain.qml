@@ -5,6 +5,7 @@ import QtQuick
 // Extracted for shared use; original CRT source remains unchanged.
 Canvas {
     property real straightCornerCut: 0
+    property real straightTopCornerRise: straightCornerCut
     property real density: 0.072
     property real strength: 0.13
     property real mottleStrength: 0.055
@@ -18,6 +19,7 @@ Canvas {
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     onStraightCornerCutChanged: requestPaint()
+    onStraightTopCornerRiseChanged: requestPaint()
     onDensityChanged: requestPaint()
     onStrengthChanged: requestPaint()
     onMottleStrengthChanged: requestPaint()
@@ -35,11 +37,12 @@ Canvas {
         ctx.reset();
         const cut = Math.min(straightCornerCut, width / 2, height / 2);
         if (cut > 0) {
+            const upper = Math.min(straightTopCornerRise, height / 2);
             ctx.beginPath();
             ctx.moveTo(cut, 0); ctx.lineTo(width - cut, 0);
-            ctx.lineTo(width, cut); ctx.lineTo(width, height - cut);
+            ctx.lineTo(width, upper); ctx.lineTo(width, height - cut);
             ctx.lineTo(width - cut, height); ctx.lineTo(cut, height);
-            ctx.lineTo(0, height - cut); ctx.lineTo(0, cut);
+            ctx.lineTo(0, height - cut); ctx.lineTo(0, upper);
             ctx.closePath();
             ctx.clip();
         }

@@ -6,6 +6,9 @@ Adapters are supplied at construction; the controller owns routing decisions.
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
+
+from dedicated_hifi_gain import DedicatedHifiGain, HifiGainError
 
 from headless_mpd import LocalMpdSource, MediaBackendError, MpdBackend
 from youtube_catalog import YouTubeCatalogSource
@@ -19,7 +22,10 @@ class MediaController:
     protocol_version = 1
 
     def __init__(self, backend: MpdBackend | None = None,
-                 intent_store: IntentStore | None = None, radio_relay=None):
+                 intent_store: IntentStore | None = None, radio_relay=None, *,
+                 dedicated_gain: DedicatedHifiGain | None = None):
+        self.dedicated_gain = dedicated_gain
+        self.dedicated_gain_epoch = uuid4().hex if dedicated_gain is not None else None
         mpd = backend if backend is not None else MpdBackend()
         if radio_relay is not None:
             mpd.radio_relay = radio_relay
@@ -240,6 +246,20 @@ class MediaController:
             return {"sources": [source.describe() for source in self.sources.values()]}
         if op == "snapshot":
             return self.snapshot(self._client(args))
+        if op in ("hifi_gain_read", "hifi_gain_set"):
+            if self.dedicated_gain is None:
+                raise MediaBackendError("UNAVAILABLE", "Dedicated Hi-Fi owner unavailable")
+            try:
+                if op == "hifi_gain_read" and not args:
+                    volume = self.dedicated_gain.read()
+                elif (op == "hifi_gain_set" and set(args) == {"epoch", "percent"}
+                      and args["epoch"] == self.dedicated_gain_epoch):
+                    volume = self.dedicated_gain.set_percent(args["percent"])
+                else:
+                    raise MediaBackendError("STALE_OWNER", "Review dedicated Hi-Fi owner again")
+            except HifiGainError:
+                raise MediaBackendError("UNAVAILABLE", "Dedicated Hi-Fi gain was not confirmed") from None
+            return {"epoch": self.dedicated_gain_epoch, "percent": volume}
         if op == "audio_evidence":
             return self.audio_probe.observe()
 

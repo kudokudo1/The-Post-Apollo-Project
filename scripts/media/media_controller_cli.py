@@ -46,6 +46,10 @@ def main() -> int:
         command = subs.add_parser(name)
         if name == "snapshot":
             command.add_argument("--client", default="default")
+    subs.add_parser("hifi-gain-read")
+    gain = subs.add_parser("hifi-gain-set")
+    gain.add_argument("epoch")
+    gain.add_argument("percent", type=int)
     search = subs.add_parser("search")
     search.add_argument("--client", default="default", help="Radio browse client scope")
     search.add_argument("query")
@@ -95,6 +99,9 @@ def main() -> int:
         data = {"seconds": args.seconds}
     elif op == "queue_remove":
         data = {"queueId": args.queue_id}
+
+    if op == "hifi_gain_set":
+        data = {"epoch": args.epoch, "percent": args.percent}
 
     if args.action in ("search", "snapshot", "inspect", "select", "queue-add", "load"):
         if args.client != "default":

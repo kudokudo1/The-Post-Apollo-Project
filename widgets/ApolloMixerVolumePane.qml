@@ -9,6 +9,9 @@ import "ApolloMixerSourcesPolicy.js" as Sources
 Item {
     id: pane
     property bool monitoring: visible
+    // Off until an explicitly reviewed owner and playback route is deployed.
+    property bool dedicatedHifiPreviewEnabled:
+        Quickshell.env("POST_APOLLO_HIFI_OWNED_GAIN_UI") === "1"
     // Injectable only so a disposable fixture can exercise the live UI path.
     property var backend: Pipewire
     property var desktopApps: DesktopEntries.applications.values
@@ -193,6 +196,8 @@ Item {
     readonly property var sourceRows: Sources.rows(sourceState, observedSources)
     readonly property var stripRows: {
         const channels = [{node: output, retained: null}, {node: input, retained: null}];
+        if (dedicatedHifiPreviewEnabled)
+            channels.push({hifi: true});
         const hidden = new Set(sourceRows.filter(source => source.mode === "hide").map(source => source.key));
         for (const node of rows) {
             if (!hidden.has(appIdentity(node).key))
@@ -487,13 +492,25 @@ Item {
         orientation: ListView.Horizontal
         spacing: pane.stripGap
         model: pane.stripRows
-        delegate: VolumeStrip {
+        delegate: Loader {
+            id: stripLoader
             required property var modelData
             required property int index
+            width: pane.stripWidth
             height: ListView.view.height
-            kind: index === 0 ? "output" : index === 1 ? "input" : "stream"
-            node: modelData.node
-            retained: modelData.retained
+            sourceComponent: modelData.hifi ? ownedHifi : playback
+            Component {
+                id: ownedHifi
+                ApolloMixerHifiFader { monitoring: pane.monitoring }
+            }
+            Component {
+                id: playback
+                VolumeStrip {
+                    kind: stripLoader.index === 0 ? "output" : stripLoader.index === 1 ? "input" : "stream"
+                    node: stripLoader.modelData.node
+                    retained: stripLoader.modelData.retained
+                }
+            }
         }
     }
     ApolloMixerSourcePicker {

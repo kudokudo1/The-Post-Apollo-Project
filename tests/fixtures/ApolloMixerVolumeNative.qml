@@ -5,16 +5,19 @@ import Quickshell.Services.Pipewire
 import "../../widgets"
 
 ShellRoot {
-    QtObject { id: outputAudio; property real volume: 1.15 }
-    QtObject { id: firstAudio; property real volume: 0.6 }
-    QtObject { id: secondAudio; property real volume: 0.3 }
-    QtObject { id: otherAudio; property real volume: 0.4 }
+    QtObject { id: outputAudio; property real volume: 1.15; property bool muted: false }
+    QtObject { id: firstAudio; property real volume: 0.6; property bool muted: false }
+    QtObject { id: secondAudio; property real volume: 0.3; property bool muted: false }
+    QtObject { id: otherAudio; property real volume: 0.4; property bool muted: false }
     QtObject { id: output; property int type: PwNodeType.AudioSink; property bool isStream: false; property bool ready: true; property var audio: outputAudio; property string nickname: "Fixture speakers" }
     QtObject { id: first; property int streamNumber: 11; property int type: PwNodeType.AudioOutStream; property bool isStream: true; property bool ready: true; property var audio: firstAudio; property var properties: ({"application.name": "Chromium", "application.process.binary": "ChatGPT"}) }
     QtObject { id: second; property int streamNumber: 12; property int type: PwNodeType.AudioOutStream; property bool isStream: true; property bool ready: true; property var audio: secondAudio; property var properties: ({"application.process.binary": "brave"}) }
     QtObject { id: capture; property int type: PwNodeType.AudioInStream; property bool isStream: true; property bool ready: true; property var audio: otherAudio }
+    QtObject { id: micAudio; property real volume: 0.7; property bool muted: false }
+    QtObject { id: input; property int type: PwNodeType.AudioSource; property bool isStream: false; property bool ready: true; property var audio: micAudio; property var properties: ({"media.class": "Audio/Source", "node.name": "alsa_input.fixture"}) }
+    QtObject { id: monitor; property int type: PwNodeType.AudioSource; property bool isStream: false; property bool ready: true; property var audio: otherAudio; property var properties: ({"media.class": "Audio/Source", "node.name": "alsa_input.fixture.monitor"}) }
     QtObject { id: inventory; property var values: [output, first, second, capture] }
-    QtObject { id: observer; property bool ready: true; property var nodes: inventory; property var defaultAudioSink: output }
+    QtObject { id: observer; property bool ready: true; property var nodes: inventory; property var defaultAudioSink: output; property var defaultAudioSource: input }
     FloatingWindow {
         implicitWidth: 230
         implicitHeight: 300
@@ -50,24 +53,39 @@ ShellRoot {
                 check(pane.rows.length === 2, "only playback streams, siblings distinct");
                 check(pane.displayVolume(outputAudio) === "115%", "boost not clamped on read");
                 const master = find(pane,"master-volume-fader");
-                const app = find(pane,"stream-volume-fader");
                 const list = find(pane,"mixer-strip-list");
+                list.positionViewAtIndex(2, ListView.Contain);
+                list.forceLayout();
+                const firstStrip = list.itemAtIndex(2);
+                const app = firstStrip ? find(firstStrip,"stream-volume-fader") : null;
                 check(!!master && !!app && !!list, "master and playback faders mounted");
+                check(pane.input === input, "only exact current microphone is eligible");
+                check(!outputAudio.muted && !micAudio.muted && !firstAudio.muted, "opening never writes mute");
+                find(pane,"output-mute").leftClicked(null);
+                find(pane,"input-mute").leftClicked(null);
+                find(firstStrip,"stream-mute").leftClicked(null);
+                check(outputAudio.muted && micAudio.muted && firstAudio.muted && !secondAudio.muted,
+                      "three distinct mute actions isolate exact endpoints and stream");
+                check(near(outputAudio.volume,1.15) && near(micAudio.volume,0.7)
+                      && near(firstAudio.volume,0.6), "mute preserves recorded gains");
                 check(master.width === app.width && master.height === app.height, "identical instrument geometry");
                 check(list.contentWidth > list.width, "compact viewport horizontally scrolls");
                 master.requestStepDelta(-1);
                 check(near(outputAudio.volume,1.14), "shared fader lowers boost without snap");
                 app.requestStepDelta(1);
                 check(near(firstAudio.volume,0.61) && near(secondAudio.volume,0.3), "only addressed stream changed");
+                observer.defaultAudioSource = monitor;
+                check(pane.input === null && !pane.toggleMute(input,micAudio,"input")
+                      && !pane.toggleMute(monitor,otherAudio,"input"), "stale and monitor inputs refused");
                 check(pane.appIdentity(first).label === "ChatGPT" && pane.appIdentity(first).icon === "chatgpt", "verified installed desktop name and icon");
                 const picker = find(pane, "mixer-source-picker");
                 check(!!picker && pane.sourceRows.length === 2, "mounted picker seeded with verified sources");
                 picker.sourceModeRequested("chatgpt", "hide");
-                check(pane.stripRows.length === 2 && !pane.setPercent(first,firstAudio,false,5), "hidden source removed and refuses stale UI writes");
+                check(pane.stripRows.length === 3 && !pane.setPercent(first,firstAudio,false,5), "hidden source removed and refuses stale UI writes");
                 picker.sourceModeRequested("chatgpt", "pin");
                 inventory.values = [output,second,capture];
-                check(pane.stripRows.length === 3 && pane.stripRows[2].retained.key === "chatgpt"
-                      && pane.stripRows[2].node === null, "pinned idle strip retains identity without writable node");
+                check(pane.stripRows.length === 4 && pane.stripRows[3].retained.key === "chatgpt"
+                      && pane.stripRows[3].node === null, "pinned idle strip retains identity without writable node");
                 check(!pane.setPercent(first,firstAudio,false,5), "removed object refused");
                 observer.defaultAudioSink = null;
                 check(!pane.setPercent(output,outputAudio,true,5), "changed default refused");

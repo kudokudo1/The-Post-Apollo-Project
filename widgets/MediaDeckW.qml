@@ -1013,6 +1013,13 @@ PanelWindow {
                                     x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
                                     color: deck.plasticMaterial.recess
                                 }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: transportKey.radius
+                                    visible: keyMouse.pressed
+                                    color: Colors.black
+                                    opacity: 0.22
+                                }
                                 GohuText {
                                     anchors.centerIn: parent
                                     textFormat: Text.StyledText

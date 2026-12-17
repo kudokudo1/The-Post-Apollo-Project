@@ -1003,13 +1003,13 @@ PanelWindow {
 
                         Repeater {
                             model: [
-                                { label: "PREV", action: "previous", symbol: "previous", name: "Previous track" },
-                                { label: "PLAY", action: "play", symbol: "play", name: "Play or resume" },
-                                { label: "PAUSE", action: "pause", symbol: "pause", name: "Pause" },
-                                { label: "NEXT", action: "next", symbol: "next", name: "Next track" },
+                                { action: "previous", symbol: "previous", name: "Previous track" },
+                                { action: "play", symbol: "play", name: "Play or resume" },
+                                { action: "pause", symbol: "pause", name: "Pause" },
+                                { action: "next", symbol: "next", name: "Next track" },
                                 { action: "rewind5", symbol: "rewind", name: "Rewind 5 seconds", badge: "5s" },
                                 { action: "forward5", symbol: "forward", name: "Fast-forward 5 seconds", badge: "5s" },
-                                { label: "STOP", action: "stop", symbol: "stop", name: "Stop" }
+                                { action: "stop", symbol: "stop", name: "Stop" }
                             ]
                             PlaybackTransportKey {
                                 required property var modelData

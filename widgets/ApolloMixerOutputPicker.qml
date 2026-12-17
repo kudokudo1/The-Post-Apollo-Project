@@ -37,13 +37,16 @@ FocusScope {
     Controls.Popup {
         id: popup
         objectName: "mixer-output-popup"
+        // The parent is the square OUT opener. Do not dismiss it on OUT's
+        // press: ActionButton owns the toggle on release.
+        parent: root
         x: 0
         y: root.height + 4
         width: Math.min(root.maximumPopupWidth, 315)
         height: Math.min(root.maximumPopupHeight, Math.max(112, 100 + devices.count * 42))
         padding: 8
         focus: true
-        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
         background: Rectangle { color: Colors.dark; border.color: Colors.cyan }
         contentItem: Column {
             spacing: 4

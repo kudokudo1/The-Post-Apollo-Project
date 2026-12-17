@@ -95,7 +95,10 @@ ShellRoot {
                 const muteButtons = [find(pane,"output-mute"), find(pane,"input-mute"), find(firstStrip,"stream-mute")];
                 for (const button of muteButtons) {
                     check(button.redActionFace && Qt.colorEqual(button.color, button.idleFillColor)
-                          && !button.selected && button.label === "MUTE", "canonical red mute face");
+                          && !button.selected && button.label === "MUTE" && button.washSafePerimeter
+                          && !button.wideGlowEnabled, "black mute face uses a wash-safe red perimeter");
+                    check(button.mapToItem(list.contentItem,0,button.height).y + 16 <= list.height,
+                          "at least 16px inside the clipped viewport under the mute halo");
                     button.leftClicked(null);
                     check(button.selected && button.label === "UNMUTE"
                           && Qt.colorEqual(button.color, button.selectedFillColor), "canonical muted red face");

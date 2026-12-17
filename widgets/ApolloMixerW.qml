@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import "../components"
 import "weather/StationChassisSizePolicy.js" as ChassisSize
 
-// This preview owns only the panel. Audio remains with its existing owners.
+// The pane observes existing PipeWire audio objects; the chassis owns layout.
 PanelWindow {
     id: mixer
     objectName: "apolloMixerWindow"
@@ -60,23 +60,16 @@ PanelWindow {
         managedDividerColor: Colors.cyan
         sizeOptions: ChassisSize.levels.map(level => ({ id: level, label: level.toUpperCase() }))
         currentSize: mixer.chassisLevel
-        soulExplanation: "Apollo Mixer is the future standalone audio mixing panel. This preview does not connect to audio."
-        prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. No playback or output state is shown in this preview."
+        soulExplanation: "Apollo Mixer is the standalone audio mixing panel. It adjusts the current default output and individual live playback streams."
+        prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
         onManagedSizeRequested: level => mixer.requestChassisSize(level)
         onManagedCloseRequested: mixer.menuOpen = false
 
         managedBody: Component {
-            Rectangle {
+            ApolloMixerVolumePane {
+                objectName: "apolloMixerVolumePane"
                 anchors.fill: parent
-                anchors.margins: 12
-                radius: 7
-                color: Colors.dark
-                border.color: Colors.cyan
-                GohuText {
-                    anchors.centerIn: parent
-                    text: "CHASSIS PREVIEW"
-                    color: Colors.cyan
-                }
+                monitoring: mixer.menuOpen
             }
         }
     }

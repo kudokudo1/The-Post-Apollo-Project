@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "GitCommitCreateWitness.js" as CommitCreateWitness
 
 // Live repository snapshot service for the Universal Operation Journal.
 //
@@ -72,6 +73,11 @@ Scope {
             "-lc",
             [
                 'repo="$1"',
+                CommitCreateWitness.shellFunction(),
+                'commit_create_start=""',
+                'if [ "$5" = "commit-create" ]; then',
+                '  commit_create_start="$(commit_create_witness "$repo" staging)" || commit_create_start=""',
+                'fi',
                 'profile="$2"',
                 'push_remote="$3"',
                 'branch_create_start="$4"',
@@ -140,13 +146,20 @@ Scope {
                 '  wt_branch="$(git -C "$wt" branch --show-current 2>/dev/null || true)"',
                 '  wt_dirty="$(git -C "$wt" status --porcelain=v1 --untracked-files=all 2>/dev/null | wc -l | tr -d " ")"',
                 '  printf "WORKTREE\\t%s\\t%s\\t%s\\t%s\\n" "$wt" "$wt_head" "$wt_branch" "$wt_dirty"',
-                'done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | sed -n "s/^worktree //p")'
+                'done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | sed -n "s/^worktree //p")',
+                'if [ "$5" = "commit-create" ]; then',
+                '  admission="$(commit_create_witness "$repo")" || admission=""',
+                '  commit_create_end="$(commit_create_witness "$repo" staging)" || commit_create_end=""',
+                '  if [ -z "$commit_create_start" ] || [ "$commit_create_start" != "$commit_create_end" ]; then admission=""; fi',
+                '  printf "COMMITCREATE\\t%s\\n" "${admission%% *}"',
+                'fi'
             ].join("\n"),
             "git-repository-snapshot",
             repo,
             selectedProfile,
             pushRemote,
-            branchCreateStartSpec()
+            branchCreateStartSpec(),
+            CommitCreateWitness.applies(pendingLabel, pendingContext) ? "commit-create" : ""
         ]);
 
         return requestId;
@@ -167,6 +180,7 @@ Scope {
         const stashEntries = [];
         const lines = String(text || "").split("\n");
 
+        let commitCreateWitness;
         let branchCreateStartOid;
         let branch = "";
         let head = "";
@@ -205,6 +219,11 @@ Scope {
 
             if (line.indexOf("PROFILE\t") === 0) {
                 snapshotProfile = line.slice(8);
+                continue;
+            }
+
+            if (line.indexOf("COMMITCREATE\t") === 0) {
+                commitCreateWitness = line.slice(13);
                 continue;
             }
 
@@ -338,6 +357,7 @@ Scope {
 
         return {
             snapshotVersion: 1,
+            commitCreateWitness: commitCreateWitness,
             branchCreateStartOid: branchCreateStartOid,
             snapshotProfile: snapshotProfile,
             pushRouteDigest: pushRouteDigest,

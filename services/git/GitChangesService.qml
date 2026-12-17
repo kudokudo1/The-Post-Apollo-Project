@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "GitCommitCreateWitness.js" as CommitCreateWitness
 
 Scope {
     id: root
@@ -8,6 +9,9 @@ Scope {
     property string repositoryPath: ""
     property var operationJournal: null
     property var snapshotService: null
+    property int selectionEpoch: 0
+    property var commitCreateIntent: null
+    property var commitCreatePending: null
 
     property bool refreshing: false
     property bool actionBusy: false
@@ -1249,6 +1253,8 @@ Scope {
 
     function clearPendingMutation() {
         pendingJournalId = "";
+        commitCreateIntent = null;
+        commitCreatePending = null;
         pendingBeforeSnapshot = null;
         pendingSnapshotRequest = "";
         snapshotPhase = "";
@@ -1280,7 +1286,7 @@ Scope {
         actionFinished(action, false, message);
     }
 
-    function executePendingAction() {
+    function executePendingAction(commitWitness) {
         const repo = String(repositoryPath || "").trim();
         const op = String(pendingOperation || "").trim();
         const args =
@@ -1310,6 +1316,8 @@ Scope {
                 'b="$4"',
                 'c="$5"',
                 'd="$6"',
+                'expected_commit_witness="$7"',
+                CommitCreateWitness.shellFunction(),
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "REFUSED\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
@@ -1348,6 +1356,10 @@ Scope {
                 '      printf "OK\\tAMENDED HEAD\\n"',
                 '    else',
                 '      [ -n "$message" ] || { printf "REFUSED\\tCOMMIT MESSAGE REQUIRED\\n"; exit 24; }',
+                '      if [ -n "$expected_commit_witness" ]; then',
+                '        observed="$(commit_create_witness "$repo")" || observed=""',
+                '        [ "${observed%% *}" = "$expected_commit_witness" ] || { printf "REFUSED\\tCOMMIT REPOSITORY, HEAD OR INDEX CHANGED OR UNAVAILABLE\\n"; exit 28; }',
+                '      fi',
                 '      if [ "$allow_empty" = "1" ]; then',
                 '        git -C "$repo" commit $sign_arg $verify_arg --allow-empty -m "$message" || exit $?',
                 '      else',
@@ -1669,7 +1681,8 @@ Scope {
             String(a || ""),
             String(b || ""),
             String(c || ""),
-            String(d || "")
+            String(d || ""),
+            String(commitWitness || "")
         ]);
 
 
@@ -1717,6 +1730,11 @@ Scope {
         if (!operationJournal && !snapshotService)
             return executePendingAction();
 
+        if (op === "commit" && pendingArguments[1] !== "1"
+                && typeof operationJournal.requestCommitCreateJournal === "function") {
+            commitCreateIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
+                writer: operationJournal, arguments: Object.freeze(pendingArguments.slice())});
+        }
         snapshotPhase = "BEFORE";
         pendingSnapshotRequest = snapshotService.capture(
             "CHANGES BEFORE // " + actionName,
@@ -1915,16 +1933,69 @@ Scope {
         );
     }
 
+    function createCommitIntentCurrent(intent) {
+        return intent && actionBusy && pendingOperation === "commit"
+            && operationJournal === intent.writer && selectionEpoch === intent.epoch
+            && String(repositoryPath || "").trim() === intent.repository
+            && pendingArguments.length === intent.arguments.length
+            && pendingArguments.every((value, i) => value === intent.arguments[i]);
+    }
+
+    function receiveCommitCreateReceipt(receipt) {
+        const pending = commitCreatePending;
+        const intent = commitCreateIntent;
+        if (!pending || !intent || !receipt || receipt.action !== "commit-create")
+            return;
+        const ticket = pending.ticket;
+        if (receipt.requestId !== ticket.requestId || receipt.phase !== ticket.phase
+                || receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch
+                || (ticket.phase !== "BEFORE" && receipt.operationId !== ticket.operationId))
+            return;
+        commitCreatePending = null;
+
+        if (ticket.phase === "BEFORE") {
+            if (receipt.acknowledged !== true || typeof receipt.operationId !== "string" || !receipt.operationId) {
+                failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + String(receipt.error || "NO DURABLE BEFORE RECORD"));
+                return;
+            }
+            if (!createCommitIntentCurrent(intent)) {
+                const cancel = intent.writer.requestCommitCreateJournal("CANCEL", intent.repository, intent.epoch,
+                    receipt.operationId, pendingBeforeSnapshot, null, "COMMIT CANCELLED BEFORE GIT // REPOSITORY OR APPROVED INPUT CHANGED", false);
+                if (cancel)
+                    commitCreatePending = {ticket: cancel};
+                else
+                    failBeforeSnapshot("COMMIT CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+                return;
+            }
+            pendingJournalId = receipt.operationId;
+            actionStatus = actionName + " // RUNNING";
+            executePendingAction(pending.witness);
+            return;
+        }
+        if (ticket.phase === "CANCEL") {
+            failBeforeSnapshot(receipt.acknowledged === true
+                ? "COMMIT CANCELLED // REPOSITORY OR APPROVED INPUT CHANGED"
+                : "COMMIT CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+            return;
+        }
+        if (ticket.phase === "AFTER" && pendingJournalId === receipt.operationId)
+            finishMutationUi(pending.detail, pending.warning, receipt.acknowledged === true, receipt.error);
+    }
+
     function finalizeMutation(afterSnapshot, snapshotWarning) {
-        const action = String(actionName || pendingOperation || "ACTION");
         const detail = String(pendingActionDetail || "");
-        const warning = String(snapshotWarning || "");
+        let warning = String(snapshotWarning || "");
+        const intent = commitCreateIntent;
+        if (intent && afterSnapshot && afterSnapshot.repository !== intent.repository) {
+            afterSnapshot = null;
+            warning = "AFTER SNAPSHOT REPOSITORY CHANGED";
+        }
         const snapshot =
             afterSnapshot
             ? journalSnapshot(afterSnapshot, "AFTER")
             : {
                 snapshotVersion: 1,
-                repository: String(repositoryPath || ""),
+                repository: intent ? intent.repository : String(repositoryPath || ""),
                 capturedAt: new Date().toISOString(),
                 captureFailed: true,
                 recoveryClass: "EVIDENCE_ONLY",
@@ -1932,6 +2003,16 @@ Scope {
                     warning
                     || "AFTER SNAPSHOT UNAVAILABLE"
             };
+
+        if (intent && pendingJournalId) {
+            const ticket = intent.writer.requestCommitCreateJournal("AFTER", intent.repository, intent.epoch,
+                pendingJournalId, snapshot, null, warning ? detail + " // " + warning : detail, pendingActionSuccess);
+            if (ticket)
+                commitCreatePending = {ticket: ticket, detail: detail, warning: warning};
+            else
+                finishMutationUi(detail, warning, false, intent.writer.storageError);
+            return;
+        }
 
         if (pendingJournalId && operationJournal) {
             if (pendingActionSuccess)
@@ -1952,6 +2033,18 @@ Scope {
                 );
         }
 
+        finishMutationUi(detail, warning, true, "");
+    }
+
+    function finishMutationUi(detail, warning, journalRecorded, receiptError) {
+        const action = String(actionName || pendingOperation || "ACTION");
+        const gitSucceeded = pendingActionSuccess;
+        if (!journalRecorded) {
+            detail = "JOURNAL NOT RECORDED // Git subprocess "
+                + (gitSucceeded ? "succeeded" : "failed")
+                + "; AFTER journal save unconfirmed // " + String(receiptError || "NO DURABLE AFTER RECORD");
+            pendingActionSuccess = false;
+        }
         actionBusy = false;
 
         if (pendingActionSuccess) {
@@ -1977,7 +2070,7 @@ Scope {
         clearPendingMutation();
         actionFinished(action, success, finalDetail);
 
-        if (success) {
+        if (gitSucceeded) {
             refresh();
 
             if (hunkPath)
@@ -2031,6 +2124,10 @@ Scope {
             return;
         }
 
+        if (commitCreateIntent && String(repositoryPath || "").trim() !== commitCreateIntent.repository) {
+            finalizeMutation(null, "AFTER SNAPSHOT REPOSITORY CHANGED");
+            return;
+        }
         actionStatus = actionName + " // SNAPSHOT AFTER";
         snapshotPhase = "AFTER";
         pendingSnapshotRequest = snapshotService.capture(
@@ -2047,6 +2144,12 @@ Scope {
     }
 
     Connections {
+        target: root.operationJournal
+        ignoreUnknownSignals: true
+        function onJournalReceipt(receipt) { root.receiveCommitCreateReceipt(receipt); }
+    }
+
+    Connections {
         target: root.snapshotService
         enabled: root.snapshotService !== null
         ignoreUnknownSignals: true
@@ -2060,10 +2163,30 @@ Scope {
 
             if (root.snapshotPhase === "BEFORE") {
                 root.snapshotPhase = "";
-                const beforeSnapshot =
-                    root.journalSnapshot(snapshot, "BEFORE");
-                root.pendingBeforeSnapshot =
-                    root.cloneSnapshot(beforeSnapshot);
+                const intent = root.commitCreateIntent;
+                if (intent && (!snapshot || snapshot.repository !== intent.repository
+                        || !root.createCommitIntentCurrent(intent))) {
+                    root.failBeforeSnapshot("COMMIT REPOSITORY OR APPROVED INPUT CHANGED");
+                    return;
+                }
+                const beforeSnapshot = root.journalSnapshot(snapshot, "BEFORE");
+                delete beforeSnapshot.commitCreateWitness;
+                root.pendingBeforeSnapshot = root.cloneSnapshot(beforeSnapshot);
+                if (intent) {
+                    const witness = String(snapshot.commitCreateWitness || "");
+                    if (!/^[a-f0-9]{64}$/.test(witness)) {
+                        root.failBeforeSnapshot("COMMIT REPOSITORY, HEAD OR INDEX NOT VERIFIED");
+                        return;
+                    }
+                    const ticket = intent.writer.requestCommitCreateJournal("BEFORE", intent.repository, intent.epoch,
+                        "", beforeSnapshot, root.mutationContext(), "", false);
+                    if (!ticket) {
+                        root.failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + intent.writer.storageError);
+                        return;
+                    }
+                    root.commitCreatePending = {ticket: ticket, witness: witness};
+                    return;
+                }
 
                 root.pendingJournalId =
                     root.operationJournal

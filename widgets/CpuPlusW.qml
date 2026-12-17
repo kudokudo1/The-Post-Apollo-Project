@@ -2905,6 +2905,15 @@ PanelWindow {
                         readonly property color dataAccent:
                             cpuPlusWindow.monitorEntryAccent(modelData)
 
+
+                        readonly property color captionInk:
+                            semanticSystemReadout && !isPressed && !isSelected && !isHovered
+                            ? dataAccent : foreground
+
+                        readonly property string separatorInk:
+                            semanticSystemReadout && !isPressed && (isHovered || isSelected)
+                            ? String(captionInk) : ""
+
                         readonly property bool dataInViewport:
                             y + height > monitorSelectorScroll.contentY
                             && y < monitorSelectorScroll.contentY + monitorSelectorScroll.height
@@ -3002,6 +3011,7 @@ PanelWindow {
                                 }
 
                                 GohuText {
+                                    id: monitorRowGlyph
                                     anchors.centerIn: parent
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
@@ -3030,7 +3040,9 @@ PanelWindow {
                                     minimumPixelSize: 8
 
                                     color:
-                                        monitorRowButton.isPressed
+                                        monitorRowButton.semanticSystemReadout
+                                        ? monitorRowButton.captionInk
+                                        : monitorRowButton.isPressed
                                         ? Colors.black
                                         : monitorRowButton.isHovered
                                           || monitorRowButton.isSelected
@@ -3050,7 +3062,9 @@ PanelWindow {
                                             : 0.44
 
                                         color:
-                                            monitorRowButton.isHovered
+                                            monitorRowButton.semanticSystemReadout
+                                            ? monitorRowGlyph.color
+                                            : monitorRowButton.isHovered
                                             || monitorRowButton.isSelected
                                             ? Colors.orange
                                             : cpuPlusWindow.monitorEntryAccent(
@@ -3077,12 +3091,13 @@ PanelWindow {
                                     width: parent.width
                                     useSlashInk: false
                                     useDataInk: monitorRowButton.semanticSystemReadout && !monitorRowButton.isPressed
+                                    dataSeparatorInk: monitorRowButton.separatorInk
                                     halo: monitorRowButton.dataInViewport
-                                    haloColor: monitorRowButton.dataAccent
+                                    haloColor: monitorRowButton.captionInk
                                     plainValue: cpuPlusWindow.monitorEntryTitle(monitorRowButton.modelData)
 
                                     font.pixelSize: 10
-                                    color: useDataInk ? monitorRowButton.dataAccent : monitorRowButton.foreground
+                                    color: monitorRowButton.captionInk
                                     elide: Text.ElideRight
                                 }
 
@@ -3090,6 +3105,7 @@ PanelWindow {
                                     width: parent.width
                                     useSlashInk: false
                                     useDataInk: monitorRowButton.semanticSystemReadout && !monitorRowButton.isPressed
+                                    dataSeparatorInk: monitorRowButton.separatorInk
                                     halo: monitorRowButton.dataInViewport
                                     haloColor: monitorRowButton.dataAccent
                                     plainValue: cpuPlusWindow.monitorEntryMetric(monitorRowButton.modelData)

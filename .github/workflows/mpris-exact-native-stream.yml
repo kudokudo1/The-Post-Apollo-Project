@@ -1,0 +1,81 @@
+name: MPRIS exact native stream selection
+on:
+  pull_request:
+    paths:
+      - "services/media/MprisExactStreamSelection.js"
+      - "tests/media/test_mpris_exact_stream_selection.cjs"
+      - "tests/media/fixtures/MprisExactStreamNative.qml"
+      - ".github/workflows/mpris-exact-native-stream.yml"
+permissions:
+  contents: read
+jobs:
+  direct-and-ambiguous-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/media/test_mpris_exact_stream_selection.cjs
+  disposable-live-objects:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False pipewire pipewire-utils quickshell qt6-qtbase-gui qt6-qtdeclarative git util-linux
+      - uses: actions/checkout@v4
+      - name: Hold and retire one of two fake streams without changing audio
+        run: |
+          set -euo pipefail
+          [ ! -e /dev/snd ]
+          work="$(mktemp -d /tmp/mpris-native.XXXXXX)"
+          chmod 755 "$work"
+          mkdir "$work/runtime" "$work/home"
+          chown -R nobody "$work/runtime" "$work/home"
+          chmod 700 "$work/runtime"
+          fixture="$PWD/tests/media/fixtures/MprisExactStreamNative.qml"
+          pids=()
+          cleanup() {
+            for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          private() {
+            runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime"               PIPEWIRE_REMOTE=pipewire-0 DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-bus"               QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$@"
+          }
+          private pipewire >"$work/pw.log" 2>&1 & pids+=("$!")
+          for i in {1..50}; do [ -S "$work/runtime/pipewire-0" ] && break; sleep .1; done
+          [ -S "$work/runtime/pipewire-0" ] || { cat "$work/pw.log"; exit 1; }
+          client() {
+            local name="$1" tag="$2"
+            private /bin/sh -c '
+              printf "%s\n" "$$" > "$XDG_RUNTIME_DIR/$2.pid"
+              exec pw-cat --playback --target 0 --rate 48000 --channels 2 --format s16                 --properties "{ node.name = post-apollo-exact-$1 }" - < /dev/zero
+            ' fixture "$name" "$tag" >"$work/$tag.log" 2>&1 &
+            pids+=("$!")
+          }
+          client alpha alpha
+          client beta beta
+          private timeout 12s quickshell --no-color -p "$fixture" >"$work/qs.log" 2>&1 &
+          witness=$!
+          pids+=("$witness")
+          await_marker() {
+            local marker="$1"
+            for i in {1..70}; do
+              if grep -q "$marker" "$work/qs.log"; then return 0; fi
+              if ! kill -0 "$witness" 2>/dev/null; then break; fi
+              sleep .1
+            done
+            tail -50 "$work/qs.log"
+            cat "$work/alpha.log" "$work/beta.log"
+            return 1
+          }
+          await_marker MPRIS_EXACT_WAIT_REMOVE
+          alpha_pid="$(cat "$work/runtime/alpha.pid")"
+          case "$alpha_pid" in ''|*[!0-9]*) exit 1;; esac
+          kill "$alpha_pid"
+          await_marker MPRIS_EXACT_WAIT_REPLACE
+          client alpha replacement
+          await_marker MPRIS_EXACT_NATIVE_STREAM_PASS
+          wait "$witness"
+          grep -E 'INFO qml: MPRIS_EXACT_(WAIT_REMOVE|WAIT_REPLACE|NATIVE_STREAM_PASS)' "$work/qs.log"

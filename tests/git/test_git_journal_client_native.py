@@ -106,10 +106,12 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SNAPSHOT_EPOCH_PASS", condition="snapshot-switch") == pull_data
     assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS", condition="switch") == pull_data
     assert git("-C", local, "rev-parse", "HEAD") == local_head
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS", condition="pull-mode-switch") == pull_data
+    assert git("-C", local, "rev-parse", "HEAD") == local_head
     target = pull_data / "git-operation-journal-delta.json"
     sidecar = json.loads(target.read_text())
     cancellations = [r for r in sidecar["records"] if r["status"] == "FAILED"]
-    assert len(cancellations) == 1 and cancellations[0]["repository"] == str(local)
+    assert len(cancellations) == 2 and all(r["repository"] == str(local) for r in cancellations)
     target.rename(pull_data / "disposable-first-pull-sidecar.json")
     target.mkdir()
     assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS", fail=True) == pull_data
@@ -173,6 +175,67 @@ with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     assert git("-C", fetch_local, "rev-parse", "origin/main") == fetched
     assert sorted((r["kind"], r["status"]) for r in json.loads(fetch_delta.read_text())["records"]) == [
         ("CONTROL/FETCH", "COMPLETE"), ("CONTROL/FETCH", "FAILED"), ("CONTROL/FETCH", "FAILED")]
+
+    # The Pull button's distinct TRACK/CHECKOUT mode creates a tracking
+    # branch and switches the worktree, against another isolated local clone.
+    track_local = scratch / "track-local"
+    git("clone", "-q", remote, track_local)
+    git("-C", author, "switch", "-qc", "fixture-track")
+    git("-C", author, "commit", "-qm", "new tracked HEAD", "--allow-empty")
+    git("-C", author, "push", "-q", remote, "fixture-track")
+    track_home = scratch / "XDG_DATA_HOME" / "track"
+    track_home.mkdir(mode=0o700)
+    track_env = dict(git_env, XDG_DATA_HOME=str(track_home),
+                     GIT_JOURNAL_FIXTURE_REPO=str(track_local), GIT_JOURNAL_FIXTURE_ACTION="track-checkout")
+    track_first_main = git("-C", track_local, "rev-parse", "HEAD")
+    track_data = verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS",
+                             condition="track-target-switch", settings=track_env)
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_STALE_CANCEL_PASS",
+                       condition="track-mode-switch", settings=track_env) == track_data
+    assert git("-C", track_local, "branch", "--show-current") == "main"
+    assert git("-C", track_local, "branch", "-a", "--list", "*fixture-track") == ""  # no Git fetch either
+    track_delta = track_data / "git-operation-journal-delta.json"
+    track_base = track_data / "git-operation-journal.json"
+    track_rollover = json.loads(track_base.read_text())
+    assert [(r["kind"], r["status"]) for r in track_rollover["entries"]] == [
+        ("CONTROL/TRACK-CHECKOUT", "FAILED"), ("CONTROL/TRACK-CHECKOUT", "FAILED")]
+    # After two cancelled attempts, preserve the validated base but fail the
+    # second partition write. In-flight journal work must not dispatch Git
+    # merely because its checkpoint durably reached disk before this error.
+    track_delta.rename(track_data / "fixture-suspend-write.json")
+    track_delta.mkdir()
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_SAVE_REFUSAL_PASS",
+                       fail=True, settings=track_env) == track_data
+    assert git("-C", track_local, "branch", "-a", "--list", "*fixture-track") == ""
+    after_refusal = json.loads(track_base.read_text())
+    assert after_refusal["checkpointGeneration"] == track_rollover["checkpointGeneration"] + 1
+    assert [r["status"] for r in after_refusal["entries"]].count("RUNNING") == 1
+    track_delta.rmdir()
+    (track_data / "fixture-suspend-write.json").rename(track_delta)
+
+    untracked = track_local / "do-not-lose.txt"
+    untracked.write_text("disposable uncommitted work")
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_TRACK_REFUSED_PASS",
+                       condition="track-dirty", settings=track_env) == track_data
+    assert git("-C", track_local, "branch", "--show-current") == "main"
+    assert untracked.read_text() == "disposable uncommitted work"
+    untracked.unlink()
+    assert git("-C", track_local, "branch", "--list", "fixture-track") == ""
+    git("-C", track_local, "branch", "fixture-track", "HEAD")
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_TRACK_REFUSED_PASS",
+                       condition="track-duplicate", settings=track_env) == track_data
+    assert git("-C", track_local, "rev-parse", "fixture-track") == track_first_main
+    git("-C", track_local, "branch", "-D", "fixture-track")
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_TRACK_REFUSED_PASS", condition="track-missing",
+                       settings=dict(track_env, GIT_JOURNAL_FIXTURE_TRACK_TARGET="origin/absent")) == track_data
+    assert git("-C", track_local, "branch", "--show-current") == "main"
+
+    assert verify_pull("0", "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS", settings=track_env) == track_data
+    assert verify_pull("1", "GIT_JOURNAL_CLIENT_PULL_FRESH_REPLAY_PASS", settings=track_env) == track_data
+    assert git("-C", track_local, "branch", "--show-current") == "fixture-track"
+    assert git("-C", track_local, "rev-parse", "--abbrev-ref", "@{upstream}") == "origin/fixture-track"
+    assert git("-C", track_local, "rev-parse", "HEAD") == git("-C", author, "rev-parse", "HEAD")
+    assert git("-C", track_local, "rev-parse", "main") == track_first_main
 
 
 print("Single-owner GitW native mount, journal receipts, and disk partitions: PASS")

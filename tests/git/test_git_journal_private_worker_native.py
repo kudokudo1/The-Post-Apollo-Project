@@ -97,6 +97,8 @@ def scenario(mode, fault="", action="pull"):
         git("clone", "-q", remote, local)
         git("-C", author, "commit", "-qm", "advance", "--allow-empty")
         git("-C", author, "push", "-q", remote, "main")
+        if action == "track-checkout":
+            git("-C", author, "push", "-q", remote, "HEAD:refs/heads/fixture-track")
         newest = git("-C", author, "rev-parse", "HEAD")
         count = 3072 if PROBE_MEMORY else 16
         refs = [{"ref": f"refs/remotes/origin/fixture-{i:04d}", "sha":old, "objectType":"commit"} for i in range(count)]
@@ -186,18 +188,26 @@ def scenario(mode, fault="", action="pull"):
                 assert not (front_data/"git-operation-journal-delta.json").exists()
 
             if fault not in ("timeout", "disconnect", "write", "handoff-loss"):
-                assert git("-C", local, "rev-parse", "HEAD") == (newest if action == "pull" else old)
+                assert git("-C", local, "rev-parse", "HEAD") == (old if action == "fetch" else newest)
                 assert git("-C", local, "rev-parse", "origin/main") == newest
                 if mode == "worker":
                     assert before_seen and after_seen and retired, helper_log.read_text()
                 else:
                     assert "GIT_JOURNAL_CLIENT_PULL_NATIVE_PASS" in screen
                 sidecar = json.loads((data/"git-operation-journal-delta.json").read_text())
-                assert len(sidecar["records"]) == 1 and sidecar["records"][0]["status"] == "COMPLETE"
-                assert sidecar["records"][0]["before"]["head"] == old
-                record = sidecar["records"][0]
+                if action == "track-checkout":
+                    assert git("-C", local, "branch", "--show-current") == "fixture-track"
+                    assert git("-C", local, "rev-parse", "--abbrev-ref", "@{upstream}") == "origin/fixture-track"
+                    assert git("-C", local, "rev-parse", "main") == old
+                    base = json.loads((data/"git-operation-journal.json").read_text())
+                    assert base["checkpointGeneration"] == sidecar["baseGeneration"] == 2
+                    assert sidecar["records"] == []
+                    record, = (r for r in base["entries"] if r["kind"] == "CONTROL/TRACK-CHECKOUT")
+                else:
+                    record, = sidecar["records"]
+                assert record["status"] == "COMPLETE" and record["before"]["head"] == old
                 assert record["kind"] == "CONTROL/" + action.upper()
-                assert record["after"]["head"] == (newest if action == "pull" else old)
+                assert record["after"]["head"] == (old if action == "fetch" else newest)
                 if action == "fetch":
                     assert record["before"]["snapshotProfile"] == record["after"]["snapshotProfile"] == "REFS_ONLY"
                     assert next(r["sha"] for r in record["before"]["refs"]
@@ -210,8 +220,16 @@ def scenario(mode, fault="", action="pull"):
                 assert git("-C", local, "rev-parse", "origin/main") == old
                 if fault != "write":
                     sidecar = json.loads((data/"git-operation-journal-delta.json").read_text())
-                    assert before_seen and sidecar["records"][0]["status"] == "RUNNING"
-                    assert sidecar["records"][0]["kind"] == "CONTROL/" + action.upper()
+                    if action == "track-checkout":
+                        assert git("-C", local, "branch", "-a", "--list", "*fixture-track") == ""
+                        base = json.loads((data/"git-operation-journal.json").read_text())
+                        assert base["checkpointGeneration"] == sidecar["baseGeneration"] == 1
+                        assert sidecar["records"] == []
+                        record, = (r for r in base["entries"] if r["kind"] == "CONTROL/TRACK-CHECKOUT")
+                    else:
+                        record, = sidecar["records"]
+                    assert before_seen and record["status"] == "RUNNING"
+                    assert record["kind"] == "CONTROL/" + action.upper()
                 if fault == "timeout":
                     assert send_control(retire=True) == b"HOLD"
                 if fault == "write":
@@ -219,7 +237,11 @@ def scenario(mode, fault="", action="pull"):
 
             # No rollover was requested; either mode must retain the exact
             # synthetic checkpoint and preserve its protected RUNNING record.
-            assert (data/"git-operation-journal.json").read_text() == checkpoint
+            if action == "track-checkout":
+                protected, = (r for r in base["entries"] if r["id"] == "protected-running")
+                assert protected["status"] == "RUNNING" and protected["metadata"]["durableSession"]
+            else:
+                assert (data/"git-operation-journal.json").read_text() == checkpoint
             print("PRIVATE_WRITER_SCENARIO_PASS", mode, action, fault or "happy",
                   f"frontPeakPssKiB={peak_front} helperPeakPssKiB={peak_worker} "
                   f"combinedPeakPssKiB={combined} frontAtExitPssKiB={post_exit_front} inlineSettledPssKiB={inline_steady}")
@@ -240,6 +262,7 @@ if PROBE_MEMORY:
 else:
     for fault in ("replay", "write", "disconnect", "handoff-loss", "timeout"):
         scenario("worker", fault)
-    for fault in ("replay", "timeout"):
-        scenario("worker", fault, action="fetch")
+    for action in ("fetch", "track-checkout"):
+        for fault in ("replay", "timeout"):
+            scenario("worker", fault, action=action)
 print("PRIVATE_WRITER_NATIVE_INTEGRATION_PASS")

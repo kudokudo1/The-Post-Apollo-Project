@@ -79,7 +79,7 @@ Rectangle {
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
 
     function moldedPunctuationLabel(value) {
-        const punctuation = effectiveSelected ? Colors.magenta : Colors.white;
+        const punctuation = effectiveSelected && !pressed ? Colors.yellow : Colors.white;
         return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/[\/\-–—]/g, mark => "<font color='" + punctuation + "'>" + mark + "</font>");
     }
@@ -258,7 +258,7 @@ Rectangle {
         : selected
         ? selectedForegroundColor
         : hovered
-        ? (moldedInksActive && !redActionFace ? Colors.yellow : hoverForegroundColor)
+        ? (moldedInksActive && !redActionFace ? Colors.orange : hoverForegroundColor)
         : idleForegroundColor
 
     readonly property color activeBorderColor:
@@ -291,7 +291,7 @@ Rectangle {
         : selected
         ? selectedContentGlowColor
         : hovered
-        ? (moldedInksActive ? foregroundColor : hoverContentGlowColor)
+        ? (moldedInksActive ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
 
     readonly property real stateContentGlowOpacity:

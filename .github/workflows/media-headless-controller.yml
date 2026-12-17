@@ -154,7 +154,9 @@ jobs:
                   if (!pointerInk.text.includes(Components.Colors.black.toString()) ||
                       pointerInk.text.includes(Components.Colors.white.toString()) ||
                       !Qt.colorEqual(pointerInk.color, Components.Colors.black)) return false;
-                  if (!pointerProbe.pressed || !shade.visible || shade.opacity !== 0.34 || shade.parent !== cap || !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.black) ||
+                  if (!pointerProbe.pressed || !shade.visible || shade.opacity !== 0.34 || shade.parent !== cap ||
+                      !Qt.colorEqual(cap.border.color, pointerProbe.activeBorderColor) ||
+                      !Qt.colorEqual(pointerProbe.foregroundColor, Components.Colors.black) ||
                       !Qt.colorEqual(pointerProbe.contentGlowColor, Components.Colors.magenta) ||
                       !Qt.colorEqual(cap.color, pointerProbe.plasticMaterial.base))
                       return false;
@@ -233,7 +235,7 @@ jobs:
                       const cube = named(deck.contentItem, "managedHeaderCube");
                       const close = named(deck.contentItem, "managedHeaderClose");
                       const closeFace = named(close, "moldedActionKeyFace");
-                      if (![soul, prism, cube, close].every(key => key && key.plasticFace) ||
+                      if (![soul, prism, cube, close].every(key => key && key.plasticFace && key.moldedPressRimOnly) ||
                           soul.width !== 32 || soul.height !== 32 || prism.width !== 34 ||
                           prism.height !== 32 || cube.width !== cube.implicitWidth ||
                           close.width !== close.implicitWidth || !closeFace ||
@@ -342,6 +344,21 @@ jobs:
                           Qt.quit();
                           return;
                       }
+                      const close = named(deck.contentItem, "managedHeaderClose");
+                      const closeFace = named(close, "moldedActionKeyFace");
+                      const shade = named(close, "moldedActionKeyPressedShade");
+                      input.mousePress(close, close.width / 2, close.height / 2);
+                      const heldRimOnly = close.pressed && close.moldedPressedRimActive && shade.visible &&
+                          !Qt.colorEqual(close.fillColor, deck.housingMaterial.base) &&
+                          Qt.colorEqual(closeFace.color, deck.housingMaterial.base) &&
+                          Qt.colorEqual(closeFace.border.color, close.activeBorderColor);
+                      input.mouseRelease(close, -10, -10);
+                      if (!heldRimOnly || close.pressed || shade.visible || !deck.menuOpen) {
+                          console.error("HIFI_HEADER_PRESS_RIM_FAIL", heldRimOnly, close.pressed, shade.visible);
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_HEADER_PRESS_RIM_PASS");
                       if (!frame.grabToImage(image => {
                           if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG")))
                               console.info("HIFI_BEVEL_OPEN_PASS");
@@ -393,3 +410,4 @@ jobs:
           assert all(image.getpixel(pt)[3] > 192 for pt in straight_edges), [image.getpixel(pt) for pt in straight_edges]
           print("HIFI_BEVEL_PIXELS_PASS")
           PY
+          grep -q 'INFO qml: HIFI_HEADER_PRESS_RIM_PASS' "$work/log"

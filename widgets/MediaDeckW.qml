@@ -1344,6 +1344,7 @@ PanelWindow {
 
                         MediaDeckSeekBar {
                             id: seekBar
+                            insetPlastic: deck.plasticMaterial
                             objectName: "mediaDeckSeekBar"
                             x: transportGrid.keyWidth + transportGrid.spacing
                             y: transportGrid.keyHeight + transportGrid.spacing
@@ -1401,6 +1402,7 @@ PanelWindow {
 
                     ApolloMixerHifiFader {
                         id: ownedGain
+                        insetPlastic: deck.plasticMaterial
                         objectName: "mediaDeckOwnedGain"
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
@@ -1419,6 +1421,7 @@ PanelWindow {
                         active: deck.menuOpen && deck.transportMode === "mpris"
                             && Quickshell.env("POST_APOLLO_MPRIS_EXPLICIT_GAIN_UI") === "1"
                         sourceComponent: MediaDeckMprisStreamGain {
+                            insetPlastic: deck.plasticMaterial
                             player: mediaAdapter.activePlayer
                         }
                     }

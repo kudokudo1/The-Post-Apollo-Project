@@ -7,6 +7,7 @@ import "../services/media/MprisExactStreamSelection.js" as Exact
 
 FocusScope {
     id: gain
+    property var insetPlastic: null
     property var player: null
     readonly property string playerBus: player ? String(player.dbusName || "") : ""
     readonly property string selection: player && Number.isInteger(player.uniqueId)
@@ -118,6 +119,7 @@ FocusScope {
         }
     }
     SelectorSlider {
+        insetPlastic: gain.insetPlastic
         id: slider
         objectName: "mpris-explicit-volume-slider"
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: selector.left; rightMargin: 8 }

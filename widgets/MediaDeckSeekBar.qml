@@ -3,6 +3,7 @@ import "../components"
 
 Item {
     id: bar
+    property var insetPlastic: null
     required property bool exposed
     required property bool externalMode
     property var player: null
@@ -70,6 +71,7 @@ Item {
         onTriggered: bar.sample()
     }
     SelectorSlider {
+        insetPlastic: bar.insetPlastic
         id: scale
         objectName: "mediaDeckSeekScale"
         anchors { left: parent.left; right: parent.right; top: parent.top }

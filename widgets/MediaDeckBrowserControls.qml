@@ -42,6 +42,7 @@ Item {
 
         Rectangle {
             id: queryBezel
+            objectName: "mediaDeckSearchBezel"
             opacity: bay.decorationOpacity
             anchors {
                 left: searchKey.right; right: sourceKey.left
@@ -53,8 +54,16 @@ Item {
             border.width: searchInput.activeFocus ? 2 : 1
             border.color: Colors.magenta
 
+            PlasticControlRecess {
+                objectName: "mediaDeckSearchPlasticRecess"
+                anchors.fill: parent
+                anchors.margins: queryBezel.border.width
+                material: bay.plasticMaterial
+            }
+
             TextInput {
                 id: searchInput
+                objectName: "mediaDeckSearchInput"
                 anchors { fill: parent; leftMargin: 7; rightMargin: 7; topMargin: 6; bottomMargin: 5 }
                 color: Colors.magenta
                 selectionColor: Colors.magenta
@@ -118,6 +127,8 @@ Item {
         // Leftmost vertical slider: precise result-by-result movement.
         SelectorSlider {
             id: resultSlider
+            objectName: "mediaDeckTrackSelector"
+            insetPlastic: bay.plasticMaterial
             opacity: bay.decorationOpacity
             width: 40
             height: 151

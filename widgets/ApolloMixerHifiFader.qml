@@ -5,6 +5,7 @@ import "../components"
 
 Item {
     id: strip
+    property var insetPlastic: null
     required property bool monitoring
     property bool horizontalPresentation: false
     property bool dedicatedRouteOnly: false
@@ -104,6 +105,7 @@ Item {
         font.pixelSize: 9
     }
     SelectorSlider {
+        insetPlastic: strip.insetPlastic
         id: scale
         objectName: "hifi-owned-volume-fader"
         anchors.top: strip.horizontalPresentation ? parent.top : status.bottom

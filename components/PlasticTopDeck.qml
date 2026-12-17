@@ -50,6 +50,10 @@ Rectangle {
         objectName: "plasticTopDeckScreenSeam"
         anchors.left: parent.left
         anchors.right: parent.right
+        // A Rectangle's clip does not follow its rounded path. Keep the
+        // lower inset seam inside the mold's actual painted corner.
+        anchors.leftMargin: deck.radius
+        anchors.rightMargin: deck.radius
         anchors.bottom: parent.bottom
         height: 2
         color: deck.recessShadow

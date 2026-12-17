@@ -108,7 +108,6 @@ DeckButton {
                     radius: 5
                     samples: 11
                     opacity: 0.65
-                    z: -1
                 }
             }
         }

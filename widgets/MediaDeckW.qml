@@ -543,7 +543,7 @@ PanelWindow {
             anchors.topMargin: deck.contentInset + deck.managedHeaderHeight
             spacing: deck.sectionSpacing
 
-            // Read-only display: input and clickable controls stay in Zone C.
+            // Status stays on the left; MPRIS stream experiments get their own right rail.
             SectionFrame {
                 id: displaySection
                 objectName: "mediaDeckMainScreenPocket"
@@ -567,7 +567,10 @@ PanelWindow {
                     font.pixelSize: 16
                 }
                 GohuText {
-                    anchors { top: parent.top; topMargin: 27; left: parent.left; right: parent.right }
+                    objectName: "mediaDeckDisplayTrack"
+                    anchors { top: parent.top; topMargin: 27; left: parent.left
+                              right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
+                              rightMargin: audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("NOW: " + (headless.loaded
                             ? String(headless.loaded.item.title || "LOADED")
@@ -580,7 +583,9 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 GohuText {
-                    anchors { top: parent.top; topMargin: 49; left: parent.left; right: parent.right }
+                    anchors { top: parent.top; topMargin: 49; left: parent.left
+                              right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
+                              rightMargin: audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("STATE: " + headless.playbackState.toUpperCase()
                            + " / " + (headless.ownsPlayback ? "OWNED" : "NOT OWNED"))
@@ -590,7 +595,9 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 GohuText {
-                    anchors { top: parent.top; topMargin: 71; left: parent.left; right: parent.right }
+                    anchors { top: parent.top; topMargin: 71; left: parent.left
+                              right: audioExperimentRail.visible ? audioExperimentRail.left : parent.right
+                              rightMargin: audioExperimentRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
@@ -598,6 +605,50 @@ PanelWindow {
                            + deck.audioCandidateInputs.length + " CANDIDATES")
                     color: Colors.cyan
                     font.pixelSize: 11
+                    elide: Text.ElideRight
+                }
+
+                Column {
+                    id: audioExperimentRail
+                    objectName: "mediaDeckMprisExperimentRail"
+                    anchors { top: parent.top; topMargin: 27; right: parent.right }
+                    width: Math.min(118, Math.floor(parent.width * 0.40))
+                    spacing: 4
+                    visible: deck.transportMode === "mpris"
+                    enabled: visible
+
+                    GohuText {
+                        width: parent.width
+                        font.pixelSize: 9
+                        color: Colors.cyan
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "STREAM TESTS"
+                    }
+                    Repeater {
+                        model: [
+                            { label: deck.audioTestArmed ? "ARMED" : "ARM TEST", action: "arm" },
+                            { label: "NEXT STREAM", action: "next" },
+                            { label: "MUTE / 3S", action: "mute" },
+                            { label: "VOLUME / 3S", action: "volume" }
+                        ]
+                        ActionButton {
+                            required property var modelData
+                            objectName: "mediaDeckMprisExperiment_" + modelData.action
+                            width: audioExperimentRail.width
+                            height: 24
+                            idleFillColor: deck.plasticMaterial.base
+                            idleBorderColor: deck.plasticMaterial.edge
+                            label: modelData.label
+                            labelPixelSize: 10
+                            moldedInkStates: true
+                            plasticMaterial: ({
+                                base: idleFillColor, edge: idleBorderColor,
+                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                            })
+                            available: audioExperimentRail.enabled
+                            onClicked: deck.handleAudioExperiment(modelData.action)
+                        }
+                    }
                 }
 
                 Flickable {
@@ -808,7 +859,7 @@ PanelWindow {
                 }
             }
 
-            // All UI inputs live in the control bay, separate from the display.
+            // Main player transport lives in the molded control bay.
             SectionFrame {
                 id: controlSection
                 width: parent.width
@@ -896,7 +947,7 @@ PanelWindow {
                     // Both deck transports show continuous molded housing below.
                     // Unrecognized modes retain the original mounting wells.
                     Repeater {
-                        model: [modeRow, browserControls, transportGrid, audioTestButtons]
+                        model: [modeRow, browserControls, transportGrid]
                         delegate: Rectangle {
                             required property var modelData
                             objectName: "mediaDeckControlMountingWell"
@@ -1059,41 +1110,6 @@ PanelWindow {
                         dedicatedRouteOnly: true
                     }
 
-                    Row {
-                        id: audioTestButtons
-                        anchors {
-                            top: transportGrid.bottom; topMargin: 4
-                            left: parent.left; right: parent.right
-                        }
-                        height: 29
-                        spacing: 6
-                        visible: deck.transportMode === "mpris"
-                        Repeater {
-                            model: [
-                                {label: deck.audioTestArmed ? "ARMED" : "ARM TEST", action: "arm"},
-                                {label: "NEXT STREAM", action: "next"},
-                                {label: "MUTE / 3S", action: "mute"},
-                                {label: "VOLUME / 3S", action: "volume"}
-                            ]
-                            ActionButton {
-                                idleFillColor: deck.plasticMaterial.base
-                                idleBorderColor: deck.plasticMaterial.edge
-                                required property var modelData
-                                width: (audioTestButtons.width - 3 * audioTestButtons.spacing) / 4
-                                height: 29
-                                label: modelData.label
-                                labelPixelSize: 10
-                                moldedInkStates: deck.moldedTransportControls
-                            plasticMaterial: deck.moldedTransportControls ? ({
-                                    base: idleFillColor, edge: idleBorderColor,
-                                    highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
-                                }) : null
-                                available: deck.transportMode === "mpris"
-                                enabled: deck.transportMode === "mpris"
-                                onClicked: deck.handleAudioExperiment(modelData.action)
-                            }
-                        }
-                    }
                     GohuText {
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
                         font.pixelSize: 10

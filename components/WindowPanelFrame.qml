@@ -91,6 +91,7 @@ Item {
     property string currentSize: "compact"
     property bool tesseractResizeParent: false
     property real tesseractResizeProgress: -1
+    property var tesseractResizeStops: []
     signal managedResizeProgressRequested(int progress)
     property var sizeOptions: [
         { id: "compact", label: "COMPACT" },
@@ -236,6 +237,7 @@ Item {
                 onGeometrySaveRequested: replaceOtherOutput => panelFrame.requestGeometrySave(replaceOtherOutput)
                 tesseractResizeParent: panelFrame.tesseractResizeParent
                 tesseractResizeProgress: panelFrame.tesseractResizeProgress
+                tesseractResizeStops: panelFrame.tesseractResizeStops
                 onResizeProgressRequested: progress => panelFrame.managedResizeProgressRequested(progress)
                 currentSize: panelFrame.currentSize
                 sizeOptions: panelFrame.sizeOptions

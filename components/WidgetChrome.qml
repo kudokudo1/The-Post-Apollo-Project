@@ -98,6 +98,7 @@ Item {
     property string currentSize: "compact"
     property bool tesseractResizeParent: false
     property real tesseractResizeProgress: -1
+    property var tesseractResizeStops: []
     signal resizeProgressRequested(int progress)
     property int inset: 12
     property bool specialistHeaderOrder: false
@@ -426,6 +427,7 @@ Item {
             showUnsupportedOwnerControls: true
             resizeParent: root.tesseractResizeParent
             ownerResizeProgress: root.tesseractResizeProgress
+            ownerResizeStops: root.tesseractResizeStops
             onResizeProgressRequested: progress => {
                 if (root.contextActive && root.geometryReady && !root.dimensionLocked
                         && root.tesseractResizeParent && root.tesseractOpen)

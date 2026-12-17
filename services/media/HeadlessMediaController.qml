@@ -197,7 +197,7 @@ Scope {
                 const result=payload.result;
                 const ref=result?.loaded?.ref;
                 if (ref && result.commandIssued === true) {
-                    snapshot=Object.assign({},snapshot || {},{loaded:result.loaded,session:result.session});
+                    snapshot=Object.assign({},snapshot || {},{loaded:result.loaded,session:result.session,radioHealth:null});
                     loadFinished(ref);
                 } else loadFinished(null);
             }

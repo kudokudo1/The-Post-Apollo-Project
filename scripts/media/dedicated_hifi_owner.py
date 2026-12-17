@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit foreground owner of a local-only, independent Hi-Fi Deck.
-
-Never used by the normal shell/boot path. No radio or shared MPD fallback.
-"""
+"""Independent Hi-Fi owner; local-only unless guarded Deck radio is explicitly enabled."""
 from __future__ import annotations
 
 import argparse
@@ -23,17 +20,22 @@ import time
 from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, SOCKET_NAME, MPD,
                                  DedicatedHifiGain, HifiGainError, dedicated_config)
 from headless_mpd import MediaBackendError, MpdBackend
+from direct_stream_source import DirectHttpsStreamSource
+from radio_stream_relay import RadioStreamRelay
 from media_controller import MediaController
 from media_controller_server import HiFiServer, default_socket, prepare_directory
 from hifi_owner_identity import birth_ticks
 
 PIPEWIRE = Path("/usr/bin/pipewire")
 PW_DUMP = "/usr/bin/pw-dump"
+DECK_PRESET = "https://ice5.somafm.com/groovesalad-128-mp3"
 
 
 class OwnedMpdBackend(MpdBackend):
-    def __init__(self, gain):
+    def __init__(self, gain, guarded_radio=False):
         self.gain = gain
+        if guarded_radio:
+            self.required_kinds = (*self.required_kinds, "mpd-guarded-radio")
         self.timeout = 1.0
 
     def connect(self):
@@ -45,20 +47,45 @@ class OwnedMpdBackend(MpdBackend):
     required_kinds = ("mpd-local-track",)
 
 
+class GuardedDeckPreset(DirectHttpsStreamSource):
+    def __init__(self, backend, relay):
+        super().__init__(backend)
+        self.relay = relay
+
+    def inspect(self, media_ref):
+        item = super().inspect(media_ref)
+        if item["ref"]["id"] != DECK_PRESET:
+            raise MediaBackendError("UNSUPPORTED", "Only the built-in Deck preset is admitted")
+        return item
+
+    def prepare(self, media_ref):
+        item = self.inspect(media_ref)
+        return {"requiredKind": "mpd-guarded-radio", "uri": self.relay.register(DECK_PRESET),
+                "item": item}
+
+
 class OwnedLocalController(MediaController):
+    def __init__(self, backend, dedicated_gain, radio_relay=None):
+        super().__init__(backend=backend, dedicated_gain=dedicated_gain, radio_relay=radio_relay)
+        self.allowed = {"local-mpd"}
+        if radio_relay is not None:
+            self.allowed.update(("radio-browser", "direct-stream"))
+            self.sources["direct-stream"] = GuardedDeckPreset(backend, radio_relay)
+
     def dispatch(self, op, args=None):
         args = {} if args is None else args
         if not isinstance(args, dict):
             raise MediaBackendError("INVALID_REQUEST", "Expected object")
         ref = args.get("ref") or {}
         if (not isinstance(ref, dict)
-                or ref.get("source", "local-mpd") != "local-mpd"
-                or args.get("source", "local-mpd") != "local-mpd"
+                or ref.get("source", "local-mpd") not in tuple(self.allowed)
+                or args.get("source", "local-mpd") not in tuple(self.allowed)
                 or args.get("client", "default") != "default"
-                or op in ("audio_evidence", "list")):
-            raise MediaBackendError("UNSUPPORTED", "Dedicated Hi-Fi profile is local playback only")
+                or op in ("audio_evidence", "list")
+                or args.get("autoplay", False) is not False):
+            raise MediaBackendError("UNSUPPORTED", "Source/action not admitted to this independent Deck owner")
         if op == "sources":
-            return {"sources": [self.sources["local-mpd"].describe()]}
+            return {"sources": [self.sources[source].describe() for source in sorted(self.allowed)]}
         return super().dispatch(op, args)
 
 
@@ -160,7 +187,7 @@ def exited(pidfd: int) -> bool:
     return bool(select.select([pidfd], [], [], 0)[0])
 
 
-def run(music: Path, name: str, serial: int) -> None:
+def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
     if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
         raise RuntimeError("Choose a music subfolder, not the whole home directory")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -182,6 +209,7 @@ def run(music: Path, name: str, serial: int) -> None:
             selected_sink(base, name, serial)
             mpd = subprocess.Popen([str(MPD), "--no-daemon", str(config)],
                 env=strict_mpd_env(root, serial, base), stdin=subprocess.DEVNULL)
+            relay = RadioStreamRelay() if guarded_radio else None
             try:
                 for _ in range(100):
                     if exited(pidfd) or mpd.poll() is not None:
@@ -192,14 +220,14 @@ def run(music: Path, name: str, serial: int) -> None:
                 else:
                     raise RuntimeError("Dedicated MPD did not start")
                 gain = DedicatedHifiGain(root, mpd, target=name, music=music)
-                backend = OwnedMpdBackend(gain)
+                backend = OwnedMpdBackend(gain, guarded_radio)
                 backend.command("update")  # indexes only the explicitly selected local directory
                 with HiFiServer(str(destination),
-                                OwnedLocalController(backend=backend, dedicated_gain=gain)) as server:
+                                OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay)) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
                     server.timeout = 0.20
-                    print("HI-FI DEDICATED OWNER // READY // LOCAL ONLY", flush=True)
+                    print("HI-FI DEDICATED OWNER // READY // " + ("GUARDED DECK RADIO" if relay else "LOCAL ONLY"), flush=True)
                     print(f"HI-FI OWNER PEER {os.getpid()}:{birth_ticks(os.getpid())}", flush=True)
                     try:
                         while not exited(pidfd) and mpd.poll() is None:
@@ -211,6 +239,8 @@ def run(music: Path, name: str, serial: int) -> None:
                         except FileNotFoundError:
                             pass
             finally:
+                if relay is not None:
+                    relay.close()
                 if mpd.poll() is None:
                     mpd.terminate()
                     try:
@@ -223,6 +253,8 @@ def run(music: Path, name: str, serial: int) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true", help="Explicitly run the separate local owner")
+    parser.add_argument("--guarded-deck-radio", action="store_true",
+                        help="Opt in to Deck Radio and the exact built-in preset through the guarded relay")
     parser.add_argument("--music-directory", type=Path, required=True)
     parser.add_argument("--sink-node", required=True, help="Exact current PipeWire output node.name")
     parser.add_argument("--sink-serial", type=int, required=True, help="Exact current PipeWire output object.serial")
@@ -235,7 +267,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.music_directory, args.sink_node, args.sink_serial)
+        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

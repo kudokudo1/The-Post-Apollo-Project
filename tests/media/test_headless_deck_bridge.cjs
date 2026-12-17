@@ -312,7 +312,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
 });
 
 test("catalog navigation cannot change the exact routed transport or dedicated gain", () => {
-    assert.match(deck, /property var headless: catalogSource === "local-mpd"/);
+    assert.match(deck, /property var headless: \(catalogSource === "local-mpd"/);
     assert.match(deck, /property var playbackController: loadedMpdRoute === "shared"/);
     assert.match(deck, /monitoring: deck\.menuOpen && visible && deck\.playbackController === ownedMpd && ownedMpd\.permittedRoute/);
     assert.match(deck, /controller === ownedMpd && ref\.source !== "local-mpd"/);

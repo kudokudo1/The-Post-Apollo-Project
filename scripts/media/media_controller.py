@@ -60,7 +60,7 @@ class MediaController:
             # A session relay URL vanishes on service restart. Do not persist
             # an unusable loaded radio stream or accidentally adopt playback.
             durable = (None if self.loaded and
-                       self.loaded["ref"]["source"] == "radio-browser"
+                       (self.loaded["ref"]["source"] == "radio-browser" or self.loaded.get("cueUri"))
                        else self.loaded)
             self.intent_store.save(self.selection, durable)
             self.persistence_error = None
@@ -97,7 +97,7 @@ class MediaController:
 
     def _queue_matches(self, backend: MpdBackend, entry: dict[str, Any]) -> bool:
         target_id, target_ref = entry["queueId"], entry["ref"]
-        if target_ref.get("source") == "radio-browser":
+        if target_ref.get("source") == "radio-browser" or entry.get("cueUri") is not None:
             uri = entry.get("cueUri")
             return bool(uri and getattr(backend, "radio_relay", None)
                         and backend.radio_relay.owns(uri)
@@ -195,7 +195,8 @@ class MediaController:
                     "ownedByController": False, "current": None}
 
     def _loaded_radio_health(self) -> dict[str, Any] | None:
-        if not self.loaded or self.loaded.get("ref", {}).get("source") != "radio-browser":
+        if not self.loaded or (self.loaded.get("ref", {}).get("source") != "radio-browser"
+                               and not self.loaded.get("cueUri")):
             return None
         relay = getattr(self.backends["mpd"], "radio_relay", None)
         observe = getattr(relay, "health", None)
@@ -344,7 +345,7 @@ class MediaController:
             queue_id = backend.cue(prepared)
             self.loaded = {"ref": prepared["item"]["ref"], "item": prepared["item"],
                            "backend": backend.id, "queueId": queue_id}
-            if ref["source"] == "radio-browser":
+            if prepared["requiredKind"] == "mpd-guarded-radio":
                 self.loaded["cueUri"] = prepared["uri"]
             self.active_backend = backend.id
             # A queued cassette must not revoke ownership of the station

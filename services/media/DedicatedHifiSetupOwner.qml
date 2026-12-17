@@ -9,6 +9,9 @@ Item {
     visible: false
     property bool localOpen: false
     property bool librarySelected: true
+    readonly property bool guardedRadioRequested: Quickshell.env("POST_APOLLO_HIFI_DECK_GUARDED_RADIO") === "1"
+    property bool guardedRadioAdvertised: false
+    readonly property bool guardedRadioReady: guardedRadioRequested && ready && guardedRadioAdvertised
     property bool setupVisible: false
     property var backend: Pipewire
     property string settingsPath: Quickshell.dataDir + "/hi-fi-dedicated.json"
@@ -120,10 +123,13 @@ Item {
         peer=""
         failure=""
         canceling=false
+        guardedRadioAdvertised=false
         phase="starting"
         activeOutput=selected
-        owner.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/dedicated_hifi_owner.py"),
-                    "--run","--music-directory",folder,"--sink-node",selected.name,"--sink-serial",selected.serial])
+        const args=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/dedicated_hifi_owner.py"),
+                    "--run","--music-directory",folder,"--sink-node",selected.name,"--sink-serial",selected.serial]
+        if (guardedRadioRequested) args.push("--guarded-deck-radio")
+        owner.exec(args)
         startup.restart()
         return true
     }
@@ -200,6 +206,8 @@ Item {
         stdout: SplitParser {
             onRead: raw => {
                 const line=String(raw || "").trim()
+                if (control.phase==="starting" && line==="HI-FI DEDICATED OWNER // READY // GUARDED DECK RADIO")
+                    control.guardedRadioAdvertised=true
                 const match=/^HI-FI OWNER PEER ([1-9][0-9]{0,9}:[1-9][0-9]{0,19})$/.exec(line)
                 if (match && Number(match[1].split(":")[0])===Number(owner.processId)
                         && !control.canceling && control.phase==="starting") {
@@ -213,6 +221,7 @@ Item {
         onExited: {
             startup.stop()
             control.peer=""
+            control.guardedRadioAdvertised=false
             control.activeOutput=null
             outputCheck.stop()
             if (!control.canceling && !control.failure)

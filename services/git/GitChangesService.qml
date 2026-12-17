@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "GitCommitCreateWitness.js" as CommitCreateWitness
+import "GitStashCreateWitness.js" as StashCreateWitness
 
 Scope {
     id: root
@@ -10,8 +11,8 @@ Scope {
     property var operationJournal: null
     property var snapshotService: null
     property int selectionEpoch: 0
-    property var commitReceiptIntent: null
-    property var commitReceiptPending: null
+    property var deferredMutationIntent: null
+    property var deferredMutationPending: null
     property string inspectingRepository: ""
     property int inspectingEpoch: -1
     property string inspectedRepository: ""
@@ -1270,8 +1271,8 @@ Scope {
 
     function clearPendingMutation() {
         pendingJournalId = "";
-        commitReceiptIntent = null;
-        commitReceiptPending = null;
+        deferredMutationIntent = null;
+        deferredMutationPending = null;
         pendingBeforeSnapshot = null;
         pendingSnapshotRequest = "";
         snapshotPhase = "";
@@ -1303,7 +1304,7 @@ Scope {
         actionFinished(action, false, message);
     }
 
-    function executePendingAction(commitWitness) {
+    function executePendingAction(admissionWitness) {
         const repo = String(repositoryPath || "").trim();
         const op = String(pendingOperation || "").trim();
         const args =
@@ -1335,6 +1336,7 @@ Scope {
                 'd="$6"',
                 'expected_commit_witness="$7"',
                 CommitCreateWitness.shellFunction(),
+                StashCreateWitness.shellFunction(),
                 'if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then',
                 '  printf "REFUSED\\tNOT A GIT WORKTREE\\n"',
                 '  exit 21',
@@ -1396,18 +1398,30 @@ Scope {
                 '    fi',
                 '    ;;',
                 '  stash)',
-                '    message="$a"; mode="$b"',
-                '    if [ -z "$(git -C "$repo" status --porcelain=v1 2>/dev/null)" ]; then',
+                '    message="$a"; mode="$b"; old_stash=""',
+                '    status_flags="--untracked-files=all"',
+                '    if [ "$mode" = "staged" ]; then status_flags="--untracked-files=no"; fi',
+                '    dirty="$(GIT_OPTIONAL_LOCKS=0 git -C "$repo" status --porcelain=v1 "$status_flags" 2>/dev/null)" || { printf "REFUSED\\tSTASH STATUS UNAVAILABLE\\n"; exit 26; }',
+                '    if [ -z "$dirty" ]; then',
                 '      printf "REFUSED\\tWORKTREE CLEAN\\n"',
                 '      exit 26',
                 '    fi',
                 '    [ -n "$message" ] || message="Post-Apollo stash"',
+                '    if [ -n "$expected_commit_witness" ]; then',
+                '      observed="$(stash_witness_bounded "$repo" "${mode:-all}" exact)" || observed=""',
+                '      [ "${observed%% *}" = "$expected_commit_witness" ] || { printf "REFUSED\\tSTASH HEAD, INDEX, FILES OR STACK CHANGED OR UNAVAILABLE\\n"; exit 26; }',
+                '      old_stash="${observed##* }"',
+                '    fi',
                 '    case "$mode" in',
                 '      staged) git -C "$repo" stash push --staged -m "$message" || exit $? ;;',
                 '      keep-index) git -C "$repo" stash push -u --keep-index -m "$message" || exit $? ;;',
                 '      all|"") git -C "$repo" stash push -u -m "$message" || exit $? ;;',
                 '      *) printf "REFUSED\\tUNKNOWN STASH MODE // %s\\n" "$mode"; exit 26 ;;',
                 '    esac',
+                '    if [ -n "$old_stash" ]; then',
+                '      new_stash="$(cd -- "$repo" && stash_stack_witness)" || { printf "REFUSED\\tSTASH OUTCOME UNCONFIRMED // STACK NOT READABLE\\n"; exit 26; }',
+                '      [ "$new_stash" != "$old_stash" ] || { printf "REFUSED\\tNO NEW STASH CREATED\\n"; exit 26; }',
+                '    fi',
                 '    printf "OK\\tSTASHED %s // %s\\n" "${mode:-all}" "$message"',
                 '    ;;',
                 '  stash-apply)',
@@ -1705,7 +1719,7 @@ Scope {
             String(b || ""),
             String(c || ""),
             String(d || ""),
-            String(commitWitness || "")
+            String(admissionWitness || "")
         ]);
 
 
@@ -1763,11 +1777,15 @@ Scope {
             return executePendingAction();
 
         if (op === "commit" && (isAmend || typeof operationJournal.requestCommitCreateJournal === "function")) {
-            commitReceiptIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
+            deferredMutationIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
                 action: isAmend ? "commit-amend" : "commit-create", writer: operationJournal,
                 approvedHead: isAmend ? amendApproval.head : "", approvedBranch: isAmend ? amendApproval.branch : "",
                 approvedSigningDefault: isAmend ? amendApproval.signingDefault : undefined,
                 arguments: Object.freeze(pendingArguments.slice())});
+        }
+        if (op === "stash" && typeof operationJournal.requestStashCreateJournal === "function") {
+            deferredMutationIntent = Object.freeze({repository: repo, epoch: selectionEpoch,
+                action: "stash-create", writer: operationJournal, arguments: Object.freeze(pendingArguments.slice())});
         }
         snapshotPhase = "BEFORE";
         pendingSnapshotRequest = snapshotService.capture(
@@ -1969,15 +1987,18 @@ Scope {
         );
     }
 
-    function commitIntentCurrent(intent) {
-        return intent && actionBusy && pendingOperation === "commit"
+    function deferredIntentCurrent(intent) {
+        return intent && actionBusy && pendingOperation === (intent.action === "stash-create" ? "stash" : "commit")
             && operationJournal === intent.writer && selectionEpoch === intent.epoch
             && String(repositoryPath || "").trim() === intent.repository
             && pendingArguments.length === intent.arguments.length
             && pendingArguments.every((value, i) => value === intent.arguments[i]);
     }
 
-    function requestCommitReceipt(intent, phase, id, snapshot, metadata, detail, succeeded) {
+    function requestDeferredReceipt(intent, phase, id, snapshot, metadata, detail, succeeded) {
+        if (intent.action === "stash-create")
+            return intent.writer.requestStashCreateJournal(phase, intent.repository, intent.epoch,
+                id, snapshot, metadata, detail, succeeded);
         if (intent.action === "commit-amend")
             return intent.writer.requestCommitAmendJournal(phase, intent.repository, intent.epoch,
                 id, snapshot, metadata, detail, succeeded);
@@ -1985,9 +2006,9 @@ Scope {
             id, snapshot, metadata, detail, succeeded);
     }
 
-    function receiveCommitReceipt(receipt) {
-        const pending = commitReceiptPending;
-        const intent = commitReceiptIntent;
+    function receiveDeferredReceipt(receipt) {
+        const pending = deferredMutationPending;
+        const intent = deferredMutationIntent;
         if (!pending || !intent || !receipt || receipt.action !== intent.action)
             return;
         const ticket = pending.ticket;
@@ -1995,19 +2016,20 @@ Scope {
                 || receipt.repository !== ticket.repository || receipt.epoch !== ticket.epoch
                 || (ticket.phase !== "BEFORE" && receipt.operationId !== ticket.operationId))
             return;
-        commitReceiptPending = null;
+        deferredMutationPending = null;
+        const operationLabel = intent.action === "stash-create" ? "STASH" : "COMMIT";
 
         if (ticket.phase === "BEFORE") {
             if (receipt.acknowledged !== true || typeof receipt.operationId !== "string" || !receipt.operationId) {
                 failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + String(receipt.error || "NO DURABLE BEFORE RECORD"));
                 return;
             }
-            if (!commitIntentCurrent(intent)) {
-                const cancel = requestCommitReceipt(intent, "CANCEL", receipt.operationId, pendingBeforeSnapshot, null, "COMMIT CANCELLED BEFORE GIT // REPOSITORY OR APPROVED INPUT CHANGED", false);
+            if (!deferredIntentCurrent(intent)) {
+                const cancel = requestDeferredReceipt(intent, "CANCEL", receipt.operationId, pendingBeforeSnapshot, null, operationLabel + " CANCELLED BEFORE GIT // REPOSITORY OR APPROVED INPUT CHANGED", false);
                 if (cancel)
-                    commitReceiptPending = {ticket: cancel};
+                    deferredMutationPending = {ticket: cancel};
                 else
-                    failBeforeSnapshot("COMMIT CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+                    failBeforeSnapshot(operationLabel + " CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
                 return;
             }
             pendingJournalId = receipt.operationId;
@@ -2017,8 +2039,8 @@ Scope {
         }
         if (ticket.phase === "CANCEL") {
             failBeforeSnapshot(receipt.acknowledged === true
-                ? "COMMIT CANCELLED // REPOSITORY OR APPROVED INPUT CHANGED"
-                : "COMMIT CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
+                ? operationLabel + " CANCELLED // REPOSITORY OR APPROVED INPUT CHANGED"
+                : operationLabel + " CANCELLED // ORIGINAL JOURNAL OUTCOME UNCONFIRMED");
             return;
         }
         if (ticket.phase === "AFTER" && pendingJournalId === receipt.operationId)
@@ -2028,7 +2050,7 @@ Scope {
     function finalizeMutation(afterSnapshot, snapshotWarning) {
         const detail = String(pendingActionDetail || "");
         let warning = String(snapshotWarning || "");
-        const intent = commitReceiptIntent;
+        const intent = deferredMutationIntent;
         if (intent && afterSnapshot && afterSnapshot.repository !== intent.repository) {
             afterSnapshot = null;
             warning = "AFTER SNAPSHOT REPOSITORY CHANGED";
@@ -2048,9 +2070,9 @@ Scope {
             };
 
         if (intent && pendingJournalId) {
-            const ticket = requestCommitReceipt(intent, "AFTER", pendingJournalId, snapshot, null, warning ? detail + " // " + warning : detail, pendingActionSuccess);
+            const ticket = requestDeferredReceipt(intent, "AFTER", pendingJournalId, snapshot, null, warning ? detail + " // " + warning : detail, pendingActionSuccess);
             if (ticket)
-                commitReceiptPending = {ticket: ticket, detail: detail, warning: warning};
+                deferredMutationPending = {ticket: ticket, detail: detail, warning: warning};
             else
                 finishMutationUi(detail, warning, false, intent.writer.storageError);
             return;
@@ -2166,7 +2188,7 @@ Scope {
             return;
         }
 
-        if (commitReceiptIntent && String(repositoryPath || "").trim() !== commitReceiptIntent.repository) {
+        if (deferredMutationIntent && String(repositoryPath || "").trim() !== deferredMutationIntent.repository) {
             finalizeMutation(null, "AFTER SNAPSHOT REPOSITORY CHANGED");
             return;
         }
@@ -2188,7 +2210,7 @@ Scope {
     Connections {
         target: root.operationJournal
         ignoreUnknownSignals: true
-        function onJournalReceipt(receipt) { root.receiveCommitReceipt(receipt); }
+        function onJournalReceipt(receipt) { root.receiveDeferredReceipt(receipt); }
     }
 
     Connections {
@@ -2205,14 +2227,16 @@ Scope {
 
             if (root.snapshotPhase === "BEFORE") {
                 root.snapshotPhase = "";
-                const intent = root.commitReceiptIntent;
+                const intent = root.deferredMutationIntent;
                 if (intent && (!snapshot || snapshot.repository !== intent.repository
-                        || !root.commitIntentCurrent(intent))) {
-                    root.failBeforeSnapshot("COMMIT REPOSITORY OR APPROVED INPUT CHANGED");
+                        || !root.deferredIntentCurrent(intent))) {
+                    root.failBeforeSnapshot((intent.action === "stash-create" ? "STASH" : "COMMIT")
+                        + " REPOSITORY OR APPROVED INPUT CHANGED");
                     return;
                 }
                 const beforeSnapshot = root.journalSnapshot(snapshot, "BEFORE");
                 delete beforeSnapshot.commitCreateWitness;
+                delete beforeSnapshot.stashCreateWitness;
                 delete beforeSnapshot.amendSigningDefault;
                 root.pendingBeforeSnapshot = root.cloneSnapshot(beforeSnapshot);
                 if (intent) {
@@ -2226,17 +2250,20 @@ Scope {
                         root.failBeforeSnapshot("AMEND DISPLAYED SIGNING POLICY CHANGED OR UNAVAILABLE");
                         return;
                     }
-                    const witness = String(snapshot.commitCreateWitness || "");
+                    const stash = intent.action === "stash-create";
+                    const witness = String((stash ? snapshot.stashCreateWitness : snapshot.commitCreateWitness) || "");
                     if (!/^[a-f0-9]{64}$/.test(witness)) {
-                        root.failBeforeSnapshot("COMMIT REPOSITORY, HEAD OR INDEX NOT VERIFIED");
+                        root.failBeforeSnapshot(stash
+                            ? "STASH STATE NOT VERIFIED // CHANGED, UNSUPPORTED PATHS OR SCAN LIMIT"
+                            : "COMMIT REPOSITORY, HEAD OR INDEX NOT VERIFIED");
                         return;
                     }
-                    const ticket = root.requestCommitReceipt(intent, "BEFORE", "", beforeSnapshot, root.mutationContext(), "", false);
+                    const ticket = root.requestDeferredReceipt(intent, "BEFORE", "", beforeSnapshot, root.mutationContext(), "", false);
                     if (!ticket) {
                         root.failBeforeSnapshot("JOURNAL RECORD COULD NOT START // " + intent.writer.storageError);
                         return;
                     }
-                    root.commitReceiptPending = {ticket: ticket, witness: witness};
+                    root.deferredMutationPending = {ticket: ticket, witness: witness};
                     return;
                 }
 

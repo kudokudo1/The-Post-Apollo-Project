@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "GitCommitCreateWitness.js" as CommitCreateWitness
+import "GitStashCreateWitness.js" as StashCreateWitness
 
 // Live repository snapshot service for the Universal Operation Journal.
 //
@@ -74,6 +75,13 @@ Scope {
             [
                 'repo="$1"',
                 CommitCreateWitness.shellFunction(),
+                StashCreateWitness.shellFunction(),
+                'stash_mode="$6"; stash_start=""',
+                'if [ -n "$stash_mode" ]; then',
+                '  stash_start="$(stash_witness_bounded "$repo" "$stash_mode" staging)" || {',
+                '    printf "ERROR\\tSTASH STATE NOT VERIFIED // CHANGED, UNSUPPORTED PATHS OR SCAN LIMIT\\n"; exit 23;',
+                '  }',
+                'fi',
                 'commit_create_start=""; signing_scope=""',
                 'if [ "$5" = "commit-amend" ]; then signing_scope=amend; fi',
                 'if [ -n "$5" ]; then',
@@ -124,7 +132,13 @@ Scope {
                 '  staged_hash="$(git -C "$repo" diff --cached --binary 2>/dev/null | git -C "$repo" hash-object --stdin 2>/dev/null || true)"',
                 '  worktree_hash="$(git -C "$repo" diff --binary 2>/dev/null | git -C "$repo" hash-object --stdin 2>/dev/null || true)"',
                 '  untracked_hash="$(git -C "$repo" ls-files --others --exclude-standard -z 2>/dev/null | git -C "$repo" hash-object --stdin 2>/dev/null || true)"',
-                '  untracked_content_hash="$(git -C "$repo" ls-files --others --exclude-standard -z 2>/dev/null | while IFS= read -r -d "" p; do printf "%s\\0" "$p"; git -C "$repo" hash-object -- "$p" 2>/dev/null || true; done | git -C "$repo" hash-object --stdin 2>/dev/null || true)"',
+                '  if [ "$7" = "stash-evidence" ]; then',
+                '    untracked_content_hash="$(stash_evidence_bounded "$repo")" || {',
+                '      printf "ERROR\\tSTASH EVIDENCE NOT VERIFIED // UNSUPPORTED UNTRACKED PATH OR SCAN LIMIT\\n"; exit 24;',
+                '    }',
+                '  else',
+                '    untracked_content_hash="$(git -C "$repo" ls-files --others --exclude-standard -z 2>/dev/null | while IFS= read -r -d "" p; do printf "%s\\0" "$p"; git -C "$repo" hash-object -- "$p" 2>/dev/null || true; done | git -C "$repo" hash-object --stdin 2>/dev/null || true)"',
+                '  fi',
                 'fi',
                 'printf "STATUS\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n" "$staged" "$unstaged" "$untracked" "$conflicts" "$status64" "$staged_hash" "$worktree_hash" "$untracked_hash" "$untracked_content_hash"',
                 'state="NONE"',
@@ -153,6 +167,11 @@ Scope {
                 '  commit_create_end="$(commit_create_witness "$repo" staging "$signing_scope")" || commit_create_end=""',
                 '  if [ -z "$commit_create_start" ] || [ "$commit_create_start" != "$commit_create_end" ]; then admission=""; fi',
                 '  printf "COMMITCREATE\\t%s\\t%s\\n" "${admission%% *}" "${admission##* }"',
+                'fi',
+                'if [ -n "$stash_mode" ]; then',
+                '  stash_admission="$(stash_witness_bounded "$repo" "$stash_mode" both)" || stash_admission=""',
+                '  if [ -z "$stash_start" ] || [ "${stash_start%% *}" != "${stash_admission##* }" ]; then stash_admission=""; fi',
+                '  printf "STASHCREATE\\t%s\\n" "${stash_admission%% *}"',
                 'fi'
             ].join("\n"),
             "git-repository-snapshot",
@@ -160,7 +179,9 @@ Scope {
             selectedProfile,
             pushRemote,
             branchCreateStartSpec(),
-            CommitCreateWitness.mode(pendingLabel, pendingContext)
+            CommitCreateWitness.mode(pendingLabel, pendingContext),
+            StashCreateWitness.mode(pendingLabel, pendingContext),
+            StashCreateWitness.evidence(pendingLabel, pendingContext) ? "stash-evidence" : ""
         ]);
 
         return requestId;
@@ -182,6 +203,7 @@ Scope {
         const lines = String(text || "").split("\n");
 
         let commitCreateWitness;
+        let stashCreateWitness;
         let amendSigningDefault;
         let branchCreateStartOid;
         let branch = "";
@@ -221,6 +243,11 @@ Scope {
 
             if (line.indexOf("PROFILE\t") === 0) {
                 snapshotProfile = line.slice(8);
+                continue;
+            }
+
+            if (line.indexOf("STASHCREATE\t") === 0) {
+                stashCreateWitness = line.slice(12);
                 continue;
             }
 
@@ -363,6 +390,7 @@ Scope {
         return {
             snapshotVersion: 1,
             commitCreateWitness: commitCreateWitness,
+            stashCreateWitness: stashCreateWitness,
             amendSigningDefault: amendSigningDefault,
             branchCreateStartOid: branchCreateStartOid,
             snapshotProfile: snapshotProfile,

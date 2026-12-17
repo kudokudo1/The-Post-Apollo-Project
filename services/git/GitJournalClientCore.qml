@@ -247,6 +247,7 @@ Scope {
         case "branch-create": return "BRANCH_WORKSPACE/CREATE";
         case "commit-create":
         case "commit-amend": return "CHANGES/COMMIT";
+        case "stash-create": return "CHANGES/STASH";
         default: return "";
         }
     }
@@ -263,6 +264,11 @@ Scope {
 
     function requestCommitAmendJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
         return requestSyncJournal(phase, "commit-amend", repository, epoch, operationId,
+            snapshot, metadata, detail, succeeded);
+    }
+
+    function requestStashCreateJournal(phase, repository, epoch, operationId, snapshot, metadata, detail, succeeded) {
+        return requestSyncJournal(phase, "stash-create", repository, epoch, operationId,
             snapshot, metadata, detail, succeeded);
     }
 

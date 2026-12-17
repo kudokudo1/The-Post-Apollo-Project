@@ -9,6 +9,9 @@ on:
       - 'services/speech/HyperVoiceInteraction.js'
       - '.github/workflows/cherry-audio-mode.yml'
       - 'components/ActionButton.qml'
+      - 'components/InteriorStrokeGlow.qml'
+      - 'components/TimePunctuation.js'
+      - 'components/PlasticGrain.qml'
       - 'components/Colors.qml'
       - 'components/VisualLanguage.qml'
       - 'components/GohuText.qml'
@@ -54,8 +57,8 @@ jobs:
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/widgets/hypervoice" "$config/components"
           cp widgets/hypervoice/CherryAudioModeControls.qml "$config/widgets/hypervoice/"
-          cp components/ActionButton.qml components/GohuText.qml components/Colors.qml components/VisualLanguage.qml components/SafeDropShadow.qml "$config/components/"
-          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\n' > "$config/components/qmldir"
+          cp components/ActionButton.qml components/GohuText.qml components/Colors.qml components/VisualLanguage.qml components/SafeDropShadow.qml components/PlasticGrain.qml components/InteriorStrokeGlow.qml components/TimePunctuation.js "$config/components/"
+          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nActionButton 1.0 ActionButton.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nInteriorStrokeGlow 1.0 InteriorStrokeGlow.qml\nPlasticGrain 1.0 PlasticGrain.qml\n' > "$config/components/qmldir"
           cp tests/components/cherry-audio-mode-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
             mkdir -m 700 "$config/$key"

@@ -18,6 +18,8 @@ Item {
     property color dividerColor: borderColor
     property color reloadColor: Colors.yellow
     property bool washSafePerimeter: false
+    // Compatibility name: true now selects the standard action face;
+    // false keeps the independently available legacy close recipe.
     property bool closeBlackBacking: true
     property var headerPlasticMaterial: null
     property bool headerPlasticKeepsGeometry: false
@@ -360,21 +362,9 @@ Item {
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
-                // The theme's Colors.black is deep purple. This local
-                // header backing is neutral black; standalone close stock is unchanged.
-                idleFillColor: root.closeBlackBacking ? "#000000" : Colors.black
-                hoverFillColor: root.closeBlackBacking ? "#000000" : Colors.yellow
-                pressedFillColor: root.closeBlackBacking ? "#000000" : Colors.red
-                selectedFillColor: root.closeBlackBacking ? "#000000"
-                    : redActionFace ? Colors.black : Colors.yellow
-                keyboardSelectedFillColor: root.closeBlackBacking ? "#000000"
-                    : redActionFace ? Colors.yellow : selectedFillColor
-                // The stock black press glyph assumes a red face; keep this
-                // managed black face legible without changing the glyph asset.
-                pressedForegroundColor: root.closeBlackBacking ? Colors.white : Colors.black
+                useStandardActionFace: root.closeBlackBacking
                 interiorGlowEnabled: root.interiorGlowEnabled
-                plasticMaterial: root.headerPlasticMaterial && root.headerPlasticKeepsGeometry && root.closeBlackBacking
-                    ? Object.assign({}, root.headerPlasticMaterial, { base: "#000000" }) : root.headerPlasticMaterial
+                plasticMaterial: root.headerPlasticMaterial
                 width: root.enlargedPlasticKeys ? 42 : implicitWidth
                 height: root.enlargedPlasticKeys ? 40 : width * 16 / 17
                 objectName: "managedHeaderClose"

@@ -94,7 +94,7 @@ for path, label in (
     ("widgets/notifications/NotificationsHubW.qml", "Close Notifications Hub"),
 ):
     mounted = (ROOT / path).read_text(encoding="utf-8")
-    require(mounted, 'managedCloseBlackBacking: true', label + " opts into black backing")
+    require(mounted, 'managedCloseBlackBacking: true', label + " opts into the standard action face")
     assignments = [line.strip() for line in mounted.splitlines()]
     mount = assignments.index(f'managedCloseAccessibleName: "{label}"')
     assert mount > 0 and assignments[mount - 1] == "managedCloseBlackBacking: true", label
@@ -105,4 +105,5 @@ print("Window panel frame contracts: PASS")
 assert "property bool managedCloseBlackBacking: true" in COMPONENT
 assert "closeBlackBacking: panelFrame.managedCloseBlackBacking" in COMPONENT
 assert "property bool closeBlackBacking: true" in (ROOT / "components/WidgetChrome.qml").read_text()
-assert "pressedFillColor: Colors.red" in (ROOT / "components/CrossCloseButton.qml").read_text()
+assert "useStandardActionFace: root.closeBlackBacking" in (ROOT / "components/WidgetChrome.qml").read_text()
+assert "pressedFillColor: useStandardActionFace ? Colors.magenta : Colors.red" in (ROOT / "components/CrossCloseButton.qml").read_text()

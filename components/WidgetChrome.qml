@@ -97,6 +97,8 @@ Item {
     ]
     property string currentSize: "compact"
     property bool tesseractResizeParent: false
+    property real tesseractResizeProgress: -1
+    signal resizeProgressRequested(int progress)
     property int inset: 12
     property bool specialistHeaderOrder: false
     property bool statusHeaderOrder: false
@@ -423,6 +425,12 @@ Item {
             id: tesseract
             showUnsupportedOwnerControls: true
             resizeParent: root.tesseractResizeParent
+            ownerResizeProgress: root.tesseractResizeProgress
+            onResizeProgressRequested: progress => {
+                if (root.contextActive && root.geometryReady && !root.dimensionLocked
+                        && root.tesseractResizeParent && root.tesseractOpen)
+                    root.resizeProgressRequested(progress);
+            }
             open: root.tesseractOpen
             contextActive: root.contextActive
             widgetName: root.widgetName

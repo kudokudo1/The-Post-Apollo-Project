@@ -1,0 +1,19 @@
+name: Tesseract owner dimensions
+on:
+  pull_request:
+    paths:
+      - 'components/TesseractMenu.qml'
+      - 'components/WidgetChrome.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'tests/components/test_tesseract_menu.cjs'
+      - '.github/workflows/tesseract-owner-dimensions.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tests/components/test_tesseract_menu.cjs

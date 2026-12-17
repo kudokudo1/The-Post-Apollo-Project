@@ -21,7 +21,7 @@ test("Tesseract menu inherits process-information chassis without invented state
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/^SoulPopup\s*\{/m);
     assert.match(m,/SoulPopupText\s*\{/);
-    assert.match(m,/currentValue: Math.max\(0, root.dimensionIndex\)/);
+    assert.match(m,/currentValue: root.dimensionSliderValue/);
     assert.match(m,/return setLocalSize\(index\)/);
     assert.match(m,/property bool resizeParent: false/);
     assert.match(m,/not connected for this widget yet/);
@@ -103,7 +103,7 @@ test("position controls are opt-in and route only to the immediate owner",()=>{
 test("lock controls reflect owner state and leave nested management independent",()=>{
     const m=file("components/TesseractMenu.qml"), p=file("widgets/ProjectorW.qml");
     assert.match(m,/property bool lockSupported: false/);
-    assert.match(m,/enabledSlider: validStepDomain && root.contextActive && root.open/);
+    assert.match(m,/enabledSlider: validStepDomain && root.dimensionEnabled/);
     assert.match(m,/available: root.positionAvailable .* !root.positionLocked/);
     assert.match(m,/available: root.positionCustom .* !root.positionLocked/);
     assert.match(m,/root.locksRequested\(!root.positionLocked, root.dimensionLocked\)/);
@@ -430,7 +430,7 @@ test("each menu slider changes its own size, not the widget or adjacent layers",
         assert.equal(layer.sizeLevel,1);
     }
     assert.match(m,/model: root.dimensionOptions/);
-    assert.match(m,/maximumValue: Math\.max\(0, root.dimensionOptions.length - 1\)/);
+    assert.match(m,/maximumValue: root.dimensionSliderMaximum/);
 });
 
 test("T3 horizontal allocation follows the trigger and stays within each immediate parent",()=>{
@@ -482,7 +482,7 @@ test("owner dimensions return semantic requests and change only on owner readbac
     const chrome=file("components/WidgetChrome.qml");
     const frame=file("components/WindowPanelFrame.qml");
     assert.match(m,/dimensionIndex: resizeParent \? ownerIndex : sizeLevel/);
-    assert.match(m,/ownerControlsActive && !dimensionLocked && ownerIndex >= 0/);
+    assert.match(m,/ownerControlsActive && !dimensionLocked && \(incrementalDimensions \? incrementalReady : ownerIndex >= 0/);
     assert.match(chrome,/resizeParent: root.tesseractResizeParent/);
     assert.match(chrome,/onSizeRequested: level => root.requestSize\(level\)/);
     assert.match(frame,/tesseractResizeParent: panelFrame.tesseractResizeParent/);
@@ -490,7 +490,7 @@ test("owner dimensions return semantic requests and change only on owner readbac
     const vm=require("node:vm");
     const api=vm.runInNewContext("("+m.match(/function requestDimensionIndex\(index\) \{[\s\S]*?^    \}/m)[0]+")", {
         dimensionOptions:[{id:"compact"},{id:"full"}],
-        dimensionEnabled:true, dimensionIndex:0, resizeParent:true,
+        dimensionEnabled:true, dimensionIndex:0, resizeParent:true, incrementalDimensions:false,
         sizeRequested: level=>requests.push(level),
         setLocalSize: ()=>assert.fail("owner request touched popup size"),
     });
@@ -499,4 +499,23 @@ test("owner dimensions return semantic requests and change only on owner readbac
     assert.equal(api(0),false);
     assert.equal(api(1),true);
     assert.deepEqual(requests,["full"]);
+});
+
+test("incremental dimensions emit adjacent values without manufacturing acknowledgement",()=>{
+    const m=file("components/TesseractMenu.qml");
+    const vm=require("node:vm");
+    const scope={incrementalDimensions:true, dimensionEnabled:true, ownerResizeProgress:31,
+        resizeProgressRequested: progress=>requests.push(progress)};
+    const requests=[];
+    const api=vm.runInNewContext("("+m.match(/function requestDimensionProgress\(progress\) \{[\s\S]*?^    \}/m)[0]+")",scope);
+    assert.equal(api(32),true);
+    assert.equal(scope.ownerResizeProgress,31);
+    scope.ownerResizeProgress=32;
+    assert.equal(api(33),true);
+    assert.equal(api(33.5),false);
+    assert.equal(api(101),false);
+    scope.dimensionEnabled=false;
+    assert.equal(api(34),false);
+    assert.deepEqual(requests,[32,33]);
+    assert.doesNotMatch(m,/child\.ownerResizeProgress\s*=/);
 });

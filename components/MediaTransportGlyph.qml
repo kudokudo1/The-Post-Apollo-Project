@@ -33,6 +33,12 @@ Canvas {
         } else if(symbol==="forward"){
             polygon(ctx,[[3,3],[16,12],[3,21]],ink);
             polygon(ctx,[[17,3],[30,12],[17,21]],ink);
+        } else if(symbol==="previous"){
+            polygon(ctx,[[24,3],[9,12],[24,21]],ink);
+            ctx.fillRect(4,3,3,18);
+        } else if(symbol==="next"){
+            polygon(ctx,[[8,3],[23,12],[8,21]],ink);
+            ctx.fillRect(25,3,3,18);
         } else if(symbol==="stop"){
             polygon(ctx,[[9,1],[23,1],[27,5],[27,19],[23,23],[9,23],[5,19],[5,5]],ink);
             polygon(ctx,[[10,2.5],[22,2.5],[25.5,6],[25.5,18],[22,21.5],[10,21.5],[6.5,18],[6.5,6]],stopColor);

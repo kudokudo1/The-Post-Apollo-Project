@@ -1968,6 +1968,9 @@ PanelWindow {
                 && financeWidgetHost.window.chassisLevel === "fullscreen")
             || (weatherStationWindow.menuOpen
                 && weatherStationWindow.chassisLevel === "fullscreen")
+            || (sharedVolumeDock.mixerWindow
+                && sharedVolumeDock.mixerWindow.menuOpen
+                && sharedVolumeDock.mixerWindow.chassisLevel === "fullscreen")
             || (companyNetworkWindow.menuOpen
                 && companyNetworkWindow.chassisLevel === "fullscreen")
             || (hospitalWindow.menuOpen

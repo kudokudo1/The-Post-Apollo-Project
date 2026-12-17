@@ -1,0 +1,51 @@
+name: Media cassette artwork contracts
+on:
+  pull_request:
+    paths:
+      - 'assets/icons/mp3-*.svg'
+      - 'assets/media/mp3-*.svg'
+      - 'components/MediaCassette*'
+      - 'components/qmldir'
+      - 'tests/components/test_media_cassette.cjs'
+      - 'tests/components/cassette_native/**'
+      - '.github/workflows/media-cassette-artwork.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/icons/mp3-*.svg'
+      - 'assets/media/mp3-*.svg'
+      - 'components/MediaCassette*'
+      - 'components/qmldir'
+      - 'tests/components/test_media_cassette.cjs'
+      - 'tests/components/cassette_native/**'
+      - '.github/workflows/media-cassette-artwork.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_media_cassette.cjs
+  native-qml:
+    runs-on: ubuntu-latest
+    container: { image: 'fedora:44' }
+    timeout-minutes: 10
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg
+      - uses: actions/checkout@v4
+      - name: Run native Qt Quick artwork test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          set -eu
+          runner="$(find /usr -name qmltestrunner -type f -print -quit)"
+          test -n "$runner"
+          "$runner" -input tests/components/cassette_native

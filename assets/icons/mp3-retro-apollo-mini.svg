@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+<title>MP3 cassette — mp3-retro-apollo</title>
+<rect x="1" y="5" width="30" height="22" rx="2" fill="#24212b" stroke="#a4a0ad"/>
+<rect x="3" y="8" width="26" height="14" rx=".5" fill="#34313d"/>
+<path fill="#D16041" d="M3 10h26v2H3z"/><path fill="#F2BE4E" d="M3 12h26v2H3z"/><path fill="#9ECE6A" d="M3 14h26v2H3z"/><path fill="#55CFCA" d="M3 16h26v2H3z"/>
+<rect x="6" y="10" width="20" height="8" rx="1" fill="#17141c" stroke="#777381" stroke-width=".65"/>
+<path fill="#e8e4eb" d="M13 12h6v4h-6z"/>
+<path fill="#392b26" d="M16 12h3v4h-3q-1-2 0-4z"/>
+<g fill="#DCF3FA"><circle cx="10" cy="14" r="2.5"/><circle cx="22" cy="14" r="2.5"/></g>
+<g fill="#55515c"><circle cx="10" cy="14" r=".85"/><circle cx="22" cy="14" r=".85"/></g>
+<path d="M7 26l1.5-5h15l1.5 5" fill="#29262f" stroke="#878292" stroke-width=".75" stroke-linejoin="round"/>
+<path d="M10 24h2m8 0h2" stroke="#a4a0ad" stroke-width="1" stroke-linecap="round"/>
+</svg>

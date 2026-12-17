@@ -35,9 +35,14 @@ Item {
     // The short cap throw is only visual. Scroll pressure follows the grabbed
     // pointer in global logical coordinates, frozen to the starting output.
     readonly property real scrollDeadZone: 28
-    readonly property var containingWindow: Window.window
+    // PanelWindow exposes a Quickshell proxy as Window.window; its .screen
+    // property is not a native QScreen. Qt's item-attached Screen works for both.
+    // Unnamed platform-test outputs still have an attached logical origin.
+    readonly property string outputName: Screen.name || ("qt-screen@" + Screen.virtualX + ":" + Screen.virtualY)
+    readonly property real outputWidth: Screen.width
+    readonly property real outputHeight: Screen.height
     property point dragOrigin: Qt.point(0,0)
-    property var dragScreen: null
+    property string dragScreen: ""
     property real dragWidth: 0
     property real dragHeight: 0
     property real dragX: 0
@@ -61,12 +66,11 @@ Item {
     }
 
     function beginDrag(px,py) {
-        const screen = containingWindow ? containingWindow.screen : null
-        if (!interactive || !visible || !screen || screen.width <= 0 || screen.height <= 0)
+        if (!interactive || !visible || !outputName || outputWidth <= 0 || outputHeight <= 0)
             return false
         spring.stop()
         dragOrigin=art.mapToGlobal(px,py)
-        dragScreen=screen; dragWidth=screen.width; dragHeight=screen.height
+        dragScreen=outputName; dragWidth=outputWidth; dragHeight=outputHeight
         dx=0;dy=0;dragX=0;dragY=0;vx=0;vy=0;arc=0;angleValid=false
         lastTime=Date.now();stepProgress=0;repeatTime=0;emittedStep=false
         flickVx=0;flickVy=0
@@ -74,7 +78,7 @@ Item {
         return true
     }
     function sample(px,py) {
-        if (!dragging || !containingWindow || containingWindow.screen !== dragScreen) {
+        if (!dragging || !outputName || outputName !== dragScreen) {
             cancel()
             return
         }
@@ -134,7 +138,7 @@ Item {
     }
     function release(flick) {
         if (flick) flicked(flickVx,flickVy)
-        dragging=false;dragScreen=null;dragX=0;dragY=0
+        dragging=false;dragScreen="";dragX=0;dragY=0
         repeatStep.stop()
         spring.start()
     }
@@ -142,7 +146,7 @@ Item {
         wheelRemainder=0;wheelTime=0
         dragging=false;alternate=false;flash=false
         repeatStep.stop();spring.stop();flashTimer.stop()
-        dragScreen=null;dragX=0;dragY=0;stepProgress=0;repeatTime=0
+        dragScreen="";dragX=0;dragY=0;stepProgress=0;repeatTime=0
         flickVx=0;flickVy=0
         dx=0;dy=0;vx=0;vy=0;angleValid=false;arc=0
     }
@@ -168,10 +172,7 @@ Item {
     }
     onInteractiveChanged: if (!interactive) cancel()
     onVisibleChanged: if (!visible) cancel()
-    Connections {
-        target: stick.containingWindow
-        function onScreenChanged() { if (stick.dragging) stick.cancel() }
-    }
+    onOutputNameChanged: if (dragging) cancel()
     Timer {
         id: repeatStep
         interval: 16
@@ -297,7 +298,19 @@ Item {
                 layer.enabled: stick.flash || (stick.interactive && (mouse.containsMouse||stick.dragging))
                 layer.effect: MultiEffect { shadowEnabled:true;shadowColor:face.border.color;shadowBlur:0.65;shadowOpacity:0.85;shadowHorizontalOffset:0;shadowVerticalOffset:0 }
             }
+            // Same orange, spread and shadow strength as the grabbed slider
+            // thumb, with only a light tint on the center of this gray cap.
+            RectangularShadow {
+                objectName: "selectorJoystickGrabGlow"
+                anchors.fill: innerPad
+                radius: innerPad.radius
+                spread: 3
+                opacity: 0.42
+                color: Colors.orange
+                visible: stick.dragging
+            }
             Rectangle {
+                id: innerPad
                 anchors.fill: parent; anchors.margins: cap.width*0.12
                 radius: width/2
                 border.color:"#44464b"
@@ -306,6 +319,15 @@ Item {
                     GradientStop {position:0.75;color:stick.faceColor}
                     GradientStop {position:1;color:Qt.lighter(stick.faceColor,1.2)}
                 }
+            }
+            Rectangle {
+                objectName: "selectorJoystickGrabWash"
+                anchors.fill: innerPad
+                anchors.margins: 1
+                radius: width/2
+                color: Colors.orange
+                opacity: 0.14
+                visible: stick.dragging
             }
             Rectangle {
                 anchors.fill: parent;radius:width/2;color:stick.shadowColor

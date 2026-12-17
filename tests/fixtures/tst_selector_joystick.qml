@@ -25,9 +25,22 @@ Item {
         when: testWindow.visible
         function init() { steps.clear();selection.clear();flick.clear();joy.cancel();joy.x=80;joy.y=80;joy.width=136 }
         function cleanup() { joy.cancel() }
+        function find(item,n) {
+            if (item.objectName===n) return item
+            for (const child of item.children || []) { const hit=find(child,n); if (hit) return hit }
+            return null
+        }
         function test_heldBeyondCap() {
+            const wash=find(joy,"selectorJoystickGrabWash")
+            const glow=find(joy,"selectorJoystickGrabGlow")
+            verify(wash && glow)
+            mouseMove(surface,148,148)
+            compare(wash.visible,false)
+            compare(glow.visible,false)
             mousePress(surface,148,148,Qt.LeftButton)
-            verify(joy.dragging, "start visible=" + joy.visible + " window=" + joy.containingWindow + " screen=" + (joy.containingWindow ? joy.containingWindow.screen : null))
+            verify(joy.dragging, "start output=" + joy.outputName + " width=" + joy.outputWidth)
+            compare(wash.visible,true)
+            compare(glow.visible,true)
             mouseMove(surface,148,165,20,Qt.LeftButton)
             compare(joy.repeatRate,0)
             wait(510)
@@ -48,6 +61,8 @@ Item {
             const held=steps.count
             mouseRelease(surface,148,700,Qt.LeftButton)
             compare(joy.dragging,false)
+            compare(wash.visible,false)
+            compare(glow.visible,false)
             wait(230)
             compare(steps.count,held)
             compare(selection.count,0)

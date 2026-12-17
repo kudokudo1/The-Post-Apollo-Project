@@ -1097,6 +1097,7 @@ PanelWindow {
                                 symbol: modelData.symbol
                                 enabled: canControl
                                 available: canControl
+                                compactStateSpill: true
                                 onTriggered: if (canControl) deck.runTransport(modelData.action)
                             }
                         }

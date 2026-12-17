@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 
 // Visual switch only. Mini Forest and Hi-Fi keep their own action custody.
 DeckButton {
@@ -8,11 +9,15 @@ DeckButton {
     property color symbolInk: symbol === "play" ? Colors.green : Colors.white
     property var compactMaterial: null
     property string compactSeekBadge: ""
+    // Hi-Fi-only illuminated keys. Other compact users retain their paint.
+    property bool compactStateSpill: false
+    readonly property bool compactSpillActive: compactStateSpill && available && (hovered || pressed)
     readonly property bool compactTransport: compactMaterial !== null
     readonly property color compactInk: !available || pressed ? Colors.black
         : hovered ? Colors.orange : Colors.white
     readonly property color compactRim: pressed ? Colors.magenta
-        : hovered ? Colors.cyan : compactTransport ? compactMaterial.edge : "transparent"
+        : hovered ? (compactStateSpill ? Colors.yellow : Colors.cyan)
+        : compactTransport ? compactMaterial.edge : "transparent"
 
     artwork: Loader {
         anchors.fill: parent
@@ -66,6 +71,30 @@ DeckButton {
             color: key.compactMaterial.recess
             edgeWidth: 1
             edgeInk: key.compactMaterial.edge
+            // Sample only a hard-cut outline behind the solid socket. The
+            // glow can spill beyond it without washing the recessed plastic.
+            Loader {
+                objectName: "mediaDeckTransportRimSpill"
+                anchors.fill: parent
+                z: -1
+                active: key.compactSpillActive && key.visible
+                visible: active
+                sourceComponent: HardKeySurface {
+                    chamfer: 3
+                    edgeInk: key.compactRim
+                    edgeWidth: 1
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        shadowEnabled: true
+                        blurMax: 12
+                        shadowBlur: key.pressed ? 0.52 : 0.47
+                        shadowColor: key.compactRim
+                        shadowOpacity: key.pressed ? 0.57 : 0.52
+                        shadowHorizontalOffset: 0
+                        shadowVerticalOffset: 0
+                    }
+                }
+            }
             Rectangle {
                 objectName: "mediaDeckTransportSocketLip"
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
@@ -139,10 +168,11 @@ DeckButton {
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
                     requestedVisible: key.pressed || key.hovered
-                    color: key.pressed ? Colors.magenta : Colors.yellow
-                    radius: 5
-                    samples: 11
-                    opacity: 0.65
+                    color: key.pressed ? Colors.magenta
+                        : key.compactStateSpill ? Colors.orange : Colors.yellow
+                    radius: key.compactStateSpill ? (key.pressed ? 8 : 7) : 5
+                    samples: key.compactStateSpill ? (key.pressed ? 17 : 15) : 11
+                    opacity: key.compactStateSpill ? (key.pressed ? 0.70 : 0.64) : 0.65
                 }
             }
         }

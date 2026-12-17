@@ -44,7 +44,7 @@ def scenario(mode, fault="", action="pull"):
         run = Path(tmp)
         scene = run / "scene"
         shutil.copytree(ROOT / "services/git", scene / "services/git")
-        for name in ("GitJournalPrivateWorkerClient.qml", "GitJournalPrivateWorkerNative.qml"):
+        for name in ("GitJournalPrivateWorkerClient.qml", "GitJournalPrivateWorkerNative.qml", "GitJournalPrivateReview.js"):
             shutil.copy2(FIXTURES / name, scene / name)
         desktop_name = "GitJournalPrivateWorkerPull.qml" if mode == "worker" else "GitJournalClientPullNative.qml"
         desktop_qml = (FIXTURES / desktop_name).read_text()

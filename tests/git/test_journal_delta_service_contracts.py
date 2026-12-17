@@ -26,15 +26,19 @@ assert 'undoState: String(row.undoState || "NOT_IMPLEMENTED")' in journal
 # files are read-only migration sources and never written.
 assert 'Quickshell.dataDir + "/git-operation-journal.json"' in journal
 assert 'Quickshell.dataDir + "/git-operation-journal-delta.json"' in journal
-assert 'path: root.loadRequested ? root.journalPath' in journal and 'path: root.loadRequested ? root.deltaPath' in journal
+assert 'path: (root.loadRequested || root.observingManaged) ? root.journalPath' in journal
+assert 'path: (root.loadRequested || root.observingManaged) ? root.deltaPath' in journal
 assert journal.count('path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal.json")') == 1
 assert journal.count('path: root.loadRequested ? Qt.resolvedUrl("../../git-operation-journal-delta.json")') == 1
 assert 'legacyJournalFile.setText' not in journal and 'legacyDeltaFile.setText' not in journal
-migrate=section('function migrateLegacyStorage() {','\n    function load() {')
+migrate=section('function migrateLegacyStorage() {','\n    function load(observeOnly) {')
 assert migrate.index('deltaFile, deltaVerifyFile') < migrate.index('journalFile, journalVerifyFile'), \
     'checkpoint is the migration completion marker and must be written last'
-loader=section('function load() {','\n    function markUndoResult(')
-assert loader.index('if (!migrateLegacyStorage())') < loader.index('journalFile.text()')
+loader=section('function load(observeOnly) {','\n    function markUndoResult(')
+assert loader.index('if (!observing && !migrateLegacyStorage())') < loader.index('journalFile.text()')
+assert loader.index('if (observing)\n            return true;') < loader.index('storageReady = true;') < loader.index('persist();')
+assert 'if (!observing)\n            loadRequested = true;' in loader
+assert '!observing && status === "RUNNING"' in loader
 assert journal.count('blockLoading: true') == 6
 assert journal.count('blockWrites: true') == 2
 assert journal.count('atomicWrites: true') == 2
@@ -123,5 +127,6 @@ print("Git journal opt-in partition storage source contracts: PASS")
 
 assert 'if (!deferInitialLoad && !storageReady)' in journal
 assert 'if (!needle || !ensureLoaded())' in journal
-assert journal.count('path: root.loadRequested ?') == 4
+assert journal.count('path: root.loadRequested ?') == 2
+assert journal.count('path: (root.loadRequested || root.observingManaged) ?') == 2
 assert journal.index('ensureLoaded();', journal.index('function beginOperation')) < journal.index('if (!repo || !operationKind || !storageReady)')

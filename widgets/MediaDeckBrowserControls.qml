@@ -19,8 +19,9 @@ Item {
 
         ActionButton {
             idleFillColor: bay.plasticMaterial.base
+            moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
-                base: idleFillColor, edge: activeBorderColor,
+                base: idleFillColor, edge: idleBorderColor,
                 highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
@@ -81,8 +82,9 @@ Item {
 
         ActionButton {
             idleFillColor: bay.plasticMaterial.base
+            moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
-                base: idleFillColor, edge: activeBorderColor,
+                base: idleFillColor, edge: idleBorderColor,
                 highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
@@ -154,8 +156,9 @@ Item {
 
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                moldedInkStates: bay.moldedKeys
                 plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: activeBorderColor,
+                    base: idleFillColor, edge: idleBorderColor,
                     highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                     }) : null
                 idleBorderColor: bay.plasticMaterial.edge
@@ -168,8 +171,9 @@ Item {
             }
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                moldedInkStates: bay.moldedKeys
                 plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: activeBorderColor,
+                    base: idleFillColor, edge: idleBorderColor,
                     highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                     }) : null
                 idleBorderColor: bay.plasticMaterial.edge
@@ -181,8 +185,9 @@ Item {
             }
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                moldedInkStates: bay.moldedKeys
                 plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: activeBorderColor,
+                    base: idleFillColor, edge: idleBorderColor,
                     highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                     }) : null
                 idleBorderColor: bay.plasticMaterial.edge
@@ -199,8 +204,9 @@ Item {
             }
             ActionButton {
                 idleFillColor: bay.plasticMaterial.base
+                moldedInkStates: bay.moldedKeys
                 plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: activeBorderColor,
+                    base: idleFillColor, edge: idleBorderColor,
                     highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                     }) : null
                 idleBorderColor: bay.plasticMaterial.edge

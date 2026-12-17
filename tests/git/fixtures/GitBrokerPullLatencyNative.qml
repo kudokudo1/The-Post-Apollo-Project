@@ -21,7 +21,7 @@ ShellRoot {
     property bool finalizing: false
     property bool refused: false
     property bool beforeAcknowledged: false
-    property double holdUntil: 0
+    property bool waitingForPssSample: false
 
     GitRepositorySnapshotService { id: snapshot; repositoryPath: h.repo }
     GitService {
@@ -44,6 +44,17 @@ ShellRoot {
         path: Quickshell.env("GITW_PRIVATE_BENCH_GO")
         printErrors: false
         blockLoading: true
+    }
+    FileView {
+        id: settled
+        path: Quickshell.env("GITW_REALISTIC_SETTLED_SAMPLE_GO")
+        printErrors: false
+        blockLoading: true
+    }
+    function markPssSampleReady() {
+        if (waitingForPssSample) return;
+        waitingForPssSample = true;
+        console.warn("BROKER_PULL_SETTLED_READY");
     }
     Component.onCompleted: console.warn("BROKER_PULL_FRONT_DATA " + Quickshell.dataDir)
     function require(ok, why) {
@@ -86,9 +97,10 @@ ShellRoot {
                 if (operationJournalService.preparationLost) {
                     if (!h.require(h.receipts === 0 && !gitService.actionBusy, "no durable phase or Git on preparation refusal")) return;
                     h.finish = now;
-                    h.holdUntil = now + 500;
+                    if (h.realistic) h.markPssSampleReady();
                     console.warn("BROKER_PULL_STATS " + h.maxGap + " " + (h.finish-h.started) + " " + h.pulses);
                     console.warn("BROKER_PULL_OUTCOME PREP_HELD");
+                    if (!h.realistic) Qt.exit(0);
                 } else if (operationJournalService.preparationComplete) {
                     h.waitingPreparation = false;
                     if (!h.require(h.receipts === 0 && !operationJournalService.loadRequested, "preparation not a durable ack")) return;
@@ -113,14 +125,15 @@ ShellRoot {
                 if (h.mode === "inline" || h.refused) {
                     if (h.realistic) {
                         if (h.refused) operationJournalService.abortFixtureBroker();
-                        h.holdUntil = now + 500;
+                        h.markPssSampleReady();
                     }
                     else Qt.exit(0);
                 } else operationJournalService.release();
-            } else if (h.finish && h.holdUntil > 0) {
-                if (now >= h.holdUntil) Qt.exit(0);
+            } else if (h.finish && h.waitingForPssSample) {
+                if (settled.text()) Qt.exit(0);
+                else settled.reload();
             } else if (h.finish && operationJournalService.released) {
-                if (h.realistic) h.holdUntil = now + 500;
+                if (h.realistic) h.markPssSampleReady();
                 else Qt.exit(0);
             }
         }

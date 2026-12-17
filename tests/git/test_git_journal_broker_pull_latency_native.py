@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import secrets
 import shutil
 import signal
@@ -41,11 +42,14 @@ def stream_fixture(path, sample, protected, count):
         file.write(b"]}")
     return path.stat().st_size
 
-def observe_processes(front, worker, broker, log):
+def observe_processes(front, worker, broker, log, settled_go):
     peak_front = peak_worker = peak_total = settled_front = 0
     saw_worker = worker is not None
     deadline = time.monotonic() + (61 if REALISTIC else 24)
     extra = [os.pidfd_open(pid) for pid in (worker, broker) if pid]
+    poll_owners = select.poll()
+    for fd in extra:
+        poll_owners.register(fd, select.POLLIN)
     try:
         while front.poll() is None:
             front_pss = pss_kib(front.pid)
@@ -55,8 +59,10 @@ def observe_processes(front, worker, broker, log):
             peak_front = max(peak_front, front_pss)
             peak_worker = max(peak_worker, worker_pss)
             peak_total = max(peak_total, total)
-            if "BROKER_PULL_STATS" in log.read_text() and not worker_pss and not broker_pss:
-                settled_front = front_pss or settled_front
+            if (not settled_front and front_pss and "BROKER_PULL_SETTLED_READY" in log.read_text()
+                    and len(poll_owners.poll(0)) == len(extra)):
+                settled_front = front_pss
+                settled_go.write_text("sample recorded")
             if total > 7 * 1024 * 1024 or time.monotonic() > deadline:
                 for fd in extra:
                     try:
@@ -113,7 +119,8 @@ def scenario(mode, fault="", verify="full", shape="canonical", prep_fault=""):
                    GITW_PRIVATE_FIXTURE_SOCKET=str(root / "private.sock"),
                    GITW_PRIVATE_FIXTURE_EPOCH=secrets.token_hex(20), GITW_PRIVATE_FIXTURE_TOKEN=secrets.token_hex(24),
                    GITW_PRIVATE_BROKER_SESSION=secrets.token_hex(24), GITW_PRIVATE_BENCH_MODE=mode,
-                   GITW_PRIVATE_BENCH_GO=str(root / "go"), GITW_PRIVATE_QT_BROKER_PULL="1",
+                   GITW_PRIVATE_BENCH_GO=str(root / "go"), GITW_REALISTIC_SETTLED_SAMPLE_GO=str(root / "settled-go"),
+                   GITW_PRIVATE_QT_BROKER_PULL="1",
                    GITW_PRIVATE_BROKER_PULL_FAULT=fault, GITW_PRIVATE_BROKER_VERIFY=verify, GITW_PREPARATION_FAULT=prep_fault)
 
         def git(*args):
@@ -176,7 +183,7 @@ def scenario(mode, fault="", verify="full", shape="canonical", prep_fault=""):
             if prep_fault:
                 byte_proof = (checksum(base), checksum(delta))
             (root / "go").write_text("ready")
-            stats = observe_processes(front, worker, broker, log) if REALISTIC else None
+            stats = observe_processes(front, worker, broker, log, root / "settled-go") if REALISTIC else None
             front.wait(timeout=23)
             output = log.read_text()
             if stats is not None:

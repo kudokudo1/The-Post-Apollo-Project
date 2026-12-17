@@ -83,12 +83,10 @@ def prepare_worker(custody, parent_fd, reader, env, request):
                 basis, = result
                 if basis is None or basis.generation != generation or not verify_pair(base, side, basis, initial_side):
                     raise Hold("PREPARATION PAIR CHANGED")
-                return prepare, before_report(base, side, basis, initial_side), (time.monotonic_ns()-started)//1000
+                if time.monotonic() >= deadline or wait.poll(0):
+                    raise Hold("PREPARATION REVOKED OR EXPIRED DURING VERIFICATION")
+                return prepare, (base, side, basis, initial_side), (time.monotonic_ns()-started)//1000
         raise Hold("PREPARATION DEADLINE")
     finally:
         stop.set()
         thread.join(timeout=.1)
-
-
-def before_report(base, side, basis, side_basis):
-    return base, side, basis, side_basis

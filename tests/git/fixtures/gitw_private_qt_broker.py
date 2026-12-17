@@ -1,0 +1,153 @@
+"""Test-only typed stdio broker. No repo/Git/mutation verbs and no listener."""
+import ctypes
+import json
+import os
+from pathlib import Path
+import select
+import secrets
+import shutil
+import signal
+import stat
+import sys
+import time
+
+# -I excludes the script directory; include this exact generated fixture path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gitw_private_custody import Custody, Hold, pid_identity
+
+MAX_LINE = 512
+
+
+def parent_pipe(pid, fd):
+    info = os.fstat(fd)
+    if not stat.S_ISFIFO(info.st_mode):
+        return False
+    for file in Path(f"/proc/{pid}/fd").iterdir():
+        try:
+            candidate = file.stat()
+        except OSError:
+            continue
+        if (candidate.st_ino, candidate.st_dev) == (info.st_ino, info.st_dev):
+            return True
+    return False
+
+
+def emit(message):
+    data = json.dumps(message, separators=(",", ":")).encode()
+    if len(data) > MAX_LINE:
+        raise Hold("REPLY_LIMIT")
+    os.write(1, data + b"\n")
+
+
+def read_command(poll, parent, child=None):
+    ready = dict(poll.poll(6500))
+    if parent in ready or (child is not None and child in ready):
+        raise Hold("PROCESS_LOST")
+    if not ready.get(0, 0) & select.POLLIN:
+        raise Hold("NO_LIVE_CONTROLLER")
+    data = os.read(0, MAX_LINE + 1)
+    if not data or len(data) > MAX_LINE or data.count(b"\n") != 1 or not data.endswith(b"\n"):
+        raise Hold("INVALID_FRAME")
+    try:
+        return json.loads(data)
+    except (ValueError, UnicodeError):
+        raise Hold("INVALID_FRAME")
+
+
+def run():
+    start_ns = time.monotonic_ns()
+    env = os.environ.copy()
+    root = Path(env["GITW_PRIVATE_FIXTURE_ROOT"])
+    scene = Path(__file__).resolve().parent
+    requester = os.getppid()
+    qs = Path(shutil.which("qs") or "").resolve(strict=True)
+    if (os.stat(f"/proc/{requester}").st_uid != os.getuid()
+            or Path(f"/proc/{requester}/exe").resolve(strict=True) != qs
+            or not parent_pipe(requester, 0) or not parent_pipe(requester, 1)):
+        raise Hold("UNVERIFIED_QT_PARENT")
+    requester_start = pid_identity(requester)
+    parent_fd = os.pidfd_open(requester)
+    poll = select.poll()
+    poll.register(parent_fd, select.POLLIN)
+    poll.register(0, select.POLLIN | select.POLLHUP)
+    client_session = env["GITW_PRIVATE_BROKER_SESSION"]
+    if len(client_session) != 48 or any(ch not in "0123456789abcdef" for ch in client_session):
+        raise Hold("INVALID_CONTROLLER_SESSION")
+    want = {"verb": "ADMIT", "sequence": 1, "session": client_session}
+    if read_command(poll, parent_fd) != want or pid_identity(requester) != requester_start:
+        raise Hold("UNVERIFIED_ADMISSION")
+
+    custody = Custody(root, root / "local", dict(env, GITW_PRIVATE_FIXTURE_BROKER_ONLY="1"), scene)
+    custody.acquire()
+    broker_pid = os.getpid()
+    prctl = ctypes.CDLL(None, use_errno=True).prctl
+
+    def worker_guard():
+        # Only this single-threaded disposable broker spawns the worker.
+        if prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or os.getppid() != broker_pid:
+            os._exit(93)
+
+    try:
+        custody.launch(root / "broker-owned-worker.log", child_setup=worker_guard)
+        poll.register(custody.pidfd, select.POLLIN)
+        worker_start = custody.start
+        deadline = time.monotonic() + 5
+        while not Path(env["GITW_PRIVATE_FIXTURE_SOCKET"]).is_socket():
+            if time.monotonic() >= deadline or custody.child.poll() is not None or os.getppid() != requester:
+                raise Hold("WORKER_UNAVAILABLE")
+            time.sleep(.01)
+        # This binds Linux peer PID/start to the exact spawned process.
+        # No caller-provided token, PID, command or file path is forwarded.
+        with custody.bind() as child_reply:
+            challenge = secrets.token_hex(24)
+            data = json.dumps({"actor": challenge, "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"],
+                               "token": env["GITW_PRIVATE_FIXTURE_TOKEN"]}, separators=(",", ":"))
+            custody.socket.sendall(data.encode() + b"\n")
+            reply = child_reply.readline(MAX_LINE + 1)
+            if not reply or len(reply) > MAX_LINE or json.loads(reply) != {
+                "type": "ACTOR", "challenge": challenge, "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"], "write": False
+            }:
+                raise Hold("WORKER_CHALLENGE_REFUSED")
+        custody.hand_lock_to_child()
+        # This is a fixture admission marker only, not a fake Git receipt.
+        # Keeping it after a lost peer makes replacement refuse explicitly.
+        hold_fd = os.open(custody.marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(hold_fd, "w") as hold:
+            json.dump({"schema": "fixture-admission-only", "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"],
+                       "broker": broker_pid, "worker": custody.child.pid}, hold)
+            hold.flush()
+            os.fsync(hold.fileno())
+        custody.sync_dir()
+        if custody.child.poll() is not None or os.getppid() != requester:
+            raise Hold("PROCESS_LOST")
+        emit({"type": "ADMITTED", "sequence": 1, "session": client_session,
+              "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"], "brokerPid": broker_pid,
+              "requesterPid": requester, "workerPid": custody.child.pid, "workerStart": worker_start,
+              "lease": "CHILD_HELD", "write": False, "startupUs": (time.monotonic_ns() - start_ns) // 1000})
+        if read_command(poll, parent_fd, custody.pidfd) != {"verb": "RELEASE", "sequence": 2, "session": client_session}:
+            raise Hold("UNVERIFIED_RELEASE")
+        custody.kill_worker()
+        # The child is already dead before removing the admission fence;
+        # checked replacements are blocked by that fence until this step.
+        # Existing acquire() rejects fenced paths; the marker still fully holds.
+        custody.marker.unlink()
+        custody.sync_dir()
+        emit({"type": "RELEASED", "sequence": 2, "session": client_session,
+              "epoch": env["GITW_PRIVATE_FIXTURE_EPOCH"], "brokerPid": broker_pid,
+              "write": False})
+    finally:
+        custody.close()
+        os.close(parent_fd)
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except (Hold, OSError, KeyError, ValueError, RuntimeError):
+        # One fixed non-authorizing line; never expose paths, secrets, or
+        # exception content to a renderer or an unproven caller.
+        try:
+            emit({"type": "HELD", "write": False})
+        except OSError:
+            pass
+        sys.exit(65)

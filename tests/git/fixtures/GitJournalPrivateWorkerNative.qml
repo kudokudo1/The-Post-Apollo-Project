@@ -16,6 +16,8 @@ ShellRoot {
         fixture.startsWith("/tmp/gitw-private-owner-") && String(Quickshell.dataDir).startsWith(fixture + "/private-data/")
         && repo === fixture + "/local" && path === fixture + "/private.sock"
         && epoch.length === 40 && token.length === 48
+    readonly property bool brokerOnly: Quickshell.env("GITW_PRIVATE_FIXTURE_BROKER_ONLY") === "1"
+    property bool brokerAdmitted: false
     property double lastRequest: 0
     property var active: null
     property double reviewRevision: 0
@@ -106,6 +108,20 @@ ShellRoot {
                     const ticket = message.ticket;
                     if (worker.retired || message.epoch !== worker.epoch || message.token !== worker.token) {
                         connection.connected = false;
+                        return;
+                    }
+
+                    if (worker.brokerOnly) {
+                        const probe = message.actor;
+                        if (text.length > 512 || worker.brokerAdmitted || typeof probe !== "string"
+                                || !/^[a-f0-9]{48}$/.test(probe)) {
+                            connection.connected = false;
+                            return;
+                        }
+                        worker.brokerAdmitted = true;
+                        connection.write(JSON.stringify({type: "ACTOR", challenge: probe,
+                            epoch: worker.epoch, write: false}) + "\n");
+                        connection.flush();
                         return;
                     }
 

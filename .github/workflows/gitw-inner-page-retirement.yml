@@ -5,6 +5,11 @@ on:
       - "widgets/GitOperationsView.qml"
       - "widgets/GitW.qml"
       - "services/git/GitOperationJournalService.qml"
+      - "services/git/GitJournalClient.qml"
+      - "services/git/GitJournalOwnerLease.js"
+      - "tests/git/test_git_journal_client_native.py"
+      - "tests/git/fixtures/GitJournalClientNative.qml"
+      - "tests/git/fixtures/GitJournalClientPullNative.qml"
       - "tests/git/fixtures/GitOperationsRetirementIntegration.qml"
       - "tests/git/test_inner_page_retirement_native.py"
       - "tests/git/fixtures/GitInnerRetirementNative.qml"
@@ -24,4 +29,6 @@ jobs:
       - uses: actions/checkout@v4
       - env:
           POST_APOLLO_GIT_RETIREMENT_SMOKE: CI_DISPOSABLE_ONLY
-        run: python3 -B tests/git/test_inner_page_retirement_native.py
+        run: |
+          python3 -B tests/git/test_inner_page_retirement_native.py
+          python3 -B tests/git/test_git_journal_client_native.py

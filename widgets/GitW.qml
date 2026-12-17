@@ -2761,9 +2761,8 @@ PanelWindow {
             operationJournalService.ensureLoaded();
     }
 
-    GitOperationJournalService {
+    GitJournalClient {
         id: operationJournalService
-        deferInitialLoad: true
         repositoryPath:
             gitService.repoIsLocal
             ? gitService.operationRepoRoot

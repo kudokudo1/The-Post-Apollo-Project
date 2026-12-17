@@ -558,6 +558,13 @@ jobs:
                       console.info("HIFI_TRANSPORT_SOCKET_TRAVEL_PASS");
                       input.mouseMove(close, close.width / 2, close.height / 2);
                       const capOrigin = closeFace.mapToItem(frame, 0, 0);
+                      const hull = named(deck.contentItem, "mediaDeckPlasticHousing");
+                      if (!hull || Math.abs(hull.topRise - capOrigin.y) > 0.1) {
+                          console.error("HIFI_CHAMFER_CLOSE_ALIGN_FAIL", hull?.topRise, capOrigin.y);
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_CHAMFER_CLOSE_ALIGN", Math.round(hull.topRise));
                       console.info("HIFI_HOVER_CAP_PIXELS", Math.round(capOrigin.x), Math.round(capOrigin.y),
                           Math.round(closeFace.width), Math.round(closeFace.height));
                       if (!close.hovered || !frame.grabToImage(image => {
@@ -610,6 +617,12 @@ jobs:
           image = Image.open(sys.argv[1]).convert("RGBA")
           assert image.size == (520, 906), image.size
           width, height = image.size
+          aligned = re.search(r"HIFI_CHAMFER_CLOSE_ALIGN (\d+)", open(sys.argv[2]).read())
+          assert aligned, "Missing mapped visible close cap alignment"
+          cap_y = int(aligned.group(1))
+          for edge_x in (0, width - 1):
+              assert image.getpixel((edge_x, cap_y - 3))[3] < 64
+              assert image.getpixel((edge_x, cap_y))[3] > 192
           corners = [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]
           straight_edges = [(18, 0), (18, height - 1), (0, 18), (width - 1, 18)]
           # An inset sample well outside the old 5px cut must still be transparent.

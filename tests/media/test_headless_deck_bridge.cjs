@@ -280,7 +280,11 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
     assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
     assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 1);
-    assert.match(deck, /borderColor: deck\.plasticMaterial\.edge/);
+    assert.match(deck, /borderColor: deck\.housingMaterial\.edge/);
+    assert.match(deck, /\? Colors\.shelfPlastic : plasticMaterial/);
+    const shelf = fs.readFileSync(path.join(base, "widgets/ShelfW.qml"), "utf8");
+    assert.match(shelf, /shelfMaterial: Colors\.shelfPlastic/);
+    assert.match(deck, /idleFillColor: deck\.plasticMaterial\.base/);
     const middle = deck.slice(deck.indexOf("id: displaySection"), deck.indexOf("id: controlSection"));
     assert.doesNotMatch(middle, /PlasticTopDeck|plasticMaterial|PlasticGrain/);
     assert.match(middle, /id: grooveCassette/);

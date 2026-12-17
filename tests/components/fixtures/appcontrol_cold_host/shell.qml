@@ -39,13 +39,21 @@ ShellRoot {
                 cancelled.toggle();
                 if (!root.must(cancelled.showPlaceholder && cancelled.window === null,
                                "cold dock demand presents placeholder")) return;
+                if (!root.must(!cancelled.requestEarlyMode("RUN")
+                        && cancelled.requestEarlyMode("APPS")
+                        && cancelled.requestEarlyMode("FAVORITES")
+                        && cancelled.earlyModeIntent === "FAVORITES",
+                        "cold mode choice is allowlisted and last choice wins")) return;
                 const pending = cancelled.pendingComponent;
                 cancelled.build();
                 if (!root.must(cancelled.withWindow(function(w) {
                     root.routed = root.routed.concat(["cancelled"]); w.menuOpen = true; return true;
                 }) && cancelled.pendingComponent === pending, "all cold demand shares owner")) return;
+                if (!root.must(cancelled.earlyModeIntent === ""
+                        && !cancelled.requestEarlyMode("FAVORITES"),
+                        "exact route supersedes early mode choice")) return;
                 cancelled.close();
-                if (!root.must(!cancelled.showPlaceholder, "close cancels presentation")) return;
+                if (!root.must(!cancelled.showPlaceholder && cancelled.earlyModeIntent === "", "close cancels presentation and mode")) return;
                 root.phase++; return;
             }
             if (root.phase === 1) {

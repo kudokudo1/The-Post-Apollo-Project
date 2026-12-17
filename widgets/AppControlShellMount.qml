@@ -25,6 +25,7 @@ AppControlW {
     }
 
     screen: shellBindings.output
+    initialOpenMode: shellBindings.earlyMode
     systemTelemetry: shellBindings.telemetry
     hardwareNameplates: shellBindings.nameplates
     fanControl: shellBindings.fan

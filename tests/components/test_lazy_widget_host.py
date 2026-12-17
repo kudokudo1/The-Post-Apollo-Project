@@ -58,6 +58,10 @@ mount = (ROOT / "widgets/AppControlShellMount.qml").read_text()
 assert 'Qt.createComponent(sourceUrl, Component.Asynchronous, host)' in external
 assert 'incubateObject(host, { shellBindings: shellBindings }, Qt.Asynchronous)' in external
 assert "screen: shellBindings.output" in mount and "function onFrameSwapped()" in mount
+assert 'initialOpenMode: shellBindings.earlyMode' in mount
+assert 'appControlHost.requestEarlyMode(modelData.mode)' in shell
+assert 'explicitEarlyMode === "FAVORITES" ? favoritesModeIndex' in appcontrol
+assert 'if (!menuOpen || mountedWindow || loadFailed || queuedRoutes.length > 0' in external
 assert "AppControlW {" in mount and 'registry: appControlWindow.shellBindings.registry' in mount
 # Outside the components the shell reaches the windows only through hosts.
 assert "appControlWindow.menuOpen" not in shell.replace("appControlWindow.menuOpen = !", "")
@@ -99,9 +103,9 @@ if quickshell:
                              capture_output=True, text=True, timeout=60, env=env)
         out = run.stdout + run.stderr
         assert not re.findall(r"APP_COLD_FAIL ([^\n]+)", out), out
-        assert len(re.findall(r"APP_COLD_PASS ([^\n]+)", out)) == 11, out
+        assert len(re.findall(r"APP_COLD_PASS ([^\n]+)", out)) == 13, out
         assert "TypeError" not in out and "ReferenceError" not in out, out
-    print("AppControl cold host native fixture: PASS (11 checks)")
+    print("AppControl cold host native fixture: PASS (13 checks)")
 
 else:
     print("LazyWidgetHost native fixture: SKIP (no quickshell)")

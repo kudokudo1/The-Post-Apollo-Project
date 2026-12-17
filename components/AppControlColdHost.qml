@@ -17,6 +17,15 @@ Scope {
 
     property var mountedWindow: null
     property var queuedRoutes: []
+    // At most one mode choice; choosing again replaces it, never queues work.
+    property string earlyModeIntent: ""
+    function requestEarlyMode(mode) {
+        if (!menuOpen || mountedWindow || loadFailed || queuedRoutes.length > 0
+                || (mode !== "APPS" && mode !== "FAVORITES"))
+            return false;
+        earlyModeIntent = mode;
+        return true;
+    }
     property bool loadFailed: false
     property int buildVersion: 0
     property int presentationVersion: 0
@@ -136,12 +145,15 @@ Scope {
             return runRoute(action, mountedWindow);
         if (queuedRoutes.length >= 16)
             return false;
+        // Saved Favorites / CPU routes own exact selections and take precedence.
+        earlyModeIntent = "";
         queuedRoutes = queuedRoutes.concat([action]);
         build();
         return !loadFailed;
     }
 
     function cancelRoutes() {
+        earlyModeIntent = "";
         presentationVersion++;
         if (queuedRoutes.length > 0)
             queuedRoutes = [];

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Same native GitService, inline or admitted broker, generated local file:// Pull."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -16,6 +18,57 @@ assert os.environ.get("GIT_ALLOW_PROTOCOL", "file") == "file"
 MOUNT = re.search(r"(?ms)^    GitJournalClient \{\n        id: operationJournalService\n.*?^    \}",
                   (ROOT / "widgets/GitW.qml").read_text()).group()
 FIX = ROOT / "tests/git/fixtures"
+REALISTIC = os.environ.get("GITW_FIXTURE_REALISTIC") == "1"
+
+def pss_kib(pid):
+    try:
+        return int(re.search(r"^Pss:\s+(\d+) kB", Path(f"/proc/{pid}/smaps_rollup").read_text(), re.M).group(1))
+    except (OSError, AttributeError):
+        return 0
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def stream_fixture(path, sample, protected, count):
+    row = json.dumps(sample, separators=(",", ":")).encode()
+    with path.open("wb") as file:
+        file.write(b'{"schemaVersion":1,"checkpointGeneration":7,"entries":[')
+        file.write(json.dumps(protected, separators=(",", ":")).encode())
+        for index in range(count):
+            file.write(b"," + row.replace(b'"ROW_ID"', f'"prior-{index}"'.encode(), 1))
+        file.write(b"]}")
+    return path.stat().st_size
+
+def observe_processes(front, worker, broker, log):
+    peak_front = peak_worker = peak_total = settled_front = 0
+    saw_worker = worker is not None
+    deadline = time.monotonic() + (61 if REALISTIC else 24)
+    extra = [os.pidfd_open(pid) for pid in (worker, broker) if pid]
+    try:
+        while front.poll() is None:
+            front_pss = pss_kib(front.pid)
+            worker_pss = pss_kib(worker) if worker else 0
+            broker_pss = pss_kib(broker) if broker else 0
+            total = front_pss + worker_pss + broker_pss
+            peak_front = max(peak_front, front_pss)
+            peak_worker = max(peak_worker, worker_pss)
+            peak_total = max(peak_total, total)
+            if "BROKER_PULL_STATS" in log.read_text() and not worker_pss and not broker_pss:
+                settled_front = front_pss or settled_front
+            if total > 7 * 1024 * 1024 or time.monotonic() > deadline:
+                for fd in extra:
+                    try:
+                        signal.pidfd_send_signal(fd, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                front.kill()
+                raise AssertionError(f"disposable PSS/deadline budget exceeded ({total} KiB)")
+            time.sleep(.035)
+    finally:
+        for fd in extra:
+            os.close(fd)
+    return (peak_front, peak_worker, peak_total, settled_front, saw_worker and pss_kib(worker) == 0)
 
 
 def wait_match(log, pattern, proc):
@@ -53,6 +106,7 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
                    POST_APOLLO_GIT_JOURNAL_DELTA="1", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                    GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.hooksPath", GIT_CONFIG_VALUE_0=os.devnull,
                    GIT_ALLOW_PROTOCOL="file", GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
+                   GIT_AUTHOR_DATE="2026-01-01T12:00:00Z", GIT_COMMITTER_DATE="2026-01-01T12:00:00Z",
                    GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test", GIT_TERMINAL_PROMPT="0",
                    GITW_PRIVATE_FIXTURE_ROOT=str(root), GITW_PRIVATE_FIXTURE_REPO=str(local),
                    GITW_PRIVATE_FIXTURE_SOCKET=str(root / "private.sock"),
@@ -74,16 +128,24 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
         git("-C", author, "push", "-q", remote, "main")
         new = git("-C", author, "rev-parse", "HEAD")
 
-        refs = [{"ref": f"refs/remotes/origin/fixture-{i:04d}", "sha":old, "objectType":"commit"} for i in range(3072)]
+        refs = [{"ref": f"refs/remotes/origin/fixture-{i:04d}", "sha":old, "objectType":"commit"} for i in range(4352 if REALISTIC else 3072)]
         snapshot = {"snapshotVersion":1, "repository":str(local), "head":old, "refs":refs, "recoveryClass":"EVIDENCE_ONLY"}
         entries = [{"id":f"prior-{i}", "status":"COMPLETE", "repository":str(local),
                     "kind":"CONTROL/PULL", "before":snapshot, "after":snapshot, "metadata":{}} for i in range(72 if not fault else 2)]
         entries.append({"id":"protected-running", "status":"RUNNING", "repository":str(local),
                         "kind":"FIXTURE/DURABLE", "metadata":{"durableSession":True}})
-        raw = json.dumps({"schemaVersion":1, "checkpointGeneration":7, "entries":entries}, separators=(",", ":")).encode()
+        raw = None if REALISTIC else json.dumps({"schemaVersion":1, "checkpointGeneration":7, "entries":entries}, separators=(",", ":")).encode()
         if shape == "legacy":
             raw = b" " + raw
-        assert fault or 45_000_000 <= len(raw) <= 60_000_000
+        assert REALISTIC or fault or 45_000_000 <= len(raw) <= 60_000_000
+        worker = broker = None
+        if REALISTIC:
+            # Finish synthetic I/O before opening the broker's admission clock.
+            # This is cold decoded-state measurement, not cold page-cache I/O.
+            generated = root / "streamed-fixture.json"
+            size = stream_fixture(generated, dict(entries[0], id="ROW_ID"), entries[-1], 482)
+            assert 448 * 1024 * 1024 <= size <= 464 * 1024 * 1024, size
+            initial = checksum(generated)
         log = root / "front.log"
         with log.open("w") as stream:
             front = subprocess.Popen(["qs", "-p", str(scene / "shell.qml"), "--no-color"],
@@ -93,12 +155,17 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
             if mode == "inline":
                 data = frontdata
             else:
-                wait_match(log, r"BROKER_PULL_ADMITTED (\d+) (\d+)", front)
+                admission = wait_match(log, r"BROKER_PULL_ADMITTED (\d+) (\d+) (\d+)", front)
+                worker, _, broker = map(int, admission.groups())
                 data = Path(wait_match(root / "broker-owned-worker.log", r"PRIVATE_WRITER_DATA (.+)", front).group(1))
                 assert data.is_relative_to(root / "private-data") and data != frontdata
             data.mkdir(parents=True, exist_ok=True)
             base, delta = (data / name for name in ("git-operation-journal.json", "git-operation-journal-delta.json"))
-            base.write_bytes(raw)
+            if REALISTIC:
+                generated.replace(base)
+            else:
+                size = len(raw)
+                base.write_bytes(raw)
             if fault == "write":
                 delta.mkdir()
             else:
@@ -106,21 +173,28 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
                               for i in range(47)] if shape == "rollover" else []
                 delta.write_text(json.dumps({"deltaVersion":1,"baseGeneration":7,"records":seed_delta}))
             (root / "go").write_text("ready")
+            stats = observe_processes(front, worker, broker, log) if REALISTIC else None
             front.wait(timeout=23)
             output = log.read_text()
             assert front.returncode == 0 and not any(t in output for t in ("BROKER_PULL_FAIL", "TypeError:", "ReferenceError:")), output
-            newest = old if fault else new
+            before_held = "BROKER_PULL_OUTCOME HELD" in output
+            after_held = "BROKER_PULL_OUTCOME AFTER_HELD" in output
+            held = before_held or after_held
+            newest = old if before_held else new
             assert git("-C", local, "rev-parse", "HEAD") == newest
             assert git("-C", local, "rev-parse", "origin/main") == newest
             if mode == "broker":
                 assert not list(frontdata.glob("git-operation-journal*")), "no second, inline frontend writer"
-                assert (root / "held-intent.json").is_file() == bool(fault)
-                assert (root / "held-pull.json").is_file() == bool(fault)
-            after = json.loads(base.read_bytes())
-            protected, = (e for e in after["entries"] if e["id"] == "protected-running")
-            assert protected["status"] == "RUNNING" and protected["metadata"]["durableSession"]
+                assert (root / "held-intent.json").is_file() == held
+                assert (root / "held-pull.json").is_file() == held
+            if REALISTIC:
+                assert checksum(base) == initial, "managed base and protected RUNNING must remain byte-identical"
+            else:
+                after = json.loads(base.read_bytes())
+                protected, = (e for e in after["entries"] if e["id"] == "protected-running")
+                assert protected["status"] == "RUNNING" and protected["metadata"]["durableSession"]
             rows = json.loads(delta.read_bytes())["records"] if delta.is_file() else []
-            if fault == "write":
+            if fault == "write" or (REALISTIC and held and not rows):
                 assert not rows
             else:
                 if mode == "broker" and shape == "rollover":
@@ -131,14 +205,20 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
                     assert after["checkpointGeneration"] > 7
                 else:
                     record, = rows
-                assert record["status"] == ("RUNNING" if fault else "COMPLETE")
+                assert record["status"] in (("RUNNING", "COMPLETE") if after_held
+                                             else ("RUNNING",) if before_held else ("COMPLETE",))
                 assert record["before"]["head"] == old
-                if not fault:
+                if record["status"] == "COMPLETE":
                     assert record["after"]["head"] == new
             peak_gap, wall, heartbeats = map(int, re.search(r"BROKER_PULL_STATS (\d+) (\d+) (\d+)", output).groups())
-            print(f"BROKER_PULL_PAIRED_PASS {mode} {fault or 'ok'} {verify} {shape} {len(raw)=} max_gap_ms={peak_gap} wall_ms={wall} pulses={heartbeats}", flush=True)
+            print(f"BROKER_PULL_PAIRED_PASS {mode} {fault or 'ok'} {verify} {shape} checkpoint_bytes={size} max_gap_ms={peak_gap} wall_ms={wall} pulses={heartbeats}", flush=True)
             print(" ".join(re.findall(r"BROKER_PULL_RECEIPT \w+ \w+ \d+", output)), flush=True)
-            if mode == "broker" and not fault:
+            if stats is not None:
+                print(f"REALISTIC_PSS {mode} {before_held=} {after_held=} frontend_worker_combined_settled_kib={stats}", flush=True)
+                assert stats[0] > 0 and stats[2] > 0 and stats[3] > 0
+                if mode == "broker":
+                    assert stats[4], "private worker did not retire"
+            if mode == "broker" and not held:
                 phases = re.findall(r"BROKER_PULL_PHASE (\w+) (\d+) (\d+) (\d+) (\w+)", output)
                 assert [row[0] for row in phases] == ["BEFORE", "AFTER"]
                 assert phases[-1][-1] == ("bounded" if verify == "bounded" and shape == "canonical" else "full"), output
@@ -149,7 +229,12 @@ def scenario(mode, fault="", verify="full", shape="canonical"):
                 front.wait(timeout=5)
 
 
-if os.environ.get("POST_APOLLO_BOUNDED_TERMINAL_ABBA") == "1":
+if REALISTIC:
+    available = int(re.search(r"^MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text(), re.M).group(1))
+    assert available >= 8 * 1024 * 1024, "isolated realistic run requires >=8GiB immediately available"
+    scenario("inline")
+    scenario("broker", verify="bounded")
+elif os.environ.get("POST_APOLLO_BOUNDED_TERMINAL_ABBA") == "1":
     for verify in ("full", "bounded", "bounded", "full"):
         scenario("broker", verify=verify)
     for shape in ("legacy", "rollover"):

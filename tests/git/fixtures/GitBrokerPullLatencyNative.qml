@@ -7,6 +7,7 @@ ShellRoot {
     id: h
     readonly property string repo: Quickshell.env("GITW_PRIVATE_FIXTURE_REPO")
     readonly property string mode: Quickshell.env("GITW_PRIVATE_BENCH_MODE")
+    readonly property bool realistic: Quickshell.env("GITW_FIXTURE_REALISTIC") === "1"
     readonly property string fault: Quickshell.env("GITW_PRIVATE_BROKER_PULL_FAULT")
     property int pulses: 0
     property int receipts: 0
@@ -15,6 +16,9 @@ ShellRoot {
     property double started: 0
     property double finish: 0
     property bool finalizing: false
+    property bool refused: false
+    property bool beforeAcknowledged: false
+    property double holdUntil: 0
 
     GitRepositorySnapshotService { id: snapshot; repositoryPath: h.repo }
     GitService {
@@ -48,6 +52,7 @@ ShellRoot {
         target: operationJournalService
         function onJournalReceipt(receipt) {
             ++h.receipts;
+            if (receipt.phase === "BEFORE" && receipt.acknowledged === true) h.beforeAcknowledged = true;
             console.warn("BROKER_PULL_RECEIPT " + receipt.phase + " " + receipt.acknowledged + " " + (Date.now()-h.started));
         }
     }
@@ -68,21 +73,33 @@ ShellRoot {
                 gitService.runSyncAction("pull");
             } else if (!h.finish && !gitService.actionBusy) {
                 h.finish = now;
-                if (!h.require(h.fault ? (gitService.actionExitCode !== 0 && h.receipts === 1
-                                      && gitService.syncCommandStartedMs === 0)
-                                    : (gitService.actionExitCode === 0 && h.receipts === 2),
+                h.refused = h.fault !== "" || (h.realistic && h.mode === "broker" && gitService.actionExitCode !== 0);
+                const afterHeld = h.refused && h.beforeAcknowledged;
+                if (!h.require(h.refused ? (gitService.actionExitCode !== 0 && (afterHeld
+                        ? (h.realistic && h.receipts === 2 && gitService.actionOutput.includes("AFTER journal save unconfirmed"))
+                        : (h.receipts === 1 && gitService.syncCommandStartedMs === 0)))
+                        : (gitService.actionExitCode === 0 && h.receipts === 2),
                         "expected real native result and exact durable receipts")) return;
                 if (!h.require(h.mode === "inline" ? operationJournalService.loadRequested
                         : (!operationJournalService.isInline() && !operationJournalService.loadRequested
                            && !operationJournalService.reviewRows().length),
                         "frontend must never read journal in broker mode")) return;
                 console.warn("BROKER_PULL_STATS " + h.maxGap + " " + (h.finish-h.started) + " " + h.pulses);
-                if (h.mode === "inline" || h.fault) Qt.exit(0);
-                else operationJournalService.release();
+                console.warn("BROKER_PULL_OUTCOME " + (h.refused ? (afterHeld ? "AFTER_HELD" : "HELD") : "COMPLETE"));
+                if (h.mode === "inline" || h.refused) {
+                    if (h.realistic) {
+                        if (h.refused) operationJournalService.abortFixtureBroker();
+                        h.holdUntil = now + 500;
+                    }
+                    else Qt.exit(0);
+                } else operationJournalService.release();
+            } else if (h.finish && h.holdUntil > 0) {
+                if (now >= h.holdUntil) Qt.exit(0);
             } else if (h.finish && operationJournalService.released) {
-                Qt.exit(0);
+                if (h.realistic) h.holdUntil = now + 500;
+                else Qt.exit(0);
             }
         }
     }
-    Timer { interval: 22000; running:true; onTriggered: h.require(false, "deadline") }
+    Timer { interval: h.realistic ? 60000 : 22000; running:true; onTriggered: h.require(false, "deadline") }
 }

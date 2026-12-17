@@ -13,6 +13,7 @@ GitJournalClientCore {
     property int sequence: 0
     property var endpoint: null
     function release() { if (endpoint) endpoint.release(); }
+    function abortFixtureBroker() { if (endpoint) endpoint.abortFixtureBroker(); }
     writerComponent: Component {
         Scope {
             id: transport
@@ -28,6 +29,7 @@ GitJournalClientCore {
                     detail:request.detail, succeeded:request.succeeded});
                 return true;
             }
+            function abortFixtureBroker() { if (broker.running) broker.signal(9); }
             function release() {
                 send({verb:"RELEASE", sequence:++journal.sequence, session:journal.session});
             }
@@ -46,7 +48,7 @@ GitJournalClientCore {
                             return;
                         if (msg.type === "ADMITTED" && msg.sequence === 1 && msg.lease === "CHILD_HELD" && msg.write === false) {
                             journal.admitted = true;
-                            console.warn("BROKER_PULL_ADMITTED " + msg.workerPid + " " + msg.startupUs);
+                            console.warn("BROKER_PULL_ADMITTED " + msg.workerPid + " " + msg.startupUs + " " + msg.brokerPid);
                         } else if (msg.type === "RECEIPT" && journal.admitted) {
                             console.warn("BROKER_PULL_PHASE " + msg.receipt.phase + " " + msg.ownerUs + " " + msg.verifyUs
                                          + " " + msg.preflightUs + " " + msg.verification);

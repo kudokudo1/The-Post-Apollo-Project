@@ -11,11 +11,12 @@ function frameAt(tick, knots) {
     const lerp = key => Math.round(knots[i][key] + fraction * (knots[i + 1][key] - knots[i][key]));
     return { width: lerp("width"), height: lerp("height"), right: lerp("right") };
 }
-function nearestTick(width, height, knots, prefer, includeMargin = false) {
+function nearestTick(width, height, knots, prefer, includeMargin = false, useX = true, useY = true) {
     let best = 0, bestError = Infinity;
     for (let tick = 0; tick <= 100; ++tick) {
         const size = frameAt(tick, knots);
-        const error = (size.width + (includeMargin ? size.right : 0) - width) ** 2 + (size.height - height) ** 2;
+        const error = (useX ? (size.width + (includeMargin ? size.right : 0) - width) ** 2 : 0)
+                    + (useY ? (size.height - height) ** 2 : 0);
         if (error < bestError || (error === bestError
                 && Math.abs(tick - prefer) < Math.abs(best - prefer))) {
             bestError = error;
@@ -26,8 +27,11 @@ function nearestTick(width, height, knots, prefer, includeMargin = false) {
 }
 function dragTick(rightDistance, topDistance, start, knots, previous) {
     const baseline = frameAt(start.tick, knots);
-    const raw = nearestTick(baseline.width + baseline.right + rightDistance - start.rightDistance,
-                            baseline.height + topDistance - start.topDistance, knots, previous, true);
+    const xSign = start.xSign === undefined ? 1 : start.xSign;
+    const ySign = start.ySign === undefined ? 1 : start.ySign;
+    const raw = nearestTick(baseline.width + baseline.right + xSign * (rightDistance - start.rightDistance),
+                            baseline.height + ySign * (topDistance - start.topDistance), knots, previous, true,
+                            xSign !== 0, ySign !== 0);
     for (const stop of stops) {
         if (Math.abs(raw - stop) <= (previous === stop ? 3 : 1))
             return stop;
@@ -49,4 +53,18 @@ function restoredTick(raw, knots) {
     } catch (error) {
         return null;
     }
+}
+
+function padding(frame, screenWidth, screenHeight, top) {
+    const bleed = distance => Math.max(0, Math.min(10, distance));
+    return {left: bleed(screenWidth - frame.right - frame.width), right: bleed(frame.right),
+            top: bleed(top), bottom: bleed(screenHeight - top - frame.height)};
+}
+
+function perimeterAxes(x, y, width, height) {
+    const near = 7;
+    const left = x <= near, right = x >= width - near;
+    const top = y <= near, bottom = y >= height - near;
+    return {hit: left || right || top || bottom, x: left ? 1 : right ? -1 : 0,
+            y: top ? -1 : bottom ? 1 : 0};
 }

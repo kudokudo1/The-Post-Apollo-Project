@@ -31,12 +31,28 @@ test("legacy dimensions migrate by proximity and tick stores are strict",()=>{
     for(const raw of ['{"version":2,"tick":101}','{"version":2,"tick":22.5}','{"width":0,"height":500}','{"width":1000,"height":700,"x":1}'])
         assert.equal(policy.restoredTick(raw,knots),null,raw);
 });
-test("only one size owner, shared slider and Super-right chassis path",()=>{
+
+test("fixed padded envelope clips at all physical output edges",()=>{
+    assert.deepEqual({...policy.padding(knots[0],1920,1080,9)},{left:10,right:10,top:9,bottom:10});
+    assert.deepEqual({...policy.padding(knots[3],1920,1080,9)},{left:0,right:0,top:9,bottom:8});
+});
+test("perimeter hit and outward signs work at all four edges and corners",()=>{
+    for (const [x,y,xSign,ySign] of [[-9,99,1,0],[1008,99,-1,0],
+            [500,-9,0,-1],[500,709,0,1],[-8,-8,1,-1],[1008,709,-1,1]]) {
+        assert.deepEqual({...policy.perimeterAxes(x,y,1000,700)},{hit:true,x:xSign,y:ySign});
+        const start={tick:33,rightDistance:1000,topDistance:650,xSign,ySign};
+        assert.ok(policy.dragTick(1000+xSign*100,650+ySign*100,start,knots,33)>33);
+    }
+    assert.equal(policy.perimeterAxes(500,400,1000,700).hit,false);
+});
+test("only one size owner, focused grave enables a masked perimeter",()=>{
     const owner=read("widgets/ApolloMixerW.qml");
     assert.match(owner,/tesseractResizeProgress: mixer.sizeTick/);
     assert.match(owner,/onManagedResizeProgressRequested: tick => mixer.requestSizeTick\(tick\)/);
-    assert.match(owner,/acceptedButtons: Qt.RightButton/);
-    assert.match(owner,/Qt.MetaModifier/);
-    assert.match(owner,/function persistTick\(\)/);
-    assert.doesNotMatch(owner,/Qt.Key_QuoteLeft|customSize|ResizeGrip|text: "↙"/);
+    assert.match(owner,/mask: Region \{/);
+    assert.match(owner,/x: mixer.resizeKeyHeld \? 0 : mixer.resizePadding.left/);
+    assert.match(owner,/acceptedButtons: Qt.LeftButton/);
+    assert.match(owner,/modifiers !== Qt.NoModifier/);
+    assert.match(owner,/Qt.Key_QuoteLeft/);
+    assert.doesNotMatch(owner,/Qt.RightButton|Qt.MetaModifier|customSize|ResizeGrip|text: "↙"/);
 });

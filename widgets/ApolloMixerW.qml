@@ -26,8 +26,29 @@ PanelWindow {
     property var sizeBeforeDrag: null
     property bool restorePending: true
     property bool choseSize: false
+    property bool resizeKeyHeld: false
+    readonly property var resizePadding: CustomSize.padding(chassisFrame, viewportWidth,
+        viewportHeight, chassisTopInset)
+    function handleResizeKey(key, modifiers, down, repeat) {
+        if (key !== Qt.Key_QuoteLeft) return false;
+        if (!down) {
+            if (!resizeKeyHeld) return false;
+            if (!repeat) {
+                finishResize();
+                resizeKeyHeld = false;
+            }
+            return true;
+        }
+        if (!menuOpen || modifiers !== Qt.NoModifier) return false;
+        if (!repeat) resizeKeyHeld = true;
+        return resizeKeyHeld;
+    }
+    function disarmResize() {
+        resizeKeyHeld = false;
+        cancelResize();
+    }
     function toggle() { menuOpen = !menuOpen; }
-    onMenuOpenChanged: if (!menuOpen) cancelResize()
+    onMenuOpenChanged: if (!menuOpen) disarmResize()
 
     function persistTick() {
         choseSize = true;
@@ -40,9 +61,10 @@ PanelWindow {
         persistTick();
         return true;
     }
-    function beginResize(rightDistance, topDistance) {
-        if (!menuOpen || sizeBeforeDrag) return false;
-        sizeBeforeDrag = {rightDistance: rightDistance, topDistance: topDistance, tick: sizeTick};
+    function beginResize(rightDistance, topDistance, xSign, ySign) {
+        if (!menuOpen || !resizeKeyHeld || sizeBeforeDrag || (!xSign && !ySign)) return false;
+        sizeBeforeDrag = {rightDistance: rightDistance, topDistance: topDistance,
+                          xSign: xSign, ySign: ySign, tick: sizeTick};
         return true;
     }
     function previewResize(rightDistance, topDistance) {
@@ -81,9 +103,18 @@ PanelWindow {
     }
 
     anchors { top: true; right: true }
-    margins { top: mixer.chassisTopInset; right: mixer.chassisFrame.right }
-    implicitWidth: chassisFrame.width
-    implicitHeight: chassisFrame.height
+    margins { top: mixer.chassisTopInset - mixer.resizePadding.top
+              right: mixer.chassisFrame.right - mixer.resizePadding.right }
+    implicitWidth: chassisFrame.width + resizePadding.left + resizePadding.right
+    implicitHeight: chassisFrame.height + resizePadding.top + resizePadding.bottom
+    // Idle click-through outside the actual chassis. Expanding the real
+    // Wayland input region while held makes the outside grab target reachable.
+    mask: Region {
+        x: mixer.resizeKeyHeld ? 0 : mixer.resizePadding.left
+        y: mixer.resizeKeyHeld ? 0 : mixer.resizePadding.top
+        width: !mixer.menuOpen ? 0 : (mixer.resizeKeyHeld ? mixer.width : mixer.chassisFrame.width)
+        height: !mixer.menuOpen ? 0 : (mixer.resizeKeyHeld ? mixer.height : mixer.chassisFrame.height)
+    }
     color: "transparent"
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
@@ -91,11 +122,26 @@ PanelWindow {
     focusable: menuOpen
     visible: menuOpen
 
-    Item {
+    FocusScope {
+        id: scope
         anchors.fill: parent
+        focus: mixer.menuOpen
+        onActiveFocusChanged: if (!activeFocus) mixer.disarmResize()
+        Keys.onPressed: event => {
+            if (mixer.handleResizeKey(event.key, event.modifiers, true, event.isAutoRepeat))
+                event.accepted = true;
+        }
+        Keys.onReleased: event => {
+            if (mixer.handleResizeKey(event.key, event.modifiers, false, event.isAutoRepeat))
+                event.accepted = true;
+        }
         WindowPanelFrame {
+            id: frame
             objectName: "apolloMixerFrame"
-            anchors.fill: parent
+            x: mixer.resizePadding.left
+            y: mixer.resizePadding.top
+            width: mixer.chassisFrame.width
+            height: mixer.chassisFrame.height
             fillColor: Colors.black
             fillOpacity: 0.96
             borderColor: Colors.cyan
@@ -128,45 +174,63 @@ PanelWindow {
                 }
             }
         }
-        // Only the visible bottom chassis border accepts the resize gesture.
-        // Plain right clicks propagate; no standalone resize icon or grave path.
-        MouseArea {
-            id: chassis
-            objectName: "apolloMixerBottomChassis"
-            z: 100
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 8
-            visible: mixer.menuOpen
-            acceptedButtons: Qt.RightButton
-            preventStealing: true
-            cursorShape: pressed && mixer.sizeBeforeDrag ? Qt.SizeBDiagCursor : Qt.ArrowCursor
-            function sample(event) {
-                const point = mapToItem(parent, event.x, event.y);
-                return {right: parent.width - point.x + mixer.chassisFrame.right, top: point.y};
-            }
-            onPressed: event => {
-                if ((event.modifiers & Qt.MetaModifier) === 0
-                        || (event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier)) !== 0) {
-                    event.accepted = false;
-                    return;
+        Rectangle {
+            anchors.fill: frame
+            visible: mixer.resizeKeyHeld
+            color: "transparent"
+            border.color: Colors.cyan
+            opacity: 0.65
+            z: 98
+        }
+        Repeater {
+            model: [
+                {x: 0, y: 0, w: scope.width, h: frame.y + 7},
+                {x: 0, y: frame.y + frame.height - 7, w: scope.width,
+                 h: scope.height - frame.y - frame.height + 7},
+                {x: 0, y: frame.y + 7, w: frame.x + 7, h: Math.max(0, frame.height - 14)},
+                {x: frame.x + frame.width - 7, y: frame.y + 7,
+                 w: scope.width - frame.x - frame.width + 7, h: Math.max(0, frame.height - 14)}
+            ]
+            delegate: MouseArea {
+                id: chassis
+                required property var modelData
+                objectName: "apolloMixerResizePerimeter"
+                z: 100
+                x: modelData.x
+                y: modelData.y
+                width: modelData.w
+                height: modelData.h
+                enabled: mixer.menuOpen && mixer.resizeKeyHeld
+                acceptedButtons: Qt.LeftButton
+                preventStealing: true
+                cursorShape: Qt.SizeAllCursor
+                function sample(event) {
+                    const point = mapToItem(scope, event.x, event.y);
+                    return {
+                        right: scope.width - point.x + mixer.chassisFrame.right - mixer.resizePadding.right,
+                        top: point.y + mixer.chassisTopInset - mixer.resizePadding.top,
+                        axes: CustomSize.perimeterAxes(point.x - frame.x, point.y - frame.y,
+                            frame.width, frame.height)
+                    };
                 }
-                const point = sample(event);
-                event.accepted = mixer.beginResize(point.right, point.top);
+                onPressed: event => {
+                    const point = sample(event);
+                    event.accepted = point.axes.hit
+                        && mixer.beginResize(point.right, point.top, point.axes.x, point.axes.y);
+                }
+                onPositionChanged: event => {
+                    if (!pressed || !mixer.sizeBeforeDrag) return;
+                    const point = sample(event);
+                    mixer.previewResize(point.right, point.top);
+                }
+                onReleased: event => {
+                    if (!mixer.sizeBeforeDrag) return;
+                    const point = sample(event);
+                    mixer.previewResize(point.right, point.top);
+                    mixer.finishResize();
+                }
+                onCanceled: mixer.cancelResize()
             }
-            onPositionChanged: event => {
-                if (!pressed || !mixer.sizeBeforeDrag) return;
-                const point = sample(event);
-                mixer.previewResize(point.right, point.top);
-            }
-            onReleased: event => {
-                if (!mixer.sizeBeforeDrag) return;
-                const point = sample(event);
-                mixer.previewResize(point.right, point.top);
-                mixer.finishResize();
-            }
-            onCanceled: mixer.cancelResize()
         }
     }
 }

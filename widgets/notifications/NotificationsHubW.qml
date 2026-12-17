@@ -3644,6 +3644,8 @@ PanelWindow {
 
                                 CrossCloseButton {
                                     // Card-level dismiss, not app-wide CLEAR ALL.
+                                    objectName: "dismissNotificationButton"
+                                    useStandardActionFace: true
                                     width: 29
                                     Accessible.name: "Dismiss notification"
                                     onCloseRequested:

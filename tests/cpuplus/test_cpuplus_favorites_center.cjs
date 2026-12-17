@@ -1943,7 +1943,8 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   assert.match(frame,/onCloseRequested: panelFrame\.managedCloseRequested\(\)/);
   for (const source of [hospital,git]) {
     assert.match(source,/managed: true/);
-    assert.match(source,/onManagedCloseRequested: root\.close\(\)/);
+    if(source===hospital) assert.match(source,/onManagedCloseRequested: root\.close\(\)/);
+    else assert.match(source,/onManagedCloseRequested: \{\s*root\.traceGitClose\("close-activation-dispatched"\);\s*root\.close\(\);\s*\}/);
   }
   assert.doesNotMatch(hospital,/CrossCloseButton \{\s+id: hospitalCloseButton/);
   assert.doesNotMatch(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
@@ -1964,8 +1965,8 @@ test("U9b sticky middle place search scrolls matches but never scrolls its query
   assert.match(middle,/id: selectedPlacesScroll/);
   // Stage 1 uses the shared viewport-host geometry rather than duplicate
   // y/height overrides. The saved-places track starts below FIND PLACE.
-  assert.match(middle,/geometryHost: selectedPlacesScroll/);
-  assert.match(middle,/mountingParent: locationSelection/);
+  assert.match(middle,/id: savedPlacesViewport[\s\S]*?Flickable \{\s*id: selectedPlacesScroll\s*anchors.fill: parent/);
+  assert.match(middle,/NeonScrollBar \{\s*flickable: selectedPlacesScroll\s*mountingParent: savedPlacesViewport\s*geometryHost: savedPlacesViewport/);
   assert.match(middle,/onUseForHome: function\(candidate\)/);
   assert.match(middle,/onUseForExplore: function\(candidate\)/);
   assert.match(search,/property bool compactPinned: false/);
@@ -2435,22 +2436,22 @@ test("CPU++ stage-1 Favorites++ scroll indicators cover both left lists and midd
 test("CPU++ stage-1 Location panes use viewport-bound rounded bars and clear gutters",()=>{
   const panes=[
     ["widgets/cpuplus/CpuPlusSettingsLocationOverviewPane.qml",
-     "overviewScroll","locationOverview","locationBody"],
+     "overviewScroll","locationOverview","overviewScroll","locationBody"],
     ["widgets/cpuplus/CpuPlusSettingsLocationSelectionPane.qml",
-     "selectedPlacesScroll","locationSelection","locationBody"],
+     "selectedPlacesScroll","savedPlacesViewport","savedPlacesViewport","locationBody"],
     ["widgets/cpuplus/CpuPlusSettingsLocationPane.qml",
-     "locationScroll","locationPane","body"],
+     "locationScroll","locationPane","locationScroll","body"],
     ["widgets/cpuplus/CpuPlusPlaceSearchPanel.qml",
-     "matchesScroll","matchesViewport","resultCard"]
+     "matchesScroll","matchesViewport","matchesViewport","resultCard"]
   ];
-  for(const [file,scroll,host,body] of panes) {
+  for(const [file,scroll,host,geometry,body] of panes) {
     const src=read(file);
     const pos=src.indexOf("NeonScrollBar {");
     assert.ok(pos>=0,file);
     const bar=src.slice(pos,src.indexOf("}",pos)+1);
     assert.match(bar,new RegExp("flickable: "+scroll));
     assert.match(bar,new RegExp("mountingParent: "+host));
-    assert.match(bar,new RegExp("geometryHost: "+scroll));
+    assert.match(bar,new RegExp("geometryHost: "+geometry));
     assert.match(bar,/handleStyle: "bar"/);
     assert.match(bar,/maximumBarHandleHeight: 42/);
     assert.match(bar,/visible: .*scrollable/);

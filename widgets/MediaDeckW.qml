@@ -1058,7 +1058,7 @@ PanelWindow {
                                     id: transportInk
                                     objectName: "mediaDeckTransportInk"
                                     text: transportKey.modelData.label.replace(/[-–—]/g,
-                                        mark => "<font color='" + (transportKey.canControl ? Colors.white : Colors.black) + "'>" + mark + "</font>")
+                                        mark => "<font color='" + (!transportKey.canControl || keyMouse.pressed ? Colors.black : Colors.white) + "'>" + mark + "</font>")
                                     font.pixelSize: 11
                                     color: !transportKey.canControl || keyMouse.pressed ? Colors.black
                                         : keyMouse.containsMouse ? Colors.orange : Colors.white

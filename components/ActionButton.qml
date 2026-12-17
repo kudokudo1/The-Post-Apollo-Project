@@ -80,8 +80,8 @@ Rectangle {
     readonly property bool moldedKeyUnpowered: moldedInksActive && !available
 
     function moldedPunctuationLabel(value) {
-        const punctuation = moldedKeyUnpowered ? Colors.black
-            : effectiveSelected && !pressed ? Colors.yellow : Colors.white;
+        const punctuation = moldedKeyUnpowered || pressed ? Colors.black
+            : effectiveSelected ? Colors.yellow : Colors.white;
         return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/[\/\-–—]/g, mark => "<font color='" + punctuation + "'>" + mark + "</font>");
     }
@@ -524,6 +524,7 @@ Rectangle {
 
             GohuText {
                 id: labelText
+                objectName: "actionButtonRenderedLabel"
 
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: actionButton.labelCenterOffsetX
@@ -532,9 +533,9 @@ Rectangle {
 
                 visible: actionButton.showLabel
                 textFormat: actionButton.labelTextFormatter || actionButton.moldedInksActive ? Text.StyledText : Text.AutoText
-                text: actionButton.labelTextFormatter
-                    ? actionButton.labelTextFormatter(actionButton.label)
-                    : actionButton.moldedInksActive ? actionButton.moldedPunctuationLabel(actionButton.label)
+                text: actionButton.moldedInksActive
+                    ? actionButton.moldedPunctuationLabel(actionButton.label)
+                    : actionButton.labelTextFormatter ? actionButton.labelTextFormatter(actionButton.label)
                     : actionButton.label
 
                 font.pixelSize: actionButton.labelPixelSize

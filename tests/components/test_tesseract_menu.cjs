@@ -429,8 +429,8 @@ test("each menu slider changes its own size, not the widget or adjacent layers",
         assert.equal(simulate(layer,1.5,true,true,sizes),false);
         assert.equal(layer.sizeLevel,1);
     }
-    assert.match(m,/model: root.surfaceSizes/);
-    assert.match(m,/maximumValue: root.surfaceSizes.length - 1/);
+    assert.match(m,/model: root.dimensionOptions/);
+    assert.match(m,/maximumValue: Math\.max\(0, root.dimensionOptions.length - 1\)/);
 });
 
 test("T3 horizontal allocation follows the trigger and stays within each immediate parent",()=>{

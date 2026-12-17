@@ -2716,6 +2716,7 @@ PanelWindow {
     GitChangesService {
         id: changesService
         operationJournal: operationJournalService
+        selectionEpoch: gitService.repoSelectionEpoch
         snapshotService: repositorySnapshotService
         repositoryPath:
             gitService.repoIsLocal

@@ -19,13 +19,26 @@ match = re.search(
     SOURCE, re.S,
 )
 assert match, "Snapshot subprocess Bash payload was not found"
-commands = []
-for raw in match.group(1).splitlines():
-    token = raw.strip().removesuffix(",")
-    if not token:
-        continue
-    assert token.startswith("'") and token.endswith("'"), token
-    commands.append(ast.literal_eval(token))
+def literal_shell(source):
+    commands = []
+    for raw in source.splitlines():
+        token = raw.strip().removesuffix(",")
+        if not token:
+            continue
+        assert token.startswith("'") and token.endswith("'"), token
+        commands.append(ast.literal_eval(token))
+    return commands
+
+
+# Expand the one exact shared Bash fragment, not a mock or a dropped check.
+# Keep rejecting all other dynamic tokens in this executable source probe.
+witness = (ROOT / "services/git/GitCommitCreateWitness.js").read_text()
+shared = re.search(r'function shellFunction\(\)\s*\{\s*return \[(.*?)\]\.join\("\\n"\)', witness, re.S)
+assert shared, "Shared Commit witness Bash payload was not found"
+assert match.group(1).count("CommitCreateWitness.shellFunction()") == 1
+commands = literal_shell(match.group(1).replace(
+    "CommitCreateWitness.shellFunction(),", "\n".join(repr(line) for line in literal_shell(shared.group(1)))
+))
 script = "\n".join(commands)
 
 

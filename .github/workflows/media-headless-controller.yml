@@ -568,6 +568,19 @@ jobs:
                       console.info("HIFI_CHAMFER_CLOSE_ALIGN", Math.round(hull.topRise));
                       console.info("HIFI_HOVER_CAP_PIXELS", Math.round(capOrigin.x), Math.round(capOrigin.y),
                           Math.round(closeFace.width), Math.round(closeFace.height));
+                      for (const name of ["mediaDeckMainScreenPocket", "mediaDeckCassetteScreenPocket"]) {
+                          const pocket = named(frame, name);
+                          const four = ["top", "right", "bottom", "left"].map(side =>
+                              pocket ? named(pocket, "mediaDeckScreenOuterLip_" + side) : null);
+                          if (four.some(item => !item || !item.visible || !named(item, "engravedDividerLip"))) {
+                              console.error("HIFI_SCREEN_OUTER_LIP_FAIL", name);
+                              Qt.quit();
+                              return;
+                          }
+                          const origin = pocket.mapToItem(frame, 0, 0);
+                          console.info("HIFI_SCREEN_OUTER_LIP_SAMPLE", name,
+                              Math.round(origin.x), Math.round(origin.y), Math.round(pocket.width));
+                      }
                       if (!close.hovered || !frame.grabToImage(image => {
                           if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG")))
                               console.info("HIFI_BEVEL_OPEN_PASS");
@@ -683,5 +696,24 @@ jobs:
               assert any(p[0] > 78 and p[1] > 60 and p[2] > 82 for p in icon_pixels), (action, "No reflected icon lip")
           print("HIFI_ETCHED_TRANSPORT_ICON_PIXELS_PASS")
           print("HIFI_BEVEL_PIXELS_PASS")
+          log = open(sys.argv[2]).read()
+          samples = re.findall(r"HIFI_SCREEN_OUTER_LIP_SAMPLE (\w+) (\d+) (\d+) (\d+)", log)
+          assert len(samples) == 2, samples
+          for name, px, py, pw in samples:
+              px, py, pw = map(int, (px, py, pw))
+
+              def row(offset):
+                  return [image.getpixel((x, py + offset))[:3]
+                          for x in range(px + pw // 3, px + 2 * pw // 3)]
+
+              def cyan(pixels):
+                  return sum(min(g, b) - r for r, g, b in pixels) / len(pixels)
+
+              # Old line peaked at +6.5; verify actual color peak on the plastic.
+              outer = row(-1)
+              assert cyan(outer) > max(cyan(row(i)) for i in (5, 6, 7, 8)) + 12, name
+              assert cyan(row(0)) > cyan(row(3)) + 3, (name, "missing reflected lower lip")
+              assert sum(map(sum, outer)) > sum(map(sum, row(-3))) + 20 * len(outer), (name, "missing cut shadow")
+          print("HIFI_ENGRAVED_OUTER_SCREEN_LIP_PIXELS_PASS")
           PY
           grep -q 'INFO qml: HIFI_HEADER_STATE_RIM_PASS' "$work/log"

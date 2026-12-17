@@ -10,6 +10,8 @@ on:
       - "services/git/GitJournalClientCore.qml"
       - "services/git/GitOperationRecoveryService.qml"
       - "tests/git/test_git_undo_selected_admission_native.py"
+      - "tests/git/test_git_journal_private_custody_native.py"
+      - "tests/git/fixtures/gitw_private_custody.py"
       - "tests/git/fixtures/GitUndoSelectedAdmissionNative.qml"
       - "tests/git/test_git_journal_private_worker_native.py"
       - "tests/git/test_git_journal_private_review_native.py"
@@ -54,6 +56,7 @@ jobs:
           python3 -B tests/git/test_inner_page_retirement_native.py
           python3 -B tests/git/test_git_journal_client_native.py
           python3 -B tests/git/test_git_undo_selected_admission_native.py
+          python3 -B tests/git/test_git_journal_private_custody_native.py
           python3 -B tests/git/test_git_branch_create_receipt_native.py
           python3 -B tests/git/test_git_commit_create_receipt_native.py
           python3 -B tests/git/test_git_stash_create_receipt_native.py

@@ -188,6 +188,8 @@ class Custody:
         if not independent and self.reconcile_held(base, delta, terminal_status=terminal_status, after_head=after_head) \
                 != ("TERMINAL_FOUND_WITHOUT_RELEASE_HELD", operation_id):
             raise Hold("TERMINAL RECEIPT OR READBACK MISSING")
+        if self.child.poll() is not None:
+            raise Hold("TERMINAL OWNER LOST DURING VERIFICATION")
         self.marker.unlink()
         self.sync_dir()
         return "bounded" if independent else "full"

@@ -146,6 +146,13 @@ def scenario(mode):
                 terminal = owner.request(reader, cancel, snapshot)
                 last = current_record(base, sidecar, operation)
                 assert last["status"] == "FAILED" and last["after"]["head"] == head
+                if mode == "owner-loss-during-verification":
+                    def observed_then_lost():
+                        assert owner.reconcile_held(base, sidecar) == ("TERMINAL_FOUND_WITHOUT_RELEASE_HELD", operation)
+                        owner.kill_worker()
+                        return True
+                    refuses(lambda: owner.clear_after_verified_terminal(terminal, operation, "CANCEL", base, sidecar,
+                                                                         bounded=observed_then_lost), "OWNER LOST")
                 if mode == "clean":
                     owner.clear_after_verified_terminal(terminal, operation, "CANCEL", base, sidecar)
                     refuses(duplicate.acquire, "EXCLUSIVE OWNER")
@@ -177,5 +184,5 @@ def scenario(mode):
             owner.close()
 
 
-for case in ("clean", "before-send-loss", "before-loss", "terminal-verified-not-cleared"):
+for case in ("clean", "before-send-loss", "before-loss", "terminal-verified-not-cleared", "owner-loss-during-verification"):
     scenario(case)

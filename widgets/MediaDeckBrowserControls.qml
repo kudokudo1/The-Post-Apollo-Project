@@ -243,20 +243,25 @@ Item {
             width: 150
             height: navigationRig.height
             opacity: bay.decorationOpacity
-            SelectorDial {
-                id: tuningDial
-                objectName: "mediaDeckTuningDial"
+            SelectorJoystick {
+                id: tuningJoystick
+                objectName: "mediaDeckTuningJoystick"
                 anchors.centerIn: parent
-                scale: 1.0
-                labelText: "TUNE"
-                options: bay.deckHost.tuningGroups
-                currentIndex: bay.deckHost.tuningGroup
-                interactive: bay.enabled && bay.deckHost.transportMode === "mpd" && options.length > 1
-                accentColor: Colors.cyan
-                markerColor: Colors.orange
-                onSelectionRequested: function(index, value) {
-                    if (interactive) bay.deckHost.tuneToGroup(index);
+                interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
+                    && bay.deckHost.browseItems.length > 0 && !bay.controller.busy
+                onStepped: function(horizontal, vertical) {
+                    if (!interactive) return
+                    if (vertical) bay.deckHost.highlightRow(bay.deckHost.browseIndex + vertical)
+                    if (horizontal) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
                 }
+                onRotated: function(steps) {
+                    if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
+                }
+                onFlicked: function(x, y) {
+                    if (interactive && Math.abs(y) > Math.abs(x))
+                        bay.deckHost.highlightRow(bay.deckHost.browseIndex + (y > 0 ? 1 : -1) * Math.min(5, Math.ceil(Math.abs(y)/4)))
+                }
+                onSelectionRequested: if (interactive) bay.deckHost.selectHighlighted()
             }
         }
     }

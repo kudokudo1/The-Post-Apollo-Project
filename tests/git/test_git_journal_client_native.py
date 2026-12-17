@@ -15,9 +15,12 @@ client = (ROOT / "services/git/GitJournalClient.qml").read_text()
 mount = re.search(r"(?ms)^    GitJournalClient \{\n        id: operationJournalService\n.*?^    \}", shell)
 assert mount and shell.count("GitJournalClient {") == 1 and "GitOperationJournalService {" not in shell
 assert client.count("GitOperationJournalService {") == 1
-assert "deferInitialLoad: true" in client and 'Custody.claim(custody, "INLINE")' in client
-for forbidden in ("Quickshell.env(", "Process {", "Socket {", "FileView {", 'Custody.claim(custody, "WORKER")'):
-    assert forbidden not in client, forbidden
+core = (ROOT / "services/git/GitJournalClientCore.qml").read_text()
+assert "deferInitialLoad: true" in client and 'writerKind: "INLINE"' in client
+assert core.count("factory.createObject(client)") == 1 and "Custody.claim(authority.custody, mode)" in core
+assert "GitOperationJournalService {" not in core
+for forbidden in ("Quickshell.env(", "Process {", "Socket {", "FileView {", 'writerKind: "WORKER"'):
+    assert forbidden not in client and forbidden not in core, forbidden
 
 with tempfile.TemporaryDirectory(prefix="git-journal-client-") as tmp:
     scratch = Path(tmp)

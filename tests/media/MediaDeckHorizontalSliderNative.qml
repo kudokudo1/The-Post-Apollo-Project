@@ -88,8 +88,11 @@ ShellRoot {
                 if (!verify(native.capture(seek,stencil + "/after.png"), "engraved native paint")) return;
                 if (!verify(native.typeSearch(query) && browser.searchEditing && browser.queryText.toLowerCase() === "hi"
                             && searches === 1,"search focus, typing and Return")) return;
-                if (!verify(native.vertical(picker) && browserDeck.browseIndex !== 3 && trackRequests > 0
-                            && searches === 1, "track gesture never submits search")) return;
+                const pickSlot = named(picker,"selectorInsetVerticalTrack");
+                if (!verify(native.vertical(pickSlot) && browserDeck.browseIndex !== 3 && trackRequests > 0
+                            && searches === 1, "track gesture: index=" + browserDeck.browseIndex
+                                + " requests=" + trackRequests + " searches=" + searches
+                                + " groove=" + pickSlot.width + "x" + pickSlot.height)) return;
                 if (!verify(ss.nativeHorizontalStep && gs.nativeHorizontalStep
                    && !vs.nativeHorizontalStep && st.width>300 && gt.width>200
                    && sth.height>sth.width && gh.height>gh.width

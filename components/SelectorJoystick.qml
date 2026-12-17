@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 
 Item {
     id: stick
@@ -31,16 +32,69 @@ Item {
     signal selectionRequested()
     activeFocusOnTab: interactive
 
+    // The short cap throw is only visual. Scroll pressure follows the grabbed
+    // pointer in global logical coordinates, frozen to the starting output.
+    readonly property real scrollDeadZone: 28
+    readonly property var containingWindow: Window.window
+    property point dragOrigin: Qt.point(0,0)
+    property var dragScreen: null
+    property real dragWidth: 0
+    property real dragHeight: 0
+    property real dragX: 0
+    property real dragY: 0
+    property real stepProgress: 0
+    property real repeatTime: 0
+    property bool emittedStep: false
+    property real wheelRemainder: 0
+    property real wheelTime: 0
+    property bool wheelPixels: false
+    property bool wheelHorizontal: false
+    property real flickVx: 0
+    property real flickVy: 0
+    readonly property real repeatRate: {
+        const distance = Math.hypot(dragX,dragY)
+        if (!dragging || distance <= scrollDeadZone) return 0
+        const radius = Math.hypot(dragX/Math.max(1,dragWidth*0.52),
+                                  dragY/Math.max(1,dragHeight*0.52))
+        const pressure = Math.min(1, radius * (distance-scrollDeadZone)/distance)
+        return 2.2 + 17.8 * pressure * pressure
+    }
+
+    function beginDrag(px,py) {
+        const screen = containingWindow ? containingWindow.screen : null
+        if (!interactive || !visible || !screen || screen.width <= 0 || screen.height <= 0)
+            return false
+        spring.stop()
+        dragOrigin=art.mapToGlobal(px,py)
+        dragScreen=screen; dragWidth=screen.width; dragHeight=screen.height
+        dx=0;dy=0;dragX=0;dragY=0;vx=0;vy=0;arc=0;angleValid=false
+        lastTime=Date.now();stepProgress=0;repeatTime=0;emittedStep=false
+        flickVx=0;flickVy=0
+        dragging=true
+        return true
+    }
     function sample(px,py) {
-        const x = (px-art.width/2)/art.travel
-        const y = (py-art.height/2)/art.travel
-        const r = Math.max(1,Math.sqrt(x*x+y*y))
+        if (!dragging || !containingWindow || containingWindow.screen !== dragScreen) {
+            cancel()
+            return
+        }
+        const current = art.mapToGlobal(px,py)
+        const previousX=dragX, previousY=dragY
+        dragX=current.x-dragOrigin.x
+        dragY=current.y-dragOrigin.y
+        const x=dragX/Math.max(1,art.travel), y=dragY/Math.max(1,art.travel)
+        const r=Math.max(1,Math.hypot(x,y))
         const nx=x/r, ny=y/r
         const now=Date.now()
         const dt=Math.max(8,now-lastTime)/1000
+        // Screen velocity is separate from the capped artwork; a sharp flick
+        // can still be recognized after the cap is already bottomed out.
+        const carry=now-lastTime<100 ? 0.3 : 0
+        flickVx=carry*flickVx+(1-carry)*(dragX-previousX)/dt
+        flickVy=carry*flickVy+(1-carry)*(dragY-previousY)/dt
         vx=0.5*vx+0.5*(nx-dx)/dt
         vy=0.5*vy+0.5*(ny-dy)/dt
-        dx=nx; dy=ny; lastTime=now
+        dx=nx;dy=ny;lastTime=now
         moved(dx,dy)
         if (magnitude>0.55) {
             if (angleValid) {
@@ -49,38 +103,94 @@ Item {
                 if (Math.abs(arc)>=Math.PI/3) {
                     rotated(arc>0?1:-1)
                     arc=0
-                    repeatStep.restart()
+                    emittedStep=true
+                    stepProgress=0
+                    repeatTime=now
                 }
             }
             lastAngle=direction
             angleValid=true
-            if (!repeatStep.running) repeatStep.start()
-        } else { angleValid=false; arc=0; repeatStep.stop() }
+        } else { angleValid=false;arc=0 }
+        if (repeatRate>0) {
+            if (!repeatStep.running) {
+                repeatTime=now
+                repeatStep.start()
+            }
+        } else {
+            repeatStep.stop()
+            stepProgress=0
+        }
     }
     function step() {
-        if (magnitude<0.55) return
-        if (Math.abs(dx)>Math.abs(dy)) stepped(dx>0?1:-1,0)
-        else stepped(0,dy>0?1:-1)
+        if (repeatRate <= 0) return
+        emittedStep=true
+        if (Math.abs(dragX)>Math.abs(dragY)) stepped(dragX>0?1:-1,0)
+        else stepped(0,dragY>0?1:-1)
     }
-    function release(allowFlick) {
-        if (allowFlick && Date.now()-lastTime<100 && Math.sqrt(vx*vx+vy*vy)>4)
-            flicked(vx,vy)
-        dragging=false
+    function isVerticalFlick(now) {
+        return repeatRate>0 && now-lastTime<90
+            && Math.abs(flickVy)>=800 && Math.abs(flickVy)>Math.abs(flickVx)*1.25
+            && flickVy*dragY>0
+    }
+    function release(flick) {
+        if (flick) flicked(flickVx,flickVy)
+        dragging=false;dragScreen=null;dragX=0;dragY=0
         repeatStep.stop()
         spring.start()
     }
     function cancel() {
-        dragging=false; alternate=false; flash=false
-        repeatStep.stop(); spring.stop(); flashTimer.stop()
+        wheelRemainder=0;wheelTime=0
+        dragging=false;alternate=false;flash=false
+        repeatStep.stop();spring.stop();flashTimer.stop()
+        dragScreen=null;dragX=0;dragY=0;stepProgress=0;repeatTime=0
+        flickVx=0;flickVy=0
         dx=0;dy=0;vx=0;vy=0;angleValid=false;arc=0
+    }
+    function wheelScroll(event) {
+        if (!interactive || dragging) return false
+        const pixels = event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0
+        const delta = pixels ? event.pixelDelta : event.angleDelta
+        if (Math.abs(delta.y) <= Math.abs(delta.x)) return false
+        const now = Date.now()
+        const horizontal = (event.modifiers & Qt.ShiftModifier) !== 0
+        if (now-wheelTime>260 || pixels!==wheelPixels || horizontal!==wheelHorizontal
+                || wheelRemainder*delta.y<0)
+            wheelRemainder=0
+        wheelPixels=pixels;wheelHorizontal=horizontal;wheelTime=now
+        const unit = pixels ? 28 : 120
+        wheelRemainder+=delta.y
+        const count = Math.min(4,Math.floor(Math.abs(wheelRemainder)/unit))
+        const direction = wheelRemainder>0 ? -1 : 1
+        wheelRemainder=(Math.abs(wheelRemainder)%unit)*(-direction)
+        for (let i=0;i<count && interactive && visible;i++)
+            stepped(horizontal ? direction : 0,horizontal ? 0 : direction)
+        return true
     }
     onInteractiveChanged: if (!interactive) cancel()
     onVisibleChanged: if (!visible) cancel()
+    Connections {
+        target: stick.containingWindow
+        function onScreenChanged() { if (stick.dragging) stick.cancel() }
+    }
     Timer {
         id: repeatStep
-        interval: 190
+        interval: 16
         repeat: true
-        onTriggered: if (stick.dragging && stick.interactive) stick.step()
+        onTriggered: {
+            if (!stick.dragging || !stick.interactive || !stick.visible || stick.repeatRate<=0) {
+                stop()
+                return
+            }
+            const now=Date.now()
+            // No catch-up burst after scheduler stalls or a suspended session.
+            const elapsed=Math.max(0,Math.min(40,now-stick.repeatTime))
+            stick.repeatTime=now
+            stick.stepProgress+=elapsed*stick.repeatRate/1000
+            if (stick.stepProgress>=1) {
+                stick.stepProgress-=1
+                stick.step()
+            }
+        }
     }
     Timer {
         id: spring
@@ -211,22 +321,29 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             preventStealing: true
             onPressed: function(event) {
+                const hit=cap.mapFromItem(art,event.x,event.y)
+                if (Math.hypot(hit.x-cap.width/2,hit.y-cap.height/2)>cap.width/2) {
+                    event.accepted=false
+                    return
+                }
                 stick.forceActiveFocus()
                 if (event.button===Qt.RightButton) {stick.alternate=true;return}
-                spring.stop();stick.dragging=true;stick.vx=0;stick.vy=0
-                stick.lastTime=Date.now();stick.angleValid=false;stick.arc=0
-                stick.sample(event.x,event.y)
+                if (!stick.beginDrag(event.x,event.y)) event.accepted=false
             }
             onPositionChanged: function(event) {if (stick.dragging) stick.sample(event.x,event.y)}
             onReleased: function(event) {
                 if (event.button===Qt.RightButton) {
                     if (stick.alternate) {stick.alternate=false;stick.select()}
                 } else if (stick.dragging) {
-                    if (repeatStep.running && stick.magnitude>0.55 && Date.now()-stick.lastTime<190 && Math.abs(stick.arc)<0.2)
+                    const now=Date.now()
+                    const flick=stick.isVerticalFlick(now)
+                    if (!flick && !stick.emittedStep && stick.repeatRate>0
+                            && now-stick.lastTime<190 && Math.abs(stick.arc)<0.2)
                         stick.step()
-                    stick.release(true)
+                    stick.release(flick)
                 }
             }
+            onWheel: function(event) {event.accepted=stick.wheelScroll(event)}
             onCanceled: stick.cancel()
         }
     }

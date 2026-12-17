@@ -30,6 +30,16 @@ Item {
             for (const child of item.children || []) { const hit=find(child,n); if (hit) return hit }
             return null
         }
+        function test_backingDiameter() {
+            const socket=find(joy,"selectorJoystickSocket")
+            const plate=find(joy,"selectorJoystickSocketBacking")
+            verify(socket && plate)
+            compare(plate.width,socket.width+1)
+            compare(plate.height,socket.height+1)
+            compare(plate.x,socket.x-0.5)
+            compare(plate.y,socket.y-0.5)
+            compare(plate.radius,plate.width/2)
+        }
         function test_heldBeyondCap() {
             const wash=find(joy,"selectorJoystickGrabWash")
             const socket=find(joy,"selectorJoystickSocket")
@@ -41,7 +51,7 @@ Item {
             compare(wash.visible,true)
             verify(joy.socketLit)
             compare(socket.border.color.toString(), Post.Colors.orange.toString())
-            compare(wash.color.toString(), Post.Colors.yellow.toString())
+            compare(wash.color.toString(), Qt.alpha(Post.Colors.yellow,0.80).toString())
             compare(wash.border.color.toString(), Post.Colors.orange.toString())
             mouseMove(surface,148,165,20,Qt.LeftButton)
             compare(joy.repeatRate,0)

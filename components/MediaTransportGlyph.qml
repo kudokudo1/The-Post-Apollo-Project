@@ -6,11 +6,15 @@ Canvas {
     property string symbol: "play"
     property color ink: "#DCF3FA"
     property color stopColor: "#D16041"
+    property color engravedCut: "transparent"
+    property color engravedLip: "transparent"
     implicitWidth: 28
     implicitHeight: 24
     onSymbolChanged: requestPaint()
     onInkChanged: requestPaint()
     onStopColorChanged: requestPaint()
+    onEngravedCutChanged: requestPaint()
+    onEngravedLipChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     Component.onCompleted: requestPaint()
@@ -23,26 +27,41 @@ Canvas {
     onPaint: {
         const ctx=getContext("2d");ctx.reset();
         const scale=Math.min(width/32,height/24);
+        if (scale <= 0) return;
         ctx.translate((width-32*scale)/2,(height-24*scale)/2);ctx.scale(scale,scale);
-        ctx.fillStyle=ink;
-        if(symbol==="play") polygon(ctx,[[9,3],[25,12],[9,21]],ink);
+        // Paint both walls of the incision in the same glyph texture.
+        if (engravedCut.a > 0) {
+            ctx.save(); ctx.translate(-0.4/scale, -0.8/scale);
+            drawSymbol(ctx, engravedCut, engravedCut);
+            ctx.restore();
+        }
+        if (engravedLip.a > 0) {
+            ctx.save(); ctx.translate(0.55/scale, 1.45/scale);
+            drawSymbol(ctx, engravedLip, engravedLip);
+            ctx.restore();
+        }
+        drawSymbol(ctx, ink, stopColor);
+    }
+    function drawSymbol(ctx, tone, stopFill) {
+        ctx.fillStyle=tone;
+        if(symbol==="play") polygon(ctx,[[9,3],[25,12],[9,21]],tone);
         else if(symbol==="pause"){ctx.fillRect(9,3,5,18);ctx.fillRect(18,3,5,18);}
         else if(symbol==="rewind"){
-            polygon(ctx,[[15,3],[2,12],[15,21]],ink);
-            polygon(ctx,[[29,3],[16,12],[29,21]],ink);
+            polygon(ctx,[[15,3],[2,12],[15,21]],tone);
+            polygon(ctx,[[29,3],[16,12],[29,21]],tone);
         } else if(symbol==="forward"){
-            polygon(ctx,[[3,3],[16,12],[3,21]],ink);
-            polygon(ctx,[[17,3],[30,12],[17,21]],ink);
+            polygon(ctx,[[3,3],[16,12],[3,21]],tone);
+            polygon(ctx,[[17,3],[30,12],[17,21]],tone);
         } else if(symbol==="previous"){
-            polygon(ctx,[[24,3],[9,12],[24,21]],ink);
+            polygon(ctx,[[24,3],[9,12],[24,21]],tone);
             ctx.fillRect(4,3,3,18);
         } else if(symbol==="next"){
-            polygon(ctx,[[8,3],[23,12],[8,21]],ink);
+            polygon(ctx,[[8,3],[23,12],[8,21]],tone);
             ctx.fillRect(25,3,3,18);
         } else if(symbol==="stop"){
-            polygon(ctx,[[9,1],[23,1],[27,5],[27,19],[23,23],[9,23],[5,19],[5,5]],ink);
-            polygon(ctx,[[10,2.5],[22,2.5],[25.5,6],[25.5,18],[22,21.5],[10,21.5],[6.5,18],[6.5,6]],stopColor);
-            ctx.fillStyle=ink;ctx.fillRect(11,7,10,10);
+            polygon(ctx,[[9,1],[23,1],[27,5],[27,19],[23,23],[9,23],[5,19],[5,5]],tone);
+            polygon(ctx,[[10,2.5],[22,2.5],[25.5,6],[25.5,18],[22,21.5],[10,21.5],[6.5,18],[6.5,6]],stopFill);
+            ctx.fillStyle=tone;ctx.fillRect(11,7,10,10);
         }
     }
 }

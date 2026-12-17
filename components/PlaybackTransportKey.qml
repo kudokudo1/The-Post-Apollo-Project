@@ -6,6 +6,7 @@ DeckButton {
     property string symbol: "play"
     property color symbolInk: symbol === "play" ? Colors.green : Colors.white
     property var compactMaterial: null
+    property string compactSeekBadge: ""
     readonly property bool compactTransport: compactMaterial !== null
     readonly property color compactInk: !available || pressed ? Colors.black
         : hovered ? Colors.orange : Colors.white
@@ -72,35 +73,34 @@ DeckButton {
                     color: Colors.black
                     opacity: 0.34
                 }
-                GohuText {
-                    objectName: "mediaDeckTransportLegendLip"
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                    text: key.buttonText
-                    font.pixelSize: 9
-                    color: key.compactMaterial.highlight
-                    opacity: key.available ? 0.58 : 0.86
-                }
                 Item {
                     id: compactArtwork
                     anchors.fill: parent
                     MediaTransportGlyph {
                         objectName: "mediaDeckTransportGlyph"
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 4; width: 24; height: 17
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: key.compactSeekBadge ? -5 : 0
+                        width: 27; height: 23
                         symbol: key.symbol
                         ink: key.compactInk
+                        engravedCut: key.compactMaterial.recess
+                        engravedLip: Qt.alpha(key.compactMaterial.highlight, key.available ? 0.65 : 0.90)
                         stopColor: key.available ? Colors.red : key.compactMaterial.recess
                     }
                     GohuText {
-                        objectName: "mediaDeckTransportInk"
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
-                        text: key.buttonText
+                        objectName: "mediaDeckTransportSeekBadge"
+                        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
+                        anchors.horizontalCenterOffset: 11
+                        anchors.verticalCenterOffset: 3
+                        text: key.compactSeekBadge
+                        visible: text.length > 0
                         textFormat: Text.PlainText
-                        font.pixelSize: 9
+                        font.pixelSize: 8
                         color: key.compactInk
                     }
                 }
                 SafeDropShadow {
+                    objectName: "mediaDeckTransportArtworkHalo"
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
                     requestedVisible: key.pressed || key.hovered

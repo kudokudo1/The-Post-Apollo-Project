@@ -16,6 +16,9 @@ QtObject {
     readonly property color black: "#1B0623"
     readonly property color dark: "#16051F"
 
+    // Shared molded finish for Shelf and the default Media Deck housing.
+    readonly property var shelfPlastic: ({base:"#301C3A", edge:"#584363", highlight:"#907B9D", recess:"#0B0610"})
+
     // Forest molded-plastic finishes. The canonical semantic colors above
     // remain unchanged. Unknown presets deliberately fall back to Black.
     function forestPlastic(preset) {

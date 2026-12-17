@@ -130,7 +130,7 @@ PanelWindow {
         onManagedCloseRequested: root.close()
         // Two continuous physical housings, behind the shared chrome.
         // Only artwork reaches the perimeter; control hitboxes remain inset.
-        readonly property var shelfMaterial: ({base:"#301C3A", edge:"#584363", highlight:"#907B9D", recess:"#0B0610"})
+        readonly property var shelfMaterial: Colors.shelfPlastic
         PlasticTopDeck {
             id: topHousing
             objectName: "shelfTopHousing"

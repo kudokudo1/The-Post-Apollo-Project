@@ -17,6 +17,8 @@ PanelWindow {
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
+    readonly property var housingMaterial: plasticPreset === "post-apollo-black"
+        ? Colors.shelfPlastic : plasticMaterial
     // The dock module owns the open state. Writing menuOpen from inside
     // this panel would replace the parent's declarative QML binding.
     signal closeRequested()
@@ -468,9 +470,9 @@ PanelWindow {
         id: deckFrame
         anchors.fill: parent
 
-        fillColor: deck.plasticMaterial.base
+        fillColor: deck.housingMaterial.base
         fillOpacity: 1
-        borderColor: deck.plasticMaterial.edge
+        borderColor: deck.housingMaterial.edge
         borderWidth: 2
         glowVisible: false
         managed: true
@@ -492,10 +494,10 @@ PanelWindow {
             objectName: "mediaDeckPlasticHousing"
             parent: deckFrame.contentItem
             anchors.fill: parent
-            plastic: deck.plasticMaterial.base
-            plasticEdge: deck.plasticMaterial.edge
-            plasticHighlight: deck.plasticMaterial.highlight
-            recessShadow: deck.plasticMaterial.recess
+            plastic: deck.housingMaterial.base
+            plasticEdge: deck.housingMaterial.edge
+            plasticHighlight: deck.housingMaterial.highlight
+            recessShadow: deck.housingMaterial.recess
             z: -1
         }
 

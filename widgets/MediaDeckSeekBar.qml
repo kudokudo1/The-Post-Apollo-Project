@@ -75,7 +75,7 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: parent.height - 12
         selectorProfile: "step"
-        horizontalStepPresentation: true
+        horizontalLayout: true
         enabledSlider: bar.seekable
         // While dragging, only the local preview moves; owner playback ticks
         // must not cancel the preview or issue a stream of seek requests.
@@ -100,6 +100,7 @@ Item {
         }
     }
     GohuText {
+        objectName: "mediaDeckSeekReadout"
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         font.pixelSize: 9
         color: bar.hasProgress ? Colors.cyan : Colors.white

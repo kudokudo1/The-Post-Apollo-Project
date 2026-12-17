@@ -172,6 +172,7 @@ Item {
                 idleBorderColor: bay.plasticMaterial.edge
                 width: parent.width; height: 42
                 label: "SELECT"
+                objectName: "mediaDeckBrowserSelectKey"
                 labelPixelSize: 12
                 available: (!bay.moldedKeys || bay.enabled) && !!bay.deckHost.highlightedItem && !bay.controller.busy
                            && bay.deckHost.transportMode === "mpd"

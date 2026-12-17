@@ -524,6 +524,15 @@ PanelWindow {
             plasticHighlight: deck.housingMaterial.highlight
             recessShadow: deck.housingMaterial.recess
             z: -1
+            Rectangle {
+                objectName: "mediaDeckMoldedOuterLip"
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: Math.max(0, parent.radius - 2)
+                color: "transparent"
+                border.width: 1
+                border.color: Qt.alpha(deck.housingMaterial.highlight, 0.46)
+            }
         }
 
         Column {
@@ -537,6 +546,7 @@ PanelWindow {
             // Read-only display: input and clickable controls stay in Zone C.
             SectionFrame {
                 id: displaySection
+                objectName: "mediaDeckMainScreenPocket"
                 width: parent.width
                 height: Math.round(
                     (deckSections.height - 2 * deckSections.spacing)
@@ -1024,53 +1034,82 @@ PanelWindow {
                                 enabled: transportKey.canControl
                                 Accessible.role: Accessible.Button
                                 Accessible.name: modelData.label
-                                color: deck.plasticMaterial.base
+                                color: deck.plasticMaterial.recess
                                 border.width: 1
-                                border.color: keyMouse.pressed ? Colors.magenta
-                                    : keyMouse.containsMouse ? Colors.cyan : deck.plasticMaterial.edge
-                                transform: Translate { y: keyMouse.pressed ? 1 : 0 }
-                                PlasticGrain {
-                                    anchors.fill: parent
-                                    anchors.margins: 2
-                                    strength: deck.plasticMaterial.grain.strength
-                                    density: deck.plasticMaterial.grain.density
-                                    mottleStrength: deck.plasticMaterial.grain.mottle
+                                border.color: deck.plasticMaterial.edge
+                                Rectangle {
+                                    objectName: "mediaDeckTransportSocketLip"
+                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                                              leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
+                                    height: 1
+                                    color: keyMouse.pressed ? Colors.magenta
+                                        : keyMouse.containsMouse && transportKey.canControl ? Colors.cyan : deck.plasticMaterial.highlight
+                                    opacity: 0.58
                                 }
                                 Rectangle {
-                                    x: 4; y: 3; width: parent.width - 8; height: 1
-                                    color: keyMouse.pressed ? Colors.magenta : deck.plasticMaterial.highlight
-                                    opacity: keyMouse.pressed ? 0.30 : 0.60
-                                }
-                                Rectangle {
-                                    x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
-                                    color: deck.plasticMaterial.recess
-                                }
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: transportKey.radius
-                                    visible: keyMouse.pressed
-                                    color: Colors.black
-                                    opacity: 0.34
-                                }
-                                GohuText {
-                                    anchors.centerIn: parent
-                                    textFormat: Text.StyledText
-                                    id: transportInk
-                                    objectName: "mediaDeckTransportInk"
-                                    text: transportKey.modelData.label.replace(/[-–—]/g,
-                                        mark => "<font color='" + (!transportKey.canControl || keyMouse.pressed ? Colors.black : Colors.white) + "'>" + mark + "</font>")
-                                    font.pixelSize: 11
-                                    color: !transportKey.canControl || keyMouse.pressed ? Colors.black
-                                        : keyMouse.containsMouse ? Colors.orange : Colors.white
-                                }
-                                SafeDropShadow {
-                                    anchors.fill: transportInk
-                                    safeSource: transportInk
-                                    requestedVisible: keyMouse.pressed || keyMouse.containsMouse
-                                    color: keyMouse.pressed ? Colors.magenta : Colors.yellow
-                                    radius: 5
-                                    samples: 11
-                                    opacity: 0.65
+                                    objectName: "mediaDeckTransportInsetCap"
+                                    x: 2
+                                    y: keyMouse.pressed ? 3 : 2
+                                    width: transportKey.width - 4
+                                    height: transportKey.height - 4
+                                    radius: 2
+                                    color: deck.plasticMaterial.base
+                                    border.width: 1
+                                    border.color: keyMouse.pressed ? Colors.magenta
+                                        : keyMouse.containsMouse ? Colors.cyan : deck.plasticMaterial.edge
+                                    PlasticGrain {
+                                        anchors.fill: parent
+                                        anchors.margins: 2
+                                        strength: deck.plasticMaterial.grain.strength
+                                        density: deck.plasticMaterial.grain.density
+                                        mottleStrength: deck.plasticMaterial.grain.mottle
+                                    }
+                                    Rectangle {
+                                        x: 4; y: 3; width: parent.width - 8; height: 1
+                                        color: keyMouse.pressed ? Colors.magenta : deck.plasticMaterial.highlight
+                                        opacity: keyMouse.pressed ? 0.30 : 0.60
+                                    }
+                                    Rectangle {
+                                        x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
+                                        color: deck.plasticMaterial.recess
+                                    }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: transportKey.radius
+                                        visible: keyMouse.pressed
+                                        color: Colors.black
+                                        opacity: 0.34
+                                    }
+                                    GohuText {
+                                        objectName: "mediaDeckTransportLegendLip"
+                                        anchors.centerIn: parent
+                                        anchors.verticalCenterOffset: 1
+                                        text: transportKey.modelData.label
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 11
+                                        color: deck.plasticMaterial.highlight
+                                        opacity: transportKey.canControl ? 0.58 : 0.86
+                                    }
+                                    GohuText {
+                                        anchors.centerIn: parent
+                                        textFormat: Text.StyledText
+                                        id: transportInk
+                                        objectName: "mediaDeckTransportInk"
+                                        text: transportKey.modelData.label.replace(/[-–—]/g,
+                                            mark => "<font color='" + (!transportKey.canControl || keyMouse.pressed ? Colors.black : Colors.white) + "'>" + mark + "</font>")
+                                        font.pixelSize: 11
+                                        color: !transportKey.canControl || keyMouse.pressed ? Colors.black
+                                            : keyMouse.containsMouse ? Colors.orange : Colors.white
+                                    }
+                                    SafeDropShadow {
+                                        anchors.fill: transportInk
+                                        safeSource: transportInk
+                                        requestedVisible: keyMouse.pressed || keyMouse.containsMouse
+                                        color: keyMouse.pressed ? Colors.magenta : Colors.yellow
+                                        radius: 5
+                                        samples: 11
+                                        opacity: 0.65
+                                    }
                                 }
                                 MouseArea {
                                     id: keyMouse

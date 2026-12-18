@@ -30,6 +30,7 @@ ShellRoot {
         property var tuningGroups: [0,1]
         property int tuningGroup: 0
         property string nextBrowseCursor: ""
+        property bool weatherBrowserVisible: false
         function highlightRow(value) { browseIndex = Math.max(0, Math.min(7,value)); harness.trackRequests++; }
         readonly property var browserLoadCandidate: navigationZone === 1 ? highlightedItem?.ref : null
         property var pendingLoadController: null
@@ -246,14 +247,32 @@ ShellRoot {
         browserDeck.nextBrowseCursor = "fixture-page";
         const pager = named(browser,"mediaDeckBrowserRadioPageKey");
         const oldPages = pages;
-        if (!verify(pager.visible && Math.abs(pager.mapToItem(diamond,pager.width/2,0).x-diamond.width/2) <= 0.5
+        if (!verify(pager.visible && pager.available
+                    && Math.abs(pager.mapToItem(diamond,0,0).x - x.x) <= 0.5
+                    && pager.x + pager.width <= pager.parent.width
                     && pager.y + pager.height <= pager.parent.height
                     && pager.y === legend.y + legend.height + 3
                     && native.activate(pager,false) && pages === oldPages+1,
-                    "station paging aligns with cluster and requests exactly one page")) return false;
+                    "station paging aligns with X and requests exactly one Radio page")) return false;
+        const refusesPaging = () => pager.visible && !pager.available
+            && native.activate(pager,false) && pages === oldPages+1;
+        fakeController.busy = true;
+        if (!verify(refusesPaging(), "busy Radio cannot page")) return false;
+        fakeController.busy = false;
+        browserDeck.weatherBrowserVisible = true;
+        if (!verify(refusesPaging(), "Weather refuses stale Radio cursor")) return false;
+        browserDeck.weatherBrowserVisible = false;
+        browserDeck.transportMode = "mpris";
+        if (!verify(refusesPaging(), "Empress refuses stale Radio cursor")) return false;
+        browserDeck.transportMode = "mpd";
+        for (const kind of ["local-mpd","youtube","direct-stream"]) {
+            browserDeck.catalogSource = kind;
+            if (!verify(refusesPaging(), kind + " refuses stale Radio cursor")) return false;
+        }
+        browserDeck.catalogSource = "radio-browser";
         browserDeck.nextBrowseCursor = "";
+        if (!verify(refusesPaging(), "Radio without next page stays visible but refuses input")) return false;
         browserDeck.catalogSource = "local-mpd";
-        if (!verify(!pager.visible, "station paging never appears outside Radio")) return false;
         browserDeck.navigationZone = 1;
         return true;
     }

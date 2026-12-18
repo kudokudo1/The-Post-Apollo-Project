@@ -17,6 +17,12 @@ Rectangle {
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
+    property bool standardInteractionInk: true
+    function gripInk(hovered, pressed, resting, oldPress) {
+        if (!standardInteractionInk) return pressed ? oldPress : resting;
+        if (!enabledSlider) return resting;
+        return pressed ? Colors.magenta : hovered ? Colors.yellow : resting;
+    }
     // The joystick's face tones on a vertical plane, not a round highlight.
     component GripFaceGradient: Gradient {
         required property color pigment
@@ -778,9 +784,7 @@ Rectangle {
                 z: 2
                 spread: dragArea.pressed ? 3 : 5
                 opacity: dragArea.pressed ? 0.42 : 0.62
-                color: dragArea.pressed
-                       ? Colors.orange
-                       : slider.handleGlowColor
+                color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)
             }
 
             Rectangle {
@@ -812,15 +816,11 @@ Rectangle {
                     yScale: slider.verticalHandlePaintHeightScale
                 }
                 scale: dragArea.pressed ? 0.97 : 1.0
-                // Preserve the canonical yellow pressed hardware state.
-                // Idle Forest sliders may opt into Tree-gradient color ink.
-                color: dragArea.pressed ? Colors.yellow
-                    : slider.handleGradientEnabled
+                readonly property color restingInk: slider.handleGradientEnabled
                     ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
+                color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.yellow)
                 border.width: 1
-                border.color: dragArea.pressed ? Colors.orange
-                    : slider.handleGradientEnabled
-                    ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
+                border.color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.orange)
 
                 gradient: slider.facetedJoystickGrip ? finish : null
                 GripFaceGradient { id: finish; pigment: thumb.color; powered: slider.enabledSlider }
@@ -1256,9 +1256,9 @@ Rectangle {
             y: 1
             x: horizontalTrack.logicalX
             radius: 2
-            color: pointer.pressed ? Colors.yellow : slider.materialPigment(slider.handleColor)
+            color: slider.gripInk(pointer.containsMouse, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.yellow)
             border.width: 1
-            border.color: pointer.pressed ? Colors.orange : slider.materialPigment(slider.handleColor)
+            border.color: slider.gripInk(pointer.containsMouse, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.orange)
             opacity: slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
             gradient: slider.facetedJoystickGrip ? horizontalFinish : null
             GripFaceGradient { id: horizontalFinish; pigment: horizontalThumb.color; powered: slider.enabledSlider }
@@ -1287,6 +1287,7 @@ Rectangle {
         MouseArea {
             id: pointer
             anchors.fill: parent
+            hoverEnabled: slider.standardInteractionInk
             enabled: slider.nativeHorizontalStep && slider.enabledSlider && horizontalTrack.travel > 0
             acceptedButtons: Qt.LeftButton
             preventStealing: true

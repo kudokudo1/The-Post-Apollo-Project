@@ -1941,7 +1941,7 @@ PanelWindow {
             visible: moduleFace.showsTransport
             x: moduleFace.width - width - 9
             y: 10
-            width: Math.round(moduleFace.width * 0.35)
+            width: Math.max(42, Math.round(moduleFace.width * 0.245))
             height: 32
             readonly property real cornerCut: 5
             Accessible.name: statusLine.text
@@ -2014,8 +2014,8 @@ PanelWindow {
             width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
             height: width
             x: Math.floor((moduleFace.width - width) * 0.40)
-            y: Math.max(panelReadout.y + panelReadout.height + 1,
-                Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33) - 8)
+            y: Math.max(panelReadout.y + panelReadout.height - 4,
+                Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33) - 13)
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -2090,7 +2090,8 @@ PanelWindow {
                 ctx.fillText("PA//2008", 0, 0);
                 ctx.restore();
 
-                const starX = c * 1.66, starY = engravingY;
+                // Optical center: the numerals put more ink below the font midpoint.
+                const starX = c * 1.66, starY = engravingY + c * 0.022;
                 const ray = Math.max(4, c * 0.064);
                 function star(drop, ink) {
                     ctx.beginPath();
@@ -2226,6 +2227,8 @@ PanelWindow {
             x: moduleFace.width - width - 4
             y: Math.round(moduleFace.height * 0.21 - height / 2)
             property bool memoHeld: false
+            // Use the same saturated molded-plastic treatment as A and B.
+            readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
             accessibleLabel: "Hold to record a microphone memo"
             available: memoHeld || (recorderControls.item?.recordPort?.canMemo === true
                 && !recorderControls.item.scrubbing)
@@ -2247,7 +2250,7 @@ PanelWindow {
                         anchors.fill: parent
                         radius: 2
                         color: "#110918"
-                        border.color: "#65566e"
+                        border.color: Qt.darker(memoBadge.orangeCap, 2.35)
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -2255,19 +2258,24 @@ PanelWindow {
                         anchors.topMargin: memoBadge.pressed ? 4 : 1
                         anchors.bottomMargin: 4
                         radius: 2
-                        border.color: memoBadge.pressed ? "#76647d" : "#887892"
+                        border.color: memoBadge.pressed ? Qt.darker(memoBadge.orangeCap, 1.6) : Qt.lighter(memoBadge.orangeCap, 1.18)
                         gradient: Gradient {
-                            GradientStop { position: 0; color: "#9c8da5" }
-                            GradientStop { position: 1; color: "#5b4e65" }
+                            GradientStop {
+                                position: 0
+                                color: memoBadge.pressed ? Qt.darker(memoBadge.orangeCap, 1.28)
+                                    : Qt.lighter(memoBadge.orangeCap, memoBadge.hovered ? 1.34 : 1.2)
+                            }
+                            GradientStop {
+                                position: 1
+                                color: Qt.darker(memoBadge.orangeCap, memoBadge.pressed ? 1.80 : 1.40)
+                            }
                         }
                         Text {
                             anchors.centerIn: parent
                             text: "M"
                             font.pixelSize: Math.max(8, Math.round(memoBadge.width * 0.57))
                             font.weight: Font.DemiBold
-                            color: memoBadge.pressed ? "#ffd0a8" : "#ffa05d"
-                            style: Text.Outline
-                            styleColor: "#36263d"
+                            color: memoBadge.pressed ? "#1b0b08" : "#321809"
                         }
                     }
                 }
@@ -2280,26 +2288,37 @@ PanelWindow {
             visible: moduleFace.showsTransport
             readonly property int keyDiameter: Math.max(13, Math.min(24, Math.round(takeReel.width * 0.102)))
             readonly property real arm: takeReel.width / 2 + keyDiameter * 0.59
+            readonly property int gapFromReel: 5
             function keyCenter(direction) {
                 const angle = direction > 0 ? 0.68 : 0.97;
                 return Qt.point(takeReel.x + takeReel.width / 2 + Math.cos(angle) * arm,
-                    takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm);
+                    takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm + gapFromReel);
             }
             readonly property point upperCenter: keyCenter(1)
             readonly property point lowerCenter: keyCenter(-1)
-            width: keyDiameter + 8
-            height: Math.hypot(lowerCenter.x-upperCenter.x, lowerCenter.y-upperCenter.y) + width
+            readonly property real seatWidth: keyDiameter + 8
+            readonly property real seatLength: Math.hypot(lowerCenter.x-upperCenter.x, lowerCenter.y-upperCenter.y) + seatWidth
+            readonly property real angle: Math.atan2(lowerCenter.y-upperCenter.y, lowerCenter.x-upperCenter.x) - Math.PI / 2
+            width: Math.ceil(Math.abs(Math.cos(angle))*seatWidth + Math.abs(Math.sin(angle))*seatLength) + 2
+            height: Math.ceil(Math.abs(Math.sin(angle))*seatWidth + Math.abs(Math.cos(angle))*seatLength) + 2
             x: (upperCenter.x + lowerCenter.x - width) / 2
             y: (upperCenter.y + lowerCenter.y - height) / 2
-            rotation: Math.atan2(lowerCenter.y-upperCenter.y, lowerCenter.x-upperCenter.x) * 180 / Math.PI - 90
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
+            onAngleChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
+                const w = seatWidth, h = seatLength;
+                // Rotate the contour before rasterizing, not a painted
+                // texture afterward. The bevel is one plane around both caps.
+                ctx.save();
+                ctx.translate(width / 2, height / 2);
+                ctx.rotate(angle);
+                ctx.translate(-w / 2, -h / 2);
                 function outline(inset, cut) {
-                    const r = width - inset, b = height - inset;
+                    const r = w - inset, b = h - inset;
                     ctx.beginPath();
                     ctx.moveTo(inset + cut, inset);
                     ctx.lineTo(r - cut, inset);
@@ -2311,21 +2330,18 @@ PanelWindow {
                     ctx.lineTo(inset, inset + cut);
                     ctx.closePath();
                 }
-                outline(0.5, Math.round(width * 0.30));
-                const edge = ctx.createLinearGradient(0, 0, width, height * 0.70);
-                edge.addColorStop(0, "#120719");
-                edge.addColorStop(0.48, "#3d2b48");
-                edge.addColorStop(1, "#74637d");
-                ctx.fillStyle = edge;
+                const cut = w * 0.28;
+                outline(0.7, cut);
+                const bevel = ctx.createLinearGradient(0, 0, w, h * 0.70);
+                bevel.addColorStop(0, "#1c1024");
+                bevel.addColorStop(0.46, "#3e2e48");
+                bevel.addColorStop(1, "#7e6c89");
+                ctx.fillStyle = bevel;
                 ctx.fill();
-                ctx.strokeStyle = "#413149";
-                ctx.lineWidth = 1;
-                ctx.stroke();
-                outline(2.5, Math.round(width * 0.24));
+                outline(2.45, cut - 1.03);
                 ctx.fillStyle = "#130a1a";
                 ctx.fill();
-                ctx.strokeStyle = "#261731";
-                ctx.stroke();
+                ctx.restore();
             }
         }
 

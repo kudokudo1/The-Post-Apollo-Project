@@ -231,6 +231,7 @@ Item {
                             readonly property bool lit: key.hovered
                             readonly property int topCut: sunk ? 8 : 5
                             readonly property int rightCut: 4
+                            readonly property int leftEdgeInset: cutCorner ? 1 : 0
                             readonly property color housingInk: recorder.capColor
                             readonly property real faceHeight: recorder.panelFaceHeight
                             onHousingInkChanged: requestPaint()
@@ -260,7 +261,7 @@ Item {
                                 }
                                 // Dark cut along the top and right of each
                                 // inset key, not a tint on the plastic cap.
-                                face(0, 0, 0);
+                                face(0, leftEdgeInset, 0);
                                 const well = ctx.createLinearGradient(0, 0, 0, 8);
                                 well.addColorStop(0, Qt.darker(housingInk, 1.22));
                                 well.addColorStop(0.18, "#09050d");
@@ -268,7 +269,7 @@ Item {
                                 ctx.fillStyle = well;
                                 ctx.fill();
 
-                                face(topCut, 0, rightCut);
+                                face(topCut, leftEdgeInset, rightCut);
                                 ctx.save();
                                 ctx.clip();
                                 // Keep the original keys' vertical sheen
@@ -297,7 +298,7 @@ Item {
                                 ctx.strokeStyle = sunk ? "#3e3045" : lit ? "#74647e" : "#53465e";
                                 ctx.lineWidth = 1;
                                 ctx.beginPath();
-                                ctx.moveTo(cutCorner ? 0 : 0.5, topCut + 0.5);
+                                ctx.moveTo(leftEdgeInset + 0.5, topCut + 0.5);
                                 ctx.lineTo(w - rightCut - 0.5, topCut + 0.5);
                                 ctx.stroke();
                                 // Keep the top lip quiet; cut the right edge

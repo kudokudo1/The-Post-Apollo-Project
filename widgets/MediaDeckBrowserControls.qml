@@ -108,7 +108,7 @@ Item {
         ActionButton {
             id: queueKey
             objectName: "mediaDeckQueueKey"
-            anchors { right: parent.right; rightMargin: -searchRow.flankOffset; verticalCenter: parent.verticalCenter }
+            anchors { right: spareKey.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
@@ -135,6 +135,22 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 opacity: queueKey.available ? 1 : 0.38
             }
+        }
+
+        ActionButton {
+            id: spareKey
+            objectName: "mediaDeckSpareSquareKey"
+            anchors { right: parent.right; rightMargin: -searchRow.flankOffset; verticalCenter: parent.verticalCenter }
+            width: sourceKey.width
+            height: sourceKey.height
+            visible: bay.hasQueue
+            available: false
+            idleFillColor: bay.plasticMaterial.base
+            idleBorderColor: bay.plasticMaterial.edge
+            moldedInkStates: bay.moldedKeys
+            plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
+            showLabel: false
+            Accessible.ignored: true
         }
 
         // Keep the deeper search cut. Focus still changes only

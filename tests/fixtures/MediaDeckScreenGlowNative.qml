@@ -199,7 +199,7 @@ ShellRoot {
                 console.info("HIFI_TRANSPORT_SEAM_GLOW_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_MATCHING_SOCKET_PASS", mode, frame.width, socketStroke, socketWallHeight);
-                for (const [action, tone] of [["play", Components.Colors.green],
+                for (const [action, tone] of [["play", Components.Colors.omnitrix],
                                                 ["pause", Components.Colors.yellow],
                                                 ["next", Components.Colors.white]]) {
                     const key = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);

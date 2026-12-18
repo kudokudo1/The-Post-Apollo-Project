@@ -91,8 +91,13 @@ assert "onManagedCloseRequested: root.requestClose(true)" in tomograph
 assert tomograph.count("PanelWindow {") == 1
 assert "CrossCloseButton {" not in tomograph and "ResizeCubeButton {" not in tomograph
 assert chrome.count("CrossCloseButton {") == 1 and chrome.count("ResizeCubeButton {") == 1
-assert 'chassisLevel === "compact" ? 560' in tomograph
-assert 'chassisLevel === "compact" ? 460' in tomograph
+legacy_size = re.search(r'function legacySize\(level\)\s*\{([\s\S]*?)\n\s*\}', tomograph)
+assert legacy_size, "Tomograph's legacy size policy is missing"
+assert 'width: level === "compact" ? 560 : level === "expanded" ? 800 : viewportWidth' in legacy_size[1]
+assert 'height: level === "compact" ? 460 : level === "expanded" ? 720 : viewportHeight' in legacy_size[1]
+assert 'requestedFrame: customSizeTick < 0 ? legacySize(chassisLevel)' in tomograph
+assert 'implicitWidth: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 30 : 560))' in tomograph
+assert 'implicitHeight: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 165 : 460))' in tomograph
 
 # DW5b: Cherry inherits the same close and resize controls and preserves its dock.
 cherry = (ROOT / "modules/HyperVoice.qml").read_text(encoding="utf-8")

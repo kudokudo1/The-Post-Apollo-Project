@@ -8,6 +8,7 @@ Item {
     required property var deckHost
     required property var controller
     property bool moldedKeys: false
+    property color roundFaceCapColor: plasticMaterial.base
     property Component searchGlassTexture
     property int navigationOffset: 0
     // Optional lamp datum in this browser's coordinates. Standalone hosts
@@ -290,7 +291,9 @@ Item {
                     ActionButton {
                         required property var modelData
                         objectName: modelData.object
-                        idleFillColor: bay.plasticMaterial.base
+                        idleFillColor: selectKey ? bay.roundFaceCapColor
+                            : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.48))
+                            : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
                         moldedInkStates: bay.moldedKeys
                         readonly property bool selectKey: modelData.key === "A"

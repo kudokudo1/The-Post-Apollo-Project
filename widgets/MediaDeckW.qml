@@ -1589,6 +1589,7 @@ PanelWindow {
 
                     MediaDeckBrowserControls {
                         id: browserControls
+                        roundFaceCapColor: deckFrame.managedHeaderPlasticMaterial.base
                         searchGlassTexture: HiFiGlassFace { backing: Colors.dark }
                         navigationOffset: 8
                         // Both items share the bank. The Results lamp's

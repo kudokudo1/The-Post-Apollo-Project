@@ -13,6 +13,7 @@ Item {
     // the existing rotary input/keyboard machinery remains authoritative.
     property bool showInstrumentChassis: true
     // Tight console slots can add a passive plate without rescaling inputs.
+    property var fixedBackplateColor: null
     property bool preserveUnplatedDialScale: false
     property string chassisStyle: "square"
     property real chassisClearance: forestSpeechFace ? 4.5 : 10
@@ -700,7 +701,7 @@ Item {
             width: 106
             height: 106
             radius: 53
-            color: "#060108"
+            color: dialRoot.fixedBackplateColor ?? "#060108"
 
             border {
                 width: 2
@@ -716,7 +717,7 @@ Item {
             width: 94
             height: 94
             radius: 47
-            color: "#09060D"
+            color: dialRoot.fixedBackplateColor ?? "#09060D"
 
             border {
                 width: 1
@@ -728,12 +729,13 @@ Item {
         // Keep the original dark chassis edge; glow indicates hover/rotation.
         Rectangle {
             id: outerInteractionRing
+            objectName: "selectorDialFixedBackplate"
             visible: !dialRoot.stopwatchFace && !dialRoot.compactFace
             anchors.centerIn: parent
             width: 98
             height: 98
             radius: 49
-            color: "#121018"
+            color: dialRoot.fixedBackplateColor ?? "#121018"
             border.width: 1
             border.color: "#49414F"
             layer.enabled: dialRoot.powered

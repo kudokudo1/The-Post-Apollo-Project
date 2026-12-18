@@ -8,6 +8,7 @@ Item {
     width: 136
     height: 160
     property bool interactive: true
+    readonly property color backplateColor: "#101115"
     property color faceColor: "#777a80"
     property color hoverColor: Colors.orange
     property color selectionColor: Colors.magenta
@@ -247,7 +248,7 @@ Item {
             objectName: "selectorJoystickSocket"
             anchors.fill: parent
             radius: width/2
-            color: "#101115"
+            color: stick.backplateColor
             border.color: stick.socketLit ? stick.hoverColor : "#45474c"
             border.width: 2
             // Keep the real rim visible with or without shader support.

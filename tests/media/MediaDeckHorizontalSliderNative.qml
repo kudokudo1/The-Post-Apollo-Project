@@ -93,6 +93,10 @@ ShellRoot {
                       && bezel.border.width === 0 && magentaLip.activeWidth === 1,
                       "magenta is now on separate engraved outside lip")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
+                const dialPlate = named(browser, "selectorDialFixedBackplate");
+                const joystickPlate = named(joystick, "selectorJoystickSocketBacking");
+                if (!verify(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),
+                            "fixed dial and joystick backplates use the same paint")) return;
                 const outline = named(joystick, "selectorJoystickExposedGrabOutline");
                 const wash = named(joystick, "selectorJoystickGrabWash");
                 if (!verify(bevel && bevel.width === bezel.width + 6 && bevel.height === bezel.height + 6

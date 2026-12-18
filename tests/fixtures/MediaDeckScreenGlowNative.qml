@@ -111,6 +111,10 @@ ShellRoot {
                         && w.samples === Components.VisualLanguage.textHashSamples),
                         "both face masks use the shared hash falloff")) return;
                 console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
+                const dialPlate = h.find(deck.contentItem,"selectorDialFixedBackplate");
+                const joystickPlate = h.find(deck.contentItem,"selectorJoystickSocketBacking");
+                if (!h.require(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),
+                               "shared fixed dial/joystick backplate paint")) return;
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 15

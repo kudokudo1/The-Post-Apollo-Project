@@ -396,7 +396,9 @@ Item {
         width: pane.stripWidth
         readonly property var audio: pane.connected && node && node.ready ? node.audio : null
         readonly property var identity: endpoint ? null : (retained || pane.appIdentity(node))
-        readonly property string label: master ? "PC OUTPUT" : microphone ? "PC INPUT" : identity.label
+        readonly property string label: master ? "PC OUTPUT" : microphone ? "PC INPUT"
+            : (node ? AppIdentity.dedicatedPlaybackLabel(node.properties, node.name) : "")
+                || identity.label
         readonly property string iconSource: !endpoint && identity.icon
             ? Quickshell.iconPath(identity.icon, true) : ""
         readonly property string detail:

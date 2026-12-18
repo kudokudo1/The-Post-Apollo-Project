@@ -249,7 +249,7 @@ ShellRoot {
                     const face = h.find(item, "mediaDeckTransportInsetCap");
                     const shadow = face && h.find(face, "mediaDeckTransportInnerBottomShadow");
                     if (!shadow || shadow.y !== face.height - 4.5 || shadow.height !== 2) return false;
-                    const expected = action.endsWith("5") ? item.compactMaterial.base : headerCap.color;
+                    const expected = headerCap.color;
                     const painted = item.recessedUnavailable ? Qt.darker(item.compactCapColor, 1.24) : item.compactCapColor;
                     const left = face && h.find(face, "mediaDeckCapLeftShadow");
                     const right = face && h.find(face, "mediaDeckCapRightHighlight");
@@ -264,7 +264,23 @@ ShellRoot {
                             && Qt.colorEqual(right.bevelInk, headerKey.plasticMaterial.highlight);
                     return face && edgesFit && Qt.colorEqual(item.compactCapColor, expected)
                         && Qt.colorEqual(face.color, painted);
-                }), "primary transport cap pigment matches the top buttons; five-second keys stay unchanged")) return;
+                }), "all transport caps match the header plastic; skip keys keep their trim")) return;
+                for (const [action, ink, glow, leading] of [["forward5", Components.Colors.green, Components.Colors.omnitrix, true],
+                        ["rewind5", Components.Colors.yellow, Components.Colors.red, false]]) {
+                    const skip = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);
+                    const badge = h.find(skip,"mediaDeckTransportSeekBadge");
+                    const arrow = h.find(skip,"mediaDeckTransportGlyph");
+                    const halo = h.find(skip,"mediaDeckTransportArtworkHalo");
+                    skip.available = false;
+                    const dark = !halo.requestedVisible;
+                    skip.available = true;
+                    if (!h.require(dark && badge && arrow && badge.text === "5s"
+                            && (badge.x + badge.width/2 < arrow.x + arrow.width/2) === leading
+                            && Qt.colorEqual(skip.compactInk, ink)
+                            && halo.requestedVisible && Qt.colorEqual(halo.color, glow),
+                            "five-second badge order, engraving and separate resting halo")) return;
+                    skip.available = Qt.binding(() => skip.canControl);
+                }
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 11

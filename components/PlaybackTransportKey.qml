@@ -12,6 +12,11 @@ DeckButton {
     property color compactInnerEdgeHighlight: "transparent"
     property bool deeperCompactGlyph: false
     property string compactSeekBadge: ""
+    property bool compactSeekBadgeLeading: false
+    property color compactSeekAccentInk: "transparent"
+    property color compactSeekAccentGlow: "transparent"
+    readonly property bool compactSeekAccented: compactSeekBadge.length > 0 && compactSeekAccentGlow.a > 0
+    readonly property int compactBadgeOffset: compactSeekBadgeLeading ? -11 : 11
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
     property bool compactStateSpill: false
     readonly property bool recessedUnavailable: compactStateSpill && !available
@@ -24,11 +29,13 @@ DeckButton {
     readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
     readonly property bool restingAccent: compactStateSpill && available && !hovered && !pressed
-        && (symbol === "play" || symbol === "pause" || symbol === "stop")
+        && (symbol === "play" || symbol === "pause" || symbol === "stop" || compactSeekAccented)
     readonly property color restingAccentInk: symbol === "play" ? Colors.omnitrix
         : symbol === "stop" ? Colors.red : Colors.yellow
+    readonly property color restingGlowInk: compactSeekAccented ? compactSeekAccentGlow : restingAccentInk
     readonly property color compactInk: recessedUnavailable ? unavailableInkFloor
         : !available || pressed ? Colors.black
+        : compactSeekAccented ? compactSeekAccentInk
         : hovered ? Colors.orange : restingAccent ? restingAccentInk : Colors.white
     readonly property color compactRim: pressed ? Colors.magenta
         : hovered ? (compactStateSpill ? Colors.yellow : Colors.cyan)
@@ -224,7 +231,7 @@ DeckButton {
                         id: compactGlyph
                         objectName: "mediaDeckTransportGlyph"
                         anchors.centerIn: parent
-                        anchors.horizontalCenterOffset: key.compactSeekBadge ? -5 : 0
+                        anchors.horizontalCenterOffset: key.compactSeekBadge ? (key.compactSeekBadgeLeading ? 5 : -5) : 0
                         width: 27; height: 23
                         symbol: key.symbol
                         ink: key.compactInk
@@ -239,19 +246,22 @@ DeckButton {
                     Item {
                         // Seek badges sit close enough for a soft falloff to
                         // reach them. End the idle paint before the badge.
-                        width: compactBadge.visible ? Math.max(0, compactBadge.x - 1) : parent.width
+                        x: compactBadge.visible && key.compactSeekBadgeLeading ? compactBadge.x + compactBadge.width + 1 : 0
+                        width: !compactBadge.visible ? parent.width : key.compactSeekBadgeLeading
+                            ? Math.max(0, parent.width - x) : Math.max(0, compactBadge.x - 1)
                         height: parent.height
                         clip: compactBadge.visible
                         z: -1
                         Loader {
                             objectName: "mediaDeckTransportIdleIconGlow"
-                            x: compactGlyph.x; y: compactGlyph.y
+                            x: compactGlyph.x - parent.x; y: compactGlyph.y
                             width: compactGlyph.width; height: compactGlyph.height
                             active: key.compactStateSpill && key.available && key.visible
                                 && !key.hovered && !key.pressed
                             sourceComponent: SafeDropShadow {
                                 safeSource: compactGlyph
-                                color: key.symbol === "stop" ? compactGlyph.stopColor : compactGlyph.ink
+                                color: key.compactSeekAccented ? key.compactSeekAccentGlow
+                                    : key.symbol === "stop" ? compactGlyph.stopColor : compactGlyph.ink
                                 radius: 4
                                 samples: 9
                                 transparentBorder: true
@@ -264,7 +274,7 @@ DeckButton {
                         delegate: GohuText {
                             required property int index
                             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                            anchors.horizontalCenterOffset: index === 0 ? 10 : 11.5
+                            anchors.horizontalCenterOffset: key.compactBadgeOffset + (index === 0 ? -1 : 0.5)
                             anchors.verticalCenterOffset: index === 0 ? 2 : 4
                             text: key.compactSeekBadge
                             textFormat: Text.PlainText
@@ -277,7 +287,7 @@ DeckButton {
                         id: compactBadge
                         objectName: "mediaDeckTransportSeekBadge"
                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                        anchors.horizontalCenterOffset: 11
+                        anchors.horizontalCenterOffset: key.compactBadgeOffset
                         anchors.verticalCenterOffset: 3
                         text: key.compactSeekBadge
                         visible: text.length > 0
@@ -291,7 +301,8 @@ DeckButton {
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
                     requestedVisible: !key.recessedUnavailable && (key.pressed || key.hovered || key.restingAccent)
-                    color: key.restingAccent ? key.restingAccentInk : key.pressed ? Colors.magenta
+                    color: key.restingAccent ? key.restingGlowInk : key.pressed ? Colors.magenta
+                        : key.compactSeekAccented ? key.compactSeekAccentGlow
                         : key.compactStateSpill ? Colors.orange : Colors.yellow
                     radius: key.restingAccent ? 5 : key.compactStateSpill ? (key.pressed ? 8 : 7) : 5
                     samples: key.compactStateSpill ? (key.pressed ? 17 : 15) : 11

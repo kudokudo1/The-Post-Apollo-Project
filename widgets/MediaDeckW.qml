@@ -1630,10 +1630,15 @@ PanelWindow {
                                 compactMaterial: deck.plasticMaterial
                                 readonly property bool headerMatchedCap:
                                     ["previous", "play", "stop", "pause", "next"].includes(modelData.action)
-                                compactCapColor: headerMatchedCap ? deckFrame.managedHeaderPlasticMaterial.base : compactMaterial.base
+                                compactCapColor: deckFrame.managedHeaderPlasticMaterial.base
                                 compactInnerEdgeHighlight: headerMatchedCap ? deckFrame.managedHeaderPlasticMaterial.highlight : "transparent"
                                 deeperCompactGlyph: deck.moldedTransportControls
                                 compactSeekBadge: modelData.badge || ""
+                                compactSeekBadgeLeading: modelData.action === "forward5"
+                                compactSeekAccentInk: modelData.action === "forward5" ? Colors.green
+                                    : modelData.action === "rewind5" ? Colors.yellow : "transparent"
+                                compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
+                                    : modelData.action === "rewind5" ? Colors.red : "transparent"
                                 accessibleLabel: deck.weatherBrowserVisible
                                     ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol

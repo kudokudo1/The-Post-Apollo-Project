@@ -209,8 +209,76 @@ PanelWindow {
     // this panel would replace the parent's declarative QML binding.
     signal closeRequested()
 
-    // Keep the first pass easy to resize/reposition during the design phase.
-    property int panelWidth: 520
+    // The shared Tesseract control edits a 0–100 tick, not the Wayland
+    // surface itself. Hi-Fi owns a width curve; its stacked controls need
+    // the existing height and don't scale their interaction targets.
+    property bool resizePreferencesEnabled: false
+    property bool resizePreferencesStarted: false
+    property bool resizeTouched: false
+    property int sizeTick: 67
+    readonly property var sizeStops: [
+        { tick: 0, width: 360, label: "COMPACT" },
+        { tick: 33, width: 440, label: "MEDIUM" },
+        { tick: 67, width: 520, label: "STANDARD" },
+        { tick: 100, width: 640, label: "LARGE" }
+    ]
+    readonly property int maximumPanelWidth: shadowOutputWidth > 0
+        ? Math.max(1, shadowOutputWidth - 16) : 640
+    readonly property int modelWidth: {
+        for (let i = 1; i < sizeStops.length; ++i) {
+            const lo = sizeStops[i - 1], hi = sizeStops[i];
+            if (sizeTick <= hi.tick)
+                return Math.round(lo.width + (hi.width - lo.width)
+                    * (Math.max(lo.tick, sizeTick) - lo.tick) / (hi.tick - lo.tick));
+        }
+        return sizeStops[sizeStops.length - 1].width;
+    }
+    property int panelWidth: Math.min(modelWidth, maximumPanelWidth)
+    readonly property int chassisLeft: shadowOutputWidth > 0
+        ? Math.max(0, Math.min(panelLeftMargin, shadowOutputWidth - panelWidth - 8))
+        : panelLeftMargin
+    readonly property bool resizeWidthAvailable: maximumPanelWidth > sizeStops[0].width
+    function validSizeTick(tick) {
+        return Number.isInteger(tick) && tick >= 0 && tick <= 100;
+    }
+    function requestSizeTick(tick) {
+        if (!menuOpen || (deckFrame.managedManagementOpen && !deckFrame.managedManagementOwnerActive)
+                || !resizeWidthAvailable
+                || !validSizeTick(tick) || tick === sizeTick)
+            return false;
+        resizeTouched = true;
+        sizeTick = tick;
+        if (resizePreferencesStarted)
+            sizeSaveTimer.restart();
+        return true;
+    }
+    Component.onCompleted: if (menuOpen && resizePreferencesEnabled) resizePreferencesStarted = true
+    Timer {
+        id: sizeSaveTimer
+        interval: 350
+        onTriggered: sizePreference.setText(JSON.stringify({version: 1, tick: deck.sizeTick}) + "\n")
+    }
+    FileView {
+        id: sizePreference
+        path: deck.resizePreferencesStarted ? Quickshell.dataDir + "/hi-fi-deck-size.json" : ""
+        watchChanges: false
+        atomicWrites: true
+        printErrors: false
+        onLoaded: {
+            if (deck.resizeTouched)
+                return;
+            const value = text();
+            if (!value || value.length > 120)
+                return;
+            try {
+                const saved = JSON.parse(value);
+                if (saved && Object.keys(saved).sort().join(",") === "tick,version"
+                        && saved.version === 1 && deck.validSizeTick(saved.tick))
+                    deck.sizeTick = saved.tick;
+            } catch (_) {}
+        }
+        onSaveFailed: console.warn("Hi-Fi deck size was not saved")
+    }
     readonly property int extraScreenGap: 4
     property int panelHeight: 850 + extraScreenGap
     readonly property int managedHeaderHeight: 56
@@ -571,6 +639,8 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
+        if (menuOpen && resizePreferencesEnabled)
+            resizePreferencesStarted = true;
         if (menuOpen && transportMode === "mpd")
             playbackController.refresh();
     }
@@ -597,9 +667,9 @@ PanelWindow {
     readonly property int chassisHeight: panelHeight + managedHeaderHeight
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
     readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
-    readonly property int castLeft: Math.max(0, Math.min(18, panelLeftMargin))
+    readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
     readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))
-    readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - panelLeftMargin - panelWidth))
+    readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
     readonly property int castBottom: Math.max(0, Math.min(21, shadowOutputHeight - panelTopMargin - chassisHeight))
 
     visible: menuOpen
@@ -638,7 +708,7 @@ PanelWindow {
 
     margins {
         top: panelTopMargin - castTop
-        left: panelLeftMargin - castLeft
+        left: chassisLeft - castLeft
         right: 0
         bottom: 0
     }
@@ -779,6 +849,10 @@ PanelWindow {
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
         prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."
+        tesseractResizeParent: true
+        tesseractResizeProgress: deck.resizeWidthAvailable ? deck.sizeTick : -1
+        tesseractResizeStops: deck.sizeStops
+        onManagedResizeProgressRequested: tick => deck.requestSizeTick(tick)
         currentSize: "fixed"
         sizeOptions: [{ id: "fixed", label: "STANDARD" }]
         onManagedCloseRequested: deck.closeRequested()

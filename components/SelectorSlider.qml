@@ -396,6 +396,7 @@ Rectangle {
             material: slider.insetPlastic
             shallow: slider.shallowInset
             notchedOuterFacet: slider.shallowInset
+            innerCornerFacets: slider.shallowInset
             ink: slider.frameColor
         }
     }

@@ -191,6 +191,10 @@ ShellRoot {
                                 && facet.notch === 2
                                 && Qt.colorEqual(facet.highlight, Qt.alpha(Colors.shelfPlastic.highlight, 0.58)))
                             && !named(vs, "plasticInsetOuterFacet"), "two-pixel screen-plastic reflection outside each cut")) return;
+                const diagonals = [bevel].concat(rails).map(inset => named(inset, "plasticInsetInnerCornerFacets"));
+                if (!verify(diagonals.every((facet, index) => facet && facet.visible && facet.start === 1.5
+                            && facet.end === (index === 0 ? 4.5 : 2.5))
+                            && !named(vs, "plasticInsetInnerCornerFacets"), "search and sliders get scaled inside cuts; mixer unchanged")) return;
                 if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 if (!verify(!named(browser, "mediaDeckNavigationDial")

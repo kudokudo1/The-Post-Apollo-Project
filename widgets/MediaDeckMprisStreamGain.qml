@@ -190,6 +190,8 @@ FocusScope {
         frameColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
         horizontalGrooveGlowColor: gain.levelLightColor
         facetedJoystickGrip: gain.facetedGrip
+        handleGlowColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
+        handlePressedGlowColor: gain.facetedGrip ? Colors.magenta : "transparent"
         id: slider
         objectName: "mpris-explicit-volume-slider"
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: playerSelector.visible ? playerSelector.left : selector.left; rightMargin: 8 }

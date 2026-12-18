@@ -148,6 +148,9 @@ Item {
         frameColor: strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor
         horizontalGrooveGlowColor: strip.levelLightColor
         facetedJoystickGrip: strip.facetedGrip
+        handleGlowColor: strip.facetedGrip
+            ? (strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor) : Colors.magenta
+        handlePressedGlowColor: strip.facetedGrip ? Colors.magenta : "transparent"
         id: scale
         objectName: "hifi-owned-volume-fader"
         anchors.top: strip.horizontalPresentation ? parent.top : status.bottom

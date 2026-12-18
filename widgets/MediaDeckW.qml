@@ -65,6 +65,59 @@ PanelWindow {
     onCatalogSourceChanged: if (weatherBrowserVisible) deckQueueOpen = false
     onPlaybackControllerChanged: deckQueueOpen = false
 
+    readonly property bool hifiEjectCheckAllowed: menuOpen && transportMode === "mpd"
+        && catalogSource === "local-mpd" && !deckQueueOpen && !!dedicatedSetupOwner
+        && !dedicatedSetupOwner.running && !dedicatedSetupOwner.ready
+    property string hifiEjectVerified: ""
+    property string hifiEjectStatus: ""
+    readonly property string hifiEjectTicket: hifiEjectCheckAllowed && !hifiEjectProcess.running
+        ? hifiEjectVerified : ""
+    function requestHifiEject(ticket) {
+        if (!ticket || ticket !== hifiEjectTicket) return false;
+        hifiEjectVerified = "";
+        hifiEjectProcess.requestKind = "eject";
+        hifiEjectProcess.exec(["/usr/bin/python3","-B",
+            Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--eject",ticket]);
+        return true;
+    }
+    onHifiEjectCheckAllowedChanged: if (!hifiEjectCheckAllowed) {
+        hifiEjectVerified = "";
+        hifiEjectStatus = "";
+    }
+    Timer {
+        running: deck.hifiEjectCheckAllowed
+        repeat: true
+        triggeredOnStart: true
+        interval: 3200
+        onTriggered: {
+            if (hifiEjectProcess.running) return;
+            hifiEjectProcess.requestKind = "probe";
+            hifiEjectProcess.exec(["/usr/bin/python3","-B",
+                Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--probe"]);
+        }
+    }
+    Process {
+        id: hifiEjectProcess
+        property string requestKind: ""
+        stdout: StdioCollector { id: hifiEjectResponse }
+        onExited: (exitCode, exitStatus) => {
+            if (!deck.hifiEjectCheckAllowed) return;
+            const seenOwner = !!deck.hifiEjectVerified;
+            deck.hifiEjectVerified = "";
+            let data = null;
+            try { if (exitCode === 0 && exitStatus === 0) data = JSON.parse(hifiEjectResponse.text); } catch (_) {}
+            if (data?.ready && /^\d+:\d+:\d+:\d+$/.test(data.ticket))
+                deck.hifiEjectVerified = data.ticket;
+            const blockedStart = /already running|resource temporarily unavailable/i.test(deck.dedicatedSetupOwner?.failure || "");
+            if (data?.finished) {
+                deck.dedicatedSetupOwner.failure = "";
+                deck.hifiEjectStatus = "PLAYER EJECTED // START ONCE";
+            } else if (requestKind === "eject" || seenOwner || deck.hifiEjectVerified || blockedStart) {
+                deck.hifiEjectStatus = data?.message || "PLAYER RECOVERY COULD NOT BE VERIFIED";
+            }
+        }
+    }
+
     property bool menuOpen: false
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
@@ -1309,6 +1362,8 @@ PanelWindow {
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
                                ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
+                           : deck.hifiEjectCheckAllowed && deck.hifiEjectStatus
+                           ? deck.hifiEjectStatus
                            : deck.browserRouteUnavailable
                            ? deck.browserRouteUnavailable
                            : deck.deferredBrowserStatus

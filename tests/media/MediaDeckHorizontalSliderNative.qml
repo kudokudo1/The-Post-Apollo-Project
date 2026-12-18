@@ -32,6 +32,11 @@ ShellRoot {
         property string nextBrowseCursor: ""
         property bool weatherBrowserVisible: false
         property bool deckQueueOpen: false
+        property string hifiEjectTicket: ""
+        property string hifiEjectStatus: ""
+        property int ejectRequests: 0
+        function requestHifiEject(ticket) { if (hifiEjectTicket === ticket) ejectRequests++; }
+
         function toggleDeckQueue() { deckQueueOpen = !deckQueueOpen; }
         function highlightRow(value) { browseIndex = Math.max(0, Math.min(7,value)); harness.trackRequests++; }
         readonly property var browserLoadCandidate: navigationZone === 1 ? highlightedItem?.ref : null
@@ -117,6 +122,16 @@ ShellRoot {
                     && browserDeck.deckQueueOpen && browserDeck.catalogSource===prior
                     && native.activate(queue,false) && !browserDeck.deckQueueOpen,
                     "engraved queue key opens and closes without changing source")) return false;
+        const eject = named(browser,"mediaDeckSpareSquareKey");
+        const glyph = named(eject,"mediaDeckEjectArtwork");
+        const beforeEject = browserDeck.ejectRequests;
+        if (!verify(glyph && glyph.symbol==="eject" && !eject.available
+                && native.activate(eject,false) && browserDeck.ejectRequests===beforeEject,
+                "engraved Eject refuses input without a verified ticket")) return false;
+        browserDeck.hifiEjectTicket="11:22:33:44";
+        if (!verify(eject.available && native.activate(eject,false)
+                && browserDeck.ejectRequests===beforeEject+1, "Eject forwards exactly one verified ticket")) return false;
+        browserDeck.hifiEjectTicket="";
         return true;
     }
     function verifySearchArtwork() {

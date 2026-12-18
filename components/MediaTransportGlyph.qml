@@ -62,6 +62,11 @@ Canvas {
         } else if(symbol==="next"){
             polygon(ctx,[[8,3],[23,12],[8,21]],tone);
             ctx.fillRect(25,3,3,18);
+        } else if(symbol==="eject"){
+            // Same 15x18 triangular arrow and 3x18 bar as Next,
+            // stood upright with the bar behind the arrow.
+            polygon(ctx,[[7,17],[16,2],[25,17]],tone);
+            ctx.fillStyle=tone;ctx.fillRect(7,19,18,3);
         } else if(symbol==="stop"){
             polygon(ctx,[[9,1],[23,1],[27,5],[27,19],[23,23],[9,23],[5,19],[5,5]],tone);
             polygon(ctx,[[10,2.5],[22,2.5],[25.5,6],[25.5,18],[22,21.5],[10,21.5],[6.5,18],[6.5,6]],stopFill);

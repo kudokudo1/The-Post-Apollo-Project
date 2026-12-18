@@ -59,6 +59,7 @@ PanelWindow {
     function dismissHifiScreenOrMenus() {
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
         if (deckFrame.dismissMenus()) return true;
+        if (rightSidePanelOpen) { rightSidePanelOpen = false; return true; }
         if (sideMixerOpen) { sideMixerOpen = false; return true; }
         return false;
     }
@@ -1269,7 +1270,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; sideMixerOpen = false; }
+        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; sideMixerOpen = false; rightSidePanelOpen = false; }
         else favoritePreferencesStarted = true;
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
@@ -1324,13 +1325,27 @@ PanelWindow {
 
     // Grow the transparent surface leftward without moving the main deck.
     property bool sideMixerOpen: false
+    property bool rightSidePanelOpen: false
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
-    readonly property int sideMixerWidth: Math.max(0, Math.min(controlSection.width, chassisLeft - sideMixerGap - 4))
-    readonly property bool sideMixerCanOpen: menuOpen && sideMixerWidth >= 116
+    readonly property int sideMixerWidth: Math.max(0, Math.min(
+        controlSection.width, Math.max(190, rightSidePanelWidth),
+        shadowOutputWidth - chassisLeft - panelWidth - sideMixerGap - sideMixerShadowLeft))
+    readonly property bool sideMixerCanOpen: menuOpen && sideKeyOverhang > 0 && sideMixerWidth >= 116
     readonly property int sideKeyOverhang: Math.min(9, chassisLeft)
+    readonly property int rightSidePanelWidth: Math.max(0, Math.min(
+        controlSection.width, chassisLeft - sideMixerGap - sideMixerShadowLeft))
+    readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
+    readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
+        ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
+    onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
+    function toggleRightSidePanel() {
+        if (!rightSidePanelCanOpen) return false;
+        rightSidePanelOpen = !rightSidePanelOpen;
+        return true;
+    }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
-        sideMixerOpen ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
+        rightSidePanelOpen ? rightSidePanelWidth + sideMixerGap + sideMixerShadowLeft : 0)
 
     onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
 
@@ -1341,7 +1356,7 @@ PanelWindow {
     }
 
     visible: menuOpen
-    implicitWidth: panelWidth + surfaceLeft + castRight
+    implicitWidth: panelWidth + surfaceLeft + surfaceRight
     implicitHeight: chassisHeight + castTop + surfaceBottom
     mask: Region {
         x: deck.surfaceLeft
@@ -1357,6 +1372,27 @@ PanelWindow {
         JackInputBand { inset: 10; start: 33; length: 7 }
         JackInputBand { inset: 11; start: 40; length: 4 }
         JackInputBand { inset: 12; start: 44; length: 3 }
+        Region {
+            x: rightSidePanelKey.x
+            y: rightSidePanelKey.y
+            width: deck.rightSidePanelCanOpen ? deck.sideKeyOverhang : 0
+            height: deck.rightSidePanelCanOpen ? rightSidePanelKey.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: rightSidePanel.x
+            y: rightSidePanel.y + 10
+            width: deck.rightSidePanelOpen ? rightSidePanel.width : 0
+            height: deck.rightSidePanelOpen ? rightSidePanel.height - 20 : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: rightSidePanel.x + 10
+            y: rightSidePanel.y
+            width: deck.rightSidePanelOpen ? rightSidePanel.width - 20 : 0
+            height: deck.rightSidePanelOpen ? rightSidePanel.height : 0
+            intersection: Intersection.Combine
+        }
         Region {
             x: sideMixerKey.x
             y: sideMixerKey.y
@@ -1655,14 +1691,22 @@ PanelWindow {
 
     // Shorter than the deck cast: this lower panel sits closer to the
     // desktop. The shadow is outside the input mask and above no controls.
-    Loader {
-        id: sideMixerCast
+    DeckSideCast {
         objectName: "mediaDeckSideMixerCast"
-        x: sideMixerReveal.x - deck.sideMixerShadowLeft
-        y: sideMixerReveal.y
-        width: sideMixerReveal.width + deck.sideMixerShadowLeft * 2
-        height: sideMixerReveal.height + 8
+        modulePanel: sideMixerReveal
         active: deck.sideMixerOpen
+    }
+    DeckSideCast {
+        objectName: "mediaDeckRightPanelCast"
+        modulePanel: rightSidePanel
+        active: deck.rightSidePanelOpen
+    }
+    component DeckSideCast: Loader {
+        required property Item modulePanel
+        x: modulePanel.x - deck.sideMixerShadowLeft
+        y: modulePanel.y
+        width: modulePanel.width + deck.sideMixerShadowLeft * 2
+        height: modulePanel.height + 8
 
         sourceComponent: Canvas {
             objectName: "mediaDeckSideMixerCastInk"
@@ -1709,119 +1753,188 @@ PanelWindow {
         }
     }
 
-    // The module slides left from behind the lower bay. It does not create
+    // The mixer slides right from behind the lower bay. It does not create
     // an audio owner or change the route simply by being opened.
     Loader {
         id: sideMixerReveal
         objectName: "mediaDeckSideMixerPanel"
         width: deck.sideMixerWidth
         height: controlSection.height
-        x: deckFrame.x - width - deck.sideMixerGap
+        x: deckFrame.x + deckFrame.width + deck.sideMixerGap
         y: deckFrame.y + deckFrame.height - deck.contentInset - height
         clip: true
         active: deck.sideMixerOpen
         sourceComponent: Item {
             anchors.fill: parent
-            Item {
+            DeckSidePanelFace {
                 objectName: "mediaDeckSideMixerChassis"
                 width: parent.width
                 height: parent.height
+                heading: "HI-FI // MIXER"
+                rightFacing: true
+            }
+        }
+    }
 
-                Canvas {
-                    id: mixerFace
-                    objectName: "mediaDeckSideMixerAluminum"
-                    anchors.fill: parent
-                    readonly property color anodizedBlack: Colors.black
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
+    Loader {
+        id: rightSidePanel
+        objectName: "mediaDeckRightSidePanel"
+        x: deckFrame.x - width - deck.sideMixerGap
+        y: sideMixerReveal.y
+        width: deck.rightSidePanelWidth
+        height: controlSection.height
+        clip: true
+        active: deck.rightSidePanelOpen
+        sourceComponent: Item {
+            anchors.fill: parent
+            DeckSidePanelFace {
+                objectName: "mediaDeckRightPanelChassis"
+                width: parent.width
+                height: parent.height
+                heading: "HI-FI // TRANSPORT"
+                showsTransport: true
+            }
+        }
+    }
 
-                    function outline(ctx, w, h, inset) {
-                        const corner = 10;
-                        ctx.beginPath();
-                        ctx.moveTo(corner, inset);
-                        ctx.lineTo(w - corner, inset);
-                        ctx.lineTo(w - inset, corner);
-                        ctx.lineTo(w - inset, h - corner);
-                        ctx.lineTo(w - corner, h - inset);
-                        ctx.lineTo(corner, h - inset);
-                        ctx.lineTo(inset, h - corner);
-                        ctx.lineTo(inset, corner);
-                        ctx.closePath();
-                    }
+    component DeckSidePanelFace: Item {
+        id: moduleFace
+        required property string heading
+        property bool rightFacing: false
+        property bool showsTransport: false
 
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        if (width <= 20 || height <= 20)
-                            return;
-                        const w = width, h = height;
-                        const metal = anodizedBlack;
+        Canvas {
+            id: mixerFace
+            objectName: moduleFace.showsTransport ? "mediaDeckRightPanelAluminum" : "mediaDeckSideMixerAluminum"
+            anchors.fill: parent
+            readonly property color anodizedBlack: Colors.black
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
 
-                        ctx.save();
-                        outline(ctx, w, h, 0);
-                        ctx.clip();
-                        const face = ctx.createLinearGradient(0, 0, 0, h);
-                        face.addColorStop(0, Qt.lighter(metal, 1.34));
-                        face.addColorStop(0.23, Qt.tint(metal, "#24677585"));
-                        face.addColorStop(0.5, metal);
-                        face.addColorStop(1, Qt.darker(metal, 1.22));
-                        ctx.fillStyle = face;
-                        ctx.fillRect(0, 0, w, h);
+            function outline(ctx, w, h, inset) {
+                const corner = 10;
+                ctx.beginPath();
+                ctx.moveTo(corner, inset);
+                ctx.lineTo(w - corner, inset);
+                ctx.lineTo(w - inset, corner);
+                ctx.lineTo(w - inset, h - corner);
+                ctx.lineTo(w - corner, h - inset);
+                ctx.lineTo(corner, h - inset);
+                ctx.lineTo(inset, h - corner);
+                ctx.lineTo(inset, corner);
+                ctx.closePath();
+            }
 
-                        // Aligned fine marks, not the deck plastic's speckles.
-                        for (let y = 2; y < h - 2; y += 2) {
-                            const variation = (y * 37 % 61) / 61;
-                            ctx.fillStyle = Qt.rgba(0.72, 0.75, 0.82, 0.018 + variation * 0.042);
-                            const x = (y * 23 % 103) * w / 230;
-                            const extent = w * (0.50 + variation * 0.46);
-                            ctx.fillRect(x, y, Math.min(extent, w - x), 1);
-                        }
-                        ctx.restore();
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                if (width <= 20 || height <= 20)
+                    return;
+                const w = width, h = height;
+                const metal = anodizedBlack;
 
-                        const rim = ctx.createLinearGradient(0, 0, w * 0.35, h);
-                        rim.addColorStop(0, "#9990A4");
-                        rim.addColorStop(0.38, "#554B62");
-                        rim.addColorStop(1, "#2B2334");
-                        outline(ctx, w, h, 0.75);
-                        ctx.lineWidth = 1.5;
-                        ctx.strokeStyle = rim;
-                        ctx.stroke();
-                    }
+                ctx.save();
+                outline(ctx, w, h, 0);
+                ctx.clip();
+                const face = ctx.createLinearGradient(0, 0, 0, h);
+                face.addColorStop(0, Qt.lighter(metal, 1.34));
+                face.addColorStop(0.23, Qt.tint(metal, "#24677585"));
+                face.addColorStop(0.5, metal);
+                face.addColorStop(1, Qt.darker(metal, 1.22));
+                ctx.fillStyle = face;
+                ctx.fillRect(0, 0, w, h);
+
+                // Aligned fine marks, not the deck plastic's speckles.
+                for (let y = 2; y < h - 2; y += 2) {
+                    const variation = (y * 37 % 61) / 61;
+                    ctx.fillStyle = Qt.rgba(0.72, 0.75, 0.82, 0.018 + variation * 0.042);
+                    const x = (y * 23 % 103) * w / 230;
+                    const extent = w * (0.50 + variation * 0.46);
+                    ctx.fillRect(x, y, Math.min(extent, w - x), 1);
                 }
+                ctx.restore();
 
-                NumberAnimation on x {
-                    from: 34; to: 0
-                    duration: 170
-                    easing.type: Easing.OutCubic
-                }
+                const rim = ctx.createLinearGradient(0, 0, w * 0.35, h);
+                rim.addColorStop(0, "#9990A4");
+                rim.addColorStop(0.38, "#554B62");
+                rim.addColorStop(1, "#2B2334");
+                outline(ctx, w, h, 0.75);
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = rim;
+                ctx.stroke();
+            }
+        }
 
-                ShelfEngravedText {
-                    anchors { left: parent.left; right: parent.right; top: parent.top
-                              leftMargin: 14; rightMargin: 14; topMargin: 12 }
-                    text: "HI-FI // MIXER"
-                    ink: Colors.cyan
-                    recess: deck.housingMaterial.recess
-                    highlight: deck.housingMaterial.highlight
-                    pixelSize: 13
-                    sharpDeepCut: true
-                }
-                RecessedScreenPocket {
-                    objectName: "mediaDeckSideMixerScreen"
-                    housingPalette: deck.housingMaterial
-                    anchors { left: parent.left; right: parent.right; top: parent.top
-                              leftMargin: 14; rightMargin: 14; topMargin: 37 }
-                    height: 52
-                    inset: 8
-                    fillColor: Colors.dark
-                    fillOpacity: 1
-                    borderColor: Colors.cyan
-                    borderOpacity: 0.55
-                    HiFiScreenText {
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: "SIDE MODULE"
-                        color: Colors.cyan
-                        font.pixelSize: 10
-                        elide: Text.ElideRight
+        NumberAnimation on x {
+            from: moduleFace.rightFacing ? -34 : 34; to: 0
+            duration: 170
+            easing.type: Easing.OutCubic
+        }
+
+        ShelfEngravedText {
+            anchors { left: parent.left; right: parent.right; top: parent.top
+                      leftMargin: 14; rightMargin: 14; topMargin: 12 }
+            text: moduleFace.heading
+            ink: Colors.cyan
+            recess: deck.housingMaterial.recess
+            highlight: deck.housingMaterial.highlight
+            pixelSize: 13
+            sharpDeepCut: true
+        }
+        RecessedScreenPocket {
+            objectName: moduleFace.showsTransport ? "mediaDeckRightPanelScreen" : "mediaDeckSideMixerScreen"
+            housingPalette: deck.housingMaterial
+            anchors { left: parent.left; right: parent.right; top: parent.top
+                      leftMargin: 14; rightMargin: 14; topMargin: 37 }
+            height: 52
+            inset: 8
+            fillColor: Colors.dark
+            fillOpacity: 1
+            borderColor: Colors.cyan
+            borderOpacity: 0.55
+            HiFiScreenText {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                text: "SIDE MODULE"
+                color: Colors.cyan
+                font.pixelSize: 10
+                elide: Text.ElideRight
+            }
+        }
+
+        Row {
+            id: rightTransportBar
+            objectName: "mediaDeckRightPanelTransport"
+            visible: moduleFace.showsTransport
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                      leftMargin: 12; rightMargin: 12; bottomMargin: 12 }
+            height: 38
+            spacing: 5
+            Repeater {
+                model: moduleFace.showsTransport ? ["stop", "play", "record"] : []
+                delegate: PlaybackTransportKey {
+                    id: rightTransportKey
+                    required property string modelData
+                    readonly property var primary: modelData === "record" ? null : deckTransportKeys.byAction(modelData)
+                    objectName: "mediaDeckRightPanelTransport_" + modelData
+                    width: Math.floor((rightTransportBar.width - 2 * rightTransportBar.spacing) / 3)
+                    height: rightTransportBar.height
+                    symbol: modelData
+                    compactMaterial: deck.plasticMaterial
+                    compactCapColor: deckFrame.managedHeaderPlasticMaterial.base
+                    compactInnerEdgeHighlight: deckFrame.managedHeaderPlasticMaterial.highlight
+                    deeperCompactGlyph: deck.moldedTransportControls
+                    compactStateSpill: true
+                    accessibleLabel: modelData === "record" ? "Record unavailable"
+                        : primary?.accessibleLabel ?? modelData
+                    available: deck.rightSidePanelOpen && !!primary?.available
+                    enabled: available
+                    pinActivation: true
+                    activationContext: available ? primary.activationContext : null
+                    onContextTriggered: function(context) {
+                        // No second player and no fallback: dispatch exactly
+                        // the main key's already-pinned route and guards.
+                        if (primary?.available && context && context === primary.activationContext)
+                            primary.contextTriggered(context);
                     }
                 }
             }
@@ -1876,6 +1989,55 @@ PanelWindow {
                 radius: 0.5
                 color: deck.housingMaterial.highlight
                 opacity: sideMixerKey.pressed ? 0.22 : 0.8
+            }
+        }
+    }
+
+    MouseArea {
+        id: rightSidePanelKey
+        objectName: "mediaDeckRightPanelKey"
+        x: deckFrame.x - deck.sideKeyOverhang
+        y: sideMixerKey.y + sideMixerKey.height + 5
+        width: deck.sideKeyOverhang + 4
+        height: 42
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        enabled: deck.rightSidePanelCanOpen
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: deck.rightSidePanelOpen ? "Close Hi-Fi transport panel" : "Open Hi-Fi transport panel"
+        Accessible.onPressAction: if (enabled) deck.toggleRightSidePanel()
+        Keys.onReturnPressed: if (enabled) deck.toggleRightSidePanel()
+        Keys.onEnterPressed: if (enabled) deck.toggleRightSidePanel()
+        Keys.onSpacePressed: if (enabled) deck.toggleRightSidePanel()
+        onClicked: deck.toggleRightSidePanel()
+
+        Rectangle {
+            id: rightSidePanelCap
+            objectName: "mediaDeckRightPanelKeyCap"
+            width: parent.width
+            height: parent.height
+            x: rightSidePanelKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
+            radius: 3
+            color: deck.housingMaterial.base
+            border.color: deck.housingMaterial.edge
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: deck.housingMaterial.edge }
+                GradientStop { position: 0.4; color: deck.housingMaterial.base }
+                GradientStop { position: 1; color: deck.housingMaterial.recess }
+            }
+            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+            Rectangle {
+                x: 2
+                y: 4
+                width: 1
+                height: parent.height - 8
+                radius: 0.5
+                color: deck.housingMaterial.highlight
+                opacity: rightSidePanelKey.pressed ? 0.22 : 0.8
             }
         }
     }
@@ -2671,6 +2833,14 @@ PanelWindow {
                         }
 
                         Repeater {
+                            id: deckTransportKeys
+                            function byAction(action) {
+                                for (let i = 0; i < count; ++i) {
+                                    const key = itemAt(i);
+                                    if (key?.modelData?.action === action) return key;
+                                }
+                                return null;
+                            }
                             model: [
                                 { action: "previous", symbol: "previous", name: "Previous track", column: 0, row: 0 },
                                 { action: "play", symbol: "play", name: "Play or resume", column: 1, row: 0 },

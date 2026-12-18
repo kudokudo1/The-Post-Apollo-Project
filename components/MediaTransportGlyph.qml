@@ -95,6 +95,10 @@ Canvas {
             // stood upright with the bar behind the arrow.
             polygon(ctx,[[7,17],[16,2],[25,17]],tone);
             ctx.fillStyle=tone;ctx.fillRect(7,19,18,3);
+        } else if(symbol==="record"){
+            ctx.beginPath();
+            ctx.arc(16,12,8,0,2*Math.PI);
+            ctx.fill();
         } else if(symbol==="stop"){
             polygon(ctx,[[9,1],[23,1],[27,5],[27,19],[23,23],[9,23],[5,19],[5,5]],tone);
             polygon(ctx,[[10,2.5],[22,2.5],[25.5,6],[25.5,18],[22,21.5],[10,21.5],[6.5,18],[6.5,6]],stopFill);

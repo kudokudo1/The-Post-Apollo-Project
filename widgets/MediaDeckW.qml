@@ -66,7 +66,7 @@ PanelWindow {
 
     readonly property bool hifiEjectCheckAllowed: menuOpen && transportMode === "mpd"
         && catalogSource === "local-mpd" && !deckQueueOpen && !!dedicatedSetupOwner
-        && !dedicatedSetupOwner.running && !dedicatedSetupOwner.ready
+        && (splitLibraryView ? !managedLibrary.ready : !dedicatedSetupOwner.running && !dedicatedSetupOwner.ready)
     property string hifiEjectVerified: ""
     property string hifiEjectStatus: ""
     readonly property string hifiEjectTicket: hifiEjectCheckAllowed && !hifiEjectProcess.running
@@ -110,8 +110,9 @@ PanelWindow {
             const blockedStart = /already running|resource temporarily unavailable/i.test(deck.dedicatedSetupOwner?.failure || "");
             if (data?.finished) {
                 deck.dedicatedSetupOwner.failure = "";
-                deck.hifiEjectStatus = "PLAYER EJECTED // START ONCE";
-            } else if (requestKind === "eject" || seenOwner || deck.hifiEjectVerified || blockedStart) {
+                deck.hifiEjectStatus = deck.splitLibraryView ? "PLAYER EJECTED // SEARCH LIBRARY" : "PLAYER EJECTED // START ONCE";
+            } else if (requestKind === "eject" || seenOwner || deck.hifiEjectVerified || blockedStart
+                       || (deck.splitLibraryView && managedLibrary.state === "existing-unverified")) {
                 deck.hifiEjectStatus = data?.message || "PLAYER RECOVERY COULD NOT BE VERIFIED";
             }
         }
@@ -705,6 +706,7 @@ PanelWindow {
 
     function searchLibrary() {
         if (weatherBrowserVisible || !menuOpen || transportMode !== "mpd") return;
+        if (splitLibraryView && hifiEjectStatus === "PLAYER EJECTED // SEARCH LIBRARY") hifiEjectStatus = "";
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
             if (!player.ready) {

@@ -32,6 +32,7 @@ PanelWindow {
     readonly property bool hifiOutputCanChoose: hifiOutputOpen && hifiSetup.canRequestOutput(hifiOutputHighlight)
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && hifiSetup.outputChoiceAvailable
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible && jackPlug.status === Image.Ready
+    readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
 
     function highlightHifiOutput(index) {
         if (!hifiOutputOpen || index < 0 || index >= hifiOutputRows.length) return false;
@@ -1205,6 +1206,13 @@ PanelWindow {
         onActivated: if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested()
     }
 
+    Shortcut {
+        sequence: "Alt+O"
+        context: Qt.WindowShortcut
+        enabled: deck.hifiOutputShortcutAvailable
+        onActivated: deck.toggleHifiOutput()
+    }
+
     anchors {
         top: true
         left: true
@@ -1314,7 +1322,7 @@ PanelWindow {
     }
 
     // The output launcher is the plug, not the decorative dangling cord.
-    // Short displays get less cable and fall back to the in-screen OUT key.
+    // Short displays get less cable; Alt+O opens the menu if the plug won't fit.
     Item {
         id: jackHousing
         objectName: "mediaDeckUnderbodyJack"
@@ -1572,8 +1580,6 @@ PanelWindow {
                     material: deck.plasticMaterial
                     managedMode: deck.splitHifiPlayers
                     outputView: deck.hifiOutputOpen
-                    fallbackOutputLauncher: !deck.jackOutputUsable
-                    onOutputMenuRequested: deck.toggleHifiOutput()
                     onFolderSelected: {
                         // The managed player has a fixed root once started.
                         // Never pretend its old results came from a new folder.
@@ -1789,7 +1795,8 @@ PanelWindow {
                     id: browserFooter
                     objectName: "mediaDeckDeferredBrowserStatus"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    text: deck.transportMode === "mpd"
+                    text: (deck.hifiOutputShortcutAvailable && !deck.hifiOutputOpen ? "ALT+O OUTPUT / " : "")
+                        + (deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
                            : deck.hifiOutputOpen ? (deck.hifiOutputRows.length
                                ? "CHOOSE DEDICATED OUTPUT / ESC TO GO BACK" : "NO PHYSICAL OUTPUTS FOUND")
@@ -1807,7 +1814,7 @@ PanelWindow {
                              ? deck.dedicatedSetupOwner.failure
                              : deck.favoritesView && deck.favoriteStoreStatus ? deck.favoriteStoreStatus
                            : deck.browserStatus + " / " + headless.message)
-                        : deck.empressAudioStatus
+                        : deck.empressAudioStatus)
                     color: (headless.errorText || (deck.transportMode === "mpd" && deck.browserRouteUnavailable))
                         ? Colors.orange : Colors.cyan
                     font.pixelSize: 10

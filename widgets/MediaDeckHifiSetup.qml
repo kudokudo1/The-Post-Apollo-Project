@@ -11,10 +11,8 @@ Column {
     property bool active: visible
     property bool managedMode: false
     property bool outputView: false
-    property bool fallbackOutputLauncher: false
     readonly property bool outputChoiceAvailable: active && !!owner && !owner.running
     readonly property var outputOptions: owner?.outputOptions || []
-    signal outputMenuRequested()
     function outputName(node) {
         return node ? String(node.nickname || node.description || node.name || "Output device") : "NONE";
     }
@@ -135,21 +133,6 @@ Column {
             rail.pickerExited=true
             rail.finishFolderPicker()
         }
-    }
-    ActionButton {
-        objectName: "mediaDeckHifiOutput"
-        visible: rail.fallbackOutputLauncher && !rail.outputView
-        width: rail.width
-        height: 24
-        label: "OUT"
-        labelPixelSize: 11
-        available: visible && rail.outputChoiceAvailable
-        idleFillColor: rail.material.base
-        idleBorderColor: rail.material.edge
-        plasticMaterial: rail.material
-        moldedInkStates: true
-        Accessible.name: "Choose dedicated Hi-Fi output"
-        onLeftClicked: rail.outputMenuRequested()
     }
     ActionButton {
         objectName: "hifi-start-once"

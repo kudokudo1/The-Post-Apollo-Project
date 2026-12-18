@@ -93,22 +93,20 @@ test("catalog responses update browsing without clobbering loaded media", () => 
     assert.match(bridge, /snapshot = payload\.result;/);
 });
 
-test("control bay provides two differently sized knobs, slider and explicit actions", () => {
+test("control bay exposes a diamond of explicit browser actions beside the track and thumbstick", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(deck, /MediaDeckBrowserControls\s*\{/);
-    assert.match(ui, /id:\s*navigationDial/);
-    assert.match(ui, /scale:\s*0\.77/);
     assert.match(ui, /id:\s*resultSlider/);
-    assert.match(ui, /indexRequested|onIndexRequested/);
     assert.match(ui, /id:\s*tuningJoystick/);
-    assert.match(ui, /width:\s*150[\s\S]*?SelectorJoystick\s*\{\s*id:\s*tuningJoystick/);
-    assert.match(ui, /label:\s*"SELECT"/);
-    assert.match(ui, /label:\s*"ENTER"/);
-    assert.match(ui, /label:\s*"LOAD"/);
-    assert.match(ui, /label:\s*"SEARCH"/);
-    assert.match(ui, /onClicked:\s*bay\.deckHost\.selectHighlighted\(\)/);
-    assert.match(ui, /onClicked:\s*bay\.deckHost\.loadStaged\(\)/);
-    assert.match(ui, /onClicked:\s*bay\.deckHost\.enterHighlighted\(\)/);
+    assert.doesNotMatch(ui, /SelectorDial/);
+    for (const [key, column, row] of [["X",1,0],["Y",0,1],["A",2,1],["B",1,2]])
+        assert.match(ui, new RegExp(`key: "${key}"[^}]*column: ${column}, row: ${row}`));
+    assert.match(ui, /"Source", "·", "Results", "·", "Now"/);
+    assert.match(ui, /case "A": deckHost\.selectHighlighted\(\)/);
+    assert.match(ui, /case "B": deckHost\.navigationZone--/);
+    assert.match(ui, /case "X": deckHost\.enterHighlighted\(\)/);
+    assert.match(deck, /browserLoadCandidate: navigationZone !== 1 \? null/);
+    assert.match(deck, /queueFromBrowser\(headless, ref\)/);
     assert.doesNotMatch(ui, /issue\("play"/);
 });
 
@@ -162,23 +160,22 @@ test("radio cassette is display-only; its SELECT and LOAD are on the bay", () =>
     assert.match(deck, /function selectHighlighted\(\)/);
     assert.match(bridge, /ref\.source !== "direct-stream"/);
     assert.match(ui, /label: bay\.deckHost\.catalogSource === "youtube"/);
-    assert.match(ui, /bay\.controller\.selection\.source === "direct-stream"/);
+    assert.match(deck, /ref\.source === "direct-stream" \|\| ref\.source === "radio-browser"/);
     assert.doesNotMatch(deck, /id:\s*grooveMouse/);
 });
 
-test("analog controls follow slider, horizontal dial, actions, tune dial order", () => {
+test("analog controls follow slider, face keys, thumbstick order", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     const parts = [
-        "id: resultSlider", "id: navigationDial",
-        "id: mediaActionColumn", "id: tuningJoystick"
+        "id: resultSlider", "id: faceControls", "id: tuningJoystick"
     ];
     const offsets = parts.map(id => ui.indexOf(id));
     assert.ok(offsets.every(offset => offset !== -1));
     assert.ok(offsets.every((offset, i) => i === 0 || offset > offsets[i - 1]));
     assert.match(ui, /id:\s*resultSlider[\s\S]*?width:\s*40/);
-    assert.match(ui, /id:\s*navigationDial[\s\S]*?scale:\s*0\.77/);
+    assert.match(ui, /id:\s*diamond[\s\S]*?faceControls\.width/);
     assert.match(ui, /id:\s*tuningJoystick[\s\S]*?onStepped:/);
-    assert.match(ui, /navigationRig\.width - 40 - 110 - 150/);
+    assert.match(ui, /navigationRig\.width - resultSlider\.width - 150/);
 });
 
 test("SEARCH and source button positions are swapped, input uses magenta and orange caret", () => {
@@ -194,7 +191,7 @@ test("SEARCH and source button positions are swapped, input uses magenta and ora
 
 test("browser action controls retain ordinary ActionButton variants", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
-    assert.equal((ui.match(/ActionButton\s*\{/g) || []).length, 6);
+    assert.equal((ui.match(/ActionButton\s*\{/g) || []).length, 4);
     assert.doesNotMatch(ui, /selected:\s*bay\.deckHost\.navigationZone/);
     assert.doesNotMatch(ui, /destructive:\s*true|variant:\s*"special"/);
     assert.match(ui, /id:\s*sourceKey[\s\S]*?onTriggered:\s*bay\.deckHost\.toggleCatalogSource/);

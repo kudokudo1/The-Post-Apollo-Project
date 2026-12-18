@@ -58,29 +58,29 @@ ShellRoot {
         running: true
         onTriggered: {
             try {
-                const dial = fixture.find(controls, "mediaDeckNavigationDial");
+                const cycle = fixture.find(controls, "mediaDeckBrowserViewKey");
                 const stick = fixture.find(controls, "mediaDeckTuningJoystick");
                 const track = fixture.find(controls, "mediaDeckTrackSelector");
-                fixture.check(dial && stick && track, "Missing production controls");
-                fixture.check(dial.interactive && dial.powered && stick.interactive, "MPD cannot use both controls");
+                fixture.check(cycle && stick && track, "Missing production controls");
+                fixture.check(cycle.available && stick.interactive, "MPD cannot use both controls");
                 stick.stepped(0, 1);
                 fixture.check(host.browseIndex === 1 && host.actions === 1, "MPD cannot browse by joystick");
                 host.transportMode = "mpris";
-                fixture.check(!dial.interactive && !dial.powered && !stick.interactive && !stick.socketLit,
-                              "Empress must turn off both rotary controls");
-                fixture.check(fixture.opacityOf(dial) === 1 && fixture.opacityOf(stick) === 1,
+                fixture.check(!cycle.available && !stick.interactive && !stick.socketLit,
+                              "Empress must turn off both browser controls");
+                fixture.check(fixture.opacityOf(stick) === 1,
                               "Empress must not make rotary hardware transparent");
                 fixture.check(fixture.opacityOf(track) === 0.30, "Unrelated browser dimming changed");
-                dial.selectionRequested(2, "NOW");
+                controls.activateFaceKey("Y");
                 stick.stepped(0, -1);
                 stick.rotated(1);
                 stick.selectionRequested();
                 fixture.check(host.navigationZone === 0 && host.actions === 1, "Empress browsed via disabled controls");
                 host.transportMode = "mpd";
-                fixture.check(dial.interactive && dial.powered && stick.interactive, "Returning to MPD did not restore controls");
+                fixture.check(cycle.available && stick.interactive, "Returning to MPD did not restore controls");
                 controller.busy = true;
-                fixture.check(!stick.interactive && fixture.opacityOf(stick) === 1 && dial.interactive,
-                              "Busy MPD should stop joystick browsing without fading hardware or disabling the dial");
+                fixture.check(!stick.interactive && fixture.opacityOf(stick) === 1 && cycle.available,
+                              "Busy MPD should stop joystick browsing without fading hardware or disabling view cycling");
                 console.info("MEDIA_DECK_ROTARY_AVAILABILITY_PASS");
             } catch (error) {
                 console.error("MEDIA_DECK_ROTARY_AVAILABILITY_FAIL " + error);

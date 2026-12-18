@@ -483,7 +483,7 @@ jobs:
                           selectCut.y !== -1.5 || selectLip.y !== 1 ||
                           !screen || !housingLip || !transportCap ||
                           selectKey.available || !Qt.colorEqual(selectInk.color, Components.Colors.black) ||
-                          selectLip.opacity !== 0.86 || selectLip.text !== "SELECT" ||
+                          selectLip.opacity !== 0.86 || selectLip.text !== "A" ||
                           !Qt.colorEqual(screen.fillColor, Components.Colors.dark) ||
                           housingLip.edge.a <= 0) {
                           console.error("HIFI_ETCHED_SOCKET_FAIL", JSON.stringify({

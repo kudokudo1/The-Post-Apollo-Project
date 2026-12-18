@@ -10,11 +10,14 @@ ShellRoot {
     property int phase: 0
     property int trackRequests: 0
     property int searches: 0
+    property int selects: 0
+    property int loads: 0
+    property int sources: 0
     readonly property var finish: Colors.forestPlastic("post-apollo-black")
     QtObject {
         id: browserDeck
         property var plasticMaterial: harness.finish
-        property var browseItems: Array.from({length:8}, (_,i)=>({title:"Fixture " + i}))
+        property var browseItems: Array.from({length:8}, (_,i)=>({title:"Fixture " + i, ref: {source: "local-mpd", id: String(i)}}))
         property int browseIndex: 3
         property int navigationZone: 1
         property string transportMode: "mpd"
@@ -24,6 +27,11 @@ ShellRoot {
         property int tuningGroup: 0
         property string nextBrowseCursor: ""
         function highlightRow(value) { browseIndex = Math.max(0, Math.min(7,value)); harness.trackRequests++; }
+        readonly property var browserLoadCandidate: navigationZone === 1 ? highlightedItem?.ref : null
+        property var pendingLoadController: null
+        function selectHighlighted() { harness.selects++; }
+        function enterHighlighted() { harness.loads++; }
+        function toggleCatalogSource() { catalogSource = "radio-browser"; harness.sources++; }
         function searchLibrary() { harness.searches++; }
     }
     QtObject { id: fakeController; property bool busy: false; property var selection: null }
@@ -71,6 +79,43 @@ ShellRoot {
             && x - (button.x + button.width) === 2
             && source.x - (x + outer.width) === 2;
     }
+    function verifyFaceKeys() {
+        const a = named(browser, "mediaDeckBrowserSelectKey");
+        const b = named(browser, "mediaDeckBrowserBackKey");
+        const x = named(browser, "mediaDeckBrowserLoadKey");
+        const y = named(browser, "mediaDeckBrowserViewKey");
+        const results = named(browser, "mediaDeckBrowserView_Results");
+        const now = named(browser, "mediaDeckBrowserView_Now");
+        const source = named(browser, "mediaDeckCatalogSourceKey");
+        if (!verify(a && b && x && y && x.x === b.x && a.y === y.y
+                && x.y < a.y && b.y > a.y && y.x < a.x, "four face keys in a diamond")) return false;
+        const old = [selects, loads, sources, browserDeck.browseIndex];
+        browserDeck.navigationZone = 1;
+        if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1
+                && loads === old[1] && native.activate(x,true) && loads === old[1]+1,
+                "A click selects, X keyboard confirms separately")) return false;
+        if (!verify(native.activate(y,false) && browserDeck.navigationZone === 2 && now.lit
+                && !x.available && native.activate(x,false) && loads === old[1]+1,
+                "Y lights Now and X cannot load out of Results")) return false;
+        if (!verify(native.activate(b,true) && browserDeck.navigationZone === 1
+                && native.activate(b,false) && browserDeck.navigationZone === 0 && !b.available
+                && native.activate(b,false) && browserDeck.navigationZone === 0
+                && selects === old[0]+1 && loads === old[1]+1 && sources === old[2]
+                && browserDeck.browseIndex === old[3], "Back is view-only and clamps at Source")) return false;
+        if (!verify(native.activate(y,false) && browserDeck.navigationZone === 1
+                && native.activate(y,false) && native.activate(y,false)
+                && browserDeck.navigationZone === 0 && sources === old[2], "Y wraps all three views without changing source")) return false;
+        browserDeck.transportMode = "mpris";
+        if (!verify([a,b,x,y].every(k => !k.available)
+                && native.activate(a,false) && native.activate(x,true)
+                && selects === old[0]+1 && loads === old[1]+1, "all browser actions refuse Empress")) return false;
+        browserDeck.transportMode = "mpd";
+        if (!verify(native.activate(source,false) && sources === old[2]+1
+                && browserDeck.catalogSource === "radio-browser", "source cycle remains its own deliberate button")) return false;
+        browserDeck.catalogSource = "local-mpd";
+        browserDeck.navigationZone = 1;
+        return true;
+    }
     Timer {
         interval: 150; running: true; repeat: true
         onTriggered: {
@@ -117,10 +162,9 @@ ShellRoot {
                             && !named(vs, "plasticInsetOuterFacet"), "two-pixel screen-plastic reflection outside each cut")) return;
                 if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
-                const dialPlate = named(browser, "selectorDialFixedBackplate");
-                const joystickPlate = named(joystick, "selectorJoystickSocketBacking");
-                if (!verify(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),
-                            "fixed dial and joystick backplates use the same paint")) return;
+                if (!verify(!named(browser, "mediaDeckNavigationDial")
+                            && named(joystick, "selectorJoystickSocketBacking"),
+                            "the new diamond leaves the fixed thumbstick paint alone")) return;
                 const outline = named(joystick, "selectorJoystickExposedGrabOutline");
                 const wash = named(joystick, "selectorJoystickGrabWash");
                 if (!verify(bevel && bevel.width === bezel.width + 10 && bevel.height === bezel.height + 10
@@ -154,6 +198,7 @@ ShellRoot {
                 if (!verify(native.drag(gt,Math.round(gt.width)-1,1) && gs.currentValue===0 && volumeRequests===2,"gain x reverse")) return;
                 native.right(gs);
                 if (!verify(gs.currentValue===1 && volumeRequests===3 && gain.epoch==="" && gain.gain===-1,"gain key/no owner writes")) return;
+                if (!verifyFaceKeys()) return;
                 seek.width = 250; gain.width = 300; browser.width = 332;
                 browser.queryText = "";
                 phase++;
@@ -169,6 +214,8 @@ ShellRoot {
                 if (!verify(clearance(browser) && native.typeSearch(query)
                             && browser.queryText.toLowerCase() === "hi" && searches === 2,
                             "compact search still focuses, types and submits with two-pixel clearance")) return;
+                if (!verifyFaceKeys()) return;
+                console.info("HIFI_BROWSER_FACE_NATIVE_PASS", browser.width);
                 console.info("HIFI_HORIZONTAL_NATIVE_PASS"); Qt.quit();
             }
         }

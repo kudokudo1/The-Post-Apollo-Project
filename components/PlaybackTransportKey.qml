@@ -21,9 +21,12 @@ DeckButton {
     readonly property int hiFiCapRest: 2
     readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
+    readonly property bool restingAccent: compactStateSpill && available && !hovered && !pressed
+        && (symbol === "play" || symbol === "pause")
+    readonly property color restingAccentInk: symbol === "play" ? Colors.green : Colors.yellow
     readonly property color compactInk: recessedUnavailable ? unavailableInkFloor
         : !available || pressed ? Colors.black
-        : hovered ? Colors.orange : Colors.white
+        : hovered ? Colors.orange : restingAccent ? restingAccentInk : Colors.white
     readonly property color compactRim: pressed ? Colors.magenta
         : hovered ? (compactStateSpill ? Colors.yellow : Colors.cyan)
         : compactTransport ? compactMaterial.edge : "transparent"
@@ -257,12 +260,12 @@ DeckButton {
                     objectName: "mediaDeckTransportArtworkHalo"
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
-                    requestedVisible: !key.recessedUnavailable && (key.pressed || key.hovered)
-                    color: key.pressed ? Colors.magenta
+                    requestedVisible: !key.recessedUnavailable && (key.pressed || key.hovered || key.restingAccent)
+                    color: key.restingAccent ? key.restingAccentInk : key.pressed ? Colors.magenta
                         : key.compactStateSpill ? Colors.orange : Colors.yellow
-                    radius: key.compactStateSpill ? (key.pressed ? 8 : 7) : 5
+                    radius: key.restingAccent ? 5 : key.compactStateSpill ? (key.pressed ? 8 : 7) : 5
                     samples: key.compactStateSpill ? (key.pressed ? 17 : 15) : 11
-                    opacity: key.compactStateSpill ? (key.pressed ? 0.70 : 0.64) : 0.65
+                    opacity: key.restingAccent ? 0.38 : key.compactStateSpill ? (key.pressed ? 0.70 : 0.64) : 0.65
                 }
             }
         }

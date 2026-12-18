@@ -368,7 +368,9 @@ ShellRoot {
                     if (!h.require(Math.abs(backKey.x + backKey.width/2 - (between + 4)) <= 0.5
                                 && circleClearance >= 1
                                 && cycleKey.y + cycleKey.height + 9 === backKey.y
-                                && cycleKey.x >= selectKey.x + selectKey.width + 3
+                                && cycleKey.x >= selectKey.x + selectKey.width + 1
+                                && loadKey.y + loadKey.height + 1 === selectKey.y
+                                && selectKey.x === -2
                                 && cycleKey.height > cycleKey.width && cycleKey.beanFacesLeft
                                 && loadKey.width > loadKey.height && !loadKey.beanFacesLeft,
                             "Y stays fixed and B moves four right and five down from its registration")) return;

@@ -77,20 +77,25 @@ ShellRoot {
     function clearance(browser) {
         const button = named(browser, "mediaDeckSearchKey");
         const source = named(browser, "mediaDeckCatalogSourceKey");
+        const queue = named(browser, "mediaDeckQueueKey");
+        const spare = named(browser, "mediaDeckSpareSquareKey");
         const bezel = named(browser, "mediaDeckSearchBezel");
         const inset = named(browser, "mediaDeckOuterSearchBevel");
         const outer = named(inset, "plasticInsetOuterFacet");
         const x = outer.mapToItem(button.parent, 0, 0).x;
         return button.parent.x === -6 && button.parent.height === 30
-            && bezel.x === 28.5 && bezel.width === browser.width-111.5 && bezel.height === 30
+            && bezel.x === 28.5 && bezel.width === browser.width-151.5 && bezel.height === 30
             && button.x === -16.5 && button.y === -3
             && button.width === button.height && button.width === 36
             && button.x + button.width/2 + button.parent.x === browser.searchKeyCenterX && button.y + button.height/2 === 15
-            && source.x + source.width === browser.width + 2 && source.width === 36 && source.height === 36 && source.y === -3
-            && named(browser,"mediaDeckQueueKey").width === 36
-            && source.x - named(browser,"mediaDeckQueueKey").x - 36 === 4
+            && source.width === 36 && source.height === 36 && source.y === -3
+            && queue.width === 36 && queue.height === 36
+            && spare.visible && !spare.available && spare.width === 36 && spare.height === 36
+            && spare.x + spare.width === browser.width + 2
+            && queue.x - (source.x + source.width) === 4
+            && spare.x - (queue.x + queue.width) === 4
             && x - (button.x + button.width) === 2
-            && named(browser,"mediaDeckQueueKey").x - (x + outer.width) === 2;
+            && source.x - (x + outer.width) === 2;
     }
     function verifyModeArtwork() {
         const key = named(browser,"mediaDeckCatalogSourceKey");
@@ -119,6 +124,12 @@ ShellRoot {
         const key = named(browser, "mediaDeckSearchKey");
         const art = named(key, "mediaDeckRemoteSearchArtwork");
         const previous = searches;
+        const lip = named(key,"moldedActionLeftSocketLip");
+        const source = named(browser,"mediaDeckCatalogSourceKey");
+        if (!verify(lip && lip.visible && lip.x === 0 && lip.y === 2
+                    && lip.width === 1 && lip.height === key.height - 4
+                    && !named(source,"moldedActionLeftSocketLip").visible,
+                    "search alone has a one-pixel reflected left edge")) return false;
         if (!verify(art && art.status === Image.Ready && !key.showLabel
                     && String(art.source).endsWith("/remote-search-telescope.svg")
                     && art.width === 23 && art.height === 23

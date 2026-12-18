@@ -14,10 +14,11 @@
   <path d="M6.5 1.7h17l2 1.75L23.5 6h-17l-2-2.55Z" fill="url(#metal)" stroke="#201726" stroke-width=".8"/>
   <path d="M7 2.65h16" fill="none" stroke="#DFD6DD" stroke-width=".55" opacity=".72"/>
   <!-- Wider molded plug barrel, then a narrower strain relief. -->
-  <path d="M4.4 6.1h21.2l1.9 3V27l-5.5 5.5H8L2.5 27V9.1Z" fill="url(#shell)" stroke="#16051F" stroke-width=".85"/>
-  <path d="M5.4 9.475V25.9l5.1 5.1M7 7.675h14.5" fill="none" stroke="#79637F" stroke-width=".65" opacity=".72"/>
-  <path d="M2.9 27h24.2L22 32.1H8Z" fill="#16051F" opacity=".46"/>
-  <path d="M10 32.55h10l.45 4.2-1.6 9.6h-7.7l-1.6-9.6Z" fill="url(#shell)" stroke="#16051F" stroke-width=".75"/>
+  <path d="M4.4 6.1h21.2l1.9 3V27l-4.5 5.5H7L2.5 27V9.1Z" fill="url(#shell)" stroke="#16051F" stroke-width=".85"/>
+  <path d="M5.4 9.475V25.9l4.1 5.1M7 7.675h14.5" fill="none" stroke="#79637F" stroke-width=".65" opacity=".72"/>
+  <path d="M2.9 27h24.2L23 32.1H7Z" fill="#16051F" opacity=".46"/>
+  <path d="M10 32.55h10l.45 4.2c-.08 .7-1.2 .84-1.29 1.58s1.02 1.19 .97 1.91-1.12 .84-1.22 1.56 .91 1.2 .85 1.94l-.41 2.61h-8.7l-.41-2.61c-.06-.74 .95-1.22 .85-1.94s-1.17-.84-1.22-1.56 1.06-1.17 .97-1.91-1.21-.88-1.29-1.58Z" fill="url(#shell)" stroke="#16051F" stroke-width=".75"/>
+  <!-- Scalloped sides flex into the twin cord without extending onto it. -->
   <path d="M11.15 35.6h7.7m-7.4 3.2h7m-6.55 3.2h6.1" fill="none" stroke="#16051F" stroke-width="1.15" opacity=".9"/>
   <path d="M11.25 36.2h7.5m-7.15 3.2h6.7m-6.25 3.2h5.9" fill="none" stroke="#6B5474" stroke-width=".6" opacity=".72"/>
 </svg>

@@ -5,6 +5,7 @@ import "../components"
 import "hub"
 import "../services/hub/ApolloHubLayout.js" as Layout
 import qs.services.hub
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // Configurable in-Hub workspace. The shared shell owns live service instances;
 // this UI only consumes snapshots supplied through its liveBridge property.
@@ -155,7 +156,10 @@ PanelWindow {
 
     // Shell-only size changes; tile order/widths and unsaved EDIT work live
     // in their existing stores and never get reconstructed by a resize.
-    property int resizeLevel: 1
+    property int sizeTick: 33
+    // The shell uses the old last-level sentinel to hide the dock. Keep
+    // that sentinel exclusive to the exact full notch, not nearby ticks.
+    readonly property int resizeLevel: sizeTick === 100 ? 3 : sizeTick >= 67 ? 2 : sizeTick >= 33 ? 1 : 0
     // The fourth level is always clamped to the actual display.
     readonly property var resizeSteps: [
         { width: 860, height: 640 },
@@ -176,19 +180,31 @@ PanelWindow {
                                   + notificationsReference.height
                                   - notificationsReference.frameInset))
         : Math.max(1, (screen ? screen.height : 1440) - visualBottomGap)
-    readonly property int frameWidth: Math.min(
-        resizeSteps[resizeLevel].width,
-        Math.max(1, (screen ? screen.width : 2560) - glowGutter * 2))
-    readonly property int frameHeight: Math.min(
-        resizeSteps[resizeLevel].height, visualBottomY)
+    readonly property int maximumFrameWidth: Math.max(1, (screen ? screen.width : 2560) - glowGutter * 2)
     readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
-    function requestWindowSize(level) {
-        const index = managedSizeIds.indexOf(level);
-        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+    readonly property var sizeTicks: [0, 33, 67, 100]
+    readonly property var sizeStops: resizeSteps.map((size, index) => ({
+        tick: sizeTicks[index],
+        label: index === 3 ? "FULL" : managedSizeIds[index].toUpperCase(),
+        width: Math.min(size.width, maximumFrameWidth),
+        height: Math.min(size.height, visualBottomY)
+    }))
+    readonly property var sizeFrame: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[1]
+    readonly property int frameWidth: sizeFrame.width
+    readonly property int frameHeight: sizeFrame.height
+    readonly property bool canResize: sizeStops[0].width < sizeStops[3].width
+        || sizeStops[0].height < sizeStops[3].height
+    function requestSizeTick(tick) {
+        if (!menuOpen || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
+                || (hubChrome.managedManagementOpen && !hubChrome.managedManagementOwnerActive))
             return false;
-        resizeLevel = index;
+        sizeTick = tick;
         keyboardOwnershipRequested();
         return true;
+    }
+    function requestWindowSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        return index >= 0 && requestSizeTick(sizeTicks[index]);
     }
     function handleEscape() {
         if (!hubChrome.dismissMenus())
@@ -197,9 +213,10 @@ PanelWindow {
 
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
-            return;
-        resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1,
-                                           resizeLevel + delta));
+            return false;
+        const next = delta > 0 ? sizeTicks.find(tick => tick > sizeTick)
+            : sizeTicks.slice().reverse().find(tick => tick < sizeTick);
+        return requestSizeTick(next);
     }
 
     function toggle() {
@@ -781,6 +798,7 @@ PanelWindow {
 
     WindowPanelFrame {
         id: hubChrome
+        objectName: "apolloHubManagedFrame"
         managed: true
         widgetName: "Apollo Hub"
         widgetHeading: "APOLLO // HUB"
@@ -790,6 +808,10 @@ PanelWindow {
         prismExplanation: "Magenta identifies the Hub; cyan divides its workspace. Tesseract controls window size."
         currentSize: hub.managedSizeIds[hub.resizeLevel]
         sizeOptions: hub.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+        tesseractResizeParent: true
+        tesseractResizeProgress: hub.canResize ? hub.sizeTick : -1
+        tesseractResizeStops: hub.sizeStops
+        onManagedResizeProgressRequested: tick => hub.requestSizeTick(tick)
         onManagedSizeRequested: level => hub.requestWindowSize(level)
         onManagedCloseRequested: hub.menuOpen = false
         managedBodyItem: hubColumn

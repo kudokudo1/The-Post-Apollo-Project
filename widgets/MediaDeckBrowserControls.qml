@@ -293,14 +293,15 @@ Item {
                     ActionButton {
                         required property var modelData
                         objectName: modelData.object
-                        idleFillColor: selectKey ? bay.roundFaceCapColor
-                            : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.48))
+                        idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.green, 0.83))
+                            : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.89))
                             : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
                         moldedInkStates: bay.moldedKeys
                         readonly property bool selectKey: modelData.key === "A"
                         readonly property bool backKey: modelData.key === "B"
                         circularMoldedFace: selectKey || backKey
+                        hideMoldedBottomShadow: circularMoldedFace
                         beanMoldedFace: !circularMoldedFace
                         beanFacesLeft: modelData.key === "Y"
                         beanArcAroundNeighbor: beanMoldedFace
@@ -321,8 +322,11 @@ Item {
                         labelCenterOffsetX: beanFacesLeft ? 1.5 : 0
                         idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
-                        idleForegroundColor: selectKey ? Colors.green : idleContentGlowColor
-                        keepAvailableLabelInks: selectKey
+                        idleForegroundColor: selectKey ? Qt.lighter(Colors.green, 1.35)
+                            : backKey ? Qt.lighter(Colors.red, 1.50) : idleContentGlowColor
+                        keepAvailableLabelInks: circularMoldedFace
+                        contentGlowIdleOpacity: circularMoldedFace ? 0.61 : VisualLanguage.actionContentIdleOpacity
+                        contentGlowHoverOpacity: circularMoldedFace ? 0.78 : VisualLanguage.actionContentHoverOpacity
                         labelPixelSize: selectKey ? 16 : 13
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)

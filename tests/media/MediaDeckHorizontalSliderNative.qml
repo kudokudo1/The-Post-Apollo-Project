@@ -219,14 +219,17 @@ ShellRoot {
                 && !x.containmentMask.contains(Qt.point(x.width/2, x.height * 0.92))
                 && y.containmentMask.contains(Qt.point(y.width * 0.74, y.height/2))
                 && !y.containmentMask.contains(Qt.point(y.width * 0.08, y.height/2))
-                && Qt.colorEqual(a.idleForegroundColor, Colors.green)
-                && [b,x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
+                && Qt.colorEqual(a.idleForegroundColor, Qt.lighter(Colors.green, 1.35))
+                && Qt.colorEqual(b.idleForegroundColor, Qt.lighter(Colors.red, 1.50))
+                && [x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.omnitrix,Colors.red,Colors.cyan,Colors.yellow][i])
-                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Colors.shelfPlastic.base
-                        : i === 1 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.red, 0.48)) : browser.plasticMaterial.base)
+                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.green, 0.83))
+                        : i === 1 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.red, 0.89)) : browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight))
-                && [a,b].every(key => Qt.colorEqual(named(key,"moldedActionKeyFace").color,key.idleFillColor)),
-                "shaped hit masks; per-key idle light only, one plastic palette")) return false;
+                && [a,b].every(key => Qt.colorEqual(named(key,"moldedActionKeyFace").color,key.idleFillColor)
+                    && !named(key,"moldedActionKeyBottomShadow").visible
+                    && key.keepAvailableLabelInks && key.contentGlowIdleOpacity === 0.61),
+                "shaped hit masks; brighter round cap engravings and no rectangular bottom strokes")) return false;
         // Scan the filled socket from the exterior. Both facing shoulders
         // should cut in more than their opposite shoulders, despite rotation.
         function arcInset(key, along) {

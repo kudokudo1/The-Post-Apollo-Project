@@ -203,8 +203,12 @@ ShellRoot {
                                                 ["pause", Components.Colors.yellow],
                                                 ["next", Components.Colors.white]]) {
                     const key = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);
-                    const halo = h.find(key,"mediaDeckTransportArtworkHalo");
-                    if (!h.require(key && halo && !key.available && !halo.requestedVisible,
+                    const halo = key ? h.find(key,"mediaDeckTransportArtworkHalo") : null;
+                    if (!h.require(key && halo, "native transport mounted: " + action)) return;
+                    // The independent Radio fixture can make Play available.
+                    // Exercise both visual states regardless of loaded fixture state.
+                    key.available = false;
+                    if (!h.require(!halo.requestedVisible,
                                    "unavailable key emits no light: " + action)) return;
                     key.available = true;
                     const accented = action !== "next";

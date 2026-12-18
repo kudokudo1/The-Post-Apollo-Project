@@ -120,7 +120,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: searchCut.lipWidth + 2
                 sourceComponent: bay.searchGlassTexture
-                active: bay.visible && !!sourceComponent && width > 0 && height > 0
+                active: bay.visible && !!bay.searchGlassTexture
             }
 
             TextInput {

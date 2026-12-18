@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import "../components"
 
 // Physical-style browser controls. Search entry and media actions live
@@ -45,65 +44,17 @@ Item {
         }
 
 
-        // Physical reveal outside the input's unchanged inner magenta rim.
-        Shape {
+        // Same deep-cut paint as the deck rails. Focus still changes only
+        // the magenta engraving, not the typing footprint or the search row.
+        PlasticEngravedInset {
             id: searchCut
             objectName: "mediaDeckOuterSearchBevel"
             anchors.fill: queryBezel
-            anchors.margins: -3
+            anchors.margins: -5
             opacity: bay.decorationOpacity
-            readonly property color shade: Qt.darker(bay.plasticMaterial.recess, 2.35)
-            ShapePath {
-                strokeWidth: -1
-                fillColor: searchCut.shade
-                startX: 0; startY: 0
-                PathLine { x: searchCut.width; y: 0 }
-                PathLine { x: searchCut.width - 3; y: 3 }
-                PathLine { x: 3; y: 3 }
-                PathLine { x: 3; y: searchCut.height - 3 }
-                PathLine { x: 0; y: searchCut.height }
-                PathLine { x: 0; y: 0 }
-            }
-            ShapePath {
-                strokeWidth: -1
-                fillColor: Qt.alpha(bay.plasticMaterial.highlight, 0.38)
-                startX: searchCut.width; startY: 0
-                PathLine { x: searchCut.width; y: searchCut.height }
-                PathLine { x: 0; y: searchCut.height }
-                PathLine { x: 3; y: searchCut.height - 3 }
-                PathLine { x: searchCut.width - 3; y: searchCut.height - 3 }
-                PathLine { x: searchCut.width - 3; y: 3 }
-                PathLine { x: searchCut.width; y: 0 }
-            }
-        }
-
-        // Engrave the magenta line into the outside lip. It is paint
-        // only: the search field keeps its original position and hit area.
-        Shape {
-            id: searchLip
-            objectName: "mediaDeckSearchOuterMagentaLip"
-            anchors.fill: searchCut
-            anchors.margins: -1
-            opacity: bay.decorationOpacity
-            readonly property int activeWidth: searchInput.activeFocus ? 2 : 1
-            readonly property var outline: [
-                Qt.point(0, 0), Qt.point(width, 0), Qt.point(width, height),
-                Qt.point(0, height), Qt.point(0, 0)
-            ]
-            ShapePath {
-                strokeWidth: searchLip.activeWidth + 2
-                strokeColor: Qt.darker(bay.plasticMaterial.recess, 2.35)
-                fillColor: "transparent"
-                joinStyle: ShapePath.MiterJoin
-                PathPolyline { path: searchLip.outline }
-            }
-            ShapePath {
-                strokeWidth: searchLip.activeWidth
-                strokeColor: Colors.magenta
-                fillColor: "transparent"
-                joinStyle: ShapePath.MiterJoin
-                PathPolyline { path: searchLip.outline }
-            }
+            material: bay.plasticMaterial
+            ink: Colors.magenta
+            lipWidth: searchInput.activeFocus ? 2 : 1
         }
 
         Rectangle {
@@ -122,7 +73,7 @@ Item {
             PlasticControlRecess {
                 objectName: "mediaDeckSearchPlasticRecess"
                 anchors.fill: parent
-                anchors.margins: searchLip.activeWidth
+                anchors.margins: searchCut.lipWidth
                 material: bay.plasticMaterial
             }
 

@@ -16,6 +16,15 @@ Scope {
     readonly property bool permittedRoute: routeReady && (!requireOwnedPeer || ownedHifiPeer !== "")
     readonly property string routeKey: !permittedRoute ? "blocked" : ownedHifiRoute ? "owned:" + ownedHifiPeer : "shared"
     property string requestRoute: ""
+    // Empty leaves the legacy Weather caller unchanged. The Hi-Fi owner
+    // supplies one opaque version of its currently visible gesture context.
+    property string intentContext: ""
+    property string intentSelectionContext: ""
+    property string deferredMessage: ""
+    readonly property string deferredAction: queuedIntent ? queuedIntent.action : ""
+    property var queuedIntent: null
+    property var activeRequest: null
+    property int routeGeneration: 0
     // Legacy Hi-Fi leaves default; Weather RADIO uses a scoped catalog.
     // Only browsing/selection are per-client, MPD playback stays shared.
     property string radioClient: "default"
@@ -40,10 +49,47 @@ Scope {
         snapshot && snapshot.selection ? snapshot.selection : null
     property var inspectedItem: null
 
-    function issue(action, additionalArgs) {
-        // One CLI request at a time. Never overlap a transport command and
-        // polling snapshot or accidentally target a different MPD item.
-        if (commandProcess.running || !permittedRoute)
+    function ownerStamp(value) {
+        return value && /^[0-9a-f]{32}$/.test(String(value.ownerEpoch || ""))
+                && Number.isInteger(value.generation) && value.generation >= 0
+            ? {epoch: value.ownerEpoch, generation: value.generation} : null;
+    }
+
+    function sameOwner(a, b) {
+        return !!(a && b && a.epoch === b.epoch && a.generation === b.generation);
+    }
+
+    function playTarget(value) {
+        const entry = value?.loaded;
+        const ref = entry?.ref;
+        const queueId = String(entry?.queueId || "");
+        const stageId = String(entry?.stageId || "");
+        const legacy = /^[0-9]+$/.test(queueId) && !stageId;
+        const staged = !queueId && ownedHifiRoute && requireOwnedPeer && !!ownedHifiPeer
+            && /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(stageId)
+            && ["radio-browser", "direct-stream"].includes(ref?.source);
+        if ((!legacy && !staged) || !ref
+                || !["local-mpd", "radio-browser", "direct-stream"].includes(ref.source)
+                || typeof ref.id !== "string" || !ref.id.length || ref.id.length > 4096)
+            return null;
+        return {queueId: queueId, stageId: stageId, source: ref.source, id: ref.id};
+    }
+
+    function samePlayTarget(a, b) {
+        return !!(a && b && a.queueId === b.queueId && a.stageId === b.stageId && a.source === b.source && a.id === b.id);
+    }
+
+    function cancelDeferredIntent(reason) {
+        const candidate = queuedIntent;
+        if (!candidate) return false;
+        queuedIntent = null;
+        deferredMessage = reason || (candidate.action.toUpperCase() + " CANCELED // CONTEXT CHANGED");
+        if (candidate.action === "load") loadFinished(null);
+        return true;
+    }
+
+    function startRequest(action, args, expected, target) {
+        if (commandProcess.running || activeRequest || !permittedRoute)
             return false;
         const argv = [
             "/usr/bin/python3",
@@ -53,14 +99,85 @@ Scope {
             argv.push("--owned-hifi");
             if (ownedHifiPeer) argv.push("--owned-hifi-peer",ownedHifiPeer);
         }
+        if (expected)
+            argv.push("--expect-owner-epoch", expected.epoch, "--expect-generation", String(expected.generation));
         argv.push(action);
-        const args = additionalArgs || [];
         for (let i = 0; i < args.length; i++)
             argv.push(String(args[i]));
+        if (target)
+            argv.push(target.stageId ? "--expect-stage-id" : "--expect-queue-id",
+                      target.stageId || target.queueId, "--expect-source", target.source,
+                      "--expect-media-id=" + target.id);
         pendingAction = action;
         requestRoute = routeKey;
+        activeRequest = {action: action, route: routeKey, generation: routeGeneration,
+                         client: radioClient, deferred: !!expected, loadReported: false};
         commandProcess.exec(argv);
         return true;
+    }
+
+    function issue(action, additionalArgs) {
+        const args = (additionalArgs || []).map(value => String(value));
+        if (!permittedRoute) return false;
+        if (!activeRequest && !commandProcess.running) {
+            if (action !== "snapshot") deferredMessage = "";
+            return startRequest(action, args, null, null);
+        }
+        if (!intentContext || action === "snapshot" || activeRequest?.action !== "snapshot")
+            return false;
+        if (action === "stop") {
+            cancelDeferredIntent("PENDING ACTION CANCELED // RETRY STOP");
+            if (deferredMessage !== "PENDING ACTION CANCELED // RETRY STOP")
+                deferredMessage = "STOP NOT SENT // RETRY AFTER STATUS CHECK";
+            return false;
+        }
+        if (queuedIntent) {
+            deferredMessage = queuedIntent.action.toUpperCase() + " PENDING // NEW ACTION NOT SENT";
+            return false;
+        }
+        if (!["search", "inspect", "select", "load", "play"].includes(action)
+                || (action === "load" && !args.includes("--uri"))) {
+            deferredMessage = action.toUpperCase() + " NOT SENT // RETRY AFTER STATUS CHECK";
+            return false;
+        }
+        const expected = ownerStamp(snapshot);
+        const target = action === "play" ? playTarget(snapshot) : null;
+        if (!expected || (action === "play" && (!target || snapshot?.session?.observed !== true))) {
+            deferredMessage = action.toUpperCase() + " NOT SENT // WAIT FOR VERIFIED STATUS";
+            return false;
+        }
+        queuedIntent = {action: action, args: args, context: intentContext, route: routeKey,
+                        selectionContext: action === "search" ? null : intentSelectionContext,
+                        generation: routeGeneration, client: radioClient,
+                        expected: expected, target: target};
+        deferredMessage = action.toUpperCase() + " PENDING // CHECKING PLAYER";
+        // true means ownership of the user gesture was accepted; only the
+        // actual command receipt (or cancellation) completes a LOAD.
+        return true;
+    }
+
+    function drainDeferred(fresh) {
+        const candidate = queuedIntent;
+        if (!candidate) return;
+        if (!fresh || !sameOwner(candidate.expected, ownerStamp(snapshot))
+                || (candidate.action === "play" && (snapshot?.session?.observed !== true
+                    || !samePlayTarget(candidate.target, playTarget(snapshot))))) {
+            cancelDeferredIntent(candidate.action.toUpperCase() + " NOT SENT // PLAYER STATUS CHANGED");
+            return;
+        }
+        if (!intentContext || candidate.context !== intentContext || candidate.route !== routeKey
+                || candidate.generation !== routeGeneration || candidate.client !== radioClient
+                || (candidate.selectionContext !== null && candidate.selectionContext !== intentSelectionContext)) {
+            cancelDeferredIntent();
+            return;
+        }
+        // No second queue/implicit PLAY. Start this exact request once.
+        if (startRequest(candidate.action, candidate.args, candidate.expected, candidate.target)) {
+            queuedIntent = null;
+            deferredMessage = candidate.action.toUpperCase() + " SENT // WAITING FOR PLAYER";
+        } else {
+            cancelDeferredIntent(candidate.action.toUpperCase() + " NOT SENT // RETRY");
+        }
     }
 
     function refresh() {
@@ -117,6 +234,10 @@ Scope {
     }
 
     function loadSelectedMedia() {
+        if (intentContext) {
+            if (selection?.source === "direct-stream") return loadRadio(selection.id);
+            return loadMedia(selection);
+        }
         if (radioClient !== "default")
             return issue("load", ["--client", radioClient]);
         return issue("load", []);
@@ -157,26 +278,37 @@ Scope {
         return issue(cmd[0], cmd.slice(1));
     }
 
-    function acceptResponse(raw) {
+    function reportLoad(ref) {
+        if (!activeRequest || activeRequest.action !== "load" || activeRequest.loadReported)
+            return;
+        activeRequest.loadReported = true;
+        loadFinished(ref);
+    }
+
+    function commandFailed(reason) {
+        reportLoad(null);
+        errorText = reason;
+        message = errorText;
+        if (activeRequest?.deferred) deferredMessage = reason;
+        return false;
+    }
+
+    function acceptResponse(raw, exitCode) {
         let payload;
         try {
             payload = JSON.parse(String(raw || ""));
-            if (!payload || payload.version !== 1 || typeof payload.ok !== "boolean")
+            if (!payload || payload.version !== 1 || typeof payload.ok !== "boolean"
+                    || (payload.ok && (!payload.result || typeof payload.result !== "object"
+                        || Array.isArray(payload.result))))
                 throw new Error("Unexpected controller response");
         } catch (err) {
-            if (pendingAction === "load") loadFinished(null);
-            errorText = "BAD CONTROLLER RESPONSE";
-            message = errorText;
-            return;
+            return commandFailed("BAD CONTROLLER RESPONSE");
         }
-        if (!payload.ok) {
-            if (pendingAction === "load") loadFinished(null);
-            errorText = payload.error
-                ? String(payload.error.code || "CONTROLLER REFUSED")
-                : "CONTROLLER REFUSED";
-            message = errorText;
-            return;
-        }
+        if (payload.ok && exitCode !== 0)
+            return commandFailed("CONTROLLER RESPONSE NOT VERIFIED");
+        if (!payload.ok)
+            return commandFailed(payload.error
+                ? String(payload.error.code || "CONTROLLER REFUSED") : "CONTROLLER REFUSED");
         errorText = "";
         if (pendingAction === "snapshot") {
             snapshot = payload.result;
@@ -193,48 +325,78 @@ Scope {
             } else if (pendingAction === "inspect" && payload.result.item) {
                 inspectedItem = payload.result.item;
             }
+            const receipt = ownerStamp(payload);
+            const prior = ownerStamp(snapshot);
+            if (receipt && (prior?.epoch === receipt.epoch || !prior))
+                snapshot = Object.assign({}, snapshot || {},
+                                         {ownerEpoch: receipt.epoch, generation: receipt.generation});
+            else if (receipt && prior.epoch !== receipt.epoch)
+                snapshot = null;  // Do not relabel data from a previous controller.
             if (pendingAction === "load") {
                 const result=payload.result;
                 const ref=result?.loaded?.ref;
                 if (ref && result.commandIssued === true) {
                     snapshot=Object.assign({},snapshot || {},{loaded:result.loaded,session:result.session,radioHealth:null});
-                    loadFinished(ref);
-                } else loadFinished(null);
+                    reportLoad(ref);
+                } else return commandFailed("LOAD NOT CONFIRMED");
             }
+            if (activeRequest?.deferred) deferredMessage = "";
             // A successful command result is NOT evidence of audible output.
             message = pendingAction.toUpperCase() + " / COMMAND ACCEPTED";
-            followup.start();
+            followup.restart();
         }
+        return true;
     }
 
-    onRouteKeyChanged: {
-        if (pendingAction === "load") loadFinished(null);
+    function finishRequest(request, raw, exitCode, exitStatus) {
+        if (!request || activeRequest !== request || commandProcess.running)
+            return;
+        let fresh = false;
+        if (request.generation === routeGeneration && request.route === routeKey && request.client === radioClient) {
+            if (exitStatus !== 0 || (exitCode !== 0 && !String(raw || "").trim()))
+                commandFailed("CONTROLLER CONNECTION FAILED");
+            else
+                fresh = acceptResponse(raw,exitCode);
+        }
+        pendingAction = "";
+        requestRoute = "";
+        activeRequest = null;
+        if (request.action === "snapshot") drainDeferred(fresh);
+        if (permittedRoute && polling && request.generation !== routeGeneration)
+            followup.restart();
+    }
+
+    function invalidateRoute() {
+        routeGeneration++;
+        cancelDeferredIntent();
+        reportLoad(null);
         requestRoute="";
         snapshot=null;
         inspectedItem=null;
         errorText="";
         message="SELECT A STATION TO LOAD";
         followup.stop();
-        if (commandProcess.running) commandProcess.running=false;
-        if (permittedRoute && polling) followup.restart();
+        // An already-dispatched user command could be mutating its old
+        // backend. Never preempt it or accept its response as the new route.
+        if (permittedRoute && polling && !activeRequest) followup.restart();
     }
+
+    onRouteKeyChanged: invalidateRoute()
+    onRadioClientChanged: invalidateRoute()
+    onIntentContextChanged: if (queuedIntent && queuedIntent.context !== intentContext) cancelDeferredIntent()
+    onIntentSelectionContextChanged: if (queuedIntent && queuedIntent.selectionContext !== null
+                                            && queuedIntent.selectionContext !== intentSelectionContext)
+                                        cancelDeferredIntent()
+    onPollingChanged: if (!polling) cancelDeferredIntent()
 
     Process {
         id: commandProcess
-        onExited: if (exitCode !== 0 && bridge.pendingAction === "load") bridge.loadFinished(null)
-
-        stdout: StdioCollector {
-            onStreamFinished: if (bridge.requestRoute === bridge.routeKey) bridge.acceptResponse(text)
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const detail = String(text || "").trim();
-                if (detail.length > 0 && bridge.requestRoute === bridge.routeKey) {
-                    bridge.errorText = "CONTROLLER CONNECTION FAILED";
-                    bridge.message = bridge.errorText;
-                }
-            }
+        stdout: StdioCollector { id: stdoutCollector }
+        onExited: function(exitCode, exitStatus) {
+            const request=bridge.activeRequest;
+            const raw=stdoutCollector.text;
+            // A new Process.exec is only allowed after this Process retires.
+            Qt.callLater(() => bridge.finishRequest(request,raw,exitCode,exitStatus));
         }
     }
 

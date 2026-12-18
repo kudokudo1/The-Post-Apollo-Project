@@ -118,7 +118,9 @@ PanelWindow {
             sourceComponent: Shape {
                 id: facets
                 objectName: "mediaDeckCassetteRimFacets"
-                readonly property real edgeInset: pocket.inner - 1
+                // Keep the subpixel ink on pixel centers rather than
+                // between raster samples in the standard 1× deck view.
+                readonly property real edgeInset: Math.floor(pocket.inner - 1) + 0.5
                 readonly property color strong: Qt.alpha(pocket.plasticHighlight, 0.72)
                 readonly property color soft: Qt.alpha(pocket.plasticHighlight, 0.42)
                 ShapePath {

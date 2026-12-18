@@ -9,14 +9,16 @@ Item {
     readonly property alias hitShape: socket
 
     function outline(w, h) {
-        function point(x,y) { return (x*w) + " " + (y*h); }
-        return "M " + point(.19,.05)
-            + " C " + point(.43,-.05) + " " + point(.83,.02) + " " + point(.94,.27)
-            + " C " + point(1.01,.43) + " " + point(1.01,.71) + " " + point(.88,.85)
-            + " C " + point(.71,1.01) + " " + point(.35,1.01) + " " + point(.15,.93)
-            + " C " + point(-.02,.87) + " " + point(.01,.76) + " " + point(.13,.67)
-            + " C " + point(.28,.53) + " " + point(.28,.45) + " " + point(.13,.33)
-            + " C " + point(-.01,.21) + " " + point(.02,.11) + " " + point(.19,.05) + " Z";
+        // Draft the upper shoulder with its shallow relief facing down
+        // toward A, then mirror only the outline for the lower shoulder.
+        function point(x, y) { return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h); }
+        return "M " + point(.24,.08)
+            + " C " + point(.40,.00) + " " + point(.60,.00) + " " + point(.76,.08)
+            + " C " + point(.91,.16) + " " + point(.99,.31) + " " + point(.98,.54)
+            + " C " + point(.97,.78) + " " + point(.88,.94) + " " + point(.71,.94)
+            + " C " + point(.57,.78) + " " + point(.43,.78) + " " + point(.29,.94)
+            + " C " + point(.12,.94) + " " + point(.03,.78) + " " + point(.02,.54)
+            + " C " + point(.01,.31) + " " + point(.09,.16) + " " + point(.24,.08) + " Z";
     }
 
     Shape {

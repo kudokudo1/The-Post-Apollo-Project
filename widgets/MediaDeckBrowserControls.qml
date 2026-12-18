@@ -321,7 +321,8 @@ Item {
             TextMetrics { id: resultsL; font: resultsMetric.font; text: "l" }
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
-                anchors { top: viewMetrics.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 3 }
+                anchors { top: viewMetrics.bottom; topMargin: 3 }
+                x: faceCluster.x + faceCluster.beanX
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys
@@ -331,11 +332,11 @@ Item {
                 }) : null
                 width: Math.min(parent.width, 76)
                 height: 16
-                visible: bay.deckHost.catalogSource === "radio-browser"
                 label: "NEXT 50"
                 labelPixelSize: 9
-                available: bay.localBrowser && !!bay.deckHost.nextBrowseCursor && !bay.controller.busy
-                onClicked: bay.deckHost.nextRadioPage()
+                available: bay.localBrowser && bay.deckHost.catalogSource === "radio-browser"
+                    && !!bay.deckHost.nextBrowseCursor && !bay.controller.busy
+                onClicked: if (available) bay.deckHost.nextRadioPage()
             }
         }
 

@@ -289,10 +289,11 @@ ShellRoot {
                 console.info("HIFI_MIRRORED_OUTER_EDGES_PASS", mode, frame.width, railX, stickX, inputRight);
                 const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
-                if (!h.require(pager && viewKey && !pager.visible
-                        && Math.abs(pager.mapToItem(diamond,pager.width/2,0).x-diamond.width/2) <= 0.5
+                const xKey = h.find(diamond,"mediaDeckBrowserLoadKey");
+                if (!h.require(pager && viewKey && xKey && pager.visible && !pager.available
+                        && Math.abs(pager.mapToItem(diamond,0,0).x-xKey.x) <= 0.5
                         && pager.y === view.y + view.height + 3,
-                        "Radio page key stays under the fixed cluster spacer and off in Library"))
+                        "NEXT 50 remains visible under X and refuses input outside Radio"))
                     return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0

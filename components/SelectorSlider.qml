@@ -14,6 +14,7 @@ Rectangle {
     // Optional numeric fill ink; existing controls inherit their original accent.
     property color valueFillColor: accentColor
     property color horizontalGrooveGlowColor: "transparent"
+    property color horizontalTickColor: railInk
     property color handleColor: Colors.white
     // Diagnostic hardware opts in; existing vertical controls remain unchanged.
     property bool responsiveHardware: false
@@ -1188,6 +1189,7 @@ Rectangle {
         Repeater {
             model: slider.validStepDomain ? Math.min(slider.stepDetentCount, 9) : 0
             Rectangle {
+                objectName: "selectorHorizontalTick"
                 required property int index
                 readonly property int detent: Math.round(index * (slider.stepDetentCount - 1)
                     / Math.max(1, Math.min(slider.stepDetentCount, 9) - 1))
@@ -1196,7 +1198,7 @@ Rectangle {
                 y: 1
                 width: 1
                 height: index % 2 === 0 ? 4 : 2
-                color: slider.railInk
+                color: slider.horizontalTickColor
                 opacity: slider.enabledSlider ? 0.68 : 0.3
             }
         }

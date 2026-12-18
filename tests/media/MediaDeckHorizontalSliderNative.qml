@@ -114,12 +114,18 @@ ShellRoot {
     function verifySeekPaint(scale, otherScale) {
         const fill = named(scale, "selectorHorizontalProgressFill");
         const halo = named(scale, "selectorHorizontalGrooveGlow");
+        const lip = named(scale, "selectorInsetRailBevel");
+        const tick = named(scale, "selectorHorizontalTick");
+        const otherTick = named(otherScale, "selectorHorizontalTick");
         const otherFill = named(otherScale, "selectorHorizontalProgressFill");
         return verify(fill && fill.visible && Qt.colorEqual(fill.color, Colors.magenta)
                     && halo && Qt.colorEqual(halo.color, Colors.magenta)
+                    && lip && Qt.colorEqual(lip.ink, Colors.magenta)
+                    && tick && Qt.colorEqual(tick.color, Colors.white)
+                    && otherTick && Qt.colorEqual(otherTick.color, otherScale.railInk)
                     && otherFill && Qt.colorEqual(otherFill.color, Colors.cyan)
                     && !named(otherScale, "selectorHorizontalGrooveGlow"),
-                    "seek progress and groove halo magenta; Volume keeps its cyan palette");
+                    "seek border, progress and halo magenta; white ticks; Volume palette unchanged");
     }
     function verifyTrackHandle(rail, mixer) {
         const thumb = named(rail, "selectorHardwareThumb");
@@ -378,7 +384,7 @@ ShellRoot {
                 if (!verify(rails.every((rail, index) => rail && rail.depth === 2.5 && bevel.depth === 5
                                 && !Qt.colorEqual(rail.seat, bevel.seat)
                                 && Qt.colorEqual(rail.reflection, bevel.reflection)
-                                && Qt.colorEqual(rail.ink, index === 1 ? harness.finish.edge : Colors.cyan))
+                                && Qt.colorEqual(rail.ink, index === 0 ? Colors.magenta : index === 1 ? harness.finish.edge : Colors.cyan))
                             && !named(vs,"selectorInsetRailBevel"), "shallower slider cut; search and mixer keep their original depths")) return;
                 const facings = [bevel].concat(rails).map(inset => named(inset, "plasticInsetOuterFacet"));
                 if (!verify(facings.every(facet => facet && facet.visible && facet.x === -2 && facet.y === -2
@@ -458,6 +464,8 @@ ShellRoot {
                 player.canSeek = false;
                 const inactiveFill = named(ss, "selectorHorizontalProgressFill");
                 if (!verify(ss.unpoweredMoldedSlider && inactiveFill && !inactiveFill.visible
+                        && Qt.colorEqual(named(ss,"selectorHorizontalTick").color, harness.finish.edge)
+                        && Qt.colorEqual(named(ss,"selectorInsetRailBevel").ink, harness.finish.edge)
                         && !named(ss, "selectorHorizontalGrooveGlow"),
                         "unavailable scrubber retains opaque gray paint with no glow")) return;
                 if (!verifyTrackHandle(picker, vs) || !verifyFaceKeys()) return;

@@ -88,7 +88,15 @@ class DeckRadioController(MediaController):
             args["source"] = SOURCE
         if op == "load":
             args["autoplay"] = False
+        previous = self.owned_active
         result = super().dispatch(op, args)
+        # Explicit Stop or verified station handoff disarms the earlier local
+        # HTTP reader. Merely browsing, selecting or staging does not stop it.
+        if previous and (op == "stop" or (op == "play" and self.owned_active
+                                        and previous.get("queueId") != self.owned_active.get("queueId"))):
+            cancel = getattr(self.backends["mpd"].radio_relay, "cancel_delivery", None)
+            if callable(cancel):
+                cancel(previous.get("cueUri"))
         if op == "snapshot":
             result["sources"] = [self.sources[SOURCE].describe()]
         loaded = result.get("loaded")
@@ -151,7 +159,7 @@ def run(name: str, serial: int) -> None:
                     raise RuntimeError("Hi-Fi Radio player did not start")
                 gain = DedicatedHifiGain(root, mpd, target=name, output_name=DECK_RADIO_OUTPUT_NAME)
                 backend = DeckRadioMpdBackend(gain)
-                relay = RadioStreamRelay()
+                relay = RadioStreamRelay(retry=True)
                 with DeckRadioServer(str(destination), DeckRadioController(backend, gain, relay)) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)

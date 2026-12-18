@@ -3,6 +3,8 @@ import http.client
 import io
 import ipaddress
 import socket
+import ssl
+import time
 import sys
 import threading
 import unittest
@@ -239,6 +241,110 @@ class RadioRelayTests(unittest.TestCase):
             if peer is not None:
                 peer.join(5)
             relay.close()
+
+    def test_dedicated_retry_keeps_one_local_response_and_caps_attempts(self):
+        from urllib.request import urlopen
+        calls = []
+        class Connection:
+            def close(self):
+                pass
+        class Interrupted(StubResponse):
+            def read(self, n):
+                chunk = super().read(n)
+                if not chunk:
+                    raise TimeoutError("synthetic upstream stall")
+                return chunk
+        def opener(uri):
+            calls.append(uri)
+            if len(calls) == 2:
+                raise ConnectionResetError("synthetic reconnect failure")
+            return Connection(), Interrupted(content=b"audio-A" if len(calls) == 1 else b"audio-B")
+        with patch("radio_stream_relay._RETRY_BACKOFF", (.01, .01, .01)):
+            relay = RadioStreamRelay(opener=opener, retry=True)
+            try:
+                endpoint = relay.register(URL_A)
+                with urlopen(endpoint, timeout=2) as response:
+                    self.assertEqual(response.read(), b"audio-Aaudio-Baudio-B")
+                self.assertEqual(calls, [URL_A] * 4)
+                self.assertEqual(relay.health(endpoint), {"state": "failed",
+                    "errorCode": "STREAM_RETRY_EXHAUSTED", "bytesReceived": 21})
+            finally:
+                relay.close()
+
+    def test_nontransient_reconnect_and_initial_failure_are_not_retried(self):
+        from urllib.request import urlopen
+        from urllib.error import HTTPError
+        class Connection:
+            def close(self):
+                pass
+        for failure in (MediaBackendError("STREAM_DNS_BLOCKED", "restricted"),
+                        MediaBackendError("STREAM_HTTP", "redirect"),
+                        MediaBackendError("STREAM_FORMAT", "wrong format"),
+                        ssl.SSLCertVerificationError("bad certificate")):
+            calls = []
+            def opener(uri):
+                calls.append(uri)
+                if len(calls) == 2:
+                    raise failure
+                return Connection(), StubResponse(content=b"MP3")
+            with patch("radio_stream_relay._RETRY_BACKOFF", (.01, .01, .01)):
+                relay = RadioStreamRelay(opener=opener, retry=True)
+                try:
+                    endpoint = relay.register(URL_A)
+                    with urlopen(endpoint, timeout=2) as response:
+                        self.assertEqual(response.read(), b"MP3")
+                    self.assertEqual(calls, [URL_A, URL_A])
+                    self.assertEqual(relay.health(endpoint)["state"], "failed")
+                finally:
+                    relay.close()
+        calls = []
+        def initial_failure(uri):
+            calls.append(uri)
+            raise TimeoutError("synthetic first connection failure")
+        relay = RadioStreamRelay(opener=initial_failure, retry=True)
+        try:
+            with self.assertRaises(HTTPError) as err:
+                urlopen(relay.register(URL_A), timeout=2)
+            err.exception.close()
+            self.assertEqual(calls, [URL_A])
+        finally:
+            relay.close()
+
+    def test_stop_or_decoder_disconnect_cancels_retry_and_explicit_replay_works(self):
+        from urllib.request import urlopen
+        class Connection:
+            def close(self):
+                pass
+        for action in ("stop", "disconnect"):
+            calls = []
+            def opener(uri):
+                calls.append(uri)
+                return Connection(), StubResponse(content=b"A")
+            with self.subTest(action=action), patch("radio_stream_relay._RETRY_BACKOFF", (.45,)):
+                relay = RadioStreamRelay(opener=opener, retry=True)
+                try:
+                    endpoint = relay.register(URL_A)
+                    with urlopen(endpoint, timeout=2) as response:
+                        self.assertEqual(response.read(1), b"A")
+                        deadline = time.monotonic() + 2
+                        while relay.health(endpoint)["state"] != "reconnecting":
+                            self.assertLess(time.monotonic(), deadline)
+                            time.sleep(.005)
+                        if action == "stop":
+                            relay.cancel_delivery(endpoint)
+                            self.assertEqual(response.read(), b"")
+                    deadline = time.monotonic() + 2
+                    while relay._readers:
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.005)
+                    self.assertEqual(calls, [URL_A])
+                    self.assertTrue(relay.owns(endpoint))
+                    with urlopen(endpoint, timeout=2) as response:
+                        self.assertEqual(response.read(1), b"A")
+                        relay.cancel_delivery(endpoint)
+                    self.assertEqual(calls, [URL_A, URL_A])
+                finally:
+                    relay.close()
 
     def test_empty_stream_has_explicit_status(self):
         class Noop:

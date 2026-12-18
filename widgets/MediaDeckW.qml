@@ -13,7 +13,16 @@ import "../components"
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
-    property var weatherRadioGain: null
+    property var weatherRadioStatus: null
+    signal weatherRadioOpenRequested()
+    readonly property bool weatherBrowserVisible:
+        transportMode === "mpd" && catalogSource === "weather-radio"
+    property bool passiveLibraryReturn: false
+    function openWeatherRadio() {
+        if (!menuOpen || !weatherBrowserVisible) return false;
+        weatherRadioOpenRequested();
+        return true;
+    }
 
     property bool menuOpen: false
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
@@ -490,9 +499,12 @@ PanelWindow {
     }
 
     function toggleCatalogSource() {
+        const previous = catalogSource;
+        passiveLibraryReturn = previous === "weather-radio";
         catalogSource = catalogSource === "local-mpd" ? "radio-browser"
             : catalogSource === "radio-browser" ? "youtube"
-            : catalogSource === "youtube" ? "direct-stream" : "local-mpd";
+            : catalogSource === "youtube" ? "direct-stream"
+            : catalogSource === "direct-stream" ? "weather-radio" : "local-mpd";
         navigationZone = 0;
         browseIndex = 0;
         browserStatus = catalogSource === "youtube"
@@ -501,18 +513,22 @@ PanelWindow {
               ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
               : catalogSource === "direct-stream"
                 ? "RADIO PRESET / SELECT THEN LOAD / NO AUTOPLAY"
-                : "LOCAL MPD LIBRARY";
-        if (catalogSource === "local-mpd") hifiSetup.activateLibrary();
+                : weatherBrowserVisible ? "WEATHER RADIO / SEPARATE PLAYER" : "LOCAL MPD LIBRARY";
+        if (catalogSource === "local-mpd" && !passiveLibraryReturn) hifiSetup.activateLibrary();
         if (requestsGuardedSource(catalogSource) && !verifiedGuardedRadio)
             browserStatus = "START THE INDEPENDENT LIBRARY PLAYER FOR GUARDED RADIO";
     }
 
     function searchLibrary() {
+        if (weatherBrowserVisible) return;
         if (catalogSource === "direct-stream") {
             browserStatus = "RADIO / USE SELECT THEN LOAD";
             return;
         }
-        if (catalogSource === "local-mpd") hifiSetup.activateLibrary();
+        if (catalogSource === "local-mpd") {
+            passiveLibraryReturn = false;
+            hifiSetup.activateLibrary();
+        }
         const query = browserControls.queryText;
         if (!query.trim() && catalogSource !== "radio-browser") {
             browserStatus = "ENTER A SEARCH QUERY";
@@ -585,6 +601,42 @@ PanelWindow {
 
     // Screen ink shares the ordinary Post Apollo hash glow. Keep the
     // texture source separate from the shadow, and retire it when hidden.
+    component MediaDeckWeatherRadioMode: Item {
+        id: panel
+        property var material: null
+        property var observation: null
+        signal openRequested()
+
+        Column {
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            spacing: 5
+            HiFiScreenText {
+                objectName: "mediaDeckWeatherRadioStatus"
+                width: parent.width
+                font.pixelSize: 10
+                elide: Text.ElideRight
+                color: panel.observation?.playing ? Colors.green : Colors.cyan
+                text: !panel.observation?.attached ? "WEATHER RADIO / START SEPARATE IN WEATHER"
+                    : "WEATHER RADIO / " + (panel.observation.state === "play" ? "PLAYING"
+                        : panel.observation.state === "pause" ? "PAUSED" : "READY")
+                        + (panel.observation.level === null ? "" : " / VOL " + panel.observation.level + "%")
+            }
+            ActionButton {
+                objectName: "mediaDeckOpenWeatherRadio"
+                width: Math.min(154, parent.width)
+                height: 23
+                label: "OPEN WEATHER RADIO"
+                labelPixelSize: 10
+                available: panel.visible
+                moldedInkStates: !!panel.material
+                plasticMaterial: panel.material
+                idleFillColor: panel.material?.base ?? Colors.black
+                idleBorderColor: panel.material?.edge ?? Colors.dark
+                onClicked: if (available) panel.openRequested()
+            }
+        }
+    }
+
     component HiFiScreenText: Item {
         id: screenLabel
 
@@ -966,7 +1018,8 @@ PanelWindow {
                 HiFiScreenText {
                     anchors { left: parent.left; top: parent.top }
                     text: deck.transportMode === "mpd"
-                        ? "HI-FI / MUSIC BROWSER" : "DISPLAY / EXTERNAL PLAYER"
+                        ? (deck.weatherBrowserVisible ? "HI-FI / WEATHER RADIO" : "HI-FI / MUSIC BROWSER")
+                        : "DISPLAY / EXTERNAL PLAYER"
                     color: Colors.cyan
                     font.pixelSize: 16
                 }
@@ -1003,7 +1056,8 @@ PanelWindow {
                               right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ("RESULTS / " + deck.catalogSource.toUpperCase()
+                        ? (deck.weatherBrowserVisible ? "LOWER CONTROLS / HI-FI PLAYBACK"
+                           : "RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
                         : "CONTROLS THE CHOSEN STREAM"
                     color: Colors.cyan
@@ -1073,6 +1127,17 @@ PanelWindow {
                     }
                 }
 
+                MediaDeckWeatherRadioMode {
+                    anchors {
+                        top: parent.top; topMargin: 91
+                        left: parent.left; right: parent.right
+                        bottom: parent.bottom; bottomMargin: 26
+                    }
+                    visible: deck.weatherBrowserVisible
+                    material: deck.plasticMaterial
+                    observation: deck.weatherRadioStatus
+                    onOpenRequested: deck.openWeatherRadio()
+                }
                 Flickable {
                     id: resultViewport
                     anchors {
@@ -1080,7 +1145,7 @@ PanelWindow {
                         left: parent.left; right: parent.right
                         bottom: parent.bottom; bottomMargin: 26
                     }
-                    visible: deck.transportMode === "mpd"
+                    visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible
                     clip: true
                     contentWidth: width
                     contentHeight: resultList.implicitHeight
@@ -1144,7 +1209,8 @@ PanelWindow {
                     objectName: "mediaDeckDeferredBrowserStatus"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
-                        ? (deck.deferredBrowserStatus
+                        ? (deck.weatherBrowserVisible ? "WEATHER CONTROLS IN WEATHER STATION"
+                           : deck.deferredBrowserStatus
                            ? deck.deferredBrowserStatus
                            : headless.errorText
                            ? "ERROR: " + headless.errorText
@@ -1312,7 +1378,6 @@ PanelWindow {
                         }
                         shiftCandidate = false;
                         if (browserControls.searchEditing || ownedGain.sliderHasFocus || seekBar.sliderHasFocus
-                                || weatherGain.sliderHasFocus
                                 || event.modifiers !== Qt.NoModifier)
                             return;
                         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -1565,9 +1630,7 @@ PanelWindow {
                         objectName: "mediaDeckOwnedGain"
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
-                            left: parent.left
-                            right: weatherGain.visible ? weatherGain.left : parent.right
-                            rightMargin: weatherGain.visible ? 8 : 0
+                            left: parent.left; right: parent.right
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
@@ -1591,18 +1654,6 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                         }
-                    }
-
-                    MediaDeckWeatherRadioGain {
-                        id: weatherGain
-                        objectName: "mediaDeckWeatherRadioGain"
-                        anchors { top: ownedGain.top; right: parent.right }
-                        width: Math.floor(parent.width * 0.44)
-                        height: ownedGain.height
-                        visible: deck.menuOpen && deck.transportMode === "mpd"
-                                 && deck.catalogSource === "radio-browser"
-                        gainPort: deck.weatherRadioGain
-                        plasticMaterial: deck.sliderPlastic
                     }
 
                     ShelfEngravedText {

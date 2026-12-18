@@ -176,7 +176,7 @@ try:
             raise
         print(next(line for line in output.splitlines() if "WEATHER_RADIO_ROUTE_PASS" in line))
         if os.environ.get("PA_WEATHER_ROUTE_TEST_DECK") == "1":
-            print(next(line for line in output.splitlines() if "WEATHER_RADIO_DECK_GAIN_PASS" in line))
+            print(next(line for line in output.splitlines() if "WEATHER_RADIO_DECK_MODE_PASS" in line))
         assert not default_socket().exists()
         assert other("snapshot")["session"]["state"] == "play"
         assert other("hifi_gain_read")["percent"] == 62

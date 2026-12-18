@@ -51,8 +51,10 @@ For the additional mounted, hardware-free click witness, add
 test-only provider and guarded relay fixture, actual isolated MPD and PipeWire,
 and no host audio hardware, real station network, or installed configuration.
 
-Hi-Fi's **RADIO** browser also shows a separate **WEATHER RADIO** gain
-control. It stays disabled until **START SEPARATE** has succeeded in
-Weather. The fader only uses the authenticated Weather owner's gain;
-it cannot start, stop, retune or change outputs, and leaves Hi-Fi's
-existing fader and transport independent. This does not combine queues.
+Hi-Fi cycles Library → Radio → YouTube → Preset → **Weather** in its
+source button. Weather displays the separate owner's verified state and
+volume without switching playback or moving the bottom controls.
+**OPEN WEATHER RADIO** opens the existing Weather Radio terminal pane,
+which keeps its own verified gain and playback controls. Opening that
+view does not start the separate owner; use **START SEPARATE** there if
+needed. Neither Hi-Fi nor Weather queues are combined.

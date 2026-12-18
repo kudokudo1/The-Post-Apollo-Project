@@ -9,6 +9,9 @@ Item {
     visible: false
     property bool localOpen: false
     property bool librarySelected: true
+    // Returning from the passive Weather browser must not auto-start even
+    // if a saved Library output exists; explicit setup remains available.
+    property bool automaticSetupAllowed: true
     readonly property bool guardedRadioForced: Quickshell.env("POST_APOLLO_HIFI_DECK_GUARDED_RADIO") === "1"
     readonly property bool guardedRadioDesired: preference.guardedRadio === true
     // Custody of an in-flight or running player is fixed by its launch arguments.
@@ -120,7 +123,7 @@ Item {
     }
     function startFromLibrary(folder) {
         const output=suggestedOutput
-        if (!localOpen || !librarySelected || preference.shared || owner.running || dedicatedRequested || autoAttempted || !offerAuto(folder,output))
+        if (!automaticSetupAllowed || !localOpen || !librarySelected || preference.shared || owner.running || dedicatedRequested || autoAttempted || !offerAuto(folder,output))
             return false
         const selected=Policy.outputTuple(output)
         const path=libraryFolder(folder)
@@ -163,9 +166,10 @@ Item {
         phase="idle"
     }
     function autoTimerKick() {
-        if (localOpen && librarySelected && preferenceReady && preference.enabled && !owner.running && !autoAttempted)
+        if (automaticSetupAllowed && localOpen && librarySelected && preferenceReady && preference.enabled && !owner.running && !autoAttempted)
             autoDecision.restart()
     }
+    onAutomaticSetupAllowedChanged: automaticSetupAllowed ? autoTimerKick() : autoDecision.stop()
     onLibrarySelectedChanged: librarySelected ? autoTimerKick() : autoDecision.stop()
     onLocalOpenChanged: {
         if (localOpen) {
@@ -197,7 +201,7 @@ Item {
         id: autoDecision
         interval: 360
         onTriggered: {
-            if (!control.localOpen || !control.librarySelected || !control.preference.enabled || control.autoAttempted || owner.running)
+            if (!control.automaticSetupAllowed || !control.localOpen || !control.librarySelected || !control.preference.enabled || control.autoAttempted || owner.running)
                 return
             const current=Policy.match(control.outputOptions,control.preference.key)
             if (!current) { control.failure="SAVED OUTPUT NOT VERIFIED // RESELECT"; return }

@@ -9,6 +9,7 @@ Item {
     required property var deckHost
     required property var controller
     property bool moldedKeys: false
+    property int navigationOffset: 0
     property real unavailableDecorationOpacity: 1.0
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
@@ -17,6 +18,7 @@ Item {
 
     Item {
         id: searchRow
+        objectName: "mediaDeckSearchRow"
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: 30
 
@@ -180,7 +182,7 @@ Item {
         id: navigationRig
         anchors {
             top: searchRow.bottom
-            topMargin: 2
+            topMargin: 2 + bay.navigationOffset
             left: parent.left
             right: parent.right
         }

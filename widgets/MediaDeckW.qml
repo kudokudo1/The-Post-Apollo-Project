@@ -113,20 +113,19 @@ PanelWindow {
                 // between raster samples in the standard 1× deck view.
                 readonly property real edgeInset: Math.floor(pocket.inner - 1) + 0.5
                 readonly property color strong: Qt.alpha(pocket.plasticHighlight, 0.54)
-                readonly property color soft: Qt.alpha(pocket.plasticHighlight, 0.30)
                 ShapePath {
                     strokeWidth: 0.75
                     strokeColor: facets.strong
                     fillColor: "transparent"
-                    joinStyle: ShapePath.MiterJoin
-                    PathPolyline { path: [
-                        Qt.point(0.75, facets.height - 0.75),
-                        Qt.point(facets.edgeInset, facets.height - facets.edgeInset),
-                        Qt.point(facets.edgeInset, facets.edgeInset),
-                        Qt.point(facets.width - facets.edgeInset, facets.edgeInset),
-                        Qt.point(facets.width - facets.edgeInset, facets.height - facets.edgeInset),
-                        Qt.point(facets.width - 0.75, facets.height - 0.75)
-                    ] }
+                    startX: 0.75; startY: facets.height - 0.75
+                    PathLine { x: facets.edgeInset; y: facets.height - facets.edgeInset }
+                }
+                ShapePath {
+                    strokeWidth: 0.75
+                    strokeColor: facets.strong
+                    fillColor: "transparent"
+                    startX: facets.width - 0.75; startY: facets.height - 0.75
+                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset }
                 }
                 ShapePath {
                     strokeWidth: 0.75
@@ -141,13 +140,6 @@ PanelWindow {
                     fillColor: "transparent"
                     startX: facets.width - 0.75; startY: 0.75
                     PathLine { x: facets.width - facets.edgeInset; y: facets.edgeInset }
-                }
-                ShapePath {
-                    strokeWidth: 0.75
-                    strokeColor: facets.soft
-                    fillColor: "transparent"
-                    startX: facets.edgeInset; startY: facets.height - facets.edgeInset
-                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset }
                 }
             }
         }
@@ -1432,19 +1424,6 @@ PanelWindow {
                         onPressedChanged: if (pressed) controlKeys.shiftCandidate = false
                     }
 
-                    ShelfEngravedText {
-                        objectName: "mediaDeckEngravedControls"
-                        sharpDeepCut: true
-                        anchors { top: parent.top; left: parent.left }
-                        width: implicitWidth
-                        height: implicitHeight
-                        text: "CONTROLS"
-                        ink: Colors.cyan
-                        recess: deck.housingMaterial.recess
-                        highlight: deck.housingMaterial.highlight
-                        pixelSize: 16
-                        luminousCut: true
-                    }
                     // Both deck transports show continuous molded housing below.
                     // Unrecognized modes retain the original mounting wells.
                     Repeater {
@@ -1465,8 +1444,9 @@ PanelWindow {
                     }
                     Row {
                         id: modeRow
+                        objectName: "mediaDeckModeRow"
                         anchors {
-                            top: parent.top; topMargin: 23
+                            top: parent.top; topMargin: 15
                             left: parent.left; right: parent.right
                         }
                         spacing: 7
@@ -1531,6 +1511,7 @@ PanelWindow {
 
                     MediaDeckBrowserControls {
                         id: browserControls
+                        navigationOffset: 8
                         anchors {
                             top: modeRow.bottom; topMargin: 4
                             left: parent.left; right: parent.right
@@ -1551,7 +1532,7 @@ PanelWindow {
                         readonly property int spacing: 6
                         readonly property real keyWidth: Math.max(0, (width - (columnCount - 1) * spacing) / columnCount)
                         anchors {
-                            top: browserControls.bottom; topMargin: 5
+                            top: browserControls.bottom; topMargin: 13
                             left: parent.left; right: parent.right
                         }
                         height: 2 * keyHeight + spacing

@@ -91,7 +91,7 @@ jobs:
                       [(x+w-edge+d,y+h//2) for d in (-1,0,1)],
                       [(x+w//2,y+h-edge+d) for d in (-1,0,1)],
                       [(x+edge+d,y+h//2) for d in (-1,0,1)] ]]
-                  assert 0 < bottom < min(top,right,left) <= max(top,right,left) < 245, (mode,index,top,right,bottom,left)
+                  assert max(top,right,bottom,left) == 0, (mode,index,top,right,bottom,left)
                   corners = [max(gain(x0+dx*d,y0+dy*d) for d in range(3,8))
                              for x0,y0,dx,dy in [(x,y,1,1),(x+w-1,y,-1,1),
                                                   (x+w-1,y+h-1,-1,-1),(x,y+h-1,1,-1)]]

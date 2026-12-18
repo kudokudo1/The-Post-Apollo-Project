@@ -45,6 +45,19 @@ public:
   }
   return true;
  }
+ Q_INVOKABLE bool roundKeyStage(QQuickItem *item, int stage) {
+  auto *w=item ? item->window() : nullptr;
+  if (!w || QGuiApplication::platformName()!="offscreen") return false;
+  const QPoint center=item->mapToScene({item->width()/2,item->height()/2}).toPoint();
+  if (stage==0) QTest::mouseMove(w,center);
+  else if (stage==1) QTest::mousePress(w,Qt::LeftButton,Qt::NoModifier,center);
+  else {
+   const QPoint outside=item->mapToScene({-12,-12}).toPoint();
+   QTest::mouseMove(w,outside);
+   QTest::mouseRelease(w,Qt::LeftButton,Qt::NoModifier,outside);
+  }
+  return true;
+ }
  Q_INVOKABLE bool clickAt(QQuickItem *item, qreal x, qreal y) {
   auto *w=item ? item->window() : nullptr;
   if (!w || QGuiApplication::platformName()!="offscreen") return false;

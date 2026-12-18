@@ -82,6 +82,7 @@ Rectangle {
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
     property bool hideMoldedBottomShadow: false
+    property bool moldedSemanticPress: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
@@ -280,7 +281,7 @@ Rectangle {
         : idleFillColor
 
     readonly property color foregroundColor:
-        moldedKeyUnpowered ? Colors.black
+        moldedKeyUnpowered || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
         : keepAvailableLabelInks && available ? idleForegroundColor
         : pressed
         ? (moldedInksActive ? (destructive ? destructiveColor : Colors.black) : pressedForegroundColor)
@@ -293,7 +294,8 @@ Rectangle {
         : idleForegroundColor
 
     readonly property color activeBorderColor:
-        pressed
+        moldedSemanticPress && moldedRimFeedbackActive ? contentGlowColor
+        : pressed
         ? pressedBorderColor
         : cursorPrimaryNotActivated
         ? keyboardSelectedBorderColor
@@ -569,7 +571,7 @@ Rectangle {
                         anchors.fill: parent
                         visible: actionButton.moldedPressedRimActive
                         color: Colors.black
-                        opacity: 0.34
+                        opacity: actionButton.moldedSemanticPress ? 0.12 : 0.34
                     }
                 }
             }

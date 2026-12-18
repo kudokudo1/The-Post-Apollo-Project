@@ -472,7 +472,9 @@ ShellRoot {
                         const neutralHover = selectKey.hovered && greenPair() && Qt.colorEqual(arc.item.ink, materialInk)
                             && arc.item.strength === materialStrength;
                         keyInput.mousePress(selectKey,selectKey.width/2,selectKey.height/2);
-                        const neutralPress = selectKey.pressed && greenPair() && Qt.colorEqual(arc.item.ink, materialInk)
+                        const neutralPress = selectKey.pressed && Qt.colorEqual(selectKey.foregroundColor, Components.Colors.black)
+                            && Qt.colorEqual(selectKey.contentGlowColor, Components.Colors.omnitrix)
+                            && Qt.colorEqual(arc.item.ink, materialInk)
                             && arc.item.strength === materialStrength
                             && arc.mapToItem(selectKey,0,0).y === arcPos + selectKey.plasticTravel;
                         keyInput.mouseMove(selectKey,-10,-10);

@@ -302,6 +302,7 @@ Item {
                         readonly property bool backKey: modelData.key === "B"
                         circularMoldedFace: selectKey || backKey
                         hideMoldedBottomShadow: circularMoldedFace
+                        moldedSemanticPress: circularMoldedFace
                         beanMoldedFace: !circularMoldedFace
                         beanFacesLeft: modelData.key === "Y"
                         beanArcAroundNeighbor: beanMoldedFace

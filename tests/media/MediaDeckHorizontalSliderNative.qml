@@ -211,12 +211,14 @@ ShellRoot {
             }
             return hits.length ? [hits[0],hits[hits.length-1]] : [];
         }
-        let min=99, max=0, count=0;
+        let min=99, max=0, count=0, bias=0;
         for (let yy=socketY.height*.66; yy<socketY.height*.94; yy+=.25) {
             const outer=horizontal(socketY,yy), inner=horizontal(capY,yy);
             if (inner.length<2 || inner[1]-inner[0]<2 || outer.length<2) continue;
             const left=inner[0]-outer[0], right=outer[1]-inner[1];
-            min=Math.min(min,left,right); max=Math.max(max,Math.abs(left-right)); ++count;
+            min=Math.min(min,left,right); max=Math.max(max,Math.abs(left-right-.5));
+            bias += left-right;
+            ++count;
         }
         function centerAt(fraction) {
             const interval=horizontal(capY,capY.y+capY.height*fraction);
@@ -225,9 +227,10 @@ ShellRoot {
         if (!verify(centerAt(.50)-centerAt(.20) > y.width*.17
                 && centerAt(.72)-centerAt(.91) > 1.10,
                 "held Y leans left above center and folds left again below its bulb")) return false;
-        console.info("HIFI_Y_HELD_FIT",browser.width,min,max,count);
-        if (!verify(count > 40 && min >= 1.875 && max <= .625,
-                "held Y keeps a continuous balanced lower recess on both sides")) return false;
+        console.info("HIFI_Y_HELD_FIT",browser.width,min,max,count,bias/count);
+        if (!verify(count > 40 && min >= 1.875 && max <= .625
+                && bias/count >= .4 && bias/count <= .7,
+                "held Y keeps continuous recess clearance plus the intended inner half-pixel")) return false;
         fitInput.mouseMove(y,-10,-10);
         fitInput.mouseRelease(y,-10,-10);
         capY.containsMode=capMode;

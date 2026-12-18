@@ -1593,8 +1593,8 @@ PanelWindow {
                         searchGlassTexture: HiFiGlassFace { backing: Colors.dark }
                         navigationOffset: 8
                         // Both items share the bank. The Results lamp's
-                        // recess is the reference; give the cap 1px more left clearance.
-                        searchKeyCenterX: browserViewLamps.x + browserViewLamps.width / 2 - 1 - browserControls.x
+                        // recess is the reference; give the cap 2px more left clearance.
+                        searchKeyCenterX: browserViewLamps.x + browserViewLamps.width / 2 - browserControls.x
                         anchors {
                             top: modeRow.bottom; topMargin: 8
                             left: parent.left; right: parent.right

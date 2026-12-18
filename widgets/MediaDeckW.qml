@@ -2227,6 +2227,7 @@ PanelWindow {
             x: moduleFace.width - width - 4
             y: Math.round(moduleFace.height * 0.21 - height / 2)
             property bool memoHeld: false
+            readonly property int socketInset: Math.max(1, Math.round(width * 0.11))
             // Use the same saturated molded-plastic treatment as A and B.
             readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
             accessibleLabel: "Hold to record a microphone memo"
@@ -2249,15 +2250,25 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: 2
-                        color: "#110918"
-                        border.color: Qt.darker(memoBadge.orangeCap, 2.35)
+                        color: "#2a1a32"
+                        border.color: "#65506f"
                     }
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 1
-                        anchors.topMargin: memoBadge.pressed ? 4 : 1
-                        anchors.bottomMargin: 4
-                        radius: 2
+                        radius: 1
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#08040c" }
+                            GradientStop { position: 0.72; color: "#130a1a" }
+                            GradientStop { position: 1; color: "#3d2a46" }
+                        }
+                    }
+                    Rectangle {
+                        objectName: "mediaDeckRecorderMemoInsetCap"
+                        anchors.fill: parent
+                        anchors.margins: memoBadge.socketInset
+                        anchors.topMargin: memoBadge.socketInset + (memoBadge.pressed ? 4 : 2)
+                        radius: 1
                         border.color: memoBadge.pressed ? Qt.darker(memoBadge.orangeCap, 1.6) : Qt.lighter(memoBadge.orangeCap, 1.18)
                         gradient: Gradient {
                             GradientStop {
@@ -2273,7 +2284,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "M"
-                            font.pixelSize: Math.max(8, Math.round(memoBadge.width * 0.57))
+                            font.pixelSize: Math.max(6, Math.round(memoBadge.width * 0.52))
                             font.weight: Font.DemiBold
                             color: memoBadge.pressed ? "#1b0b08" : "#321809"
                         }

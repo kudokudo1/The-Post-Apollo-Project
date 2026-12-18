@@ -212,6 +212,13 @@ ShellRoot {
             const left=inner[0]-outer[0], right=outer[1]-inner[1];
             min=Math.min(min,left,right); max=Math.max(max,Math.abs(left-right)); ++count;
         }
+        function centerAt(fraction) {
+            const interval=horizontal(capY,capY.y+capY.height*fraction);
+            return (interval[0]+interval[1])/2;
+        }
+        if (!verify(centerAt(.50)-centerAt(.20) > y.width*.17
+                && centerAt(.72)-centerAt(.91) > 1.10,
+                "held Y leans left above center and folds left again below its bulb")) return false;
         console.info("HIFI_Y_HELD_FIT",browser.width,min,max,count);
         if (!verify(count > 40 && min >= 1.875 && max <= .625,
                 "held Y keeps a continuous balanced lower recess on both sides")) return false;

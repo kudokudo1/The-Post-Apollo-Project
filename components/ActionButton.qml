@@ -105,9 +105,11 @@ Rectangle {
     readonly property bool moldedMaterialLocked: plasticFace && (moldedInkStates || moldedStateRimOnly)
     readonly property bool moldedLegendCut: moldedMaterialLocked && showLabel && contentGlowSource === labelText
     readonly property bool moldedRimFeedbackActive: moldedMaterialLocked && available && (pressed || hovered || effectiveSelected)
-    readonly property bool moldedPressedRimActive: moldedMaterialLocked && pressed
+    readonly property bool moldedUnavailableInset: moldedMaterialLocked && !available
+    readonly property bool moldedFaceInset: pressed || moldedUnavailableInset
+    readonly property bool moldedPressedRimActive: moldedMaterialLocked && moldedFaceInset
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
-    readonly property bool moldedKeyUnpowered: moldedInksActive && !available
+    readonly property bool moldedKeyUnpowered: moldedUnavailableInset
 
     function moldedPunctuationLabel(value) {
         const punctuation = moldedKeyUnpowered || pressed ? Colors.black
@@ -123,7 +125,7 @@ Rectangle {
         const r = diameter / 2;
         return r - Math.sqrt(Math.max(0, r*r - (r-depth)*(r-depth)));
     }
-    readonly property int plasticFaceTop: pressed ? 2 + plasticTravel : 2
+    readonly property int plasticFaceTop: moldedFaceInset ? 2 + plasticTravel : 2
     readonly property int plasticFaceHeight: Math.max(0, height - 7)
     readonly property real artworkFaceWidth: plasticFace ? Math.max(0, width - 2 * plasticSideInset) : width
     readonly property real artworkFaceHeight: plasticFace ? (circularMoldedFace ? circularCapDiameter : plasticFaceHeight) : height
@@ -630,7 +632,7 @@ Rectangle {
                         anchors.margins: 2; height: 1
                         color: actionButton.moldedRimFeedbackActive ? actionButton.stateContentGlowColor
                             : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
-                        opacity: actionButton.pressed ? 0.45 : 0.9
+                        opacity: actionButton.moldedFaceInset ? 0.45 : 0.9
                     }
                     Loader {
                         objectName: "moldedActionKeyTopArc"
@@ -700,7 +702,15 @@ Rectangle {
                         anchors.fill: parent
                         visible: actionButton.moldedPressedRimActive
                         color: Colors.black
-                        opacity: actionButton.moldedSemanticPress ? 0.12 : 0.34
+                        opacity: actionButton.moldedUnavailableInset ? 1
+                            : actionButton.moldedSemanticPress ? 0.12 : 0.34
+                        gradient: actionButton.moldedUnavailableInset ? inactiveCapShade : null
+                        Gradient {
+                            id: inactiveCapShade
+                            GradientStop { position: 0; color: Qt.alpha(Colors.black, 0.48) }
+                            GradientStop { position: 0.28; color: Qt.alpha(Colors.black, 0.18) }
+                            GradientStop { position: 1; color: Qt.alpha(Colors.black, 0.09) }
+                        }
                     }
                 }
             }
@@ -746,7 +756,7 @@ Rectangle {
         }
         Loader {
             anchors.fill: parent
-            active: actionButton.interiorGlowEnabled && actionButton.visible
+            active: actionButton.interiorGlowEnabled && actionButton.visible && !actionButton.moldedKeyUnpowered
             sourceComponent: InteriorStrokeGlow {
                 tint: actionButton.activeBorderColor
                 corner: actionButton.radius

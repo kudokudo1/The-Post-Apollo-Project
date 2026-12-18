@@ -83,7 +83,8 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             fillColor: surface.button.plasticFace ? surface.button.plasticMaterial.recess : surface.button.idleFillColor
-            strokeColor: surface.button.idleBorderColor
+            strokeColor: surface.button.moldedUnavailableInset
+                ? surface.button.plasticMaterial.edge : surface.button.idleBorderColor
             strokeWidth: 1
             PathSvg { path: surface.outline(socket.width, socket.height, true) }
         }
@@ -103,12 +104,14 @@ Item {
             ? surface.button.plasticMaterial.highlight : surface.button.idleBorderColor
         ShapePath {
             strokeWidth: 1
-            strokeColor: surface.button.moldedRimFeedbackActive ? surface.button.activeBorderColor : surface.button.idleBorderColor
+            strokeColor: surface.button.moldedUnavailableInset ? surface.button.plasticMaterial.edge
+                : surface.button.moldedRimFeedbackActive ? surface.button.activeBorderColor : surface.button.idleBorderColor
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 0; y2: cap.height
-                GradientStop { position: 0; color: Qt.tint(cap.ink, Qt.alpha(cap.reflection, surface.button.available && !surface.button.pressed ? 0.24 : 0.09)) }
-                GradientStop { position: surface.hiFiY ? 0.23 : 0.28; color: surface.button.pressed ? Qt.darker(cap.ink, 1.48) : cap.ink }
-                GradientStop { position: surface.hiFiY ? 0.81 : 0.85; color: Qt.darker(cap.ink, surface.button.pressed ? 1.65 : surface.hiFiY ? 1.20 : 1.13) }
+                GradientStop { position: 0; color: surface.button.moldedUnavailableInset ? Qt.darker(cap.ink, 1.65)
+                    : Qt.tint(cap.ink, Qt.alpha(cap.reflection, surface.button.available && !surface.button.moldedFaceInset ? 0.24 : 0.09)) }
+                GradientStop { position: surface.hiFiY ? 0.23 : 0.28; color: surface.button.moldedFaceInset ? Qt.darker(cap.ink, 1.48) : cap.ink }
+                GradientStop { position: surface.hiFiY ? 0.81 : 0.85; color: Qt.darker(cap.ink, surface.button.moldedFaceInset ? 1.65 : surface.hiFiY ? 1.20 : 1.13) }
                 GradientStop { position: 1; color: Qt.darker(cap.ink, 1.65) }
             }
             PathSvg { path: surface.outline(cap.width, cap.height) }

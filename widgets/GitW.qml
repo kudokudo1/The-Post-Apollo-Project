@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import Quickshell.Wayland
 import qs.components
 import qs.components as SharedComponents
@@ -339,7 +340,9 @@ PanelWindow {
 
     // One physical machine, two cameras. Only the new explicit size arrows
     // alter the mapped chassis; Git/GitHub page changes never resize it.
-    property int resizeLevel: 1
+    property int sizeTick: 33
+    // Existing shell integrations only treat exact 100% as fullscreen.
+    readonly property int resizeLevel: sizeTick === 100 ? 3 : sizeTick >= 67 ? 2 : sizeTick >= 33 ? 1 : 0
     readonly property var resizeSteps: [
         { width: 1000, height: 720 },
         { width: 1120, height: 790 },
@@ -367,27 +370,40 @@ PanelWindow {
         resizeLevel === resizeSteps.length - 1 ? glowGutter : panelLeftMargin
     readonly property int effectiveBottomGlowGutter:
         resizeLevel === resizeSteps.length - 1 ? visualBottomGap : glowGutter
-    readonly property int panelWidth: Math.min(
-        resizeSteps[resizeLevel].width,
-        Math.max(1, (screen ? screen.width : 2560)
-                 - effectivePanelLeftMargin - glowGutter))
-    readonly property int panelHeight: Math.min(
-        resizeSteps[resizeLevel].height,
-        Math.max(1, visualBottomY - panelTopMargin - topGlowGutter))
+    readonly property int normalWidthBudget: Math.max(1, (screen ? screen.width : 2560)
+                                                        - panelLeftMargin - glowGutter)
+    readonly property int heightBudget: Math.max(1, visualBottomY - panelTopMargin - topGlowGutter)
+    readonly property int fullWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 2 * glowGutter)
+    readonly property int panelWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
+    readonly property int panelHeight: sizeTick === 100 ? heightBudget : normalSize.height
     readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
-    function requestWindowSize(level) {
-        const index = managedSizeIds.indexOf(level);
-        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+    readonly property var sizeTicks: [0, 33, 67, 100]
+    // Stay inside the regular viewport through 99%. FULL retains its
+    // longstanding discrete change of placement and bottom alignment.
+    readonly property var sizeStops: resizeSteps.map((size, i) => ({
+        tick: sizeTicks[i],
+        label: i === 3 ? "FULL" : managedSizeIds[i].toUpperCase(),
+        width: Math.min(size.width, normalWidthBudget),
+        height: Math.min(size.height, heightBudget)
+    }))
+    readonly property var normalSize: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[1]
+    function requestSizeTick(tick) {
+        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick
+                || (gitChromeFrame.managedManagementOpen && !gitChromeFrame.managedManagementOwnerActive))
             return false;
-        resizeLevel = index;
+        sizeTick = tick;
         return true;
     }
-
+    function requestWindowSize(level) {
+        const index = managedSizeIds.indexOf(level);
+        return index >= 0 && requestSizeTick(sizeTicks[index]);
+    }
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
-            return;
-        resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1,
-                                           resizeLevel + delta));
+            return false;
+        const next = delta > 0 ? sizeTicks.find(tick => tick > sizeTick)
+            : sizeTicks.slice().reverse().find(tick => tick < sizeTick);
+        return requestSizeTick(next);
     }
 
     implicitWidth: panelWidth + glowGutter * 2
@@ -4487,6 +4503,7 @@ PanelWindow {
         // transparent managed frame supplies only canonical chrome and body.
         SharedComponents.WindowPanelFrame {
             id: gitChromeFrame
+            objectName: "gitChromeFrame"
             anchors.fill: parent
             z: 120
             visible: root.menuOpen
@@ -4517,6 +4534,10 @@ PanelWindow {
             sizeOptions: root.managedSizeIds.map(level => ({
                 id: level, label: level.toUpperCase()
             }))
+            tesseractResizeParent: true
+            tesseractResizeProgress: root.sizeTick
+            tesseractResizeStops: root.sizeStops
+            onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
             onManagedSizeRequested: level => root.requestWindowSize(level)
             reloadSupported: true
             reloadAvailable: root.menuOpen && !gitService.actionBusy

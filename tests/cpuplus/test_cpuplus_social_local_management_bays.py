@@ -36,7 +36,7 @@ class CpuPlusSocialManagementBays(unittest.TestCase):
         for expected in (
             # Original CPU++ 1000x834 is preserved as the middle level.
             "{ width: 1000, height: 834 }",
-            "implicitWidth: Math.min(", "implicitHeight: Math.min(",
+            "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
             'name: "ID MANAGEMENT"', "id: modeRail", "height: 110",
             "id: sharedInstrumentPane", "width: 390",
             "id: targetPane", "width: 260",

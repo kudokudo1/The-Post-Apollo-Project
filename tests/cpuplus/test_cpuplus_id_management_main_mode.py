@@ -25,10 +25,10 @@ class CpuPlusIdManagementMainModeContracts(unittest.TestCase):
 
     def test_chassis_geometry_and_existing_settings_unchanged(self):
         # Default 1000×834 is preserved as the middle window-size level.
-        for snippet in ("property int resizeLevel: 1",
+        for snippet in ("property int sizeTick: 33",
                         "{ width: 1000, height: 834 }",
-                        "implicitWidth: Math.min(",
-                        "implicitHeight: Math.min(",
+                        "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width",
+                        "implicitHeight: sizeTick === 100",
                         "id: modeRail", "height: 110",
                         "id: sharedInstrumentPane", "width: 390",
                         "id: targetPane", "width: 260",

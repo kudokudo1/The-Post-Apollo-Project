@@ -46,7 +46,9 @@ assert "gitOutputPanel.showDetails" in git
 assert "gitService.actionOutput" in git
 assert "gitService.runSyncAction(" in git
 assert "gitService.runReadAction(" in git
-assert 'property int resizeLevel: 1' in git
+assert 'property int sizeTick: 33' in git
+assert '{ width: 1120, height: 790 }' in git
+assert 'readonly property int resizeLevel: sizeTick === 100 ? 3' in git
 
 # TimeW reserves the visible title/divider/mode strip/footer before assigning
 # the rest to the selected child. The actual QML JS function is executed below.

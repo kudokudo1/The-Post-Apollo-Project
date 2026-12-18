@@ -215,6 +215,7 @@ Item {
             opacity: bay.decorationOpacity
             SelectorDial {
                 id: navigationDial
+                fixedBackplateColor: tuningJoystick.backplateColor
                 objectName: "mediaDeckNavigationDial"
                 anchors.centerIn: parent
                 scale: 0.77

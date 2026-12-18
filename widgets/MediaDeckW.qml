@@ -644,7 +644,8 @@ PanelWindow {
             ? ref.id : "";
     }
     readonly property bool favoriteCandidateSaved: favoriteCandidateId !== ""
-        && favoriteStations.some(row => row.ref.id === favoriteCandidateId)
+        && favoriteStationIds.has(favoriteCandidateId)
+    readonly property var favoriteStationIds: new Set(favoriteStations.map(row => row.ref.id))
     readonly property bool canToggleRadioFavorite: menuOpen && favoriteStoreReady
         && !pendingFavoriteWrite && favoriteCandidateId !== ""
 
@@ -965,6 +966,7 @@ PanelWindow {
         property alias font: ink.font
         property alias elide: ink.elide
         property alias horizontalAlignment: ink.horizontalAlignment
+        readonly property int effectiveHorizontalAlignment: ink.effectiveHorizontalAlignment
         property alias verticalAlignment: ink.verticalAlignment
         property bool glowInViewport: true
 
@@ -1603,22 +1605,61 @@ PanelWindow {
                                 radius: 2
                                 color: index === resultViewport.activeIndex ? "#34233D" : "transparent"
                                 readonly property bool streamItem: String(modelData.ref?.id || "").includes("://")
+                                objectName: "mediaDeckResultRow_" + index
+                                readonly property bool radioStationRow: !deck.deckQueueOpen
+                                    && modelData.ref?.source === "radio-browser" && modelData.ref?.kind === "station"
+                                readonly property bool savedStation: radioStationRow
+                                    && deck.favoriteStationIds.has(modelData.ref.id)
+                                readonly property bool rightAlignedStation: radioStationRow
+                                    && resultInk.effectiveHorizontalAlignment === Text.AlignRight
+                                MediaTransportGlyph {
+                                    objectName: "mediaDeckSavedStationMark"
+                                    visible: resultRow.savedStation
+                                    symbol: "four-point-star"
+                                    ink: Colors.magenta
+                                    width: 12; height: 12
+                                    x: resultRow.rightAlignedStation ? 4 : parent.width - width - 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                HiFiScreenText {
+                                    objectName: "mediaDeckStationSelectionArrow"
+                                    visible: resultRow.radioStationRow && resultRow.index === resultViewport.activeIndex
+                                    glowInViewport: resultInk.glowInViewport
+                                    width: 12
+                                    y: 0; height: parent.height
+                                    x: resultRow.rightAlignedStation ? parent.width - width - 4 : 4
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: resultRow.rightAlignedStation ? "◀" : "▶"
+                                    color: Colors.orange
+                                    font.pixelSize: 11
+                                }
                                 TapHandler {
                                     enabled: deck.deckQueueOpen
                                     onTapped: deck.highlightDeckQueue(resultRow.index)
                                 }
                                 HiFiScreenText {
+                                    id: resultInk
+                                    objectName: "mediaDeckResultInk"
                                     glowInViewport: resultRow.y + resultRow.height > resultViewport.contentY
                                         && resultRow.y < resultViewport.contentY + resultViewport.height
-                                    anchors { fill: parent; leftMargin: 5; rightMargin: 4 }
+                                    anchors {
+                                        fill: parent
+                                        leftMargin: !resultRow.radioStationRow ? 5
+                                            : !resultRow.rightAlignedStation || resultRow.savedStation ? 20 : 5
+                                        rightMargin: !resultRow.radioStationRow ? 4
+                                            : resultRow.rightAlignedStation || resultRow.savedStation ? 20 : 4
+                                    }
                                     verticalAlignment: Text.AlignVCenter
                                     font.pixelSize: 11
-                                    text: (resultRow.index === resultViewport.activeIndex ? "▶ " : "  ")
+                                    text: (resultRow.radioStationRow ? ""
+                                        : resultRow.index === resultViewport.activeIndex ? "▶ " : "  ")
                                         + (deck.deckQueueOpen ? (resultRow.index + 1) + "  " : "")
                                         + (deck.deckQueueOpen && resultRow.streamItem
                                             ? "LIVE STREAM" : String(resultRow.modelData.title || "(UNTITLED)"))
                                         + (resultRow.modelData.artist ? " / " + String(resultRow.modelData.artist) : "")
-                                    color: resultRow.index === resultViewport.activeIndex ? Colors.orange : Colors.white
+                                    color: resultRow.savedStation ? Colors.magenta
+                                        : resultRow.index === resultViewport.activeIndex ? Colors.orange : Colors.white
                                     elide: Text.ElideRight
                                 }
                             }

@@ -120,7 +120,7 @@ ShellRoot {
                                  "native shadow passes")) return;
                     h.capturing = true;
                     sample.visible = false;
-                    console.info("HIFI_CAST_CUT", mode, top.corner, top.cornerRise, top.height);
+                    console.info("HIFI_CAST_CUT", mode, top.corner, top.cornerRise, top.height, deck.castBottom);
                     if (!cast.grabToImage(image => {
                         sample.visible = true;
                         const saved = image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT")

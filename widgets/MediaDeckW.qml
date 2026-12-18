@@ -925,7 +925,7 @@ PanelWindow {
                 objectName: "mediaDeckCassetteCrease"
                 y: deckSections.y + cassetteSection.y + cassetteSection.height + 10
                 width: housing.width
-                height: 3
+                height: 4
                 visible: y >= housing.topRise && y + height <= housing.height - housing.cut
                 enabled: false
                 gradient: Gradient {

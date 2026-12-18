@@ -135,6 +135,29 @@ ShellRoot {
                         && badge.text === "5s" && Qt.colorEqual(badge.color, glyph.ink)
                         && Qt.colorEqual(glyph.ink, Components.Colors.black),
                         "seek text in screen and solid unavailable key has a deep unlit engraving")) return;
+                const scale = h.find(seek,"mediaDeckSeekScale");
+                const forward = h.find(deck.contentItem,"mediaDeckTransportKey_forward5");
+                const otherCap = h.find(forward,"mediaDeckTransportInsetCap");
+                const seekCenter = scale && scale.mapToItem(frame, scale.width/2, scale.height/2);
+                const rewindCenter = cap.mapToItem(frame, cap.width/2, cap.height/2);
+                const forwardCenter = otherCap && otherCap.mapToItem(frame, otherCap.width/2, otherCap.height/2);
+                const rewindGap = scale && scale.mapToItem(frame,0,0).x - key.mapToItem(frame,key.width,0).x;
+                const forwardGap = scale && forward && forward.mapToItem(frame,0,0).x - scale.mapToItem(frame,scale.width,0).x;
+                if (!h.require(seekCenter && forwardCenter && scale.height === key.height-12
+                        && Math.abs(seekCenter.y-rewindCenter.y) <= .6
+                        && Math.abs(seekCenter.y-forwardCenter.y) <= .6
+                        && rewindGap >= 5 && Math.abs(rewindGap-forwardGap)<=.5,
+                        "slim seek strip centers between both resting transport cap faces")) return;
+                const engraved = h.find(deck.contentItem,"mediaDeckEngravedLoadReminder");
+                const streamFooter = h.find(deck.contentItem,"mediaDeckStreamFooter");
+                const gain = h.find(deck.contentItem,"mediaDeckOwnedGain");
+                if (!h.require(engraved && streamFooter && gain
+                        && engraved.visible === (mode === "mpd") && streamFooter.visible === (mode === "mpris")
+                        && engraved.text === "SELECT ≠ LOAD ≠ PLAY" && engraved.outerStrength === 0
+                        && engraved.y + engraved.height === streamFooter.y + streamFooter.height + 3
+                        && engraved.mapToItem(frame,0,0).y >= gain.mapToItem(frame,0,gain.height).y
+                        && engraved.mapToItem(frame,0,engraved.height).y < frame.height,
+                        "only the engraved MPD reminder moves down, clear of gain and remaining within the face")) return;
                 const shade = h.find(key,"mediaDeckTransportPressedShade");
                 const rim = h.find(key,"mediaDeckTransportRimSpill");
                 const halo = h.find(key,"mediaDeckTransportArtworkHalo");
@@ -230,12 +253,20 @@ ShellRoot {
                         "only the inter-screen gap and overall chassis gain four pixels")) return;
                 console.info("HIFI_SCREEN_GAP_FOUR_PASS", mode, frame.width, frame.height,
                     h.rect(display,frame), h.rect(cassette,frame));
+                const lamps = h.find(deck.contentItem,"mediaDeckBrowserViewLamps");
+                const viewLamps = ["Source","Results","Now"].map(name => h.find(lamps,"mediaDeckBrowserLamp_"+name));
+                if (!h.require(lamps && viewLamps.every(lamp => lamp && lamp.width===15 && lamp.height===7)
+                        && lamps.mapToItem(modeRow,0,lamps.height).y===-2
+                        && lamps.width < modeRow.children[0].width
+                        && viewLamps.filter(lamp => lamp.lit).length === (mode==="mpd" ? 1 : 0)
+                        && (mode!=="mpd" || viewLamps[deck.navigationZone].lit),
+                        "three engraved status lights clear the mode key and follow the native view")) return;
                 const diamond = h.find(deck.contentItem,"mediaDeckBrowserFaceDiamond");
                 const thumbstick = h.find(deck.contentItem,"selectorJoystickSocketBacking");
-                const view = h.find(deck.contentItem,"mediaDeckBrowserViewLegend");
-                if (!h.require(diamond && thumbstick && view && view.y > diamond.y + diamond.height
+                const view = h.find(deck.contentItem,"mediaDeckBrowserViewMetrics");
+                if (!h.require(diamond && thumbstick && view && !view.visible && view.y > diamond.y + diamond.height
                         && diamond.width <= diamond.parent.width && !h.find(deck.contentItem,"mediaDeckNavigationDial"),
-                        "four-key face and inline view legend fit beside the original thumbstick")) return;
+                        "four-key face and hidden registration fit beside the original thumbstick")) return;
                 const rail = h.find(deck.contentItem,"mediaDeckTrackSelector");
                 const stick = h.find(deck.contentItem,"mediaDeckTuningJoystick");
                 const gap = rail ? diamond.mapToItem(rail,0,0).x - rail.width : -1;
@@ -256,7 +287,7 @@ ShellRoot {
                 if (!h.require(pager && viewKey && !pager.visible
                         && Math.abs(pager.mapToItem(diamond,pager.width/2,0).x-diamond.width/2) <= 0.5
                         && pager.y === view.y + view.height + 3,
-                        "Radio page key stays under the fixed cluster legend and off in Library"))
+                        "Radio page key stays under the fixed cluster spacer and off in Library"))
                     return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
@@ -272,8 +303,8 @@ ShellRoot {
                         h.find(deck.contentItem,"mediaDeckBrowser" + name + "Key"));
                     if (!h.require(keys.every(key => !!key), "mounted face keys")) return;
                     const [selectKey, backKey, loadKey, cycleKey] = keys;
-                    const results = h.find(view,"mediaDeckBrowserView_Results");
-                    if (!h.require(results && results.text === "Results", "Results legend")) return;
+                    const results = h.find(view,"mediaDeckBrowserResultsMetric");
+                    if (!h.require(results && !results.visible, "Results metrics are never painted")) return;
                     resultsMeasure.font = results.font;
                     const u = resultsMeasure.boundingRect("u");
                     const l = resultsMeasure.boundingRect("l");
@@ -369,16 +400,16 @@ ShellRoot {
                         keyInput.mouseClick(cycleKey, 1, 1);
                         if (!h.require(deck.navigationZone === 1, "blank shoulder corner cannot hit Y")) return;
                         keyInput.mouseClick(cycleKey, cycleKey.width/2, cycleKey.height/2);
-                        if (!h.require(deck.navigationZone === 2 && !keys[2].available
+                        if (!h.require(deck.navigationZone === 2 && viewLamps[2].lit && !keys[2].available
                                 && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
-                        if (!h.require(deck.navigationZone === 1 && deck.browserLoadCandidate.id === staged.id,
+                        if (!h.require(deck.navigationZone === 1 && viewLamps[1].lit && deck.browserLoadCandidate.id === staged.id,
                                 "Back returns to Results and preserves staging")) return;
                         controller.snapshot = Object.assign({}, stored, {selection: {source:"radio-browser", id:"fictional-stale"}});
                         if (!h.require(deck.browserLoadCandidate.id === highlight && keys[2].available,
                                 "A stale selection from another source cannot load")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
-                        if (!h.require(deck.navigationZone === 0 && deck.browserLoadCandidate === null
+                        if (!h.require(deck.navigationZone === 0 && viewLamps[0].lit && deck.browserLoadCandidate === null
                                 && !keys[2].available && deck.catalogSource === source
                                 && deck.pendingLoadController === null,
                                 "Back preserves source and loading authority")) return;

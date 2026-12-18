@@ -1234,8 +1234,8 @@ PanelWindow {
             clip: true
 
             StationSubjectNavigator {
-                weatherRadioOwner: ownedWeatherRadio
                 id: subjectNavigator
+                weatherRadioOwner: ownedWeatherRadio
                 celestialSource: celestialVisualService
                 anchors.fill: parent
                 visible: weatherStation.subjectNavigationOpen

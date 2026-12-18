@@ -111,6 +111,16 @@ ShellRoot {
         searches = previous;
         return true;
     }
+    function verifySeekPaint(scale, otherScale) {
+        const fill = named(scale, "selectorHorizontalProgressFill");
+        const halo = named(scale, "selectorHorizontalGrooveGlow");
+        const otherFill = named(otherScale, "selectorHorizontalProgressFill");
+        return verify(fill && fill.visible && Qt.colorEqual(fill.color, Colors.magenta)
+                    && halo && Qt.colorEqual(halo.color, Colors.magenta)
+                    && otherFill && Qt.colorEqual(otherFill.color, Colors.cyan)
+                    && !named(otherScale, "selectorHorizontalGrooveGlow"),
+                    "seek progress and groove halo magenta; Volume keeps its cyan palette");
+    }
     function verifyTrackHandle(rail, mixer) {
         const thumb = named(rail, "selectorHardwareThumb");
         const slot = named(rail,"selectorInsetVerticalTrack");
@@ -409,7 +419,8 @@ ShellRoot {
                    && ss.enabledSlider && !gs.enabledSlider
                    && seekReadout.rotation===0 && seekReadout.text.includes("0:45 / 2:01")
                    && gainReadout.rotation===0, "mount or geometry")) return;
-                if (!verify(native.pixels(sth) && native.pixels(gh),"paint")) return;
+                if (!verify(native.pixels(sth) && native.pixels(gh),"paint")
+                        || !verifySeekPaint(ss, gs)) return;
                 if (!verify(gs.unpoweredMoldedSlider && gh.opacity === 1 && gs.inactiveWash === 0.10
                             && Qt.colorEqual(gh.color, Qt.tint(gs.handleColor, Qt.rgba(0.5,0.5,0.5,0.10)))
                             && Qt.colorEqual(gs.trackPlastic.recess, Qt.tint(harness.finish.recess, Qt.rgba(0.5,0.5,0.5,0.10)))
@@ -443,6 +454,12 @@ ShellRoot {
                         "compact gain x drag")) return;
                 if (!verify(clearance(browser) && verifySearchArtwork() && verifyWritingCaret(query) && searches === 2,
                             "compact search still focuses, types and submits with two-pixel clearance")) return;
+                if (!verifySeekPaint(ss, gs)) return;
+                player.canSeek = false;
+                const inactiveFill = named(ss, "selectorHorizontalProgressFill");
+                if (!verify(ss.unpoweredMoldedSlider && inactiveFill && !inactiveFill.visible
+                        && !named(ss, "selectorHorizontalGrooveGlow"),
+                        "unavailable scrubber retains opaque gray paint with no glow")) return;
                 if (!verifyTrackHandle(picker, vs) || !verifyFaceKeys()) return;
                 console.info("HIFI_BROWSER_FACE_NATIVE_PASS", browser.width);
                 console.info("HIFI_HORIZONTAL_NATIVE_PASS"); Qt.quit();

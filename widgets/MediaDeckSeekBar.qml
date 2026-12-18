@@ -83,6 +83,8 @@ Item {
         height: parent.height - 12
         selectorProfile: "step"
         horizontalLayout: true
+        valueFillColor: bar.seekable ? Colors.magenta : Colors.cyan
+        horizontalGrooveGlowColor: Colors.magenta
         enabledSlider: bar.seekable
         // While dragging, only the local preview moves; owner playback ticks
         // must not cancel the preview or issue a stream of seek requests.

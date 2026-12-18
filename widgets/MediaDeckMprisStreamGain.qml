@@ -184,73 +184,19 @@ FocusScope {
                 // Live audio.volume/muted provide readback; never substitute a neighbor.
         }
     }
-    ActionButton {
+    MediaDeckHushMuteKey {
         id: muteKey
         objectName: "mediaDeckEmpressAudio_mute"
         visible: gain.muteKeyEnabled
         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-        width: 22
-        height: width
-        idleFillColor: gain.muteKeyPlastic
-        idleBorderColor: available ? Colors.red : gain.volumeActionPlastic?.edge ?? Colors.dark
-        hoverBorderColor: idleBorderColor
-        pressedBorderColor: idleBorderColor
-        keyboardSelectedBorderColor: idleBorderColor
-        plasticMaterial: gain.volumeActionPlastic ? ({
-            base: idleFillColor, edge: idleBorderColor,
-            highlight: gain.volumeActionPlastic.highlight, recess: gain.volumeActionPlastic.recess
-        }) : null
-        moldedInkStates: !!plasticMaterial
-        circularMoldedFace: true
-        shadeRoundMoldedFace: true
-        roundMoldedRimGlow: true
-        hideMoldedBottomShadow: true
-        deepRoundMoldedSocket: true
-        matchMoldedHitShape: true
-        moldedStateGlowUsesConfiguredColors: true
-        readonly property bool shownMuted: gain.pending?.kind === "mute" && gain.pending.ticket === gain.ticket
-            ? !gain.pending.wasMuted : gain.muted
-        readonly property color stateInk: shownMuted ? Colors.red : Colors.green
-        property var pressedTicket: null
-        idleContentGlowColor: stateInk
-        hoverContentGlowColor: stateInk
-        keyboardSelectedContentGlowColor: stateInk
-        // Preview the state the selected stream will enter on release.
-        pressedContentGlowColor: gain.muted ? Colors.green : Colors.red
-        selectedContentGlowColor: stateInk
-        contentGlowSource: hushGlyph
-        trackCustomGlowLocally: true
-        idleForegroundColor: stateInk
-        hoverFillColor: idleFillColor
-        pressedFillColor: idleFillColor
-        selectedFillColor: idleFillColor
-        selectedBorderColor: idleBorderColor
-        available: visible && !!gain.audio && typeof gain.audio.muted === "boolean"
-        interactive: available && gain.canMute
-        selected: available && shownMuted
-        showLabel: false
-        Accessible.role: Accessible.Button
-        Accessible.name: gain.muted ? "Unmute selected stream" : "Mute selected stream"
-        Accessible.description: "Changes only the selected playback stream"
-        onPressedChanged: if (pressed) pressedTicket = gain.ticket
-        onLeftClicked: {
-            const ticket = pressedTicket;
-            pressedTicket = null;
-            if (interactive && ticket && ticket === gain.ticket) gain.toggleMute();
-        }
-        MediaTransportGlyph {
-            id: hushGlyph
-            objectName: "mediaDeckHushMuteArtwork"
-            anchors.centerIn: parent
-            width: Math.min(muteKey.artworkFaceWidth, muteKey.artworkFaceHeight) - 2
-            height: width
-            symbol: "hush"
-            ink: !muteKey.available || muteKey.pressed ? Colors.black : muteKey.stateInk
-            engravedCut: gain.volumeActionPlastic?.recess ?? Colors.dark
-            engravedLip: Qt.alpha(gain.volumeActionPlastic?.highlight ?? Colors.white, 0.45)
-            engravedDepth: 0.45
-            engravedLeftDepth: 0.30
-        }
+        target: gain.audio && typeof gain.audio.muted === "boolean" ? gain.ticket : null
+        muted: gain.muted
+        shownMuted: gain.pending?.kind === "mute" && gain.pending.ticket === gain.ticket
+            ? !gain.pending.wasMuted : muted
+        canMute: gain.canMute
+        muteKeyPlastic: gain.muteKeyPlastic
+        volumeActionPlastic: gain.volumeActionPlastic
+        onToggleRequested: (requestedTarget, previousMuted) => gain.toggleMute()
     }
     SelectorSlider {
         insetPlastic: gain.insetPlastic

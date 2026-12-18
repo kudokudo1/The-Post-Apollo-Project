@@ -99,14 +99,22 @@ test("catalog responses update browsing without clobbering loaded media", () => 
     assert.match(bridge, /snapshot = payload\.result;/);
 });
 
-test("control bay exposes a diamond of explicit browser actions beside the track and thumbstick", () => {
+test("control bay exposes four explicit browser actions beside the track and thumbstick", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(deck, /MediaDeckBrowserControls\s*\{/);
     assert.match(ui, /id:\s*resultSlider/);
     assert.match(ui, /id:\s*tuningJoystick/);
     assert.doesNotMatch(ui, /SelectorDial/);
-    for (const [key, column, row] of [["A",1,0],["B",0,1],["X",2,1],["Y",1,2]])
-        assert.match(ui, new RegExp(`key: "${key}"[^}]*column: ${column}, row: ${row}`));
+    const keys = [...ui.matchAll(/\{ key: "([ABXY])", name: "([^"]+)", object: "(mediaDeckBrowser[^"]+Key)" \}/g)];
+    assert.deepEqual(keys.map(([, key, name, object]) => [key, name, object]), [
+        ["A", "Select highlighted item", "mediaDeckBrowserSelectKey"],
+        ["B", "Back one view", "mediaDeckBrowserBackKey"],
+        ["X", "Load selection", "mediaDeckBrowserLoadKey"],
+        ["Y", "Cycle browser view", "mediaDeckBrowserViewKey"]
+    ]);
+    assert.match(ui, /available: bay\.canActivateFaceKey\(modelData\.key\)/);
+    assert.match(ui, /onClicked: bay\.activateFaceKey\(modelData\.key\)/);
+    assert.match(ui, /case "Y": deckHost\.navigationZone = \(deckHost\.navigationZone \+ 1\) % 3/);
     assert.match(ui, /"Source", "·", "Results", "·", "Now"/);
     assert.match(ui, /case "A": deckHost\.selectHighlighted\(\)/);
     assert.match(ui, /case "B": deckHost\.navigationZone--/);
@@ -179,7 +187,7 @@ test("analog controls follow slider, face keys, thumbstick order", () => {
     assert.ok(offsets.every(offset => offset !== -1));
     assert.ok(offsets.every((offset, i) => i === 0 || offset > offsets[i - 1]));
     assert.match(ui, /id:\s*resultSlider[\s\S]*?width:\s*40/);
-    assert.match(ui, /id:\s*diamond[\s\S]*?faceControls\.width/);
+    assert.match(ui, /id:\s*faceCluster\s*objectName:\s*"mediaDeckBrowserFaceDiamond"[\s\S]*?faceControls\.width/);
     assert.match(ui, /id:\s*tuningJoystick[\s\S]*?onStepped:/);
     assert.match(ui, /navigationRig\.width - resultSlider\.width - 150/);
 });

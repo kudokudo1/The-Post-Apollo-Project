@@ -16,6 +16,7 @@ ShellRoot {
     property string baselineGeometry: ""
     MediaDeckW { id: deck; menuOpen: false }
     TestCase { id: keyInput; when: false }
+    FontMetrics { id: resultsMeasure }
 
     function require(ok, label) {
         if (!ok) { console.error("HIFI_SCREEN_GLOW_FAIL " + label); Qt.exit(1); }
@@ -219,7 +220,9 @@ ShellRoot {
                 const rail = h.find(deck.contentItem,"mediaDeckTrackSelector");
                 const stick = h.find(deck.contentItem,"mediaDeckTuningJoystick");
                 const gap = rail ? diamond.mapToItem(rail,0,0).x - rail.width : -1;
-                const right = stick ? -diamond.mapToItem(stick.parent,diamond.width,0).x : -1;
+                const viewKey = h.find(diamond,"mediaDeckBrowserViewKey");
+                const edge = viewKey ? Math.max(diamond.width, viewKey.x + viewKey.width) : diamond.width;
+                const right = stick ? -diamond.mapToItem(stick.parent,edge,0).x : -1;
                 const centerOffset = Math.abs(diamond.mapToItem(thumbstick,0,diamond.height/2).y-thumbstick.height/2);
                 const bevel = rail && h.find(rail,"plasticInsetOuterFacet");
                 const railX = bevel ? bevel.mapToItem(frame,0,bevel.height/2).x : -1;
@@ -231,11 +234,10 @@ ShellRoot {
                 console.info("HIFI_MIRRORED_OUTER_EDGES_PASS", mode, frame.width, railX, stickX, inputRight);
                 const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
-                const viewKey = h.find(diamond,"mediaDeckBrowserViewKey");
                 if (!h.require(pager && viewKey && !pager.visible
-                        && Math.abs(pager.mapToItem(viewKey,pager.width/2,0).x-viewKey.width/2) <= 0.5
+                        && Math.abs(pager.mapToItem(diamond,pager.width/2,0).x-diamond.width/2) <= 0.5
                         && pager.y === view.y + view.height + 3,
-                        "Radio page key stays under the legend and Y without appearing in Library"))
+                        "Radio page key stays under the fixed cluster legend and off in Library"))
                     return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
@@ -250,20 +252,47 @@ ShellRoot {
                     const keys = ["Select","Back","Load","View"].map(name =>
                         h.find(deck.contentItem,"mediaDeckBrowser" + name + "Key"));
                     if (!h.require(keys.every(key => !!key), "mounted face keys")) return;
-                    if (!h.require(keys.every(key => {
+                    const [selectKey, backKey, loadKey, cycleKey] = keys;
+                    const results = h.find(view,"mediaDeckBrowserView_Results");
+                    if (!h.require(results && results.text === "Results", "Results legend")) return;
+                    resultsMeasure.font = results.font;
+                    const u = resultsMeasure.boundingRect("u");
+                    const l = resultsMeasure.boundingRect("l");
+                    const between = results.mapToItem(diamond, resultsMeasure.advanceWidth("Res")
+                        + (u.x + u.width + resultsMeasure.advanceWidth("u") + l.x)/2, 0).x;
+                    const circleClearance = Math.hypot(backKey.x + (backKey.width-selectKey.width)/2-selectKey.x,
+                        backKey.y + (backKey.height-selectKey.height)/2-selectKey.y)
+                        - (selectKey.width + backKey.width)/2;
+                    if (!h.require(Math.abs(backKey.x + backKey.width/2 - between) <= 0.5
+                                && circleClearance >= 1
+                                && cycleKey.y + cycleKey.height + 4 === backKey.y
+                                && cycleKey.x >= selectKey.x + selectKey.width + 3
+                                && cycleKey.height > cycleKey.width && cycleKey.beanFacesLeft
+                                && loadKey.width > loadKey.height && !loadKey.beanFacesLeft,
+                            "Y is upright above B; B aligns between u/l with room beside A")) return;
+                    if (!h.require([selectKey, backKey].every(key => {
                             const socket = h.find(key,"moldedActionKeySocket");
                             const cap = h.find(key,"moldedActionKeyFace");
                             const shade = h.find(key,"moldedActionKeyPressedShade");
                             const top = h.find(key,"moldedActionKeyTopHighlight");
                             const arc = h.find(key,"moldedActionKeyTopArc");
-                            return key.radius === key.width/2 && !key.containmentMask
-                                && socket.radius === socket.width/2 && socket.width === socket.height
-                                && cap.radius === cap.width/2 && cap.width === cap.height
-                                && shade.radius === cap.radius && top && !top.visible
+                            return key.circularMoldedFace && key.radius === key.width/2
+                                && key.containmentMask && !key.containmentMask.contains(Qt.point(1,1))
+                                && key.containmentMask.contains(Qt.point(key.width/2,key.height/2))
+                                && socket && socket.radius === socket.width/2 && socket.width === socket.height
+                                && cap && cap.radius === cap.width/2 && cap.width === cap.height
+                                && shade && shade.radius === cap.radius && top && !top.visible
                                 && arc && arc.active && arc.item && arc.item.width === cap.width
                                 && Qt.colorEqual(arc.item.ink, key.plasticMaterial.highlight)
                                 && arc.item.strength === (key.available ? 0.54 : 0.27);
-                        }), "four round keycaps use a material arc instead of a straight stripe")) return;
+                        }), "round A/B use material arcs and round pointer bounds")) return;
+                    if (!h.require([loadKey, cycleKey].every(key => {
+                            const socket = h.find(key,"moldedBeanKeySocket");
+                            const cap = h.find(key,"moldedBeanKeyFace");
+                            return key.beanMoldedFace && socket && cap && key.containmentMask === socket
+                                && !socket.contains(Qt.point(1,1))
+                                && socket.contains(Qt.point(key.width/2,key.height/2));
+                        }), "X/Y use painted shallow shoulders and their actual outline as the hit region")) return;
                     const searchKey = h.find(deck.contentItem,"mediaDeckSearchKey");
                     if (!h.require(searchKey && h.find(searchKey,"moldedActionKeyTopHighlight")
                         && !h.find(searchKey,"moldedActionKeyTopArc").active,
@@ -303,23 +332,24 @@ ShellRoot {
                         controller.snapshot = Object.assign({}, stored, {selection: staged});
                         if (!h.require(deck.browserLoadCandidate.id === staged.id && keys[2].available,
                                 "Results prefers the staged item")) return;
-                        const viewKey = keys[3];
-                        const viewArc = h.find(viewKey,"moldedActionKeyTopArc");
-                        const materialInk = viewArc.item.ink;
-                        const materialStrength = viewArc.item.strength;
-                        const arcPos = viewArc.mapToItem(viewKey,0,0).y;
-                        keyInput.mouseMove(viewKey,viewKey.width/2,viewKey.height/2);
-                        const neutralHover = viewKey.hovered && Qt.colorEqual(viewArc.item.ink, materialInk)
-                            && viewArc.item.strength === materialStrength;
-                        keyInput.mousePress(viewKey,viewKey.width/2,viewKey.height/2);
-                        const neutralPress = viewKey.pressed && Qt.colorEqual(viewArc.item.ink, materialInk)
-                            && viewArc.item.strength === materialStrength
-                            && viewArc.mapToItem(viewKey,0,0).y === arcPos + viewKey.plasticTravel;
-                        keyInput.mouseMove(viewKey,-10,-10);
-                        keyInput.mouseRelease(viewKey,-10,-10);
+                        const arc = h.find(selectKey,"moldedActionKeyTopArc");
+                        const materialInk = arc.item.ink;
+                        const materialStrength = arc.item.strength;
+                        const arcPos = arc.mapToItem(selectKey,0,0).y;
+                        keyInput.mouseMove(selectKey,selectKey.width/2,selectKey.height/2);
+                        const neutralHover = selectKey.hovered && Qt.colorEqual(arc.item.ink, materialInk)
+                            && arc.item.strength === materialStrength;
+                        keyInput.mousePress(selectKey,selectKey.width/2,selectKey.height/2);
+                        const neutralPress = selectKey.pressed && Qt.colorEqual(arc.item.ink, materialInk)
+                            && arc.item.strength === materialStrength
+                            && arc.mapToItem(selectKey,0,0).y === arcPos + selectKey.plasticTravel;
+                        keyInput.mouseMove(selectKey,-10,-10);
+                        keyInput.mouseRelease(selectKey,-10,-10);
                         if (!h.require(neutralHover && neutralPress && deck.navigationZone === 1,
                                 "reflection follows cap travel without acquiring hover/press glow colors")) return;
-                        keyInput.mouseClick(keys[3], 1, 1); // Paint is round; the original corner still responds.
+                        keyInput.mouseClick(cycleKey, 1, 1);
+                        if (!h.require(deck.navigationZone === 1, "blank shoulder corner cannot hit Y")) return;
+                        keyInput.mouseClick(cycleKey, cycleKey.width/2, cycleKey.height/2);
                         if (!h.require(deck.navigationZone === 2 && !keys[2].available
                                 && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);

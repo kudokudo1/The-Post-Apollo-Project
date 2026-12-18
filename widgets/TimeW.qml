@@ -7,6 +7,7 @@ import qs.services.time
 import qs.services.favorites
 import qs.services.location
 import "../components"
+import "ApolloMixerSizePolicy.js" as CustomSize
 import "../components/TimePunctuation.js" as TimePunctuation
 import "../services/hub/ApolloHubTimePolicy.js" as LocalTimePolicy
 import "../services/time/WorldClockPolicy.js" as WorldClockPolicy
@@ -35,30 +36,35 @@ PanelWindow {
         menuOpen && keyboardActive
         && (!relationshipFocusModeActive || relationshipFocused)
 
-    // Window geometry only: preserve Clock, Alarm and MACHINE state while
-    // stepping one permanently mapped TimeW surface. Default is original size.
-    property int resizeLevel: 0
-    // TASKS' three portrait targets, with the same 0.58 width/height ceiling.
+    // Session-local chassis only. Keep the original three portrait sizes,
+    // with an additional notch between Expanded and Large.
+    property int resizeTick: 0
     readonly property var resizeSteps: [
         { width: 432, height: 790 },
         { width: 560, height: 1020 },
+        { width: 660, height: 1180 },
         { width: 760, height: 1345 }
     ]
+    readonly property var resizeKnots: resizeSteps.map(size => ({width: size.width, height: size.height, right: 13}))
+    readonly property var resizeFrame: CustomSize.frameAt(resizeTick, resizeKnots)
     readonly property int frameWidth: Math.min(
-        resizeSteps[resizeLevel].width,
+        resizeFrame.width,
         Math.max(1, Math.floor(frameHeight * 0.58)),
         Math.max(1, (screen ? screen.width : 2560) - 13 - glowGutter * 2))
     readonly property int extraVerticalRoom: Math.max(0, frameHeight - 790)
     readonly property int frameHeight: Math.min(
-        resizeSteps[resizeLevel].height,
+        resizeFrame.height,
         Math.max(1, (screen ? screen.height : 1440)
                  - frameTopInset - glowGutter))
-    readonly property var managedSizeIds: ["compact", "expanded", "large"]
+    readonly property var managedSizeIds: ["compact", "expanded", "tall", "large"]
     function requestWindowSize(level) {
         const index = managedSizeIds.indexOf(level);
-        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
+        return index >= 0 && requestWindowSizeTick(CustomSize.stops[index]);
+    }
+    function requestWindowSizeTick(tick) {
+        if (!menuOpen || !CustomSize.validTick(tick) || tick === resizeTick)
             return false;
-        resizeLevel = index;
+        resizeTick = tick;
         return true;
     }
     function handleEscape() {
@@ -66,12 +72,6 @@ PanelWindow {
             dismissResyncPopup();
         else if (!timewFrame.dismissMenus())
             menuOpen = false;
-    }
-    function stepWindowSize(delta) {
-        if (delta !== -1 && delta !== 1)
-            return;
-        resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1,
-                                           resizeLevel + delta));
     }
     readonly property int glowGutter: 12
     readonly property int frameTopInset: 9 // shared visible top line
@@ -3132,7 +3132,14 @@ PanelWindow {
         managedCloseAccessibleName: "Close Clock menu"
         soulExplanation: "Clock, calculator, tools, machine, journal and settings. Resync options require separate confirmation."
         prismExplanation: "White identifies Time; magenta identifies the heading and cyan divides the workspace."
-        currentSize: timew.managedSizeIds[timew.resizeLevel]
+        objectName: "timeManagedFrame"
+        currentSize: timew.managedSizeIds[CustomSize.stops.indexOf(timew.resizeTick)] || "custom"
+        tesseractResizeParent: true
+        tesseractResizeProgress: timew.resizeTick
+        tesseractResizeStops: timew.managedSizeIds.map((level,index) => ({
+            tick: CustomSize.stops[index], label: level.toUpperCase()
+        }))
+        onManagedResizeProgressRequested: tick => timew.requestWindowSizeTick(tick)
         sizeOptions: timew.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
         onManagedSizeRequested: level => timew.requestWindowSize(level)
         onManagedCloseRequested: timew.menuOpen = false

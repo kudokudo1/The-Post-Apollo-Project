@@ -124,7 +124,8 @@ assert "clockArea.timeWindow.toggle();" in clock
 
 # TimeW retains its original 432x790 first size level. The owner-controlled
 # arrows offer larger frames without changing the shared Clock dock.
-assert "property int resizeLevel: 0" in window
+assert "property int resizeTick: 0" in window
+assert "tesseractResizeParent: true" in window
 assert "{ width: 432, height: 790 }" in window
 assert "readonly property int frameWidth: Math.min(" in window
 assert "readonly property int frameHeight: Math.min(" in window

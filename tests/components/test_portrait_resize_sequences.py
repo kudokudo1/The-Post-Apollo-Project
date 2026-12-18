@@ -15,7 +15,7 @@ finance_policy = ROOT / "widgets/FinanceChassisPolicy.js"
 time = (ROOT / "widgets/TimeW.qml").read_text(encoding="utf-8")
 tasks = (ROOT / "widgets/TasksChassisPolicy.js").read_text(encoding="utf-8")
 
-# Keep the same three numeric portrait targets and Tasks' 0.58 width ceiling.
+# Keep the original three portrait targets, interpolate, and preserve the 0.58 ceiling.
 time_steps = re.search(
     r"readonly property var resizeSteps:\s*\[(.*?)\]", time, re.S
 )
@@ -25,7 +25,7 @@ steps = [
     for pair in re.findall(r"\{\s*width:\s*(\d+),\s*height:\s*(\d+)\s*\}",
                            time_steps.group(1))
 ]
-assert steps == [(432, 790), (560, 1020), (760, 1345)], steps
+assert steps == [(432, 790), (560, 1020), (660, 1180), (760, 1345)], steps
 assert "Math.floor(frameHeight * 0.58)" in time
 assert "Math.floor(height * 0.58)" in tasks
 assert "frameHeight + frameTopInset + glowGutter" in time

@@ -120,7 +120,9 @@ jobs:
               assert alpha.getpixel((int(cut+4),max(1,int(top/3)))) > 0, (mode,"top shoulder lost")
               assert lower == 21, (mode,"need full lower clearance",lower)
               upper = [alpha.getpixel((i,4)) for i in range(int(cut+2),alpha.width-int(cut+2))]
-              side = alpha.getpixel((4,alpha.height//2))
+              # The chassis starts at x=18. Compare near-edge cast, not
+              # the outermost left feather 14px away from the chassis.
+              side = alpha.getpixel((15,alpha.height//2))
               bottom = alpha.getpixel((alpha.width//2,alpha.height-int(lower)+8))
               assert min(upper) >= 4 and upper[len(upper)//2] < min(side,bottom), (mode,min(upper),side,bottom)
               print(f"HIFI_CAST_WRAP_PIXEL_PASS {mode} span={len(upper)} min_top={min(upper)} side={side} bottom={bottom}")

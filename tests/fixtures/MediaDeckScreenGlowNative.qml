@@ -236,6 +236,15 @@ ShellRoot {
                     const keys = ["Select","Back","Load","View"].map(name =>
                         h.find(deck.contentItem,"mediaDeckBrowser" + name + "Key"));
                     if (!h.require(keys.every(key => !!key), "mounted face keys")) return;
+                    if (!h.require(keys.every(key => {
+                            const socket = h.find(key,"moldedActionKeySocket");
+                            const cap = h.find(key,"moldedActionKeyFace");
+                            const shade = h.find(key,"moldedActionKeyPressedShade");
+                            return key.radius === key.width/2 && !key.containmentMask
+                                && socket.radius === socket.width/2 && socket.width === socket.height
+                                && cap.radius === cap.width/2 && cap.width === cap.height
+                                && shade.radius === cap.radius;
+                        }), "four real circular sockets, caps and shades")) return;
                     if (mode === "mpd") {
                         deck.navigationZone = 1;
                         const staged = {source, kind:"track", id:"fictional-staged"};
@@ -243,7 +252,7 @@ ShellRoot {
                         controller.snapshot = Object.assign({}, stored, {selection: staged});
                         if (!h.require(deck.browserLoadCandidate.id === staged.id && keys[2].available,
                                 "Results prefers the staged item")) return;
-                        keyInput.mouseClick(keys[3], keys[3].width/2, keys[3].height/2);
+                        keyInput.mouseClick(keys[3], 1, 1); // Paint is round; the original corner still responds.
                         if (!h.require(deck.navigationZone === 2 && !keys[2].available
                                 && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);

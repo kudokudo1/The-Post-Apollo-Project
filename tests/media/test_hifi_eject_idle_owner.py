@@ -25,13 +25,11 @@ class Recovery(unittest.TestCase):
                 recovery.verify_empty_queue(Path("unused"), os.getpid())
             self.assertEqual(right.recv(128), b"status\n")
 
-    def test_combined_legacy_profile_is_eligible_only_in_split_mode(self):
+    def test_legacy_profiles_do_not_require_a_trial_flag(self):
         combined = ["--guarded-deck-radio"]
-        with self.assertRaisesRegex(RuntimeError, "ONLY BE EJECTED IN SPLIT MODE"):
-            recovery.legacy_sources(combined, False)
-        self.assertEqual(recovery.legacy_sources(combined, True),
+        self.assertEqual(recovery.legacy_sources(combined),
                          {"local-mpd", "radio-browser", "direct-stream"})
-        self.assertEqual(recovery.legacy_sources([], False), {"local-mpd"})
+        self.assertEqual(recovery.legacy_sources([]), {"local-mpd"})
 
     def test_only_stopped_empty_player_is_eligible(self):
         self.verify_fixture("stop", 0)

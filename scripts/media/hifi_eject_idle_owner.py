@@ -73,9 +73,8 @@ def verify_empty_queue(endpoint, child):
         require(fields.get(b"playlistlength") == b"0", "QUEUE IS NOT EMPTY")
 
 
-def legacy_sources(command, split):
+def legacy_sources(command):
     if "--guarded-deck-radio" in command:
-        require(split, "COMBINED PLAYER CAN ONLY BE EJECTED IN SPLIT MODE")
         return {"local-mpd", "radio-browser", "direct-stream"}
     return {"local-mpd"}
 
@@ -91,7 +90,7 @@ def candidate(path):
     command = argv(pid)
     require(len(command) > 4 and command[1] == "-B" and command[3] == "--run"
             and Path(command[2]).resolve() == expected_script, "NOT A LEGACY HI-FI PLAYER")
-    expected_sources = legacy_sources(command, os.environ.get("POST_APOLLO_HIFI_SPLIT_PLAYERS") == "1")
+    expected_sources = legacy_sources(command)
     parent = Path(f"/proc/{pid}/status").read_text().splitlines()
     require(any(line.split() == ["PPid:", "1"] for line in parent),
             "PLAYER STILL ATTACHED TO ITS ORIGINAL DECK")

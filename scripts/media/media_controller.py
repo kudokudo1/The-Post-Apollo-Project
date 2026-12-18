@@ -356,7 +356,7 @@ class MediaController:
 
         expected = args.get("expectedController")
         if "expectedController" in args:
-            if (op not in ("search", "inspect", "select", "load", "play")
+            if (op not in ("search", "inspect", "select", "load", "play", "queue_play")
                     or not isinstance(expected, dict)
                     or set(expected) != {"ownerEpoch", "generation"}
                     or expected["ownerEpoch"] != self.owner_epoch
@@ -520,6 +520,43 @@ class MediaController:
         if op == "queue":
             backend = self.backends["mpd"]
             return {"items": backend.queue()}
+
+        if op == "queue_play":
+            # A queue row is an explicit play choice, not a load or a
+            # request to re-add a file. It cannot target a URL or relay token.
+            if expected is None or set(args) != {"queueId", "ref"}:
+                raise MediaBackendError("STALE_CONTROLLER", "Refresh the queue before playing a row")
+            queue_id = args["queueId"]
+            ref = self._media_ref(args["ref"])
+            if (ref["source"] != "local-mpd" or ref["kind"] != "track"
+                    or "://" in ref["id"] or not isinstance(queue_id, str) or not queue_id.isdecimal()):
+                raise MediaBackendError("INVALID_REF", "Only local music queue entries can be played here")
+            backend = self.backends["mpd"]
+            current = backend.observe()
+            current_ref = (current.get("current") or {}).get("ref") or {}
+            if (self.dedicated_gain is None and current.get("state") in ("play", "pause")
+                    and "://" in str(current_ref.get("id", ""))):
+                raise MediaBackendError("SHARED_STREAM_ACTIVE", "The shared player is using a live stream")
+            matches = [item for item in backend.queue()
+                       if str(item.get("queueId")) == queue_id and item.get("ref") == ref]
+            if len(matches) != 1:
+                raise MediaBackendError("QUEUE_ITEM_CHANGED", "That queue entry changed; refresh the queue")
+            backend.play_id(queue_id)
+            verified = backend.observe()
+            now = verified.get("current") or {}
+            if (verified.get("state") != "play" or str(now.get("queueId")) != queue_id
+                    or now.get("ref") != ref):
+                raise MediaBackendError("PLAY_NOT_CONFIRMED", "MPD did not confirm the chosen queue item")
+            entry = {"ref": ref, "item": matches[0], "backend": "mpd", "queueId": queue_id}
+            self.loaded = entry
+            self.active_backend = "mpd"
+            self.owned_active_id = queue_id
+            self.owned_active = entry
+            self._radio_stage = None
+            self._deck_radio_cue = None
+            self._save_intent()
+            self._advance()
+            return {"loaded": entry, "commandIssued": True, "session": self._session()}
 
         if op == "queue_add":
             client = self._client(args)

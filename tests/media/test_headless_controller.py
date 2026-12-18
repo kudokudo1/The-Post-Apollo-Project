@@ -88,7 +88,7 @@ class FakeMpd:
     def observe(self):
         song = next((x for x in self.queue_items if x["id"] == self.playing_id), None)
         return {"backend": "mpd", "state": self.status, "observed": True,
-                "current": {"queueId": song["id"]} if song else None}
+                "current": {"queueId": song["id"], "ref": ref(song["uri"])} if song else None}
 
     def queue(self):
         return [{"queueId": x["id"], "ref": {"source": "local-mpd",
@@ -117,6 +117,37 @@ class HiFiControllerTests(unittest.TestCase):
     def setUp(self):
         self.mpd = FakeMpd()
         self.c = MediaController(self.mpd)
+
+    def test_music_queue_jumps_to_exact_row_without_adding_or_reordering(self):
+        self.mpd.queue_items = [{"id": "100", "uri": "music/one.ogg"},
+                                {"id": "101", "uri": "music/two.ogg"}]
+        queue = self.c.request({"version": 1, "op": "queue"})
+        self.assertEqual(len(queue["result"]["items"]), 2)
+        self.assertEqual(self.mpd.calls, [])
+        args = {"queueId": "101", "ref": ref("music/two.ogg"),
+                "expectedController": {"ownerEpoch": queue["ownerEpoch"], "generation": queue["generation"]}}
+        def play():
+            return self.c.request({"version": 1, "op": "queue_play", "args": args})
+        self.mpd.queue_items[1]["uri"] = "music/replacement.ogg"
+        self.assertEqual(play()["error"]["code"], "QUEUE_ITEM_CHANGED")
+        self.assertEqual(self.mpd.calls, [])
+        self.mpd.queue_items[1]["uri"] = "music/two.ogg"
+        self.assertTrue(play()["ok"])
+        self.assertEqual(self.mpd.calls, [("playid", "101")])
+        self.assertEqual([item["id"] for item in self.mpd.queue_items], ["100", "101"])
+        self.assertEqual(play()["error"]["code"], "STALE_CONTROLLER")
+
+    def test_queue_jump_wont_interrupt_shared_radio(self):
+        self.mpd.queue_items = [{"id": "100", "uri": "https://example.invalid/radio"},
+                                {"id": "101", "uri": "music/two.ogg"}]
+        self.mpd.playing_id = "100"
+        self.mpd.status = "play"
+        queue = self.c.request({"version": 1, "op": "queue"})
+        result = self.c.request({"version": 1, "op": "queue_play", "args": {
+            "queueId": "101", "ref": ref("music/two.ogg"),
+            "expectedController": {"ownerEpoch": queue["ownerEpoch"], "generation": queue["generation"]}}})
+        self.assertEqual(result["error"]["code"], "SHARED_STREAM_ACTIVE")
+        self.assertEqual(self.mpd.calls, [])
 
     def test_search_does_not_select_load_or_play(self):
         response = self.c.request({"version": 1, "op": "search", "args":

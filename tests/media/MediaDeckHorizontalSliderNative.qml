@@ -31,6 +31,8 @@ ShellRoot {
         property int tuningGroup: 0
         property string nextBrowseCursor: ""
         property bool weatherBrowserVisible: false
+        property bool deckQueueOpen: false
+        function toggleDeckQueue() { deckQueueOpen = !deckQueueOpen; }
         function highlightRow(value) { browseIndex = Math.max(0, Math.min(7,value)); harness.trackRequests++; }
         readonly property var browserLoadCandidate: navigationZone === 1 ? highlightedItem?.ref : null
         property var pendingLoadController: null
@@ -80,13 +82,15 @@ ShellRoot {
         const outer = named(inset, "plasticInsetOuterFacet");
         const x = outer.mapToItem(button.parent, 0, 0).x;
         return button.parent.x === -6 && button.parent.height === 30
-            && bezel.x === 28.5 && bezel.width === browser.width-71.5 && bezel.height === 30
+            && bezel.x === 28.5 && bezel.width === browser.width-111.5 && bezel.height === 30
             && button.x === -16.5 && button.y === -3
             && button.width === button.height && button.width === 36
             && button.x + button.width/2 + button.parent.x === browser.searchKeyCenterX && button.y + button.height/2 === 15
             && source.x + source.width === browser.width + 2 && source.width === 36 && source.height === 36 && source.y === -3
+            && named(browser,"mediaDeckQueueKey").width === 36
+            && source.x - named(browser,"mediaDeckQueueKey").x - 36 === 4
             && x - (button.x + button.width) === 2
-            && source.x - (x + outer.width) === 2;
+            && named(browser,"mediaDeckQueueKey").x - (x + outer.width) === 2;
     }
     function verifyModeArtwork() {
         const key = named(browser,"mediaDeckCatalogSourceKey");
@@ -102,6 +106,12 @@ ShellRoot {
                     "readable square mode face: "+mode)) return false;
         }
         browserDeck.catalogSource=prior;
+        const queue = named(browser,"mediaDeckQueueKey");
+        if (!verify(queue && queue.deeperMoldedArtwork
+                    && key.deeperMoldedArtwork && native.activate(queue,false)
+                    && browserDeck.deckQueueOpen && browserDeck.catalogSource===prior
+                    && native.activate(queue,false) && !browserDeck.deckQueueOpen,
+                    "engraved queue key opens and closes without changing source")) return false;
         return true;
     }
     function verifySearchArtwork() {

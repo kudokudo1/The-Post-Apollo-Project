@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import "../components"
@@ -17,7 +16,43 @@ Column {
     property int generation: 0
     property int requestedGeneration: -1
     property bool launchAfterDiscovery: false
+    property int pickerGeneration: -1
+    property var pickerOwner: null
+    property bool pickerPending: false
+    property bool pickerOutputDone: false
+    property bool pickerExited: false
+    property bool pickerSuccess: false
+    property string pickerResult: ""
     spacing: 4
+    function chooseFolder() {
+        if (!active || !owner || owner.running || pickerPending || folderPicker.running) return
+        pickerPending=true
+        pickerGeneration=generation
+        pickerOwner=owner
+        pickerOutputDone=false
+        pickerExited=false
+        pickerSuccess=false
+        pickerResult=""
+        folderPicker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
+                           folder || owner.savedFolder || ""])
+    }
+    function finishFolderPicker() {
+        if (!pickerPending || !pickerOutputDone || !pickerExited) return
+        const current=active && owner && owner===pickerOwner && !owner.running && pickerGeneration===generation
+        pickerPending=false
+        pickerOwner=null
+        if (current && pickerSuccess) {
+            try {
+                const response=JSON.parse(pickerResult)
+                const selected=Policy.cleanFolder(response.folder)
+                if (response.version===1 && Object.keys(response).length===2 && selected) {
+                    folder=selected
+                    if (owner.failure==="HI-FI FOLDER PICKER UNAVAILABLE") owner.failure=""
+                }
+            } catch (_) {}
+        }
+        pickerResult=""
+    }
     function activateLibrary() {
         if (!active || !owner || attempted || owner.dedicatedRequested || !owner.preferenceReady ||
             owner.preference.shared || owner.running || owner.autoAttempted || discover.running) return
@@ -49,7 +84,7 @@ Column {
         ++generation
         attempted=false
         launchAfterDiscovery=false
-        directory.close()
+        folderPicker.running=false
         discover.running=false
     }
     Process {
@@ -62,12 +97,23 @@ Column {
             }
         }
     }
-    FolderDialog {
-        id: directory
-        title: "Choose your local Hi-Fi music folder"
-        onAccepted: {
-            const chosen=Policy.folderFromUrl(selectedFolder)
-            if (chosen) rail.folder=chosen
+    Process {
+        id: folderPicker
+        stdout: StdioCollector {
+            onStreamFinished: {
+                rail.pickerResult=text.length <= 16000 ? text : ""
+                rail.pickerOutputDone=true
+                rail.finishFolderPicker()
+            }
+        }
+        onExited: function(code,status) {
+            const current=rail.active && rail.owner && rail.owner===rail.pickerOwner && !rail.owner.running
+                && rail.pickerGeneration===rail.generation
+            if (current && status===0 && code===69)
+                rail.owner.failure="HI-FI FOLDER PICKER UNAVAILABLE"
+            rail.pickerSuccess=status===0 && code===0
+            rail.pickerExited=true
+            rail.finishFolderPicker()
         }
     }
     ApolloMixerOutputPicker {
@@ -107,7 +153,7 @@ Column {
         idleBorderColor: rail.material.edge
         plasticMaterial: rail.material
         moldedInkStates: true
-        available: rail.active && !rail.owner?.running
-        onTriggered: directory.open()
+        available: rail.active && !rail.owner?.running && !rail.pickerPending && !folderPicker.running
+        onTriggered: rail.chooseFolder()
     }
 }

@@ -7,6 +7,7 @@ Item {
     id: surface
     required property var button
     readonly property alias hitShape: socket
+    readonly property bool hiFiY: button.beanArcAroundNeighbor && button.beanFacesLeft
 
     function pairPoint(x, flat, curved, w, h, outerSocket) {
         // Lean the silhouette about its existing center; fold the outer
@@ -62,16 +63,16 @@ Item {
             }
             return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h);
         }
-        // Adjust the upper bulb handles only; all on-curve points and the bend stay fixed.
-        const easeUpperY = surface.button.beanArcAroundNeighbor && surface.button.beanFacesLeft;
+        // Balance Y's end caps using X's broad shoulder as the reference.
+        // This is a profile adjustment, before the established bend and lean.
         return "M " + point(.24,.08)
             + " C " + point(.40,.00) + " " + point(.60,.00) + " " + point(.76,.08)
             + " C " + point(.91,.16) + " " + point(.99,.31) + " " + point(.98,.54)
             + " C " + point(.97,.78) + " " + point(.88,.94) + " " + point(.71,.94)
             + " C " + point(.57,.78) + " " + point(.43,.78) + " " + point(.29,.94)
-            + " C " + point(.12,.94) + " " + point(easeUpperY ? .023 : .03,.78) + " " + point(.02,.54)
-            + " C " + point(easeUpperY ? .016 : .01,.31)
-            + " " + point(.09,easeUpperY ? .151 : .16) + " " + point(.24,.08) + " Z";
+            + " C " + point(hiFiY ? .09 : .12,.94) + " " + point(hiFiY ? .029 : .03,.78) + " " + point(.02,.54)
+            + " C " + point(hiFiY ? .009 : .01,hiFiY ? .28 : .31) + " "
+            + point(hiFiY ? .08 : .09,hiFiY ? .14 : .16) + " " + point(.24,.08) + " Z";
     }
 
     Shape {
@@ -106,8 +107,8 @@ Item {
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 0; y2: cap.height
                 GradientStop { position: 0; color: Qt.tint(cap.ink, Qt.alpha(cap.reflection, surface.button.available && !surface.button.pressed ? 0.24 : 0.09)) }
-                GradientStop { position: 0.28; color: surface.button.pressed ? Qt.darker(cap.ink, 1.48) : cap.ink }
-                GradientStop { position: 0.85; color: Qt.darker(cap.ink, surface.button.pressed ? 1.65 : 1.13) }
+                GradientStop { position: surface.hiFiY ? 0.23 : 0.28; color: surface.button.pressed ? Qt.darker(cap.ink, 1.48) : cap.ink }
+                GradientStop { position: surface.hiFiY ? 0.81 : 0.85; color: Qt.darker(cap.ink, surface.button.pressed ? 1.65 : surface.hiFiY ? 1.20 : 1.13) }
                 GradientStop { position: 1; color: Qt.darker(cap.ink, 1.65) }
             }
             PathSvg { path: surface.outline(cap.width, cap.height) }

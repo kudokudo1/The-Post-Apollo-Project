@@ -260,6 +260,10 @@ class MediaController:
         backend = self._backend_for({"requiredKind": "mpd-guarded-radio"})
         old = self._radio_stage
         if old and old["backend"] is backend and old["loaded"]["ref"] == item["ref"]:
+            if self.loaded is not old["loaded"]:
+                self.loaded = old["loaded"]
+                self.active_backend = backend.id
+                self._advance()
             return {"loaded": self.loaded, "autoplay": False, "commandIssued": True,
                     "reusedStage": True, "session": self._session()}
         if old and (old.get("cue") or old.get("cueUncertain")):
@@ -422,9 +426,6 @@ class MediaController:
             if (self.dedicated_gain is not None and client == "default"
                     and source.id == "radio-browser" and args.get("autoplay", False) is False):
                 return self._stage_deck_radio(source, ref)
-            if self._radio_stage and (self._radio_stage.get("cue") or self._radio_stage.get("cueUncertain")):
-                raise MediaBackendError("RADIO_PLAY_PENDING",
-                                        "Previous Deck PLAY still owns a queued or uncertain cue")
             autoplay = args.get("autoplay", False)
             if not isinstance(autoplay, bool):
                 raise MediaBackendError("INVALID_ARGUMENT", "autoplay must be boolean")
@@ -454,7 +455,8 @@ class MediaController:
             backend = self._backend_for(prepared)
             # Cue is only an addid: it does not call playid or interrupt MPD.
             queue_id = backend.cue(prepared)
-            self._radio_stage = None
+            if not self._radio_stage or not (self._radio_stage.get("cue") or self._radio_stage.get("cueUncertain")):
+                self._radio_stage = None
             self.loaded = {"ref": prepared["item"]["ref"], "item": prepared["item"],
                            "backend": backend.id, "queueId": queue_id}
             if prepared["requiredKind"] == "mpd-guarded-radio":
@@ -511,7 +513,7 @@ class MediaController:
             self._advance()
             return {"removed": queue_id, "commandIssued": True}
 
-        if op == "play" and self._radio_stage is not None:
+        if op == "play" and self._radio_stage is not None and self.loaded is self._radio_stage["loaded"]:
             return self._play_deck_radio_stage(args.get("expectedLoaded"))
         if op == "play" and isinstance(args.get("expectedLoaded"), dict) and "stageId" in args["expectedLoaded"]:
             raise MediaBackendError("RADIO_STAGE_CHANGED", "No exact staged Deck station remains")

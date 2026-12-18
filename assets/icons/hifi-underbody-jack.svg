@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 23">
+  <defs>
+    <linearGradient id="shell">
+      <stop stop-color="#180F20"/><stop offset=".25" stop-color="#48344F"/>
+      <stop offset=".61" stop-color="#322139"/><stop offset="1" stop-color="#120B18"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#443B4A"/><stop offset=".22" stop-color="#B4AEB8"/>
+      <stop offset=".46" stop-color="#E0D9E1"/><stop offset=".68" stop-color="#77707E"/>
+      <stop offset="1" stop-color="#2E2636"/>
+    </linearGradient>
+  </defs>
+  <!-- Exposed mounting collar between the chassis and the plug barrel. -->
+  <path d="M6.5 1.7h17l2 1.75L23.5 6h-17l-2-2.55Z" fill="url(#metal)" stroke="#201726" stroke-width=".8"/>
+  <path d="M7 2.65h16" fill="none" stroke="#DFD6DD" stroke-width=".55" opacity=".72"/>
+  <!-- Wider molded plug barrel, then a narrower strain relief. -->
+  <path d="M6.8 6.1h16.4l1.4 2v6.55l-2.1 2.1h-15l-2.1-2.1V8.1Z" fill="url(#shell)" stroke="#100914" stroke-width=".85"/>
+  <path d="M7.8 8.35v5.3l1.25 1.15M9 7.15h11.5" fill="none" stroke="#79637F" stroke-width=".65" opacity=".72"/>
+  <path d="M10 16.8h10l.45 2.1-1.6 3.8h-7.7l-1.6-3.8Z" fill="url(#shell)" stroke="#100914" stroke-width=".75"/>
+  <path d="M11.1 18.4h7.8M11.7 20h6.6" fill="none" stroke="#6B5474" stroke-width=".6" opacity=".72"/>
+</svg>

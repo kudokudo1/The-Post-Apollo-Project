@@ -993,11 +993,18 @@ PanelWindow {
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
     readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
-    readonly property int castBottom: Math.max(0, Math.min(21, shadowOutputHeight - panelTopMargin - chassisHeight))
+    readonly property int bottomClearance: Math.max(0, shadowOutputHeight - panelTopMargin - chassisHeight)
+    readonly property int castBottom: Math.min(21, bottomClearance)
+    readonly property int jackHeadHeight: 23
+    readonly property int jackOverlap: 2
+    readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
+    readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
+    readonly property int surfaceBottom: Math.max(castBottom, bottomClearance < jackBelowChassis
+        ? 0 : jackBelowChassis + jackCordLength)
 
     visible: menuOpen
     implicitWidth: panelWidth + castLeft + castRight
-    implicitHeight: chassisHeight + castTop + castBottom
+    implicitHeight: chassisHeight + castTop + surfaceBottom
     mask: Region {
         x: deck.castLeft
         y: deck.castTop
@@ -1130,14 +1137,49 @@ PanelWindow {
         }
     }
 
+    // The passive hardware extends only the transparent margin, not the
+    // chassis or its original input region. Short displays get less cable.
+    Item {
+        objectName: "mediaDeckUnderbodyJack"
+        x: deckFrame.x + housing.cut + 7
+        y: deckFrame.y + deckFrame.height - deck.jackOverlap
+        width: 30
+        height: deck.jackHeadHeight + deck.jackCordLength
+        visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
+        enabled: false
+
+        Rectangle {
+            objectName: "mediaDeckUnderbodyJackCord"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: deck.jackHeadHeight - 1
+            width: 4
+            height: deck.jackCordLength > 0 ? deck.jackCordLength + 1 : 0
+            radius: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#110916" }
+                GradientStop { position: 0.36; color: "#3D2C46" }
+                GradientStop { position: 1; color: "#160D1C" }
+            }
+        }
+        Image {
+            objectName: "mediaDeckUnderbodyJackPlug"
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: deck.jackHeadHeight
+            source: parent.visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
+            sourceSize: Qt.size(60, 46)
+            fillMode: Image.PreserveAspectFit
+        }
+    }
+
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"
-        anchors.fill: parent
+        anchors { left: parent.left; top: parent.top }
         anchors.leftMargin: deck.castLeft
         anchors.topMargin: deck.castTop
-        anchors.rightMargin: deck.castRight
-        anchors.bottomMargin: deck.castBottom
+        width: deck.panelWidth
+        height: deck.chassisHeight
         // The plastic hull owns both fill and rim, including corner alpha.
         fillOpacity: 0
         borderColor: deck.housingMaterial.edge

@@ -41,9 +41,14 @@ test("smaller outputs clamp all steps safely", () => {
 test("header arrows resize the one existing panel and preserve Kitty cutout geometry", () => {
     const required = [
         'property string chassisLevel: "compact"',
-        'chassisLevel = ChassisSize.step(chassisLevel, 1)',
-        'chassisLevel = ChassisSize.step(chassisLevel, -1)',
+        'sizeTicks.find(tick => tick > sizeTick)',
+        'sizeTicks.slice().reverse().find(tick => tick < sizeTick)',
         'managed: true',
+        'tesseractResizeParent: true',
+        'tesseractResizeProgress: weatherStation.sizeTick',
+        'onManagedResizeProgressRequested: tick => weatherStation.requestSizeTick(tick)',
+        'ResizeCurve.sample(customSizeTick, sizeStops)',
+        'if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)',
         'currentSize: weatherStation.chassisLevel',
         'sizeOptions: ChassisSize.levels.map',
         'onManagedSizeRequested: level => weatherStation.requestChassisSize(level)',

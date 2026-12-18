@@ -449,6 +449,9 @@ Item {
         SelectorSlider {
             id: resultSlider
             objectName: "mediaDeckTrackSelector"
+            handleGlowColor: Colors.cyan
+            handlePressedGlowColor: Colors.magenta
+            verticalGrooveGlowColor: Colors.cyan
             verticalHandlePaintWidthScale: 22 / hardwareThumbWidth
             verticalHandlePaintHeightScale: 36 / hardwareThumbLength
             handleColor: tuningJoystick.faceColor

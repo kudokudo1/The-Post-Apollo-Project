@@ -14,6 +14,7 @@ Rectangle {
     // Optional numeric fill ink; existing controls inherit their original accent.
     property color valueFillColor: accentColor
     property color horizontalGrooveGlowColor: "transparent"
+    property color verticalGrooveGlowColor: "transparent"
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
@@ -65,6 +66,7 @@ Rectangle {
     property color handleGradientAccentColor: accentColor
     property bool handleGradientTopRight: false
     property color handleGlowColor: Colors.magenta
+    property color handlePressedGlowColor: "transparent"
     property color activityGlowColor: Colors.magenta
     property var activityPoints: []
     // Opt-in for owners that render their own gradient/labeled readout.
@@ -621,6 +623,18 @@ Rectangle {
             border.color: "#35283D"
             Loader {
                 anchors.fill: parent
+                z: -0.5
+                active: slider.enabledSlider && slider.verticalGrooveGlowColor.a > 0
+                sourceComponent: RectangularShadow {
+                    objectName: "selectorVerticalGrooveGlow"
+                    anchors.fill: parent
+                    spread: 3
+                    opacity: 0.48
+                    color: slider.verticalGrooveGlowColor
+                }
+            }
+            Loader {
+                anchors.fill: parent
                 active: slot.visible && slider.trackPlastic !== null
                 sourceComponent: PlasticControlRecess {
                     objectName: "selectorInsetVerticalTrack"
@@ -770,6 +784,7 @@ Rectangle {
 
             RectangularShadow {
                 id: thumbGlow
+                objectName: "selectorVerticalHandleGlow"
                 visible: !slider.unpoweredMoldedSlider
 
                 x: thumb.x
@@ -784,7 +799,9 @@ Rectangle {
                 z: 2
                 spread: dragArea.pressed ? 3 : 5
                 opacity: dragArea.pressed ? 0.42 : 0.62
-                color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)
+                color: slider.handlePressedGlowColor.a > 0
+                    ? (dragArea.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor)
+                    : slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)
             }
 
             Rectangle {

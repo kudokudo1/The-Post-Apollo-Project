@@ -212,7 +212,10 @@ timew = (ROOT / "widgets/TimeW.qml").read_text(encoding="utf-8")
 assert "managed: true" in timew
 assert "ResizeCubeButton {" not in timew
 assert "onManagedSizeRequested: level => timew.requestWindowSize(level)" in timew
-assert 'managedSizeIds: ["compact", "expanded", "large"]' in timew
+assert 'managedSizeIds: ["compact", "expanded", "tall", "large"]' in timew
+assert "tesseractResizeParent: true" in timew
+assert "tesseractResizeProgress: timew.resizeTick" in timew
+assert "onManagedResizeProgressRequested: tick => timew.requestWindowSizeTick(tick)" in timew
 assert "managedSizeIds.indexOf(level)" in timew
 
 weather = (ROOT / "widgets/weather/WeatherStationW.qml").read_text(encoding="utf-8")

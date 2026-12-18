@@ -265,7 +265,7 @@ ShellRoot {
                         && Qt.colorEqual(face.color, painted);
                 }), "all transport caps match the header plastic and share the same bevels")) return;
                 for (const [action, ink, glow, leading] of [["forward5", Components.Colors.green, Components.Colors.omnitrix, true],
-                        ["rewind5", Components.Colors.yellow, Components.Colors.red, false]]) {
+                        ["rewind5", Components.Colors.yellow, Components.Colors.yellow, false]]) {
                     const skip = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);
                     const badge = h.find(skip,"mediaDeckTransportSeekBadge");
                     const arrow = h.find(skip,"mediaDeckTransportGlyph");
@@ -273,7 +273,11 @@ ShellRoot {
                     skip.available = false;
                     const dark = !halo.requestedVisible;
                     skip.available = true;
-                    if (!h.require(dark && badge && arrow && badge.text === "5s"
+                    const badgeInk = badge.parent.seekBadgeInk;
+                    const edge = badge.parent.seekArrowEdge;
+                    const gap = leading ? edge - (badge.x + badgeInk.x + badgeInk.width)
+                                        : badge.x + badgeInk.x - edge;
+                    if (!h.require(dark && badge && arrow && badge.text === "5s" && Math.abs(gap - 1.5) < 0.01
                             && (badge.x + badge.width/2 < arrow.x + arrow.width/2) === leading
                             && Qt.colorEqual(skip.compactInk, ink)
                             && halo.requestedVisible && Qt.colorEqual(halo.color, glow),

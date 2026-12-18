@@ -334,8 +334,11 @@ test("catalog navigation cannot change the exact routed transport or dedicated g
 
 test("Deck refuses unknown, stale or active routes and only cues a fresh stopped route", () => {
     const vm = require("node:vm");
-    const source = deck.slice(deck.indexOf("    function matchesLoadRef"),
-        deck.indexOf("    readonly property bool manualDedicated"));
+    const source = ["matchesLoadRef","queueFromBrowser","finishBrowserLoad"].map(name => {
+        const start = deck.indexOf("    function " + name + "(");
+        assert.ok(start >= 0, name);
+        return deck.slice(start, deck.indexOf("\n    }", start) + 6);
+    }).join("\n");
     const ref = {source:"radio-browser", id:"43222599-a9c3-4cc7-a19b-bb3456aa7890"};
     const calls = [];
     const old = {permittedRoute:true, routeKey:"shared", lastRouteObservationAt:-1,

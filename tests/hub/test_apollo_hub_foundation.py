@@ -75,10 +75,15 @@ assert "ModeButton {" in window
 # centered horizontally, square frame, magenta title and cyan inner outline.
 # 1000x700 remains the default (middle) step; window geometry is now
 # explicitly adjustable without reconstructing ApolloHub's tile layout.
-assert "property int resizeLevel: 1" in window
+assert "property int sizeTick: 33" in window
+assert "readonly property var sizeTicks: [0, 33, 67, 100]" in window
+assert "readonly property int resizeLevel: sizeTick === 100 ? 3" in window
 assert "{ width: 1000, height: 700 }" in window
-assert "readonly property int frameWidth: Math.min(" in window
-assert "readonly property int frameHeight: Math.min(" in window
+assert "ResizeCurve.sample(sizeTick, sizeStops)" in window
+assert "width: Math.min(size.width, maximumFrameWidth)" in window
+assert "height: Math.min(size.height, visualBottomY)" in window
+assert "readonly property int frameWidth: sizeFrame.width" in window
+assert "readonly property int frameHeight: sizeFrame.height" in window
 assert "readonly property int frameInset: 8" in window
 assert "implicitHeight: frameHeight + glowGutter" in window
 assert "        top: 0" in window

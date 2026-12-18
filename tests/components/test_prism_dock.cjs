@@ -96,7 +96,7 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.doesNotMatch(panel,/managedHeaderPlasticMaterial\s*:/);
     assert.match(shelf,/managedHeaderPlasticMaterial: shelfMaterial/);
     assert.doesNotMatch(shelf,/managedHeaderPlasticKeepsGeometry:\s*true/);
-    assert.match(deck,/managedHeaderPlasticMaterial: deck\.housingMaterial/);
+    assert.match(deck,/managedHeaderPlasticMaterial:\s*Object\.assign\(\{\},\s*deck\.housingMaterial,\s*\{\s*deepIconCut:\s*true\s*\}\)/);
     assert.match(deck,/managedHeaderPlasticKeepsGeometry: true/);
     assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\biconScale\s*:/);
     assert.match(cube,/managementEnabled: true/);
@@ -109,10 +109,14 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.ok(step && request);
     assert.doesNotMatch(step[1], /descendantOpen/);
     const levels = Array.from(policy.levels, id => ({id}));
-    // Projector still uses the three portrait levels, not progress-based
-    // resizing. Supply the production frame's actual default to this harness.
+    // Legacy selector owners still use the shared three-size path tested
+    // below, while Projector opts into progress with exact legacy end sizes.
     assert.match(frame,/property bool tesseractResizeParent: false/);
-    assert.doesNotMatch(panel,/tesseractResizeParent\s*:/);
+    assert.match(panel,/tesseractResizeParent:\s*true/);
+    assert.match(panel,/tesseractResizeProgress:\s*root\.sizeTick/);
+    assert.match(panel,/tesseractResizeStops:\s*root\.sizeStops/);
+    assert.match(panel,/onManagedResizeProgressRequested: tick => root\.submitSpatial\("size_tick", \{tick: tick\}\)/);
+    assert.match(panel,/function requestSizeTick\(tick\)[\s\S]*?dimensionLocked[\s\S]*?ResizeCurve\.validTick\(tick\)/);
     const stepSize = new Function("delta", "sizeIndex", "sizeOptions", "requestSize",
         "tesseractResizeParent", step[1]);
     const requestSize = new Function("level", "contextActive", "geometryReady", "dimensionLocked", "sizeOptions", "sizeRequested", request[1]);

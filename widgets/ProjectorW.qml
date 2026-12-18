@@ -7,6 +7,7 @@ import "../services/prism/PrismIndex.js" as PrismIndex
 import "../services/knowledge/SourceReference.js" as Reference
 import "../components"
 import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // PROJECTOR // Global manager surface; Prism references remain one managed domain within it.
 // Geometry follows TASKS' three portrait levels. Its height cannot exceed
@@ -26,6 +27,11 @@ PanelWindow {
         return result.accepted === true;
     }
     property string chassisLevel: "compact"
+    // Extra ticks intentionally stay out of the shared, rollback-compatible
+    // geometry v2 format. Only exact legacy levels can be saved as before.
+    property int customSizeTick: -1
+    readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
+        : chassisLevel === "large" ? 100 : chassisLevel === "expanded" ? 33 : 0
     // The owning shell binds this to the new Projector dock border color.
     property color projectorBorderColor: Colors.white
     property bool indexOpen: false
@@ -88,11 +94,28 @@ PanelWindow {
         chassisLevel,
         root.screen ? root.screen.width : 456,
         usableScreenHeight, glowGutter, frameTopInset, bottomScreenGap)
+    function legacySize(level) {
+        const frame = TasksChassisPolicy.frame(level, root.screen ? root.screen.width : 456,
+            usableScreenHeight, glowGutter, frameTopInset, bottomScreenGap);
+        const height = Math.min(frame.height, maximumFrameHeight);
+        return { width: Math.max(1, Math.min(frame.width, Math.floor(height * 0.58))), height: height };
+    }
+    readonly property var sizeStops: {
+        const compact = legacySize("compact"), expanded = legacySize("expanded"), large = legacySize("large");
+        return [
+            { tick: 0, label: "COMPACT", width: compact.width, height: compact.height },
+            { tick: 33, label: "EXPANDED", width: expanded.width, height: expanded.height },
+            { tick: 67, label: "TALL", width: Math.round((expanded.width + large.width) / 2),
+                height: Math.round((expanded.height + large.height) / 2) },
+            { tick: 100, label: "LARGE", width: large.width, height: large.height }
+        ];
+    }
+    readonly property var customFrame: customSizeTick >= 0 ? ResizeCurve.sample(customSizeTick, sizeStops) : null
     readonly property int frameHeight:
-        Math.min(tasksChassisFrame.height, maximumFrameHeight)
+        customFrame ? customFrame.height : Math.min(tasksChassisFrame.height, maximumFrameHeight)
     // TASKS portrait rule: narrow as the usable height becomes shorter.
     readonly property int frameWidth:
-        Math.max(1, Math.min(tasksChassisFrame.width,
+        Math.max(1, Math.min(customFrame ? customFrame.width : tasksChassisFrame.width,
                              Math.floor(frameHeight * 0.58)))
 
     // Session-local requested placement, scoped to the current output.
@@ -124,14 +147,14 @@ PanelWindow {
     readonly property var savedGeometry: geometryStore && root.screen
         ? geometryStore.recordForOutput("prism", root.screen.name) : null
     readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
-    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
+    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred && customSizeTick < 0
         && savedGeometry.level === chassisLevel
         && savedGeometry.positionLocked === positionLocked
         && savedGeometry.dimensionLocked === dimensionLocked
         && savedGeometry.keepOpen === keepOpen
         && savedGeometry.startupReopen === startupReopen
         && samePosition(savedGeometry.position, requestedPosition)
-    readonly property bool geometrySaveAvailable: geometryReady && !!root.screen
+    readonly property bool geometrySaveAvailable: geometryReady && !!root.screen && customSizeTick < 0
         && (geometryStorageState === "ready" || geometryStorageState === "empty")
         && (!requestedPosition || requestedPosition.output === root.screen.name)
         && !geometryMatchesSaved
@@ -140,6 +163,7 @@ PanelWindow {
         : geometryStorageState === "error" || geometryStorageState === "unsupported"
             ? "STORAGE " + geometryStorageState.toUpperCase() + " // " + geometryStore.errorCode
         : geometryStorageState === "unavailable" ? "STORAGE UNAVAILABLE"
+        : customSizeTick >= 0 ? "CUSTOM SIZE IS SESSION ONLY // CHOOSE COMPACT, EXPANDED OR LARGE TO SAVE"
         : geometryDeferred ? "OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED"
         : geometryMatchesSaved ? "SAVED" : "SESSION ONLY // NOT SAVED"
 
@@ -278,9 +302,19 @@ PanelWindow {
         if (!menuOpen || !geometryReady || dimensionLocked) return false;
         if (TasksChassisPolicy.levels.indexOf(level) >= 0) {
             chassisLevel = level;
+            customSizeTick = -1;
             return true;
         }
         return false;
+    }
+    function requestSizeTick(tick) {
+        if (!menuOpen || !geometryReady || dimensionLocked || !ResizeCurve.validTick(tick)
+                || tick === sizeTick)
+            return false;
+        if (tick === 0 || tick === 33 || tick === 100)
+            return requestChassisLevel(tick === 0 ? "compact" : tick === 33 ? "expanded" : "large");
+        customSizeTick = tick;
+        return true;
     }
     function expandChassis() {
         return submitSpatial("size", {level: TasksChassisPolicy.step(chassisLevel, 1)});
@@ -416,6 +450,10 @@ PanelWindow {
         observationBusy: root.outputObserver ? root.outputObserver.busy : false
         observationReadout: root.observationReadout
         onManagedCloseRequested: root.requestClose(true)
+        tesseractResizeParent: true
+        tesseractResizeProgress: root.sizeTick
+        tesseractResizeStops: root.sizeStops
+        onManagedResizeProgressRequested: tick => root.submitSpatial("size_tick", {tick: tick})
         onManagedSizeRequested: level => root.submitSpatial("size", {level: level})
         onManagedPresetRequested: (output, horizontal, vertical) => {
             if (prismFrame.managedManagementOwnerActive && root.screen && output === root.screen.name)

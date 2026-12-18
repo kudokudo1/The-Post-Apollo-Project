@@ -79,3 +79,20 @@ test("single shell route, preserved owner guards, no focus or native writer clai
         assert.match(owner,/return submitSpatial\("size", \{level:/);
     }
 });
+
+test("continuous Projector size is a bounded local owner acknowledgement only",()=>{
+    const accepted=[];
+    const owner={menuOpen:true,requestSizeTick(tick) { accepted.push(tick); return true; }};
+    const backend=spatial.localBackend(owner, owner);
+    for(const tick of [0,33,48,67,100]) {
+        const out=spatial.dispatch(backend,"projector","size_tick",{tick});
+        assert.equal(out.accepted,true);
+        assert.equal(out.nativeConfirmed,false);
+    }
+    for(const args of [{tick:-1},{tick:101},{tick:48.5},{tick:"48"},{tick:48,x:120},{}])
+        assert.equal(spatial.dispatch(backend,"projector","size_tick",args).accepted,false);
+    assert.equal(spatial.dispatch(backend,"company","size_tick",{tick:48}).reason,"UNSUPPORTED_OPERATION");
+    owner.menuOpen=false;
+    assert.equal(spatial.dispatch(backend,"projector","size_tick",{tick:48}).reason,"OWNER_REFUSED");
+    assert.deepEqual(accepted,[0,33,48,67,100]);
+});

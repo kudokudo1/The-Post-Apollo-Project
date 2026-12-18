@@ -1,8 +1,7 @@
-# Hi-Fi split playback trial
+# Hi-Fi split playback
 
-The trial is off by default. In an approved test session, configure
-`POST_APOLLO_HIFI_SPLIT_PLAYERS=1` before starting that test QuickShell instance.
-This switch is for qualification, not an additional button in the deck.
+Hi-Fi uses independent Library and Radio players on a normal QuickShell launch.
+No launch flag, Start Once, or Next: Radio Own is required for either source.
 
 ## Interaction
 
@@ -19,8 +18,8 @@ This switch is for qualification, not an additional button in the deck.
 - An old owner already using the Library socket is never silently stopped or
   adopted. A legacy player may require an intentional one-time migration after
   it is idle; Radio's new socket does not depend on retiring that owner.
-- The trial preserves the Library's folder/output setup. Queue is a Library
-  view in this trial, not an editor for live radio streams.
+- The split preserves the Library's folder/output setup. Queue is a Library
+  view in this mode, not an editor for live radio streams.
 
 Tests use mock systemd responses and isolated radio/library fixtures; they do
 not start the operators' players. Host activation, migration, physical audio

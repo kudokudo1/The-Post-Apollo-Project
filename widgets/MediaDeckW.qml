@@ -415,7 +415,8 @@ PanelWindow {
     property string transportMode: "mpd"
     property var dedicatedSetupOwner: null
     // Trial only: the legacy path remains available during qualification.
-    property bool splitHifiPlayers: Quickshell.env("POST_APOLLO_HIFI_SPLIT_PLAYERS") === "1"
+    // Runtime default. Legacy fixtures may explicitly select the old route.
+    property bool splitHifiPlayers: true
     readonly property bool splitRadioView: splitHifiPlayers && catalogSource === "radio-browser"
     readonly property bool splitLibraryView: splitHifiPlayers && catalogSource === "local-mpd"
     property var pendingManagedSearch: null

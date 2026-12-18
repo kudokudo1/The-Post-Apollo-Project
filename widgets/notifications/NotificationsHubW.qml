@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.components
 import qs.services.notifications
@@ -7,6 +8,7 @@ import "../../services/notifications/NotificationFacets.js" as NotificationFacet
 import "../../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "../../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
 import "../../services/notifications/EmailNotificationActions.js" as EmailNotificationActions
+import "../ApolloMixerSizePolicy.js" as CustomSize
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 
@@ -117,28 +119,53 @@ PanelWindow {
     }
 
     // ===== QUICK CONFIG =========================================
-    // Full-height Notifications remains right-anchored. Only its horizontal
-    // width changes; popups, history, filters and draft settings survive.
-    property int resizeLevel: 1
-    readonly property var resizeSteps: [480, 520, 680]
+    // Keep the native hub right-anchored and full height; only its width
+    // is tuned. The first three notches retain the old widths and default.
+    property int widthTick: CustomSize.stops[1]
+    readonly property var managedWidthIds: ["compact", "standard", "wide", "max"]
+    readonly property var widthKnots: [480, 520, 680, 840].map(width => ({width, height: 0, right: 0}))
+    readonly property int maxPanelWidth: Math.max(1, (screen ? screen.width : 2560)
+        - panelLeftMargin - panelRightMargin)
     readonly property int panelWidth: Math.min(
-        resizeSteps[resizeLevel],
-        Math.max(1, (screen ? screen.width : 2560)
-                 - panelLeftMargin - panelRightMargin))
-    readonly property var managedWidthIds: ["compact", "standard", "wide"]
+        CustomSize.frameAt(widthTick, widthKnots).width, maxPanelWidth)
+    property string widthSettingsPath: Quickshell.dataDir + "/notifications-hub-width.json"
+    property bool widthSettingsReady: !widthSettingsPath
+    property bool widthChosen: false
     function requestWindowWidth(level) {
         const index = managedWidthIds.indexOf(level);
-        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
-            return false;
-        resizeLevel = index;
+        return index >= 0 && requestWidthTick(CustomSize.stops[index]);
+    }
+    function requestWidthTick(tick) {
+        if (!menuOpen || !CustomSize.validTick(tick) || tick === widthTick) return false;
+        widthChosen = true;
+        widthTick = tick;
+        if (widthSettingsReady && widthSettingsPath) widthSave.restart();
         return true;
     }
-
-    function stepWindowWidth(delta) {
-        if (delta !== -1 && delta !== 1)
-            return;
-        resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1,
-                                           resizeLevel + delta));
+    Timer {
+        id: widthSave
+        interval: 250
+        onTriggered: widthFile.setText(JSON.stringify({version: 1, tick: root.widthTick}) + "\n")
+    }
+    FileView {
+        id: widthFile
+        path: root.widthSettingsPath
+        preload: !!root.widthSettingsPath
+        atomicWrites: true
+        printErrors: false
+        onLoaded: {
+            let record;
+            try { record = JSON.parse(text()); } catch (_) { return; }
+            if (!record || record.version !== 1 || !CustomSize.validTick(record.tick)) return;
+            root.widthSettingsReady = true;
+            if (root.widthChosen) widthSave.restart();
+            else root.widthTick = record.tick;
+        }
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound) return;
+            root.widthSettingsReady = true;
+            if (root.widthChosen) widthSave.restart();
+        }
     }
 
     property int panelTopMargin: 0
@@ -1545,7 +1572,14 @@ PanelWindow {
                 managedDividerColor: Colors.cyan
                 soulExplanation: "Browse stored notifications, filter history and manage notification policies. Closing the hub does not dismiss any notification."
                 prismExplanation: "Orange identifies the hub frame and nonzero stored count; cyan identifies navigation; zero stored notifications are white."
-                currentSize: root.managedWidthIds[root.resizeLevel]
+                objectName: "notificationsHubManagedFrame"
+                currentSize: root.managedWidthIds[CustomSize.stops.indexOf(root.widthTick)] || "custom"
+                tesseractResizeParent: true
+                tesseractResizeProgress: root.widthTick
+                tesseractResizeStops: root.managedWidthIds.map((level,index) => ({
+                    tick: CustomSize.stops[index], label: level.toUpperCase()
+                }))
+                onManagedResizeProgressRequested: tick => root.requestWidthTick(tick)
                 sizeOptions: root.managedWidthIds.map(level => ({ id: level, label: level.toUpperCase() }))
                 onManagedSizeRequested: level => root.requestWindowWidth(level)
                 managedCloseBlackBacking: true

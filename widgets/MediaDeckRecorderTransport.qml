@@ -36,6 +36,7 @@ Item {
     property bool scrubResume: false
     property bool scrubDirty: false
     readonly property string headline: scrubbing ? clockText(scrubTime)
+        : recordPort?.memoActive ? (recording ? "MIC MEMO" : "MIC / WAIT")
         : recording ? (capturePaused ? "TAKE PAUSED" : "RECORDING")
         : playing ? "PLAYING " + takeNumber
         : replayPaused ? takeNumber + " PAUSED"
@@ -105,6 +106,14 @@ Item {
             player.position = Math.round(recorder.scrubTime);
         }
     }
+
+    function beginMemo() {
+        if (!panelOpen || scrubbing || recordPort?.canMemo !== true) return false;
+        pendingPlayTake = "";
+        player.stop();
+        return recordPort.startMemo();
+    }
+    function endMemo() { return recordPort?.stopMemo() === true; }
 
     function skipTarget(delta) {
         const next = takeIndex + delta;
@@ -182,8 +191,8 @@ Item {
         id: controls
         objectName: "mediaDeckRecorderPianoRow"
         anchors.fill: parent
-        spacing: 2
-        readonly property int slotWidth: Math.floor((width - 3 * spacing) / 4)
+        spacing: 0
+        readonly property int slotWidth: Math.floor(width / 4) + 2
         Repeater {
             model: ["record", "play", "stop"]
             DeckButton {
@@ -221,7 +230,7 @@ Item {
                             readonly property bool sunk: key.pressed
                             readonly property bool lit: key.hovered
                             readonly property int topCut: sunk ? 8 : 5
-                            readonly property int rightCut: 3
+                            readonly property int rightCut: 4
                             readonly property color housingInk: recorder.capColor
                             readonly property real faceHeight: recorder.panelFaceHeight
                             onHousingInkChanged: requestPaint()
@@ -290,7 +299,18 @@ Item {
                                 ctx.beginPath();
                                 ctx.moveTo(cutCorner ? 0 : 0.5, topCut + 0.5);
                                 ctx.lineTo(w - rightCut - 0.5, topCut + 0.5);
+                                ctx.stroke();
+                                // Keep the top lip quiet; cut the right edge
+                                // sharply with a bright chamfer against a dark wall.
+                                ctx.strokeStyle = sunk ? "#544360" : lit ? "#a08cb0" : "#82718e";
+                                ctx.beginPath();
+                                ctx.moveTo(w - rightCut - 0.5, topCut + 0.5);
                                 ctx.lineTo(w - rightCut - 0.5, h - 0.5);
+                                ctx.stroke();
+                                ctx.strokeStyle = "#08040c";
+                                ctx.beginPath();
+                                ctx.moveTo(w - rightCut + 0.5, topCut + 1);
+                                ctx.lineTo(w - rightCut + 0.5, h - 0.5);
                                 ctx.stroke();
                             }
                         }
@@ -311,7 +331,7 @@ Item {
         // Reserved width only: no extra key, focus target or input area.
         Item {
             objectName: "mediaDeckRecorderReservedKeySpace"
-            width: controls.slotWidth
+            width: Math.max(0, controls.width - 3 * controls.slotWidth)
             height: controls.height
         }
     }

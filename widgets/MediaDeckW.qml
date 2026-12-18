@@ -1339,29 +1339,30 @@ PanelWindow {
     readonly property int surfaceBottom: Math.max(castBottom, bottomClearance < jackBelowChassis
         ? 0 : jackBelowChassis + jackCordLength)
 
-    // Widen the recorder by borrowing only the room the mixer does not need.
+    // Both sidecars use the same chassis when there is space for the pair.
     property bool sideMixerOpen: false
     property bool rightSidePanelOpen: false
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
-    readonly property int sideMixerWidth: Math.max(0, Math.min(
-        controlSection.width, Math.max(190, Math.min(controlSection.width,
-            restingChassisLeft - sideMixerGap - sideMixerShadowLeft)),
-        shadowOutputWidth - restingChassisLeft - panelWidth - sideMixerGap - sideMixerShadowLeft))
+    readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
+    readonly property int preferredSidecarWidth: Math.round(controlSection.height * 420 / 605)
+    readonly property int pairedSideWidth: Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
+        Math.floor((shadowOutputWidth - panelWidth) / 2) - sidecarPad,
+        shadowOutputWidth - restingChassisLeft - panelWidth - sidecarPad))
+    readonly property int sideMixerWidth: pairedSideWidth >= 116 ? pairedSideWidth
+        : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
+            shadowOutputWidth - chassisLeft - panelWidth - sidecarPad))
     readonly property bool sideMixerCanOpen: menuOpen && sideKeyOverhang > 0 && sideMixerWidth >= 116
     readonly property int sideKeyOverhang: Math.min(9, restingChassisLeft)
-    readonly property int preferredRecorderWidth: Math.round(controlSection.height * 420 / 605)
     readonly property int recorderChassisLeft: {
         if (shadowOutputWidth <= 0) return restingChassisLeft;
-        const mixerReserve = sideMixerWidth >= 116
-            ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0;
-        const reserve = Math.max(8, mixerReserve);
-        const limit = shadowOutputWidth - panelWidth - reserve;
-        return Math.max(restingChassisLeft, Math.min(limit,
-            preferredRecorderWidth + sideMixerGap + sideMixerShadowLeft));
+        if (pairedSideWidth >= 116)
+            return Math.max(restingChassisLeft, pairedSideWidth + sidecarPad);
+        return Math.max(restingChassisLeft, Math.min(shadowOutputWidth - panelWidth - 8,
+            preferredSidecarWidth + sidecarPad));
     }
-    readonly property int rightSidePanelWidth: Math.max(0, Math.min(
-        preferredRecorderWidth, recorderChassisLeft - sideMixerGap - sideMixerShadowLeft))
+    readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
+        : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - sidecarPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
     readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
         ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
@@ -1801,7 +1802,7 @@ PanelWindow {
                 objectName: "mediaDeckSideMixerChassis"
                 width: parent.width
                 height: parent.height
-                heading: "HI-FI // MIXER"
+                heading: "PX-6"
                 rightFacing: true
             }
         }
@@ -1910,33 +1911,93 @@ PanelWindow {
             ink: Colors.cyan
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight
-            pixelSize: moduleFace.showsTransport ? Math.min(26, Math.floor((panelReadout.x - 16) / 2.55)) : 13
+            pixelSize: Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
             sharpDeepCut: true
         }
         RecessedScreenPocket {
-            id: panelReadout
-            objectName: moduleFace.showsTransport ? "mediaDeckRightPanelScreen" : "mediaDeckSideMixerScreen"
+            objectName: "mediaDeckSideMixerScreen"
+            visible: !moduleFace.showsTransport
             housingPalette: deck.housingMaterial
-            x: moduleFace.showsTransport ? moduleFace.width - width - 9 : 14
-            y: moduleFace.showsTransport ? 10 : 37
-            width: moduleFace.showsTransport ? Math.round(moduleFace.width * 0.35) : moduleFace.width - 28
-            height: moduleFace.showsTransport ? 32 : 52
-            inset: moduleFace.showsTransport ? 4 : 8
+            x: 14
+            y: 43
+            width: moduleFace.width - 28
+            height: 52
+            inset: 8
             fillColor: Colors.dark
             fillOpacity: 1
             borderColor: Colors.cyan
             borderOpacity: 0.55
+            HiFiScreenText {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                text: "SIDE MODULE"
+                color: Colors.cyan
+                font.pixelSize: 10
+                elide: Text.ElideRight
+            }
+        }
+        Item {
+            id: panelReadout
+            objectName: moduleFace.showsTransport ? "mediaDeckRightPanelScreen" : ""
+            visible: moduleFace.showsTransport
+            x: moduleFace.width - width - 9
+            y: 10
+            width: Math.round(moduleFace.width * 0.35)
+            height: 32
+            readonly property real cornerCut: 5
             Accessible.name: statusLine.text
+            Canvas {
+                anchors.fill: parent
+                onWidthChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    if (width < 16) return;
+                    function glassPath(inset, cut) {
+                        const r = width - inset;
+                        const b = height - inset;
+                        ctx.beginPath();
+                        ctx.moveTo(inset + cut, inset);
+                        ctx.lineTo(r - cut, inset);
+                        ctx.lineTo(r, inset + cut);
+                        ctx.lineTo(r, b - cut);
+                        ctx.lineTo(r - cut, b);
+                        ctx.lineTo(inset + cut, b);
+                        ctx.lineTo(inset, b - cut);
+                        ctx.lineTo(inset, inset + cut);
+                        ctx.closePath();
+                    }
+                    glassPath(0.5, panelReadout.cornerCut);
+                    const lip = ctx.createLinearGradient(0, 0, 0, height);
+                    lip.addColorStop(0, "#0a0410");
+                    lip.addColorStop(0.62, "#170b20");
+                    lip.addColorStop(1, "#504058");
+                    ctx.fillStyle = lip;
+                    ctx.fill();
+                    ctx.strokeStyle = "#4c3e57";
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    glassPath(2.5, panelReadout.cornerCut - 1);
+                    ctx.fillStyle = "#120518";
+                    ctx.fill();
+                    const glow = ctx.createLinearGradient(0, 0, 0, height);
+                    glow.addColorStop(0, Qt.alpha(Colors.cyan, 0.84));
+                    glow.addColorStop(0.58, Qt.alpha(Colors.cyan, 0.41));
+                    glow.addColorStop(1, Qt.alpha(Colors.cyan, 0.57));
+                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = glow;
+                    ctx.stroke();
+                }
+            }
             HiFiScreenText {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
-                          leftMargin: moduleFace.showsTransport ? 3 : 0
-                          rightMargin: moduleFace.showsTransport ? 3 : 0 }
-                text: moduleFace.showsTransport ? (recorderControls.item?.headline || "RECORDER") : "SIDE MODULE"
+                          leftMargin: 7; rightMargin: 7 }
+                text: recorderControls.item?.headline || "RECORDER"
                 color: recorderControls.item?.recording ? Colors.red : Colors.cyan
-                font.pixelSize: moduleFace.showsTransport ? 8 : 10
-                wrapMode: moduleFace.showsTransport ? Text.WordWrap : Text.NoWrap
-                maximumLineCount: moduleFace.showsTransport ? 2 : 1
+                font.pixelSize: 8
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
                 clip: true
             }
@@ -1953,7 +2014,8 @@ PanelWindow {
             width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
             height: width
             x: Math.floor((moduleFace.width - width) * 0.40)
-            y: Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33)
+            y: Math.max(panelReadout.y + panelReadout.height + 1,
+                Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33) - 8)
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -2015,8 +2077,10 @@ PanelWindow {
 
                 // Engravings catch light on the lower wall of the cut.
                 ctx.save();
-                ctx.translate(c * 0.54, c * 0.54);
-                ctx.rotate(Math.PI / 4);
+                const engravingY = c * 0.54;
+                const engravingAngle = Math.PI / 4;
+                ctx.translate(c * 0.54, engravingY);
+                ctx.rotate(engravingAngle);
                 ctx.font = Math.max(7, Math.round(c * 0.103)) + "px monospace";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
@@ -2026,12 +2090,12 @@ PanelWindow {
                 ctx.fillText("PA//2008", 0, 0);
                 ctx.restore();
 
-                const starX = c * 1.48, starY = c * 1.48;
+                const starX = c * 1.66, starY = engravingY;
                 const ray = Math.max(4, c * 0.064);
                 function star(drop, ink) {
                     ctx.beginPath();
                     for (let j = 0; j < 8; ++j) {
-                        const ang = j * Math.PI / 4 - Math.PI / 2;
+                        const ang = engravingAngle + j * Math.PI / 4 - Math.PI / 2;
                         const radius = j % 2 === 0 ? ray : ray * 0.34;
                         const x = starX + Math.cos(ang) * radius;
                         const y = starY + drop + Math.sin(ang) * radius;
@@ -2061,23 +2125,29 @@ PanelWindow {
                     ctx.save();
                     ctx.translate(x, y);
                     ctx.beginPath();
-                    ctx.arc(0, 0, radius + 0.55, 0, Math.PI * 2);
-                    ctx.fillStyle = "#211826";
+                    ctx.arc(0, 0, radius + 0.75, 0, Math.PI * 2);
+                    ctx.fillStyle = "#291e2f";
                     ctx.fill();
-                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
-                    steel.addColorStop(0, "#cfc6d9");
-                    steel.addColorStop(0.65, "#8e839c");
-                    steel.addColorStop(1, "#493d56");
+                    // Light hits the lower lip, not the recessed screw head.
                     ctx.beginPath();
-                    ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2);
+                    ctx.arc(0, 0, radius + 0.32, Math.PI * 0.14, Math.PI * 0.88);
+                    ctx.lineWidth = 0.72;
+                    ctx.strokeStyle = "rgba(176,160,193,0.73)";
+                    ctx.stroke();
+                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
+                    steel.addColorStop(0, "#2a2032");
+                    steel.addColorStop(0.65, "#4c4057");
+                    steel.addColorStop(1, "#675a73");
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
                     ctx.fillStyle = steel;
                     ctx.fill();
                     ctx.rotate(j * 0.68 + 0.36);
-                    ctx.strokeStyle = "#2e2334";
-                    ctx.lineWidth = Math.max(0.65, radius * 0.28);
+                    ctx.strokeStyle = "#1c1322";
+                    ctx.lineWidth = Math.max(0.65, radius * 0.29);
                     ctx.beginPath();
-                    ctx.moveTo(-radius * 0.68, 0);
-                    ctx.lineTo(radius * 0.68, 0);
+                    ctx.moveTo(-radius * 0.62, 0);
+                    ctx.lineTo(radius * 0.62, 0);
                     ctx.stroke();
                     ctx.restore();
                 }
@@ -2089,13 +2159,14 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderJogWheel" : ""
             anchors.fill: takeReel
             visible: moduleFace.showsTransport
-            enabled: recorderControls.item?.canScrub === true
+            enabled: moduleFace.showsTransport && deck.rightSidePanelOpen
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             property real phase: 0
             property real angle: 0
             property real lastSampleAt: 0
             property bool angleReady: false
+            property bool ownsScrub: false
             function radiusAt(mouse) {
                 return Math.hypot(mouse.x - width / 2, mouse.y - height / 2) / (width / 2);
             }
@@ -2104,16 +2175,19 @@ PanelWindow {
             }
             onPressed: mouse => {
                 const r = radiusAt(mouse);
-                if (r > 0.98 || r < 0.10 || !recorderControls.item?.beginScrub()) {
+                if (r > 0.98) {
                     mouse.accepted = false;
                     return;
                 }
+                // Record the gesture's capability once. A take becoming
+                // available mid-spin never converts it into a seek.
+                ownsScrub = recorderControls.item?.beginScrub() === true;
                 angle = angleAt(mouse);
                 lastSampleAt = Date.now();
-                angleReady = true;
+                angleReady = r >= 0.10;
             }
             onPositionChanged: mouse => {
-                if (!pressed || !recorderControls.item?.scrubbing) return;
+                if (!pressed) return;
                 const r = radiusAt(mouse);
                 // Near the center the angle is unstable, so reseed on exit.
                 if (r < 0.10) {
@@ -2125,16 +2199,134 @@ PanelWindow {
                 if (angleReady) {
                     const difference = next - angle;
                     const arc = Math.atan2(Math.sin(difference), Math.cos(difference));
-                    if (Math.abs(arc) < Math.PI / 2
-                            && recorderControls.item.updateScrub(arc, r, now - lastSampleAt))
+                    if (Math.abs(arc) < Math.PI / 2) {
                         phase = (phase + arc * 180 / Math.PI) % 360;
+                        if (ownsScrub) recorderControls.item?.updateScrub(arc, r, now - lastSampleAt);
+                    }
                 }
                 angleReady = true;
                 angle = next;
                 lastSampleAt = now;
             }
-            onReleased: recorderControls.item?.endScrub(true, true)
-            onCanceled: recorderControls.item?.endScrub(false, true)
+            function finish(commit) {
+                if (ownsScrub) recorderControls.item?.endScrub(commit, true);
+                ownsScrub = false;
+            }
+            onReleased: finish(true)
+            onCanceled: finish(false)
+        }
+
+        // A held memo never borrows the main Record key or its stream.
+        DeckButton {
+            id: memoBadge
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderMemoBadge" : ""
+            visible: moduleFace.showsTransport
+            width: Math.max(13, Math.min(22, Math.round(moduleFace.width * 0.083)))
+            height: width
+            x: moduleFace.width - width - 4
+            y: Math.round(moduleFace.height * 0.21 - height / 2)
+            property bool memoHeld: false
+            accessibleLabel: "Hold to record a microphone memo"
+            available: memoHeld || (recorderControls.item?.recordPort?.canMemo === true
+                && !recorderControls.item.scrubbing)
+            enabled: available
+            onPressStateChanged: down => {
+                if (down) {
+                    memoHeld = true;
+                    if (!recorderControls.item?.beginMemo()) memoHeld = false;
+                } else if (memoHeld) {
+                    memoHeld = false;
+                    recorderControls.item?.endMemo();
+                }
+            }
+
+            alternateFace: Component {
+                Item {
+                    anchors.fill: parent
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 2
+                        color: "#110918"
+                        border.color: "#65566e"
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        anchors.topMargin: memoBadge.pressed ? 4 : 1
+                        anchors.bottomMargin: 4
+                        radius: 2
+                        border.color: memoBadge.pressed ? "#76647d" : "#887892"
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#9c8da5" }
+                            GradientStop { position: 1; color: "#5b4e65" }
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "M"
+                            font.pixelSize: Math.max(8, Math.round(memoBadge.width * 0.57))
+                            font.weight: Font.DemiBold
+                            color: memoBadge.pressed ? "#ffd0a8" : "#ffa05d"
+                            style: Text.Outline
+                            styleColor: "#36263d"
+                        }
+                    }
+                }
+            }
+        }
+
+        Canvas {
+            id: takeSkipSeat
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderTakeSkipSeat" : ""
+            visible: moduleFace.showsTransport
+            readonly property int keyDiameter: Math.max(13, Math.min(24, Math.round(takeReel.width * 0.102)))
+            readonly property real arm: takeReel.width / 2 + keyDiameter * 0.59
+            function keyCenter(direction) {
+                const angle = direction > 0 ? 0.68 : 0.97;
+                return Qt.point(takeReel.x + takeReel.width / 2 + Math.cos(angle) * arm,
+                    takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm);
+            }
+            readonly property point upperCenter: keyCenter(1)
+            readonly property point lowerCenter: keyCenter(-1)
+            width: keyDiameter + 8
+            height: Math.hypot(lowerCenter.x-upperCenter.x, lowerCenter.y-upperCenter.y) + width
+            x: (upperCenter.x + lowerCenter.x - width) / 2
+            y: (upperCenter.y + lowerCenter.y - height) / 2
+            rotation: Math.atan2(lowerCenter.y-upperCenter.y, lowerCenter.x-upperCenter.x) * 180 / Math.PI - 90
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                function outline(inset, cut) {
+                    const r = width - inset, b = height - inset;
+                    ctx.beginPath();
+                    ctx.moveTo(inset + cut, inset);
+                    ctx.lineTo(r - cut, inset);
+                    ctx.lineTo(r, inset + cut);
+                    ctx.lineTo(r, b - cut);
+                    ctx.lineTo(r - cut, b);
+                    ctx.lineTo(inset + cut, b);
+                    ctx.lineTo(inset, b - cut);
+                    ctx.lineTo(inset, inset + cut);
+                    ctx.closePath();
+                }
+                outline(0.5, Math.round(width * 0.30));
+                const edge = ctx.createLinearGradient(0, 0, width, height * 0.70);
+                edge.addColorStop(0, "#120719");
+                edge.addColorStop(0.48, "#3d2b48");
+                edge.addColorStop(1, "#74637d");
+                ctx.fillStyle = edge;
+                ctx.fill();
+                ctx.strokeStyle = "#413149";
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                outline(2.5, Math.round(width * 0.24));
+                ctx.fillStyle = "#130a1a";
+                ctx.fill();
+                ctx.strokeStyle = "#261731";
+                ctx.stroke();
+            }
         }
 
         Repeater {
@@ -2142,13 +2334,12 @@ PanelWindow {
             DeckButton {
                 id: takeSkip
                 required property int modelData
-                readonly property real angle: modelData > 0 ? 0.68 : 0.97
-                readonly property real arm: takeReel.width / 2 + width * 0.59
+                readonly property point seatCenter: modelData > 0 ? takeSkipSeat.upperCenter : takeSkipSeat.lowerCenter
                 readonly property string targetTake: recorderControls.item?.skipTarget(modelData) || ""
                 objectName: modelData > 0 ? "mediaDeckRecorderTakeNext" : "mediaDeckRecorderTakePrevious"
-                x: Math.round(takeReel.x + takeReel.width / 2 + Math.cos(angle) * arm - width / 2)
-                y: Math.round(takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm - height / 2)
-                width: Math.max(13, Math.min(24, Math.round(takeReel.width * 0.102)))
+                x: Math.round(seatCenter.x - width / 2)
+                y: Math.round(seatCenter.y - height / 2)
+                width: takeSkipSeat.keyDiameter
                 height: width
                 available: targetTake !== ""
                 enabled: available
@@ -2205,7 +2396,7 @@ PanelWindow {
             id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                       leftMargin: 0; rightMargin: 0; bottomMargin: 0 }
-            height: 64
+            height: 80
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls

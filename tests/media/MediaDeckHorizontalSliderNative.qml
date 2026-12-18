@@ -119,6 +119,12 @@ ShellRoot {
         const key = named(browser, "mediaDeckSearchKey");
         const art = named(key, "mediaDeckRemoteSearchArtwork");
         const previous = searches;
+        const lip = named(key,"moldedActionLeftSocketLip");
+        const source = named(browser,"mediaDeckCatalogSourceKey");
+        if (!verify(lip && lip.visible && lip.x === 0 && lip.y === 2
+                    && lip.width === 1 && lip.height === key.height - 4
+                    && !named(source,"moldedActionLeftSocketLip").visible,
+                    "search alone has a one-pixel reflected left edge")) return false;
         if (!verify(art && art.status === Image.Ready && !key.showLabel
                     && String(art.source).endsWith("/remote-search-telescope.svg")
                     && art.width === 23 && art.height === 23

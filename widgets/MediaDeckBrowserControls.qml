@@ -229,6 +229,7 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             objectName: "mediaDeckSearchKey"
+            moldedLeftSocketLip: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.54))
             // Keep the horizontal datum independent of the taller button,
             // without lifting the remaining 30px row.
             anchors.verticalCenter: parent.verticalCenter

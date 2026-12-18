@@ -84,6 +84,7 @@ Rectangle {
     property bool shadeRoundMoldedFace: false
     property bool roundMoldedRimGlow: false
     property bool hideMoldedBottomShadow: false
+    property color moldedLeftSocketLip: "transparent"
     property bool deepRoundMoldedSocket: false
     property bool moldedSemanticPress: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
@@ -532,6 +533,17 @@ Rectangle {
                 color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                 border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                 border.width: 1
+                // A local reflected sidewall can separate a socket close to
+                // the housing edge without making the entire cap border brighter.
+                Rectangle {
+                    objectName: "moldedActionLeftSocketLip"
+                    visible: !actionButton.circularMoldedFace && actionButton.moldedLeftSocketLip.a > 0
+                    x: 0
+                    y: 2
+                    width: 1
+                    height: Math.max(0, parent.height - 4)
+                    color: actionButton.moldedLeftSocketLip
+                }
                 // The outer falloff is behind the cap, not clipped to its face.
                 Loader {
                     objectName: "moldedActionRoundRimSpill"

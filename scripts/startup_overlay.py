@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 """Explicit Post Apollo startup overlay; never restarts or stops a shell."""
 import argparse
+import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import socket
@@ -11,82 +13,180 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 PREFIX = "POST_APOLLO_STARTUP_"
 TOKEN = PREFIX + "TOKEN"
 ENDPOINT = PREFIX + "SOCKET"
 HELPER = PREFIX + "HELPER"
 
+# Exit codes of the one-shot helper the witness runs per snapshot. RETRY
+# means "try again later"; any other non-zero code means stop reporting.
+SENT, RETRY, GONE = 0, 1, 3
 
-STAGES = (
-    {"CONFIGURED": (45, "Loading Top Bar + Bottom Dock", 0)},
-    {"TOP_FRAME": (75, "Top Bar ready // Loading Bottom Dock", 1),
-     "DOCK_FRAME": (75, "Bottom Dock ready // Loading Top Bar", 1)},
-    {"READY": (100, "Top Bar + Bottom Dock ready", 2)},
-)
-FLAGS = {"--configured": "CONFIGURED", "--top-frame": "TOP_FRAME",
-         "--dock-frame": "DOCK_FRAME", "--ready": "READY"}
-COMPLETE_VISIBLE_MS = 220
-FIRST_PAINT_LIMIT_MS = 360
+RAILS = ("top", "dock")
+# A snapshot is idempotent: "configured" (0/1), then each rail's measured
+# percent, or F when one of that rail's Loaders reported Error.
+_PERCENT = r"(100|[1-9]?[0-9]|F)"
+STATE = re.compile(rf"STATE ([01]) {_PERCENT} {_PERCENT}")
 
+# Main bar: launcher and configuration are single verified steps; each rail
+# contributes its own measured percent. 100 needs both rails at 100.
+WEIGHTS = {"spawn": 10, "config": 30, "top": 30, "dock": 30}
+PREVIOUS_EXIT_LIMIT_S = 15
+FIRST_PAINT_LIMIT_S = 1
 
 # Ordered elapsed intervals mean time until verification, not exclusive
 # CPU time or a guessed percentage of work in Quickshell.
 TASKS = (
     ("spawn", "Quickshell launcher", "Process creation confirmed"),
     ("config", "QML configuration", "Initial configuration event-loop turn"),
-    ("top", "Top Bar", "First verified rendered buffer"),
-    ("dock", "Bottom Dock", "First verified rendered buffer"),
+    ("top", "Top Bar", "Built  //  on output  //  mapped  //  first frame"),
+    ("dock", "Bottom Dock", "Built  //  on output  //  mapped  //  first frame"),
 )
+TITLES = {"top": "Top Bar", "dock": "Bottom Dock"}
 
 
 class StartupReport:
+    """Startup state built only from launcher events and witness receipts."""
+
     def __init__(self, now):
         self.start = now
         self.began = {"spawn": now}
-        self.done = {}
+        self.until = {}
+        self.percent = dict.fromkeys(WEIGHTS, 0)
+        self.failed = set()
         self.ended = None
+        self.reason = None
+        self.waiting = None
 
-    def note(self, event, now):
-        if self.ended is not None:
+    @property
+    def ready(self):
+        return not self.failed and all(self.percent[r] == 100 for r in RAILS)
+
+    @property
+    def is_failed(self):
+        return bool(self.failed) or self.reason is not None
+
+    def _complete(self, key, now):
+        self.percent[key] = 100
+        self.until.setdefault(key, now)
+
+    def spawned(self, now):
+        self.waiting = None
+        self._complete("spawn", now)
+        self.began["config"] = now
+
+    def snapshot(self, configured, top, dock, now):
+        if self.ended is not None or "spawn" not in self.until:
             return
-        if event == "spawn":
-            self.done["spawn"] = now
-            self.began["config"] = now
-        elif event == "CONFIGURED":
-            self.done["config"] = now
+        if configured and "config" not in self.until:
+            self._complete("config", now)
             self.began.update(top=now, dock=now)
-        elif event in ("TOP_FRAME", "DOCK_FRAME"):
-            self.done["top" if event == "TOP_FRAME" else "dock"] = now
-        elif event == "READY":
-            # READY is accepted only after both same-output frame swaps.
-            self.done.setdefault("top", now)
-            self.done.setdefault("dock", now)
+        if "config" not in self.until:
+            return
+        for key, value in zip(RAILS, (top, dock)):
+            if key in self.failed:
+                continue
+            if value == "F":
+                self.failed.add(key)
+                self.until[key] = now
+            else:
+                # Follow the witness: a panel moved to another output must
+                # verify again there, so a rail may also step back.
+                self.percent[key] = value
+                if value == 100:
+                    self.until.setdefault(key, now)
+                else:
+                    self.until.pop(key, None)
+        if self.ready or all(k in self.failed or self.percent[k] == 100 for k in RAILS):
             self.ended = now
 
-    def abort(self, now):
+    def stop(self, reason, now):
+        """Quickshell could not load: mark every started, unfinished row."""
+        if self.ended is not None and not self.is_failed:
+            return
+        self.reason = self.reason or reason
+        for key in self.began:
+            if self.percent[key] < 100 and key not in self.failed:
+                self.failed.add(key)
+                self.until[key] = now
         if self.ended is None:
             self.ended = now
 
+    def main_percent(self):
+        if self.ready:
+            return 100
+        return min(99, int(sum(WEIGHTS[k] * self.percent[k] / 100 for k in WEIGHTS)))
+
+    def panel_count(self):
+        if "config" not in self.until:
+            return None
+        return sum(self.percent[r] == 100 and r not in self.failed for r in RAILS)
+
+    def label(self):
+        if self.reason:
+            return self.reason
+        if self.failed:
+            return " + ".join(TITLES[r] for r in RAILS if r in self.failed) + " failed to load"
+        if self.ready:
+            return "Top Bar + Bottom Dock ready"
+        if "config" in self.until:
+            top, dock = (self.percent[r] == 100 for r in RAILS)
+            if top:
+                return "Top Bar ready // Loading Bottom Dock"
+            if dock:
+                return "Bottom Dock ready // Loading Top Bar"
+            return "Loading Top Bar + Bottom Dock"
+        if "spawn" in self.until:
+            return "Quickshell // Loading configuration"
+        return self.waiting or "Starting Quickshell"
+
+    def elapsed(self, now):
+        return ((self.ended if self.ended is not None else now) - self.start) / 1e9
+
     def rows(self, now):
+        """(title, boundary, status, seconds, fraction, failed) per task."""
         stop = self.ended if self.ended is not None else now
         for key, title, boundary in TASKS:
-            if key in self.done:
-                yield title, boundary, "100%", (self.done[key] - self.began[key]) / 1e9
-            elif key in self.began:
-                yield title, boundary, ("NOT VERIFIED" if self.ended is not None else "RUNNING"), (stop - self.began[key]) / 1e9
-            else:
-                yield title, boundary, ("NOT STARTED" if self.ended is not None else "WAITING"), None
+            began = self.began.get(key)
+            if began is None:
+                yield (title, boundary, "NOT STARTED" if self.ended is not None else "WAITING",
+                       None, 0, False)
+                continue
+            seconds = (self.until.get(key, stop) - began) / 1e9
+            failed = key in self.failed
+            percent = self.percent[key]
+            status = "FAILED" if failed else f"{percent}%"
+            yield title, boundary, status, seconds, percent / 100, failed
 
 
-def notify(stage):
+def parse_state(text):
+    match = STATE.fullmatch(text)
+    if not match:
+        return None
+    configured, *rails = match.groups()
+    return (configured == "1", *(v if v == "F" else int(v) for v in rails))
+
+
+def notify(values):
     """Run only as the instrumented Quickshell child process's one-shot helper."""
-    payload = (stage + " " + os.environ[TOKEN]).encode("ascii")
+    body = "STATE " + " ".join(values)
+    if parse_state(body) is None:
+        return 2
+    try:
+        payload = (body + " " + os.environ[TOKEN]).encode("ascii")
+        endpoint = os.environ[ENDPOINT]
+    except (KeyError, UnicodeError):
+        return GONE
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as conn:
-        conn.settimeout(0.35)
-        conn.connect(os.environ[ENDPOINT])
+        conn.settimeout(2)
+        try:
+            conn.connect(endpoint)
+        except (FileNotFoundError, ConnectionRefusedError):
+            return GONE
         conn.sendall(payload)
-        return 0 if conn.recv(8) == b"OK" else 1
+        return SENT if conn.recv(8) == b"OK" else RETRY
 
 
 def parent_pid(pid):
@@ -97,16 +197,21 @@ def parent_pid(pid):
     return None
 
 
-def verified_stage(listener, token, target, expected):
-    """Accept only this launch's capability from its current direct child."""
+def verified_state(listener, token, target):
+    """One snapshot from this launch's current direct child.
+
+    None: nothing pending. False: rejected. Otherwise the parsed snapshot.
+    """
     try:
         conn, _ = listener.accept()
-    except BlockingIOError:
+    except (BlockingIOError, InterruptedError):
+        return None
+    except OSError:
         return False
     with conn:
-        conn.settimeout(0.015)
+        conn.settimeout(0.25)
         try:
-            payload = conn.recv(96)
+            payload = conn.recv(160)
             if target.poll() is not None:
                 return False
             pid, uid, _ = struct.unpack("3i", conn.getsockopt(
@@ -115,32 +220,40 @@ def verified_stage(listener, token, target, expected):
                     and parent_pid(pid) == target.pid
                     and os.readlink(f"/proc/{pid}/ns/pid") == os.readlink(f"/proc/{target.pid}/ns/pid")):
                 return False
-            for stage in expected:
-                if secrets.compare_digest(payload, (stage + " " + token).encode("ascii")):
-                    conn.sendall(b"OK")
-                    return stage
-            return None
-        except (ValueError, OSError):
+            body, _, sent = payload.rpartition(b" ")
+            if not secrets.compare_digest(sent, token.encode("ascii")):
+                return False
+            state = parse_state(body.decode("ascii"))
+            if state is None:
+                return False
+            conn.sendall(b"OK")
+            return state
+        except (ValueError, OSError, UnicodeError):
             return False
 
 
+def alive(pid):
+    try:
+        status = Path(f"/proc/{pid}/status").read_text()
+    except OSError:
+        return False
+    return "\nState:\tZ" not in status
+
+
 def main():
-    if len(sys.argv) == 2 and sys.argv[1] in FLAGS:
+    if len(sys.argv) == 5 and sys.argv[1] == "--state":
         try:
-            return notify(FLAGS[sys.argv[1]])
-        except (KeyError, OSError):
-            return 1
+            return notify(sys.argv[2:])
+        except OSError:
+            return RETRY
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--path", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--timeout", type=float, default=45,
-                        help="seconds before hiding the overlay; never stops Quickshell")
     args = parser.parse_args()
-    if not 0.1 <= args.timeout <= 180:
-        parser.error("timeout must be between 0.1 and 180 seconds")
     command = shutil.which("quickshell")
     if not command or not (args.path / "shell.qml").is_file():
         parser.error("quickshell and the selected shell.qml are required")
-    argv = [command, "--no-duplicate", "--no-color", "--path", str(args.path.resolve())]
+    shell_path = str(args.path.resolve())
+    argv = [command, "--no-duplicate", "--no-color", "--path", shell_path]
     base_env = {k: v for k, v in os.environ.items() if not k.startswith(PREFIX)}
 
     def fallback(reason):
@@ -165,10 +278,12 @@ def main():
         return fallback("private runtime directory unavailable")
 
     try:
-        from startup_overlay_visual import SIZE, EXPANDED, MARGINS, POCKET, DISCLOSE, CLOSE, palette, render
+        from startup_overlay_visual import (SIZE, EXPANDED, MARGINS, POCKET, DISCLOSE, CLOSE,
+                                            palette, cross_glyph, render)
     except ImportError:
         return fallback("startup appearance files unavailable")
     colors = palette(args.path)
+    glyph = cross_glyph(args.path)
     try:
         private_directory = tempfile.TemporaryDirectory(prefix="pa-load-",dir=runtime)
     except OSError:
@@ -178,7 +293,7 @@ def main():
             endpoint = str(Path(directory) / "r")
             try:
                 listener.bind(endpoint)
-                listener.listen(4)
+                listener.listen(8)
                 listener.setblocking(False)
             except OSError:
                 listener.close()
@@ -207,66 +322,71 @@ def main():
             area=Gtk.DrawingArea()
             area.set_size_request(*SIZE)
             win.add(area)
-            started = time.monotonic_ns()
-            report = StartupReport(started)
+            report = StartupReport(time.monotonic_ns())
             expanded = False
-            terminal = None
-            terminal_logged = False
-            spawned = 0
-            target = None
-            result = 1
+            close_pressed = False
+            dismissed = False
+            painted = False
             finished = False
-            stage_index = 0
-            percent = 0
-            label = "Starting Quickshell"
-            panel_count = None
-            last_verified = "overlay only"
-            completion_drawn = False
-            completion = None
+            target = None
+            exit_seen = False
+            previous = None
+            waiting_since = None
+            announced = None
 
-            def elapsed():
-                return (time.monotonic_ns()-started)/1e9
+            def announce():
+                nonlocal announced
+                line = f"{report.main_percent()}% // {report.label()}"
+                if line != announced:
+                    announced = line
+                    print(f"POST APOLLO STARTUP // {line}", flush=True)
 
-            def draw(widget,cr):
-                nonlocal completion_drawn
-                now = time.monotonic_ns()
-                shown_time = report.ended if report.ended is not None else now
-                render(cr, cairo, colors, (shown_time-started)/1e9, label,
-                       percent, panel_count, tuple(report.rows(now)) if expanded else None)
-                if percent == 100:
-                    completion_drawn = True
+            def draw(widget, cr):
+                try:
+                    now = time.monotonic_ns()
+                    render(cr, cairo, colors, report.elapsed(now), report.label(),
+                           report.main_percent(), report.panel_count(),
+                           tuple(report.rows(now)) if expanded else None,
+                           failed=report.is_failed, close_pressed=close_pressed, glyph=glyph)
+                except Exception:
+                    traceback.print_exc()
                 return False
 
-            def finish(reason, code):
-                nonlocal result, finished
-                if not finished:
-                    finished = True
-                    result = code
-                    if not terminal_logged:
-                        print(f"POST APOLLO STARTUP // {reason}", flush=True)
-                    win.destroy()
-                    Gtk.main_quit()
-                return False
-
-            def conclude(reason, code):
-                nonlocal terminal, terminal_logged, label
-                if expanded:
-                    terminal = (reason, code)
-                    if percent < 100:
-                        label = "Startup incomplete // See diagnostics"
-                        report.abort(time.monotonic_ns())
-                    print(f"POST APOLLO STARTUP // {reason}", flush=True)
-                    terminal_logged = True
-                    area.queue_draw()
+            def quit_overlay(reason):
+                """Close the overlay; Quickshell keeps running in its own session."""
+                nonlocal finished
+                if finished:
                     return False
-                return finish(reason, code)
+                finished = True
+                print(f"POST APOLLO STARTUP // {reason}", flush=True)
+                try:
+                    win.destroy()
+                except Exception:
+                    traceback.print_exc()
+                Gtk.main_quit()
+                return False
+
+            def dismiss(reason):
+                """The close button: hide at once. An unspawned launch continues headless."""
+                nonlocal dismissed
+                dismissed = True
+                try:
+                    win.hide()
+                except Exception:
+                    traceback.print_exc()
+                if target is not None or report.is_failed:
+                    return quit_overlay(reason)
+                return False
 
             def apply_input_shape():
                 window = win.get_window()
                 if window:
-                    # Default click-through except the disclosure. The open
+                    # Default click-through except the controls. The open
                     # menu gets only its card, never the rest of the screen.
-                    region = cairo.Region(cairo.RectangleInt(*(POCKET if expanded else DISCLOSE)))
+                    if expanded:
+                        region = cairo.Region(cairo.RectangleInt(*POCKET))
+                    else:
+                        region = cairo.Region([cairo.RectangleInt(*DISCLOSE), cairo.RectangleInt(*CLOSE)])
                     window.input_shape_combine_region(region, 0, 0)
 
             def set_expanded(value):
@@ -277,45 +397,76 @@ def main():
                 win.resize(*size)
                 apply_input_shape()
                 area.queue_draw()
-                if not expanded and terminal is not None:
-                    return finish(*terminal)
                 return True
 
             def hit(rect, event):
                 x, y, w, h = rect
                 return x <= event.x < x+w and y <= event.y < y+h
 
-            def release(widget, event):
-                if event.button != 1:
-                    return False
-                if hit(DISCLOSE, event):
-                    return set_expanded(not expanded)
-                if expanded and hit(CLOSE, event):
-                    if target is None:
-                        start_target(witness=False)
-                    return finish(*(terminal or ("diagnostics closed; Quickshell left running", 0)))
+            def press(widget, event):
+                nonlocal close_pressed
+                if event.button == 1 and hit(CLOSE, event):
+                    close_pressed = True
+                    area.queue_draw()
                 return False
 
-            def start_target(witness=True):
-                nonlocal target, spawned, percent, label, last_verified
-                if not finished and target is None:
-                    try:
-                        spawned = time.monotonic_ns()
-                        target = subprocess.Popen(argv,env=launch_env if witness else base_env,start_new_session=True)
-                        report.note("spawn", time.monotonic_ns())
-                        percent, label = 12, "Quickshell // Loading configuration"
-                        last_verified = "Quickshell spawned"
-                    except OSError:
-                        return conclude("could not start Quickshell",1)
+            def release(widget, event):
+                nonlocal close_pressed
+                if event.button != 1:
+                    return False
+                was_pressed, close_pressed = close_pressed, False
+                try:
+                    if hit(CLOSE, event):
+                        dismiss("closed by the user; Quickshell left running")
+                        return True
+                    if was_pressed:
+                        area.queue_draw()
+                    if hit(DISCLOSE, event):
+                        return set_expanded(not expanded)
+                except Exception:
+                    traceback.print_exc()
                 return False
+
+            def previous_instances():
+                try:
+                    listed = subprocess.run([command, "list", "--path", shell_path, "--json"],
+                                            env=base_env, capture_output=True, text=True, timeout=3)
+                    return [int(entry["pid"]) for entry in json.loads(listed.stdout)]
+                except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+                    # "No running instances" is plain text, not JSON.
+                    return []
+
+            def start_target():
+                nonlocal target, previous, waiting_since
+                if finished or target is not None or report.ended is not None:
+                    return
+                now = time.monotonic_ns()
+                if previous is None:
+                    # exec_always may have only just signalled the previous
+                    # shell; --no-duplicate would refuse while it lives.
+                    previous = previous_instances()
+                    waiting_since = now
+                previous = [pid for pid in previous if alive(pid)]
+                if previous:
+                    report.waiting = "Waiting for the previous Quickshell to exit"
+                    if (now - waiting_since) / 1e9 >= PREVIOUS_EXIT_LIMIT_S:
+                        report.stop("Quickshell already running // not started", now)
+                    return
+                try:
+                    target = subprocess.Popen(argv, env=base_env if dismissed else launch_env,
+                                              start_new_session=True)
+                    report.spawned(time.monotonic_ns())
+                except OSError:
+                    report.stop("Could not start Quickshell", time.monotonic_ns())
 
             def realize(widget):
                 apply_input_shape()
                 clock=widget.get_frame_clock()
-                def painted(frame_clock):
+                def after_paint(frame_clock):
+                    nonlocal painted
                     frame_clock.disconnect(paint_handler)
-                    GLib.idle_add(start_target)
-                paint_handler = clock.connect("after-paint",painted)
+                    painted = True
+                paint_handler = clock.connect("after-paint",after_paint)
                 clock.request_phase(Gdk.FrameClockPhase.PAINT)
 
             def mapped(widget):
@@ -325,57 +476,48 @@ def main():
                 widget.get_frame_clock().request_phase(Gdk.FrameClockPhase.PAINT)
                 area.queue_resize()
 
-            def complete_frame():
-                # The success dwell starts only after the completion frame
-                # was drawn. It never delays or changes the target process.
-                def first_paint_deadline():
-                    if not finished:
-                        return finish(completion + "; overlay presentation not confirmed", 0)
+            def step():
+                nonlocal exit_seen
+                if finished:
                     return False
-                deadline_source = GLib.timeout_add(FIRST_PAINT_LIMIT_MS, first_paint_deadline)
-                def after_paint(clock):
-                    if completion_drawn and not finished:
-                        clock.disconnect(handler)
-                        GLib.source_remove(deadline_source)
-                        GLib.timeout_add(COMPLETE_VISIBLE_MS, conclude, completion, 0)
-                clock = area.get_frame_clock()
-                if clock:
-                    handler = clock.connect("after-paint", after_paint)
-                area.queue_draw()
-
-            def tick():
-                nonlocal stage_index, percent, label, panel_count, completion, last_verified
-                if target and (time.monotonic_ns()-spawned)/1e9 >= args.timeout:
-                    return conclude(f"readiness timed out; last verified: {last_verified}; Quickshell left running",0)
-                if target and stage_index < len(STAGES):
-                    expected = STAGES[stage_index]
-                    received = verified_stage(listener, token, target, expected)
-                    if received:
-                        stage_index += 1
-                        last_verified = received
-                        report.note(received, time.monotonic_ns())
-                        percent, label, panel_count = expected[received]
-                        if percent < 100:
-                            print(f"POST APOLLO STARTUP // {percent}% // {label}", flush=True)
-                        if percent == 100:
-                            load=(time.monotonic_ns()-spawned)/1e9
-                            completion = f"top + dock buffers ready in {load:.2f}s"
-                            complete_frame()
-                            return False
-                status = target.poll() if target else None
-                if status is not None:
-                    return conclude(f"Quickshell exited ({status})",status or 1)
-                if target is None and elapsed() >= min(1,args.timeout):
-                    # A compositor that never paints must not block startup.
-                    start_target(witness=False)
-                    if target:
-                        return finish("overlay did not paint; Quickshell left running",0)
+                now = time.monotonic_ns()
+                if target is None:
+                    if not painted and not dismissed and (now - report.start) / 1e9 >= FIRST_PAINT_LIMIT_S:
+                        # A compositor that never paints must not block startup.
+                        print("POST APOLLO STARTUP // overlay did not paint; continuing without it", flush=True)
+                        dismiss("overlay did not paint; Quickshell left running")
+                    if painted or dismissed:
+                        start_target()
+                    if dismissed and (target is not None or report.is_failed):
+                        return quit_overlay("dismissed; Quickshell left running" if target else report.label())
+                else:
+                    for _ in range(8):
+                        state = verified_state(listener, token, target)
+                        if state is None:
+                            break
+                        if state:
+                            report.snapshot(*state, time.monotonic_ns())
+                    status = target.poll()
+                    if status is not None and not exit_seen:
+                        exit_seen = True
+                        if not report.ready:
+                            report.stop(f"Quickshell exited ({status}) // load failed", time.monotonic_ns())
+                announce()
                 area.queue_draw()
                 return True
+
+            def tick():
+                # One failed step must never freeze the bar or the close button.
+                try:
+                    return step()
+                except Exception:
+                    traceback.print_exc()
+                    return not finished
 
             # GTK must receive the press to dispatch the matching Wayland
             # release to this drawing area. The input region stays bounded.
             area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
+            area.connect("button-press-event", press)
             area.connect("button-release-event", release)
             area.connect("draw",draw)
             win.connect("realize",realize)
@@ -383,7 +525,7 @@ def main():
             GLib.timeout_add(33,tick)
             win.show_all()
             Gtk.main()
-            return result
+            return 1 if report.is_failed else 0
 
 
 if __name__ == "__main__":

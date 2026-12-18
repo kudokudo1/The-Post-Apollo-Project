@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Shapes
+import QtTest
 import Quickshell
 import "widgets"
 import "components"
@@ -6,6 +8,7 @@ import HifiProof 1.0
 ShellRoot {
     id: harness
     Probe { id: native }
+    TestCase { id: fitInput; when: false }
     property int volumeRequests: 0
     property int phase: 0
     property int trackRequests: 0
@@ -188,6 +191,33 @@ ShellRoot {
                 && Math.abs(arcInset(y,.50) - arcInset(x,.50)) <= 1
                 && x.x + x.width < y.x,
                 "Y keeps its upper curl and gains a full curved lower shoulder without moving either key")) return false;
+        browserDeck.navigationZone=1;
+        const socketY = named(y,"moldedBeanKeySocket"), capY=named(y,"moldedBeanKeyFace");
+        const capMode=capY.containsMode;
+        capY.containsMode=Shape.FillContains;
+        fitInput.mousePress(y,y.width/2,y.height/2);
+        if (!verify(y.pressed,"native hold Y")) return false;
+        function horizontal(shape, row) {
+            const hits=[];
+            for (let i=0;i<=socketY.width*8;i++) {
+                const px=i/8;
+                if (shape.contains(socketY.mapToItem(shape,px,row))) hits.push(px);
+            }
+            return hits.length ? [hits[0],hits[hits.length-1]] : [];
+        }
+        let min=99, max=0, count=0;
+        for (let yy=socketY.height*.66; yy<socketY.height*.94; yy+=.25) {
+            const outer=horizontal(socketY,yy), inner=horizontal(capY,yy);
+            if (inner.length<2 || inner[1]-inner[0]<2 || outer.length<2) continue;
+            const left=inner[0]-outer[0], right=outer[1]-inner[1];
+            min=Math.min(min,left,right); max=Math.max(max,Math.abs(left-right)); ++count;
+        }
+        console.info("HIFI_Y_HELD_FIT",browser.width,min,max,count);
+        if (!verify(count > 40 && min >= 1.875 && max <= .625,
+                "held Y keeps a continuous balanced lower recess on both sides")) return false;
+        fitInput.mouseMove(y,-10,-10);
+        fitInput.mouseRelease(y,-10,-10);
+        capY.containsMode=capMode;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)

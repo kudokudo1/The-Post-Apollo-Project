@@ -230,6 +230,27 @@ ShellRoot {
                     && !named(key,"moldedActionKeyBottomShadow").visible
                     && key.keepAvailableLabelInks && key.contentGlowIdleOpacity === 0.61),
                 "shaped hit masks; brighter round cap engravings and no rectangular bottom strokes")) return false;
+        const zoneBeforePress = browserDeck.navigationZone;
+        browserDeck.navigationZone = 1;
+        for (const key of [a,b]) {
+            const cap = named(key,"moldedActionKeyFace");
+            const semantic = () => Qt.colorEqual(key.contentGlowColor,key.idleContentGlowColor)
+                && Qt.colorEqual(cap.border.color,key.idleContentGlowColor)
+                && key.effectiveContentGlowOpacity > 0
+                && Qt.colorEqual(cap.color,key.idleFillColor);
+            native.roundKeyStage(key,0);
+            const hover = key.hovered && !key.pressed && semantic()
+                && Qt.colorEqual(key.foregroundColor,key.idleForegroundColor);
+            native.roundKeyStage(key,1);
+            const pressed = key.pressed && semantic()
+                && Qt.colorEqual(key.foregroundColor,Colors.black) && cap.y === 6;
+            native.roundKeyStage(key,2);
+            if (!verify(hover && pressed && !key.pressed && cap.y === 2
+                       && Qt.colorEqual(key.foregroundColor,key.idleForegroundColor)
+                       && Qt.colorEqual(cap.color,key.idleFillColor),
+                       "round cap stays colorful while held lettering darkens under a semantic glow")) return false;
+        }
+        browserDeck.navigationZone = zoneBeforePress;
         // Scan the filled socket from the exterior. Both facing shoulders
         // should cut in more than their opposite shoulders, despite rotation.
         function arcInset(key, along) {

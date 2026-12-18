@@ -292,7 +292,10 @@ test("media plastic is one full housing behind opaque screen pockets and control
     const railStart = middle.indexOf("id: audioExperimentRail");
     const railEnd = middle.indexOf("id: resultViewport", railStart);
     assert.ok(railStart > 0 && railEnd > railStart);
-    assert.doesNotMatch(middle.slice(0, railStart) + middle.slice(railEnd), /PlasticTopDeck|plasticMaterial|PlasticGrain/);
+    const panelBody = middle.slice(0, railStart) + middle.slice(railEnd);
+    assert.doesNotMatch(panelBody, /PlasticTopDeck|PlasticGrain/);
+    assert.match(panelBody, /id: hifiSetup[\s\S]*?material: deck\.plasticMaterial/);
+    assert.equal((panelBody.match(/\bplasticMaterial\b/g) || []).length, 1);
     const rail = middle.slice(railStart, railEnd);
     assert.match(rail, /mediaDeckMprisExperiment_[\s\S]*?plasticMaterial:/);
     assert.doesNotMatch(rail, /PlasticTopDeck|PlasticGrain/);

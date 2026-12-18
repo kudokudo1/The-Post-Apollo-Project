@@ -1,5 +1,6 @@
 // Stage at checkout root with "../../widgets" replaced by "widgets".
 import QtQuick
+import QtTest
 import Quickshell
 import Quickshell.Services.Pipewire
 import "../../widgets"
@@ -47,6 +48,7 @@ ShellRoot {
     }
     FloatingWindow {
         implicitWidth: 258; implicitHeight: 370; visible: true
+        TestCase { id: input; when: false }
         ApolloMixerVolumePane {
             id: mixer
             anchors.fill: parent
@@ -61,14 +63,23 @@ ShellRoot {
         for (const child of item.children || []) { const hit=find(child,n); if (hit) return hit; }
         return null;
     }
-    function require(ok,message) { if (!ok) throw Error(message); }
+    function require(ok,message) {
+        if (!ok) {
+            console.error("MIXER_SOURCE_INVENTORY_NATIVE_FAIL",message);
+            Qt.exit(1);
+            throw Error(message);
+        }
+    }
+    function clickLauncher(launcher) {
+        input.mouseClick(launcher, launcher.width/2, launcher.height/2);
+    }
     Timer {
         interval: 400; running: true
         onTriggered: {
             const picker=find(mixer,"mixer-source-picker");
             const launcher=find(picker,"mixer-source-launcher");
             require(!picker.opened && picker.inventoryRows.length === 0,"No hidden inventory");
-            launcher.leftClicked(null);
+            clickLauncher(launcher);
             require(picker.opened,"Picker opened");
             require(picker.inventoryRows.length === 5,"Separate 2 outputs, mic, loopback, player");
             require(picker.inventoryRows.some(x=>x.kind==="INPUT"&&x.label==="Idle mic"),"Idle mic");
@@ -78,8 +89,22 @@ ShellRoot {
             intake.values = [idleSink, mic];
             require(!picker.inventoryRows.some(x=>x.detail==="Default"),"Removed default not kept");
             require(mixer.rows.length === 0 && picker.inventoryRows.length === 3,"Topology updates, player stays");
-            launcher.leftClicked(null);
-            require(!picker.opened && picker.inventoryRows.length === 0,"Picker closes and inventory clears");
+            input.mousePress(launcher, launcher.width/2, launcher.height/2);
+            require(picker.opened,"Launcher press does not prematurely dismiss");
+            input.mouseRelease(launcher, launcher.width/2, launcher.height/2);
+            require(!picker.opened && picker.inventoryRows.length === 0,"Launcher release closes and clears inventory");
+            for (let i=0; i<2; ++i) {
+                clickLauncher(launcher);
+                require(picker.opened,"Reopen after own close");
+                clickLauncher(launcher);
+                require(!picker.opened,"Same launcher closes again");
+            }
+            clickLauncher(launcher);
+            input.mouseClick(mixer, 2, 2);
+            require(!picker.opened,"Outside press still dismisses");
+            clickLauncher(launcher);
+            input.keyClick(Qt.Key_Escape);
+            require(!picker.opened,"Escape still dismisses");
             require(mockBackend.preferredDefaultAudioSink === null && mockBackend.defaultAudioSource === null,"No writes or capture");
             console.info("MIXER_SOURCE_INVENTORY_NATIVE_PASS");
             Qt.quit();

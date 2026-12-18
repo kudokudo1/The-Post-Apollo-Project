@@ -37,13 +37,16 @@ FocusScope {
     Controls.Popup {
         id: popup
         objectName: "apolloMixerSourcesPopup"
+        // The launcher toggles on release. Its own press must not dismiss
+        // the popup first or the release will open it again.
+        parent: root
         x: root.width - width
         y: -height - 6
         width: Math.min(root.maximumPopupWidth, 392)
         height: Math.min(root.maximumPopupHeight, Math.max(98, 82 + root.sourceRows.length * 50 + root.inventoryRows.length * 29))
         padding: 8
         focus: true
-        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
 
         background: Rectangle {
             color: "#16151c"

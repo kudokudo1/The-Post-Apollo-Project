@@ -1,0 +1,51 @@
+name: Apollo Mixer hardware output slots
+on:
+  pull_request:
+    paths:
+      - "widgets/ApolloMixerHardwareOutputs.qml"
+      - "tests/fixtures/ApolloMixerHardwareSlotRemovalNative.qml"
+      - ".github/workflows/apollo-mixer-output-slots.yml"
+permissions:
+  contents: read
+jobs:
+  compact-slot-removal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: { image: "fedora:44" }
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtdeclarative qt6-qtwayland qt6-qt5compat qt6-qtsvg sway dbus-daemon util-linux git
+      - uses: actions/checkout@v4
+      - name: Remove, reuse, and reload a slot at compact width without host audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrk=$(mktemp -d)
+          chmod 755 "$wrk"
+          cleanup() {
+            if [ -n "${sway_pid:-}" ]; then kill "$sway_pid" 2>/dev/null || true; fi
+            rm -rf "$wrk"
+          }
+          trap cleanup EXIT
+          mkdir "$wrk/runtime" "$wrk/home" "$wrk/mixer"
+          chmod 700 "$wrk/runtime"
+          chown nobody "$wrk/runtime" "$wrk/home"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1280x800' > "$wrk/sway.conf"
+          cp tests/fixtures/ApolloMixerHardwareSlotRemovalNative.qml "$wrk/mixer/shell.qml"
+          for part in widgets components assets services; do ln -s "$PWD/$part" "$wrk/mixer/$part"; done
+          runuser -u nobody -- env HOME="$wrk/home" XDG_RUNTIME_DIR="$wrk/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman sway --config "$wrk/sway.conf" > "$wrk/sway.log" 2>&1 &
+          sway_pid=$!
+          for i in {1..40}; do
+            socket=$(find "$wrk/runtime" -type s -name 'wayland-*' -print -quit)
+            [ -z "$socket" ] || break
+            sleep .2
+          done
+          [ -n "$socket" ] || { cat "$wrk/sway.log"; exit 1; }
+          run() {
+            runuser -u nobody -- env HOME="$wrk/home" XDG_RUNTIME_DIR="$wrk/runtime" WAYLAND_DISPLAY="$(basename "$socket")" QT_QPA_PLATFORM=wayland MIXER_HARDWARE_TEST_PREFS="$wrk/home/fixture.json" MIXER_HARDWARE_TEST_RESTORE="$1" NO_AT_BRIDGE=1 dbus-run-session timeout 15 quickshell --no-color -p "$wrk/mixer" > "$wrk/qs.log" 2>&1 || { cat "$wrk/qs.log"; return 1; }
+            grep "$2" "$wrk/qs.log"
+          }
+          run 0 MIXER_REMOVE_NATIVE_PASS
+          run 1 MIXER_REMOVE_RESTORE_PASS

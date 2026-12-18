@@ -75,6 +75,35 @@ Item {
             }
         }
 
+        // Engrave the magenta line into the outside lip. It is paint
+        // only: the search field keeps its original position and hit area.
+        Shape {
+            id: searchLip
+            objectName: "mediaDeckSearchOuterMagentaLip"
+            anchors.fill: searchCut
+            anchors.margins: -1
+            opacity: bay.decorationOpacity
+            readonly property int activeWidth: searchInput.activeFocus ? 2 : 1
+            readonly property var outline: [
+                Qt.point(0, 0), Qt.point(width, 0), Qt.point(width, height),
+                Qt.point(0, height), Qt.point(0, 0)
+            ]
+            ShapePath {
+                strokeWidth: searchLip.activeWidth + 2
+                strokeColor: Qt.darker(bay.plasticMaterial.recess, 2.35)
+                fillColor: "transparent"
+                joinStyle: ShapePath.MiterJoin
+                PathPolyline { path: searchLip.outline }
+            }
+            ShapePath {
+                strokeWidth: searchLip.activeWidth
+                strokeColor: Colors.magenta
+                fillColor: "transparent"
+                joinStyle: ShapePath.MiterJoin
+                PathPolyline { path: searchLip.outline }
+            }
+        }
+
         Rectangle {
             id: queryBezel
             objectName: "mediaDeckSearchBezel"
@@ -86,13 +115,12 @@ Item {
             }
             color: bay.plasticMaterial.recess
             radius: 2
-            border.width: searchInput.activeFocus ? 2 : 1
-            border.color: Colors.magenta
+            border.width: 0
 
             PlasticControlRecess {
                 objectName: "mediaDeckSearchPlasticRecess"
                 anchors.fill: parent
-                anchors.margins: queryBezel.border.width
+                anchors.margins: searchLip.activeWidth
                 material: bay.plasticMaterial
             }
 

@@ -58,6 +58,9 @@ ShellRoot {
                 if (!button || !owned) return;
                 if (!h.check(owned.label==="HI-FI UNAVAILABLE" && owned.moldedKeyUnpowered && !owned.available,
                         "MPD readout is a solid unavailable button")) return;
+                const ownedRail=h.find(deck.contentItem,"hifi-owned-volume-fader");
+                if (!h.check(ownedRail && Math.abs(owned.mapToItem(ownedRail,0,owned.height/2).y-ownedRail.height/2)<0.6,
+                        "MPD button is vertically centered on the volume rail")) return;
                 h.ownedSocket=h.socketBounds(owned);
                 h.click(button);
                 if (deck.transportMode!=="mpris") return;
@@ -68,7 +71,8 @@ ShellRoot {
                 if (!h.check(!gain.ticket && !mute.available && !vol.available, "not auto matched; no writes")) return;
                 const railPicker=h.find(gain,"mpris-explicit-volume-choose");
                 if (!h.check(railPicker && railPicker.moldedInkStates && railPicker.available
-                        && h.socketBounds(railPicker)===h.ownedSocket,
+                        && h.socketBounds(railPicker)===h.ownedSocket && fader
+                        && Math.abs(railPicker.mapToItem(fader,0,railPicker.height/2).y-fader.height/2)<0.6,
                         "Empress chooser is molded and uses same socket as MPD")) return;
                 h.click(mute);
                 h.click(railPicker);

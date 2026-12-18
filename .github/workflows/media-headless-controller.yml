@@ -328,9 +328,16 @@ jobs:
                           if (!Object.keys(faceIds).every(letter => molded(keys[letter]) &&
                                   keys[letter].label === letter)) return false;
                           const {A,B,X,Y} = keys;
-                          return A.x === Y.x && B.y === X.y && A.y < B.y && Y.y > B.y &&
-                              B.x < A.x && X.x > A.x &&
-                              [B,X,Y].every(key => key.width === A.width && key.height === A.height);
+                          const facingGap = Math.hypot(B.x + (B.width-A.width)/2-A.x,
+                              B.y + (B.height-A.height)/2-A.y) - (A.width+B.width)/2;
+                          return A.x === 0 && A.width > B.width && B.y > A.y
+                              && [A,B].every(key => key.circularMoldedFace && key.width === key.height &&
+                                  key.containmentMask && !key.containmentMask.contains(Qt.point(1,1)))
+                              && [X,Y].every(key => key.beanMoldedFace && key.containmentMask &&
+                                  key.containmentMask.contains(Qt.point(key.width/2,key.height/2)))
+                              && X.width > X.height && X.y + X.height + 3 === A.y
+                              && Y.beanFacesLeft && Y.height > Y.width && Y.y + Y.height + 4 === B.y
+                              && Y.x >= A.x + A.width + 3 && facingGap >= 1;
                       }
                       const matches = {};
                       keyVariants(deck.contentItem, labels, matches);

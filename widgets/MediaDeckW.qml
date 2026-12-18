@@ -1625,6 +1625,9 @@ PanelWindow {
                                 height: transportGrid.keyHeight
                                 objectName: "mediaDeckTransportKey_" + modelData.action
                                 compactMaterial: deck.plasticMaterial
+                                compactCapColor: ["previous", "play", "stop", "pause", "next"].includes(modelData.action)
+                                    ? deckFrame.managedHeaderPlasticMaterial.base
+                                    : compactMaterial.base
                                 deeperCompactGlyph: deck.moldedTransportControls
                                 compactSeekBadge: modelData.badge || ""
                                 accessibleLabel: deck.weatherBrowserVisible

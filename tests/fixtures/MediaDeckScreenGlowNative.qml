@@ -190,7 +190,7 @@ ShellRoot {
                     && Qt.colorEqual(idleGlow.item.color, glyph.ink)
                     && !halo.requestedVisible && !rim.active && !seamGlow.visible;
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
-                    && Qt.colorEqual(cap.color, key.compactMaterial.base)
+                    && Qt.colorEqual(cap.color, key.compactCapColor)
                     && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
                 keyInput.mouseMove(key, downX, downY);
                 const softHover = key.hovered && !idleGlow.active && seamGlow.visible && seamGlow.height === 4
@@ -241,6 +241,16 @@ ShellRoot {
                             "resting engraved transport ink only: " + action)) return;
                     key.available = Qt.binding(() => key.canControl);
                 }
+                const headerKey = h.find(deck.contentItem, "managedHeaderSoul");
+                const headerCap = headerKey && h.find(headerKey, "moldedActionKeyFace");
+                if (!h.require(headerCap && ["previous", "play", "stop", "pause", "next", "rewind5", "forward5"].every(action => {
+                    const item = h.find(deck.contentItem, "mediaDeckTransportKey_" + action);
+                    if (!item) return false;
+                    const face = h.find(item, "mediaDeckTransportInsetCap");
+                    const expected = action.endsWith("5") ? item.compactMaterial.base : headerCap.color;
+                    const painted = item.recessedUnavailable ? Qt.darker(item.compactCapColor, 1.24) : item.compactCapColor;
+                    return face && Qt.colorEqual(item.compactCapColor, expected) && Qt.colorEqual(face.color, painted);
+                }), "primary transport cap pigment matches the top buttons; five-second keys stay unchanged")) return;
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 11

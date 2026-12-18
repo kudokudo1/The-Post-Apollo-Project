@@ -8,6 +8,7 @@ Item {
     required property var deckHost
     required property var controller
     property bool moldedKeys: false
+    property Component searchGlassTexture
     property int navigationOffset: 0
     // Optional lamp datum in this browser's coordinates. Standalone hosts
     // without view lamps retain the row-centered telescope.
@@ -110,6 +111,16 @@ Item {
                 anchors.fill: parent
                 anchors.margins: searchCut.lipWidth
                 material: bay.plasticMaterial
+            }
+
+            // A glass face inside the existing cut; no pointer handler and
+            // no overlap with the outer magenta lip or bevel.
+            Loader {
+                objectName: "mediaDeckSearchGlass"
+                anchors.fill: parent
+                anchors.margins: searchCut.lipWidth + 2
+                sourceComponent: bay.searchGlassTexture
+                active: bay.visible && !!sourceComponent && width > 0 && height > 0
             }
 
             TextInput {

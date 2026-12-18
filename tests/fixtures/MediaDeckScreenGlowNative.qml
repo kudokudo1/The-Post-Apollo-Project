@@ -387,6 +387,19 @@ ShellRoot {
                         return;
                     const field = h.find(deck.contentItem,"mediaDeckSearchInput");
                     const writing = h.find(deck.contentItem,"mediaDeckSearchWritingCaret");
+                    const searchGlass = h.find(deck.contentItem,"mediaDeckSearchGlass");
+                    const searchHash = h.find(searchGlass,"mediaDeckGlassWashHash");
+                    const screenHash = h.find(deck.contentItem,"mediaDeckGlassWashHash");
+                    if (!h.require(searchGlass && searchGlass.active && searchGlass.item
+                            && searchGlass.item.clip && searchGlass.parent === field.parent
+                            && searchGlass.x > 0 && searchGlass.width < field.parent.width
+                            && Qt.colorEqual(searchGlass.item.backing, Components.Colors.dark)
+                            && searchHash && screenHash && searchHash.safeSource
+                            && searchHash.samples === screenHash.samples
+                            && searchHash.radius === screenHash.radius
+                            && searchHash.opacity === screenHash.opacity
+                            && Qt.colorEqual(searchHash.color, screenHash.color),
+                            "search has the screen hash texture inside the recess and under the ink")) return;
                     if (!h.require(field && writing && !writing.visible && writing.input === field,
                             "private search mounts the shared insertion caret only on focus")) return;
                     if (mode === "mpd") {

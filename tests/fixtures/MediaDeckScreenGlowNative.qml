@@ -269,7 +269,20 @@ ShellRoot {
                         && !h.find(searchKey,"moldedActionKeyTopArc").active,
                         "ordinary Search keeps its straight top highlight"))
                         return;
+                    const field = h.find(deck.contentItem,"mediaDeckSearchInput");
+                    const writing = h.find(deck.contentItem,"mediaDeckSearchWritingCaret");
+                    if (!h.require(field && writing && !writing.visible && writing.input === field,
+                            "private search mounts the shared insertion caret only on focus")) return;
                     if (mode === "mpd") {
+                        keyInput.mouseClick(field, 8, field.height/2);
+                        const previousQuery = field.text;
+                        field.text = "Fixture";
+                        field.cursorPosition = 2;
+                        if (!h.require(writing.visible && writing.typingRecently
+                                && writing.x === field.x + field.cursorRectangle.x-1,
+                                "the shared writing caret follows the actual edit position")) return;
+                        field.text = previousQuery;
+                        field.focus = false;
                         deck.navigationZone = 1;
                         const neutral = thumbstick.mapToItem(stick,thumbstick.width/2,thumbstick.height/2);
                         const beforeWheel = deck.browseIndex;

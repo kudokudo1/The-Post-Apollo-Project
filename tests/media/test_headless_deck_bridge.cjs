@@ -178,14 +178,15 @@ test("analog controls follow slider, face keys, thumbstick order", () => {
     assert.match(ui, /navigationRig\.width - resultSlider\.width - 150/);
 });
 
-test("SEARCH and source button positions are swapped, input uses magenta and orange caret", () => {
+test("SEARCH and source button positions are swapped, input uses magenta and the Post Apollo writing caret", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(ui, /id:\s*searchKey[\s\S]*?anchors \{ left: parent\.left/);
     assert.match(ui, /id:\s*sourceKey[\s\S]*?anchors \{ right: parent\.right/);
     assert.match(ui, /left: searchKey\.right; right: sourceKey\.left/);
     assert.match(ui, /PlasticEngravedInset\s*\{\s*id:\s*searchCut[\s\S]*?anchors\.fill:\s*queryBezel[\s\S]*?ink:\s*Colors\.magenta[\s\S]*?lipWidth:\s*searchInput\.activeFocus/);
     assert.match(ui, /id:\s*searchInput[\s\S]*?color:\s*Colors\.magenta/);
-    assert.match(ui, /cursorDelegate:\s*Rectangle\s*\{[\s\S]*?color:\s*Colors\.orange/);
+    assert.match(ui, /cursorDelegate:\s*Item\s*\{ width: 0; height: 0; visible: false \}/);
+    assert.match(ui, /AnimatedTextCursor\s*\{\s*objectName: "mediaDeckSearchWritingCaret"\s*input: searchInput/);
     assert.match(ui, /GohuText\s*\{[\s\S]*?GROOVE SALAD \/ PRESET[\s\S]*?color:\s*Colors\.magenta/);
 });
 

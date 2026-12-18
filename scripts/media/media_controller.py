@@ -235,6 +235,29 @@ class MediaController:
                                     "Scoped operations require Radio Browser")
         return source
 
+    def _shared_deck_radio_playback(self, client: str, session: dict[str, Any]) -> dict[str, Any]:
+        # Only the live in-memory default-client cue can establish this
+        # provenance. Persisted intents and Weather's scoped client cannot.
+        cue = self._deck_radio_cue
+        if (client != "default" or self.dedicated_gain is not None or cue is None
+                or not session.get("observed") or not session.get("ownedByController")
+                or session.get("state") not in ("play", "pause")):
+            return {}
+        backend, loaded = cue
+        current = session.get("current") or {}
+        ref = loaded.get("ref") or {}
+        uri = loaded.get("cueUri")
+        queue_id = loaded.get("queueId")
+        relay = getattr(backend, "radio_relay", None)
+        if (self.loaded is not loaded or self.active_backend != backend.id
+                or self.backends.get(backend.id) is not backend
+                or ref.get("source") != "radio-browser" or not queue_id
+                or str(current.get("queueId")) != str(queue_id)
+                or (current.get("ref") or {}).get("id") != uri
+                or not uri or relay is None or not relay.owns(uri)):
+            return {}
+        return {"sharedDeckRadioPlayback": {"ref": ref, "queueId": queue_id}}
+
     def snapshot(self, client: str = "default") -> dict[str, Any]:
         client = validate_browse_client(client)
         session = self._session()
@@ -250,6 +273,7 @@ class MediaController:
             "loaded": self.loaded,
             "session": session,
             **self._playing_deck_radio(session),
+            **self._shared_deck_radio_playback(client, session),
             "radioHealth": self._loaded_radio_health(),
             "visualization": {"mode": "desktop", "playerAvailable": False},
             "audio": {"playerVolume": "unavailable", "playerCava": "unavailable"},

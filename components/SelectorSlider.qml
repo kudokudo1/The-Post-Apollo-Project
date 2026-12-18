@@ -623,23 +623,30 @@ Rectangle {
             border.color: "#35283D"
             Loader {
                 anchors.fill: parent
-                z: -0.5
-                active: slider.enabledSlider && slider.verticalGrooveGlowColor.a > 0
-                sourceComponent: RectangularShadow {
-                    objectName: "selectorVerticalGrooveGlow"
-                    anchors.fill: parent
-                    spread: 3
-                    opacity: 0.48
-                    color: slider.verticalGrooveGlowColor
-                }
-            }
-            Loader {
-                anchors.fill: parent
                 active: slot.visible && slider.trackPlastic !== null
                 sourceComponent: PlasticControlRecess {
                     objectName: "selectorInsetVerticalTrack"
                     material: slider.trackPlastic
                     corner: 5
+                }
+            }
+
+            // Paint light on the groove floor, not as an exterior shadow.
+            Rectangle {
+                id: verticalGrooveLight
+                objectName: "selectorVerticalGrooveGlow"
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: Math.max(0, slot.radius - 2)
+                visible: slider.enabledSlider && slider.verticalGrooveGlowColor.a > 0
+                color: slider.verticalGrooveGlowColor
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(verticalGrooveLight.color, 0.08) }
+                    GradientStop { position: 0.26; color: Qt.alpha(verticalGrooveLight.color, 0.34) }
+                    GradientStop { position: 0.5; color: Qt.alpha(verticalGrooveLight.color, 0.62) }
+                    GradientStop { position: 0.74; color: Qt.alpha(verticalGrooveLight.color, 0.34) }
+                    GradientStop { position: 1; color: Qt.alpha(verticalGrooveLight.color, 0.08) }
                 }
             }
 
@@ -652,6 +659,7 @@ Rectangle {
             }
 
             Rectangle {
+                visible: !verticalGrooveLight.visible
                 width: 2
                 anchors {
                     top: parent.top
@@ -797,11 +805,16 @@ Rectangle {
                     yScale: slider.verticalHandlePaintHeightScale
                 }
                 z: 2
-                spread: dragArea.pressed ? 3 : 5
-                opacity: dragArea.pressed ? 0.42 : 0.62
-                color: slider.handlePressedGlowColor.a > 0
-                    ? (dragArea.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor)
-                    : slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)
+                readonly property bool illuminatedTrack: slider.verticalGrooveGlowColor.a > 0
+                spread: illuminatedTrack ? (dragArea.pressed ? 7 : 5) : (dragArea.pressed ? 3 : 5)
+                opacity: illuminatedTrack ? (dragArea.pressed ? 0.86 : dragArea.containsMouse ? 0.78 : 0.43)
+                    : (dragArea.pressed ? 0.42 : 0.62)
+                color: illuminatedTrack
+                    ? (dragArea.pressed ? slider.handlePressedGlowColor
+                        : dragArea.containsMouse ? Colors.yellow : slider.handleGlowColor)
+                    : slider.handlePressedGlowColor.a > 0
+                        ? (dragArea.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor)
+                        : slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)
             }
 
             Rectangle {
@@ -847,6 +860,18 @@ Rectangle {
                     visible: !!thumb.gradient
                     opacity: slider.enabledSlider ? 1 : 0.55
                     pigment: thumb.color
+                }
+
+                Rectangle {
+                    objectName: "selectorVerticalHandleLightRim"
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 2
+                    color: "transparent"
+                    visible: thumbGlow.illuminatedTrack && slider.enabledSlider
+                    border.width: dragArea.pressed || dragArea.containsMouse ? 2 : 1
+                    border.color: Qt.lighter(thumbGlow.color, dragArea.pressed ? 1.58 : 1.27)
+                    opacity: dragArea.pressed ? 1 : dragArea.containsMouse ? 0.9 : 0.58
                 }
 
                 Shapes.Shape {

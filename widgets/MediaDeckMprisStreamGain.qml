@@ -189,8 +189,7 @@ FocusScope {
         objectName: "mpris-explicit-volume-choose"
         anchors {
             right: parent.right
-            bottom: moldedVolumePlastic ? parent.bottom : undefined
-            verticalCenter: moldedVolumePlastic ? undefined : parent.verticalCenter
+            verticalCenter: slider.verticalCenter
         }
         width: moldedVolumePlastic ? moldedVolumeWidth : 130
         height: 25

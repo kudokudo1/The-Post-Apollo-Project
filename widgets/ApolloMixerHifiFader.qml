@@ -165,7 +165,8 @@ Item {
         id: refreshButton
         moldedVolumePlastic: strip.horizontalPresentation ? strip.volumeActionPlastic : null
         objectName: "hifi-owned-refresh"
-        anchors.bottom: parent.bottom
+        anchors.bottom: strip.horizontalPresentation && moldedVolumePlastic ? undefined : parent.bottom
+        anchors.verticalCenter: strip.horizontalPresentation && moldedVolumePlastic ? scale.verticalCenter : undefined
         anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
         anchors.right: strip.horizontalPresentation ? parent.right : undefined
         width: strip.horizontalPresentation ? moldedVolumeWidth : 86

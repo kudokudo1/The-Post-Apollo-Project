@@ -56,6 +56,10 @@ test("source migration is not equivalent to enabling unsafe video or workstation
   assert.match(station,/implicitWidth: menuOpen \? frameWidth : 0/);
   assert.match(station,/implicitHeight: menuOpen \? frameHeight : 0/);
   assert.match(station,/property string chassisLevel: "compact"/);
-  assert.match(station,/ChassisSize\.step\(chassisLevel, 1\)/);
-  assert.match(station,/ChassisSize\.step\(chassisLevel, -1\)/);
+  assert.match(station,/sizeTicks: \[0, 33, 67, 100\]/);
+  assert.match(station,/function expandChassis\(\) \{\s*return requestSizeTick\(sizeTicks\.find\(tick => tick > sizeTick\)\)/);
+  assert.match(station,/function collapseChassis\(\) \{\s*return requestSizeTick\(sizeTicks\.slice\(\)\.reverse\(\)\.find\(tick => tick < sizeTick\)\)/);
+  const resize = station.split("function requestSizeTick(tick) {", 2)[1].split("\n    }", 1)[0];
+  assert.match(resize,/!menuOpen \|\| !ResizeCurve\.validTick\(tick\)/);
+  assert.doesNotMatch(resize,/requestSource|terminalView|\.refresh\(|\.exec\(/);
 });

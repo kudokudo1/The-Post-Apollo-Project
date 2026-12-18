@@ -212,7 +212,7 @@ Item {
         Item {
             width: 110
             height: navigationRig.height
-            opacity: bay.decorationOpacity
+            // Availability turns off the lamps, not the molded hardware.
             SelectorDial {
                 id: navigationDial
                 fixedBackplateColor: tuningJoystick.backplateColor
@@ -319,7 +319,7 @@ Item {
         Item {
             width: 150
             height: navigationRig.height
-            opacity: bay.decorationOpacity
+            // Availability turns off the lamps, not the molded hardware.
             SelectorJoystick {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"

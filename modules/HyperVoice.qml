@@ -250,7 +250,7 @@ Scope {
         speech.selectedEngine, compactEngineIdle)
     function observeCompactEngine(view,open,preview,mounted,epoch,surface,visible,engine,idle) {
         if (!view || !open || !preview || !mounted || !visible || !["CHAT","VOICE"].includes(surface)
-                || !Number.isSafeInteger(epoch) || epoch<0 || !["espeak","piper"].includes(engine)) return null;
+                || !Number.isSafeInteger(epoch) || epoch<0 || !speech.engines.includes(engine)) return null;
         return Object.freeze({engine:engine,selectable:idle===true});
     }
     function selectCompactEngine(view,observation,target) {
@@ -259,7 +259,7 @@ Scope {
                 || !observation || observation!==compactEngineObservation
                 || observation.selectable!==true || !compactEngineIdle
                 || observation.engine!==speech.selectedEngine
-                || !["espeak","piper"].includes(target) || target===observation.engine) return false;
+                || !speech.engines.includes(target) || target===observation.engine) return false;
         // When an attached conversation recipient exists, do not use an
         // expired lease to exercise local settings controls.
         if (heldPreviewOwner) {
@@ -1126,7 +1126,7 @@ Scope {
                         id: engineSelector
                         width: 100
                         height: parent.height
-                        label: speech.warm ? "PIPER WARM" : speech.selectedEngine === "piper" ? "PIPER" : "ESPEAK"
+                        label: speech.warm ? speech.activeEngine.toUpperCase() + " WARM" : speech.selectedEngine.toUpperCase()
                         accentColor: Colors.cyan
                         acceptedButtons: Qt.LeftButton
                         available: !voiceSession.active && !speech.busy && !speech.warm && !speech.retirementUnknown

@@ -1459,7 +1459,9 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             objectName: "mediaDeckSeekBar"
                             x: transportGrid.keyWidth + transportGrid.spacing
-                            y: transportGrid.keyHeight + transportGrid.spacing
+                            // The strip itself is 12 px shorter than this item and top-anchored.
+                            // Align its center with the adjacent resting molded caps.
+                            y: transportGrid.keyHeight + transportGrid.spacing + 5
                             width: 3 * transportGrid.keyWidth + 2 * transportGrid.spacing
                             height: transportGrid.keyHeight
                             exposed: deck.menuOpen
@@ -1545,13 +1547,27 @@ PanelWindow {
                         }
                     }
 
+                    ShelfEngravedText {
+                        objectName: "mediaDeckEngravedLoadReminder"
+                        anchors { bottom: parent.bottom; bottomMargin: -3; left: parent.left; right: parent.right }
+                        visible: deck.transportMode === "mpd"
+                        height: streamFooter.implicitHeight
+                        text: "SELECT ≠ LOAD ≠ PLAY"
+                        pixelSize: 10
+                        ink: Colors.orange
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
+                        sharpDeepCut: true
+                        outerStrength: 0
+                    }
                     GohuText {
+                        id: streamFooter
+                        objectName: "mediaDeckStreamFooter"
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+                        visible: deck.transportMode !== "mpd"
                         font.pixelSize: 10
                         color: Colors.orange
-                        text: deck.transportMode === "mpd"
-                            ? "SELECT ≠ LOAD ≠ PLAY"
-                            : "CHOSEN STREAM VOLUME / NOT PER TAB"
+                        text: "CHOSEN STREAM VOLUME / NOT PER TAB"
                         elide: Text.ElideRight
                     }
                 }

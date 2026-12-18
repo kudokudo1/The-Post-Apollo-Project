@@ -135,6 +135,29 @@ ShellRoot {
                         && badge.text === "5s" && Qt.colorEqual(badge.color, glyph.ink)
                         && Qt.colorEqual(glyph.ink, Components.Colors.black),
                         "seek text in screen and solid unavailable key has a deep unlit engraving")) return;
+                const scale = h.find(seek,"mediaDeckSeekScale");
+                const forward = h.find(deck.contentItem,"mediaDeckTransportKey_forward5");
+                const otherCap = h.find(forward,"mediaDeckTransportInsetCap");
+                const seekCenter = scale && scale.mapToItem(frame, scale.width/2, scale.height/2);
+                const rewindCenter = cap.mapToItem(frame, cap.width/2, cap.height/2);
+                const forwardCenter = otherCap && otherCap.mapToItem(frame, otherCap.width/2, otherCap.height/2);
+                const rewindGap = scale && scale.mapToItem(frame,0,0).x - key.mapToItem(frame,key.width,0).x;
+                const forwardGap = scale && forward && forward.mapToItem(frame,0,0).x - scale.mapToItem(frame,scale.width,0).x;
+                if (!h.require(seekCenter && forwardCenter && scale.height === key.height-12
+                        && Math.abs(seekCenter.y-rewindCenter.y) <= .6
+                        && Math.abs(seekCenter.y-forwardCenter.y) <= .6
+                        && rewindGap >= 5 && Math.abs(rewindGap-forwardGap)<=.5,
+                        "slim seek strip centers between both resting transport cap faces")) return;
+                const engraved = h.find(deck.contentItem,"mediaDeckEngravedLoadReminder");
+                const streamFooter = h.find(deck.contentItem,"mediaDeckStreamFooter");
+                const gain = h.find(deck.contentItem,"mediaDeckOwnedGain");
+                if (!h.require(engraved && streamFooter && gain
+                        && engraved.visible === (mode === "mpd") && streamFooter.visible === (mode === "mpris")
+                        && engraved.text === "SELECT ≠ LOAD ≠ PLAY" && engraved.outerStrength === 0
+                        && engraved.y + engraved.height === streamFooter.y + streamFooter.height + 3
+                        && engraved.mapToItem(frame,0,0).y >= gain.mapToItem(frame,0,gain.height).y
+                        && engraved.mapToItem(frame,0,engraved.height).y < frame.height,
+                        "only the engraved MPD reminder moves down, clear of gain and remaining within the face")) return;
                 const shade = h.find(key,"mediaDeckTransportPressedShade");
                 const rim = h.find(key,"mediaDeckTransportRimSpill");
                 const halo = h.find(key,"mediaDeckTransportArtworkHalo");

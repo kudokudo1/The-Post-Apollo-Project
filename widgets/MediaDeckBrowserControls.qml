@@ -17,6 +17,7 @@ Item {
 
     Item {
         id: searchRow
+        readonly property int flankOffset: 2
         objectName: "mediaDeckSearchRow"
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: 30
@@ -31,7 +32,7 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
             objectName: "mediaDeckCatalogSourceKey"
-            anchors { right: parent.right; top: parent.top }
+            anchors { right: parent.right; top: parent.top; rightMargin: -searchRow.flankOffset }
             width: 84
             height: parent.height
             label: bay.deckHost.catalogSource === "youtube" ? "YOUTUBE"
@@ -64,7 +65,7 @@ Item {
             anchors {
                 left: searchKey.right; right: sourceKey.left
                 top: parent.top; bottom: parent.bottom
-                leftMargin: 7; rightMargin: 7
+                leftMargin: 7 + searchRow.flankOffset; rightMargin: 7 + searchRow.flankOffset
             }
             color: bay.plasticMaterial.recess
             radius: 2
@@ -118,7 +119,8 @@ Item {
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
-            anchors { left: parent.left; top: parent.top }
+            objectName: "mediaDeckSearchKey"
+            anchors { left: parent.left; top: parent.top; leftMargin: -searchRow.flankOffset }
             width: 79
             height: parent.height
             label: "SEARCH"

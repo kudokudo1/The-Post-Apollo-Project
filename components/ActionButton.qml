@@ -267,8 +267,10 @@ Rectangle {
         && mouse.containsMouse
         && (available || hoverWhenUnavailable)
 
+    // Host-owned press paint only; it never triggers an action by itself.
+    property bool keyboardPressPaint: false
     readonly property bool pressed:
-        interactive && mouse.pressed
+        interactive && (mouse.pressed || keyboardPressPaint)
 
     readonly property bool effectiveSelected:
         selected || keyboardSelected

@@ -15,6 +15,10 @@ Item {
     // without view lamps retain the row-centered telescope.
     property real searchKeyCenterX: NaN
     property real unavailableDecorationOpacity: 1.0
+    property point arrowKeyDirection: Qt.point(0,0)
+    property bool searchEnterDown: false
+    property string searchEnterMode: ""
+
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
     readonly property bool searchEditing: searchInput.activeFocus
@@ -226,7 +230,28 @@ Item {
                 clip: true
                 activeFocusOnTab: true
                 readOnly: bay.queueMode || bay.deckHost.catalogSource === "direct-stream" || !!bay.deckHost.weatherBrowserVisible
-                onAccepted: if (!bay.queueMode) bay.deckHost.searchLibrary()
+                Keys.priority: Keys.BeforeItem
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                    if (!searchInput.activeFocus || searchInput.readOnly) return;
+                    event.accepted = true;
+                    if (event.isAutoRepeat || !searchKey.available) return;
+                    bay.searchEnterDown = true;
+                    bay.searchEnterMode = bay.deckHost.catalogSource;
+                }
+                Keys.onReleased: event => {
+                    if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                    if (!searchInput.activeFocus || searchInput.readOnly) return;
+                    event.accepted = true;
+                    if (event.isAutoRepeat) return;
+                    const submit = bay.searchEnterDown && searchKey.available
+                        && bay.searchEnterMode === bay.deckHost.catalogSource;
+                    bay.searchEnterDown = false;
+                    bay.searchEnterMode = "";
+                    if (submit) bay.deckHost.searchLibrary();
+                }
+                onActiveFocusChanged: if (!activeFocus) bay.searchEnterDown = false
+                onReadOnlyChanged: if (readOnly) bay.searchEnterDown = false
             }
             // The Post Apollo writing hand follows the insertion point.
             // Limit the decorative tail to the bezel, not the neighbor keys.
@@ -265,6 +290,7 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             objectName: "mediaDeckSearchKey"
+            keyboardPressPaint: bay.searchEnterDown
             moldedLeftSocketLip: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.54))
             // Keep the horizontal datum independent of the taller button,
             // without lifting the remaining 30px row.
@@ -498,6 +524,8 @@ Item {
             SelectorJoystick {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
+                keyDirection: bay.arrowKeyDirection
+                focusedKeyFeedback: true
                 exposedGrabOutline: true
                 socketDiameterReduction: 4
                 anchors.centerIn: parent

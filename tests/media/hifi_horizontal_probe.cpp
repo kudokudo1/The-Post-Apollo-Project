@@ -82,6 +82,13 @@ public:
   QTest::keyClick(w,Qt::Key_Return);
   return true;
  }
+ Q_INVOKABLE bool keyStage(QQuickItem *item, int key, bool held) {
+  if (!item || !item->window()) return false;
+  auto *window=item->window();
+  if (held) QTest::keyPress(window, static_cast<Qt::Key>(key));
+  else QTest::keyRelease(window, static_cast<Qt::Key>(key));
+  return true;
+ }
  Q_INVOKABLE void right(QQuickItem *item) {
   if (item && item->window() && QGuiApplication::platformName()=="offscreen")
     QTest::keyClick(item->window(),Qt::Key_Right);

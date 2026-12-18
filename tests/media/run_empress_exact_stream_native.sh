@@ -11,6 +11,8 @@ chmod 700 "$work"
 export XDG_RUNTIME_DIR="$work" HOME="$work/home" XDG_CONFIG_HOME="$work/config"
 export XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache"
 export PIPEWIRE_RUNTIME_DIR="$work" PIPEWIRE_REMOTE=pipewire-0
+# The synthetic graph does not need system services or host devices.
+export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system-bus"
 export PULSE_SERVER="unix:$work/no-pulse" QT_QPA_PLATFORM=wayland NO_AT_BRIDGE=1
 unset WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK DISPLAY
 unset PIPEWIRE_CONFIG_DIR PIPEWIRE_CONFIG_NAME WIREPLUMBER_CONFIG_DIR
@@ -18,9 +20,17 @@ mkdir -p "$HOME" "$work/deck"
 for part in components widgets services assets modules scripts; do ln -s "$repo/$part" "$work/deck/$part"; done
 cp "$repo/tests/media/fixtures/EmpressExactStreamControlsNative.qml" "$work/deck/shell.qml"
 pids=()
+stage="private compositor, synthetic MPRIS owner and PipeWire startup"
 cleanup() {
     local code=$?
-    if (( code )); then grep -E 'EMPRESS_UI_|Error|Failed to load|ReferenceError' "$work/qs.log" | tail -25 || true; fi
+    if (( code )); then
+        echo "Empress native fixture failed at stage: ${stage:-setup} (exit $code)" >&2
+        for log in "$work"/*.log; do
+            [[ -f "$log" ]] || continue
+            printf '\n--- %s ---\n' "${log##*/}" >&2
+            tail -35 "$log" >&2
+        done
+    fi
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
     rm -rf "$work"
@@ -41,6 +51,7 @@ for ((i=0; i<70; ++i)); do
     sleep .1
 done
 test -S "$work/pipewire-0"
+[[ -S "$work/wayland-0" || -S "$work/wayland-1" ]]
 grep -q '^READY$' "$work/fake.log"
 python3 - "$work/pipewire-0" "$pw" <<'PY'
 import os, socket, struct, sys
@@ -49,6 +60,7 @@ with socket.socket(socket.AF_UNIX) as peer:
     assert struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[:2] == (int(sys.argv[2]), os.getuid())
 PY
 # The policy-only WirePlumber profile never discovers host hardware.
+stage="silent null sink and streams"
 wireplumber --profile policy >"$work/wp.log" 2>&1 &
 pids+=("$!")
 pw-cli create-node adapter '{ factory.name=support.null-audio-sink node.name=empress-null media.class=Audio/Sink object.linger=true audio.position=[FL,FR] }' >/dev/null
@@ -73,6 +85,7 @@ witness=$!
 pids+=("$witness")
 await_marker() {
     local name=$1
+    stage="awaiting $name"
     for ((i=0; i<190; ++i)); do
         grep -q "INFO qml: $name" "$work/qs.log" && return 0
         kill -0 "$witness" 2>/dev/null || return 1
@@ -85,6 +98,7 @@ kill "$alpha"
 await_marker EMPRESS_UI_WAIT_REPLACE
 client alpha
 await_marker EMPRESS_UI_NATIVE_PASS
+stage="Quickshell report and forbidden-call check"
 wait "$witness"
 ! grep -q '^MPRIS_SET_FORBIDDEN' "$work/fake.log"
 grep -E 'INFO qml: EMPRESS_UI_' "$work/qs.log"

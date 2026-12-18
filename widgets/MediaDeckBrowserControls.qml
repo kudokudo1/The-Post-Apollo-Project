@@ -16,7 +16,6 @@ Item {
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
     readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
-    readonly property var viewLabels: ["Source", "·", "Results", "·", "Now"]
     function canActivateFaceKey(letter) {
         if (!localBrowser) return false;
         switch (letter) {
@@ -217,12 +216,10 @@ Item {
                 readonly property int selectY: beanHeight + 3
                 readonly property int backX: selectSize + 6
                 readonly property int backY: selectY + Math.round(selectSize * 0.71)
-                readonly property real backCenterX: viewLegend.resultsItem
-                    ? viewLegend.x - x + viewLegend.resultsItem.x
-                        + resultsPrefix.advanceWidth
-                        + (resultsU.boundingRect.x + resultsU.boundingRect.width
-                            + resultsU.advanceWidth + resultsL.boundingRect.x) / 2
-                    : backX + keySize / 2
+                readonly property real backCenterX: viewMetrics.x - x + resultsMetric.x
+                    + resultsPrefix.advanceWidth
+                    + (resultsU.boundingRect.x + resultsU.boundingRect.width
+                        + resultsU.advanceWidth + resultsL.boundingRect.x) / 2
                 readonly property real adjustedBackX: Math.round(backCenterX - keySize / 2)
                 readonly property int adjustedBackY: {
                     const side = adjustedBackX + keySize/2 - selectSize/2;
@@ -294,47 +291,35 @@ Item {
                 }
             }
 
-            Row {
-                id: viewLegend
-                objectName: "mediaDeckBrowserViewLegend"
+            // Keep the original U/L registration and NEXT 50 spacer without
+            // painting or exposing the retired legend labels.
+            Item {
+                id: viewMetrics
+                objectName: "mediaDeckBrowserViewMetrics"
+                visible: false
+                Accessible.ignored: true
                 anchors { top: faceCluster.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 2 }
-                spacing: 2
-                property Item resultsItem: null
-                Repeater {
-                    model: bay.viewLabels
-                    onItemAdded: (index, item) => { if (index === 2) viewLegend.resultsItem = item; }
-                    onItemRemoved: (index, item) => { if (item === viewLegend.resultsItem) viewLegend.resultsItem = null; }
-                    GohuText {
-                        required property int index
-                        required property string modelData
-                        objectName: index % 2 ? "" : "mediaDeckBrowserView_" + modelData
-                        readonly property bool lit: bay.localBrowser && bay.deckHost.navigationZone * 2 === index
-                        text: modelData
-                        color: lit ? Colors.yellow : Colors.orange
-                        opacity: lit ? 1 : bay.decorationOpacity * 0.58
-                        font.pixelSize: 9
-                    }
+                width: sourceMetric.implicitWidth + 2*dotMetric.implicitWidth
+                    + resultsMetric.implicitWidth + nowMetric.implicitWidth + 8
+                height: Math.max(sourceMetric.implicitHeight, dotMetric.implicitHeight,
+                    resultsMetric.implicitHeight, nowMetric.implicitHeight)
+                GohuText { id: sourceMetric; text: "Source"; font.pixelSize: 9 }
+                GohuText { id: dotMetric; text: "·"; font.pixelSize: 9 }
+                GohuText {
+                    id: resultsMetric
+                    objectName: "mediaDeckBrowserResultsMetric"
+                    text: "Results"
+                    font.pixelSize: 9
+                    x: sourceMetric.implicitWidth + dotMetric.implicitWidth + 4
                 }
+                GohuText { id: nowMetric; text: "Now"; font.pixelSize: 9 }
             }
-
-            TextMetrics {
-                id: resultsPrefix
-                font: viewLegend.resultsItem?.font ?? Qt.font({pixelSize: 9})
-                text: viewLegend.resultsItem?.text.slice(0, 3) ?? ""
-            }
-            TextMetrics {
-                id: resultsU
-                font: resultsPrefix.font
-                text: viewLegend.resultsItem?.text.slice(3, 4) ?? ""
-            }
-            TextMetrics {
-                id: resultsL
-                font: resultsPrefix.font
-                text: viewLegend.resultsItem?.text.slice(4, 5) ?? ""
-            }
+            TextMetrics { id: resultsPrefix; font: resultsMetric.font; text: "Res" }
+            TextMetrics { id: resultsU; font: resultsMetric.font; text: "u" }
+            TextMetrics { id: resultsL; font: resultsMetric.font; text: "l" }
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
-                anchors { top: viewLegend.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 3 }
+                anchors { top: viewMetrics.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 3 }
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys

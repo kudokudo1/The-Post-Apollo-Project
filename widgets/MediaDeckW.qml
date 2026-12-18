@@ -1613,22 +1613,7 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: "EMPRESS STREAM"
                     }
-                    ActionButton {
-                        objectName: "mediaDeckEmpressAudio_mute"
-                        width: empressAudioRail.width
-                        height: 24
-                        idleFillColor: deck.plasticMaterial.base
-                        idleBorderColor: deck.plasticMaterial.edge
-                        label: deck.empressStream?.muted ? "UNMUTE" : "MUTE"
-                        labelPixelSize: 10
-                        moldedInkStates: true
-                        plasticMaterial: ({
-                            base: idleFillColor, edge: idleBorderColor,
-                            highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
-                        })
-                        available: empressAudioRail.enabled && !!deck.empressStream?.canMute
-                        onClicked: if (available) deck.empressStream.toggleMute()
-                    }
+
                 }
 
                 MediaDeckWeatherRadioMode {
@@ -2332,6 +2317,8 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                             playerPickerEnabled: true
+                            muteKeyEnabled: true
+                            muteKeyPlastic: deckFrame.managedHeaderPlasticMaterial.base
                             players: mediaAdapter.availablePlayers
                             onPlayerRequested: target => mediaAdapter.selectPlayer(target)
                         }

@@ -5,10 +5,11 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "widgets"
+import "components" as Shared
 
 ShellRoot {
     id: h
-    MediaDeckW { id: deck; selectedOutput: Quickshell.screens.length ? Quickshell.screens[0] : null; menuOpen: true }
+    MediaDeckW { id: deck; selectedOutput: Quickshell.screens.length ? Quickshell.screens[0] : null; menuOpen: true; sizeTick: Quickshell.env("HUSH_COMPACT_NATIVE") === "1" ? 0 : 67 }
     TestCase { id: input; when: false }
     Process { id: switchTrack }
     property int phase: 0
@@ -31,6 +32,16 @@ ShellRoot {
         return null;
     }
     function click(key) { input.mouseClick(key,key.width/2,key.height/2); }
+    function clickHush(key) {
+        const nextInk = deck.empressStream.muted ? Shared.Colors.green : Shared.Colors.red;
+        input.mousePress(key, key.width/2, key.height/2);
+        if (!h.check(key.pressed
+                && Qt.colorEqual(h.find(key,"mediaDeckHushMuteArtwork").ink, Shared.Colors.black)
+                && Qt.colorEqual(key.contentGlowColor, nextInk),
+                "held hush art goes black and the glow previews the next state")) return false;
+        input.mouseRelease(key, key.width/2, key.height/2);
+        return true;
+    }
     function check(v, label) {
         if (!v) { console.error("EMPRESS_UI_FAIL",phase,label); Qt.exit(1); return false; }
         return true;
@@ -63,9 +74,17 @@ ShellRoot {
             } else if (h.phase===1 && gain.canChoose) {
                 if (!h.check(!gain.ticket && mute && !mute.available && fader && !fader.enabledSlider,
                         "not auto matched; no writes")) return;
-                if (!h.check(!h.find(deck.contentItem,"mediaDeckEmpressAudio_choose")
-                        && !h.find(deck.contentItem,"mediaDeckEmpressAudio_volume"),
-                        "screen keeps Mute without duplicate controls")) return;
+                const upper = h.find(deck.contentItem,"mediaDeckEmpressAudioRail");
+                const star = h.find(deck.contentItem,"mediaDeckMiniStarKey");
+                const hush = h.find(mute,"mediaDeckHushMuteArtwork");
+                if (!h.check(!h.find(upper,"mediaDeckEmpressAudio_choose")
+                        && !h.find(upper,"mediaDeckEmpressAudio_volume")
+                        && !h.find(upper,"mediaDeckEmpressAudio_mute"),
+                        "screen no longer duplicates the lower keys")) return;
+                if (!h.check(mute.parent === gain && star && mute.width === star.width
+                        && mute.height === star.height && mute.x + mute.width + 4 === fader.x
+                        && hush?.symbol === "hush",
+                        "mini hush key sits to the left of the volume slider")) return;
                 if (!h.check(choose && choose.moldedInkStates && choose.available
                         && Math.abs(choose.mapToItem(fader,0,choose.height/2).y-fader.height/2)<0.6,
                         "molded lower chooser is vertically centered on the volume rail")) return;
@@ -78,9 +97,9 @@ ShellRoot {
                 if (!h.check(a.audio.volume===h.originalA && b.audio.volume===h.originalB
                         && a.audio.muted===h.originalMuteA && b.audio.muted===h.originalMuteB, "writes on selection")) return;
                 h.serial=String(a.properties["object.serial"]);
-                if (!h.check(fader.enabledSlider, "lower fader did not become interactive")) return;
+                if (!h.check(fader.enabledSlider && mute.available && Qt.colorEqual(h.find(mute,"mediaDeckHushMuteArtwork").ink, Shared.Colors.green) && Qt.colorEqual(mute.idleBorderColor, Shared.Colors.red), "lower fader and hush become interactive")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
-                if (!h.check(track && track.width>100, "native horizontal track missing")) return;
+                if (!h.check(track && track.width>24, "native horizontal track missing")) return;
                 input.mousePress(track,track.width-2,track.height/2);
                 input.mouseMove(track,track.width*0.4,track.height/2,20,Qt.LeftButton);
                 input.mouseRelease(track,track.width*0.4,track.height/2);
@@ -88,13 +107,16 @@ ShellRoot {
             } else if (h.phase===4 && a.audio.volume>0.25 && a.audio.volume<0.58) {
                 h.observedA=a.audio.volume;
                 if (!h.check(b.audio.volume===h.originalB, "second stream volume changed")) return;
-                h.click(mute);
+                if (!h.clickHush(mute)) return;
                 h.phase++;
             } else if (h.phase===5 && a.audio.muted!==h.originalMuteA) {
-                if (!h.check(b.audio.muted===h.originalMuteB, "second stream muted")) return;
-                h.click(mute);
+                if (!h.check(b.audio.muted===h.originalMuteB && mute.selected
+                        && Qt.colorEqual(h.find(mute,"mediaDeckHushMuteArtwork").ink, Shared.Colors.red),
+                        "only target is muted and the released hush key stays red")) return;
+                if (!h.clickHush(mute)) return;
                 h.phase++;
             } else if (h.phase===6 && a.audio.muted===h.originalMuteA) {
+                if (!h.check(!mute.selected && Qt.colorEqual(h.find(mute,"mediaDeckHushMuteArtwork").ink, Shared.Colors.green), "unmuted hush key returns green")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 input.mousePress(track,track.width*0.8,track.height/2);
                 if (!h.check(fader.stepGestureActive, "new volume gesture did not start")) return;

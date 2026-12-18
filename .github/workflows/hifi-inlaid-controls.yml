@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/hifi-inlaid-controls.yml"
+      - "components/ActionButton.qml"
+      - "components/MoldedBeanKeySurface.qml"
       - "components/PlasticControlRecess.qml"
       - "components/PlasticEngravedInset.qml"
       - "components/SelectorSlider.qml"

@@ -65,7 +65,7 @@ ShellRoot {
         width: 550; height: 400; color: "#19151D"
         MediaDeckSeekBar { id: seek; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
         ApolloMixerHifiFader { id: gain; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
-        MediaDeckBrowserControls { id: browser; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
+        MediaDeckBrowserControls { id: browser; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
     function clearance(browser) {
@@ -89,8 +89,11 @@ ShellRoot {
         const results = named(browser, "mediaDeckBrowserView_Results");
         const now = named(browser, "mediaDeckBrowserView_Now");
         const source = named(browser, "mediaDeckCatalogSourceKey");
-        if (!verify(a && b && x && y && a.x === y.x && b.y === x.y
-                && a.y < b.y && y.y > b.y && b.x < a.x && x.x > a.x, "A top, B left, X right, Y bottom")) return false;
+        if (!verify(a && b && x && y && a.x === 0 && x.x === y.x
+                && x.y < y.y && b.y > y.y + y.height && b.x > y.x
+                && a.width > b.width && a.width < 1.65 * b.width
+                && Math.abs(Math.pow((a.circularCapDiameter / b.circularCapDiameter), 2) - 2.5) < 0.08,
+                "A sun cap area is 2.5x old B; stacked X/Y and low right B")) return false;
         const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
         const picker = named(browser,"mediaDeckTrackSelector");
         const joystick = named(browser,"mediaDeckTuningJoystick");
@@ -107,11 +110,18 @@ ShellRoot {
         if (!verify(gap >= 6 && gap <= 8 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;
-        if (!verify([a,b,x,y].every(key => key.circularMoldedFace
-                && !key.containmentMask && key.width === key.height && key.radius === key.width/2),
-                "round paint, original square hit rectangle on all four")) return false;
+        if (!verify([a,b].every(key => key.circularMoldedFace && key.containmentMask && key.width === key.height)
+                && [x,y].every(key => key.beanMoldedFace && key.containmentMask
+                    && key.containmentMask.contains(Qt.point(key.width/2,key.height/2))
+                    && !key.containmentMask.contains(Qt.point(2,key.height/2)))
+                && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.green,Colors.red,Colors.cyan,Colors.yellow][i])
+                    && Qt.colorEqual(key.idleFillColor,browser.plasticMaterial.base)
+                    && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight)),
+                "shaped hit masks; per-key idle light only, one plastic palette")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
+        if (!verify(native.clickAt(a,1,1) && native.clickAt(x,2,x.height/2)
+                && selects === old[0] && loads === old[1], "empty circle and bean corners do not click")) return false;
         if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1
                 && loads === old[1] && native.activate(x,true) && loads === old[1]+1,
                 "A click selects, X keyboard confirms separately")) return false;
@@ -136,10 +146,11 @@ ShellRoot {
         browserDeck.nextBrowseCursor = "fixture-page";
         const pager = named(browser,"mediaDeckBrowserRadioPageKey");
         const oldPages = pages;
-        if (!verify(pager.visible && Math.abs(pager.mapToItem(y,pager.width/2,0).x-y.width/2) <= 0.5
+        if (!verify(pager.visible && Math.abs(pager.mapToItem(diamond,pager.width/2,0).x-diamond.width/2) <= 0.5
+                    && pager.y + pager.height <= pager.parent.height
                     && pager.y === legend.y + legend.height + 3
                     && native.activate(pager,false) && pages === oldPages+1,
-                    "station paging aligns with Y and requests exactly one page")) return false;
+                    "station paging aligns with cluster and requests exactly one page")) return false;
         browserDeck.nextBrowseCursor = "";
         browserDeck.catalogSource = "local-mpd";
         if (!verify(!pager.visible, "station paging never appears outside Radio")) return false;

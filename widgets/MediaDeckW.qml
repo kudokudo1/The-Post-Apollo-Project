@@ -1342,12 +1342,15 @@ PanelWindow {
     // Both sidecars use the same chassis when there is space for the pair.
     property bool sideMixerOpen: false
     property bool rightSidePanelOpen: false
+    property bool recorderMemoLatch: false
+    readonly property int recorderModeKeyOverhang: 8
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
+    readonly property int recorderPad: sidecarPad + recorderModeKeyOverhang
     readonly property int preferredSidecarWidth: Math.round(controlSection.height * 420 / 605)
     readonly property int pairedSideWidth: Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
-        Math.floor((shadowOutputWidth - panelWidth) / 2) - sidecarPad,
+        Math.floor((shadowOutputWidth - panelWidth - recorderModeKeyOverhang) / 2) - sidecarPad,
         shadowOutputWidth - restingChassisLeft - panelWidth - sidecarPad))
     readonly property int sideMixerWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
@@ -1357,12 +1360,12 @@ PanelWindow {
     readonly property int recorderChassisLeft: {
         if (shadowOutputWidth <= 0) return restingChassisLeft;
         if (pairedSideWidth >= 116)
-            return Math.max(restingChassisLeft, pairedSideWidth + sidecarPad);
+            return Math.max(restingChassisLeft, pairedSideWidth + recorderPad);
         return Math.max(restingChassisLeft, Math.min(shadowOutputWidth - panelWidth - 8,
-            preferredSidecarWidth + sidecarPad));
+            preferredSidecarWidth + recorderPad));
     }
     readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
-        : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - sidecarPad))
+        : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
     readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
         ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
@@ -1373,7 +1376,7 @@ PanelWindow {
         return true;
     }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
-        rightSidePanelOpen ? rightSidePanelWidth + sideMixerGap + sideMixerShadowLeft : 0)
+        rightSidePanelOpen ? rightSidePanelWidth + recorderPad : 0)
 
     onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
 
@@ -1405,6 +1408,13 @@ PanelWindow {
             y: rightSidePanelKey.y
             width: deck.rightSidePanelCanOpen ? deck.sideKeyOverhang : 0
             height: deck.rightSidePanelCanOpen ? rightSidePanelKey.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderLatchKey.x
+            y: recorderLatchKey.y
+            width: recorderLatchKey.visible ? deck.recorderModeKeyOverhang : 0
+            height: recorderLatchKey.height
             intersection: Intersection.Combine
         }
         Region {
@@ -1819,12 +1829,62 @@ PanelWindow {
         active: deck.rightSidePanelOpen
         sourceComponent: Item {
             anchors.fill: parent
+            readonly property real chassisOffset: recorderFace.x
             DeckSidePanelFace {
+                id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
                 width: parent.width
                 height: parent.height
                 heading: "PX-7"
                 showsTransport: true
+            }
+        }
+    }
+
+    DeckButton {
+        id: recorderLatchKey
+        objectName: "mediaDeckRecorderMemoLatch"
+        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
+        y: rightSidePanel.y + rightSidePanel.height - 80 + 17
+        width: deck.recorderModeKeyOverhang + 2
+        height: 34
+        z: 1
+        available: visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
+        enabled: available
+        accessibleLabel: deck.recorderMemoLatch ? "Memo mode: Latch. Switch to Hold"
+                                               : "Memo mode: Hold. Switch to Latch"
+        onTriggered: {
+            if (!available) return;
+            deck.recorderMemoLatch = !deck.recorderMemoLatch;
+            if (!deck.recorderMemoLatch) sideRecorderCapture.stopMemo();
+        }
+        alternateFace: Component {
+            Item {
+                anchors.fill: parent
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 2
+                    color: "#0f0715"
+                    border.color: "#5b4864"
+                }
+                Rectangle {
+                    x: recorderLatchKey.pressed ? 3 : 1
+                    y: 2
+                    width: parent.width - x
+                    height: parent.height - 4
+                    radius: 2
+                    color: recorderLatchKey.pressed ? "#32223a" : "#51415b"
+                    border.color: recorderLatchKey.hovered ? "#a18aae" : "#776382"
+                    Rectangle {
+                        x: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 2
+                        height: 14
+                        radius: 1
+                        color: deck.recorderMemoLatch ? Colors.orange : "#312438"
+                    }
+                }
             }
         }
     }
@@ -2232,11 +2292,17 @@ PanelWindow {
             readonly property int socketInset: Math.max(1, Math.round(width * 0.11))
             // Use the same saturated molded-plastic treatment as A and B.
             readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
-            accessibleLabel: "Hold to record a microphone memo"
-            available: memoHeld || (recorderControls.item?.recordPort?.canMemo === true
+            readonly property bool latched: deck.recorderMemoLatch
+                && recorderControls.item?.recordPort?.memoActive === true
+            readonly property bool capDown: pressed || latched
+            accessibleLabel: deck.recorderMemoLatch
+                ? (latched ? "Stop and save microphone memo" : "Start microphone memo")
+                : "Hold to record a microphone memo"
+            available: memoHeld || latched || (recorderControls.item?.recordPort?.canMemo === true
                 && !recorderControls.item.scrubbing)
             enabled: available
             onPressStateChanged: down => {
+                if (deck.recorderMemoLatch) return;
                 if (down) {
                     memoHeld = true;
                     if (!recorderControls.item?.beginMemo()) memoHeld = false;
@@ -2244,6 +2310,12 @@ PanelWindow {
                     memoHeld = false;
                     recorderControls.item?.endMemo();
                 }
+            }
+
+            onTriggered: {
+                if (!deck.recorderMemoLatch || !available) return;
+                if (latched) recorderControls.item?.endMemo();
+                else recorderControls.item?.beginMemo();
             }
 
             alternateFace: Component {
@@ -2270,18 +2342,18 @@ PanelWindow {
                         anchors.fill: parent
                         // A straight press exposes the same recess on
                         // all four edges; keep the cap center stationary.
-                        anchors.margins: memoBadge.socketInset + (memoBadge.pressed ? 2 : 1)
+                        anchors.margins: memoBadge.socketInset + (memoBadge.capDown ? 2 : 1)
                         radius: 1
-                        border.color: memoBadge.pressed ? Qt.darker(memoBadge.orangeCap, 1.6) : Qt.lighter(memoBadge.orangeCap, 1.18)
+                        border.color: memoBadge.capDown ? Qt.darker(memoBadge.orangeCap, 1.6) : Qt.lighter(memoBadge.orangeCap, 1.18)
                         gradient: Gradient {
                             GradientStop {
                                 position: 0
-                                color: memoBadge.pressed ? Qt.darker(memoBadge.orangeCap, 1.28)
+                                color: memoBadge.capDown ? Qt.darker(memoBadge.orangeCap, 1.28)
                                     : Qt.lighter(memoBadge.orangeCap, memoBadge.hovered ? 1.34 : 1.2)
                             }
                             GradientStop {
                                 position: 1
-                                color: Qt.darker(memoBadge.orangeCap, memoBadge.pressed ? 1.80 : 1.40)
+                                color: Qt.darker(memoBadge.orangeCap, memoBadge.capDown ? 1.80 : 1.40)
                             }
                         }
                         Text {
@@ -2289,7 +2361,7 @@ PanelWindow {
                             text: "M"
                             font.pixelSize: Math.max(6, Math.round(memoBadge.width * 0.52))
                             font.weight: Font.DemiBold
-                            color: memoBadge.pressed ? "#1b0b08" : "#321809"
+                            color: memoBadge.capDown ? "#1b0b08" : "#321809"
                         }
                     }
                 }

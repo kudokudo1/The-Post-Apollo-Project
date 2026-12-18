@@ -58,7 +58,9 @@ PanelWindow {
 
     function dismissHifiScreenOrMenus() {
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
-        return deckFrame.dismissMenus();
+        if (deckFrame.dismissMenus()) return true;
+        if (sideMixerOpen) { sideMixerOpen = false; return true; }
+        return false;
     }
 
     onHifiOutputCanOpenChanged: if (!hifiOutputCanOpen) hifiOutputOpen = false
@@ -1099,7 +1101,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; }
+        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; sideMixerOpen = false; }
         else favoritePreferencesStarted = true;
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
@@ -1146,11 +1148,28 @@ PanelWindow {
     readonly property int surfaceBottom: Math.max(castBottom, bottomClearance < jackBelowChassis
         ? 0 : jackBelowChassis + jackCordLength)
 
+    // Grow the transparent surface leftward without moving the main deck.
+    property bool sideMixerOpen: false
+    readonly property int sideMixerGap: 6
+    readonly property int sideMixerWidth: Math.max(0, Math.min(controlSection.width, chassisLeft - sideMixerGap - 4))
+    readonly property bool sideMixerCanOpen: menuOpen && sideMixerWidth >= 116
+    readonly property int sideKeyOverhang: Math.min(9, chassisLeft)
+    readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
+        sideMixerOpen ? sideMixerWidth + sideMixerGap : 0)
+
+    onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
+
+    function toggleSideMixer() {
+        if (!sideMixerCanOpen) return false;
+        sideMixerOpen = !sideMixerOpen;
+        return true;
+    }
+
     visible: menuOpen
-    implicitWidth: panelWidth + castLeft + castRight
+    implicitWidth: panelWidth + surfaceLeft + castRight
     implicitHeight: chassisHeight + castTop + surfaceBottom
     mask: Region {
-        x: deck.castLeft
+        x: deck.surfaceLeft
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
@@ -1163,6 +1182,27 @@ PanelWindow {
         JackInputBand { inset: 10; start: 33; length: 7 }
         JackInputBand { inset: 11; start: 40; length: 4 }
         JackInputBand { inset: 12; start: 44; length: 3 }
+        Region {
+            x: sideMixerKey.x
+            y: sideMixerKey.y
+            width: deck.sideMixerCanOpen ? deck.sideKeyOverhang : 0
+            height: deck.sideMixerCanOpen ? sideMixerKey.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: sideMixerReveal.x
+            y: sideMixerReveal.y + 10
+            width: deck.sideMixerOpen ? sideMixerReveal.width : 0
+            height: deck.sideMixerOpen ? sideMixerReveal.height - 20 : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: sideMixerReveal.x + 10
+            y: sideMixerReveal.y
+            width: deck.sideMixerOpen ? sideMixerReveal.width - 20 : 0
+            height: deck.sideMixerOpen ? sideMixerReveal.height : 0
+            intersection: Intersection.Combine
+        }
     }
     component JackInputBand: Region {
         required property int inset
@@ -1208,7 +1248,7 @@ PanelWindow {
 
     margins {
         top: panelTopMargin - castTop
-        left: chassisLeft - castLeft
+        left: chassisLeft - surfaceLeft
         right: 0
         bottom: 0
     }
@@ -1218,14 +1258,16 @@ PanelWindow {
     Loader {
         id: castShadow
         objectName: "mediaDeckCastShadow"
-        anchors.fill: parent
+        x: deck.surfaceLeft - deck.castLeft
+        width: deck.panelWidth + deck.castLeft + deck.castRight
+        height: parent.height
         active: deck.menuOpen && (deck.castLeft || deck.castTop || deck.castRight || deck.castBottom)
         sourceComponent: Canvas {
             id: cast
             objectName: "mediaDeckContinuousCast"
             anchors.fill: parent
             readonly property color ink: deck.housingMaterial.recess
-            readonly property rect frame: Qt.rect(deckFrame.x, deckFrame.y, deckFrame.width, deckFrame.height)
+            readonly property rect frame: Qt.rect(deckFrame.x - castShadow.x, deckFrame.y, deckFrame.width, deckFrame.height)
             readonly property real corner: housing.cut
             readonly property real cornerRise: housing.topRise
             onInkChanged: requestPaint()
@@ -1427,11 +1469,122 @@ PanelWindow {
         }
     }
 
+    // The module slides left from behind the lower bay. It does not create
+    // an audio owner or change the route simply by being opened.
+    Loader {
+        id: sideMixerReveal
+        objectName: "mediaDeckSideMixerPanel"
+        width: deck.sideMixerWidth
+        height: controlSection.height
+        x: deckFrame.x - width - deck.sideMixerGap
+        y: deckFrame.y + deckFrame.height - deck.contentInset - height
+        clip: true
+        active: deck.sideMixerOpen
+        sourceComponent: Item {
+            anchors.fill: parent
+            PlasticTopDeck {
+                objectName: "mediaDeckSideMixerChassis"
+                width: parent.width
+                height: parent.height
+                straightCornerCut: 10
+                plastic: deck.housingMaterial.base
+                plasticEdge: deck.housingMaterial.edge
+                plasticHighlight: deck.housingMaterial.highlight
+                recessShadow: deck.housingMaterial.recess
+
+                NumberAnimation on x {
+                    from: 34; to: 0
+                    duration: 170
+                    easing.type: Easing.OutCubic
+                }
+
+                ShelfEngravedText {
+                    anchors { left: parent.left; right: parent.right; top: parent.top
+                              leftMargin: 14; rightMargin: 14; topMargin: 12 }
+                    text: "HI-FI // MIXER"
+                    ink: Colors.cyan
+                    recess: deck.housingMaterial.recess
+                    highlight: deck.housingMaterial.highlight
+                    pixelSize: 13
+                    sharpDeepCut: true
+                }
+                RecessedScreenPocket {
+                    objectName: "mediaDeckSideMixerScreen"
+                    housingPalette: deck.housingMaterial
+                    anchors { left: parent.left; right: parent.right; top: parent.top
+                              leftMargin: 14; rightMargin: 14; topMargin: 37 }
+                    height: 52
+                    inset: 8
+                    fillColor: Colors.dark
+                    fillOpacity: 1
+                    borderColor: Colors.cyan
+                    borderOpacity: 0.55
+                    HiFiScreenText {
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: "SIDE MODULE"
+                        color: Colors.cyan
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+        }
+    }
+
+    MouseArea {
+        id: sideMixerKey
+        objectName: "mediaDeckSideMixerKey"
+        x: deckFrame.x - deck.sideKeyOverhang
+        y: deckFrame.y + deckFrame.height - deck.contentInset - controlSection.height + 28
+        width: deck.sideKeyOverhang + 4
+        height: 42
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        enabled: deck.sideMixerCanOpen
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: deck.sideMixerOpen ? "Close Hi-Fi mixer panel" : "Open Hi-Fi mixer panel"
+        Accessible.onPressAction: if (enabled) deck.toggleSideMixer()
+        Keys.onReturnPressed: if (enabled) deck.toggleSideMixer()
+        Keys.onEnterPressed: if (enabled) deck.toggleSideMixer()
+        Keys.onSpacePressed: if (enabled) deck.toggleSideMixer()
+        onClicked: deck.toggleSideMixer()
+
+        Rectangle {
+            id: sideMixerCap
+            objectName: "mediaDeckSideMixerKeyCap"
+            width: parent.width
+            height: parent.height
+            x: sideMixerKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
+            radius: 3
+            color: deck.housingMaterial.base
+            border.color: deck.housingMaterial.edge
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: deck.housingMaterial.edge }
+                GradientStop { position: 0.4; color: deck.housingMaterial.base }
+                GradientStop { position: 1; color: deck.housingMaterial.recess }
+            }
+            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+            Rectangle {
+                x: 2
+                y: 4
+                width: 1
+                height: parent.height - 8
+                radius: 0.5
+                color: deck.housingMaterial.highlight
+                opacity: sideMixerKey.pressed ? 0.22 : 0.8
+            }
+        }
+    }
+
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"
         anchors { left: parent.left; top: parent.top }
-        anchors.leftMargin: deck.castLeft
+        anchors.leftMargin: deck.surfaceLeft
         anchors.topMargin: deck.castTop
         width: deck.panelWidth
         height: deck.chassisHeight

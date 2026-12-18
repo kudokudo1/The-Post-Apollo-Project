@@ -106,6 +106,7 @@ import dedicated_hifi_owner as owner
 from radio_stream_relay import RadioStreamRelay
 from radio_browser_catalog import RadioBrowserCatalogSource
 CATALOG="https://example.org/station.mp3"
+CATALOG_B="https://example.org/other.mp3"
 BUFFER=Path("synthetic.mp3").read_bytes()
 class Synth:
     def read(self,size):
@@ -113,13 +114,15 @@ class Synth:
         return (BUFFER*4)[:size]
     def close(self): pass
 def opener(uri):
-    assert uri in (owner.DECK_PRESET,CATALOG)
+    assert uri in (owner.DECK_PRESET,CATALOG,CATALOG_B)
     return Synth(),Synth()
 owner.RadioStreamRelay=lambda:RadioStreamRelay(opener=opener)
 original=RadioBrowserCatalogSource._request
 RadioBrowserCatalogSource._request=lambda self,params: [{
 "stationuuid":"c3082509-4676-4a65-8113-09a0444935e0","name":"Synthetic Station","lastcheckok":1,
-"codec":"MP3","hls":0,"url_resolved":CATALOG}]
+"codec":"MP3","hls":0,"url_resolved":CATALOG},
+{"stationuuid":"5735d481-16fa-44ff-b995-777dfc8a0a64","name":"Synthetic Other","lastcheckok":1,
+"codec":"MP3","hls":0,"url_resolved":CATALOG_B}]
 raise SystemExit(owner.main())
 '''
     owner = launch("owner", ["/usr/bin/python3","-IB","-c",injection,str(MEDIA),
@@ -151,11 +154,24 @@ raise SystemExit(owner.main())
     assert cli("hifi-gain-set",epoch,"44")["percent"]==44
     cli("hifi-gain-set",epoch,"17",expected=f"{owner.pid}:1",ok=False)
     assert cli("hifi-gain-read")["percent"]==44
-    cli("stop")
-    found=cli("search","Synthetic","--source","radio-browser")["browse"]["items"][0]
-    assert cli("load","--source","radio-browser","--uri",found["ref"]["id"])["autoplay"] is False
+    original=cli("snapshot")["session"]["current"]["queueId"]
+    queued_before=len(cli("queue")["items"])
+    found=cli("search","Synthetic","--source","radio-browser")["browse"]["items"]
+    assert len(found)==2
+    for station in found*5:
+        staged=cli("load","--source","radio-browser","--uri",station["ref"]["id"])
+        assert staged["autoplay"] is False and staged["loaded"]["queueId"] is None
+        assert len(staged["loaded"]["stageId"])==32
+        assert len(cli("queue")["items"])==queued_before
+        snapshot=cli("snapshot")
+        assert snapshot["session"]["current"]["queueId"]==original
+        assert snapshot["playing"]["queueId"]==original
+        assert snapshot["playingRadioHealth"]["state"]=="streaming"
     cli("play")
     wait(streaming)
+    assert len(cli("queue")["items"])==queued_before+1
+    assert cli("snapshot")["session"]["current"]["queueId"]!=original
+    print("PRIVATE RADIO STAGE PASS: ten alternating LOADs fixed queue length and preserved active Preset; explicit PLAY added one")
     assert cli("hifi-gain-set",epoch,"51")["percent"]==51
     cli("stop")
     assert b"volume: 63\n" in competing_command("status")

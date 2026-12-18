@@ -1274,6 +1274,7 @@ PanelWindow {
     MediaDeckTakeCapture {
         id: sideRecorderCapture
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+        memoSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
         sourceSerial: {
             if (deck.transportMode === "mpris") {
                 const gain = deck.empressStream;
@@ -1343,6 +1344,8 @@ PanelWindow {
     property bool sideMixerOpen: false
     property bool rightSidePanelOpen: false
     property bool recorderMemoLatch: false
+    property bool recorderTakeBrowserOpen: false
+    property int recorderInputPosition: 0
     readonly property int recorderModeKeyOverhang: 8
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
@@ -1370,6 +1373,7 @@ PanelWindow {
     readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
         ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
+    onRightSidePanelOpenChanged: if (!rightSidePanelOpen) recorderTakeBrowserOpen = false
     function toggleRightSidePanel() {
         if (!rightSidePanelCanOpen) return false;
         rightSidePanelOpen = !rightSidePanelOpen;
@@ -1410,6 +1414,22 @@ PanelWindow {
             height: deck.rightSidePanelCanOpen ? rightSidePanelKey.height : 0
             intersection: Intersection.Combine
         }
+        Region {
+            x: recorderTab.x + recorderTab.thumbLeft - 1
+            y: recorderTab.y
+            width: recorderTab.visible ? recorderTab.thumbWidth + 2 : 0
+            height: recorderTab.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderTab.x
+            y: recorderTab.y + recorderTab.height - 7
+            width: recorderTab.visible ? recorderTab.width : 0
+            height: 10
+            intersection: Intersection.Combine
+        }
+        RecorderReelKeyMask { verticalAt: 0.20 }
+        RecorderReelKeyMask { verticalAt: 0.63 }
         Region {
             x: recorderLatchKey.x
             y: recorderLatchKey.y
@@ -1453,6 +1473,14 @@ PanelWindow {
             intersection: Intersection.Combine
         }
     }
+    component RecorderReelKeyMask: Region {
+        required property real verticalAt
+        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
+        y: rightSidePanel.y + Math.round(rightSidePanel.height * verticalAt)
+        width: deck.rightSidePanelOpen ? deck.recorderModeKeyOverhang : 0
+        height: 26
+        intersection: Intersection.Combine
+    }
     component JackInputBand: Region {
         required property int inset
         required property int start
@@ -1478,7 +1506,10 @@ PanelWindow {
         sequence: "Esc"
         context: Qt.WindowShortcut
         enabled: deck.menuOpen
-        onActivated: if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested()
+        onActivated: {
+            if (deck.recorderTakeBrowserOpen) { deck.recorderTakeBrowserOpen = false; return; }
+            if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
+        }
     }
 
     Shortcut {
@@ -1830,6 +1861,7 @@ PanelWindow {
         sourceComponent: Item {
             anchors.fill: parent
             readonly property real chassisOffset: recorderFace.x
+            readonly property var transport: recorderFace.takeTransport
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
@@ -1889,8 +1921,190 @@ PanelWindow {
         }
     }
 
+    // The tab projects above the housing. Its small input strip is
+    // separate from the sidecar's clipped screen and click-through shadow.
+    Item {
+        id: recorderTab
+        objectName: "mediaDeckRecorderPositionTab"
+        width: 46
+        height: 26
+        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) + 16
+        y: rightSidePanel.y - height + 1
+        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+        enabled: visible && !sideRecorderCapture.busy && sideRecorderCapture.phase === "idle"
+        z: 1
+        readonly property int thumbWidth: 9
+        readonly property int firstStop: 8
+        readonly property int stopSpacing: 15
+        readonly property int thumbLeft: firstStop + stopSpacing * deck.recorderInputPosition - Math.floor(thumbWidth / 2)
+        activeFocusOnTab: visible
+        Accessible.role: Accessible.Button
+        Accessible.name: "PX-7 memo input: " + ["Microphone","Hi-Fi playback","PX-6 unavailable"][deck.recorderInputPosition]
+        Accessible.onPressAction: cycle()
+
+        function pick(position) {
+            if (!enabled) return;
+            deck.recorderInputPosition = Math.max(0, Math.min(2, position));
+        }
+        function pickAt(x) { pick(Math.round((x - firstStop) / stopSpacing)); }
+        function cycle() { pick((deck.recorderInputPosition + 1) % 3); }
+        Keys.onPressed: event => {
+            switch (event.key) {
+            case Qt.Key_Left: pick(deck.recorderInputPosition - 1); break;
+            case Qt.Key_Right: pick(deck.recorderInputPosition + 1); break;
+            case Qt.Key_Home: pick(0); break;
+            case Qt.Key_End: pick(2); break;
+            case Qt.Key_Space:
+            case Qt.Key_Enter:
+            case Qt.Key_Return: if (!event.isAutoRepeat) cycle(); break;
+            default: return;
+            }
+            event.accepted = true;
+        }
+
+        Rectangle {
+            x: 1
+            y: parent.height - 3
+            width: parent.width - 2
+            height: 4
+            radius: 1
+            color: "#110818"
+            border.color: recorderTab.activeFocus ? Colors.cyan : "#685a72"
+        }
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                x: recorderTab.firstStop + index * recorderTab.stopSpacing
+                y: recorderTab.height - 3
+                width: 1
+                height: 2
+                color: index === deck.recorderInputPosition ? Colors.orange : "#786983"
+            }
+        }
+        Rectangle {
+            objectName: "mediaDeckRecorderPositionTabThumb"
+            x: recorderTab.thumbLeft
+            y: thumbPointer.pressed ? 2 : 0
+            width: recorderTab.thumbWidth
+            height: parent.height - y
+            radius: 1
+            border.color: thumbPointer.containsMouse ? "#b0a4bd" : "#82748d"
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#aaa1b3" }
+                GradientStop { position: 0.31; color: "#71677d" }
+                GradientStop { position: 0.8; color: "#4a4058" }
+                GradientStop { position: 1; color: "#2a1f32" }
+            }
+            Rectangle {
+                x: 2
+                y: 2
+                width: 1
+                height: parent.height - 5
+                color: "#a08eab"
+            }
+            Behavior on x { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        }
+        MouseArea {
+            id: thumbPointer
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            onPressed: mouse => {
+                recorderTab.forceActiveFocus();
+                recorderTab.pickAt(mouse.x);
+            }
+            onPositionChanged: mouse => {
+                if (pressed) recorderTab.pickAt(mouse.x);
+            }
+        }
+    }
+
+    Repeater {
+        model: [
+            {action: "forward", label: "Fast-forward take", delta: 5000, verticalAt: 0.20},
+            {action: "rewind", label: "Rewind take", delta: -5000, verticalAt: 0.63}
+        ]
+        DeckButton {
+            id: takeSeekKey
+            required property var modelData
+            readonly property var transport: rightSidePanel.item?.transport
+            property bool repeated: false
+            property var repeatContext: null
+            objectName: "mediaDeckRecorderSeek_" + modelData.action
+            visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+            x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
+            y: rightSidePanel.y + Math.round(rightSidePanel.height * modelData.verticalAt)
+            width: deck.recorderModeKeyOverhang + 10
+            height: 26
+            z: 1
+            available: visible && transport?.canSeekKey === true
+            enabled: available
+            accessibleLabel: modelData.label
+            pinActivation: true
+            activationContext: available ? Object.freeze({take:String(transport.take)}) : null
+            onPressStateChanged: down => {
+                if (down) {
+                    repeated = false;
+                    repeatContext = activationContext;
+                    repeatTick.interval = 330;
+                    repeatTick.start();
+                } else {
+                    repeatTick.stop();
+                    repeatContext = null;
+                }
+            }
+            onContextTriggered: context => {
+                if (!repeated && context === activationContext)
+                    transport?.seekByKey(modelData.delta, context.take);
+            }
+            Timer {
+                id: repeatTick
+                repeat: true
+                onTriggered: {
+                    const cue = takeSeekKey.repeatContext;
+                    if (!takeSeekKey.pressed || !cue || cue !== takeSeekKey.activationContext
+                            || !takeSeekKey.transport.seekByKey(takeSeekKey.modelData.delta, cue.take)) {
+                        stop();
+                        return;
+                    }
+                    takeSeekKey.repeated = true;
+                    interval = 210;
+                }
+            }
+            alternateFace: Component {
+                Item {
+                    anchors.fill: parent
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 2
+                        color: "#100716"
+                        border.color: "#5c4966"
+                    }
+                    Rectangle {
+                        x: takeSeekKey.pressed ? 3 : 1
+                        y: 2
+                        width: parent.width - x - 1
+                        height: parent.height - 4
+                        radius: 2
+                        color: takeSeekKey.pressed ? "#392b42" : "#625069"
+                        border.color: takeSeekKey.hovered ? "#aa93b7" : "#7d6687"
+                        MediaTransportGlyph {
+                            anchors.centerIn: parent
+                            width: parent.width - 2
+                            height: width
+                            symbol: takeSeekKey.modelData.action
+                            ink: takeSeekKey.available ? "#ead8f1" : "#aa95b3"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     component DeckSidePanelFace: Item {
         id: moduleFace
+        readonly property var takeTransport: recorderControls.item
         required property string heading
         property bool rightFacing: false
         property bool showsTransport: false
@@ -2066,8 +2280,8 @@ PanelWindow {
         // Only the recorder player responds to its own jog wheel.
         Canvas {
             id: takeReel
-            objectName: "mediaDeckRecorderReel"
-            visible: moduleFace.showsTransport
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
+            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 8
@@ -2221,8 +2435,8 @@ PanelWindow {
             id: reelPointer
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderJogWheel" : ""
             anchors.fill: takeReel
-            visible: moduleFace.showsTransport
-            enabled: moduleFace.showsTransport && deck.rightSidePanelOpen
+            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen
+            enabled: visible && deck.rightSidePanelOpen
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             property real phase: 0
@@ -2230,6 +2444,54 @@ PanelWindow {
             property real lastSampleAt: 0
             property bool angleReady: false
             property bool ownsScrub: false
+            property bool hubTap: false
+            property point hubOrigin: Qt.point(0, 0)
+            property bool unloadedSpin: false
+            property real angularVelocity: 0
+            property real lastCoastAt: 0
+            property real coastStartedAt: 0
+            property bool coastSeeks: false
+            property real coastStartTime: 0
+            property real coastAngle: 0
+            readonly property bool coasting: reelCoast.running
+
+            function applyTurn(arc) {
+                phase = (phase + arc * 180 / Math.PI) % 360;
+            }
+            function settle(commit, resume) {
+                if (coastSeeks) recorderControls.item?.endScrub(commit, resume);
+                coastSeeks = false;
+                reelCoast.stop();
+                angularVelocity = 0;
+            }
+            Timer {
+                id: reelCoast
+                interval: 16
+                repeat: true
+                onTriggered: {
+                    if (reelPointer.coastSeeks && !recorderControls.item?.scrubbing) {
+                        reelPointer.settle(false, false);
+                        return;
+                    }
+                    const now = Date.now();
+                    const elapsed = Math.min(0.08, Math.max(0, (now - reelPointer.lastCoastAt) / 1000));
+                    reelPointer.lastCoastAt = now;
+                    const drag = reelPointer.unloadedSpin ? 0.86 : 0.25;
+                    const decay = Math.exp(-elapsed / drag);
+                    const arc = reelPointer.angularVelocity * drag * (1 - decay);
+                    reelPointer.applyTurn(arc);
+                    reelPointer.angularVelocity *= decay;
+                    if (reelPointer.coastSeeks) {
+                        reelPointer.coastAngle += arc;
+                        const nudge = Math.max(-1500, Math.min(1500, reelPointer.coastAngle * 7200 / (2*Math.PI)));
+                        recorderControls.item?.glideScrub(reelPointer.coastStartTime + nudge);
+                    }
+                    if (Math.abs(reelPointer.angularVelocity) < 0.24
+                            || (!reelPointer.unloadedSpin && now - reelPointer.coastStartedAt >= 460))
+                        reelPointer.settle(true, true);
+                }
+            }
+            onEnabledChanged: if (!enabled) settle(false, false)
             function radiusAt(mouse) {
                 return Math.hypot(mouse.x - width / 2, mouse.y - height / 2) / (width / 2);
             }
@@ -2244,7 +2506,20 @@ PanelWindow {
                 }
                 // Record the gesture's capability once. A take becoming
                 // available mid-spin never converts it into a seek.
-                ownsScrub = recorderControls.item?.beginScrub() === true;
+                hubTap = r <= 0.27;
+                hubOrigin = Qt.point(mouse.x, mouse.y);
+                if (hubTap) {
+                    settle(true, true);
+                    ownsScrub = false;
+                    angleReady = false;
+                    return;
+                }
+                const catching = coastSeeks && recorderControls.item?.scrubbing === true;
+                coastSeeks = false;
+                reelCoast.stop();
+                angularVelocity = 0;
+                unloadedSpin = recorderControls.item?.hasTake !== true;
+                ownsScrub = catching || recorderControls.item?.beginScrub() === true;
                 angle = angleAt(mouse);
                 lastSampleAt = Date.now();
                 angleReady = r >= 0.10;
@@ -2252,9 +2527,17 @@ PanelWindow {
             onPositionChanged: mouse => {
                 if (!pressed) return;
                 const r = radiusAt(mouse);
+                if (hubTap) {
+                    if (Math.hypot(mouse.x - hubOrigin.x, mouse.y - hubOrigin.y) < 4) return;
+                    hubTap = false;
+                    unloadedSpin = recorderControls.item?.hasTake !== true;
+                    ownsScrub = recorderControls.item?.beginScrub() === true;
+                    angleReady = false;
+                }
                 // Near the center the angle is unstable, so reseed on exit.
                 if (r < 0.10) {
                     angleReady = false;
+                    angularVelocity = 0;
                     return;
                 }
                 const next = angleAt(mouse);
@@ -2263,8 +2546,13 @@ PanelWindow {
                     const difference = next - angle;
                     const arc = Math.atan2(Math.sin(difference), Math.cos(difference));
                     if (Math.abs(arc) < Math.PI / 2) {
-                        phase = (phase + arc * 180 / Math.PI) % 360;
-                        if (ownsScrub) recorderControls.item?.updateScrub(arc, r, now - lastSampleAt);
+                        const elapsed = Math.max(12, now - lastSampleAt);
+                        const visualArc = unloadedSpin ? arc * 1.65 : arc;
+                        applyTurn(visualArc);
+                        const limit = unloadedSpin ? 48 : 12;
+                        const instant = Math.max(-limit, Math.min(limit, visualArc * 1000 / elapsed));
+                        angularVelocity = elapsed > 120 ? instant : 0.64 * instant + 0.36 * angularVelocity;
+                        if (ownsScrub) recorderControls.item?.updateScrub(arc, r, elapsed);
                     }
                 }
                 angleReady = true;
@@ -2272,15 +2560,148 @@ PanelWindow {
                 lastSampleAt = now;
             }
             function finish(commit) {
-                if (ownsScrub) recorderControls.item?.endScrub(commit, true);
-                ownsScrub = false;
+                const now = Date.now();
+                if (commit && now - lastSampleAt < 125 && Math.abs(angularVelocity) >= 0.65) {
+                    coastSeeks = ownsScrub && recorderControls.item?.scrubbing === true;
+                    coastStartTime = coastSeeks ? recorderControls.item.scrubTime : 0;
+                    coastAngle = 0;
+                    coastStartedAt = now;
+                    lastCoastAt = now;
+                    ownsScrub = false;
+                    reelCoast.start();
+                } else {
+                    if (ownsScrub) recorderControls.item?.endScrub(commit, true);
+                    ownsScrub = false;
+                    settle(false, false);
+                }
             }
-            onReleased: finish(true)
-            onCanceled: finish(false)
+            onReleased: {
+                if (hubTap) {
+                    hubTap = false;
+                    deck.recorderTakeBrowserOpen = true;
+                } else finish(true);
+            }
+            onCanceled: { hubTap = false; finish(false); }
+        }
+
+        Loader {
+            id: reelTakeScreen
+            objectName: "mediaDeckRecorderRoundTakeScreen"
+            anchors.fill: takeReel
+            active: moduleFace.showsTransport && deck.recorderTakeBrowserOpen
+            visible: active
+            sourceComponent: Item {
+                readonly property var takePort: recorderControls.item
+                readonly property var newestFirst: takePort?.savedTakes?.slice().reverse() || []
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "#120719"
+                    border.width: 1
+                    border.color: "#7d6789"
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    radius: width / 2
+                    color: "#100617"
+                    border.color: Qt.alpha(Colors.cyan, 0.48)
+                }
+                Item {
+                    id: safeRows
+                    width: Math.floor(parent.width * 0.68)
+                    height: Math.floor(parent.height * 0.64)
+                    anchors.centerIn: parent
+                    Text {
+                        id: takeHeading
+                        anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+                        text: "TAKES"
+                        color: Colors.cyan
+                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelTakeScreen.width * 0.06)))
+                        font.weight: Font.DemiBold
+                    }
+                    ListView {
+                        id: takeRows
+                        objectName: "mediaDeckRecorderRoundTakeList"
+                        anchors {
+                            left: parent.left; right: parent.right
+                            top: takeHeading.bottom; topMargin: 3
+                            bottom: returnToReel.top; bottomMargin: 4
+                        }
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: reelTakeScreen.item.newestFirst
+                        spacing: 2
+                        delegate: Rectangle {
+                            id: takeRow
+                            required property int index
+                            required property string modelData
+                            objectName: "mediaDeckRecorderRoundTake_" + index
+                            readonly property bool chosen: modelData === String(reelTakeScreen.item.takePort?.take || "")
+                            width: ListView.view ? ListView.view.width : 0
+                            height: Math.max(17, Math.min(25, Math.floor(reelTakeScreen.width*0.11)))
+                            radius: 2
+                            color: chosen ? Qt.alpha(Colors.magenta, 0.23)
+                                : rowPointer.containsMouse ? "#382241" : "#1d1026"
+                            border.color: chosen ? Qt.alpha(Colors.magenta, 0.76) : "transparent"
+                            Text {
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                                          leftMargin: 4; rightMargin: 4 }
+                                text: (reelTakeScreen.item.newestFirst.length - takeRow.index) + "  "
+                                    + (reelTakeScreen.item.takePort?.takeCaption(takeRow.modelData) || "TAKE")
+                                color: takeRow.chosen ? "#ffbbec" : "#d9cadf"
+                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelTakeScreen.width*0.05)))
+                                elide: Text.ElideRight
+                            }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Select " + (reelTakeScreen.item.takePort?.takeCaption(modelData) || "take")
+                            Accessible.onPressAction: reelTakeScreen.item.takePort?.chooseTakeFromBrowser(modelData)
+                            MouseArea {
+                                id: rowPointer
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: reelTakeScreen.item.takePort?.chooseTakeFromBrowser(takeRow.modelData)
+                            }
+                        }
+                    }
+                    Text {
+                        anchors.centerIn: takeRows
+                        visible: takeRows.count === 0
+                        text: "NO SAVED TAKES"
+                        color: "#ac99b4"
+                        font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width*0.045)))
+                    }
+                    Rectangle {
+                        id: returnToReel
+                        objectName: "mediaDeckRecorderBackToReel"
+                        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                        width: Math.min(parent.width, 71)
+                        height: Math.max(15, Math.min(21, Math.floor(reelTakeScreen.width*0.09)))
+                        radius: 3
+                        color: backPointer.containsMouse ? "#42244c" : "#2a1932"
+                        border.color: "#5b4267"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Back to the PX-7 reel"
+                        Accessible.onPressAction: deck.recorderTakeBrowserOpen = false
+                        Text {
+                            anchors.centerIn: parent
+                            text: "‹ REEL"
+                            color: Colors.cyan
+                            font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelTakeScreen.width*0.05)))
+                        }
+                        MouseArea {
+                            id: backPointer
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: deck.recorderTakeBrowserOpen = false
+                        }
+                    }
+                }
+            }
         }
 
         // A held memo never borrows the main Record key or its stream.
-        DeckButton {
+        ActionButton {
             id: memoBadge
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderMemoBadge" : ""
             visible: moduleFace.showsTransport
@@ -2289,21 +2710,35 @@ PanelWindow {
             x: moduleFace.width - width - 4
             y: Math.round(moduleFace.height * 0.21 - height / 2)
             property bool memoHeld: false
-            readonly property int socketInset: Math.max(1, Math.round(width * 0.11))
-            // Use the same saturated molded-plastic treatment as A and B.
+            property bool physicalKeyHeld: false
             readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
             readonly property bool latched: deck.recorderMemoLatch
                 && recorderControls.item?.recordPort?.memoActive === true
-            readonly property bool capDown: pressed || latched
-            accessibleLabel: deck.recorderMemoLatch
-                ? (latched ? "Stop and save microphone memo" : "Start microphone memo")
-                : "Hold to record a microphone memo"
+            readonly property bool capDown: pressed
+            label: "M"
+            labelPixelSize: Math.max(8, Math.round(width * 0.55))
+            contentPadding: 0
+            plasticMaterial: Object.assign({}, deckFrame.managedHeaderPlasticMaterial, {base: orangeCap})
+            moldedStateRimOnly: deckFrame.managedHeaderPlasticStateRimOnly
+            accentColor: Colors.orange
+            idleForegroundColor: Qt.lighter(Colors.orange, 1.22)
+            idleContentGlowColor: Colors.orange
+            hoverContentGlowColor: Colors.orange
+            pressedContentGlowColor: Colors.orange
+            idleFillColor: orangeCap
+            keyboardPressPaint: physicalKeyHeld || latched
+            acceptedButtons: Qt.LeftButton
             available: memoHeld || latched || (recorderControls.item?.recordPort?.canMemo === true
                 && !recorderControls.item.scrubbing)
-            enabled: available
-            onPressStateChanged: down => {
+            activeFocusOnTab: available
+            Accessible.role: Accessible.Button
+            Accessible.name: deck.recorderMemoLatch
+                ? (latched ? "Stop and save microphone memo" : "Start microphone memo")
+                : "Hold to record a microphone memo"
+            function handlePhysical(down) {
                 if (deck.recorderMemoLatch) return;
                 if (down) {
+                    if (!available || memoHeld) return;
                     memoHeld = true;
                     if (!recorderControls.item?.beginMemo()) memoHeld = false;
                 } else if (memoHeld) {
@@ -2311,60 +2746,36 @@ PanelWindow {
                     recorderControls.item?.endMemo();
                 }
             }
-
-            onTriggered: {
+            function toggleLatched() {
                 if (!deck.recorderMemoLatch || !available) return;
                 if (latched) recorderControls.item?.endMemo();
                 else recorderControls.item?.beginMemo();
             }
-
-            alternateFace: Component {
-                Item {
-                    anchors.fill: parent
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 2
-                        color: "#2a1a32"
-                        border.color: "#65506f"
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        radius: 1
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: "#08040c" }
-                            GradientStop { position: 0.72; color: "#130a1a" }
-                            GradientStop { position: 1; color: "#3d2a46" }
-                        }
-                    }
-                    Rectangle {
-                        objectName: "mediaDeckRecorderMemoInsetCap"
-                        anchors.fill: parent
-                        // A straight press exposes the same recess on
-                        // all four edges; keep the cap center stationary.
-                        anchors.margins: memoBadge.socketInset + (memoBadge.capDown ? 2 : 1)
-                        radius: 1
-                        border.color: memoBadge.capDown ? Qt.darker(memoBadge.orangeCap, 1.6) : Qt.lighter(memoBadge.orangeCap, 1.18)
-                        gradient: Gradient {
-                            GradientStop {
-                                position: 0
-                                color: memoBadge.capDown ? Qt.darker(memoBadge.orangeCap, 1.28)
-                                    : Qt.lighter(memoBadge.orangeCap, memoBadge.hovered ? 1.34 : 1.2)
-                            }
-                            GradientStop {
-                                position: 1
-                                color: Qt.darker(memoBadge.orangeCap, memoBadge.capDown ? 1.80 : 1.40)
-                            }
-                        }
-                        Text {
-                            anchors.centerIn: parent
-                            text: "M"
-                            font.pixelSize: Math.max(6, Math.round(memoBadge.width * 0.52))
-                            font.weight: Font.DemiBold
-                            color: memoBadge.capDown ? "#1b0b08" : "#321809"
-                        }
-                    }
+            onPressStateChanged: down => handlePhysical(down)
+            onLeftClicked: toggleLatched()
+            Accessible.onPressAction: toggleLatched()
+            onActiveFocusChanged: if (!activeFocus && physicalKeyHeld) {
+                physicalKeyHeld = false;
+                handlePhysical(false);
+            }
+            Keys.onPressed: event => {
+                if (![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key) || !available)
+                    return;
+                if (!event.isAutoRepeat && !physicalKeyHeld) {
+                    physicalKeyHeld = true;
+                    handlePhysical(true);
                 }
+                event.accepted = true;
+            }
+            Keys.onReleased: event => {
+                if (![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key) || !physicalKeyHeld)
+                    return;
+                if (!event.isAutoRepeat) {
+                    physicalKeyHeld = false;
+                    handlePhysical(false);
+                    toggleLatched();
+                }
+                event.accepted = true;
             }
         }
 

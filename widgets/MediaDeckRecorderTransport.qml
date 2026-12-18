@@ -36,10 +36,12 @@ Item {
     property bool scrubResume: false
     property bool scrubDirty: false
     readonly property string headline: scrubbing ? clockText(scrubTime)
-        : recordPort?.memoActive ? (recording ? "MIC MEMO" : "MIC / WAIT")
+        : recordPort?.memoActive ? (recordPort.captureKind === "memo-hi-fi"
+            ? (recording ? "HI-FI MEMO" : "HI-FI / WAIT") : (recording ? "MIC MEMO" : "MIC / WAIT"))
         : recording ? (capturePaused ? "TAKE PAUSED" : "RECORDING")
         : playing ? "PLAYING " + takeNumber
         : replayPaused ? takeNumber + " PAUSED"
+        : recordPort?.memoSource === "px6" ? "PX-6 NO AUDIO"
         : hasTake ? takeNumber + " READY"
         : (recordPort?.statusText || "RECORDER / NO SOURCE")
 
@@ -79,6 +81,14 @@ Item {
         if (!scrubTick.running) scrubTick.start();
         return true;
     }
+    function glideScrub(time) {
+        if (!scrubbing || !canScrub || scrubSource !== String(take) || !Number.isFinite(time))
+            return false;
+        scrubTime = Math.max(0, Math.min(player.duration, time));
+        scrubDirty = true;
+        if (!scrubTick.running) scrubTick.start();
+        return true;
+    }
     function endScrub(commit, restorePlayback) {
         if (!scrubbing) return false;
         const apply = canScrub && scrubSource === String(take);
@@ -114,6 +124,33 @@ Item {
         return recordPort.startMemo();
     }
     function endMemo() { return recordPort?.stopMemo() === true; }
+
+    readonly property bool canSeekKey: canScrub && !scrubbing
+    function chooseTakeFromBrowser(uri) {
+        if (!panelOpen || recording || captureBusy || scrubbing || !savedTakes.includes(uri))
+            return false;
+        if (String(take) !== uri) {
+            pendingPlayTake = "";
+            player.stop();
+            selectedTake = uri;
+        }
+        return true;
+    }
+
+    function takeCaption(uri) {
+        let basename;
+        try { basename = decodeURIComponent(uri.slice(uri.lastIndexOf("/") + 1)); }
+        catch (_) { return "Saved take"; }
+        const hit = /^(?:PX-7 Memo|Hi-Fi Take) (\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})\d{2} /.exec(basename);
+        return hit ? (basename.startsWith("PX-7 Memo") ? "MIC" : "HI-FI")
+            + "  " + hit[2] + "/" + hit[3] + " " + hit[4] + ":" + hit[5] : "Saved take";
+    }
+
+    function seekByKey(delta, expectedTake) {
+        if (!canSeekKey || String(take) !== expectedTake) return false;
+        player.position = Math.round(Math.max(0, Math.min(player.duration, player.position + delta)));
+        return true;
+    }
 
     function skipTarget(delta) {
         const next = takeIndex + delta;

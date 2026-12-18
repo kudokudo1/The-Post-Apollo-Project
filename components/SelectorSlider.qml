@@ -41,6 +41,7 @@ Rectangle {
     // True unrotated STEP geometry for hosts that provide upright readouts.
     property bool horizontalLayout: false
     property var insetPlastic: null
+    readonly property real insetOuterOverhang: insetRim.item?.outerOverhang ?? 0
     readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
     property color focusBorderColor: Colors.cyan
@@ -386,6 +387,7 @@ Rectangle {
     // dark seat for the colored outer lip, opposing cut facets, recessed
     // floor. The rail ink, thumb, travel and hit areas remain above it.
     Loader {
+        id: insetRim
         anchors.fill: parent
         active: slider.insetPlastic !== null && slider.visible
         sourceComponent: PlasticEngravedInset {

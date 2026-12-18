@@ -10,6 +10,7 @@ Item {
     property bool interactive: true
     // Neutral socket center, independent of visual cap deflection.
     readonly property real restCenterY: art.y + art.height / 2
+    readonly property real socketPaintRight: art.x + socketBacking.x + socketBacking.width
     readonly property color backplateColor: "#101115"
     property color faceColor: "#777a80"
     property color hoverColor: Colors.orange
@@ -236,6 +237,7 @@ Item {
         // A visual-only half-pixel lip on each side. Keep the socket itself,
         // its halo, and the pointer's art bounds at their original dimensions.
         Rectangle {
+            id: socketBacking
             objectName: "selectorJoystickSocketBacking"
             x: -0.5
             y: -0.5

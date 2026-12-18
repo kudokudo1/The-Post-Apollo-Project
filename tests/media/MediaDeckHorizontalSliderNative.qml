@@ -99,6 +99,11 @@ ShellRoot {
         const right = diamond.mapToItem(joystick.parent,diamond.width,0).x;
         const socket = named(joystick,"selectorJoystickSocketBacking");
         const alignment = socket ? Math.abs(diamond.mapToItem(socket,0,diamond.height/2).y-socket.height/2) : 99;
+        const railRim = named(picker,"plasticInsetOuterFacet");
+        const railX = railRim.mapToItem(browser,0,0).x;
+        const stickX = socket.mapToItem(browser,socket.width,0).x;
+        if (!verify(Math.abs(railX + stickX - browser.width) <= 0.5,
+                    "painted socket and rail outer edges mirror")) return false;
         if (!verify(gap >= 6 && gap <= 8 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;

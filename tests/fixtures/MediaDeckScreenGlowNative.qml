@@ -221,6 +221,14 @@ ShellRoot {
                 const gap = rail ? diamond.mapToItem(rail,0,0).x - rail.width : -1;
                 const right = stick ? -diamond.mapToItem(stick.parent,diamond.width,0).x : -1;
                 const centerOffset = Math.abs(diamond.mapToItem(thumbstick,0,diamond.height/2).y-thumbstick.height/2);
+                const bevel = rail && h.find(rail,"plasticInsetOuterFacet");
+                const railX = bevel ? bevel.mapToItem(frame,0,bevel.height/2).x : -1;
+                const stickX = thumbstick.mapToItem(frame,thumbstick.width,thumbstick.height/2).x;
+                const inputRight = stick.mapToItem(frame,stick.width,0).x;
+                if (!h.require(railX > 0 && inputRight < frame.width && stick.width === 136
+                        && Math.abs((frame.width/2-railX) - (stickX-frame.width/2)) <= 0.5,
+                        "painted track and socket edges mirror across the deck without clipping input")) return;
+                console.info("HIFI_MIRRORED_OUTER_EDGES_PASS", mode, frame.width, railX, stickX, inputRight);
                 const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
@@ -247,6 +255,20 @@ ShellRoot {
                         }), "four real circular sockets, caps and shades")) return;
                     if (mode === "mpd") {
                         deck.navigationZone = 1;
+                        const neutral = thumbstick.mapToItem(stick,thumbstick.width/2,thumbstick.height/2);
+                        const beforeWheel = deck.browseIndex;
+                        keyInput.mouseWheel(stick, neutral.x, neutral.y, 0, 120);
+                        if (!h.require(deck.browseIndex === beforeWheel - 1,
+                                "wheel follows the shifted joystick at its physical center")) return;
+                        deck.browseIndex = beforeWheel;
+                        keyInput.mousePress(stick, neutral.x, neutral.y);
+                        const grabbed = stick.dragging;
+                        keyInput.mouseMove(stick, neutral.x, neutral.y + 42, 20, Qt.LeftButton);
+                        const dragged = stick.dragging && stick.dy !== 0;
+                        stick.cancel();
+                        keyInput.mouseRelease(stick, neutral.x, neutral.y + 42);
+                        if (!h.require(grabbed && dragged && !stick.dragging,
+                                "shifted joystick keeps physical grab and drag")) return;
                         const staged = {source, kind:"track", id:"fictional-staged"};
                         const highlight = deck.highlightedItem.ref.id;
                         controller.snapshot = Object.assign({}, stored, {selection: staged});

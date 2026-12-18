@@ -195,8 +195,8 @@ Item {
             }
         }
 
-        // The diamond takes the former dial and action column. On narrow
-        // decks it scales inside that space; the track and thumbstick keep their hardware.
+        // Track-side A, two curved keys outboard, and the old-size B
+        // low and to the right. The track and thumbstick stay fixed.
         Item {
             id: faceControls
             objectName: "mediaDeckBrowserFaceControls"
@@ -204,26 +204,31 @@ Item {
             height: navigationRig.height
 
             Item {
-                id: diamond
+                id: faceCluster
                 objectName: "mediaDeckBrowserFaceDiamond"
                 anchors {
                     left: parent.left
                     leftMargin: Math.min(2, Math.max(0, faceControls.width-width))
                 }
                 readonly property int keySize: Math.max(18, Math.min(36, Math.floor((faceControls.width-8)/3)))
-                readonly property int step: keySize + 4
-                width: 2*step + keySize
-                height: width
-                // Both holder frames share the same top; align the key cluster
-                // to the neutral socket, not the stick's taller label housing.
+                // The visible circular cap is seven pixels smaller than the
+                // socket. Grow the cap area by 2.5×, not its diameter.
+                readonly property int selectSize: Math.round((keySize - 7) * Math.sqrt(2.5)) + 7
+                readonly property int beanHeight: Math.round(keySize * 0.72)
+                readonly property int beanWidth: Math.min(keySize + 4, Math.max(18, faceControls.width - selectSize - 3))
+                readonly property int beanX: selectSize + 1
+                readonly property int backX: Math.max(beanX, Math.min(beanX + 6, faceControls.width - keySize))
+                readonly property int backY: 2 * beanHeight + 7
+                width: Math.max(beanX + beanWidth, backX + keySize)
+                height: backY + keySize
                 y: Math.round(tuningJoystick.y + tuningJoystick.restCenterY - height/2)
 
                 Repeater {
                     model: [
-                        { key: "A", name: "Select highlighted item", object: "mediaDeckBrowserSelectKey", column: 1, row: 0 },
-                        { key: "B", name: "Back one view", object: "mediaDeckBrowserBackKey", column: 0, row: 1 },
-                        { key: "X", name: "Load selection", object: "mediaDeckBrowserLoadKey", column: 2, row: 1 },
-                        { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey", column: 1, row: 2 }
+                        { key: "A", name: "Select highlighted item", object: "mediaDeckBrowserSelectKey" },
+                        { key: "B", name: "Back one view", object: "mediaDeckBrowserBackKey" },
+                        { key: "X", name: "Load selection", object: "mediaDeckBrowserLoadKey" },
+                        { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey" }
                     ]
                     ActionButton {
                         required property var modelData
@@ -231,17 +236,26 @@ Item {
                         idleFillColor: bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
                         moldedInkStates: bay.moldedKeys
-                        circularMoldedFace: true
+                        readonly property bool selectKey: modelData.key === "A"
+                        readonly property bool backKey: modelData.key === "B"
+                        circularMoldedFace: selectKey || backKey
+                        beanMoldedFace: !circularMoldedFace
+                        matchMoldedHitShape: true
                         plasticMaterial: bay.moldedKeys ? ({
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
-                        x: modelData.column * diamond.step
-                        y: modelData.row * diamond.step
-                        width: diamond.keySize
-                        height: diamond.keySize
+                        x: selectKey ? 0 : backKey ? faceCluster.backX : faceCluster.beanX
+                        y: selectKey ? Math.round(faceCluster.beanHeight + 1 - height/2)
+                            : backKey ? faceCluster.backY : modelData.key === "X" ? 0 : faceCluster.beanHeight + 3
+                        width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize : faceCluster.beanWidth
+                        height: beanMoldedFace ? faceCluster.beanHeight : width
                         label: modelData.key
-                        labelPixelSize: 13
+                        idleContentGlowColor: selectKey ? Colors.green : backKey ? Colors.red
+                            : modelData.key === "Y" ? Colors.yellow : Colors.cyan
+                        idleForegroundColor: idleContentGlowColor
+                        labelPixelSize: selectKey ? 16 : 13
+                        labelCenterOffsetX: beanMoldedFace ? 2 : 0
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)
                         activeFocusOnTab: available || activeFocus
@@ -263,7 +277,7 @@ Item {
             Row {
                 id: viewLegend
                 objectName: "mediaDeckBrowserViewLegend"
-                anchors { top: diamond.bottom; horizontalCenter: diamond.horizontalCenter; topMargin: 2 }
+                anchors { top: faceCluster.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 2 }
                 spacing: 2
                 Repeater {
                     model: bay.viewLabels
@@ -282,7 +296,7 @@ Item {
 
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
-                anchors { top: viewLegend.bottom; horizontalCenter: diamond.horizontalCenter; topMargin: 3 }
+                anchors { top: viewLegend.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 3 }
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys

@@ -45,6 +45,12 @@ public:
   }
   return true;
  }
+ Q_INVOKABLE bool clickAt(QQuickItem *item, qreal x, qreal y) {
+  auto *w=item ? item->window() : nullptr;
+  if (!w || QGuiApplication::platformName()!="offscreen") return false;
+  QTest::mouseClick(w,Qt::LeftButton,Qt::NoModifier,item->mapToScene({x,y}).toPoint());
+  return true;
+ }
  Q_INVOKABLE bool typeSearch(QQuickItem *field) {
   auto *w=field ? field->window() : nullptr;
   if (!w || QGuiApplication::platformName()!="offscreen") return false;

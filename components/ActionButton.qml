@@ -79,6 +79,12 @@ Rectangle {
     property bool moldedInkStates: false
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
+    // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
+    property bool beanMoldedFace: false
+    property bool matchMoldedHitShape: false
+    readonly property var moldedHitShape: beanMoldedFace ? beanSurface.item?.hitShape ?? null
+        : circularMoldedFace && matchMoldedHitShape ? circularHitShape : null
+    containmentMask: moldedHitShape
     // Hi-Fi can lock its material palette and leave state color on the
     // engraved layers, without changing a caller's existing glyph style.
     property bool moldedStateRimOnly: false
@@ -397,11 +403,11 @@ Rectangle {
 
     color:
         actionButton.withOpacity(
-            plasticFace ? plasticMaterial.recess : fillColor,
+            beanMoldedFace ? "transparent" : plasticFace ? plasticMaterial.recess : fillColor,
             available ? 1.0 : unavailableFillOpacity
         )
 
-    border.width: plasticFace ? 0 : activeBorderWidth
+    border.width: plasticFace || beanMoldedFace ? 0 : activeBorderWidth
     border.color:
         actionButton.withOpacity(
             activeBorderColor,
@@ -429,6 +435,22 @@ Rectangle {
     signal pressStateChanged(bool pressed)
     signal wheel(var wheelEvent)
 
+    QtObject {
+        id: circularHitShape
+        function contains(point: point): bool {
+            const dx = point.x - actionButton.width/2;
+            const dy = point.y - actionButton.height/2;
+            const radius = Math.min(actionButton.width,actionButton.height)/2;
+            return dx*dx + dy*dy <= radius*radius;
+        }
+    }
+    Loader {
+        id: beanSurface
+        parent: actionButton
+        anchors.fill: parent
+        active: actionButton.beanMoldedFace
+        sourceComponent: MoldedBeanKeySurface { button: actionButton }
+    }
     Item {
         id: contentLayer
 
@@ -443,7 +465,7 @@ Rectangle {
             parent: actionButton
             anchors.fill: parent
             z: 0
-            active: actionButton.plasticFace
+            active: actionButton.plasticFace && !actionButton.beanMoldedFace
             visible: active
             sourceComponent: Rectangle {
                 objectName: "moldedActionKeySocket"
@@ -718,6 +740,7 @@ Rectangle {
 
     MouseArea {
         id: mouse
+        containmentMask: actionButton.moldedHitShape
         property bool holdConsumed: false
 
         anchors.fill: parent
@@ -803,7 +826,7 @@ Rectangle {
         objectName: "actionButtonNormalPerimeter"
         anchors.fill: parent
         z: -1
-        active: !actionButton.plasticFace && actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled
+        active: !actionButton.plasticFace && !actionButton.beanMoldedFace && actionButton.washSafePerimeter && actionButton.perimeterGlowEnabled
             && actionButton.perimeterGlowOpacity > 0 && actionButton.available && actionButton.visible
         visible: active
         sourceComponent: Rectangle {
@@ -832,7 +855,7 @@ Rectangle {
         z: -1
 
         visible:
-            !actionButton.plasticFace && !actionButton.washSafePerimeter && actionButton.softGlowEnabled
+            !actionButton.plasticFace && !actionButton.beanMoldedFace && !actionButton.washSafePerimeter && actionButton.softGlowEnabled
             && actionButton.effectiveSoftGlowOpacity > 0.0
 
         opacity: actionButton.effectiveSoftGlowOpacity
@@ -847,7 +870,7 @@ Rectangle {
         z: -2
 
         visible:
-            !actionButton.plasticFace && !actionButton.washSafePerimeter && actionButton.wideGlowEnabled
+            !actionButton.plasticFace && !actionButton.beanMoldedFace && !actionButton.washSafePerimeter && actionButton.wideGlowEnabled
             && actionButton.effectiveWideGlowOpacity > 0.0
 
         opacity: actionButton.effectiveWideGlowOpacity

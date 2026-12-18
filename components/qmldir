@@ -42,6 +42,7 @@ NeonScrollPaneV2 1.0 NeonScrollPaneV2.qml
 DockButton 1.0 DockButton.qml
 DockPerimeterGlow 1.0 DockPerimeterGlow.qml
 ActionButton 1.0 ActionButton.qml
+MoldedBeanKeySurface 1.0 MoldedBeanKeySurface.qml
 InteriorStrokeGlow 1.0 InteriorStrokeGlow.qml
 SaveButton 1.0 SaveButton.qml
 SearchButton 1.0 SearchButton.qml

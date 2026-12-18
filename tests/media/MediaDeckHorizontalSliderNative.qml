@@ -88,6 +88,10 @@ ShellRoot {
                 if (!verify(native.capture(seek,stencil + "/after.png"), "engraved native paint")) return;
                 const bevel = named(browser, "mediaDeckOuterSearchBevel");
                 const bezel = named(browser, "mediaDeckSearchBezel");
+                const magentaLip = named(browser, "mediaDeckSearchOuterMagentaLip");
+                if (!verify(magentaLip && magentaLip.width === bevel.width + 2
+                      && bezel.border.width === 0 && magentaLip.activeWidth === 1,
+                      "magenta is now on separate engraved outside lip")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 const outline = named(joystick, "selectorJoystickExposedGrabOutline");
                 const wash = named(joystick, "selectorJoystickGrabWash");
@@ -99,7 +103,7 @@ ShellRoot {
                             "pressed orange stroke follows center wash, not outer socket")) return;
                 joystick.dragging = false;
                 if (!verify(native.typeSearch(query) && browser.searchEditing && browser.queryText.toLowerCase() === "hi"
-                            && searches === 1,"search focus, typing and Return")) return;
+                            && searches === 1 && magentaLip.activeWidth === 2,"search focus, typing and Return")) return;
                 const pickSlot = named(picker,"selectorInsetVerticalTrack");
                 if (!verify(native.vertical(pickSlot) && browserDeck.browseIndex !== 3 && trackRequests > 0
                             && searches === 1, "track gesture: index=" + browserDeck.browseIndex

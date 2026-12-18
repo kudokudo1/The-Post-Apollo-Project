@@ -149,23 +149,23 @@ ShellRoot {
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactMaterial.base);
                 keyInput.mousePress(key, downX, downY);
-                console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y,
-                    cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible,
-                    halo.color, glyph.ink);
+                console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y, cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible, halo.color, glyph.ink);
                 const held = key.pressed && cap.y === 6 && cap.height === restHeight
                     && shade.visible && shade.opacity === 0.34 && rim.active
                     && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
                     && Qt.colorEqual(glyph.ink, Components.Colors.black);
                 keyInput.mouseRelease(key, -10, -10);
                 keyInput.mouseMove(key, -10, -10);
-                console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height,
-                    shade.visible, rim.active, halo.requestedVisible, glyph.ink);
+                console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height, shade.visible, rim.active, halo.requestedVisible, glyph.ink);
                 const released = !key.pressed && cap.y === 2 && cap.height === restHeight
-                    && !shade.visible && !rim.active && !halo.requestedVisible
-                    && Qt.colorEqual(glyph.ink, Components.Colors.white);
+                    && !shade.visible && rim.active === key.hovered
+                    && halo.requestedVisible === key.hovered
+                    && Qt.colorEqual(halo.color, Components.Colors.orange)
+                    && Qt.colorEqual(glyph.ink, key.hovered ? Components.Colors.orange : Components.Colors.white);
                 key.available = Qt.binding(() => key.canControl);
                 key.enabled = Qt.binding(() => key.canControl);
-                if (!h.require(appearsEnabled && held && released && !key.canControl,
+                if (!h.require(appearsEnabled && held && released && !key.canControl
+                        && !rim.active && !halo.requestedVisible,
                         "actual enabled press sinks four pixels, shades and lights; release restores")) return;
                 console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");

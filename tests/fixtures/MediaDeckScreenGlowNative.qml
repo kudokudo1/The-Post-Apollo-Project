@@ -136,19 +136,19 @@ ShellRoot {
                     return;
                 }
                 if (h.renderedFacetMode !== mode) {
-                    const facet = h.find(cassette,"mediaDeckCassetteRimFacets");
-                    if (!h.require(facet && !h.find(display,"mediaDeckCassetteRimFacets"),
-                                   "cassette-only facets")) return;
+                    const facets = [display,cassette].map(p => h.find(p,"mediaDeckScreenRimFacets"));
+                    if (!h.require(facets.every(facet => facet && facet.visible),
+                                   "translucent facets on both screens")) return;
                     h.capturing = true;
-                    facet.visible = false;
+                    for (const facet of facets) facet.visible = false;
                     if (!frame.grabToImage(image => {
-                        facet.visible = true;
+                        for (const facet of facets) facet.visible = true;
                         const saved = image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT")
                                                     + "/" + mode + "-no-facets.png");
-                        h.require(saved, "save cassette before image");
+                        h.require(saved, "save both screen pockets before facets");
                         h.renderedFacetMode = mode;
                         h.capturing = false;
-                    })) h.require(false, "grab before cassette facets");
+                    })) h.require(false, "grab before screen facets");
                     return;
                 }
                 h.save(frame, mode + "-on");

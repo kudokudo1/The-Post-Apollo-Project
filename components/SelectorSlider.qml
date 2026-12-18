@@ -16,6 +16,8 @@ Rectangle {
     property color handleColor: Colors.white
     // Diagnostic hardware opts in; existing vertical controls remain unchanged.
     property bool responsiveHardware: false
+    // Paint only: preserve the unscaled thumb's travel and pointer mapping.
+    property real verticalHandlePaintScale: 1
     property bool energizedValueFill: false
     readonly property real hardwareThumbWidth: responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28
     readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52
@@ -739,6 +741,7 @@ Rectangle {
                 y: thumb.y
                 width: thumb.width
                 height: thumb.height
+                scale: slider.verticalHandlePaintScale
                 z: 2
                 spread: dragArea.pressed ? 3 : 5
                 opacity: dragArea.pressed ? 0.42 : 0.62
@@ -770,7 +773,7 @@ Rectangle {
                     ? slider.previewHandleY
                     : slider.handleYForIndex(slider.displayedIndex)
 
-                scale: dragArea.pressed ? 0.97 : 1.0
+                scale: slider.verticalHandlePaintScale * (dragArea.pressed ? 0.97 : 1.0)
                 // Preserve the canonical yellow pressed hardware state.
                 // Idle Forest sliders may opt into Tree-gradient color ink.
                 color: dragArea.pressed ? Colors.yellow

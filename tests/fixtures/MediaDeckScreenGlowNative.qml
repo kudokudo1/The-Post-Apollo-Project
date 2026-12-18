@@ -249,7 +249,16 @@ ShellRoot {
                     const face = h.find(item, "mediaDeckTransportInsetCap");
                     const expected = action.endsWith("5") ? item.compactMaterial.base : headerCap.color;
                     const painted = item.recessedUnavailable ? Qt.darker(item.compactCapColor, 1.24) : item.compactCapColor;
-                    return face && Qt.colorEqual(item.compactCapColor, expected) && Qt.colorEqual(face.color, painted);
+                    const left = face && h.find(face, "mediaDeckCapLeftShadow");
+                    const right = face && h.find(face, "mediaDeckCapRightHighlight");
+                    const edgesFit = action.endsWith("5") ? !left && !right
+                        : left && right && left.x === 2 && right.x === face.width - 3
+                            && left.y + left.height === Math.floor(face.height / 2)
+                            && right.y + right.height === Math.floor(face.height / 2)
+                            && Qt.colorEqual(left.bevelInk, Components.Colors.black)
+                            && Qt.colorEqual(right.bevelInk, headerKey.plasticMaterial.highlight);
+                    return face && edgesFit && Qt.colorEqual(item.compactCapColor, expected)
+                        && Qt.colorEqual(face.color, painted);
                 }), "primary transport cap pigment matches the top buttons; five-second keys stay unchanged")) return;
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");

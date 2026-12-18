@@ -9,6 +9,7 @@ DeckButton {
     property color symbolInk: symbol === "play" ? Colors.green : Colors.white
     property var compactMaterial: null
     property color compactCapColor: compactMaterial?.base ?? "transparent"
+    property color compactInnerEdgeHighlight: "transparent"
     property bool deeperCompactGlyph: false
     property string compactSeekBadge: ""
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
@@ -163,6 +164,27 @@ DeckButton {
                     strength: key.compactMaterial.grain.strength * (key.recessedUnavailable ? 0.55 : 1)
                     density: key.compactMaterial.grain.density
                     mottleStrength: key.compactMaterial.grain.mottle
+                }
+                // Partial inside bevel, painted onto the traveling cap.
+                // Neither edge wraps the cap or belongs to the state lights.
+                Repeater {
+                    model: key.compactInnerEdgeHighlight.a > 0 ? 2 : 0
+                    Rectangle {
+                        required property int index
+                        readonly property bool lightSide: index === 1
+                        objectName: lightSide ? "mediaDeckCapRightHighlight" : "mediaDeckCapLeftShadow"
+                        readonly property color bevelInk: lightSide ? key.compactInnerEdgeHighlight : Colors.black
+                        x: lightSide ? parent.width - 3 : 2
+                        y: 4
+                        width: 1
+                        height: Math.max(0, Math.floor(parent.height / 2) - y)
+                        opacity: key.recessedUnavailable ? 0.45 : 1
+                        gradient: Gradient {
+                            GradientStop { position: 0.00; color: Qt.alpha(bevelInk, 0.58) }
+                            GradientStop { position: 0.55; color: Qt.alpha(bevelInk, 0.43) }
+                            GradientStop { position: 1.00; color: Qt.alpha(bevelInk, 0) }
+                        }
+                    }
                 }
                 Rectangle {
                     x: 4; y: 3; width: parent.width - 8; height: 1

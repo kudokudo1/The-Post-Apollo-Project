@@ -473,14 +473,52 @@ Rectangle {
                         strength: 0.11; density: 0.075; mottleStrength: 0.040
                     }
                     Rectangle {
+                        objectName: "moldedActionKeyTopHighlight"
+                        visible: !actionButton.circularMoldedFace
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 2; height: 1
-                        anchors.leftMargin: actionButton.circularMoldedFace
-                            ? Math.ceil(actionButton.capChordInset(parent.width, 2))+1 : 2
-                        anchors.rightMargin: anchors.leftMargin
                         color: actionButton.moldedRimFeedbackActive ? actionButton.contentGlowColor
                             : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
                         opacity: actionButton.pressed ? 0.45 : 0.9
+                    }
+                    Loader {
+                        objectName: "moldedActionKeyTopArc"
+                        anchors.fill: parent
+                        z: 1
+                        active: actionButton.circularMoldedFace
+                        sourceComponent: Canvas {
+                            // Material reflection, intentionally independent
+                            // of the glyph and rim's hover/press colors.
+                            readonly property color ink: actionButton.plasticMaterial.highlight
+                            readonly property real strength: actionButton.available ? 0.54 : 0.27
+                            onInkChanged: requestPaint()
+                            onStrengthChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                const r = Math.min(width, height)/2 - 2.5;
+                                if (r <= 0) return;
+                                const a = -2.47, b = -0.72;
+                                const cx = width/2, cy = height/2;
+                                const fade = ctx.createLinearGradient(cx+r*Math.cos(a), 0, cx+r*Math.cos(b), 0);
+                                fade.addColorStop(0, Qt.alpha(ink, 0));
+                                fade.addColorStop(0.33, Qt.alpha(ink, strength));
+                                fade.addColorStop(0.66, Qt.alpha(ink, strength * 0.72));
+                                fade.addColorStop(1, Qt.alpha(ink, 0));
+                                ctx.beginPath();
+                                ctx.arc(cx, cy, r, a, b, false);
+                                ctx.strokeStyle = fade;
+                                ctx.lineWidth = 2.25;
+                                ctx.globalAlpha = 0.24;
+                                ctx.stroke();
+                                ctx.lineWidth = 0.95;
+                                ctx.globalAlpha = 1;
+                                ctx.stroke();
+                            }
+                        }
                     }
                     Rectangle {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom

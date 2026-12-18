@@ -42,6 +42,7 @@ Rectangle {
     property bool horizontalLayout: false
     property var insetPlastic: null
     readonly property real insetOuterOverhang: insetRim.item?.outerOverhang ?? 0
+    readonly property bool shallowInset: insetPlastic?.shallowSliderBevel === true
     readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
     property color focusBorderColor: Colors.cyan
@@ -393,20 +394,22 @@ Rectangle {
         sourceComponent: PlasticEngravedInset {
             objectName: "selectorInsetRailBevel"
             material: slider.insetPlastic
+            shallow: slider.shallowInset
+            notchedOuterFacet: slider.shallowInset
             ink: slider.frameColor
         }
     }
 
     Rectangle {
         anchors.fill: parent
-        anchors.margins: slider.insetPlastic ? 5 : 3
+        anchors.margins: slider.insetPlastic && !slider.shallowInset ? 5 : 3
         radius: 2
         color: "#120E16"
         border.width: 1
         border.color: "#322739"
         Loader {
             anchors.fill: parent
-            active: slider.visible && slider.insetPlastic !== null
+            active: slider.visible && slider.insetPlastic !== null && !slider.shallowInset
             sourceComponent: PlasticControlRecess {
                 objectName: "selectorInsetPlasticFace"
                 material: slider.insetPlastic

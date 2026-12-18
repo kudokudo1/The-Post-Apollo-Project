@@ -231,6 +231,12 @@ ShellRoot {
                 console.info("HIFI_MIRRORED_OUTER_EDGES_PASS", mode, frame.width, railX, stickX, inputRight);
                 const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
+                const viewKey = h.find(diamond,"mediaDeckBrowserViewKey");
+                if (!h.require(pager && viewKey && !pager.visible
+                        && Math.abs(pager.mapToItem(viewKey,pager.width/2,0).x-viewKey.width/2) <= 0.5
+                        && pager.y === view.y + view.height + 3,
+                        "Radio page key stays under the legend and Y without appearing in Library"))
+                    return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
                         && Math.abs(view.mapToItem(diamond,view.width/2,0).x-diamond.width/2) < 1,
@@ -248,11 +254,21 @@ ShellRoot {
                             const socket = h.find(key,"moldedActionKeySocket");
                             const cap = h.find(key,"moldedActionKeyFace");
                             const shade = h.find(key,"moldedActionKeyPressedShade");
+                            const top = h.find(key,"moldedActionKeyTopHighlight");
+                            const arc = h.find(key,"moldedActionKeyTopArc");
                             return key.radius === key.width/2 && !key.containmentMask
                                 && socket.radius === socket.width/2 && socket.width === socket.height
                                 && cap.radius === cap.width/2 && cap.width === cap.height
-                                && shade.radius === cap.radius;
-                        }), "four real circular sockets, caps and shades")) return;
+                                && shade.radius === cap.radius && top && !top.visible
+                                && arc && arc.active && arc.item && arc.item.width === cap.width
+                                && Qt.colorEqual(arc.item.ink, key.plasticMaterial.highlight)
+                                && arc.item.strength === (key.available ? 0.54 : 0.27);
+                        }), "four round keycaps use a material arc instead of a straight stripe")) return;
+                    const searchKey = h.find(deck.contentItem,"mediaDeckSearchKey");
+                    if (!h.require(searchKey && h.find(searchKey,"moldedActionKeyTopHighlight")
+                        && !h.find(searchKey,"moldedActionKeyTopArc").active,
+                        "ordinary Search keeps its straight top highlight"))
+                        return;
                     if (mode === "mpd") {
                         deck.navigationZone = 1;
                         const neutral = thumbstick.mapToItem(stick,thumbstick.width/2,thumbstick.height/2);
@@ -274,6 +290,22 @@ ShellRoot {
                         controller.snapshot = Object.assign({}, stored, {selection: staged});
                         if (!h.require(deck.browserLoadCandidate.id === staged.id && keys[2].available,
                                 "Results prefers the staged item")) return;
+                        const viewKey = keys[3];
+                        const viewArc = h.find(viewKey,"moldedActionKeyTopArc");
+                        const materialInk = viewArc.item.ink;
+                        const materialStrength = viewArc.item.strength;
+                        const arcPos = viewArc.mapToItem(viewKey,0,0).y;
+                        keyInput.mouseMove(viewKey,viewKey.width/2,viewKey.height/2);
+                        const neutralHover = viewKey.hovered && Qt.colorEqual(viewArc.item.ink, materialInk)
+                            && viewArc.item.strength === materialStrength;
+                        keyInput.mousePress(viewKey,viewKey.width/2,viewKey.height/2);
+                        const neutralPress = viewKey.pressed && Qt.colorEqual(viewArc.item.ink, materialInk)
+                            && viewArc.item.strength === materialStrength
+                            && viewArc.mapToItem(viewKey,0,0).y === arcPos + viewKey.plasticTravel;
+                        keyInput.mouseMove(viewKey,-10,-10);
+                        keyInput.mouseRelease(viewKey,-10,-10);
+                        if (!h.require(neutralHover && neutralPress && deck.navigationZone === 1,
+                                "reflection follows cap travel without acquiring hover/press glow colors")) return;
                         keyInput.mouseClick(keys[3], 1, 1); // Paint is round; the original corner still responds.
                         if (!h.require(deck.navigationZone === 2 && !keys[2].available
                                 && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;

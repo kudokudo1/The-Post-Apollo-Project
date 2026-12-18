@@ -8,10 +8,13 @@ Shape {
     required property var material
     required property color ink
     property int lipWidth: 1
-    readonly property real depth: Math.max(0, Math.min(5, (width-2)/2, (height-2)/2))
+    property bool shallow: false
+    property bool notchedOuterFacet: false
+    readonly property real depth: Math.max(0, Math.min(shallow ? 2.5 : 5, (width-2)/2, (height-2)/2))
     readonly property real edge: 0.5
     readonly property real outerOverhang: -outer.x
-    readonly property color seat: Qt.darker(material.recess, 2.35)
+    readonly property color seat: shallow
+        ? Qt.alpha(material.recess, 0.56) : Qt.darker(material.recess, 2.35)
     readonly property color reflection: Qt.alpha(material.highlight, 0.44)
 
     // A separate housing reflection outside the colored cut, using the
@@ -25,58 +28,61 @@ Shape {
         z: 1  // Above the outside half of the dark groove stroke, never over the groove.
         readonly property color housingHighlight: Qt.colorEqual(cut.material.base, Colors.black)
             ? Colors.shelfPlastic.highlight : cut.material.highlight
-        readonly property color highlight: Qt.alpha(housingHighlight, 0.44)
+        readonly property color highlight: Qt.alpha(housingHighlight, cut.notchedOuterFacet ? 0.58 : 0.44)
+        // Stop the outer shoulder short at the corners, leaving a tiny
+        // break without changing the inner engraving or control footprint.
+        readonly property real notch: cut.notchedOuterFacet ? 2 : 0
         ShapePath {
             strokeWidth: -1
-            startX: 0; startY: 0
+            startX: outer.notch; startY: 0
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 0; y2: 2
                 GradientStop { position: 0; color: "transparent" }
                 GradientStop { position: 1; color: outer.highlight }
             }
-            PathLine { x: outer.width; y: 0 }
+            PathLine { x: outer.width-outer.notch; y: 0 }
             PathLine { x: outer.width-2; y: 2 }
             PathLine { x: 2; y: 2 }
-            PathLine { x: 0; y: 0 }
+            PathLine { x: outer.notch; y: 0 }
         }
         ShapePath {
             strokeWidth: -1
-            startX: outer.width; startY: 0
+            startX: outer.width; startY: outer.notch
             fillGradient: LinearGradient {
                 x1: outer.width; y1: 0; x2: outer.width-2; y2: 0
                 GradientStop { position: 0; color: "transparent" }
                 GradientStop { position: 1; color: outer.highlight }
             }
-            PathLine { x: outer.width; y: outer.height }
+            PathLine { x: outer.width; y: outer.height-outer.notch }
             PathLine { x: outer.width-2; y: outer.height-2 }
             PathLine { x: outer.width-2; y: 2 }
-            PathLine { x: outer.width; y: 0 }
+            PathLine { x: outer.width; y: outer.notch }
         }
         ShapePath {
             strokeWidth: -1
-            startX: outer.width; startY: outer.height
+            startX: outer.width-outer.notch; startY: outer.height
             fillGradient: LinearGradient {
                 x1: 0; y1: outer.height; x2: 0; y2: outer.height-2
                 GradientStop { position: 0; color: "transparent" }
                 GradientStop { position: 1; color: outer.highlight }
             }
-            PathLine { x: 0; y: outer.height }
+            PathLine { x: outer.notch; y: outer.height }
             PathLine { x: 2; y: outer.height-2 }
             PathLine { x: outer.width-2; y: outer.height-2 }
-            PathLine { x: outer.width; y: outer.height }
+            PathLine { x: outer.width-outer.notch; y: outer.height }
         }
         ShapePath {
             strokeWidth: -1
-            startX: 0; startY: outer.height
+            startX: 0; startY: outer.height-outer.notch
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 2; y2: 0
                 GradientStop { position: 0; color: "transparent" }
                 GradientStop { position: 1; color: outer.highlight }
             }
-            PathLine { x: 0; y: 0 }
+            PathLine { x: 0; y: outer.notch }
             PathLine { x: 2; y: 2 }
             PathLine { x: 2; y: outer.height-2 }
-            PathLine { x: 0; y: outer.height }
+            PathLine { x: 0; y: outer.height-outer.notch }
         }
     }
 

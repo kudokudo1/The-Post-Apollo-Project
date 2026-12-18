@@ -136,10 +136,13 @@ ShellRoot {
         browserDeck.nextBrowseCursor = "fixture-page";
         const pager = named(browser,"mediaDeckBrowserRadioPageKey");
         const oldPages = pages;
-        if (!verify(pager.visible && native.activate(pager,false) && pages === oldPages+1,
-                    "station paging remains reachable beside or below the legend")) return false;
+        if (!verify(pager.visible && Math.abs(pager.mapToItem(y,pager.width/2,0).x-y.width/2) <= 0.5
+                    && pager.y === legend.y + legend.height + 3
+                    && native.activate(pager,false) && pages === oldPages+1,
+                    "station paging aligns with Y and requests exactly one page")) return false;
         browserDeck.nextBrowseCursor = "";
         browserDeck.catalogSource = "local-mpd";
+        if (!verify(!pager.visible, "station paging never appears outside Radio")) return false;
         browserDeck.navigationZone = 1;
         return true;
     }
@@ -161,8 +164,8 @@ ShellRoot {
             if (phase === 0) {
                 if (!verify(!named(ss,"selectorInsetPlasticFace") && !named(vs,"selectorInsetPlasticFace"), "no default engraving")) return;
                 if (!verify(native.capture(seek,stencil + "/before.png"), "unengraved native paint")) return;
-                seek.insetPlastic = harness.finish;
-                gain.insetPlastic = harness.finish;
+                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true });
+                gain.insetPlastic = seek.insetPlastic;
                 phase++;
                 return;
             }
@@ -176,16 +179,17 @@ ShellRoot {
                 if (!verify(bevel && bezel.border.width === 0 && bevel.lipWidth === 1
                             && Qt.colorEqual(bevel.ink, Colors.magenta), "magenta search is engraved")) return;
                 const rails = [ss, gs, picker].map(scale => named(scale, "selectorInsetRailBevel"));
-                if (!verify(rails.every(rail => rail && rail.depth === bevel.depth && rail.depth === 5
-                                && Qt.colorEqual(rail.seat, bevel.seat)
+                if (!verify(rails.every(rail => rail && rail.depth === 2.5 && bevel.depth === 5
+                                && !Qt.colorEqual(rail.seat, bevel.seat)
                                 && Qt.colorEqual(rail.reflection, bevel.reflection)
                                 && Qt.colorEqual(rail.ink, Colors.cyan))
-                            && !named(vs,"selectorInsetRailBevel"), "same deeper material, match colors; mixer unchanged")) return;
+                            && !named(vs,"selectorInsetRailBevel"), "shallower slider cut; search and mixer keep their original depths")) return;
                 const facings = [bevel].concat(rails).map(inset => named(inset, "plasticInsetOuterFacet"));
                 if (!verify(facings.every(facet => facet && facet.visible && facet.x === -2 && facet.y === -2
                                 && facet.width === facet.parent.width + 4
                                 && facet.height === facet.parent.height + 4
-                                && Qt.colorEqual(facet.highlight, Qt.alpha(Colors.shelfPlastic.highlight, 0.44)))
+                                && facet.notch === 2
+                                && Qt.colorEqual(facet.highlight, Qt.alpha(Colors.shelfPlastic.highlight, 0.58)))
                             && !named(vs, "plasticInsetOuterFacet"), "two-pixel screen-plastic reflection outside each cut")) return;
                 if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");

@@ -69,7 +69,7 @@ Item {
         }
 
 
-        // Same deep-cut paint as the deck rails. Focus still changes only
+        // Keep the deeper search cut. Focus still changes only
         // the magenta engraving, not the typing footprint or the search row.
         PlasticEngravedInset {
             id: searchCut
@@ -79,6 +79,7 @@ Item {
             opacity: bay.decorationOpacity
             material: bay.plasticMaterial
             ink: Colors.magenta
+            notchedOuterFacet: true
             lipWidth: searchInput.activeFocus ? 2 : 1
         }
 
@@ -170,7 +171,7 @@ Item {
         SelectorSlider {
             id: resultSlider
             objectName: "mediaDeckTrackSelector"
-            insetPlastic: bay.plasticMaterial
+            insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true })
             opacity: bay.decorationOpacity
             width: 40
             height: 151
@@ -272,7 +273,7 @@ Item {
 
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
-                anchors { top: viewLegend.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 3 }
+                anchors { top: viewLegend.bottom; horizontalCenter: diamond.horizontalCenter; topMargin: 3 }
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys

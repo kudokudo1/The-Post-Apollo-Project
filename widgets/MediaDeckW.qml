@@ -1513,11 +1513,32 @@ PanelWindow {
                                     strokeWidth: 1
                                     PathSvg { path: "M 2 1 H 5 L 6 2 V 13 L 5 14 H 2 L 1 13 V 2 Z" }
                                 }
-                                ShapePath {
-                                    strokeWidth: 1
-                                    strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
-                                    fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
-                                    PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 11.9 L 4 12.6 H 3 L 2.3 11.9 V 3.1 Z" }
+                                // Sample only the luminous inset, never the black socket.
+                                Loader {
+                                    anchors.fill: lampInk
+                                    active: lamp.lit
+                                    sourceComponent: SafeDropShadow {
+                                        objectName: "mediaDeckBrowserLampGlow"
+                                        safeSource: lampInk
+                                        horizontalOffset: 0
+                                        verticalOffset: 0
+                                        radius: VisualLanguage.actionContentGlowRadius
+                                        samples: VisualLanguage.actionContentGlowSamples
+                                        color: Colors.yellow
+                                        opacity: VisualLanguage.actionContentSelectedOpacity
+                                        transparentBorder: true
+                                    }
+                                }
+                                Shape {
+                                    id: lampInk
+                                    objectName: "mediaDeckBrowserLampInk"
+                                    anchors.fill: parent
+                                    ShapePath {
+                                        strokeWidth: 1
+                                        strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
+                                        fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
+                                        PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 11.9 L 4 12.6 H 3 L 2.3 11.9 V 3.1 Z" }
+                                    }
                                 }
                             }
                         }

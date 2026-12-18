@@ -111,7 +111,7 @@ ShellRoot {
                 ["weather-radio","Weather","hifi-weather-sun.svg"]]) {
             browserDeck.catalogSource = mode;
             if (!verify(key.modeName===name && key.label===name.charAt(0) && key.showLabel===!icon
-                    && String(key.idleContentGlowColor)===String(mode==="youtube" ? Colors.red : key.accentColor)
+                    && String(key.idleContentGlowColor)===String(mode==="youtube" ? Colors.red : mode==="weather-radio" ? Colors.yellow : key.accentColor)
                     && (mode!=="youtube" || String(key.hoverContentGlowColor)===String(Colors.red)
                         && String(key.pressedContentGlowColor)===String(Colors.red))
                     && art.visible===!!icon && (!icon || (art.status===Image.Ready

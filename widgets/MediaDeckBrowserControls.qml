@@ -82,7 +82,7 @@ Item {
             idleFillColor: bay.plasticMaterial.base
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
-                base: idleFillColor, edge: idleBorderColor,
+                base: sourceKey.semanticHeld ? Colors.dark : idleFillColor, edge: idleBorderColor,
                 highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess, deepIconCut: true
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
@@ -99,6 +99,13 @@ Item {
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
                 : bay.deckHost.catalogSource === "direct-stream" ? "Preset"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
+            readonly property bool semanticMode: modeName === "YouTube" || modeName === "Weather"
+            readonly property bool semanticHeld: semanticMode && pressed
+            readonly property color modeLight: modeName === "YouTube" ? Colors.red : Colors.yellow
+            moldedSemanticPress: semanticMode
+            moldedStateGlowUsesConfiguredColors: semanticMode
+            readonly property url heldIcon: modeName === "YouTube" ? "../assets/icons/hifi-youtube-pressed.svg"
+                : "../assets/icons/hifi-weather-sun-pressed.svg"
             readonly property url modeIcon: modeName === "Library" ? "../assets/icons/hifi-library-shelf.svg"
                 : modeName === "YouTube" ? "../assets/icons/hifi-youtube-red.svg"
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
@@ -109,24 +116,24 @@ Item {
             Accessible.name: modeName
             Accessible.description: "Cycle the Hi-Fi browser source"
             Binding {
-                when: sourceKey.modeName === "YouTube"
-                sourceKey.idleContentGlowColor: Colors.red
-                sourceKey.hoverContentGlowColor: Colors.red
-                sourceKey.pressedContentGlowColor: Colors.red
-                sourceKey.selectedContentGlowColor: Colors.red
-                sourceKey.keyboardSelectedContentGlowColor: Colors.red
-                sourceKey.idleSoftGlowColor: Colors.red
-                sourceKey.hoverSoftGlowColor: Colors.red
-                sourceKey.pressedSoftGlowColor: Colors.red
-                sourceKey.selectedSoftGlowColor: Colors.red
-                sourceKey.keyboardSelectedSoftGlowColor: Colors.red
+                when: sourceKey.semanticMode
+                sourceKey.idleContentGlowColor: sourceKey.modeLight
+                sourceKey.hoverContentGlowColor: sourceKey.modeLight
+                sourceKey.pressedContentGlowColor: sourceKey.modeLight
+                sourceKey.selectedContentGlowColor: sourceKey.modeLight
+                sourceKey.keyboardSelectedContentGlowColor: sourceKey.modeLight
+                sourceKey.idleSoftGlowColor: sourceKey.modeLight
+                sourceKey.hoverSoftGlowColor: sourceKey.modeLight
+                sourceKey.pressedSoftGlowColor: sourceKey.modeLight
+                sourceKey.selectedSoftGlowColor: sourceKey.modeLight
+                sourceKey.keyboardSelectedSoftGlowColor: sourceKey.modeLight
             }
             Image {
                 objectName: "mediaDeckCatalogSourceArtwork"
                 anchors.centerIn: parent
                 width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
                 height: width
-                source: sourceKey.modeIcon
+                source: sourceKey.semanticHeld ? sourceKey.heldIcon : sourceKey.modeIcon
                 sourceSize: Qt.size(96,96)
                 fillMode: Image.PreserveAspectFit
                 visible: !sourceKey.showLabel

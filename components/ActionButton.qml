@@ -87,6 +87,7 @@ Rectangle {
     property color moldedLeftSocketLip: "transparent"
     property bool deepRoundMoldedSocket: false
     property bool moldedSemanticPress: false
+    property bool moldedStateGlowUsesConfiguredColors: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
@@ -324,13 +325,13 @@ Rectangle {
 
     readonly property color stateContentGlowColor:
         pressed
-        ? (moldedInksActive ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
+        ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedContentGlowColor
         : selected
         ? selectedContentGlowColor
         : hovered
-        ? (moldedInksActive ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
+        ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
 
     readonly property color contentGlowColor: keepAvailableLabelInks && available

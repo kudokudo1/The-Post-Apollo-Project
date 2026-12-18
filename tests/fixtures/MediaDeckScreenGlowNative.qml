@@ -7,6 +7,7 @@ import "widgets"
 ShellRoot {
     id: h
     property int step: 0
+    property string testedCastMode: ""
     property bool capturing: false
     property var disabledGlows: []
     property string baselineGeometry: ""
@@ -111,6 +112,25 @@ ShellRoot {
                 console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
                 h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));
+                if (h.testedCastMode !== mode) {
+                    const cast = h.find(deck.contentItem, "mediaDeckCastShadow").item;
+                    const top = h.find(cast, "mediaDeckCastWeight_2");
+                    const sample = h.find(cast, "mediaDeckSampledShadow");
+                    if (!h.require(top && sample && top.corner > 0 && top.cornerRise > 0,
+                                 "native shadow passes")) return;
+                    h.capturing = true;
+                    sample.visible = false;
+                    console.info("HIFI_CAST_CUT", mode, top.corner, top.cornerRise, top.height, deck.castBottom);
+                    if (!cast.grabToImage(image => {
+                        sample.visible = true;
+                        const saved = image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT")
+                                                    + "/" + mode + "-cast-contact.png");
+                        h.require(saved, "save rendered contact shadow");
+                        h.testedCastMode = mode;
+                        h.capturing = false;
+                    })) h.require(false, "grab shadow");
+                    return;
+                }
                 h.save(frame, mode + "-on");
                 return;
             }

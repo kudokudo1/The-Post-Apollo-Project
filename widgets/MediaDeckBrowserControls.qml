@@ -261,9 +261,10 @@ Item {
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
-                        x: selectKey ? 0 : backKey ? faceCluster.adjustedBackX
+                        // B's optical offset does not move Y or its layout datum.
+                        x: selectKey ? 0 : backKey ? faceCluster.adjustedBackX + 4
                             : modelData.key === "X" ? faceCluster.beanX : faceCluster.viewX
-                        y: selectKey ? faceCluster.selectY : backKey ? faceCluster.adjustedBackY
+                        y: selectKey ? faceCluster.selectY : backKey ? faceCluster.adjustedBackY + 5
                             : modelData.key === "X" ? 0 : faceCluster.viewY
                         width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize
                             : beanFacesLeft ? faceCluster.beanHeight : faceCluster.beanWidth
@@ -322,7 +323,9 @@ Item {
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
                 anchors { top: viewMetrics.bottom; topMargin: 3 }
-                x: faceCluster.x + faceCluster.beanX
+                // The curvature of X makes a matching rectangle look too far
+                // right. Let the pager sit just left of that bounding edge.
+                x: faceCluster.x + faceCluster.beanX - 3
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys

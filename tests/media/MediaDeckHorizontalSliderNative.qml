@@ -125,12 +125,12 @@ ShellRoot {
             (visibleU.x + visibleU.width + resultsMeasure.advanceWidth("u") + visibleL.x)/2,0).x;
         const centers = Math.hypot(b.x + (b.width-a.width)/2,b.y + (b.height-a.height)/2-a.y);
         if (!verify(a && b && x && y && a.x === 0 && y.x >= a.x + a.width + 3
-                && x.y + x.height === a.y - 3 && y.y + y.height === b.y - 4
+                && x.y + x.height === a.y - 3 && y.y + y.height === b.y - 9
                 && y.height > y.width && y.x < b.x + b.width && y.x + y.width > b.x
-                && Math.abs(b.x + b.width/2 - gapCenter) <= 0.5
+                && Math.abs(b.x + b.width/2 - (gapCenter + 4)) <= 0.5
                 && centers >= (a.width + b.width)/2 + 1
                 && Math.abs(Math.pow(((a.circularCapDiameter - 4) / b.circularCapDiameter), 2) - 2.5) < 0.08,
-                "upright Y clears A and B; B centers on the gap between u and l")) return false;
+                "Y stays fixed and B moves four right and five down from its registration")) return false;
         console.info("HIFI_UPRIGHT_Y_GEOMETRY", browser.width, y.width, y.height,
             b.x+b.width/2,gapCenter,b.y,centers-(a.width+b.width)/2);
         const picker = named(browser,"mediaDeckTrackSelector");
@@ -262,13 +262,17 @@ ShellRoot {
         browserDeck.nextBrowseCursor = "fixture-page";
         const pager = named(browser,"mediaDeckBrowserRadioPageKey");
         const oldPages = pages;
+        const pagerTrackGap = pager.mapToItem(picker,0,0).x - picker.width;
+        const bPagerGap = -b.mapToItem(pager,0,b.height).y;
+        console.info("HIFI_PAGER_OPTICAL_CLEARANCE", browser.width, pagerTrackGap, bPagerGap);
         if (!verify(pager.visible && pager.available
-                    && Math.abs(pager.mapToItem(diamond,0,0).x - x.x) <= 0.5
+                    && pager.mapToItem(diamond,0,0).x === x.x - 3
+                    && pagerTrackGap >= 6 && pagerTrackGap <= 7 && bPagerGap >= 5
                     && pager.x + pager.width <= pager.parent.width
                     && pager.y + pager.height <= pager.parent.height
                     && pager.y === legend.y + legend.height + 3
                     && native.activate(pager,false) && pages === oldPages+1,
-                    "station paging aligns with X and requests exactly one Radio page")) return false;
+                    "station paging clears Track and B; only Radio requests one page")) return false;
         const refusesPaging = () => pager.visible && !pager.available
             && native.activate(pager,false) && pages === oldPages+1;
         fakeController.busy = true;

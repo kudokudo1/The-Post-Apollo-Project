@@ -81,6 +81,7 @@ Item {
             ink: Colors.magenta
             notchedOuterFacet: true
             innerCornerFacets: true
+            deeperInnerCornerFacets: true
             lipWidth: searchInput.activeFocus ? 2 : 1
         }
 
@@ -180,7 +181,7 @@ Item {
         SelectorSlider {
             id: resultSlider
             objectName: "mediaDeckTrackSelector"
-            insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
+            insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
             width: 40
             height: 151
             anchors.verticalCenter: parent.verticalCenter

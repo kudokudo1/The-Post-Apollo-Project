@@ -28,6 +28,7 @@ from hifi_owner_identity import birth_ticks
 
 PIPEWIRE = Path("/usr/bin/pipewire")
 PW_DUMP = "/usr/bin/pw-dump"
+SYSTEMCTL = "/usr/bin/systemctl"
 DECK_PRESET = "https://ice5.somafm.com/groovesalad-128-mp3"
 
 
@@ -125,6 +126,86 @@ def owned_socket(path: Path) -> tuple[int, int]:
     return info.st_dev, info.st_ino
 
 
+def pipewire_executable(pid: int) -> bool:
+    try:
+        return os.path.samefile(f"/proc/{pid}/exe", PIPEWIRE)
+    except (FileNotFoundError, ProcessLookupError, PermissionError):
+        return False
+
+
+def service_properties(runtime: Path, unit: str, *fields: str) -> dict[str, str]:
+    env = {"PATH": "/usr/bin", "LC_ALL": "C", "XDG_RUNTIME_DIR": str(runtime),
+           "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/bus"}
+    reply = subprocess.run([SYSTEMCTL, "--user", "--no-pager", "show",
+                            *["--property=" + field for field in fields], unit],
+                           env=env, capture_output=True, text=True, timeout=2, check=True)
+    result = {}
+    for line in reply.stdout.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            if key == "Listen" and key in result:
+                result[key] += "\n" + value
+            elif key not in result:
+                result[key] = value
+            else:
+                raise RuntimeError("Ambiguous PipeWire service identity")
+    return result
+
+
+def listener_inode(path: Path) -> str:
+    # /proc/net/unix reports kernel socket inodes, not the filesystem inode
+    # above. Require exactly one STREAM listener (not an accepted connection)
+    # under the name that systemd bound.
+    with open("/proc/net/unix", encoding="utf-8", errors="replace") as table:
+        rows = [line.rstrip("\n").split(None, 7) for line in table]
+    matches = [fields[6] for fields in rows if len(fields) == 8
+               and fields[7] == str(path) and fields[3:6] == ["00010000", "0001", "01"]]
+    if len(matches) != 1:
+        raise RuntimeError("Expected one PipeWire listening socket")
+    return "socket:[" + matches[0] + "]"
+
+
+def activated_pipewire(runtime: Path, creator: tuple[int, int]) -> tuple[int, ...]:
+    # SO_PEERCRED identifies who called listen(), which on the stock user unit
+    # is systemd. Establish that it is this session's real manager and that
+    # it handed this exact listening socket to the installed PipeWire binary.
+    manager = runtime / "systemd" / "private"
+    owned_socket(manager)
+    if peer(manager) != creator:
+        raise RuntimeError("PipeWire listener is not the user manager's socket")
+    sock = service_properties(runtime, "pipewire.socket",
+                              "ActiveState", "SubState", "Accept", "Triggers", "Listen")
+    svc = service_properties(runtime, "pipewire.service",
+                             "ActiveState", "SubState", "TriggeredBy", "MainPID", "ControlGroup")
+    path = runtime / "pipewire-0"
+    if (sock.get("ActiveState") != "active" or sock.get("SubState") != "running"
+            or sock.get("Accept") != "no" or sock.get("Triggers", "").split() != ["pipewire.service"]
+            or str(path) + " (Stream)" not in sock.get("Listen", "").splitlines()
+            or svc.get("ActiveState") != "active" or svc.get("SubState") != "running"
+            or svc.get("TriggeredBy", "").split() != ["pipewire.socket"]):
+        raise RuntimeError("PipeWire's activated service is not running with the expected socket")
+    pid = int(svc.get("MainPID", "0"))
+    if pid <= 1 or pid == creator[0] or not pipewire_executable(pid):
+        raise RuntimeError("PipeWire service executable could not be verified")
+    with open(f"/proc/{pid}/status", encoding="utf-8") as status:
+        process = dict(line.split(":", 1) for line in status if ":" in line)
+    if (int(process["PPid"]) != creator[0]
+            or [int(value) for value in process["Uid"].split()] != [os.getuid()] * 4):
+        raise RuntimeError("PipeWire service is not owned by the expected user manager")
+    cgroup = svc.get("ControlGroup", "")
+    if not cgroup or f"0::{cgroup}" not in Path(f"/proc/{pid}/cgroup").read_text().splitlines():
+        raise RuntimeError("PipeWire service control group changed")
+    inode = listener_inode(path)
+    with os.scandir(f"/proc/{pid}/fd") as fds:
+        for fd in fds:
+            try:
+                if os.readlink(fd.path) == inode:
+                    return pid, int(inode[8:-1]), birth_ticks(pid)
+            except FileNotFoundError:
+                continue
+    raise RuntimeError("PipeWire service does not hold the activated listening socket")
+
+
 @contextmanager
 def pin_graph(runtime: Path, root: Path):
     # Pin the socket inode, not a pathname pointing to a potentially restarted
@@ -135,13 +216,27 @@ def pin_graph(runtime: Path, root: Path):
     os.link(original, pin, follow_symlinks=False)
     if owned_socket(pin) != inode:
         raise RuntimeError("PipeWire socket changed during selection")
-    pid, uid = peer(pin)
-    if uid != os.getuid() or pid <= 1 or not os.path.samefile(f"/proc/{pid}/exe", PIPEWIRE):
+    creator = peer(pin)
+    pid, uid = creator
+    if uid != os.getuid() or pid <= 1:
         raise RuntimeError("The selected graph is not this user's PipeWire daemon")
-    pidfd = os.pidfd_open(pid)
+    direct = pipewire_executable(pid)
     try:
-        if peer(pin) != (pid,uid) or owned_socket(original) != inode:
-            raise RuntimeError("PipeWire owner changed during selection")
+        identity = (pid, birth_ticks(pid)) if direct else activated_pipewire(runtime, creator)
+        pidfd = os.pidfd_open(identity[0])
+        try:
+            verified = ((pid, birth_ticks(pid)) if direct and pipewire_executable(pid)
+                        else activated_pipewire(runtime, creator) if not direct else ())
+            if (verified != identity or exited(pidfd) or peer(pin) != creator
+                    or owned_socket(original) != inode or owned_socket(pin) != inode):
+                raise RuntimeError("PipeWire owner changed during selection")
+        except BaseException:
+            os.close(pidfd)
+            raise
+    except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("Can't verify the PipeWire output service; check PipeWire and reopen OUT. "
+                           + str(exc)) from exc
+    try:
         yield pidfd
     finally:
         os.close(pidfd)

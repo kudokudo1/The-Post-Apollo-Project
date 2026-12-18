@@ -1,5 +1,6 @@
 """Explicit private foreground-owner witness; invoked by the sibling shell wrapper."""
-import json, os, pathlib, socket, struct, subprocess as sp, time
+import json, os, pathlib, socket, struct, subprocess as sp, sys, time
+from unittest.mock import patch
 p=pathlib.Path.cwd()
 assert p.parent==pathlib.Path("/dev/shm") and p.name.startswith("apollo-hifi-owner.")
 assert socket.if_nameindex()==[(1,"lo")] and not os.path.exists("/dev/snd")
@@ -26,7 +27,62 @@ def query(*args,owned=True):
     form=["python3","-B","media/media_controller_cli.py"]
     if owned:form+=["--owned-hifi"]
     return run(*form,*args)
+def verify_activated_listener():
+    # Real Unix listener, real PipeWire and real kernel checks. The only
+    # substituted evidence is the service property response; there is no
+    # user systemd manager in the sandbox.
+    sys.path.insert(0, str(p/"media"))
+    import dedicated_hifi_owner as owner
+    act = p/"activated"
+    act.mkdir(mode=0o700)
+    (act/"systemd").mkdir()
+    pin = act/"pin"
+    pin.mkdir()
+    path = act/"pipewire-0"
+    with socket.socket(socket.AF_UNIX) as listener, socket.socket(socket.AF_UNIX) as manager:
+        listener.bind(str(path))
+        listener.listen(16)
+        manager.bind(str(act/"systemd/private"))
+        manager.listen(16)
+        with open(p/"activated-pw.log","wb") as log:
+            child = sp.Popen([sys.executable,"-c", """
+import os, sys
+fd=int(sys.argv[1])
+os.dup2(fd,3,inheritable=True) if fd != 3 else os.set_inheritable(3,True)
+if fd != 3: os.close(fd)
+os.environ.update(LISTEN_FDS="1", LISTEN_PID=str(os.getpid()), LISTEN_FDNAMES="pipewire-0",
+                  XDG_RUNTIME_DIR=sys.argv[2], PIPEWIRE_RUNTIME_DIR=sys.argv[2])
+os.execv("/usr/bin/pipewire", ["pipewire"])
+""",str(listener.fileno()),str(act)], pass_fds=(listener.fileno(),), stdout=log,stderr=log)
+        polled.append(child)
+        wait(lambda: owner.pipewire_executable(child.pid))
+        cgroup = pathlib.Path(f"/proc/{child.pid}/cgroup").read_text().strip().removeprefix("0::")
+        sock = {"ActiveState":"active","SubState":"running","Accept":"no","Triggers":"pipewire.service",
+                "Listen":str(path)+" (Stream)\n"+str(path)+"-manager (Stream)"}
+        svc = {"ActiveState":"active","SubState":"running","TriggeredBy":"pipewire.socket",
+               "MainPID":str(child.pid),"ControlGroup":cgroup}
+        def fake_properties(runtime, unit, *_fields):
+            assert runtime == act
+            return sock if unit == "pipewire.socket" else svc
+        with patch.object(owner,"service_properties",side_effect=fake_properties):
+            assert owner.peer(path) == (os.getpid(),os.getuid())
+            svc["ControlGroup"] = "/wrong"
+            try:
+                owner.activated_pipewire(act, owner.peer(path))
+            except RuntimeError as error:
+                assert "control group changed" in str(error)
+            else:
+                raise AssertionError("wrong service cgroup was accepted")
+            svc["ControlGroup"] = cgroup
+            with owner.pin_graph(act, pin) as pidfd:
+                assert not owner.exited(pidfd)
+                child.terminate()
+                child.wait(timeout=4)
+                assert owner.exited(pidfd)
+    print("NATIVE_SYSTEMD_ACTIVATED_GRAPH_PASS",flush=True)
+
 try:
+    verify_activated_listener()
     pw=launch("pw",["pipewire"])
     g=rt/"pipewire-0";wait(g.is_socket)
     with socket.socket(socket.AF_UNIX) as s:

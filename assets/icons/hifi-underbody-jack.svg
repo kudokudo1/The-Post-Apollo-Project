@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 16">
+  <defs>
+    <linearGradient id="plastic" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#47314D"/><stop offset=".55" stop-color="#2B1831"/><stop offset="1" stop-color="#120B18"/>
+    </linearGradient>
+    <linearGradient id="collar" x2=".3" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#B1A7B4"/><stop offset=".38" stop-color="#514759"/><stop offset=".76" stop-color="#28232D"/><stop offset="1" stop-color="#76677C"/>
+    </linearGradient>
+  </defs>
+  <path d="M3 .5h24v5l-2 5.7-4 3.3H9l-4-3.3L3 5.5Z" fill="url(#plastic)" stroke="#100B16"/>
+  <path d="M5 4.2h20M7 10.7l2.2 2h3m5.6 0h3l2.2-2" fill="none" stroke="#5F4869" stroke-width=".65"/>
+  <ellipse cx="15" cy="9.4" rx="5.1" ry="4.35" fill="url(#collar)" stroke="#140C19" stroke-width=".7"/>
+  <ellipse cx="15" cy="9.5" rx="3.38" ry="2.7" fill="#08060B" stroke="#22192A" stroke-width=".6"/>
+  <path d="M12.7 10.8q2.3 1.2 4.6 0" fill="none" stroke="#60505E" stroke-width=".5" stroke-linecap="round"/>
+</svg>

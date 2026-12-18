@@ -1130,6 +1130,21 @@ PanelWindow {
         }
     }
 
+    // Underbody detail. Use the existing transparent cast margin and leave
+    // the panel input region exactly on the chassis.
+    Image {
+        objectName: "mediaDeckUnderbodyJack"
+        x: deckFrame.x + housing.cut + 7
+        y: deckFrame.y + deckFrame.height - 2
+        width: 30
+        height: 16
+        visible: deck.menuOpen && deck.castBottom >= height - 2
+        enabled: false
+        source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
+        sourceSize: Qt.size(60, 32)
+        fillMode: Image.PreserveAspectFit
+    }
+
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"

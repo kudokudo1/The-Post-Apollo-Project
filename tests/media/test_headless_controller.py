@@ -279,6 +279,66 @@ class HiFiControllerTests(unittest.TestCase):
         self.assertFalse(any(c[0] == "playid" for c in self.mpd.calls))
 
 
+class DeckRadioRecoveryWitnessTests(unittest.TestCase):
+    def test_live_default_cue_only_and_not_foreign_or_restored(self):
+        uri = "http://127.0.0.1:18800/private-fixture"
+        station = {"source": "radio-browser", "kind": "station", "id": "fixture"}
+        class Relay:
+            valid = True
+            def owns(self, value):
+                return self.valid and value == uri
+            def health(self, value):
+                return {"state": "streaming"}
+
+        class Source:
+            id = "radio-browser"
+            def describe(self):
+                return {"id": self.id}
+            def inspect(self, ref, client="default"):
+                return {"ref": ref, "title": "Fixture"}
+            def prepare(self, ref, client="default"):
+                return {"item": self.inspect(ref, client),
+                        "uri": uri, "requiredKind": "mpd-guarded-radio"}
+
+        class Shared(FakeMpd):
+            required_kinds = ("mpd-local-track", "mpd-guarded-radio")
+            def observe(self):
+                state = super().observe()
+                song = next((x for x in self.queue_items if x["id"] == self.playing_id), None)
+                if song:
+                    state["current"]["ref"] = {"id": song["uri"]}
+                return state
+
+        backend = Shared()
+        relay = Relay()
+        controller = MediaController(backend, radio_relay=relay)
+        controller.sources["radio-browser"] = Source()
+        controller.dispatch("load", {"ref": station})
+        controller.dispatch("play")
+        controller.dispatch("pause")
+        proof = {"ref": station, "queueId": "100"}
+        self.assertEqual(controller.snapshot()["sharedDeckRadioPlayback"], proof)
+        self.assertNotIn("sharedDeckRadioPlayback", controller.snapshot("weather"))
+        other_backend = Shared()
+        controller.backends["mpd"] = other_backend
+        self.assertNotIn("sharedDeckRadioPlayback", controller._shared_deck_radio_playback(
+            "default", {"observed": True, "ownedByController": True, "state": "pause",
+                        "current": {"ref": {"id": uri}, "queueId": "100"}}))
+        controller.backends["mpd"] = backend
+        backend.queue_items[0]["uri"] = "http://127.0.0.1/foreign"
+        self.assertNotIn("sharedDeckRadioPlayback", controller.snapshot())
+        backend.queue_items[0]["uri"] = uri
+        relay.valid = False
+        self.assertNotIn("sharedDeckRadioPlayback", controller.snapshot())
+        relay.valid = True
+        restarted = MediaController(backend, radio_relay=relay)
+        restarted.loaded = controller.loaded.copy()
+        restarted.active_backend = "mpd"
+        self.assertNotIn("sharedDeckRadioPlayback", restarted.snapshot())
+        controller.dispatch("load", {"ref": station, "client": "weather"})
+        self.assertNotIn("sharedDeckRadioPlayback", controller.snapshot())
+
+
 class MpdWireTests(unittest.TestCase):
     def test_quote_escapes_and_rejects_newlines(self):
         self.assertEqual(mpd_quote('song "quoted" \\ old'), '"song \\"quoted\\" \\\\ old"')

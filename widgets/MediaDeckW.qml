@@ -312,6 +312,43 @@ PanelWindow {
         || requestedGuardedRadio && (catalogSource === "radio-browser" || catalogSource === "direct-stream"))
         ? ownedMpd : sharedMpd
     property string loadedMpdRoute: ""
+    property bool sharedRadioRecoveryProbed: false
+    readonly property bool mayProbeSharedRadio: menuOpen && transportMode === "mpd"
+        && !loadedMpdRoute && !pendingLoadController && playbackController === ownedMpd
+        && ownedMpd.permittedRoute && !ownedMpd.errorText && !ownedMpd.loaded
+        && ownedMpd.snapshot?.session?.observed === true
+        && (ownedMpd.snapshot.session.state === "stop" || ownedMpd.snapshot.session.state === "unloaded")
+        && sharedMpd.permittedRoute
+
+    onMenuOpenChanged: if (!menuOpen) sharedRadioRecoveryProbed = false
+
+    Timer {
+        interval: 150
+        running: deck.mayProbeSharedRadio && !deck.sharedRadioRecoveryProbed && !sharedMpd.activeRequest
+        onTriggered: {
+            deck.sharedRadioRecoveryProbed = true
+            sharedMpd.refresh()
+        }
+    }
+
+    function recoverSharedRadio() {
+        if (!mayProbeSharedRadio || !sharedRadioRecoveryProbed || sharedMpd.errorText) return false;
+        const now = Date.now();
+        if (ownedMpd.lastRouteObservationAt <= 0 || sharedMpd.lastRouteObservationAt <= 0
+                || now - ownedMpd.lastRouteObservationAt > 3000 || now - sharedMpd.lastRouteObservationAt > 3000
+                || now < ownedMpd.lastRouteObservationAt || now < sharedMpd.lastRouteObservationAt) return false;
+        const shared = sharedMpd.snapshot;
+        const proof = shared?.sharedDeckRadioPlayback;
+        const session = shared?.session;
+        if (!proof || proof.ref?.source !== "radio-browser" || session?.observed !== true
+                || session.ownedByController !== true || !["play","pause"].includes(session.state)
+                || !matchesLoadRef(shared.loaded?.ref, proof.ref)
+                || !/^[0-9]+$/.test(String(proof.queueId ?? ""))
+                || String(proof.queueId) !== String(shared.loaded?.queueId)
+                || String(proof.queueId) !== String(session.current?.queueId)) return false;
+        loadedMpdRoute = "shared";
+        return true;
+    }
     // A saved preference is not an active route. Preserve established custody,
     // but never make an unopened dedicated player block a first shared cue.
     readonly property var playbackController: loadedMpdRoute === "shared" ? sharedMpd
@@ -616,8 +653,12 @@ PanelWindow {
     HeadlessMediaController {
         id: sharedMpd
         property double lastRouteObservationAt: -1
-        onSnapshotChanged: if (pendingAction === "snapshot" || !snapshot)
-            lastRouteObservationAt = snapshot?.session?.observed === true ? Date.now() : -1
+        onSnapshotChanged: {
+            if (pendingAction === "snapshot" || !snapshot) {
+                lastRouteObservationAt = snapshot?.session?.observed === true ? Date.now() : -1
+                if (snapshot) Qt.callLater(deck.recoverSharedRadio)
+            }
+        }
         intentContext: deck.deferredGestureContext(sharedMpd)
         intentSelectionContext: deck.deferredSelectionContext(sharedMpd)
         routeReady: !deck.dedicatedSetupOwner || deck.dedicatedSetupOwner.preferenceReady

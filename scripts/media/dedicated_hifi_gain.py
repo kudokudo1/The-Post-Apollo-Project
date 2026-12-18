@@ -16,6 +16,7 @@ import subprocess
 
 MPD = Path("/usr/bin/mpd")
 OUTPUT_NAME = "post-apollo-hifi-owned"
+WEATHER_OUTPUT_NAME = "post-apollo-weather-radio-owned"
 CONFIG_NAME = "hifi-mpd.conf"
 SOCKET_NAME = "hifi-mpd.sock"
 
@@ -35,9 +36,12 @@ def _runtime(path: Path) -> Path:
     return path
 
 
-def dedicated_config(runtime: Path, *, target: str, music: Path | None = None) -> str:
+def dedicated_config(runtime: Path, *, target: str, music: Path | None = None,
+                     output_name: str = OUTPUT_NAME) -> str:
     """Construct a one-output config, but do not write it or launch anything."""
     root = _runtime(runtime)
+    if output_name not in (OUTPUT_NAME, WEATHER_OUTPUT_NAME):
+        raise HifiGainError("Unrecognized independent output identity")
     if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", target):
         raise HifiGainError("Hi-Fi output target is not an explicit node name")
     directory = root / "music" if music is None else Path(music)
@@ -54,7 +58,7 @@ log_file "{root}/mpd.log"
 bind_to_address "{root}/{SOCKET_NAME}"
 audio_output {{
     type "pipewire"
-    name "{OUTPUT_NAME}"
+    name "{output_name}"
     target "{target}"
     mixer_type "software"
 }}
@@ -65,10 +69,11 @@ class DedicatedHifiGain:
     """MPD software gain, independent of the shared/default MPD and system sink."""
 
     def __init__(self, runtime: Path, process: subprocess.Popen, *, target: str,
-                 music: Path | None = None):
+                 music: Path | None = None, output_name: str = OUTPUT_NAME):
         self.runtime = _runtime(runtime)
         self.process = process
-        self.expected_config = dedicated_config(self.runtime, target=target, music=music).encode()
+        self.expected_config = dedicated_config(
+            self.runtime, target=target, music=music, output_name=output_name).encode()
         self.config = self.runtime / CONFIG_NAME
         self.sock = self.runtime / SOCKET_NAME
 

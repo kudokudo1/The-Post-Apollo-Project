@@ -100,8 +100,9 @@ assert "managed: true" in cherry and "managedBodyItem: cherryBody" in cherry
 assert "onManagedCloseRequested: root.requestClose(true)" in cherry
 assert cherry.count("PanelWindow {") == 2
 assert "CrossCloseButton {" not in cherry and "ResizeCubeButton {" not in cherry
-assert 'chassisLevel === "compact" ? 562' in cherry
-assert 'chassisLevel === "compact" ? 440' in cherry
+assert 'level === "compact" ? 562' in cherry
+assert 'level === "compact" ? 440' in cherry
+assert "onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)" in cherry
 assert 'label: "×"' not in cherry
 
 company = (ROOT / "widgets/CompanyNetworkW.qml").read_text(encoding="utf-8")

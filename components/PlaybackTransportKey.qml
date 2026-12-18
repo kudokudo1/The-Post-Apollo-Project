@@ -23,7 +23,7 @@ DeckButton {
     readonly property bool compactTransport: compactMaterial !== null
     readonly property bool restingAccent: compactStateSpill && available && !hovered && !pressed
         && (symbol === "play" || symbol === "pause")
-    readonly property color restingAccentInk: symbol === "play" ? Colors.green : Colors.yellow
+    readonly property color restingAccentInk: symbol === "play" ? Colors.omnitrix : Colors.yellow
     readonly property color compactInk: recessedUnavailable ? unavailableInkFloor
         : !available || pressed ? Colors.black
         : hovered ? Colors.orange : restingAccent ? restingAccentInk : Colors.white

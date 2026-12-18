@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../components"
 
 // Physical-style browser controls. Search entry and media actions live
@@ -41,6 +42,38 @@ Item {
             onTriggered: bay.deckHost.toggleCatalogSource()
         }
 
+
+        // Physical reveal outside the input's unchanged inner magenta rim.
+        Shape {
+            id: searchCut
+            objectName: "mediaDeckOuterSearchBevel"
+            anchors.fill: queryBezel
+            anchors.margins: -3
+            opacity: bay.decorationOpacity
+            readonly property color shade: Qt.darker(bay.plasticMaterial.recess, 2.35)
+            ShapePath {
+                strokeWidth: -1
+                fillColor: searchCut.shade
+                startX: 0; startY: 0
+                PathLine { x: searchCut.width; y: 0 }
+                PathLine { x: searchCut.width - 3; y: 3 }
+                PathLine { x: 3; y: 3 }
+                PathLine { x: 3; y: searchCut.height - 3 }
+                PathLine { x: 0; y: searchCut.height }
+                PathLine { x: 0; y: 0 }
+            }
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Qt.alpha(bay.plasticMaterial.highlight, 0.38)
+                startX: searchCut.width; startY: 0
+                PathLine { x: searchCut.width; y: searchCut.height }
+                PathLine { x: 0; y: searchCut.height }
+                PathLine { x: 3; y: searchCut.height - 3 }
+                PathLine { x: searchCut.width - 3; y: searchCut.height - 3 }
+                PathLine { x: searchCut.width - 3; y: 3 }
+                PathLine { x: searchCut.width; y: 0 }
+            }
+        }
 
         Rectangle {
             id: queryBezel
@@ -259,6 +292,7 @@ Item {
             SelectorJoystick {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
+                exposedGrabOutline: true
                 anchors.centerIn: parent
                 interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
                     && bay.deckHost.browseItems.length > 0 && !bay.controller.busy

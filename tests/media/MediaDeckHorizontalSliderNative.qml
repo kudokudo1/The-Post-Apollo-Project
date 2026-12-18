@@ -86,6 +86,18 @@ ShellRoot {
                             && named(picker,"selectorInsetVerticalTrack") && named(browser,"mediaDeckSearchPlasticRecess")
                             && !named(vs,"selectorInsetPlasticFace"), "all requested grooves, no vertical mixer change")) return;
                 if (!verify(native.capture(seek,stencil + "/after.png"), "engraved native paint")) return;
+                const bevel = named(browser, "mediaDeckOuterSearchBevel");
+                const bezel = named(browser, "mediaDeckSearchBezel");
+                const joystick = named(browser, "mediaDeckTuningJoystick");
+                const outline = named(joystick, "selectorJoystickExposedGrabOutline");
+                const wash = named(joystick, "selectorJoystickGrabWash");
+                if (!verify(bevel && bevel.width === bezel.width + 6 && bevel.height === bezel.height + 6
+                            && outline && !outline.visible && !wash.visible, "outside bezel / no idle ring")) return;
+                joystick.dragging = true;
+                if (!verify(outline.visible && wash.visible && Qt.colorEqual(outline.border.color, Colors.orange)
+                            && outline.border.width === 1 && outline.width === wash.width,
+                            "pressed orange stroke follows center wash, not outer socket")) return;
+                joystick.dragging = false;
                 if (!verify(native.typeSearch(query) && browser.searchEditing && browser.queryText.toLowerCase() === "hi"
                             && searches === 1,"search focus, typing and Return")) return;
                 const pickSlot = named(picker,"selectorInsetVerticalTrack");

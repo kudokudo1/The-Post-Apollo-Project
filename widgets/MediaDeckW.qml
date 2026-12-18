@@ -53,7 +53,7 @@ PanelWindow {
                 fillGradient: LinearGradient {
                     x1: 0; x2: 0; y1: 0; y2: pocket.inner
                     GradientStop { position: 0; color: pocket.shadow }
-                    GradientStop { position: 0.28; color: pocket.shadow }
+                    GradientStop { position: 0.14; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.width; y: 0 }
@@ -66,7 +66,7 @@ PanelWindow {
                 fillGradient: LinearGradient {
                     x1: 0; x2: pocket.inner; y1: 0; y2: 0
                     GradientStop { position: 0; color: pocket.shadow }
-                    GradientStop { position: 0.24; color: pocket.shadow }
+                    GradientStop { position: 0.12; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.inner }
@@ -79,7 +79,7 @@ PanelWindow {
                 fillGradient: LinearGradient {
                     x1: pocket.width; x2: pocket.width - pocket.inner; y1: 0; y2: 0
                     GradientStop { position: 0; color: Qt.alpha(pocket.reflection, 0.27) }
-                    GradientStop { position: 0.26; color: pocket.shadow }
+                    GradientStop { position: 0.13; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.width; y: pocket.height }
@@ -92,12 +92,20 @@ PanelWindow {
                 fillGradient: LinearGradient {
                     x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.inner
                     GradientStop { position: 0; color: pocket.reflection }
-                    GradientStop { position: 0.26; color: pocket.shadow }
+                    GradientStop { position: 0.13; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width; y: pocket.height }
+            }
+            ShapePath {
+                objectName: "mediaDeckTopLeftPocketMitre"
+                strokeWidth: 1
+                strokeColor: Qt.alpha(pocket.plasticHighlight, 0.62)
+                fillColor: "transparent"
+                startX: 0.75; startY: 0.75
+                PathLine { x: pocket.inner - 1; y: pocket.inner - 1 }
             }
         }
 

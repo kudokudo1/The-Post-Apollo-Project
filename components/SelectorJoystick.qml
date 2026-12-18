@@ -4,6 +4,7 @@ import QtQuick.Window
 
 Item {
     id: stick
+    property bool exposedGrabOutline: false
     width: 136
     height: 160
     property bool interactive: true
@@ -355,13 +356,24 @@ Item {
                 // enamel with a 1px orange border. No shadow leaks off this disk.
                 color: Qt.alpha(Colors.yellow, 0.80)
                 border.color: Colors.orange
-                border.width: 1
+                border.width: stick.exposedGrabOutline ? 0 : 1
                 visible: stick.dragging
             }
             Rectangle {
                 anchors.fill: parent;radius:width/2;color:stick.shadowColor
                 opacity:stick.depressed?0.55:0
                 Behavior on opacity {NumberAnimation {duration:90}}
+            }
+            // The deck's edge remains visible above the depressed cap tint.
+            Rectangle {
+                objectName: "selectorJoystickExposedGrabOutline"
+                anchors.fill: innerPad
+                anchors.margins: 1
+                radius: width / 2
+                color: "transparent"
+                border.color: Colors.orange
+                border.width: 1
+                visible: stick.exposedGrabOutline && stick.dragging
             }
         }
         MouseArea {

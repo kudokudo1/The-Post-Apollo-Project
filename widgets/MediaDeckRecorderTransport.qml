@@ -69,7 +69,7 @@ Item {
         id: controls
         objectName: "mediaDeckRecorderPianoRow"
         anchors.fill: parent
-        spacing: 4
+        spacing: 2
         readonly property int slotWidth: Math.floor((width - 3 * spacing) / 4)
         Repeater {
             model: ["record", "play", "stop"]
@@ -100,45 +100,70 @@ Item {
                 alternateFace: Component {
                     Item {
                         anchors.fill: parent
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 2
-                            color: recorder.material?.recess ?? Colors.dark
-                        }
-                        Rectangle {
+                        Canvas {
                             id: cap
                             objectName: "mediaDeckRecorderPianoCap"
-                            anchors { left: parent.left; right: parent.right
-                                      leftMargin: 1; rightMargin: 1 }
-                            y: key.pressed ? 4 : 0
-                            height: Math.max(0, parent.height - y - 1)
-                            radius: 2
-                            border.width: 1
-                            border.color: key.hovered ? "#e9d4ba" : "#97889a"
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: key.available ? "#f4e9dc" : "#b8a8ab" }
-                                GradientStop { position: 0.78; color: key.available ? "#daccbf" : "#9f8e96" }
-                                GradientStop { position: 1; color: "#aa979b" }
+                            anchors.fill: parent
+                            readonly property bool cutCorner: key.modelData === "record"
+                            readonly property bool sunk: key.pressed
+                            readonly property bool lit: key.hovered
+                            onSunkChanged: requestPaint()
+                            onLitChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                const w = width, h = height;
+                                const y = sunk ? 5 : 2;
+                                function face(top, inset) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(inset, top);
+                                    ctx.lineTo(w - inset, top);
+                                    ctx.lineTo(w - inset, h - inset);
+                                    if (cutCorner) {
+                                        ctx.lineTo(10 + inset, h - inset);
+                                        ctx.lineTo(inset, h - 10 - inset);
+                                    } else {
+                                        ctx.lineTo(inset, h - inset);
+                                    }
+                                    ctx.closePath();
+                                }
+                                face(0, 0);
+                                ctx.fillStyle = recorder.material?.recess ?? Colors.dark;
+                                ctx.fill();
+                                face(y, 0.5);
+                                ctx.save();
+                                ctx.clip();
+                                const g = ctx.createLinearGradient(0, y, w * 0.30, h);
+                                g.addColorStop(0, sunk ? "#61596e" : lit ? "#b7adbe" : "#9b92a5");
+                                g.addColorStop(0.15, sunk ? "#484050" : "#7c7287");
+                                g.addColorStop(0.82, sunk ? "#35303f" : "#60566d");
+                                g.addColorStop(1, sunk ? "#41374a" : "#786e83");
+                                ctx.fillStyle = g;
+                                ctx.fillRect(0, y, w, h);
+                                for (let row = y + 2; row < h - 1; row += 2) {
+                                    ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (row * 17 % 43) / 650);
+                                    ctx.fillRect(1, row, w - 2, 1);
+                                }
+                                ctx.restore();
+                                ctx.strokeStyle = sunk ? "#53485d" : "#b1a8be";
+                                ctx.lineWidth = 1;
+                                ctx.beginPath();
+                                ctx.moveTo(1, y + 0.5);
+                                ctx.lineTo(w - 1, y + 0.5);
+                                ctx.stroke();
                             }
-                            Behavior on y { NumberAnimation { duration: 65 } }
-                            Rectangle {
-                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                                          leftMargin: 2; rightMargin: 2; bottomMargin: 2 }
-                                height: key.pressed ? 1 : 4
-                                radius: 1
-                                color: "#987f80"
-                            }
-                            MediaTransportGlyph {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 11
-                                width: Math.min(parent.width - 5, 24)
-                                height: width
-                                symbol: key.action
-                                ink: key.modelData === "record"
-                                    ? (recorder.recording ? Colors.red : "#6c2332") : "#2d1c2d"
-                                opacity: key.available || recorder.recording ? 1 : 0.64
-                            }
+                        }
+                        MediaTransportGlyph {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: Math.round(parent.height * 0.19) + (key.pressed ? 3 : 0)
+                            width: Math.min(parent.width - 5, 18)
+                            height: width
+                            symbol: key.action
+                            ink: key.modelData === "record"
+                                ? (recorder.recording ? Colors.red : "#ffc085") : "#211727"
+                            opacity: key.available || recorder.recording ? 1 : 0.76
                         }
                     }
                 }

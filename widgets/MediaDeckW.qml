@@ -963,9 +963,7 @@ PanelWindow {
     // texture source separate from the shadow, and retire it when hidden.
     component MediaDeckWeatherRadioMode: Item {
         id: panel
-        property var material: null
         property var observation: null
-        signal openRequested()
 
         Column {
             anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -981,19 +979,7 @@ PanelWindow {
                         : panel.observation.state === "pause" ? "PAUSED" : "READY")
                         + (panel.observation.level === null ? "" : " / VOL " + panel.observation.level + "%")
             }
-            ActionButton {
-                objectName: "mediaDeckOpenWeatherRadio"
-                width: Math.min(154, parent.width)
-                height: 23
-                label: "OPEN WEATHER RADIO"
-                labelPixelSize: 10
-                available: panel.visible
-                moldedInkStates: !!panel.material
-                plasticMaterial: panel.material
-                idleFillColor: panel.material?.base ?? Colors.black
-                idleBorderColor: panel.material?.edge ?? Colors.dark
-                onClicked: if (available) panel.openRequested()
-            }
+
         }
     }
 
@@ -1669,9 +1655,7 @@ PanelWindow {
                         bottom: parent.bottom; bottomMargin: 26
                     }
                     visible: deck.weatherBrowserVisible
-                    material: deck.plasticMaterial
                     observation: deck.weatherRadioStatus
-                    onOpenRequested: deck.openWeatherRadio()
                 }
                 Flickable {
                     id: resultViewport
@@ -2322,17 +2306,24 @@ PanelWindow {
                         volumeActionPlastic: deck.plasticMaterial
                         insetPlastic: deck.sliderPlastic
                         objectName: "mediaDeckOwnedGain"
-                        folderActionVisible: hifiSetup.visible
-                        folderActionAvailable: !deck.hifiOutputOpen && hifiSetup.canChooseFolder
-                        onFolderRequested: hifiSetup.chooseFolder()
+                        rightActionVisible: deck.weatherBrowserVisible || hifiSetup.visible
+                        rightActionAvailable: deck.menuOpen && !deck.hifiOutputOpen
+                            && (deck.weatherBrowserVisible || hifiSetup.canChooseFolder)
+                        rightActionObjectName: deck.weatherBrowserVisible ? "mediaDeckOpenWeatherRadio" : "hifi-select-folder"
+                        rightActionLabel: deck.weatherBrowserVisible ? "OPEN WEATHER RADIO" : "FOLDER"
+                        rightActionAccessibleName: deck.weatherBrowserVisible ? "Open Weather Radio" : "Choose the Hi-Fi Library folder"
+                        rightActionPreferredWidth: deck.weatherBrowserVisible ? 120 : 0
+                        onRightActionRequested: {
+                            if (deck.weatherBrowserVisible) deck.openWeatherRadio();
+                            else hifiSetup.chooseFolder();
+                        }
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
                             left: parent.left; right: parent.right
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
-                        enabled: !deck.weatherBrowserVisible
-                        monitoring: deck.menuOpen && visible && enabled
+                        monitoring: deck.menuOpen && visible && !deck.weatherBrowserVisible
                             && (deck.splitRadioView ? splitRadioMpd.permittedRoute
                                 : deck.playbackController === ownedMpd && ownedMpd.permittedRoute
                                     && (!ownedMpd.loaded || ownedMpd.loaded.ref?.source === "local-mpd"

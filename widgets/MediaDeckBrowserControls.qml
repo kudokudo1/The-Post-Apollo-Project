@@ -269,9 +269,9 @@ Item {
                         height: beanMoldedFace ? (beanFacesLeft ? faceCluster.beanWidth : faceCluster.beanHeight) : width
                         label: modelData.key
                         labelCenterOffsetX: beanFacesLeft ? 1.5 : 0
-                        idleContentGlowColor: selectKey ? Colors.green : backKey ? Colors.red
+                        idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
-                        idleForegroundColor: idleContentGlowColor
+                        idleForegroundColor: selectKey ? Colors.green : idleContentGlowColor
                         labelPixelSize: selectKey ? 16 : 13
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)

@@ -152,7 +152,9 @@ ShellRoot {
                 && !x.containmentMask.contains(Qt.point(x.width/2, x.height * 0.92))
                 && y.containmentMask.contains(Qt.point(y.width * 0.74, y.height/2))
                 && !y.containmentMask.contains(Qt.point(y.width * 0.08, y.height/2))
-                && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.green,Colors.red,Colors.cyan,Colors.yellow][i])
+                && Qt.colorEqual(a.idleForegroundColor, Colors.green)
+                && [b,x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
+                && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.omnitrix,Colors.red,Colors.cyan,Colors.yellow][i])
                     && Qt.colorEqual(key.idleFillColor,browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight)),
                 "shaped hit masks; per-key idle light only, one plastic palette")) return false;

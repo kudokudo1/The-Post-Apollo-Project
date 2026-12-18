@@ -42,9 +42,9 @@ Item {
                 // flat end. Keep the center and upper curl separate.
                 const upperTip = surface.button.beanFacesLeft ? Math.max(0,-t) : 0;
                 const lower = surface.button.beanFacesLeft ? Math.max(0,(t-.18)/.82) : 0;
-                const fullness = .92*Math.sin(Math.PI*lower);
+                const fullness = (.92+.12*lower)*Math.sin(Math.PI*lower);
                 const broad = depth + fullness*(2*depth-1)*Math.min(depth,1-depth);
-                const curl = broad + (.46*upperTip*upperTip*upperTip
+                const curl = broad + (.54*upperTip*upperTip*upperTip
                     + .14*lower*lower*lower*lower)*(1-broad);
                 return surface.button.beanFacesLeft
                     ? pairPoint(x,y,curl,w,h,outerSocket)

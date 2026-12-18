@@ -1491,7 +1491,7 @@ PanelWindow {
                             bottom: modeRow.top
                             bottomMargin: 2
                         }
-                        height: 12
+                        height: 15
                         spacing: 4
                         Repeater {
                             model: ["Source", "Results", "Now"]
@@ -1501,7 +1501,7 @@ PanelWindow {
                                 required property string modelData
                                 objectName: "mediaDeckBrowserLamp_" + modelData
                                 width: 7
-                                height: 12
+                                height: browserViewLamps.height
                                 readonly property bool lit: deck.menuOpen && deck.transportMode === "mpd"
                                     && deck.navigationZone === index
                                 Accessible.role: Accessible.StaticText
@@ -1511,13 +1511,13 @@ PanelWindow {
                                     fillColor: deck.housingMaterial.recess
                                     strokeColor: Qt.alpha(deck.housingMaterial.highlight, .66)
                                     strokeWidth: 1
-                                    PathSvg { path: "M 2 1 H 5 L 6 2 V 10 L 5 11 H 2 L 1 10 V 2 Z" }
+                                    PathSvg { path: "M 2 1 H 5 L 6 2 V 13 L 5 14 H 2 L 1 13 V 2 Z" }
                                 }
                                 ShapePath {
                                     strokeWidth: 1
                                     strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
                                     fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
-                                    PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 8.9 L 4 9.6 H 3 L 2.3 8.9 V 3.1 Z" }
+                                    PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 11.9 L 4 12.6 H 3 L 2.3 11.9 V 3.1 Z" }
                                 }
                             }
                         }

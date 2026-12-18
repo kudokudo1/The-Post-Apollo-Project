@@ -391,11 +391,14 @@ ShellRoot {
                         const materialInk = arc.item.ink;
                         const materialStrength = arc.item.strength;
                         const arcPos = arc.mapToItem(selectKey,0,0).y;
+                        const greenPair = () => Qt.colorEqual(selectKey.foregroundColor, Components.Colors.green)
+                            && Qt.colorEqual(selectKey.contentGlowColor, Components.Colors.omnitrix);
+                        if (!h.require(greenPair() && selectKey.available, "available A idle engraving and halo hues")) return;
                         keyInput.mouseMove(selectKey,selectKey.width/2,selectKey.height/2);
-                        const neutralHover = selectKey.hovered && Qt.colorEqual(arc.item.ink, materialInk)
+                        const neutralHover = selectKey.hovered && greenPair() && Qt.colorEqual(arc.item.ink, materialInk)
                             && arc.item.strength === materialStrength;
                         keyInput.mousePress(selectKey,selectKey.width/2,selectKey.height/2);
-                        const neutralPress = selectKey.pressed && Qt.colorEqual(arc.item.ink, materialInk)
+                        const neutralPress = selectKey.pressed && greenPair() && Qt.colorEqual(arc.item.ink, materialInk)
                             && arc.item.strength === materialStrength
                             && arc.mapToItem(selectKey,0,0).y === arcPos + selectKey.plasticTravel;
                         keyInput.mouseMove(selectKey,-10,-10);
@@ -420,7 +423,10 @@ ShellRoot {
                                 "Back preserves source and loading authority")) return;
                         controller.snapshot = stored;
                         deck.navigationZone = zone;
-                    } else if (!h.require(keys.every(key => !key.available), "Empress has no local browser actions"))
+                    } else if (!h.require(keys.every(key => !key.available)
+                            && Qt.colorEqual(selectKey.foregroundColor, Components.Colors.black)
+                            && selectKey.effectiveContentGlowOpacity===0,
+                            "Empress refuses local browser keys and A emits no light"))
                         return;
                     h.testedFaceMode = mode;
                     console.info("HIFI_BROWSER_FACE_REAL_DECK_PASS", mode, frame.width);

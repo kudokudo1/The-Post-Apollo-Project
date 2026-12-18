@@ -249,6 +249,8 @@ Item {
                 }
                 readonly property int keySize: Math.max(18, Math.min(36, Math.floor((faceControls.width-8)/3)))
                 readonly property int selectSize: Math.round((keySize - 7) * Math.sqrt(2.5)) + 11
+                // Grow A about its center without moving the neighboring registration.
+                readonly property int selectCapGrowth: 4
                 readonly property int beanHeight: Math.round(keySize * 0.53) + 3
                 readonly property int beanWidth: Math.round(selectSize * 0.93)
                 readonly property int beanX: Math.floor((selectSize - beanWidth)/2)
@@ -300,11 +302,11 @@ Item {
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
                         // B's optical offset does not move Y or its layout datum.
-                        x: selectKey ? 0 : backKey ? faceCluster.adjustedBackX + 4
+                        x: selectKey ? -faceCluster.selectCapGrowth / 2 : backKey ? faceCluster.adjustedBackX + 4
                             : modelData.key === "X" ? faceCluster.beanX : faceCluster.viewX
-                        y: selectKey ? faceCluster.selectY : backKey ? faceCluster.adjustedBackY + 5
+                        y: selectKey ? faceCluster.selectY - faceCluster.selectCapGrowth / 2 : backKey ? faceCluster.adjustedBackY + 5
                             : modelData.key === "X" ? 0 : faceCluster.viewY
-                        width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize
+                        width: selectKey ? faceCluster.selectSize + faceCluster.selectCapGrowth : backKey ? faceCluster.keySize
                             : beanFacesLeft ? faceCluster.beanHeight : faceCluster.beanWidth
                         height: beanMoldedFace ? (beanFacesLeft ? faceCluster.beanWidth : faceCluster.beanHeight) : width
                         label: modelData.key

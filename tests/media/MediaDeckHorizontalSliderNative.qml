@@ -169,13 +169,13 @@ ShellRoot {
         const visibleL = resultsMeasure.boundingRect("l");
         const gapCenter = results.mapToItem(diamond, start +
             (visibleU.x + visibleU.width + resultsMeasure.advanceWidth("u") + visibleL.x)/2,0).x;
-        const centers = Math.hypot(b.x + (b.width-a.width)/2,b.y + (b.height-a.height)/2-a.y);
-        if (!verify(a && b && x && y && a.x === 0 && y.x >= a.x + a.width + 3
-                && x.y + x.height === a.y - 3 && y.y + y.height === b.y - 9
+        const centers = Math.hypot(b.x + (b.width-a.width)/2-a.x,b.y + (b.height-a.height)/2-a.y);
+        if (!verify(a && b && x && y && a.x === -2 && y.x >= a.x + a.width + 1
+                && x.y + x.height === a.y - 1 && y.y + y.height === b.y - 9
                 && y.height > y.width && y.x < b.x + b.width && y.x + y.width > b.x
                 && Math.abs(b.x + b.width/2 - (gapCenter + 4)) <= 0.5
                 && centers >= (a.width + b.width)/2 + 1
-                && Math.abs(Math.pow(((a.circularCapDiameter - 4) / b.circularCapDiameter), 2) - 2.5) < 0.08,
+                && Math.abs(Math.pow(((a.circularCapDiameter - 8) / b.circularCapDiameter), 2) - 2.5) < 0.08,
                 "Y stays fixed and B moves four right and five down from its registration")) return false;
         console.info("HIFI_UPRIGHT_Y_GEOMETRY", browser.width, y.width, y.height,
             b.x+b.width/2,gapCenter,b.y,centers-(a.width+b.width)/2);
@@ -196,7 +196,7 @@ ShellRoot {
                     && Math.abs(stickCenter + 60.5 - mirroredEdge) <= 0.5
                     && stickX - stickCenter === 58.5 && Math.abs(stickX + 2 - mirroredEdge) <= 0.5,
                     "original socket center mirrors rail; backing is exactly 2px inset")) return false;
-        if (!verify(gap >= 6 && gap <= 8 && right <= -6 && alignment < 1
+        if (!verify(gap >= 6 && gap <= 8 && a.mapToItem(picker,0,0).x - picker.width >= 4 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;
         if (!verify([a,b].every(key => key.circularMoldedFace && key.containmentMask && key.width === key.height)

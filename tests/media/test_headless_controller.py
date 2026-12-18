@@ -40,7 +40,8 @@ class FakeMpd:
             needle = args[1].lower()
             lines = []
             for path, title in self.entries.items():
-                if needle in title.lower() or needle in path.lower():
+                haystack = path if args[0] == "file" else title
+                if needle in haystack.lower():
                     lines.extend(["file: " + path, "Title: " + title])
             return lines
         if command == "lsinfo":
@@ -420,6 +421,34 @@ class SocketApiTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join(timeout=3)
+
+
+
+
+
+class LibraryFilenameSearchTests(unittest.TestCase):
+    def test_untagged_filename_browse_and_duplicate_match(self):
+        from headless_mpd import LocalMpdSource
+        backend = FakeMpd()
+        backend.entries = {"Album/The Bird Song.mp3": "",
+                           "Album/Other.mp3": "Bird Song",
+                           "Album/Bird Song Live.mp3": "Bird Song live"}
+        source = LocalMpdSource(backend)
+        result = source.search("Bird Song")
+        self.assertEqual([x["title"] for x in result["items"]],
+                         ["Bird Song", "Bird Song live", "The Bird Song.mp3"])
+        self.assertEqual(len(source.search("")["items"]), 3)
+        self.assertEqual(backend.calls[-1], ("search", "file", "", "window", "0:101"))
+
+    def test_capped_library_browse_does_not_return_streams(self):
+        from headless_mpd import LocalMpdSource
+        backend = FakeMpd()
+        backend.entries = {f"Album/Track {i}.mp3": "" for i in range(101)}
+        backend.entries["https://example.test/Track.mp3"] = "Track"
+        result = LocalMpdSource(backend).search("")
+        self.assertEqual(len(result["items"]), 100)
+        self.assertTrue(result["truncated"])
+        self.assertTrue(all(x["ref"]["source"] == "local-mpd" for x in result["items"]))
 
 
 if __name__ == "__main__":

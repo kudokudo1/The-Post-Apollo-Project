@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!--Unlit engraving from remote-search-telescope.svg: reflected lip, cut wall, black floor.-->
+  <g transform="translate(0.4 0.85)">
+    <g transform="translate(32 0) scale(-1 1)">
+      <g stroke-width="1" fill="none" stroke-linejoin="miter">
+        <path d="M14 19.5 L8.6 28.6 M14 19.5 L14 29.2 M14 19.5 L19.4 28.6" stroke="#52405d" />
+        <g fill="#52405d" stroke="none">
+          <polygon points="7.738,28.093 9.462,29.107 8.349,31 6.029,31" />
+          <polygon points="20.262,28.093 18.538,29.107 19.651,31 21.971,31" />
+          <rect x="13" y="29.2" width="2" height="1.8" />
+        </g>
+        <path d="M14 16.6 V19.5" stroke="#52405d" />
+      </g>
+      <path d="M12.1 19.6 L9.55 22.15" stroke="#52405d" stroke-width="1" />
+      <path d="M9.55 22.15 L8.42 23.28" stroke="#52405d" stroke-width="1.6" />
+      <polygon points="11.8,18.9 14.7,18.9 15.1,19.3 15.1,20.3 13.2,20.3 12.52,20.02 11.68,19.18" fill="#52405d" />
+      <g transform="rotate(-30 14 14)" stroke-width="1" stroke-linejoin="miter">
+        <defs>
+          <mask id="lip-hoodcut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <path d="M26.4 10.1 L25.4 10.45 C24.1 11.6 24.1 16.4 25.4 17.55 L26.4 17.9 Z" fill="#000" />
+          </mask>
+          <mask id="lip-minicut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <path d="M21.7 6.6 L21.2 6.8 C20.7 7.4 20.7 9 21.2 9.6 L21.7 9.8 Z" fill="#000" />
+          </mask>
+          <mask id="lip-sightcut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <rect x="16.1" y="5.8" width="2.2" height="0.7" fill="#000" />
+          </mask>
+        </defs>
+        <path d="M0.5 12.8 H5 V15.2 H0.5 Z" fill="none" stroke="#52405d" />
+        <path d="M4.25 12.8 V15.2" stroke="#52405d" stroke-width="0.5" />
+        <path d="M11 11.5 V16.5" stroke="#52405d" />
+        <path d="M5 12 H12 V16 H5 Z" fill="none" stroke="#52405d" />
+        <polygon points="6,14.25 10.5,14.25 10.5,15 6,15" fill="#52405d" />
+        <path d="M23 11 L25 10 H26.5 V18 H25 L23 17 Z" fill="#52405d" stroke="#52405d" mask="url(#lip-hoodcut)" />
+        <path d="M29.43 13.27 L24.9 13.59" stroke="#52405d" stroke-width="0.6" stroke-dasharray="0.908 0.863 1 0.863 0.908 100" />
+        <path d="M23 11 H12 V17 H23" fill="none" stroke="#52405d" />
+        <path d="M15.5 9.5 V10.5 M18.2 9.5 V10.5" stroke="#52405d" />
+        <path d="M19.9 6.7 L20.9 6.25 H22 V10.15 H20.9 L19.9 9.7 Z" fill="#52405d" mask="url(#lip-minicut)" />
+        <path d="M19.9 7.075 H14.375 V9.325 H19.9" fill="none" stroke="#52405d" stroke-width="0.75" mask="url(#lip-sightcut)" />
+        <polygon points="15,8.4 18.75,8.4 18.75,8.7 15,8.7" fill="#52405d" />
+        <rect x="18.3" y="7.45" width="0.9" height="1.5" fill="#52405d" />
+        <rect x="12.9" y="7.6" width="1.1" height="1.2" fill="#52405d" />
+        <rect x="11.3" y="7.4" width="1.6" height="1.6" fill="none" stroke="#52405d" stroke-width="0.4" />
+        <rect x="15.9" y="5.6" width="2.6" height="1.1" fill="none" stroke="#52405d" stroke-width="0.4" />
+        <rect x="17.7" y="5.4" width="1.0" height="1.5" fill="#52405d" />
+        <path d="M19.7 6.7 V9.7" stroke="#52405d" stroke-width="0.4" />
+        <polygon points="13,15.25 22.5,15.25 22.5,16 13.25,16 13,15.75" fill="#52405d" />
+        <rect x="15.5" y="11.5" width="2.7" height="5" fill="#52405d" />
+        <path d="M22.75 10.5 V17.5" stroke="#52405d" stroke-width="0.5" />
+      </g>
+      <g transform="rotate(2 14 14)">
+        <path transform="translate(28.3 3.6) scale(0.26)" d="M0 -12 Q2 -2 12 0 Q2 2 0 12 Q-2 2 -12 0 Q-2 -2 0 -12Z" fill="#52405d" />
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-0.48 0)">
+    <g transform="translate(32 0) scale(-1 1)">
+      <g stroke-width="1" fill="none" stroke-linejoin="miter">
+        <path d="M14 19.5 L8.6 28.6 M14 19.5 L14 29.2 M14 19.5 L19.4 28.6" stroke="#040207" />
+        <g fill="#040207" stroke="none">
+          <polygon points="7.738,28.093 9.462,29.107 8.349,31 6.029,31" />
+          <polygon points="20.262,28.093 18.538,29.107 19.651,31 21.971,31" />
+          <rect x="13" y="29.2" width="2" height="1.8" />
+        </g>
+        <path d="M14 16.6 V19.5" stroke="#040207" />
+      </g>
+      <path d="M12.1 19.6 L9.55 22.15" stroke="#040207" stroke-width="1" />
+      <path d="M9.55 22.15 L8.42 23.28" stroke="#040207" stroke-width="1.6" />
+      <polygon points="11.8,18.9 14.7,18.9 15.1,19.3 15.1,20.3 13.2,20.3 12.52,20.02 11.68,19.18" fill="#040207" />
+      <g transform="rotate(-30 14 14)" stroke-width="1" stroke-linejoin="miter">
+        <defs>
+          <mask id="wall-hoodcut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <path d="M26.4 10.1 L25.4 10.45 C24.1 11.6 24.1 16.4 25.4 17.55 L26.4 17.9 Z" fill="#000" />
+          </mask>
+          <mask id="wall-minicut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <path d="M21.7 6.6 L21.2 6.8 C20.7 7.4 20.7 9 21.2 9.6 L21.7 9.8 Z" fill="#000" />
+          </mask>
+          <mask id="wall-sightcut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <rect x="16.1" y="5.8" width="2.2" height="0.7" fill="#000" />
+          </mask>
+        </defs>
+        <path d="M0.5 12.8 H5 V15.2 H0.5 Z" fill="none" stroke="#040207" />
+        <path d="M4.25 12.8 V15.2" stroke="#040207" stroke-width="0.5" />
+        <path d="M11 11.5 V16.5" stroke="#040207" />
+        <path d="M5 12 H12 V16 H5 Z" fill="none" stroke="#040207" />
+        <polygon points="6,14.25 10.5,14.25 10.5,15 6,15" fill="#040207" />
+        <path d="M23 11 L25 10 H26.5 V18 H25 L23 17 Z" fill="#040207" stroke="#040207" mask="url(#wall-hoodcut)" />
+        <path d="M29.43 13.27 L24.9 13.59" stroke="#040207" stroke-width="0.6" stroke-dasharray="0.908 0.863 1 0.863 0.908 100" />
+        <path d="M23 11 H12 V17 H23" fill="none" stroke="#040207" />
+        <path d="M15.5 9.5 V10.5 M18.2 9.5 V10.5" stroke="#040207" />
+        <path d="M19.9 6.7 L20.9 6.25 H22 V10.15 H20.9 L19.9 9.7 Z" fill="#040207" mask="url(#wall-minicut)" />
+        <path d="M19.9 7.075 H14.375 V9.325 H19.9" fill="none" stroke="#040207" stroke-width="0.75" mask="url(#wall-sightcut)" />
+        <polygon points="15,8.4 18.75,8.4 18.75,8.7 15,8.7" fill="#040207" />
+        <rect x="18.3" y="7.45" width="0.9" height="1.5" fill="#040207" />
+        <rect x="12.9" y="7.6" width="1.1" height="1.2" fill="#040207" />
+        <rect x="11.3" y="7.4" width="1.6" height="1.6" fill="none" stroke="#040207" stroke-width="0.4" />
+        <rect x="15.9" y="5.6" width="2.6" height="1.1" fill="none" stroke="#040207" stroke-width="0.4" />
+        <rect x="17.7" y="5.4" width="1.0" height="1.5" fill="#040207" />
+        <path d="M19.7 6.7 V9.7" stroke="#040207" stroke-width="0.4" />
+        <polygon points="13,15.25 22.5,15.25 22.5,16 13.25,16 13,15.75" fill="#040207" />
+        <rect x="15.5" y="11.5" width="2.7" height="5" fill="#040207" />
+        <path d="M22.75 10.5 V17.5" stroke="#040207" stroke-width="0.5" />
+      </g>
+      <g transform="rotate(2 14 14)">
+        <path transform="translate(28.3 3.6) scale(0.26)" d="M0 -12 Q2 -2 12 0 Q2 2 0 12 Q-2 2 -12 0 Q-2 -2 0 -12Z" fill="#040207" />
+      </g>
+    </g>
+  </g>
+  <g transform="translate(0 0)">
+    <g transform="translate(32 0) scale(-1 1)">
+      <g stroke-width="1" fill="none" stroke-linejoin="miter">
+        <path d="M14 19.5 L8.6 28.6 M14 19.5 L14 29.2 M14 19.5 L19.4 28.6" stroke="#1b0623" />
+        <g fill="#1b0623" stroke="none">
+          <polygon points="7.738,28.093 9.462,29.107 8.349,31 6.029,31" />
+          <polygon points="20.262,28.093 18.538,29.107 19.651,31 21.971,31" />
+          <rect x="13" y="29.2" width="2" height="1.8" />
+        </g>
+        <path d="M14 16.6 V19.5" stroke="#1b0623" />
+      </g>
+      <path d="M12.1 19.6 L9.55 22.15" stroke="#1b0623" stroke-width="1" />
+      <path d="M9.55 22.15 L8.42 23.28" stroke="#1b0623" stroke-width="1.6" />
+      <polygon points="11.8,18.9 14.7,18.9 15.1,19.3 15.1,20.3 13.2,20.3 12.52,20.02 11.68,19.18" fill="#1b0623" />
+      <g transform="rotate(-30 14 14)" stroke-width="1" stroke-linejoin="miter">
+        <defs>
+          <mask id="floor-hoodcut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <path d="M26.4 10.1 L25.4 10.45 C24.1 11.6 24.1 16.4 25.4 17.55 L26.4 17.9 Z" fill="#000" />
+          </mask>
+          <mask id="floor-minicut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <path d="M21.7 6.6 L21.2 6.8 C20.7 7.4 20.7 9 21.2 9.6 L21.7 9.8 Z" fill="#000" />
+          </mask>
+          <mask id="floor-sightcut" maskUnits="userSpaceOnUse" x="-20" y="-20" width="80" height="80">
+            <rect x="-20" y="-20" width="80" height="80" fill="#fff" />
+            <rect x="16.1" y="5.8" width="2.2" height="0.7" fill="#000" />
+          </mask>
+        </defs>
+        <path d="M0.5 12.8 H5 V15.2 H0.5 Z" fill="none" stroke="#1b0623" />
+        <path d="M4.25 12.8 V15.2" stroke="#1b0623" stroke-width="0.5" />
+        <path d="M11 11.5 V16.5" stroke="#1b0623" />
+        <path d="M5 12 H12 V16 H5 Z" fill="none" stroke="#1b0623" />
+        <polygon points="6,14.25 10.5,14.25 10.5,15 6,15" fill="#1b0623" />
+        <path d="M23 11 L25 10 H26.5 V18 H25 L23 17 Z" fill="#1b0623" stroke="#1b0623" mask="url(#floor-hoodcut)" />
+        <path d="M29.43 13.27 L24.9 13.59" stroke="#1b0623" stroke-width="0.6" stroke-dasharray="0.908 0.863 1 0.863 0.908 100" />
+        <path d="M23 11 H12 V17 H23" fill="none" stroke="#1b0623" />
+        <path d="M15.5 9.5 V10.5 M18.2 9.5 V10.5" stroke="#1b0623" />
+        <path d="M19.9 6.7 L20.9 6.25 H22 V10.15 H20.9 L19.9 9.7 Z" fill="#1b0623" mask="url(#floor-minicut)" />
+        <path d="M19.9 7.075 H14.375 V9.325 H19.9" fill="none" stroke="#1b0623" stroke-width="0.75" mask="url(#floor-sightcut)" />
+        <polygon points="15,8.4 18.75,8.4 18.75,8.7 15,8.7" fill="#1b0623" />
+        <rect x="18.3" y="7.45" width="0.9" height="1.5" fill="#1b0623" />
+        <rect x="12.9" y="7.6" width="1.1" height="1.2" fill="#1b0623" />
+        <rect x="11.3" y="7.4" width="1.6" height="1.6" fill="none" stroke="#1b0623" stroke-width="0.4" />
+        <rect x="15.9" y="5.6" width="2.6" height="1.1" fill="none" stroke="#1b0623" stroke-width="0.4" />
+        <rect x="17.7" y="5.4" width="1.0" height="1.5" fill="#1b0623" />
+        <path d="M19.7 6.7 V9.7" stroke="#1b0623" stroke-width="0.4" />
+        <polygon points="13,15.25 22.5,15.25 22.5,16 13.25,16 13,15.75" fill="#1b0623" />
+        <rect x="15.5" y="11.5" width="2.7" height="5" fill="#1b0623" />
+        <path d="M22.75 10.5 V17.5" stroke="#1b0623" stroke-width="0.5" />
+      </g>
+      <g transform="rotate(2 14 14)">
+        <path transform="translate(28.3 3.6) scale(0.26)" d="M0 -12 Q2 -2 12 0 Q2 2 0 12 Q-2 2 -12 0 Q-2 -2 0 -12Z" fill="#1b0623" />
+      </g>
+    </g>
+  </g>
+</svg>

@@ -102,7 +102,10 @@ ShellRoot {
                     "clicking the telescope submits exactly one search")) return false;
         browserDeck.catalogSource = "direct-stream";
         native.activate(key, false);
-        if (!verify(!key.available && art.opacity < 1 && searches === previous + 1,
+        if (!verify(!key.available && art.opacity === 1 && art.status === Image.Ready
+                    && String(art.source).endsWith("/remote-search-telescope-inset.svg")
+                    && Qt.colorEqual(key.idleFillColor, Qt.darker(browser.plasticMaterial.base, 1.24))
+                    && searches === previous + 1,
                     "unavailable search cannot submit")) return false;
         browserDeck.catalogSource = "local-mpd";
         searches = previous;

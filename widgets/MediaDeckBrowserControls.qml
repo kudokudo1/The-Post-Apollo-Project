@@ -153,7 +153,7 @@ Item {
         }
 
         ActionButton {
-            idleFillColor: bay.plasticMaterial.base
+            idleFillColor: available ? bay.plasticMaterial.base : Qt.darker(bay.plasticMaterial.base, 1.24)
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
@@ -182,11 +182,11 @@ Item {
                 width: Math.max(0, Math.min(searchKey.artworkFaceWidth, searchKey.artworkFaceHeight) - 6)
                 height: width
                 fillMode: Image.PreserveAspectFit
-                source: "../assets/icons/remote-search-telescope.svg"
+                source: searchKey.available ? "../assets/icons/remote-search-telescope.svg"
+                                            : "../assets/icons/remote-search-telescope-inset.svg"
                 sourceSize.width: 128
                 sourceSize.height: 128
                 smooth: true
-                opacity: searchKey.available ? 1 : 0.45
             }
         }
     }

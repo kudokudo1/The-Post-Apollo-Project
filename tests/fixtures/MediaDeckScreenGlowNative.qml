@@ -111,6 +111,13 @@ ShellRoot {
                         && w.samples === Components.VisualLanguage.textHashSamples),
                         "both face masks use the shared hash falloff")) return;
                 console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
+                const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
+                const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
+                if (!h.require(modeRow && searchRow && modeRow.y === 15
+                        && searchRow.mapToItem(modeRow.parent,0,0).y === 49
+                        && !h.find(deck.contentItem,"mediaDeckEngravedControls")
+                        && h.rect(cassette,frame) === ("14 297 " + (frame.width-28) + " 168"),
+                        "mode and search lifted without moving cassette")) return;
                 console.info("HIFI_POCKET_PIXEL_RECTS", mode, h.rect(display,frame), h.rect(cassette,frame));
                 h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));

@@ -106,11 +106,14 @@ ShellRoot {
         const key = named(browser,"mediaDeckCatalogSourceKey");
         const art = named(key,"mediaDeckCatalogSourceArtwork");
         const prior = browserDeck.catalogSource;
-        for (const [mode,name,icon] of [["local-mpd","Library",""],["radio-browser","Radio",""],
-                ["youtube","YouTube","youtube.svg"],["direct-stream","Preset",""],
+        for (const [mode,name,icon] of [["local-mpd","Library","hifi-library-shelf.svg"],["radio-browser","Radio",""],
+                ["youtube","YouTube","hifi-youtube-red.svg"],["direct-stream","Preset",""],
                 ["weather-radio","Weather","hifi-weather-sun.svg"]]) {
             browserDeck.catalogSource = mode;
             if (!verify(key.modeName===name && key.label===name.charAt(0) && key.showLabel===!icon
+                    && String(key.idleContentGlowColor)===String(mode==="youtube" ? Colors.red : mode==="weather-radio" ? Colors.yellow : key.accentColor)
+                    && (mode!=="youtube" || String(key.hoverContentGlowColor)===String(Colors.red)
+                        && String(key.pressedContentGlowColor)===String(Colors.red))
                     && art.visible===!!icon && (!icon || (art.status===Image.Ready
                     && String(art.source).endsWith("/"+icon))),
                     "readable square mode face: "+mode)) return false;

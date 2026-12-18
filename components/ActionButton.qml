@@ -85,8 +85,10 @@ Rectangle {
     property bool roundMoldedRimGlow: false
     property bool hideMoldedBottomShadow: false
     property color moldedLeftSocketLip: "transparent"
+    property color moldedLeftCapEdge: "transparent"
     property bool deepRoundMoldedSocket: false
     property bool moldedSemanticPress: false
+    property bool moldedStateGlowUsesConfiguredColors: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
@@ -324,13 +326,13 @@ Rectangle {
 
     readonly property color stateContentGlowColor:
         pressed
-        ? (moldedInksActive ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
+        ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedContentGlowColor
         : selected
         ? selectedContentGlowColor
         : hovered
-        ? (moldedInksActive ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
+        ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
 
     readonly property color contentGlowColor: keepAvailableLabelInks && available
@@ -663,6 +665,16 @@ Rectangle {
                                 ctx.stroke();
                             }
                         }
+                    }
+                    Rectangle {
+                        objectName: "moldedActionLeftCapBevel"
+                        visible: !actionButton.circularMoldedFace && actionButton.moldedLeftCapEdge.a > 0
+                        x: 1
+                        y: 2
+                        width: 1
+                        height: Math.max(0, parent.height - 4)
+                        color: actionButton.pressed ? Qt.alpha(actionButton.moldedLeftCapEdge, .68)
+                                                    : actionButton.moldedLeftCapEdge
                     }
                     Rectangle {
                         objectName: "moldedActionKeyBottomShadow"

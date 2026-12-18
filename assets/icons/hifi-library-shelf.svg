@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="21 12 113 70">
+  <!-- First tier of Shelf S.47, simplified and weighted for a 36px key. -->
+  <g fill="none" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#5B5FD4" stroke-width="4" d="M25 29L45 17H130L110 29H25V76H110L130 64V17M110 29V76"/>
+    <path stroke="#ED981A" d="M35 70V46H44V70ZM35 46L40 43H49L44 46M44 70L49 67V43"/>
+    <path stroke="#55CFCA" d="M52 70V41H62V70ZM52 41L56 38H66L62 41M62 70L66 67V38"/>
+    <path stroke="#C74EC7" d="M72 70L68 46L76 44L81 70ZM68 46L72 43L80 41L76 44M81 70L85 67L80 41"/>
+    <path stroke="#ED981A" d="M89 70V55H102V70ZM89 55L93 52H106L102 55M102 70L106 67V52M89 61H102"/>
+    <path stroke="#DCF3FA" stroke-width="2.1" d="M37 51H42M54 46H59M71.5 50.5L75 49.8M93 65H98"/>
+  </g>
+</svg>

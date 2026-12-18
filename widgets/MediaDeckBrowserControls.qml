@@ -70,6 +70,8 @@ Item {
     Item {
         id: searchRow
         readonly property int flankOffset: 2
+        // Translate the complete row, preserving field width and every gap.
+        transform: Translate { x: 2 }
         objectName: "mediaDeckSearchRow"
         anchors {
             top: parent.top
@@ -82,7 +84,7 @@ Item {
             idleFillColor: bay.plasticMaterial.base
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
-                base: idleFillColor, edge: idleBorderColor,
+                base: sourceKey.semanticHeld ? Colors.dark : idleFillColor, edge: idleBorderColor,
                 highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess, deepIconCut: true
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
@@ -99,7 +101,15 @@ Item {
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
                 : bay.deckHost.catalogSource === "direct-stream" ? "Preset"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
-            readonly property url modeIcon: modeName === "YouTube" ? "../assets/notifications/youtube.svg"
+            readonly property bool semanticMode: modeName === "YouTube" || modeName === "Weather"
+            readonly property bool semanticHeld: semanticMode && pressed
+            readonly property color modeLight: modeName === "YouTube" ? Colors.red : Colors.yellow
+            moldedSemanticPress: semanticMode
+            moldedStateGlowUsesConfiguredColors: semanticMode
+            readonly property url heldIcon: modeName === "YouTube" ? "../assets/icons/hifi-youtube-pressed.svg"
+                : "../assets/icons/hifi-weather-sun-pressed.svg"
+            readonly property url modeIcon: modeName === "Library" ? "../assets/icons/hifi-library-shelf.svg"
+                : modeName === "YouTube" ? "../assets/icons/hifi-youtube-red.svg"
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
             label: modeName.charAt(0)
             labelPixelSize: 16
@@ -107,12 +117,25 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: modeName
             Accessible.description: "Cycle the Hi-Fi browser source"
+            Binding {
+                when: sourceKey.semanticMode
+                sourceKey.idleContentGlowColor: sourceKey.modeLight
+                sourceKey.hoverContentGlowColor: sourceKey.modeLight
+                sourceKey.pressedContentGlowColor: sourceKey.modeLight
+                sourceKey.selectedContentGlowColor: sourceKey.modeLight
+                sourceKey.keyboardSelectedContentGlowColor: sourceKey.modeLight
+                sourceKey.idleSoftGlowColor: sourceKey.modeLight
+                sourceKey.hoverSoftGlowColor: sourceKey.modeLight
+                sourceKey.pressedSoftGlowColor: sourceKey.modeLight
+                sourceKey.selectedSoftGlowColor: sourceKey.modeLight
+                sourceKey.keyboardSelectedSoftGlowColor: sourceKey.modeLight
+            }
             Image {
                 objectName: "mediaDeckCatalogSourceArtwork"
                 anchors.centerIn: parent
                 width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
                 height: width
-                source: sourceKey.modeIcon
+                source: sourceKey.semanticHeld ? sourceKey.heldIcon : sourceKey.modeIcon
                 sourceSize: Qt.size(96,96)
                 fillMode: Image.PreserveAspectFit
                 visible: !sourceKey.showLabel
@@ -310,6 +333,7 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             objectName: "mediaDeckSearchKey"
+            moldedLeftCapEdge: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.76))
             keyboardPressPaint: bay.searchEnterDown
             moldedLeftSocketLip: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.54))
             // Keep the horizontal datum independent of the taller button,

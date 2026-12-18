@@ -70,6 +70,8 @@ Item {
     Item {
         id: searchRow
         readonly property int flankOffset: 2
+        // Translate the complete row, preserving field width and every gap.
+        transform: Translate { x: 2 }
         objectName: "mediaDeckSearchRow"
         anchors {
             top: parent.top

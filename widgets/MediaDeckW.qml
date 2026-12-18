@@ -1430,20 +1430,28 @@ PanelWindow {
     }
 
     Loader {
+        id: jackEntranceLight
         objectName: "mediaDeckJackMuteEntranceLight"
         x: jackHousing.x + (jackHousing.width - width) / 2
         y: jackHousing.y - 3
         z: 1 // Let the seam's spill touch the chassis rather than hide beneath it.
         width: 24
         height: 10
-        // Real mute readback for the current selected or dedicated stream.
-        active: jackHousing.visible && jackPlug.status === Image.Ready
-            && (deck.transportMode === "mpris" ? deck.empressStream?.muted === true
-                : deck.transportMode === "mpd" && ownedGain.dedicatedMuted)
+        // Show mute readback, or playback with verified unmuted audio.
+        readonly property var streamAudio: deck.transportMode === "mpris" ? deck.empressStream?.audio
+            : deck.transportMode === "mpd" ? ownedGain.muteTarget?.audio : null
+        readonly property bool streamPlaying: deck.transportMode === "mpris"
+            ? mediaAdapter.activePlayer?.isPlaying === true
+            : deck.transportMode === "mpd" && (deck.weatherBrowserVisible
+                ? deck.weatherRadioStatus?.state === "play"
+                : deck.playbackController.playbackState === "play")
+        readonly property color streamLamp: streamAudio?.muted === true ? Colors.red
+            : streamAudio?.muted === false && streamPlaying ? Colors.green : "transparent"
+        active: jackHousing.visible && jackPlug.status === Image.Ready && streamLamp.a > 0
         visible: active
         sourceComponent: Canvas {
             objectName: "mediaDeckJackMuteEntrancePaint"
-            readonly property color lamp: Colors.red
+            readonly property color lamp: jackEntranceLight.streamLamp
             onLampChanged: requestPaint()
             onPaint: {
                 const ctx = getContext("2d");

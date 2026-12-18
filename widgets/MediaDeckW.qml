@@ -1879,10 +1879,12 @@ PanelWindow {
         objectName: "mediaDeckRecorderMemoLatch"
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
-        y: rightSidePanel.y + rightSidePanel.height - 80 + 17
+        // Tuck the inner lip behind the housing, beside the lower part of Record.
+        y: rightSidePanel.y + rightSidePanel.height - height - 5
         width: deck.recorderModeKeyOverhang + 2
-        height: 34
-        z: 1
+        height: 30
+        z: -0.5
+        readonly property bool capInset: pressed || deck.recorderMemoLatch
         available: visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
         enabled: available
         accessibleLabel: deck.recorderMemoLatch ? "Memo mode: Latch. Switch to Hold"
@@ -1902,13 +1904,16 @@ PanelWindow {
                     border.color: "#5b4864"
                 }
                 Rectangle {
-                    x: recorderLatchKey.pressed ? 3 : 1
+                    objectName: "mediaDeckRecorderMemoLatchCap"
+                    x: recorderLatchKey.capInset ? 4 : 1
                     y: 2
                     width: parent.width - x
                     height: parent.height - 4
                     radius: 2
-                    color: recorderLatchKey.pressed ? "#32223a" : "#51415b"
-                    border.color: recorderLatchKey.hovered ? "#a18aae" : "#776382"
+                    color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
+                                                  : recorderLatchKey.capInset ? "#32223a" : "#51415b"
+                    border.color: deck.recorderMemoLatch ? Colors.orange
+                                                         : recorderLatchKey.hovered ? "#a18aae" : "#776382"
                     Rectangle {
                         x: 2
                         anchors.verticalCenter: parent.verticalCenter
@@ -2024,6 +2029,10 @@ PanelWindow {
     Item {
         id: recorderRocker
         objectName: "mediaDeckRecorderRocker"
+        readonly property real pivotX: width - 12.5
+        readonly property real pivotY: height / 2
+        property int directionPressed: 0
+        readonly property real targetTilt: directionPressed * 1.8
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
         y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
@@ -2031,9 +2040,30 @@ PanelWindow {
         height: Math.round(rightSidePanel.height * 0.53)
         z: 1
 
+        // The support stays fixed while the two-ended lever tilts around its screw.
+        Rectangle {
+            x: recorderRocker.width - 15
+            y: recorderRocker.pivotY - 8
+            width: 15
+            height: 16
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#67566e" }
+                GradientStop { position: 0.45; color: "#3d3046" }
+                GradientStop { position: 1; color: "#211629" }
+            }
+        }
         Canvas {
             id: rockerMetal
+            objectName: "mediaDeckRecorderRockerFace"
             anchors.fill: parent
+            transform: Rotation {
+                origin.x: recorderRocker.pivotX
+                origin.y: recorderRocker.pivotY
+                angle: recorderRocker.targetTilt
+                Behavior on angle {
+                    NumberAnimation { duration: 85; easing.type: Easing.OutCubic }
+                }
+            }
             onAvailableChanged: if (available) requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -2042,13 +2072,6 @@ PanelWindow {
                 ctx.reset();
                 const mid = height / 2;
                 const rail = width - 12;
-                // Paint the chassis bridge first, so it sits behind the lever.
-                const mount = ctx.createLinearGradient(0, mid - 9, 0, mid + 9);
-                mount.addColorStop(0, "#67566e");
-                mount.addColorStop(0.45, "#3d3046");
-                mount.addColorStop(1, "#211629");
-                ctx.fillStyle = mount;
-                ctx.fillRect(rail - 3, mid - 8, width - rail + 3, 16);
                 ctx.beginPath();
                 ctx.moveTo(1, 8);
                 ctx.quadraticCurveTo(1, 1, 6, 1);
@@ -2063,10 +2086,11 @@ PanelWindow {
                 ctx.quadraticCurveTo(1, height - 1, 1, height - 8);
                 ctx.closePath();
                 const metal = ctx.createLinearGradient(1, 0, width, 0);
-                metal.addColorStop(0, "#25182b");
-                metal.addColorStop(0.20, "#8a7d90");
-                metal.addColorStop(0.43, "#4f4356");
-                metal.addColorStop(1, "#241a2c");
+                metal.addColorStop(0, "#352939");
+                metal.addColorStop(0.14, "#6d6072");
+                metal.addColorStop(0.23, "#514655");
+                metal.addColorStop(0.82, "#4b4050");
+                metal.addColorStop(1, "#362b3a");
                 ctx.fillStyle = metal;
                 ctx.fill();
                 ctx.strokeStyle = "#140c1a";
@@ -2107,7 +2131,10 @@ PanelWindow {
                 pinActivation: true
                 activationContext: available ? Object.freeze({take:String(transport.take)}) : null
                 onPressStateChanged: down => {
-                    if (down) {
+                    const direction = modelData.lower ? -1 : 1;
+                    if (down) recorderRocker.directionPressed = direction;
+                    else if (recorderRocker.directionPressed === direction) recorderRocker.directionPressed = 0;
+                        if (down) {
                         repeated = false;
                         repeatContext = activationContext;
                         repeatTick.interval = 330;
@@ -2797,7 +2824,12 @@ PanelWindow {
             plasticMaterial: Object.assign({}, deckFrame.managedHeaderPlasticMaterial, {base: orangeCap})
             moldedStateRimOnly: deckFrame.managedHeaderPlasticStateRimOnly
             accentColor: Colors.orange
-            idleForegroundColor: Qt.lighter(Colors.orange, 1.22)
+            idleForegroundColor: Colors.black
+            hoverForegroundColor: Colors.black
+            pressedForegroundColor: Colors.black
+            selectedForegroundColor: Colors.black
+            keyboardSelectedForegroundColor: Colors.black
+            contentGlowEnabled: false
             idleContentGlowColor: Colors.orange
             hoverContentGlowColor: Colors.orange
             pressedContentGlowColor: Colors.orange

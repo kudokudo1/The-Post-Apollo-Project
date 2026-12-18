@@ -1942,11 +1942,12 @@ PanelWindow {
             }
         }
 
-        // The chassis and reel are visual only; take transport still owns input.
+        // Only the recorder player responds to its own jog wheel.
         Canvas {
             id: takeReel
             objectName: "mediaDeckRecorderReel"
             visible: moduleFace.showsTransport
+            rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 6
             readonly property real regionBottom: recorderControls.y - 8
             width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
@@ -2079,6 +2080,123 @@ PanelWindow {
                     ctx.lineTo(radius * 0.68, 0);
                     ctx.stroke();
                     ctx.restore();
+                }
+            }
+        }
+
+        MouseArea {
+            id: reelPointer
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderJogWheel" : ""
+            anchors.fill: takeReel
+            visible: moduleFace.showsTransport
+            enabled: recorderControls.item?.canScrub === true
+            acceptedButtons: Qt.LeftButton
+            preventStealing: true
+            property real phase: 0
+            property real angle: 0
+            property real lastSampleAt: 0
+            property bool angleReady: false
+            function radiusAt(mouse) {
+                return Math.hypot(mouse.x - width / 2, mouse.y - height / 2) / (width / 2);
+            }
+            function angleAt(mouse) {
+                return Math.atan2(mouse.y - height / 2, mouse.x - width / 2);
+            }
+            onPressed: mouse => {
+                const r = radiusAt(mouse);
+                if (r > 0.98 || r < 0.10 || !recorderControls.item?.beginScrub()) {
+                    mouse.accepted = false;
+                    return;
+                }
+                angle = angleAt(mouse);
+                lastSampleAt = Date.now();
+                angleReady = true;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed || !recorderControls.item?.scrubbing) return;
+                const r = radiusAt(mouse);
+                // Near the center the angle is unstable, so reseed on exit.
+                if (r < 0.10) {
+                    angleReady = false;
+                    return;
+                }
+                const next = angleAt(mouse);
+                const now = Date.now();
+                if (angleReady) {
+                    const difference = next - angle;
+                    const arc = Math.atan2(Math.sin(difference), Math.cos(difference));
+                    if (Math.abs(arc) < Math.PI / 2
+                            && recorderControls.item.updateScrub(arc, r, now - lastSampleAt))
+                        phase = (phase + arc * 180 / Math.PI) % 360;
+                }
+                angleReady = true;
+                angle = next;
+                lastSampleAt = now;
+            }
+            onReleased: recorderControls.item?.endScrub(true, true)
+            onCanceled: recorderControls.item?.endScrub(false, true)
+        }
+
+        Repeater {
+            model: moduleFace.showsTransport ? [1, -1] : []
+            DeckButton {
+                id: takeSkip
+                required property int modelData
+                readonly property real angle: modelData > 0 ? 0.68 : 0.97
+                readonly property real arm: takeReel.width / 2 + width * 0.59
+                readonly property string targetTake: recorderControls.item?.skipTarget(modelData) || ""
+                objectName: modelData > 0 ? "mediaDeckRecorderTakeNext" : "mediaDeckRecorderTakePrevious"
+                x: Math.round(takeReel.x + takeReel.width / 2 + Math.cos(angle) * arm - width / 2)
+                y: Math.round(takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm - height / 2)
+                width: Math.max(13, Math.min(24, Math.round(takeReel.width * 0.102)))
+                height: width
+                available: targetTake !== ""
+                enabled: available
+                accessibleLabel: modelData > 0 ? "Newer PX-7 take" : "Older PX-7 take"
+                pinActivation: true
+                activationContext: available ? Object.freeze({
+                    from: String(recorderControls.item.take), to: targetTake
+                }) : null
+                onContextTriggered: context => {
+                    if (context && context === activationContext)
+                        recorderControls.item?.skipTake(modelData, context.to);
+                }
+                alternateFace: Component {
+                    Item {
+                        anchors.fill: parent
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: "#110918"
+                            border.color: "#65566e"
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.topMargin: takeSkip.pressed ? 4 : 2
+                            anchors.leftMargin: 2
+                            anchors.rightMargin: 2
+                            anchors.bottomMargin: 2
+                            radius: width / 2
+                            border.color: takeSkip.hovered ? "#bcaec8" : "#887892"
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: takeSkip.pressed ? "#5b5062" : "#9c8da5" }
+                                GradientStop { position: 1; color: takeSkip.pressed ? "#362a3d" : "#5b4e65" }
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Math.round(parent.width * 0.49)
+                                height: 1
+                                color: takeSkip.available ? "#24172b" : "#54495e"
+                            }
+                            Rectangle {
+                                visible: takeSkip.modelData > 0
+                                anchors.centerIn: parent
+                                width: 1
+                                height: Math.round(parent.width * 0.49)
+                                color: takeSkip.available ? "#24172b" : "#54495e"
+                            }
+                        }
+                    }
                 }
             }
         }

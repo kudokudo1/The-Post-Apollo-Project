@@ -9,7 +9,10 @@ Item {
     property string sourceSerial:""
     property string capturedSerial:""
     property string phase:"idle"
-    property url lastTake:""
+    property string lastTake:""
+    readonly property string takesDirectory: Quickshell.dataDir + "/hi-fi-takes"
+    property var savedTakes: []
+    property bool refreshQueued:false
     property string errorText:""
     readonly property bool recording: phase === "recording" || phase === "paused"
     readonly property bool paused: phase === "paused"
@@ -19,13 +22,23 @@ Item {
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
         : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
+    function refreshTakes() {
+        if (!panelOpen) return;
+        if (listWorker.running) {
+            refreshQueued = true;
+            return;
+        }
+        listWorker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+                         "--list-takes", "--directory", takesDirectory]);
+    }
+
     function startCapture() {
         if (!canRecord) return false;
         capturedSerial = sourceSerial;
         errorText = "";
         phase = "starting";
         worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
-                     "--serial", capturedSerial, "--directory", Quickshell.dataDir + "/hi-fi-takes"]);
+                     "--serial", capturedSerial, "--directory", takesDirectory]);
         return true;
     }
     function pauseCapture() {
@@ -44,7 +57,26 @@ Item {
         worker.write("stop\n");
         return true;
     }
-    onPanelOpenChanged: if (!panelOpen) stopCapture()
+    onPanelOpenChanged: {
+        if (panelOpen) refreshTakes();
+        else { refreshQueued = false; stopCapture(); }
+    }
+
+    Process {
+        id:listWorker
+        stdout: SplitParser {
+            onRead: line => {
+                let event;
+                try { event = JSON.parse(line); } catch (_) { return; }
+                if (event.state === "takes" && Array.isArray(event.takes))
+                    capture.savedTakes = event.takes;
+            }
+        }
+        onExited: if (capture.refreshQueued) {
+            capture.refreshQueued = false;
+            capture.refreshTakes();
+        }
+    }
     onSourceSerialChanged: if (busy && capturedSerial !== sourceSerial) stopCapture()
 
     Process {
@@ -58,6 +90,7 @@ Item {
                     capture.phase = event.state;
                 if (event.state === "saved" && typeof event.take === "string" && event.take.startsWith("file:///")) {
                     capture.lastTake = event.take;
+                    capture.refreshTakes();
                     capture.phase = "idle";
                 } else if (event.state === "error") {
                     capture.errorText = String(event.reason || "RECORDING UNAVAILABLE").slice(0,90);

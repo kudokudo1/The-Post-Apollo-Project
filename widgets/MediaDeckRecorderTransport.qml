@@ -14,13 +14,120 @@ Item {
     readonly property bool captureBusy: recordPort?.busy === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool replayPaused: player.playbackState === MediaPlayer.PausedState
-    property url take: recordPort?.lastTake ?? ""
+    readonly property var savedTakes: recordPort?.savedTakes || []
+    property string selectedTake: ""
+    property string pendingPlayTake: ""
+    readonly property string lastSaved: String(recordPort?.lastTake || "")
+    readonly property string defaultTake: lastSaved
+            && (savedTakes.length === 0 || !savedTakes.includes(lastSaved))
+        ? lastSaved : (savedTakes[savedTakes.length - 1] || "")
+    property string take: selectedTake && savedTakes.includes(selectedTake) ? selectedTake : defaultTake
     readonly property bool hasTake: String(take).startsWith("file:///")
-    readonly property string headline: recording ? (capturePaused ? "TAKE PAUSED" : "RECORDING")
-        : playing ? "PLAYING LAST TAKE"
-        : replayPaused ? "PLAYBACK PAUSED"
-        : hasTake ? "LAST TAKE READY"
+    readonly property int takeIndex: savedTakes.indexOf(String(take))
+    readonly property string takeNumber: takeIndex >= 0 && savedTakes.length > 1
+        ? "TAKE " + (takeIndex + 1) + "/" + savedTakes.length : "TAKE"
+    readonly property bool canScrub: panelOpen && hasTake && player.seekable && player.duration > 0
+        && !recording && !captureBusy && !pendingPlayTake
+    readonly property int takePosition: player.position
+    readonly property bool scrubbing: scrubSource !== ""
+    property string scrubSource: ""
+    property real scrubTime: 0
+    property real scrubOrigin: 0
+    property bool scrubResume: false
+    property bool scrubDirty: false
+    readonly property string headline: scrubbing ? clockText(scrubTime)
+        : recording ? (capturePaused ? "TAKE PAUSED" : "RECORDING")
+        : playing ? "PLAYING " + takeNumber
+        : replayPaused ? takeNumber + " PAUSED"
+        : hasTake ? takeNumber + " READY"
         : (recordPort?.statusText || "RECORDER / NO SOURCE")
+
+    onLastSavedChanged: {
+        selectedTake = "";
+        pendingPlayTake = "";
+    }
+
+    function clockText(milliseconds) {
+        const total = Math.max(0, Math.floor(milliseconds / 1000));
+        const seconds = total % 60;
+        return Math.floor(total / 60) + ":" + (seconds < 10 ? "0" : "") + seconds;
+    }
+
+    function beginScrub() {
+        if (!canScrub || scrubbing) return false;
+        scrubOrigin = player.position;
+        scrubTime = scrubOrigin;
+        scrubResume = playing;
+        scrubDirty = false;
+        scrubSource = String(take);
+        if (playing) player.pause();
+        return true;
+    }
+    function updateScrub(radians, radius, elapsed) {
+        if (!scrubbing || !canScrub || scrubSource !== String(take)
+                || !Number.isFinite(radians) || !Number.isFinite(radius)
+                || !Number.isFinite(elapsed)) return false;
+        const distance = Math.max(0, Math.min(1, radius));
+        const angularSpeed = Math.abs(radians) / (Math.max(12, elapsed) / 1000);
+        const boost = 1 + 0.75 * Math.max(0, Math.min(1, (angularSpeed - 0.9) / 5));
+        const millisecondsPerTurn = (6500 + 51000 * Math.pow(distance, 1.25)) * boost;
+        scrubTime = Math.max(0, Math.min(player.duration,
+            scrubTime + Math.max(-Math.PI / 2, Math.min(Math.PI / 2, radians))
+            / (2 * Math.PI) * millisecondsPerTurn));
+        scrubDirty = true;
+        if (!scrubTick.running) scrubTick.start();
+        return true;
+    }
+    function endScrub(commit, restorePlayback) {
+        if (!scrubbing) return false;
+        const apply = canScrub && scrubSource === String(take);
+        const resume = apply && restorePlayback && scrubResume;
+        const time = commit ? scrubTime : scrubOrigin;
+        scrubSource = "";
+        scrubDirty = false;
+        scrubTick.stop();
+        if (apply) {
+            player.position = Math.round(time);
+            if (resume) player.play();
+        }
+        return apply;
+    }
+    onCanScrubChanged: if (!canScrub && scrubbing) endScrub(false, false)
+    onTakeChanged: if (scrubbing && scrubSource !== String(take)) endScrub(false, false)
+
+    Timer {
+        id: scrubTick
+        interval: 42
+        repeat: false
+        onTriggered: if (recorder.scrubDirty && recorder.scrubbing && recorder.canScrub
+                        && recorder.scrubSource === String(recorder.take)) {
+            recorder.scrubDirty = false;
+            player.position = Math.round(recorder.scrubTime);
+        }
+    }
+
+    function skipTarget(delta) {
+        const next = takeIndex + delta;
+        return panelOpen && !recording && !captureBusy && !scrubbing && takeIndex >= 0
+            && next >= 0 && next < savedTakes.length ? savedTakes[next] : "";
+    }
+
+    function skipTake(delta, expected) {
+        const target = skipTarget(delta);
+        if (!target || target !== expected) return false;
+        const keepPlaying = playing || pendingPlayTake !== "";
+        pendingPlayTake = keepPlaying ? target : "";
+        player.stop();
+        selectedTake = target;
+        if (keepPlaying) Qt.callLater(function() {
+            if (recorder.panelOpen && !recorder.recording && !recorder.captureBusy
+                    && recorder.pendingPlayTake === target && String(recorder.take) === target) {
+                recorder.pendingPlayTake = "";
+                player.play();
+            }
+        });
+        return true;
+    }
 
     // This is not MPD or Empress. Only this player's own saved take is
     // eligible, and its playback state never commands the deck player.
@@ -32,17 +139,19 @@ Item {
     }
 
     onPanelOpenChanged: if (!panelOpen) {
+        pendingPlayTake = "";
         if (playing || replayPaused) player.stop();
         if (recording || captureBusy) recordPort?.stopCapture();
     }
 
     function canAct(action) {
         if (!panelOpen) return false;
+        if (scrubbing) return action === "stop";
         switch (action) {
         case "record": return !recording && !captureBusy && recordPort?.canRecord === true;
         case "play": return recording ? capturePaused : !captureBusy && hasTake && !playing;
         case "pause": return recording ? !capturePaused && recordPort?.canPause === true : playing;
-        case "stop": return recording || captureBusy || playing || replayPaused;
+        case "stop": return recording || captureBusy || playing || replayPaused || pendingPlayTake !== "";
         default: return false;
         }
     }
@@ -51,6 +160,7 @@ Item {
         if (!canAct(action)) return false;
         switch (action) {
         case "record":
+            pendingPlayTake = "";
             player.stop();
             return recordPort.startCapture();
         case "play":
@@ -60,6 +170,8 @@ Item {
             if (recording) return recordPort.pauseCapture();
             player.pause(); return true;
         case "stop":
+            endScrub(false, false);
+            pendingPlayTake = "";
             if (recording || captureBusy) return recordPort.stopCapture();
             player.stop(); return true;
         default: return false;

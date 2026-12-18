@@ -6,6 +6,8 @@ import argparse
 import ctypes
 from datetime import datetime
 import json
+from heapq import nlargest
+import re
 import os
 from pathlib import Path
 import selectors
@@ -63,10 +65,11 @@ def linked(graph, serial, target, capture_name):
     return bool(links)
 
 
-def private_folder(path):
+def private_folder(path, *, create=True):
     if not path.is_absolute() or path.resolve() != path:
         raise ValueError("RECORDING LOCATION IS NOT A LOCAL DIRECTORY")
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if create:
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError("RECORDING FOLDER MUST BE PRIVATE")
@@ -77,11 +80,47 @@ def take_name():
     return datetime.now().strftime("Hi-Fi Take %Y-%m-%d %H%M%S ") + uuid4().hex[:8] + ".wav"
 
 
+TAKE_NAME = re.compile(r"Hi-Fi Take [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{6} [0-9a-f]{8}[.]wav")
+MAX_LISTED_TAKES = 500
+
+
+def recent_takes(path):
+    try:
+        folder = private_folder(path, create=False)
+    except FileNotFoundError:
+        return []
+
+    def saved_files():
+        with os.scandir(folder) as entries:
+            for item in entries:
+                if not TAKE_NAME.fullmatch(item.name):
+                    continue
+                try:
+                    info = item.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                        and not info.st_mode & 0o077 and info.st_size > 44):
+                    yield info.st_mtime_ns, item.name
+
+    newest = nlargest(MAX_LISTED_TAKES, saved_files())
+    return [(folder / name).as_uri() for _, name in reversed(newest)]
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--serial", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--serial")
+    mode.add_argument("--list-takes", action="store_true")
     parser.add_argument("--directory", type=Path, required=True)
     args = parser.parse_args()
+    if args.list_takes:
+        try:
+            emit(state="takes", takes=recent_takes(args.directory))
+            return 0
+        except (OSError, ValueError):
+            emit(state="takes", takes=[])
+            return 1
     if not (args.serial.isascii() and args.serial.isdecimal() and
             0 < len(args.serial) <= 20 and 0 < int(args.serial) < 1 << 64):
         return 2

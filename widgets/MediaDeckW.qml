@@ -1347,13 +1347,14 @@ PanelWindow {
     property bool recorderTakeBrowserOpen: false
     property int recorderInputPosition: 0
     readonly property int recorderModeKeyOverhang: 8
+    readonly property int recorderRockerOverhang: 24
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
-    readonly property int recorderPad: sidecarPad + recorderModeKeyOverhang
+    readonly property int recorderPad: sidecarPad + Math.max(recorderModeKeyOverhang, recorderRockerOverhang)
     readonly property int preferredSidecarWidth: Math.round(controlSection.height * 420 / 605)
     readonly property int pairedSideWidth: Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
-        Math.floor((shadowOutputWidth - panelWidth - recorderModeKeyOverhang) / 2) - sidecarPad,
+        Math.floor((shadowOutputWidth - panelWidth - recorderRockerOverhang) / 2) - sidecarPad,
         shadowOutputWidth - restingChassisLeft - panelWidth - sidecarPad))
     readonly property int sideMixerWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
@@ -1428,8 +1429,8 @@ PanelWindow {
             height: 10
             intersection: Intersection.Combine
         }
-        RecorderReelKeyMask { verticalAt: 0.20 }
-        RecorderReelKeyMask { verticalAt: 0.63 }
+        RecorderRockerMask { lower: false }
+        RecorderRockerMask { lower: true }
         Region {
             x: recorderLatchKey.x
             y: recorderLatchKey.y
@@ -1473,12 +1474,12 @@ PanelWindow {
             intersection: Intersection.Combine
         }
     }
-    component RecorderReelKeyMask: Region {
-        required property real verticalAt
-        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
-        y: rightSidePanel.y + Math.round(rightSidePanel.height * verticalAt)
-        width: deck.rightSidePanelOpen ? deck.recorderModeKeyOverhang : 0
-        height: 26
+    component RecorderRockerMask: Region {
+        required property bool lower
+        x: recorderRocker.x
+        y: recorderRocker.y + (lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2)
+        width: recorderRocker.visible ? recorderRocker.width - 11 : 0
+        height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
         intersection: Intersection.Combine
     }
     component JackInputBand: Region {
@@ -2020,87 +2021,162 @@ PanelWindow {
         }
     }
 
-    Repeater {
-        model: [
-            {action: "forward", label: "Fast-forward take", delta: 5000, verticalAt: 0.20},
-            {action: "rewind", label: "Rewind take", delta: -5000, verticalAt: 0.63}
-        ]
-        DeckButton {
-            id: takeSeekKey
-            required property var modelData
-            readonly property var transport: rightSidePanel.item?.transport
-            property bool repeated: false
-            property var repeatContext: null
-            objectName: "mediaDeckRecorderSeek_" + modelData.action
-            visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
-            x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
-            y: rightSidePanel.y + Math.round(rightSidePanel.height * modelData.verticalAt)
-            width: deck.recorderModeKeyOverhang + 10
-            height: 26
-            z: 1
-            available: visible && transport?.canSeekKey === true
-            enabled: available
-            accessibleLabel: modelData.label
-            pinActivation: true
-            activationContext: available ? Object.freeze({take:String(transport.take)}) : null
-            onPressStateChanged: down => {
-                if (down) {
-                    repeated = false;
-                    repeatContext = activationContext;
-                    repeatTick.interval = 330;
-                    repeatTick.start();
-                } else {
-                    repeatTick.stop();
-                    repeatContext = null;
-                }
+    Item {
+        id: recorderRocker
+        objectName: "mediaDeckRecorderRocker"
+        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
+        y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
+        width: deck.recorderRockerOverhang
+        height: Math.round(rightSidePanel.height * 0.53)
+        z: 1
+
+        Canvas {
+            id: rockerMetal
+            anchors.fill: parent
+            onAvailableChanged: if (available) requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const mid = height / 2;
+                const rail = width - 12;
+                // Paint the chassis bridge first, so it sits behind the lever.
+                const mount = ctx.createLinearGradient(0, mid - 9, 0, mid + 9);
+                mount.addColorStop(0, "#67566e");
+                mount.addColorStop(0.45, "#3d3046");
+                mount.addColorStop(1, "#211629");
+                ctx.fillStyle = mount;
+                ctx.fillRect(rail - 3, mid - 8, width - rail + 3, 16);
+                ctx.beginPath();
+                ctx.moveTo(1, 8);
+                ctx.quadraticCurveTo(1, 1, 6, 1);
+                ctx.quadraticCurveTo(rail, 1, rail, 8);
+                ctx.lineTo(rail, mid - 21);
+                ctx.quadraticCurveTo(rail, mid - 10, width - 8, mid - 10);
+                ctx.quadraticCurveTo(width - 5, mid - 8, width - 5, mid);
+                ctx.quadraticCurveTo(width - 5, mid + 8, width - 8, mid + 10);
+                ctx.quadraticCurveTo(rail, mid + 10, rail, mid + 21);
+                ctx.lineTo(rail, height - 8);
+                ctx.quadraticCurveTo(rail, height - 1, 6, height - 1);
+                ctx.quadraticCurveTo(1, height - 1, 1, height - 8);
+                ctx.closePath();
+                const metal = ctx.createLinearGradient(1, 0, width, 0);
+                metal.addColorStop(0, "#25182b");
+                metal.addColorStop(0.20, "#8a7d90");
+                metal.addColorStop(0.43, "#4f4356");
+                metal.addColorStop(1, "#241a2c");
+                ctx.fillStyle = metal;
+                ctx.fill();
+                ctx.strokeStyle = "#140c1a";
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(width - 12.5, mid, 3.6, 0, Math.PI * 2);
+                ctx.fillStyle = "#211829";
+                ctx.fill();
+                ctx.strokeStyle = "#96899b";
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(width - 14.4, mid + 1.9);
+                ctx.lineTo(width - 10.6, mid - 1.9);
+                ctx.stroke();
             }
-            onContextTriggered: context => {
-                if (!repeated && context === activationContext)
-                    transport?.seekByKey(modelData.delta, context.take);
-            }
-            Timer {
-                id: repeatTick
-                repeat: true
-                onTriggered: {
-                    const cue = takeSeekKey.repeatContext;
-                    if (!takeSeekKey.pressed || !cue || cue !== takeSeekKey.activationContext
-                            || !takeSeekKey.transport.seekByKey(takeSeekKey.modelData.delta, cue.take)) {
-                        stop();
-                        return;
+        }
+
+        Repeater {
+            model: [
+                {action: "forward", label: "Fast-forward take", delta: 5000, lower: false},
+                {action: "rewind", label: "Rewind take", delta: -5000, lower: true}
+            ]
+            DeckButton {
+                id: takeSeekKey
+                required property var modelData
+                readonly property var transport: rightSidePanel.item?.transport
+                property bool repeated: false
+                property var repeatContext: null
+                objectName: "mediaDeckRecorderSeek_" + modelData.action
+                x: 0
+                y: modelData.lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2
+                width: recorderRocker.width - 11
+                height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
+                available: recorderRocker.visible && transport?.canSeekKey === true
+                enabled: available
+                accessibleLabel: modelData.label
+                pinActivation: true
+                activationContext: available ? Object.freeze({take:String(transport.take)}) : null
+                onPressStateChanged: down => {
+                    if (down) {
+                        repeated = false;
+                        repeatContext = activationContext;
+                        repeatTick.interval = 330;
+                        repeatTick.start();
+                    } else {
+                        repeatTick.stop();
+                        repeatContext = null;
                     }
-                    takeSeekKey.repeated = true;
-                    interval = 210;
                 }
-            }
-            alternateFace: Component {
-                Item {
-                    anchors.fill: parent
-                    Rectangle {
+                onContextTriggered: context => {
+                    if (!repeated && context === activationContext)
+                        transport?.seekByKey(modelData.delta, context.take);
+                }
+                Timer {
+                    id: repeatTick
+                    repeat: true
+                    onTriggered: {
+                        const cue = takeSeekKey.repeatContext;
+                        if (!takeSeekKey.pressed || !cue || cue !== takeSeekKey.activationContext
+                                || !takeSeekKey.transport.seekByKey(takeSeekKey.modelData.delta, cue.take)) {
+                            stop();
+                            return;
+                        }
+                        takeSeekKey.repeated = true;
+                        interval = 210;
+                    }
+                }
+                alternateFace: Component {
+                    Item {
                         anchors.fill: parent
-                        radius: 2
-                        color: "#100716"
-                        border.color: "#5c4966"
-                    }
-                    Rectangle {
-                        x: takeSeekKey.pressed ? 3 : 1
-                        y: 2
-                        width: parent.width - x - 1
-                        height: parent.height - 4
-                        radius: 2
-                        color: takeSeekKey.pressed ? "#392b42" : "#625069"
-                        border.color: takeSeekKey.hovered ? "#aa93b7" : "#7d6687"
-                        MediaTransportGlyph {
-                            anchors.centerIn: parent
-                            width: parent.width - 2
-                            height: width
-                            symbol: takeSeekKey.modelData.action
-                            ink: takeSeekKey.available ? "#ead8f1" : "#aa95b3"
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: 6
+                            color: takeSeekKey.pressed ? "#550c0510"
+                                : takeSeekKey.hovered ? "#287e6e84" : "transparent"
+                        }
+                        // Direction legends sit on the housing; only the rocker is clickable.
+                        Canvas {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: recorderRocker.width + 6
+                            width: 9
+                            height: 16
+                            readonly property bool downArrow: takeSeekKey.modelData.lower
+                            onAvailableChanged: if (available) requestPaint()
+                            onDownArrowChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                for (let row = 0; row < 2; ++row) {
+                                    for (let pass = 0; pass < 2; ++pass) {
+                                        const y = 1 + row * 7 + (pass === 0 ? 0.8 : 0);
+                                        ctx.beginPath();
+                                        ctx.moveTo(4.5, y + (downArrow ? 5 : 0));
+                                        ctx.lineTo(1, y + (downArrow ? 0 : 5));
+                                        ctx.lineTo(8, y + (downArrow ? 0 : 5));
+                                        ctx.closePath();
+                                        ctx.fillStyle = pass === 0 ? "#827486" : "#2e2134";
+                                        ctx.fill();
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+
 
     component DeckSidePanelFace: Item {
         id: moduleFace

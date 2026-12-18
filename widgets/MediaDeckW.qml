@@ -957,6 +957,22 @@ PanelWindow {
             plasticHighlight: deck.housingMaterial.highlight
             recessShadow: deck.housingMaterial.recess
             z: -1
+
+            // This engraved seam crosses the molded side rails as well as
+            // the content gap. Keep it on the hull's straight-sided band.
+            Rectangle {
+                objectName: "mediaDeckCassetteCrease"
+                y: deckSections.y + cassetteSection.y + cassetteSection.height + 10
+                width: housing.width
+                height: 3
+                visible: y >= housing.topRise && y + height <= housing.height - housing.cut
+                enabled: false
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(deck.housingMaterial.recess, 0.76) }
+                    GradientStop { position: 0.5; color: Qt.alpha(deck.housingMaterial.edge, 0.62) }
+                    GradientStop { position: 1; color: Qt.alpha(deck.housingMaterial.highlight, 0.46) }
+                }
+            }
         }
 
         Column {
@@ -1346,26 +1362,7 @@ PanelWindow {
                 }
             }
 
-            Item {
-                width: parent.width
-                height: deck.sectionSpacing
-
-                // Cut into the existing plastic gap; this is not a screen rim
-                // or a separate panel. The controls keep their original spacing.
-                Rectangle {
-                    objectName: "mediaDeckCassetteCrease"
-                    y: 3
-                    width: parent.width
-                    height: 3
-                    visible: parent.height >= 7
-                    enabled: false
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.darker(deck.housingMaterial.recess, 2.35) }
-                        GradientStop { position: 0.5; color: deck.housingMaterial.recess }
-                        GradientStop { position: 1; color: Qt.alpha(deck.housingMaterial.highlight, 0.24) }
-                    }
-                }
-            }
+            Item { width: 1; height: deck.sectionSpacing }
 
             // Main player transport lives in the molded control bay.
             SectionFrame {

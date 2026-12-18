@@ -22,6 +22,7 @@ PanelWindow {
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
+    readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true })
     // The divider's engraved lip wraps over the adjacent plastic while
     // the independently shaded pocket still starts at the original screen edge.
     component RecessedScreenPocket: SectionFrame {
@@ -1552,7 +1553,7 @@ PanelWindow {
                         MediaDeckSeekBar {
                             id: seekBar
                             showStripReadout: false
-                            insetPlastic: deck.plasticMaterial
+                            insetPlastic: deck.sliderPlastic
                             objectName: "mediaDeckSeekBar"
                             x: transportGrid.keyWidth + transportGrid.spacing
                             y: transportGrid.keyHeight + transportGrid.spacing
@@ -1610,7 +1611,7 @@ PanelWindow {
 
                     ApolloMixerHifiFader {
                         id: ownedGain
-                        insetPlastic: deck.plasticMaterial
+                        insetPlastic: deck.sliderPlastic
                         objectName: "mediaDeckOwnedGain"
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
@@ -1634,7 +1635,7 @@ PanelWindow {
                         active: deck.menuOpen && deck.transportMode === "mpris"
                             && Quickshell.env("POST_APOLLO_MPRIS_EXPLICIT_GAIN_UI") === "1"
                         sourceComponent: MediaDeckMprisStreamGain {
-                            insetPlastic: deck.plasticMaterial
+                            insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                         }
                     }

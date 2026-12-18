@@ -20,8 +20,12 @@ Item {
                 const t = (x - .5)*2;
                 const facing = surface.button.beanFacesLeft ? -t : t;
                 const depth = y + t*t*(.185 + .095*facing)*(1-y);
+                // Only Y's upper tip curls further toward X and A. Ease from
+                // zero at the center so the letter and lower shoulder stay put.
+                const upperTip = surface.button.beanFacesLeft ? Math.max(0,-t) : 0;
+                const curl = depth + .46*upperTip*upperTip*upperTip*(1-depth);
                 return surface.button.beanFacesLeft
-                    ? ((1-depth)*w) + " " + (x*h)
+                    ? ((1-curl)*w) + " " + (x*h)
                     : (x*w) + " " + (depth*h);
             }
             if (surface.button.beanFacesLeft) {

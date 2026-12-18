@@ -2427,6 +2427,7 @@ PanelWindow {
                             label: "USE MPRIS"
                             objectName: "mediaDeckChooseEmpress"
                             moldedLeftSocketLip: Qt.tint(deck.plasticMaterial.edge, Qt.alpha(deck.plasticMaterial.highlight, 0.76))
+                            moldedLeftSocketHoverFollowsRim: true
                             labelPixelSize: 11
                             selected: deck.transportMode === "mpris"
                             onClicked: {

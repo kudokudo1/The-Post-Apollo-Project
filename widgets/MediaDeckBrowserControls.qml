@@ -435,6 +435,7 @@ Item {
             objectName: "mediaDeckSearchKey"
             keyboardPressPaint: bay.searchEnterDown
             moldedLeftSocketLip: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.76))
+            moldedLeftSocketHoverFollowsRim: true
             // Keep the horizontal datum independent of the taller button,
             // without lifting the remaining 30px row.
             anchors.verticalCenter: parent.verticalCenter

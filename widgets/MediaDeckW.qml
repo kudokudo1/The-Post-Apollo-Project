@@ -1905,11 +1905,12 @@ PanelWindow {
         ShelfEngravedText {
             anchors { left: parent.left; top: parent.top; right: moduleFace.showsTransport ? panelReadout.left : parent.right
                       leftMargin: 12; rightMargin: 4; topMargin: 12 }
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
             text: moduleFace.heading
             ink: Colors.cyan
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight
-            pixelSize: 13
+            pixelSize: moduleFace.showsTransport ? Math.min(26, Math.floor((panelReadout.x - 16) / 2.55)) : 13
             sharpDeepCut: true
         }
         RecessedScreenPocket {
@@ -1953,6 +1954,7 @@ PanelWindow {
             x: Math.floor((moduleFace.width - width) * 0.40)
             y: Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33)
             onWidthChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
@@ -1973,14 +1975,74 @@ PanelWindow {
                 }
                 disc(c - 2, [[0,"#0e0812"],[1,"#08050b"]], null, 1);
                 disc(c - 4, [[0,"#9c94aa"],[0.39,"#60586a"],[0.51,"#4e465b"],[0.78,"#544a60"],[1,"#292234"]], "#201728");
-                disc(c - 7, [[0,"#736980"],[0.52,"#494153"],[1,"#31293c"]], "#938a9e");
-                for (let r = c * 0.46; r < c - 7; r += 2.2) {
+                disc(c - 7, [[0,"#635b70"],[0.55,"#5e566a"],[1,"#554d62"]], "#938a9e");
+                // Satin finish: faint directional brush marks, not rings.
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(c, c, c - 8, 0, Math.PI * 2);
+                ctx.clip();
+                for (let y = 2; y < height; y += 2) {
+                    const grain = (y * 29 % 59) / 59;
+                    const x = (y * 13 % 127) * width / 255;
+                    ctx.fillStyle = y % 4 === 0
+                        ? Qt.rgba(0.86, 0.82, 0.90, 0.016 + grain * 0.026)
+                        : Qt.rgba(0.15, 0.11, 0.19, 0.016 + grain * 0.021);
+                    ctx.fillRect(x, y, width * (0.46 + grain * 0.44), 1);
+                }
+                ctx.restore();
+
+                // Two halves of the etched diagonal terminate at the hub.
+                const seamAngle = -Math.PI / 4;
+                ctx.save();
+                ctx.translate(c, c);
+                ctx.rotate(seamAngle);
+                function seam(y, ink, weight) {
+                    const lip = c - 10;
+                    const hubGap = c * 0.34;
                     ctx.beginPath();
-                    ctx.arc(c, c, r, 0, Math.PI * 2);
-                    ctx.lineWidth = 0.55;
-                    ctx.strokeStyle = "rgba(212,199,225,0.18)";
+                    ctx.moveTo(-lip, y);
+                    ctx.lineTo(-hubGap, y);
+                    ctx.moveTo(hubGap, y);
+                    ctx.lineTo(lip, y);
+                    ctx.strokeStyle = ink;
+                    ctx.lineWidth = weight;
                     ctx.stroke();
                 }
+                seam(0.9, "rgba(208,195,223,0.50)", 1);
+                seam(0, "#302538", 1.25);
+                ctx.restore();
+
+                // Engravings catch light on the lower wall of the cut.
+                ctx.save();
+                ctx.translate(c * 0.54, c * 0.54);
+                ctx.rotate(Math.PI / 4);
+                ctx.font = Math.max(7, Math.round(c * 0.103)) + "px monospace";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "rgba(214,202,225,0.75)";
+                ctx.fillText("PA//2008", 0, 0.85);
+                ctx.fillStyle = "#211828";
+                ctx.fillText("PA//2008", 0, 0);
+                ctx.restore();
+
+                const starX = c * 1.48, starY = c * 1.48;
+                const ray = Math.max(4, c * 0.064);
+                function star(drop, ink) {
+                    ctx.beginPath();
+                    for (let j = 0; j < 8; ++j) {
+                        const ang = j * Math.PI / 4 - Math.PI / 2;
+                        const radius = j % 2 === 0 ? ray : ray * 0.34;
+                        const x = starX + Math.cos(ang) * radius;
+                        const y = starY + drop + Math.sin(ang) * radius;
+                        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = ink;
+                    ctx.fill();
+                }
+                star(0.9, "rgba(214,202,225,0.70)");
+                star(0, "#211828");
+
                 disc(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
                 disc(c * 0.27, [[0,"#aaa2b5"],[0.32,"#7c728c"],[0.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
                 ctx.beginPath();
@@ -1988,6 +2050,36 @@ PanelWindow {
                 ctx.lineWidth = 0.8;
                 ctx.strokeStyle = "#d0c6d9";
                 ctx.stroke();
+                // Retain enough metal between the three countersunk heads
+                // and the hub rim even when the recorder must narrow.
+                for (let j = 0; j < 3; ++j) {
+                    const angle = -1.77 + j * Math.PI * 2 / 3;
+                    const x = c + Math.cos(angle) * c * 0.167;
+                    const y = c + Math.sin(angle) * c * 0.167;
+                    const radius = Math.min(Math.max(1.35, c * 0.024), c * 0.043);
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius + 0.55, 0, Math.PI * 2);
+                    ctx.fillStyle = "#211826";
+                    ctx.fill();
+                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
+                    steel.addColorStop(0, "#cfc6d9");
+                    steel.addColorStop(0.65, "#8e839c");
+                    steel.addColorStop(1, "#493d56");
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2);
+                    ctx.fillStyle = steel;
+                    ctx.fill();
+                    ctx.rotate(j * 0.68 + 0.36);
+                    ctx.strokeStyle = "#2e2334";
+                    ctx.lineWidth = Math.max(0.65, radius * 0.28);
+                    ctx.beginPath();
+                    ctx.moveTo(-radius * 0.68, 0);
+                    ctx.lineTo(radius * 0.68, 0);
+                    ctx.stroke();
+                    ctx.restore();
+                }
             }
         }
 
@@ -2003,7 +2095,8 @@ PanelWindow {
                 panelOpen: deck.menuOpen && deck.rightSidePanelOpen
                 recordPort: sideRecorderCapture
                 material: deck.plasticMaterial
-                capColor: deckFrame.managedHeaderPlasticMaterial.base
+                capColor: mixerFace.anodizedBlack
+                panelFaceHeight: moduleFace.height
             }
         }
     }

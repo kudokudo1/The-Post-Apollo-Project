@@ -86,6 +86,7 @@ Rectangle {
     property color roundMoldedOuterGlowColor: activeBorderColor
     property bool hideMoldedBottomShadow: false
     property color moldedLeftSocketLip: "transparent"
+    property bool moldedLeftSocketHoverFollowsRim: false
     property bool deepRoundMoldedSocket: false
     property bool moldedSemanticPress: false
     property bool moldedStateGlowUsesConfiguredColors: false
@@ -548,7 +549,9 @@ Rectangle {
                     y: 2
                     width: 1
                     height: Math.max(0, parent.height - y)
-                    color: actionButton.moldedLeftSocketLip
+                    color: actionButton.moldedLeftSocketHoverFollowsRim
+                        && actionButton.available && actionButton.hovered && !actionButton.pressed
+                        ? actionButton.activeBorderColor : actionButton.moldedLeftSocketLip
                 }
                 // The outer falloff is behind the cap, not clipped to its face.
                 Loader {

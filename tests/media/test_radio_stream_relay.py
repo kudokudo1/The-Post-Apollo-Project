@@ -261,6 +261,51 @@ class RadioRelayTests(unittest.TestCase):
         with self.assertRaises(MediaBackendError):
             controller.dispatch("play")
 
+    def test_repeated_guarded_deck_load_reuses_one_verified_cue(self):
+        from dedicated_hifi_owner import OwnedLocalController
+
+        # Both ordinary controller (shared MPD), and the dedicated owner policy:
+        # no playback/queue mutation outside the exact controller LOAD.
+        for dedicated in (False, True):
+            with self.subTest(dedicated=dedicated):
+                backend, relay = GuardedFakeMpd(), RelayFake()
+                ctl = (OwnedLocalController(backend, None, relay) if dedicated
+                       else MediaController(backend=backend, radio_relay=relay))
+                ctl.sources["radio-browser"] = RadioBrowserCatalogSource(
+                    fetch=lambda params: [station(URL_A, "Jazz Station"),
+                                          station(URL_B, "Ambient Station")], relay=relay)
+                items = ctl.dispatch("search", {"source": "radio-browser", "query": ""})["browse"]["items"]
+
+                # A foreign selected/paused track must not be touched.
+                backend.queue_items.append({"id": "71", "uri": "shared/other.ogg"})
+                backend.playing_id, backend.status = "71", "pause"
+                target = items[0]["ref"]
+                first = ctl.dispatch("load", {"ref": target})
+                calls = len(backend.calls)
+                for _ in range(9):
+                    reused = ctl.dispatch("load", {"ref": target})
+                    self.assertTrue(reused["commandIssued"])
+                    self.assertTrue(reused["reusedCue"])
+                    self.assertEqual(reused["loaded"]["queueId"], first["loaded"]["queueId"])
+                self.assertEqual(relay.counter, 1)
+                self.assertEqual(backend.calls[calls:], [])
+                self.assertEqual(len(backend.queue_items), 2)
+                self.assertEqual((backend.playing_id, backend.status), ("71", "pause"))
+
+                # A different cue is still a new LOAD, never an implicit DELETE.
+                another = ctl.dispatch("load", {"ref": items[1]["ref"]})
+                self.assertNotEqual(first["loaded"]["queueId"], another["loaded"]["queueId"])
+                self.assertEqual(relay.counter, 2)
+                self.assertEqual(len(backend.queue_items), 3)
+                backend.queue_items[-1]["uri"] = "changed.ogg"
+                with self.assertRaisesRegex(MediaBackendError, "no longer matches"):
+                    ctl.dispatch("load", {"ref": items[1]["ref"]})
+                self.assertEqual(relay.counter, 2)
+                self.assertEqual(len(backend.queue_items), 3)
+                self.assertEqual((backend.playing_id, backend.status), ("71", "pause"))
+                self.assertFalse(any(call[0] in ("deleteid", "playid")
+                                     for call in backend.calls))
+
     def test_scoped_clients_keep_station_identity_and_staged_selection_isolated(self):
         backend = GuardedFakeMpd()
         relay = RelayFake()

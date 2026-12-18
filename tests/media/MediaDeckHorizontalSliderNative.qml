@@ -69,7 +69,7 @@ ShellRoot {
         width: 550; height: 400; color: "#19151D"
         MediaDeckSeekBar { id: seek; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
         ApolloMixerHifiFader { id: gain; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
-        MediaDeckBrowserControls { id: browser; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
+        MediaDeckBrowserControls { id: browser; searchKeyCenterX: -6.5; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
     function clearance(browser) {
@@ -79,8 +79,11 @@ ShellRoot {
         const inset = named(browser, "mediaDeckOuterSearchBevel");
         const outer = named(inset, "plasticInsetOuterFacet");
         const x = outer.mapToItem(button.parent, 0, 0).x;
-        return button.parent.x === -6 && bezel.x === 37 && bezel.width === browser.width-128
-            && button.x === -2 && button.width === button.height && button.width === 30
+        return button.parent.x === -6 && button.parent.height === 30
+            && bezel.x === 26.5 && bezel.width === browser.width-117.5 && bezel.height === 30
+            && button.x === -18.5 && button.y === -3
+            && button.width === button.height && button.width === 36
+            && button.x + button.width/2 + button.parent.x === browser.searchKeyCenterX && button.y + button.height/2 === 15
             && source.x + source.width === browser.width + 2 && source.width === 84
             && x - (button.x + button.width) === 2
             && source.x - (x + outer.width) === 2;
@@ -91,8 +94,10 @@ ShellRoot {
         const previous = searches;
         if (!verify(art && art.status === Image.Ready && !key.showLabel
                     && String(art.source).endsWith("/remote-search-telescope.svg")
-                    && art.height > 0 && art.height < key.height,
-                    "shared telescope fits the square search key")) return false;
+                    && art.width === 23 && art.height === 23
+                    && Math.abs(art.x + art.width/2 - art.parent.width/2) <= 0.5
+                    && Math.abs(art.y + art.height/2 - art.parent.height/2) <= 0.5,
+                    "enlarged square artwork stays centered inside the molded telescope key")) return false;
         if (!verify(native.activate(key, false) && searches === previous + 1,
                     "clicking the telescope submits exactly one search")) return false;
         browserDeck.catalogSource = "direct-stream";

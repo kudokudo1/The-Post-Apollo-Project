@@ -1540,6 +1540,9 @@ PanelWindow {
                     MediaDeckBrowserControls {
                         id: browserControls
                         navigationOffset: 8
+                        // Both items share the bank. The Results lamp's
+                        // dark left recess runs just inside its rim.
+                        searchKeyCenterX: browserViewLamps.x + browserViewLamps.width / 2 - 2 - browserControls.x
                         anchors {
                             top: modeRow.bottom; topMargin: 8
                             left: parent.left; right: parent.right

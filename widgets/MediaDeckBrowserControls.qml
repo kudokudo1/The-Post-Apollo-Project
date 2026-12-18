@@ -9,6 +9,9 @@ Item {
     required property var controller
     property bool moldedKeys: false
     property int navigationOffset: 0
+    // Optional lamp datum in this browser's coordinates. Standalone hosts
+    // without view lamps retain the row-centered telescope.
+    property real searchKeyCenterX: NaN
     property real unavailableDecorationOpacity: 1.0
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
@@ -159,9 +162,14 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             objectName: "mediaDeckSearchKey"
-            anchors { left: parent.left; top: parent.top; leftMargin: -searchRow.flankOffset }
+            // Keep the horizontal datum independent of the taller button,
+            // without lifting the remaining 30px row.
+            anchors.verticalCenter: parent.verticalCenter
+            x: Number.isFinite(bay.searchKeyCenterX)
+                ? bay.searchKeyCenterX - searchRow.x - width / 2
+                : -searchRow.flankOffset - (width - searchRow.height) / 2
             width: height
-            height: parent.height
+            height: searchRow.height + 6
             showLabel: false
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
@@ -171,8 +179,8 @@ Item {
             Image {
                 objectName: "mediaDeckRemoteSearchArtwork"
                 anchors.centerIn: parent
-                width: Math.max(0, Math.min(searchKey.artworkFaceWidth - 4, 26))
-                height: Math.max(0, Math.min(searchKey.artworkFaceHeight - 4, 26))
+                width: Math.max(0, Math.min(searchKey.artworkFaceWidth, searchKey.artworkFaceHeight) - 6)
+                height: width
                 fillMode: Image.PreserveAspectFit
                 source: "../assets/icons/remote-search-telescope.svg"
                 sourceSize.width: 128

@@ -187,10 +187,13 @@ jobs:
                   return selectedAppearance && pointerProbe.pointerHits === previousHits && isUnpowered(pointerProbe);
               }
               function isUnpowered(key) {
-                  const cap = named(key, "moldedActionKeyFace");
-                  return key && cap && !key.available && !key.interactive && !key.pressed && key.opacity === 1 &&
+                  if (!key) return false;
+                  // Shoulder keys render the same opaque plastic via ShapePath
+                  // rather than the rectangular/round cap's Rectangle color.
+                  const cap = named(key, key.beanMoldedFace ? "moldedBeanKeyFace" : "moldedActionKeyFace");
+                  return cap && !key.available && !key.interactive && !key.pressed && key.opacity === 1 &&
                       Qt.colorEqual(key.foregroundColor, Components.Colors.black) &&
-                      Qt.colorEqual(cap.color, key.plasticMaterial.base) &&
+                      Qt.colorEqual(key.beanMoldedFace ? cap.ink : cap.color, key.plasticMaterial.base) &&
                       key.effectiveContentGlowOpacity === 0 &&
                       key.moldedPunctuationLabel("A / B - C").includes(Components.Colors.black.toString());
               }

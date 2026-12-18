@@ -301,6 +301,7 @@ Item {
                         readonly property bool selectKey: modelData.key === "A"
                         readonly property bool backKey: modelData.key === "B"
                         circularMoldedFace: selectKey || backKey
+                        shadeRoundMoldedFace: circularMoldedFace
                         hideMoldedBottomShadow: circularMoldedFace
                         moldedSemanticPress: circularMoldedFace
                         beanMoldedFace: !circularMoldedFace

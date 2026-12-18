@@ -230,6 +230,14 @@ ShellRoot {
                     && !named(key,"moldedActionKeyBottomShadow").visible
                     && key.keepAvailableLabelInks && key.contentGlowIdleOpacity === 0.61),
                 "shaped hit masks; brighter round cap engravings and no rectangular bottom strokes")) return false;
+        for (const key of [a,b]) {
+            const cap = named(key,"moldedActionKeyFace");
+            if (!verify(cap && cap.gradient && cap.gradient.stops.length === 4
+                       && Qt.colorEqual(cap.gradient.stops[1].color,key.idleFillColor)
+                       && !named(key,"moldedActionKeyBottomShadow").visible
+                       && native.roundCapDepth(cap),
+                       "round pigment has a real top-to-bottom rendered falloff with no dark tick")) return false;
+        }
         const zoneBeforePress = browserDeck.navigationZone;
         browserDeck.navigationZone = 1;
         for (const key of [a,b]) {

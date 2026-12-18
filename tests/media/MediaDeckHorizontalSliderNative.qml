@@ -89,6 +89,15 @@ ShellRoot {
         const source = named(browser, "mediaDeckCatalogSourceKey");
         if (!verify(a && b && x && y && a.x === y.x && b.y === x.y
                 && a.y < b.y && y.y > b.y && b.x < a.x && x.x > a.x, "A top, B left, X right, Y bottom")) return false;
+        const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
+        const picker = named(browser,"mediaDeckTrackSelector");
+        const joystick = named(browser,"mediaDeckTuningJoystick");
+        const legend = named(browser,"mediaDeckBrowserViewLegend");
+        const gap = diamond.mapToItem(picker,0,0).x-picker.width;
+        const right = diamond.mapToItem(joystick.parent,diamond.width,0).x;
+        if (!verify(gap >= 6 && gap <= 8 && right <= -6
+                    && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
+                    "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1
@@ -199,7 +208,7 @@ ShellRoot {
                 native.right(gs);
                 if (!verify(gs.currentValue===1 && volumeRequests===3 && gain.epoch==="" && gain.gain===-1,"gain key/no owner writes")) return;
                 if (!verifyFaceKeys()) return;
-                seek.width = 250; gain.width = 300; browser.width = 332;
+                seek.width = 250; gain.width = 300; browser.width = 304;
                 browser.queryText = "";
                 phase++;
             } else {

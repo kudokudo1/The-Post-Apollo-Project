@@ -196,7 +196,10 @@ Item {
             Item {
                 id: diamond
                 objectName: "mediaDeckBrowserFaceDiamond"
-                anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 2 }
+                anchors {
+                    top: parent.top; left: parent.left; topMargin: 2
+                    leftMargin: Math.min(2, Math.max(0, faceControls.width-width))
+                }
                 readonly property int keySize: Math.max(18, Math.min(36, Math.floor((faceControls.width-8)/3)))
                 readonly property int step: keySize + 4
                 width: 2*step + keySize
@@ -246,7 +249,7 @@ Item {
             Row {
                 id: viewLegend
                 objectName: "mediaDeckBrowserViewLegend"
-                anchors { top: diamond.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 2 }
+                anchors { top: diamond.bottom; horizontalCenter: diamond.horizontalCenter; topMargin: 2 }
                 spacing: 2
                 Repeater {
                     model: bay.viewLabels

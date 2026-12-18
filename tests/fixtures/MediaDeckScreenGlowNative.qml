@@ -209,6 +209,14 @@ ShellRoot {
                 if (!h.require(diamond && thumbstick && view && view.y > diamond.y + diamond.height
                         && diamond.width <= diamond.parent.width && !h.find(deck.contentItem,"mediaDeckNavigationDial"),
                         "four-key face and inline view legend fit beside the original thumbstick")) return;
+                const rail = h.find(deck.contentItem,"mediaDeckTrackSelector");
+                const stick = h.find(deck.contentItem,"mediaDeckTuningJoystick");
+                const gap = rail ? diamond.mapToItem(rail,0,0).x - rail.width : -1;
+                const right = stick ? -diamond.mapToItem(stick.parent,diamond.width,0).x : -1;
+                if (!h.require(gap >= 6 && gap <= 8 && right >= 6
+                        && Math.abs(view.mapToItem(diamond,view.width/2,0).x-diamond.width/2) < 1,
+                        "diamond sits closer to the track; clear of the rail and thumbstick")) return;
+                console.info("HIFI_FACE_CLEARANCE_PASS", mode, frame.width, gap, right);
                 if (h.testedFaceMode !== mode) {
                     const source = deck.catalogSource;
                     const controller = deck.headless;

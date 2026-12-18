@@ -82,6 +82,7 @@ Rectangle {
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
     property bool shadeRoundMoldedFace: false
+    property bool roundMoldedRimGlow: false
     property bool hideMoldedBottomShadow: false
     property bool moldedSemanticPress: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
@@ -517,6 +518,17 @@ Rectangle {
                         anchors.fill: parent; anchors.margins: 1
                         circularClip: actionButton.circularMoldedFace
                         strength: 0.11; density: 0.075; mottleStrength: 0.040
+                    }
+                    Loader {
+                        objectName: "moldedActionRoundRimGlow"
+                        anchors.fill: parent
+                        active: actionButton.roundMoldedRimGlow && actionButton.circularMoldedFace
+                            && actionButton.available && (actionButton.hovered || actionButton.pressed)
+                        visible: active
+                        sourceComponent: InteriorStrokeGlow {
+                            tint: actionButton.activeBorderColor
+                            corner: moldedCap.radius
+                        }
                     }
                     Rectangle {
                         objectName: "moldedActionKeyTopHighlight"

@@ -99,7 +99,8 @@ Item {
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
                 : bay.deckHost.catalogSource === "direct-stream" ? "Preset"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
-            readonly property url modeIcon: modeName === "YouTube" ? "../assets/notifications/youtube.svg"
+            readonly property url modeIcon: modeName === "Library" ? "../assets/icons/hifi-library-shelf.svg"
+                : modeName === "YouTube" ? "../assets/icons/hifi-youtube-red.svg"
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
             label: modeName.charAt(0)
             labelPixelSize: 16
@@ -107,6 +108,19 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: modeName
             Accessible.description: "Cycle the Hi-Fi browser source"
+            Binding {
+                when: sourceKey.modeName === "YouTube"
+                sourceKey.idleContentGlowColor: Colors.red
+                sourceKey.hoverContentGlowColor: Colors.red
+                sourceKey.pressedContentGlowColor: Colors.red
+                sourceKey.selectedContentGlowColor: Colors.red
+                sourceKey.keyboardSelectedContentGlowColor: Colors.red
+                sourceKey.idleSoftGlowColor: Colors.red
+                sourceKey.hoverSoftGlowColor: Colors.red
+                sourceKey.pressedSoftGlowColor: Colors.red
+                sourceKey.selectedSoftGlowColor: Colors.red
+                sourceKey.keyboardSelectedSoftGlowColor: Colors.red
+            }
             Image {
                 objectName: "mediaDeckCatalogSourceArtwork"
                 anchors.centerIn: parent

@@ -204,10 +204,10 @@ Item {
 
                 Repeater {
                     model: [
-                        { key: "X", name: "Load selection", object: "mediaDeckBrowserLoadKey", column: 1, row: 0 },
-                        { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey", column: 0, row: 1 },
-                        { key: "A", name: "Select highlighted item", object: "mediaDeckBrowserSelectKey", column: 2, row: 1 },
-                        { key: "B", name: "Back one view", object: "mediaDeckBrowserBackKey", column: 1, row: 2 }
+                        { key: "A", name: "Select highlighted item", object: "mediaDeckBrowserSelectKey", column: 1, row: 0 },
+                        { key: "B", name: "Back one view", object: "mediaDeckBrowserBackKey", column: 0, row: 1 },
+                        { key: "X", name: "Load selection", object: "mediaDeckBrowserLoadKey", column: 2, row: 1 },
+                        { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey", column: 1, row: 2 }
                     ]
                     ActionButton {
                         required property var modelData

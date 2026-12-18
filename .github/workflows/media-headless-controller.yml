@@ -306,17 +306,38 @@ jobs:
                           if (labels.includes(item.label)) matches[item.label] = item;
                           for (const child of item.children || []) keyVariants(child, labels, matches);
                       }
-                      const labels = ["HI-FI / MPD", "USE MPRIS", "LIBRARY", "SEARCH", "ENTER", "SELECT", "LOAD"];
+                      const labels = ["HI-FI / MPD", "USE MPRIS", "LIBRARY", "SEARCH"];
+                      const faceIds = {A: "Select", B: "Back", X: "Load", Y: "View"};
+                      function faceKeys(target) {
+                          const result = {};
+                          for (const letter of Object.keys(faceIds))
+                              result[letter] = named(target.contentItem, "mediaDeckBrowser" + faceIds[letter] + "Key");
+                          return result;
+                      }
+                      function molded(key) {
+                          return !!key && key.plasticFace &&
+                              Qt.colorEqual(key.plasticMaterial.base, key.idleFillColor);
+                      }
+                      function faceLayout(keys) {
+                          if (!Object.keys(faceIds).every(letter => molded(keys[letter]) &&
+                                  keys[letter].label === letter)) return false;
+                          const {A,B,X,Y} = keys;
+                          return A.x === Y.x && B.y === X.y && A.y < B.y && Y.y > B.y &&
+                              B.x < A.x && X.x > A.x &&
+                              [B,X,Y].every(key => key.width === A.width && key.height === A.height);
+                      }
                       const matches = {};
                       keyVariants(deck.contentItem, labels, matches);
-                      if (!labels.every(label => matches[label] && matches[label].plasticFace &&
-                          Qt.colorEqual(matches[label].plasticMaterial.base, matches[label].idleFillColor))) {
-                          console.error("HIFI_UPPER_KEYS_FAIL", Object.keys(matches));
+                      const face = faceKeys(deck);
+                      if (!labels.every(label => molded(matches[label])) ||
+                          !faceLayout(face) || !faceLayout(faceKeys(compactDeck))) {
+                          console.error("HIFI_UPPER_KEYS_FAIL", Object.keys(matches),
+                              Object.values(face).map(key => key?.label));
                           Qt.quit();
                           return;
                       }
-                      if (!isUnpowered(matches.SELECT) || !isUnpowered(matches.LOAD) ||
-                          !matches.SEARCH.available || !transportIsUnpowered() ||
+                      if (!isUnpowered(face.A) || !isUnpowered(face.X) ||
+                          !face.B.available || !face.Y.available || !matches.SEARCH.available || !transportIsUnpowered() ||
                           !unavailableSeekActions.every(transportIconIsEtchedWhenUnavailable)) {
                           console.error("HIFI_UNPOWERED_MPD_FAIL");
                           Qt.quit();
@@ -370,8 +391,10 @@ jobs:
                               Qt.quit();
                               return;
                           }
-                          if (!["LIBRARY", "SEARCH", "SELECT", "ENTER", "LOAD"].every(label =>
-                              isUnpowered(mprisKeys[label]) && !mprisKeys[label].enabled) || !transportIsUnpowered() ||
+                          const mprisFace = faceKeys(deck);
+                          if (!faceLayout(mprisFace) ||
+                              !Object.values(mprisFace).concat([mprisKeys.LIBRARY, mprisKeys.SEARCH]).every(key =>
+                              isUnpowered(key) && !key.enabled) || !transportIsUnpowered() ||
                               !unavailableSeekActions.every(transportIconIsEtchedWhenUnavailable)) {
                               console.error("HIFI_UNPOWERED_MPRIS_FAIL");
                               Qt.quit();

@@ -87,8 +87,8 @@ ShellRoot {
         const results = named(browser, "mediaDeckBrowserView_Results");
         const now = named(browser, "mediaDeckBrowserView_Now");
         const source = named(browser, "mediaDeckCatalogSourceKey");
-        if (!verify(a && b && x && y && x.x === b.x && a.y === y.y
-                && x.y < a.y && b.y > a.y && y.x < a.x, "four face keys in a diamond")) return false;
+        if (!verify(a && b && x && y && a.x === y.x && b.y === x.y
+                && a.y < b.y && y.y > b.y && b.x < a.x && x.x > a.x, "A top, B left, X right, Y bottom")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1

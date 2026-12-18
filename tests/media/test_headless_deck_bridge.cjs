@@ -99,7 +99,7 @@ test("control bay exposes a diamond of explicit browser actions beside the track
     assert.match(ui, /id:\s*resultSlider/);
     assert.match(ui, /id:\s*tuningJoystick/);
     assert.doesNotMatch(ui, /SelectorDial/);
-    for (const [key, column, row] of [["X",1,0],["Y",0,1],["A",2,1],["B",1,2]])
+    for (const [key, column, row] of [["A",1,0],["B",0,1],["X",2,1],["Y",1,2]])
         assert.match(ui, new RegExp(`key: "${key}"[^}]*column: ${column}, row: ${row}`));
     assert.match(ui, /"Source", "·", "Results", "·", "Now"/);
     assert.match(ui, /case "A": deckHost\.selectHighlighted\(\)/);

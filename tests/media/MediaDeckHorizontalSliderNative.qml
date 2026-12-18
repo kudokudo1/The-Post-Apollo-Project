@@ -146,9 +146,9 @@ ShellRoot {
         const lip = named(key,"moldedActionLeftSocketLip");
         const source = named(browser,"mediaDeckCatalogSourceKey");
         if (!verify(lip && lip.visible && lip.x === 0 && lip.y === 2
-                    && lip.width === 1 && lip.height === key.height - 4
+                    && lip.width === 1 && lip.height === key.height - 2
                     && !named(source,"moldedActionLeftSocketLip").visible,
-                    "search alone has a one-pixel reflected left edge")) return false;
+                    "search has a full outside left bevel with a break below the top stroke")) return false;
         if (!verify(art && art.status === Image.Ready && edge && edge.visible && edge.status === Image.Ready
                     && edge.x === art.x && edge.y === art.y && edge.width === art.width && edge.height === art.height
                     && !key.showLabel

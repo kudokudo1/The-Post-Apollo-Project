@@ -77,6 +77,8 @@ Rectangle {
     readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
+    // Opt-in: retain the label's idle hue pair while the working key responds.
+    property bool keepAvailableLabelInks: false
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
@@ -278,6 +280,7 @@ Rectangle {
 
     readonly property color foregroundColor:
         moldedKeyUnpowered ? Colors.black
+        : keepAvailableLabelInks && available ? idleForegroundColor
         : pressed
         ? (moldedInksActive ? (destructive ? destructiveColor : Colors.black) : pressedForegroundColor)
         : cursorPrimaryNotActivated
@@ -310,7 +313,7 @@ Rectangle {
         ? hoverBorderWidth
         : idleBorderWidth
 
-    readonly property color contentGlowColor:
+    readonly property color stateContentGlowColor:
         pressed
         ? (moldedInksActive ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
         : cursorPrimaryNotActivated
@@ -320,6 +323,9 @@ Rectangle {
         : hovered
         ? (moldedInksActive ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
+
+    readonly property color contentGlowColor: keepAvailableLabelInks && available
+        ? idleContentGlowColor : stateContentGlowColor
 
     readonly property real stateContentGlowOpacity:
         pressed
@@ -502,7 +508,7 @@ Rectangle {
                         visible: !actionButton.circularMoldedFace
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 2; height: 1
-                        color: actionButton.moldedRimFeedbackActive ? actionButton.contentGlowColor
+                        color: actionButton.moldedRimFeedbackActive ? actionButton.stateContentGlowColor
                             : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
                         opacity: actionButton.pressed ? 0.45 : 0.9
                     }

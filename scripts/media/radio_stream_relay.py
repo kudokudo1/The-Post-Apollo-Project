@@ -189,6 +189,7 @@ class RadioStreamRelay:
             item = self._entries.get(token)
             if item is None or self._now() - item[1] > _TOKEN_LIFETIME_SECONDS:
                 self._entries.pop(token, None)
+                self._health.pop(token, None)
                 return None
             return item[0]
 
@@ -204,6 +205,11 @@ class RadioStreamRelay:
             record["errorCode"] = error_code
             if bytes_received is not None:
                 record["bytesReceived"] = bytes_received
+            if state == "streaming" and bytes_received and bytes_received > 0:
+                # An idle registration remains bounded; renew only on
+                # successful delivery to MPD, never merely on a probe or GET.
+                uri, _ = self._entries[token]
+                self._entries[token] = (uri, self._now())
 
     def health(self, uri: str) -> dict | None:
         """Sanitized evidence for a registered local relay URI; no URL/token."""

@@ -270,7 +270,10 @@ def owner_socket(destination: Path):
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
             raise RuntimeError("Invalid dedicated owner lock")
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("DEDICATED PLAYER ALREADY RUNNING // EXISTING PLAYBACK UNCHANGED") from None
         # Do not replace an existing socket or process, even if another app
         # claims it is stale. The normal shared controller is a distinct path.
         if os.path.lexists(destination):

@@ -4,6 +4,7 @@ import io
 import ipaddress
 import socket
 import sys
+import threading
 import unittest
 import uuid
 from pathlib import Path
@@ -185,6 +186,59 @@ class RadioRelayTests(unittest.TestCase):
         finally:
             relay.close()
         self.assertIsNone(relay.health(endpoint))
+
+    def test_active_delivery_keeps_token_valid_but_idle_tokens_expire(self):
+        from urllib.request import urlopen
+        clock = [0]
+        chunk_ready = [threading.Event() for _ in range(3)]
+        proceed = [threading.Event() for _ in range(2)]
+        outgoing = []
+        errors = []
+        class Noop:
+            def close(self):
+                pass
+        class PacedAudio:
+            index = 0
+            def read(self, n):
+                step = self.index
+                self.index += 1
+                if step:
+                    chunk_ready[step-1].set()
+                    if not proceed[step-1].wait(5):
+                        raise TimeoutError("fixture stalled")
+                return b"a" * 16384 if step < 2 else b""
+        relay = RadioStreamRelay(opener=lambda uri: (Noop(), PacedAudio()), now=lambda:clock[0])
+        peer = None
+        try:
+            active = relay.register(URL_A)
+            idle = relay.register(URL_B)
+            def consume():
+                try:
+                    with urlopen(active, timeout=5) as res:
+                        outgoing.append(res.read())
+                except BaseException as exc:
+                    errors.append(exc)
+            peer = threading.Thread(target=consume)
+            peer.start()
+            self.assertTrue(chunk_ready[0].wait(3))
+            clock[0] = 12 * 3600 - 10
+            proceed[0].set()
+            self.assertTrue(chunk_ready[1].wait(3))
+            clock[0] += 11
+            self.assertFalse(relay.owns(idle))
+            self.assertEqual(relay.health(active)["state"], "streaming")
+            proceed[1].set()
+            peer.join(4)
+            self.assertEqual(errors, [])
+            self.assertEqual(outgoing, [b"a" * 32768])
+            clock[0] += 12 * 3600
+            self.assertFalse(relay.owns(active), "idle-after-play expires again")
+        finally:
+            for event in proceed:
+                event.set()
+            if peer is not None:
+                peer.join(5)
+            relay.close()
 
     def test_empty_stream_has_explicit_status(self):
         class Noop:

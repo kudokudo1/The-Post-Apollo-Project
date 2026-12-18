@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """No network or playback: exercise exact source, cue and owner policy."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/media"))
-from dedicated_hifi_owner import DECK_PRESET, GuardedDeckPreset, OwnedLocalController
+from dedicated_hifi_owner import DECK_PRESET, GuardedDeckPreset, OwnedLocalController, owner_socket
 from headless_mpd import MediaBackendError, MpdBackend
 
 
@@ -55,6 +56,19 @@ def ref(src="direct-stream", url=DECK_PRESET, kind="stream"):
 
 
 class TestGuardedDeck(unittest.TestCase):
+    def test_second_owner_explains_contention_and_never_replaces_existing_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            socket = Path(directory) / "owned-hifi.sock"
+            with owner_socket(socket):
+                lock = socket.with_suffix(".lock")
+                original = lock.stat().st_ino
+                with self.assertRaisesRegex(RuntimeError, "DEDICATED PLAYER ALREADY RUNNING"):
+                    with owner_socket(socket):
+                        self.fail("second owner unexpectedly entered")
+                self.assertEqual(lock.stat().st_ino, original)
+            with owner_socket(socket):
+                self.assertEqual(lock.stat().st_ino, original)
+
     def test_default_off_and_no_generic_preset(self):
         with self.assertRaises(MediaBackendError):
             OwnedLocalController(Backend(), None).dispatch("load", {"ref": ref()})

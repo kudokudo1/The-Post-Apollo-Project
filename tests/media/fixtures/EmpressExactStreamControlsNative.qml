@@ -19,11 +19,6 @@ ShellRoot {
     property bool originalMuteA: false
     property bool originalMuteB: false
     property string serial: ""
-    property string ownedSocket: ""
-    function socketBounds(item) {
-        const p=item.mapToItem(deck.contentItem,0,0);
-        return [p.x,p.y,item.width,item.height].join("/");
-    }
     readonly property var nodes: Pipewire.ready ? Pipewire.nodes.values.filter(node => node.type === PwNodeType.AudioOutStream) : []
     PwObjectTracker { objects: h.nodes }
     function find(item, key) {
@@ -47,9 +42,8 @@ ShellRoot {
             const a=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-alpha");
             const b=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-beta");
             const gain=deck.empressStream;
-            const choose=h.find(deck.contentItem,"mediaDeckEmpressAudio_choose");
+            const choose=h.find(gain,"mpris-explicit-volume-choose");
             const mute=h.find(deck.contentItem,"mediaDeckEmpressAudio_mute");
-            const vol=h.find(deck.contentItem,"mediaDeckEmpressAudio_volume");
             const fader=h.find(gain,"mpris-explicit-volume-slider");
             if (h.phase===0) {
                 if (!(a && b && a.ready && b.ready && a.audio && b.audio && a.audio.volume > .1 && b.audio.volume > .1)) return;
@@ -61,21 +55,22 @@ ShellRoot {
                 const ownedRail=h.find(deck.contentItem,"hifi-owned-volume-fader");
                 if (!h.check(ownedRail && Math.abs(owned.mapToItem(ownedRail,0,owned.height/2).y-ownedRail.height/2)<0.6,
                         "MPD button is vertically centered on the volume rail")) return;
-                h.ownedSocket=h.socketBounds(owned);
                 h.click(button);
                 if (deck.transportMode!=="mpris") return;
                 h.originalA=a.audio.volume; h.originalB=b.audio.volume;
                 h.originalMuteA=a.audio.muted; h.originalMuteB=b.audio.muted;
                 h.phase++;
             } else if (h.phase===1 && gain.canChoose) {
-                if (!h.check(!gain.ticket && !mute.available && !vol.available, "not auto matched; no writes")) return;
-                const railPicker=h.find(gain,"mpris-explicit-volume-choose");
-                if (!h.check(railPicker && railPicker.moldedInkStates && railPicker.available
-                        && h.socketBounds(railPicker)===h.ownedSocket && fader
-                        && Math.abs(railPicker.mapToItem(fader,0,railPicker.height/2).y-fader.height/2)<0.6,
-                        "Empress chooser is molded and uses same socket as MPD")) return;
+                if (!h.check(!gain.ticket && mute && !mute.available && fader && !fader.enabledSlider,
+                        "not auto matched; no writes")) return;
+                if (!h.check(!h.find(deck.contentItem,"mediaDeckEmpressAudio_choose")
+                        && !h.find(deck.contentItem,"mediaDeckEmpressAudio_volume"),
+                        "screen keeps Mute without duplicate controls")) return;
+                if (!h.check(choose && choose.moldedInkStates && choose.available
+                        && Math.abs(choose.mapToItem(fader,0,choose.height/2).y-fader.height/2)<0.6,
+                        "molded lower chooser is vertically centered on the volume rail")) return;
                 h.click(mute);
-                h.click(railPicker);
+                h.click(choose);
                 h.phase++;
             } else if (h.phase===2 && gain.pick(a)) {
                 h.phase++;
@@ -83,8 +78,7 @@ ShellRoot {
                 if (!h.check(a.audio.volume===h.originalA && b.audio.volume===h.originalB
                         && a.audio.muted===h.originalMuteA && b.audio.muted===h.originalMuteB, "writes on selection")) return;
                 h.serial=String(a.properties["object.serial"]);
-                h.click(vol);
-                if (!h.check(fader.activeFocus && fader.enabledSlider, "VOLUME did not focus real fader")) return;
+                if (!h.check(fader.enabledSlider, "lower fader did not become interactive")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 if (!h.check(track && track.width>100, "native horizontal track missing")) return;
                 input.mousePress(track,track.width-2,track.height/2);

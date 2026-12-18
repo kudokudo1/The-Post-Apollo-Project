@@ -1613,38 +1613,21 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: "EMPRESS STREAM"
                     }
-                    Repeater {
-                        model: [
-                            { label: "CHOOSE STREAM", action: "choose" },
-                            { label: deck.empressStream?.muted ? "UNMUTE" : "MUTE", action: "mute" },
-                            { label: "VOLUME", action: "volume" }
-                        ]
-                        ActionButton {
-                            required property var modelData
-                            objectName: "mediaDeckEmpressAudio_" + modelData.action
-                            width: empressAudioRail.width
-                            height: 24
-                            idleFillColor: deck.plasticMaterial.base
-                            idleBorderColor: deck.plasticMaterial.edge
-                            label: modelData.label
-                            labelPixelSize: 10
-                            moldedInkStates: true
-                            plasticMaterial: ({
-                                base: idleFillColor, edge: idleBorderColor,
-                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
-                            })
-                            available: empressAudioRail.enabled && !!deck.empressStream
-                                && (modelData.action === "choose" ? deck.empressStream.canChoose
-                                    : modelData.action === "mute" ? deck.empressStream.canMute
-                                    : deck.empressStream.canSetVolume)
-                            onClicked: {
-                                const stream = deck.empressStream;
-                                if (!available || !stream) return;
-                                if (modelData.action === "choose") stream.chooseStream();
-                                else if (modelData.action === "mute") stream.toggleMute();
-                                else stream.focusVolume();
-                            }
-                        }
+                    ActionButton {
+                        objectName: "mediaDeckEmpressAudio_mute"
+                        width: empressAudioRail.width
+                        height: 24
+                        idleFillColor: deck.plasticMaterial.base
+                        idleBorderColor: deck.plasticMaterial.edge
+                        label: deck.empressStream?.muted ? "UNMUTE" : "MUTE"
+                        labelPixelSize: 10
+                        moldedInkStates: true
+                        plasticMaterial: ({
+                            base: idleFillColor, edge: idleBorderColor,
+                            highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                        })
+                        available: empressAudioRail.enabled && !!deck.empressStream?.canMute
+                        onClicked: if (available) deck.empressStream.toggleMute()
                     }
                 }
 

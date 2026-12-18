@@ -27,7 +27,6 @@ PanelWindow {
     component RecessedScreenPocket: SectionFrame {
         id: pocket
         required property var housingPalette
-        property bool cassetteRim: false
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
         readonly property real outerLipOffset: 2
@@ -100,27 +99,21 @@ PanelWindow {
                 PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
                 PathLine { x: pocket.width; y: pocket.height }
             }
-            ShapePath {
-                objectName: "mediaDeckTopLeftPocketMitre"
-                strokeWidth: 1
-                strokeColor: pocket.cassetteRim ? "transparent" : Qt.alpha(pocket.plasticHighlight, 0.62)
-                fillColor: "transparent"
-                startX: 0.75; startY: 0.75
-                PathLine { x: pocket.inner - 1; y: pocket.inner - 1 }
-            }
         }
 
         Loader {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            active: pocket.cassetteRim && pocket.inner > 2
+            active: pocket.inner > 2
             z: 0.55
             sourceComponent: Shape {
                 id: facets
-                objectName: "mediaDeckCassetteRimFacets"
-                readonly property real edgeInset: pocket.inner - 1
-                readonly property color strong: Qt.alpha(pocket.plasticHighlight, 0.72)
-                readonly property color soft: Qt.alpha(pocket.plasticHighlight, 0.42)
+                objectName: "mediaDeckScreenRimFacets"
+                // Keep the subpixel ink on pixel centers rather than
+                // between raster samples in the standard 1× deck view.
+                readonly property real edgeInset: Math.floor(pocket.inner - 1) + 0.5
+                readonly property color strong: Qt.alpha(pocket.plasticHighlight, 0.54)
+                readonly property color soft: Qt.alpha(pocket.plasticHighlight, 0.30)
                 ShapePath {
                     strokeWidth: 0.75
                     strokeColor: facets.strong
@@ -1227,7 +1220,6 @@ PanelWindow {
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
-                cassetteRim: true
                 housingPalette: deck.housingMaterial
                 width: parent.width
                 height: Math.round(

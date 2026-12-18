@@ -166,9 +166,9 @@ assert "FinanceChassisPolicy.levels.indexOf(level) < 0" in camera
 tasks = (ROOT / "widgets/TasksW.qml").read_text(encoding="utf-8")
 assert "managed: true" in tasks
 assert "ResizeCubeButton {" not in tasks
-assert "TasksChassisPolicy.levels.map" in tasks
+assert "root.managedSizeIds.map" in tasks
 assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in tasks
-assert "TasksChassisPolicy.levels.indexOf(level) < 0" in tasks
+assert "onManagedResizeProgressRequested: tick => root.requestChassisTick(tick)" in tasks
 
 trash = (ROOT / "modules/Trash.qml").read_text(encoding="utf-8")
 assert "managed: true" in trash

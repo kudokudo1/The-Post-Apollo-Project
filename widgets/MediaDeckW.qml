@@ -212,7 +212,8 @@ PanelWindow {
 
     // Keep the first pass easy to resize/reposition during the design phase.
     property int panelWidth: 520
-    property int panelHeight: 850
+    readonly property int extraScreenGap: 4
+    property int panelHeight: 850 + extraScreenGap
     readonly property int managedHeaderHeight: 56
     readonly property int housingCornerCut: 15
     // Placement refers to the original chassis, not the transparent cast-shadow inset.
@@ -949,7 +950,8 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: deck.contentInset
             anchors.topMargin: deck.contentInset + deck.managedHeaderHeight
-            spacing: deck.sectionSpacing
+            // Keep the original section height budget; only the first gap grows.
+            readonly property real sectionHeightBudget: height - 2 * deck.sectionSpacing - deck.extraScreenGap
 
             // Status stays on the left; MPRIS stream experiments get their own right rail.
             RecessedScreenPocket {
@@ -958,7 +960,7 @@ PanelWindow {
                 objectName: "mediaDeckMainScreenPocket"
                 width: parent.width
                 height: Math.round(
-                    (deckSections.height - 2 * deckSections.spacing)
+                    deckSections.sectionHeightBudget
                     * deck.displayHeightShare
                 )
                 inset: 14
@@ -1153,6 +1155,8 @@ PanelWindow {
                 }
             }
 
+            Item { width: 1; height: deck.sectionSpacing + deck.extraScreenGap }
+
             // Middle zone: loaded MP3 cassette or alternate source evidence.
             RecessedScreenPocket {
                 id: cassetteSection
@@ -1160,7 +1164,7 @@ PanelWindow {
                 housingPalette: deck.housingMaterial
                 width: parent.width
                 height: Math.round(
-                    (deckSections.height - 2 * deckSections.spacing)
+                    deckSections.sectionHeightBudget
                     * deck.cassetteHeightShare
                 )
                 inset: 14
@@ -1324,12 +1328,13 @@ PanelWindow {
                 }
             }
 
+            Item { width: 1; height: deck.sectionSpacing }
+
             // Main player transport lives in the molded control bay.
             SectionFrame {
                 id: controlSection
                 width: parent.width
-                height: deckSections.height - displaySection.height
-                        - cassetteSection.height - 2 * deckSections.spacing
+                height: deckSections.sectionHeightBudget - displaySection.height - cassetteSection.height
                 inset: 14
                 // The control layout is inset for clearance, not a separate
                 // panel. The continuous housing is visible through this slot.

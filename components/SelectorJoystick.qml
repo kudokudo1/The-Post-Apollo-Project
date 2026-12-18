@@ -5,12 +5,16 @@ import QtQuick.Window
 Item {
     id: stick
     property bool exposedGrabOutline: false
+    // Paint only; keep the thumb cap, travel, real pointer area and layout
+    // registration the same for hosts that use a narrower socket.
+    property int socketDiameterReduction: 0
     width: 136
     height: 160
     property bool interactive: true
     // Neutral socket center, independent of visual cap deflection.
     readonly property real restCenterY: art.y + art.height / 2
     readonly property real socketPaintRight: art.x + socketBacking.x + socketBacking.width
+    readonly property real socketLayoutRight: art.x + art.width + 0.5
     readonly property color backplateColor: "#101115"
     property color faceColor: "#777a80"
     property color hoverColor: Colors.orange
@@ -234,15 +238,16 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 8
         readonly property real travel: width*0.19
-        // A visual-only half-pixel lip on each side. Keep the socket itself,
-        // its halo, and the pointer's art bounds at their original dimensions.
+        readonly property real socketDiameter: Math.max(2, width - stick.socketDiameterReduction)
+        // The rim and its half-pixel backing lip stay concentric and the
+        // halo contracts with that same rim; this does not resize the art.
         Rectangle {
             id: socketBacking
             objectName: "selectorJoystickSocketBacking"
-            x: -0.5
-            y: -0.5
-            width: art.width + 1
-            height: art.height + 1
+            x: (art.width - width) / 2
+            y: (art.height - height) / 2
+            width: art.socketDiameter + 1
+            height: width
             radius: width/2
             color: socket.color
             antialiasing: true
@@ -250,7 +255,10 @@ Item {
         Rectangle {
             id: socket
             objectName: "selectorJoystickSocket"
-            anchors.fill: parent
+            x: (art.width - width) / 2
+            y: (art.height - height) / 2
+            width: art.socketDiameter
+            height: width
             radius: width/2
             color: stick.backplateColor
             border.color: stick.socketLit ? stick.hoverColor : "#45474c"

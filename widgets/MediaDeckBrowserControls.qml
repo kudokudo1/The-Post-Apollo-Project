@@ -349,11 +349,12 @@ Item {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
                 exposedGrabOutline: true
+                socketDiameterReduction: 4
                 anchors.centerIn: parent
-                // The outside rail and socket are mirror points of the row,
-                // even though the visible pieces have different widths.
+                // Keep the original mirrored layout registration when the
+                // socket paint is drawn closer to its center.
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
-                    - socketPaintRight + resultSlider.insetOuterOverhang
+                    - socketLayoutRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
                     && bay.deckHost.browseItems.length > 0 && !bay.controller.busy
                 onStepped: function(horizontal, vertical) {

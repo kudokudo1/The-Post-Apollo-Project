@@ -138,6 +138,7 @@ ShellRoot {
         if (!verifyModeArtwork()) return false;
         const key = named(browser, "mediaDeckSearchKey");
         const art = named(key, "mediaDeckRemoteSearchArtwork");
+        const edge = named(key, "mediaDeckSearchLensEdge");
         const previous = searches;
         const lip = named(key,"moldedActionLeftSocketLip");
         const source = named(browser,"mediaDeckCatalogSourceKey");
@@ -145,7 +146,9 @@ ShellRoot {
                     && lip.width === 1 && lip.height === key.height - 4
                     && !named(source,"moldedActionLeftSocketLip").visible,
                     "search alone has a one-pixel reflected left edge")) return false;
-        if (!verify(art && art.status === Image.Ready && !key.showLabel
+        if (!verify(art && art.status === Image.Ready && edge && edge.visible && edge.status === Image.Ready
+                    && edge.x === art.x && edge.y === art.y && edge.width === art.width && edge.height === art.height
+                    && !key.showLabel
                     && String(art.source).endsWith("/remote-search-telescope.svg")
                     && art.width === 23 && art.height === 23
                     && Math.abs(art.x + art.width/2 - art.parent.width/2) <= 0.5
@@ -155,7 +158,7 @@ ShellRoot {
                     "clicking the telescope submits exactly one search")) return false;
         browserDeck.catalogSource = "direct-stream";
         native.activate(key, false);
-        if (!verify(!key.available && art.opacity === 1 && art.status === Image.Ready
+        if (!verify(!key.available && !edge.visible && art.opacity === 1 && art.status === Image.Ready
                     && String(art.source).endsWith("/remote-search-telescope-inset.svg")
                     && Qt.colorEqual(key.idleFillColor, Qt.darker(browser.plasticMaterial.base, 1.24))
                     && searches === previous + 1,

@@ -992,7 +992,7 @@ PanelWindow {
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
     readonly property int bottomClearance: Math.max(0, shadowOutputHeight - panelTopMargin - chassisHeight)
     readonly property int castBottom: Math.min(21, bottomClearance)
-    readonly property int jackHeadHeight: 23
+    readonly property int jackHeadHeight: 32
     readonly property int jackOverlap: 2
     readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
     readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
@@ -1145,18 +1145,29 @@ PanelWindow {
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
         enabled: false
 
-        Rectangle {
+        Item {
             objectName: "mediaDeckUnderbodyJackCord"
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
-            width: 4
+            width: 6
             height: deck.jackCordLength > 0 ? deck.jackCordLength + 1 : 0
-            radius: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#110916" }
-                GradientStop { position: 0.36; color: "#3D2C46" }
-                GradientStop { position: 1; color: "#160D1C" }
+            visible: height > 0
+
+            Repeater {
+                model: 2
+                Rectangle {
+                    required property int index
+                    x: index * width
+                    width: 3
+                    height: parent.height
+                    radius: 0.8
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#16051F" }
+                        GradientStop { position: 0.38; color: "#432354" }
+                        GradientStop { position: 1; color: "#16051F" }
+                    }
+                }
             }
         }
         Image {
@@ -1164,7 +1175,7 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
             source: parent.visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
-            sourceSize: Qt.size(60, 46)
+            sourceSize: Qt.size(60, 64)
             fillMode: Image.PreserveAspectFit
         }
     }

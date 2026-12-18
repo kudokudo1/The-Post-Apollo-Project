@@ -231,13 +231,15 @@ PanelWindow {
     readonly property bool requestedGuardedRadio: dedicatedSetupOwner?.guardedRadioRequested === true
     readonly property bool verifiedGuardedRadio: dedicatedSetupOwner?.guardedRadioReady === true
     readonly property bool guardedRadioGainReady: {
-        const loaded=ownedMpd.loaded;
-        const session=ownedMpd.snapshot?.session;
+        const snap = ownedMpd.snapshot;
+        const staged = !!ownedMpd.loaded?.stageId;
+        const loaded = staged ? snap?.playing : ownedMpd.loaded;
+        const session = snap?.session;
         const kind=loaded?.ref?.source;
         return verifiedGuardedRadio && !!session?.observed && !!session.ownedByController
             && (session.state === "play" || session.state === "pause")
             && String(session.current?.queueId || "") === String(loaded?.queueId || "--")
-            && ownedMpd.snapshot?.radioHealth?.state === "streaming"
+            && (staged ? snap?.playingRadioHealth : snap?.radioHealth)?.state === "streaming"
             && (kind === "radio-browser" || (kind === "direct-stream" && loaded.ref.id === radioStreamUrl));
     }
     readonly property var headless: (catalogSource === "local-mpd" && dedicatedConfigured
@@ -254,42 +256,83 @@ PanelWindow {
         playbackController.routeKey)
     property var pendingLoadController: null
     property var pendingLoadRef: null
+    property string pendingLoadRouteKey: ""
+    property string loadGuardStatus: ""
+    property double lastLoadGuardProbeAt: 0
+    property string lastLoadGuardProbeKey: ""
+
+    function matchesLoadRef(actual, expected) {
+        if (!actual || !expected || actual.source !== expected.source) return false;
+        if (actual.id === expected.id) return true;
+        const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+        return actual.source === "radio-browser" && uuid.test(actual.id) && uuid.test(expected.id)
+            && actual.id.toLowerCase() === expected.id.toLowerCase();
+    }
     onDedicatedConfiguredChanged: {
         if (!dedicatedConfigured && loadedMpdRoute === "owned")
             loadedMpdRoute = ""
     }
 
     function queueFromBrowser(controller, ref) {
+        loadGuardStatus = "";
         if (pendingLoadController || !controller || !ref || ref.source === "youtube"
                 || (controller === ownedMpd && ref.source !== "local-mpd"
                     && !(verifiedGuardedRadio && (ref.source === "radio-browser"
                         || (ref.source === "direct-stream" && ref.id === radioStreamUrl)))))
             return false;
         if (controller !== playbackController) {
-            const current = playbackController.snapshot?.session;
-            // Loading another route is explicit, but cannot silently strand an
-            // active/unobserved cassette behind the newly selected transport.
-            if (!current?.observed || (current.state !== "stop" && current.state !== "unloaded")) {
-                browserStatus = "STOP CURRENT PLAYBACK BEFORE LOADING ANOTHER SOURCE";
+            const route = playbackController;
+            const current = route.snapshot?.session;
+            const now = Date.now();
+            const age = now - route.lastRouteObservationAt;
+            if (!route.permittedRoute || route.errorText || !current?.observed
+                    || age < 0 || age > 3000) {
+                const key = route.routeKey;
+                if (route.permittedRoute && (key !== lastLoadGuardProbeKey || now - lastLoadGuardProbeAt >= 2400)) {
+                    lastLoadGuardProbeAt = now;
+                    lastLoadGuardProbeKey = key;
+                    route.refresh(); // Read-only; no implicit retry or Stop.
+                }
+                loadGuardStatus = "CAN'T VERIFY CURRENT PLAYBACK / TRY LOAD AGAIN";
+                return false;
+            }
+            if (current.state === "play" || current.state === "pause") {
+                loadGuardStatus = "STOP CURRENT PLAYBACK BEFORE LOADING ANOTHER SOURCE";
+                return false;
+            }
+            if (current.state !== "stop" && current.state !== "unloaded") {
+                loadGuardStatus = "CAN'T VERIFY CURRENT PLAYBACK / TRY LOAD AGAIN";
                 return false;
             }
         }
         const started = ref.source === "direct-stream" ? controller.loadRadio(ref.id) : controller.loadMedia(ref);
-        if (!started)
-            return false;
+        if (!started) return false;
         pendingLoadController=controller;
         pendingLoadRef=ref;
+        pendingLoadRouteKey=controller.routeKey;
         return true;
     }
 
     function finishBrowserLoad(controller, acknowledged) {
-        if (pendingLoadController !== controller)
+        if (pendingLoadController !== controller) return;
+        const expected = pendingLoadRef;
+        const exactRoute = controller.permittedRoute && controller.routeKey === pendingLoadRouteKey;
+        pendingLoadController = null;
+        pendingLoadRef = null;
+        pendingLoadRouteKey = "";
+        if (!acknowledged) return; // The bridge reports the failed command.
+        const accepted = controller.loaded; // Published by the verified bridge before its receipt signal.
+        const stage = controller === ownedMpd && expected?.source === "radio-browser";
+        const validIdentity = stage
+            ? accepted?.queueId === null && /^[0-9a-f]{32}$/.test(String(accepted.stageId || ""))
+            : /^[0-9]+$/.test(String(accepted?.queueId ?? "")) && !accepted?.stageId;
+        if (!exactRoute || !validIdentity || !matchesLoadRef(acknowledged, expected)
+                || !matchesLoadRef(accepted?.ref, expected)) {
+            browserStatus = "LOAD RECEIPT NOT VERIFIED / RESELECT AND LOAD";
             return;
-        const expected=pendingLoadRef;
-        pendingLoadController=null;
-        pendingLoadRef=null;
-        if (acknowledged && expected && acknowledged.source === expected.source && acknowledged.id === expected.id)
-            loadedMpdRoute=controller === ownedMpd ? "owned" : "shared";
+        }
+        loadedMpdRoute = controller === ownedMpd ? "owned" : "shared";
+        browserStatus = "LOADED / PRESS PLAY";
     }
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
     readonly property bool moldedTransportControls: transportMode === "mpd" || transportMode === "mpris"
@@ -421,8 +464,7 @@ PanelWindow {
             browserStatus = "LOAD REQUESTED / PLAY SEPARATELY";
             return true;
         }
-        if (!browserStatus.startsWith("STOP CURRENT"))
-            browserStatus = "LOAD UNAVAILABLE";
+        browserStatus = loadGuardStatus || "LOAD UNAVAILABLE";
         return false;
     }
 
@@ -490,6 +532,9 @@ PanelWindow {
 
     HeadlessMediaController {
         id: ownedMpd
+        property double lastRouteObservationAt: -1
+        onSnapshotChanged: if (pendingAction === "snapshot" || !snapshot)
+            lastRouteObservationAt = snapshot?.session?.observed === true ? Date.now() : -1
         intentContext: deck.deferredGestureContext(ownedMpd)
         intentSelectionContext: deck.deferredSelectionContext(ownedMpd)
         ownedHifiRoute: true
@@ -502,6 +547,9 @@ PanelWindow {
 
     HeadlessMediaController {
         id: sharedMpd
+        property double lastRouteObservationAt: -1
+        onSnapshotChanged: if (pendingAction === "snapshot" || !snapshot)
+            lastRouteObservationAt = snapshot?.session?.observed === true ? Date.now() : -1
         intentContext: deck.deferredGestureContext(sharedMpd)
         intentSelectionContext: deck.deferredSelectionContext(sharedMpd)
         routeReady: !deck.dedicatedSetupOwner || deck.dedicatedSetupOwner.preferenceReady

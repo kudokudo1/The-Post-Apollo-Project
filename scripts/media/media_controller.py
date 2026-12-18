@@ -51,6 +51,7 @@ class MediaController:
         self.owned_active: dict[str, Any] | None = None
         self._radio_stage: dict[str, Any] | None = None
         self.generation = 0
+        self.owner_epoch = uuid4().hex
         self.intent_store = intent_store
         self.persistence_error: str | None = None
         if intent_store is not None:
@@ -238,6 +239,7 @@ class MediaController:
         client = validate_browse_client(client)
         session = self._session()
         return {
+            "ownerEpoch": self.owner_epoch,
             "generation": self.generation,
             "persistence": {"enabled": self.intent_store is not None,
                             "error": self.persistence_error},
@@ -327,6 +329,17 @@ class MediaController:
             args = {}
         if not isinstance(op, str) or not isinstance(args, dict):
             raise MediaBackendError("INVALID_REQUEST", "Expected operation and arguments object")
+
+        expected = args.get("expectedController")
+        if "expectedController" in args:
+            if (op not in ("search", "inspect", "select", "load", "play")
+                    or not isinstance(expected, dict)
+                    or set(expected) != {"ownerEpoch", "generation"}
+                    or expected["ownerEpoch"] != self.owner_epoch
+                    or type(expected["generation"]) is not int
+                    or expected["generation"] != self.generation):
+                raise MediaBackendError("STALE_CONTROLLER", "Controller changed since the request")
+            args = {key: val for key, val in args.items() if key != "expectedController"}
 
         if op == "health":
             return {"api": self.protocol_version, "ready": True,
@@ -518,6 +531,14 @@ class MediaController:
         if op == "play" and isinstance(args.get("expectedLoaded"), dict) and "stageId" in args["expectedLoaded"]:
             raise MediaBackendError("RADIO_STAGE_CHANGED", "No exact staged Deck station remains")
         if op == "play":
+            if "expectedLoaded" in args:
+                loaded = args["expectedLoaded"]
+                if (not isinstance(loaded, dict)
+                        or set(loaded) != {"queueId", "ref"}
+                        or self.loaded is None
+                        or loaded["queueId"] != self.loaded["queueId"]
+                        or loaded["ref"] != self.loaded["ref"]):
+                    raise MediaBackendError("STALE_LOADED_MEDIA", "Loaded media changed since PLAY was requested")
             if not self.loaded:
                 raise MediaBackendError("NO_LOADED_MEDIA", "Select and load music first")
             backend = self._verify_loaded_queue()
@@ -567,7 +588,8 @@ class MediaController:
                 raise MediaBackendError("INVALID_REQUEST", "Expected version 1 JSON object")
             result = self.dispatch(request.get("op"), request.get("args", {}))
             return {"version": self.protocol_version, "id": request_id, "ok": True,
-                    "result": result, "error": None, "generation": self.generation}
+                    "result": result, "error": None, "generation": self.generation,
+                    "ownerEpoch": self.owner_epoch}
         except MediaBackendError as exc:
             return {"version": self.protocol_version, "id": request_id, "ok": False,
                     "result": None, "error": {"code": exc.code, "reason": exc.reason},

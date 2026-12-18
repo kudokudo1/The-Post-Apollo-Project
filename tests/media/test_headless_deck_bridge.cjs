@@ -322,5 +322,5 @@ test("catalog navigation cannot change the exact routed transport or dedicated g
     assert.match(deck, /current\.state !== "stop" && current\.state !== "unloaded"/);
     assert.match(deck, /acknowledged\.source === expected\.source && acknowledged\.id === expected\.id/);
     assert.match(bridge, /result\.commandIssued === true/);
-    assert.match(bridge, /bridge\.requestRoute === bridge\.routeKey\) bridge\.acceptResponse/);
+    assert.match(bridge, /request\.generation === routeGeneration && request\.route === routeKey && request\.client === radioClient/);
 });

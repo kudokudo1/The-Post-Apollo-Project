@@ -34,6 +34,9 @@ on:
       - "scripts/media/media_controller_server.py"
       - "scripts/media/media_controller_cli.py"
       - "tests/media/test_headless_controller.py"
+      - "tests/media/test_headless_deferred_backend.py"
+      - "tests/media/test_headless_deferred_native.py"
+      - "tests/media/fixtures/HeadlessMediaDeferredNative.qml"
       - "tests/media/test_dedicated_hifi_mixer_native.py"
       - "tests/media/test_youtube_catalog.py"
       - "tests/media/test_direct_stream_source.py"
@@ -97,6 +100,8 @@ jobs:
           dnf copr enable -y errornointernet/quickshell
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-pillow git
       - uses: actions/checkout@v4
+      - name: Verify deferred player intents with a mounted disposable CLI
+        run: python3 -B tests/media/test_headless_deferred_native.py
       - name: Mount the MP3 player without starting playback
         run: |
           set -euo pipefail

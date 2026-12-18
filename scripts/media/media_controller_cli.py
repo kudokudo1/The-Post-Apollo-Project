@@ -47,12 +47,20 @@ def main() -> int:
     endpoint.add_argument("--owned-hifi", action="store_true")
     parser.add_argument("--owned-hifi-peer", help="Require the Deck-launched process PID and birth ticks")
 
+    parser.add_argument("--expect-owner-epoch")
+    parser.add_argument("--expect-generation", type=int)
     subs = parser.add_subparsers(dest="action", required=True)
     for name in ("health", "sources", "snapshot", "audio-evidence", "queue", "play",
                  "pause", "stop", "next", "previous"):
         command = subs.add_parser(name)
         if name == "snapshot":
             command.add_argument("--client", default="default")
+        if name == "play":
+            target = command.add_mutually_exclusive_group()
+            target.add_argument("--expect-queue-id")
+            target.add_argument("--expect-stage-id")
+            command.add_argument("--expect-source", choices=["local-mpd", "direct-stream", "radio-browser"])
+            command.add_argument("--expect-media-id")
     subs.add_parser("hifi-gain-read")
     gain = subs.add_parser("hifi-gain-set")
     gain.add_argument("epoch")
@@ -113,6 +121,19 @@ def main() -> int:
     if args.action in ("search", "snapshot", "inspect", "select", "queue-add", "load"):
         if args.client != "default":
             data["client"] = args.client
+
+    if args.expect_owner_epoch is not None or args.expect_generation is not None:
+        if not args.expect_owner_epoch or args.expect_generation is None or args.expect_generation < 0:
+            parser.error("Expected controller owner and generation must be supplied together")
+        data["expectedController"] = {
+            "ownerEpoch": args.expect_owner_epoch, "generation": args.expect_generation}
+    if op == "play" and any(x is not None for x in
+                            (args.expect_queue_id, args.expect_stage_id, args.expect_source, args.expect_media_id)):
+        if not (args.expect_queue_id or args.expect_stage_id) or not args.expect_source or not args.expect_media_id:
+            parser.error("Expected PLAY target requires exact queue or stage ID, source and media ID")
+        data["expectedLoaded"] = {
+            ("stageId" if args.expect_stage_id else "queueId"): args.expect_stage_id or args.expect_queue_id,
+            "ref": ref(args.expect_media_id, args.expect_source)}
 
     if args.owned_hifi_peer is not None and not args.owned_hifi:
         parser.error("--owned-hifi-peer requires --owned-hifi")

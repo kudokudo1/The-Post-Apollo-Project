@@ -1,15 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 16">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 23">
   <defs>
-    <linearGradient id="plastic" x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#47314D"/><stop offset=".55" stop-color="#2B1831"/><stop offset="1" stop-color="#120B18"/>
+    <linearGradient id="shell">
+      <stop stop-color="#180F20"/><stop offset=".25" stop-color="#48344F"/>
+      <stop offset=".61" stop-color="#322139"/><stop offset="1" stop-color="#120B18"/>
     </linearGradient>
-    <linearGradient id="collar" x2=".3" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#B1A7B4"/><stop offset=".38" stop-color="#514759"/><stop offset=".76" stop-color="#28232D"/><stop offset="1" stop-color="#76677C"/>
+    <linearGradient id="metal">
+      <stop stop-color="#443B4A"/><stop offset=".22" stop-color="#B4AEB8"/>
+      <stop offset=".46" stop-color="#E0D9E1"/><stop offset=".68" stop-color="#77707E"/>
+      <stop offset="1" stop-color="#2E2636"/>
     </linearGradient>
   </defs>
-  <path d="M3 .5h24v5l-2 5.7-4 3.3H9l-4-3.3L3 5.5Z" fill="url(#plastic)" stroke="#100B16"/>
-  <path d="M5 4.2h20M7 10.7l2.2 2h3m5.6 0h3l2.2-2" fill="none" stroke="#5F4869" stroke-width=".65"/>
-  <ellipse cx="15" cy="9.4" rx="5.1" ry="4.35" fill="url(#collar)" stroke="#140C19" stroke-width=".7"/>
-  <ellipse cx="15" cy="9.5" rx="3.38" ry="2.7" fill="#08060B" stroke="#22192A" stroke-width=".6"/>
-  <path d="M12.7 10.8q2.3 1.2 4.6 0" fill="none" stroke="#60505E" stroke-width=".5" stroke-linecap="round"/>
+  <!-- Exposed mounting collar between the chassis and the plug barrel. -->
+  <path d="M6.5 1.7h17l2 1.75L23.5 6h-17l-2-2.55Z" fill="url(#metal)" stroke="#201726" stroke-width=".8"/>
+  <path d="M7 2.65h16" fill="none" stroke="#DFD6DD" stroke-width=".55" opacity=".72"/>
+  <!-- Wider molded plug barrel, then a narrower strain relief. -->
+  <path d="M6.8 6.1h16.4l1.4 2v6.55l-2.1 2.1h-15l-2.1-2.1V8.1Z" fill="url(#shell)" stroke="#100914" stroke-width=".85"/>
+  <path d="M7.8 8.35v5.3l1.25 1.15M9 7.15h11.5" fill="none" stroke="#79637F" stroke-width=".65" opacity=".72"/>
+  <path d="M10 16.8h10l.45 2.1-1.6 3.8h-7.7l-1.6-3.8Z" fill="url(#shell)" stroke="#100914" stroke-width=".75"/>
+  <path d="M11.1 18.4h7.8M11.7 20h6.6" fill="none" stroke="#6B5474" stroke-width=".6" opacity=".72"/>
 </svg>

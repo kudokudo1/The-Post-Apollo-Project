@@ -17,14 +17,8 @@ Item {
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
     readonly property bool searchEditing: searchInput.activeFocus
-    // Preserve edits, selection and caret movement inside the whole bezel.
-    function releaseSearchFocusAt(scenePosition) {
-        if (!searchInput.activeFocus)
-            return;
-        const local = queryBezel.mapFromItem(null, scenePosition);
-        if (!queryBezel.contains(local))
-            searchInput.focus = false;
-    }
+    readonly property alias searchFocusEditor: searchInput
+    readonly property alias searchFocusRegion: queryBezel
 
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 

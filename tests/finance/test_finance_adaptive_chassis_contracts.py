@@ -11,7 +11,12 @@ git = (root / "widgets/GitW.qml").read_text(encoding="utf-8")
 
 assert 'import "FinanceChassisPolicy.js" as FinanceChassisPolicy' in menu
 assert 'property string chassisLevel: "compact"' in menu
-assert 'readonly property var chassisFrame: FinanceChassisPolicy.frame(' in menu
+assert 'return FinanceChassisPolicy.frame(' in menu
+assert 'readonly property var sizeTicks: [0, 25, 50, 75, 100]' in menu
+assert 'ResizeCurve.sample(customSizeTick, sizeStops)' in menu
+assert 'tesseractResizeProgress: root.sizeTick' in menu
+assert 'onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)' in menu
+assert 'return requestChassisLevel(FinanceChassisPolicy.financeLevels[index])' in menu
 assert 'readonly property int frameWidth: chassisFrame.width' in menu
 assert 'readonly property int frameHeight: chassisFrame.height' in menu
 # All five FinanceW levels share the Git/Hospital 9px visible top line;
@@ -46,14 +51,14 @@ assert 'anchors.topMargin: root.frameTopInset' in menu
 assert 'anchors.bottomMargin: root.bottomScreenGap' in menu
 assert 'FinanceChassisPolicy.topMargin(' in menu
 assert 'FinanceChassisPolicy.leftMargin(' in menu
-assert 'chassisLevel = FinanceChassisPolicy.step(chassisLevel, 1, "finance");' in menu
-assert 'chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1, "finance");' in menu
+assert 'return requestSizeTick(sizeTicks.find(tick => tick > sizeTick));' in menu
+assert 'return requestSizeTick(sizeTicks.slice().reverse().find(tick => tick < sizeTick));' in menu
 assert 'managed: true' in menu
 assert 'FinanceChassisPolicy.financeLevels.map' in menu
 assert 'onManagedSizeRequested: level => root.requestChassisLevel(level)' in menu
 assert 'FinanceChassisPolicy.financeLevels.indexOf(level) < 0' in menu
 assert 'level === chassisLevel' in menu
-assert 'chassisLevel = level;\n        keyboardOwnershipRequested();' in menu
+assert 'chassisLevel = level;\n        customSizeTick = -1;\n        keyboardOwnershipRequested();' in menu
 assert 'onLeftClicked: {' in menu
 
 # Window object remains mapped; region and focus gate resize with the frame.
@@ -67,7 +72,7 @@ assert 'WlrKeyboardFocus.None' in menu
 assert 'WlrKeyboardFocus.OnDemand' in menu
 assert 'WlrKeyboardFocus.Exclusive' in menu
 assert 'onMenuOpenChanged:' in menu
-for function in ("expandChassis", "collapseChassis", "requestChassisLevel"):
+for function in ("expandChassis", "collapseChassis", "requestChassisLevel", "requestSizeTick"):
     # Scope to the resize handler itself. The unrelated open/close helpers
     # sit between requestChassisLevel and toggle and intentionally write menuOpen.
     resize = re.search(rf"^    function {function}\([^\n]*?\) \{{\n(.*?)^    \}}", menu, re.M | re.S)

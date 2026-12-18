@@ -154,7 +154,7 @@ assert "ResizeCubeButton {" not in finance
 assert "FinanceChassisPolicy.financeLevels.map" in finance
 assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in finance
 assert "FinanceChassisPolicy.financeLevels.indexOf(level) < 0" in finance
-assert "chassisLevel = level;\n        keyboardOwnershipRequested();" in finance
+assert "chassisLevel = level;\n        customSizeTick = -1;\n        keyboardOwnershipRequested();" in finance
 
 camera = (ROOT / "widgets/CameraW.qml").read_text(encoding="utf-8")
 assert "managed: true" in camera

@@ -16,7 +16,7 @@ assert "FinanceChassisPolicy.financeLevels.map" in finance
 assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in finance
 assert "FinanceChassisPolicy.financeLevels.indexOf(level) < 0" in finance
 assert "level === chassisLevel" in finance
-assert "chassisLevel = level;\n        keyboardOwnershipRequested();" in finance
+assert "chassisLevel = level;\n        customSizeTick = -1;\n        keyboardOwnershipRequested();" in finance
 assert chrome.count("ResizeCubeButton {") == 1
 assert "onResizeStepRequested: delta => root.stepSize(delta)" in chrome
 assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in chrome
@@ -31,7 +31,7 @@ assert "implicitWidth: 30" in shared
 assert "labelPixelSize: 17" in shared
 assert "property color decreaseAccentColor: Colors.orange" in shared
 assert 'property color increaseAccentColor: "#A46AFF"' in shared
-assert 'FinanceChassisPolicy.step(chassisLevel, 1, "finance")' in finance
-assert 'FinanceChassisPolicy.step(chassisLevel, -1, "finance")' in finance
+assert 'sizeTicks.find(tick => tick > sizeTick)' in finance
+assert 'sizeTicks.slice().reverse().find(tick => tick < sizeTick)' in finance
 assert "property string chassisLevel: \"compact\"" in finance
 print("Finance Tesseract pilot contracts PASS")

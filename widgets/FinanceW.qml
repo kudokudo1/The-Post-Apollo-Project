@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import "FinanceChassisPolicy.js" as FinanceChassisPolicy
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "../components"
 import "../services/finance" as FinanceServices
 
@@ -547,29 +548,57 @@ PanelWindow {
     // The one mapped layer-shell surface resizes; editors, services and
     // navigation are not recreated across the five resize tiers.
     property string chassisLevel: "compact"
+    property int customSizeTick: -1
+    readonly property var sizeTicks: [0, 25, 50, 75, 100]
+    readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
+        : sizeTicks[Math.max(0, FinanceChassisPolicy.financeLevels.indexOf(chassisLevel))]
+
     readonly property int glowGutter: 12
     // All five levels share the same visible top edge (9px). Reserve
     // 8px beneath the visible frame for the operator's Sway bottom gap.
     readonly property int frameTopInset: 9
     readonly property int bottomScreenGap: 8
-    readonly property var chassisFrame: FinanceChassisPolicy.frame(
-        chassisLevel,
-        root.screen ? root.screen.width : 456,
-        root.screen ? root.screen.height : 768,
-        glowGutter, frameTopInset, bottomScreenGap, "finance"
-    )
+    function chassisForLevel(level) {
+        return FinanceChassisPolicy.frame(level, root.screen ? root.screen.width : 456,
+            root.screen ? root.screen.height : 768,
+            glowGutter, frameTopInset, bottomScreenGap, "finance");
+    }
+    // Finance has five established intentional sizes, not the typical
+    // four. Compact labels fit all five without changing shared chrome.
+    readonly property var sizeStops: ["CMPCT", "EXP", "TALL", "LARGE", "FULL"].map((label, index) => {
+        const size = chassisForLevel(FinanceChassisPolicy.financeLevels[index]);
+        return {tick: sizeTicks[index], label: label, width: size.width, height: size.height};
+    })
+    readonly property var chassisFrame:
+        (customSizeTick >= 0 ? ResizeCurve.sample(customSizeTick, sizeStops) : null)
+        || chassisForLevel(chassisLevel)
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
 
     function expandChassis() {
-        chassisLevel = FinanceChassisPolicy.step(chassisLevel, 1, "finance");
+        return requestSizeTick(sizeTicks.find(tick => tick > sizeTick));
     }
     function collapseChassis() {
-        chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1, "finance");
+        return requestSizeTick(sizeTicks.slice().reverse().find(tick => tick < sizeTick));
     }
     function requestChassisLevel(level) {
-        if (!menuOpen || FinanceChassisPolicy.financeLevels.indexOf(level) < 0 || level === chassisLevel) return false;
+        if (!menuOpen || FinanceChassisPolicy.financeLevels.indexOf(level) < 0
+                || (level === chassisLevel && customSizeTick < 0)) return false;
         chassisLevel = level;
+        customSizeTick = -1;
+        keyboardOwnershipRequested();
+        return true;
+    }
+    function requestSizeTick(tick) {
+        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+            return false;
+        const index = sizeTicks.indexOf(tick);
+        if (index >= 0)
+            return requestChassisLevel(FinanceChassisPolicy.financeLevels[index]);
+        // Effective geometry is continuous; mode rendering and the Full
+        // shell sentinel remain keyed to the last exact tier below it.
+        chassisLevel = tick > 75 ? "large" : tick > 50 ? "tall" : tick > 25 ? "expanded" : "compact";
+        customSizeTick = tick;
         keyboardOwnershipRequested();
         return true;
     }
@@ -818,6 +847,7 @@ PanelWindow {
 
     WindowPanelFrame {
         id: financeFrame
+        objectName: "financeManagedFrame"
         anchors.fill: parent
         anchors.margins: root.glowGutter
         anchors.topMargin: root.frameTopInset
@@ -852,6 +882,10 @@ PanelWindow {
         sizeOptions: FinanceChassisPolicy.financeLevels.map(level => ({
             id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
         }))
+        tesseractResizeParent: true
+        tesseractResizeProgress: root.sizeTick
+        tesseractResizeStops: root.sizeStops
+        onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
         onManagedSizeRequested: level => root.requestChassisLevel(level)
         reloadSupported: true
         reloadAvailable: root.headerReloadAvailable

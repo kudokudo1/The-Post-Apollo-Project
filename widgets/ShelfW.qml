@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // SHELF // Minimal independent file-manager chassis.
 // No file service or background activity is introduced by this milestone.
@@ -9,25 +10,40 @@ PanelWindow {
     id: root
     objectName: "shelfWindow"
     property bool menuOpen: false
-    property string chassisLevel: "compact"
+    property int sizeTick: 0
     readonly property int viewportWidth: screen ? screen.width : 560
     readonly property int viewportHeight: screen ? screen.height : 625
-    function requestSize(level) {
-        if (!menuOpen || ["compact", "expanded", "fullscreen"].indexOf(level) < 0) return;
-        chassisLevel = level;
+    readonly property int maximumWidth: Math.max(1, viewportWidth - 30)
+    readonly property int maximumHeight: Math.max(1, viewportHeight - 165)
+    function boundedStop(tick, label, width, height) {
+        return {tick: tick, label: label, width: Math.min(width, maximumWidth),
+                height: Math.min(height, maximumHeight)};
+    }
+    // All old safe geometry remains at an explicit stop. MEDIUM is the
+    // midpoint between the already supported compact and expanded sizes.
+    readonly property var sizeStops: [
+        boundedStop(0, "COMPACT", 560, 460),
+        boundedStop(33, "MEDIUM", 780, 590),
+        boundedStop(67, "EXPANDED", 1000, 720),
+        boundedStop(100, "FULL", maximumWidth, maximumHeight)
+    ]
+    readonly property var shelfGeometry: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[0]
+    readonly property bool canResize: maximumWidth > sizeStops[0].width || maximumHeight > sizeStops[0].height
+    function requestSizeTick(tick) {
+        if (!menuOpen || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
+                || (panel.managedManagementOpen && !panel.managedManagementOwnerActive))
+            return false;
+        sizeTick = tick;
+        return true;
     }
     function toggle() { menuOpen = !menuOpen; }
     function close() { menuOpen = false; }
 
     anchors { bottom: true; right: true }
     margins { bottom: 73; right: 15 }
-    // Keep the same top/bottom reserve and right anchor at all three sizes.
-    readonly property int targetWidth: chassisLevel === "compact" ? 560
-        : chassisLevel === "expanded" ? 1000 : viewportWidth
-    readonly property int targetHeight: chassisLevel === "compact" ? 460
-        : chassisLevel === "expanded" ? 720 : viewportHeight
-    implicitWidth: Math.max(1, Math.min(targetWidth, viewportWidth - 30))
-    implicitHeight: Math.max(1, Math.min(targetHeight, viewportHeight - 165))
+    // Keep the same top/bottom reserve and anchor throughout the resize curve.
+    implicitWidth: shelfGeometry.width
+    implicitHeight: shelfGeometry.height
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -72,8 +88,12 @@ PanelWindow {
         // Reload is visible but unavailable until the actual file service exists.
         reloadSupported: true
         reloadAvailable: false
-        currentSize: root.chassisLevel
-        onManagedSizeRequested: level => root.requestSize(level)
+        currentSize: "fixed"
+        sizeOptions: [{ id: "fixed", label: "COMPACT" }]
+        tesseractResizeParent: true
+        tesseractResizeProgress: root.canResize ? root.sizeTick : -1
+        tesseractResizeStops: root.sizeStops
+        onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
         soulExplanation: "Shelf is the independent file manager. The explorer is a visual preview with sample records. File browsing is not connected yet."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()

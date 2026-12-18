@@ -125,11 +125,15 @@ test('missing times are not invented; observed playing can animate unknown-durat
     assert.equal(project(loaded,{...session,elapsed:'300'},true,'shared').positionSeconds,200);
 });
 
-test('actual deck uses loaded-only read-only artwork; radio and external evidence remain', () => {
+test('actual deck uses loaded-only read-only artwork; the separate Empress rail stays in Empress', () => {
     const deck=read('widgets/MediaDeckW.qml');
     assert.match(deck,/CassetteState\.project\(\s*playbackController\.loaded, playbackController\.snapshot\?\.session/);
     assert.match(deck,/id: loadedMp3Cassette[\s\S]*?active: deck\.menuOpen && deck\.transportMode === "mpd" && !!deck\.cassetteView/);
     assert.match(deck,/sourceComponent: MediaCassetteArtwork[\s\S]*?playing: deck\.cassetteView\?\.playing === true/);
     assert.match(deck,/id: radioCassette[\s\S]*?visible: deck\.transportMode === "mpd" && !deck\.cassetteView/);
-    assert.match(deck,/id: audioEvidenceRows[\s\S]*?visible: deck\.transportMode === "mpris"/);
+    assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[\s\S]*?visible: deck\.transportMode === "mpris"\s*enabled: visible/);
+    const cassetteStart = deck.indexOf('objectName: "mediaDeckCassetteScreenPocket"');
+    const railStart = deck.indexOf('id: empressAudioRail');
+    assert.ok(railStart > 0 && cassetteStart > railStart);
+    assert.doesNotMatch(deck.slice(cassetteStart), /id:\s*empressAudioRail|objectName:\s*"mediaDeckEmpressAudio_/);
 });

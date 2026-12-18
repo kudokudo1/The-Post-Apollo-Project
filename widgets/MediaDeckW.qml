@@ -1000,19 +1000,10 @@ PanelWindow {
         sizeOptions: [{ id: "fixed", label: "STANDARD" }]
         onManagedCloseRequested: deck.closeRequested()
 
-        // Observe only the initial press and explicitly reject it. The
-        // real control gets the same click; in-field selection keeps focus.
-        MouseArea {
+        OutsideTextFocus {
             parent: deckFrame
-            anchors.fill: parent
-            z: 100
-            enabled: browserControls.searchEditing
-            acceptedButtons: Qt.LeftButton
-            onPressed: mouse => {
-                // Reject the press so the real button or drag target gets it.
-                mouse.accepted = false;
-                browserControls.releaseSearchFocusAt(mapToItem(null, mouse.x, mouse.y));
-            }
+            editor: browserControls.searchFocusEditor
+            protectedItems: [browserControls.searchFocusRegion]
         }
 
         // One continuous molded housing: header, side rails, lower bay and

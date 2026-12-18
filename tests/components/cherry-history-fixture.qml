@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtTest
 import Quickshell
 import "widgets/forest/ui2" as UI
 import "widgets" as Forest
@@ -19,6 +20,8 @@ ShellRoot {
     function row(id,tree,title,state,rev,updated){
         return {session_id:id,tree_key:tree,title:title,state:state,revision:rev,created_at_ms:1,updated_at_ms:updated};
     }
+    TestCase { id: pointer; when: false }
+    property int harmlessClicks: 0
     Window {
         width:480;height:340;visible:true
         UI.CherryHistoryPanel {
@@ -31,9 +34,16 @@ ShellRoot {
                 root.requests++;
             }
         }
+        Item {
+            id: outsideTarget
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: 20; height: 20
+            MouseArea { anchors.fill: parent; onClicked: root.harmlessClicks++ }
+        }
     }
     Window {
-        width:180;height:340;visible:true
+        width:180;height:340;visible:false
         Forest.ForestChatList {
             id:defaultRail
             anchors.fill:parent
@@ -56,6 +66,14 @@ ShellRoot {
             history.observation=root.ticket;history.observationCurrent=true;
             root.check(history.matchingSessions.length===2&&history.matchingSessions[0].session_id==="b","existing Forest scope and ordering");
             history.searchText="FIRST";
+            const search = pointer.findChild(history, "cherryHistorySearchInput");
+            pointer.mouseClick(search, 8, search.height / 2);
+            root.check(search.activeFocus, "click focuses the real history search");
+            pointer.mouseClick(search, 12, search.height / 2);
+            root.check(search.activeFocus && history.searchText === "FIRST", "inside click retains the search");
+            pointer.mouseClick(outsideTarget, 8, 8);
+            root.check(!search.activeFocus && history.searchText === "FIRST" && root.harmlessClicks === 1,
+                "outside click keeps query and reaches its real target");
             root.check(history.matchingSessions.length===1&&!history.requestOpen("b",4),"search exact matching view");
             root.check(!history.requestOpen("a",1)&&history.requestOpen("a",2)&&root.requests===1,"current exact revision only");
             const priorRecords=history.records;

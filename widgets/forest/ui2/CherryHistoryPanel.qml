@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import "../../" as Forest
 import "../../../components" as Shared
 
@@ -36,16 +37,23 @@ Item {
     onObservationCurrentChanged: historyEpoch++
     onRecordsChanged: historyEpoch++
     onVerifyObservationChanged: historyEpoch++
+    Shared.OutsideTextFocus {
+        parent: root.Window.window?.contentItem ?? root
+        editor: search
+        protectedItems: [searchWell]
+    }
     ColumnLayout {
         anchors.fill:parent
         spacing:5
         Rectangle {
+            id: searchWell
             Layout.fillWidth:true
             Layout.preferredHeight:32
             color:Shared.Colors.black
             border.color:Shared.Colors.cyan
             TextInput {
                 id:search
+                objectName: "cherryHistorySearchInput"
                 anchors.fill:parent
                 anchors.margins:6
                 color:Shared.Colors.white

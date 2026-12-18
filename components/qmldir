@@ -10,6 +10,7 @@ SystemSlashText 1.0 SystemSlashText.qml
 WidgetHashText 1.0 WidgetHashText.qml
 AnimatedTextCursor 1.0 AnimatedTextCursor.qml
 PromptTextEditor 1.0 PromptTextEditor.qml
+OutsideTextFocus 1.0 OutsideTextFocus.qml
 PromptComposerField 1.0 PromptComposerField.qml
 ForestPromptComposerField 1.0 ForestPromptComposerField.qml
 ForestCassetteArtwork 1.0 ForestCassetteArtwork.qml

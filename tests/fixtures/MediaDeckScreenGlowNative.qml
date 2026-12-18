@@ -120,6 +120,8 @@ ShellRoot {
                 const socket = key && h.find(key,"mediaDeckTransportSocket");
                 const glyph = key && h.find(key,"mediaDeckTransportGlyph");
                 const badge = key && h.find(key,"mediaDeckTransportSeekBadge");
+                const socketWall = key && h.find(key,"mediaDeckTransportSocketWall");
+                const socketLip = key && h.find(key,"mediaDeckTransportSocketLip");
                 if (!h.require(seek && screenSeek && screenSeek.text === seek.readout
                         && !h.find(seek,"mediaDeckSeekReadout").visible
                         && key && !key.available && key.recessedUnavailable && cap && socket
@@ -134,6 +136,15 @@ ShellRoot {
                 const rim = h.find(key,"mediaDeckTransportRimSpill");
                 const halo = h.find(key,"mediaDeckTransportArtworkHalo");
                 if (!h.require(shade && rim && halo, "mounted transport lighting layers")) return;
+                if (!h.require(socketWall && socketWall.visible && socketLip, "solid socket wall is painted")) return;
+                const socketColor = socket.color;
+                const socketEdge = socket.edgeInk;
+                const socketStroke = socket.edgeWidth;
+                const socketWallHeight = socketWall.height;
+                const socketLipRest = socketLip.opacity;
+                const sameSocket = () => Qt.colorEqual(socket.color, socketColor)
+                    && Qt.colorEqual(socket.edgeInk, socketEdge) && socket.edgeWidth === socketStroke
+                    && socketWall.visible && socketWall.height === socketWallHeight;
                 const downX = key.width / 2;
                 const downY = key.height / 2;
                 keyInput.mousePress(key, downX, downY);
@@ -147,17 +158,18 @@ ShellRoot {
                 key.available = true;
                 const restHeight = cap.height;
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
-                    && Qt.colorEqual(cap.color, key.compactMaterial.base);
+                    && Qt.colorEqual(cap.color, key.compactMaterial.base)
+                    && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
                 keyInput.mousePress(key, downX, downY);
                 console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y, cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible, halo.color, glyph.ink);
-                const held = key.pressed && cap.y === 6 && cap.height === restHeight
+                const held = key.pressed && cap.y === 6 && cap.height === restHeight && sameSocket()
                     && shade.visible && shade.opacity === 0.34 && rim.active
                     && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
                     && Qt.colorEqual(glyph.ink, Components.Colors.black);
                 keyInput.mouseRelease(key, -10, -10);
                 keyInput.mouseMove(key, -10, -10);
                 console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height, shade.visible, rim.active, halo.requestedVisible, glyph.ink);
-                const released = !key.pressed && cap.y === 2 && cap.height === restHeight
+                const released = !key.pressed && cap.y === 2 && cap.height === restHeight && sameSocket()
                     && !shade.visible && rim.active === key.hovered
                     && halo.requestedVisible === key.hovered
                     && Qt.colorEqual(halo.color, Components.Colors.orange)
@@ -168,6 +180,7 @@ ShellRoot {
                         && !rim.active && !halo.requestedVisible,
                         "actual enabled press sinks four pixels, shades and lights; release restores")) return;
                 console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
+                console.info("HIFI_TRANSPORT_MATCHING_SOCKET_PASS", mode, frame.width, socketStroke, socketWallHeight);
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 11

@@ -311,7 +311,8 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(controls, /onTriggered: if \(canControl\) deck\.runTransport\(modelData\.action\)/);
     const renderSwitch = fs.readFileSync(path.join(base, "components/PlaybackTransportKey.qml"), "utf8");
     assert.match(renderSwitch, /PlasticGrain\s*\{/);
-    assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?color: key\.recessedUnavailable[^\n]+ : key\.compactMaterial\.recess/);
+    assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?color: key\.compactStateSpill \? Qt\.darker\(key\.compactMaterial\.recess, 2\.6\) : key\.compactMaterial\.recess/);
+    assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?edgeInk: key\.compactStateSpill \? Qt\.darker\(key\.compactMaterial\.recess, 1\.7\) : key\.compactMaterial\.edge/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(browser, /color: bay\.plasticMaterial\.recess/);
 });

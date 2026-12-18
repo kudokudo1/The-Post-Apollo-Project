@@ -1313,7 +1313,26 @@ PanelWindow {
                 }
             }
 
-            Item { width: 1; height: deck.sectionSpacing }
+            Item {
+                width: parent.width
+                height: deck.sectionSpacing
+
+                // Cut into the existing plastic gap; this is not a screen rim
+                // or a separate panel. The controls keep their original spacing.
+                Rectangle {
+                    objectName: "mediaDeckCassetteCrease"
+                    y: 3
+                    width: parent.width
+                    height: 3
+                    visible: parent.height >= 7
+                    enabled: false
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.darker(deck.housingMaterial.recess, 2.35) }
+                        GradientStop { position: 0.5; color: deck.housingMaterial.recess }
+                        GradientStop { position: 1; color: Qt.alpha(deck.housingMaterial.highlight, 0.24) }
+                    }
+                }
+            }
 
             // Main player transport lives in the molded control bay.
             SectionFrame {

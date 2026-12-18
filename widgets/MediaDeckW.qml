@@ -750,6 +750,7 @@ PanelWindow {
             clip: true
             Shape {
                 id: shadowCaster
+                objectName: "mediaDeckSampledShadow"
                 x: deckFrame.x
                 y: deckFrame.y
                 width: deckFrame.width
@@ -798,9 +799,16 @@ PanelWindow {
                 required property int edge // -1 left, 0 bottom, 1 right, 2 top
                 property color ink: deck.housingMaterial.recess
                 property real corner: housing.cut
+                readonly property real cornerRise: housing.topRise
+                readonly property real castWidth: parent.width
+                objectName: "mediaDeckCastWeight_" + edge
                 visible: width > 0 && height > 0
                 onInkChanged: requestPaint()
                 onCornerChanged: requestPaint()
+                onCornerRiseChanged: requestPaint()
+                onCastWidthChanged: requestPaint()
+                onXChanged: requestPaint()
+                onYChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onPaint: {
@@ -845,6 +853,24 @@ PanelWindow {
                         [[0,0.49],[0.27,0.43],[0.56,0.65],[0.82,0.95],
                          [0.96,1],[1,0.04]].forEach(stop =>
                             taper.addColorStop(stop[0],opacity(stop[1])))
+                    }
+                    if (edge !== 0) {
+                        // Translate the chassis' straight cut to the cast
+                        // envelope without squaring off its top shoulders.
+                        // The diffuse shadow and lower weight stay as painted.
+                        const cut = Math.min(corner, castWidth / 2)
+                        const left = -strip.x, right = castWidth - strip.x
+                        const top = -strip.y
+                        const bottom = Math.max(h, top + cornerRise)
+                        ctx.beginPath()
+                        ctx.moveTo(left + cut, top)
+                        ctx.lineTo(right - cut, top)
+                        ctx.lineTo(right, top + cornerRise)
+                        ctx.lineTo(right, bottom)
+                        ctx.lineTo(left, bottom)
+                        ctx.lineTo(left, top + cornerRise)
+                        ctx.closePath()
+                        ctx.clip()
                     }
                     ctx.fillStyle=falloff
                     ctx.fillRect(0,0,w,h)

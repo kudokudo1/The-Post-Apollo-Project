@@ -223,7 +223,7 @@ ShellRoot {
                 && Qt.colorEqual(b.idleForegroundColor, Qt.lighter(Colors.red, 1.50))
                 && [x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.omnitrix,Colors.red,Colors.cyan,Colors.yellow][i])
-                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.green, 0.83))
+                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.omnitrix, 0.92))
                         : i === 1 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.red, 0.89)) : browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight))
                 && [a,b].every(key => Qt.colorEqual(named(key,"moldedActionKeyFace").color,key.idleFillColor)

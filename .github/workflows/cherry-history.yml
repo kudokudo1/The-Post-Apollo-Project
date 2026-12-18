@@ -40,8 +40,8 @@ jobs:
           mkdir -p "$config/widgets/forest/ui2" "$config/components"
           cp widgets/forest/ui2/CherryHistoryPanel.qml "$config/widgets/forest/ui2/"
           cp widgets/{ForestChatList.qml,ForestChatSessionPolicy.js} "$config/widgets/"
-          cp components/{OutsideTextFocus.qml,GohuText.qml,Colors.qml,VisualLanguage.qml,SafeDropShadow.qml,NeonScrollBar.qml} "$config/components/"
-          printf 'singleton Colors 1.0 Colors.qml\nsingleton VisualLanguage 1.0 VisualLanguage.qml\nGohuText 1.0 GohuText.qml\nSafeDropShadow 1.0 SafeDropShadow.qml\nNeonScrollBar 1.0 NeonScrollBar.qml\nOutsideTextFocus 1.0 OutsideTextFocus.qml\n' > "$config/components/qmldir"
+          # Use the production visual registry; ForestChatList mounts ActionButton.
+          cp -a components/. "$config/components/"
           cp tests/components/cherry-history-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
             mkdir -m 700 "$config/$key"

@@ -1535,7 +1535,10 @@ PanelWindow {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
         x: deckFrame.x - deck.sideKeyOverhang
-        y: deckFrame.y + deckFrame.height - deck.contentInset - controlSection.height + 28
+        // Align to the printed name, independently of the reveal panel.
+        y: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
+                      + cassetteSection.contentItem.y + cassetteBayLabel.y
+                      + (cassetteBayLabel.height - height) / 2)
         width: deck.sideKeyOverhang + 4
         height: 42
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
@@ -1988,6 +1991,8 @@ PanelWindow {
                 borderOpacity: 0.68
 
                 HiFiScreenText {
+                    id: cassetteBayLabel
+                    objectName: "mediaDeckCassetteBayLabel"
                     anchors.left: parent.left
                     anchors.top: parent.top
                     text: deck.transportMode === "mpd" && deck.cassetteView ? "CASSETTE BAY / MP3" : "CASSETTE BAY"

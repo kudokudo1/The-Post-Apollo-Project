@@ -627,7 +627,7 @@ jobs:
           from PIL import Image
 
           image = Image.open(sys.argv[1]).convert("RGBA")
-          assert image.size == (520, 906), image.size
+          assert image.size == (520, 910), image.size
           width, height = image.size
           aligned = re.search(r"HIFI_CHAMFER_CLOSE_ALIGN (\d+)", open(sys.argv[2]).read())
           assert aligned, "Missing mapped visible close cap alignment"

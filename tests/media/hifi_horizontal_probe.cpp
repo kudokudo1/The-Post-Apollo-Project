@@ -45,6 +45,15 @@ public:
   }
   return true;
  }
+ Q_INVOKABLE bool roundCapDepth(QQuickItem *cap) {
+  auto *w=cap ? cap->window() : nullptr;
+  if (!w || QGuiApplication::platformName()!="offscreen") return false;
+  const QPoint top=cap->mapToScene({cap->width()*.73,cap->height()*.23}).toPoint();
+  const QPoint bottom=cap->mapToScene({cap->width()*.73,cap->height()*.76}).toPoint();
+  const QImage image=w->grabWindow();
+  return image.valid(top) && image.valid(bottom)
+      && image.pixelColor(top).lightness()>=image.pixelColor(bottom).lightness()+7;
+ }
  Q_INVOKABLE bool roundKeyStage(QQuickItem *item, int stage) {
   auto *w=item ? item->window() : nullptr;
   if (!w || QGuiApplication::platformName()!="offscreen") return false;

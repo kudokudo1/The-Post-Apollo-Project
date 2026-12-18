@@ -293,7 +293,7 @@ Item {
                     ActionButton {
                         required property var modelData
                         objectName: modelData.object
-                        idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.green, 0.83))
+                        idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.omnitrix, 0.92))
                             : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.89))
                             : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
@@ -301,6 +301,7 @@ Item {
                         readonly property bool selectKey: modelData.key === "A"
                         readonly property bool backKey: modelData.key === "B"
                         circularMoldedFace: selectKey || backKey
+                        shadeRoundMoldedFace: circularMoldedFace
                         hideMoldedBottomShadow: circularMoldedFace
                         moldedSemanticPress: circularMoldedFace
                         beanMoldedFace: !circularMoldedFace

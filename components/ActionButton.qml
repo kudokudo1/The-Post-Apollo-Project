@@ -81,6 +81,7 @@ Rectangle {
     property bool keepAvailableLabelInks: false
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
+    property bool shadeRoundMoldedFace: false
     property bool hideMoldedBottomShadow: false
     property bool moldedSemanticPress: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
@@ -491,12 +492,23 @@ Rectangle {
                     y: actionButton.plasticFaceTop
                     width: actionButton.artworkFaceWidth
                     height: actionButton.artworkFaceHeight
+                    id: moldedCap
                     objectName: "moldedActionKeyFace"
                     radius: actionButton.circularMoldedFace ? width/2 : 0
                     antialiasing: actionButton.circularMoldedFace
                     color: !actionButton.moldedMaterialLocked
                         && (actionButton.selected || actionButton.hovered || actionButton.pressed)
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
+                    // Shade the surface from the same color as the cap.
+                    // Keeping the tone in the pigment avoids a second rim.
+                    gradient: actionButton.shadeRoundMoldedFace && actionButton.circularMoldedFace ? moldedDepth : null
+                    Gradient {
+                        id: moldedDepth
+                        GradientStop { position: 0.00; color: Qt.lighter(moldedCap.color, 1.17) }
+                        GradientStop { position: 0.30; color: moldedCap.color }
+                        GradientStop { position: 0.73; color: Qt.darker(moldedCap.color, 1.14) }
+                        GradientStop { position: 1.00; color: Qt.darker(moldedCap.color, 1.48) }
+                    }
                     border.color: actionButton.moldedRimFeedbackActive ? actionButton.activeBorderColor
                         : actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                     border.width: 1

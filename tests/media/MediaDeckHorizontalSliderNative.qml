@@ -223,13 +223,21 @@ ShellRoot {
                 && Qt.colorEqual(b.idleForegroundColor, Qt.lighter(Colors.red, 1.50))
                 && [x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.omnitrix,Colors.red,Colors.cyan,Colors.yellow][i])
-                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.green, 0.83))
+                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.omnitrix, 0.92))
                         : i === 1 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.red, 0.89)) : browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight))
                 && [a,b].every(key => Qt.colorEqual(named(key,"moldedActionKeyFace").color,key.idleFillColor)
                     && !named(key,"moldedActionKeyBottomShadow").visible
                     && key.keepAvailableLabelInks && key.contentGlowIdleOpacity === 0.61),
                 "shaped hit masks; brighter round cap engravings and no rectangular bottom strokes")) return false;
+        for (const key of [a,b]) {
+            const cap = named(key,"moldedActionKeyFace");
+            if (!verify(cap && cap.gradient && cap.gradient.stops.length === 4
+                       && Qt.colorEqual(cap.gradient.stops[1].color,key.idleFillColor)
+                       && !named(key,"moldedActionKeyBottomShadow").visible
+                       && native.roundCapDepth(cap),
+                       "round pigment has a real top-to-bottom rendered falloff with no dark tick")) return false;
+        }
         const zoneBeforePress = browserDeck.navigationZone;
         browserDeck.navigationZone = 1;
         for (const key of [a,b]) {

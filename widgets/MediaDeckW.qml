@@ -1621,6 +1621,7 @@ PanelWindow {
                         height: 2 * keyHeight + spacing
 
                         MediaDeckSeekBar {
+                            gripColor: Colors.joystickFaceGray
                             id: seekBar
                             showStripReadout: false
                             insetPlastic: deck.sliderPlastic
@@ -1707,6 +1708,7 @@ PanelWindow {
                     }
 
                     ApolloMixerHifiFader {
+                        gripColor: Colors.joystickFaceGray
                         id: ownedGain
                         volumeActionPlastic: deck.plasticMaterial
                         insetPlastic: deck.sliderPlastic
@@ -1733,6 +1735,7 @@ PanelWindow {
                         anchors.fill: ownedGain
                         active: deck.menuOpen && deck.transportMode === "mpris"
                         sourceComponent: MediaDeckMprisStreamGain {
+                            gripColor: Colors.joystickFaceGray
                             objectName: "mediaDeckEmpressStreamGain"
                             volumeActionPlastic: deck.plasticMaterial
                             insetPlastic: deck.sliderPlastic

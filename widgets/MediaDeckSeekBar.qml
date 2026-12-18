@@ -4,6 +4,7 @@ import "../components"
 Item {
     id: bar
     property var insetPlastic: null
+    property color gripColor: Colors.white
     property bool showStripReadout: true
     readonly property string readout: hasProgress
         ? formatTime(scale.stepGestureActive ? scale.pendingStepValue : observedPosition)
@@ -77,6 +78,7 @@ Item {
     }
     SelectorSlider {
         insetPlastic: bar.insetPlastic
+        handleColor: bar.gripColor
         id: scale
         objectName: "mediaDeckSeekScale"
         anchors { left: parent.left; right: parent.right; top: parent.top }

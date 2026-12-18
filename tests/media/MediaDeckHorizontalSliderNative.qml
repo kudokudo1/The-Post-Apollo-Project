@@ -67,8 +67,8 @@ ShellRoot {
     Window {
         visible: true
         width: 550; height: 400; color: "#19151D"
-        MediaDeckSeekBar { id: seek; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
-        ApolloMixerHifiFader { id: gain; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
+        MediaDeckSeekBar { id: seek; gripColor: Colors.joystickFaceGray; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
+        ApolloMixerHifiFader { id: gain; gripColor: Colors.joystickFaceGray; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
         MediaDeckBrowserControls { id: browser; roundFaceCapColor: Colors.shelfPlastic.base; searchKeyCenterX: -5.5; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
@@ -131,11 +131,17 @@ ShellRoot {
         const thumb = named(rail, "selectorHardwareThumb");
         const slot = named(rail,"selectorInsetVerticalTrack");
         const mixerThumb = named(mixer, "selectorHardwareThumb");
-        return verify(thumb && slot && mixerThumb && thumb.scale === 0.5
+        return verify(thumb && slot && mixerThumb && thumb.scale === 1
+                      && Math.abs(thumb.transform[0].xScale * thumb.width - 22) < 0.01
+                      && Math.abs(thumb.transform[0].yScale * thumb.height - 36) < 0.01
+                      && Math.abs(thumb.mapToItem(slot,0,0).y
+                         - rail.verticalGripPositionFraction * (slot.height - 36)) < 0.01
+                      && Qt.colorEqual(rail.handleColor, named(browser,"mediaDeckTuningJoystick").faceColor)
+                      && Qt.colorEqual(thumb.color, rail.materialPigment(rail.handleColor))
                       && thumb.width === 28 && thumb.height === 52
                       && rail.handleTravel() === Math.max(0, slot.height - 52)
-                      && mixerThumb.scale === 1,
-                      "Track paints a 14x26 grip over the original travel; Mixer keeps its full-size grip");
+                      && mixerThumb.scale === 1 && Qt.colorEqual(mixer.handleColor, Colors.white),
+                      "Track paints a 22x36 gray grip over the original travel; Mixer keeps its white grip");
     }
     function verifyWritingCaret(query) {
         const caret = named(browser,"mediaDeckSearchWritingCaret");
@@ -427,7 +433,9 @@ ShellRoot {
                    && ss.enabledSlider && !gs.enabledSlider
                    && seekReadout.rotation===0 && seekReadout.text.includes("0:45 / 2:01")
                    && gainReadout.rotation===0, "mount or geometry")) return;
-                if (!verify(native.pixels(sth) && native.pixels(gh),"paint")
+                if (!verify(Qt.colorEqual(sth.color, Colors.joystickFaceGray)
+                            && Qt.colorEqual(gs.handleColor, Colors.joystickFaceGray)
+                            && native.pixels(sth, sth.color) && native.pixels(gh, gh.color), "thumbstick gray grip pixels")
                         || !verifySeekPaint(ss, gs)) return;
                 if (!verify(gs.unpoweredMoldedSlider && gh.opacity === 1 && gs.inactiveWash === 0.10
                             && Qt.colorEqual(gh.color, Qt.tint(gs.handleColor, Qt.rgba(0.5,0.5,0.5,0.10)))

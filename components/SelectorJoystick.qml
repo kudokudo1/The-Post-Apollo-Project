@@ -16,7 +16,7 @@ Item {
     readonly property real socketPaintRight: art.x + socketBacking.x + socketBacking.width
     readonly property real socketLayoutRight: art.x + art.width + 0.5
     readonly property color backplateColor: "#101115"
-    property color faceColor: "#777a80"
+    property color faceColor: Colors.joystickFaceGray
     property color hoverColor: Colors.orange
     property color selectionColor: Colors.magenta
     property color shadowColor: Colors.forestPlastic("post-apollo-black").base

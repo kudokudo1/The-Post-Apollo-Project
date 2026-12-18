@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Registration matches the telescope's screen-left lens aperture. -->
+  <g transform="translate(32 0) scale(-1 1) rotate(-30 14 14)">
+    <path d="M26.4 10.15 L25.4 10.5 C24.1 11.65 24.1 16.35 25.4 17.5 L26.4 17.85"
+          transform="translate(-0.18 0)" fill="none" stroke="#8cf8ff"
+          stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -327,6 +327,7 @@ Item {
                        && !bay.queueMode && bay.deckHost.catalogSource !== "direct-stream" && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
             Image {
+                id: telescopeArt
                 objectName: "mediaDeckRemoteSearchArtwork"
                 anchors.centerIn: parent
                 width: Math.max(0, Math.min(searchKey.artworkFaceWidth, searchKey.artworkFaceHeight) - 6)
@@ -337,6 +338,17 @@ Item {
                 sourceSize.width: 128
                 sourceSize.height: 128
                 smooth: true
+            }
+            // A live accent along the lens opening, not the square socket.
+            // The button's existing sampled art glow also sees this edge.
+            Image {
+                objectName: "mediaDeckSearchLensEdge"
+                anchors.fill: telescopeArt
+                source: "../assets/icons/hifi-search-lens-edge.svg"
+                sourceSize: telescopeArt.sourceSize
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                visible: searchKey.available
             }
         }
     }

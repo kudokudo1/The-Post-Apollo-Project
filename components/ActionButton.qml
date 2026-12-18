@@ -85,6 +85,7 @@ Rectangle {
     property bool roundMoldedRimGlow: false
     property bool hideMoldedBottomShadow: false
     property color moldedLeftSocketLip: "transparent"
+    property color moldedLeftCapEdge: "transparent"
     property bool deepRoundMoldedSocket: false
     property bool moldedSemanticPress: false
     property bool moldedStateGlowUsesConfiguredColors: false
@@ -664,6 +665,16 @@ Rectangle {
                                 ctx.stroke();
                             }
                         }
+                    }
+                    Rectangle {
+                        objectName: "moldedActionLeftCapBevel"
+                        visible: !actionButton.circularMoldedFace && actionButton.moldedLeftCapEdge.a > 0
+                        x: 1
+                        y: 2
+                        width: 1
+                        height: Math.max(0, parent.height - 4)
+                        color: actionButton.pressed ? Qt.alpha(actionButton.moldedLeftCapEdge, .68)
+                                                    : actionButton.moldedLeftCapEdge
                     }
                     Rectangle {
                         objectName: "moldedActionKeyBottomShadow"

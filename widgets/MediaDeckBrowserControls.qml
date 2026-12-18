@@ -331,6 +331,7 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
             objectName: "mediaDeckSearchKey"
+            moldedLeftCapEdge: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.76))
             keyboardPressPaint: bay.searchEnterDown
             moldedLeftSocketLip: Qt.tint(bay.plasticMaterial.edge, Qt.alpha(bay.plasticMaterial.highlight, 0.54))
             // Keep the horizontal datum independent of the taller button,

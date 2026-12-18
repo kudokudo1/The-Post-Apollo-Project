@@ -1808,6 +1808,8 @@ PanelWindow {
                             width: (modeRow.width - modeRow.spacing) / 2
                             height: parent.height
                             label: "USE MPRIS"
+                            objectName: "mediaDeckChooseEmpress"
+                            moldedLeftCapEdge: Qt.tint(deck.plasticMaterial.edge, Qt.alpha(deck.plasticMaterial.highlight, 0.76))
                             labelPixelSize: 11
                             selected: deck.transportMode === "mpris"
                             onClicked: {

@@ -15,15 +15,17 @@ def check(ok, description):
 
 check('PanelWindow {' in host and 'WindowPanelFrame {' in host,
       "Hospital must resize the existing mapped PanelWindow and frame")
-check('property int panelWidthLevel: 0' in host
-      and 'readonly property int panelWidth: SurgeryWidthPolicy.panelWidth(' in host,
+check('property int panelWidthTick: 0' in host
+      and 'readonly property int panelWidth: CustomSize.frameAt(panelWidthTick, widthKnots).width' in host,
       "Default size and width policy must bind one window's panelWidth")
 check('root.screen ? root.screen.width' in host
       and 'panelLeftMargin, glowGutter' in host,
       "Width must be clamped against the active display and glow margins")
-check('function stepHospitalWidth(direction)' in host
-      and 'panelWidthLevel = next;' in host,
-      "Size arrows must update horizontal geometry in place")
+check('function requestHospitalWidthTick(tick)' in host
+      and 'panelWidthTick = tick;' in host
+      and 'onManagedResizeProgressRequested: tick => root.requestHospitalWidthTick(tick)' in host
+      and 'readonly property int panelWidthLevel: panelWidthTick === 100 ? 3' in host,
+      "Resize progress updates width in place, and only its maximum owns the tray sentinel")
 check('implicitWidth: panelWidth + glowGutter * 2' in host
       and 'width: root.panelWidth' in host
       and 'anchors.horizontalCenter: parent.horizontalCenter' in host,
@@ -50,7 +52,7 @@ check('ResizeCubeButton {' not in host
       "One shared Tesseract delegates width selection to Hospital")
 check('managedWidthOptions.some' in host
       and 'widths.indexOf(width)' in host
-      and 'panelWidthLevel = next;' in host
+      and 'requestHospitalWidthTick(panelWidthStops[Number(level)])' in host
       and 'keyboardOwnershipRequested();' in host,
       "Width selection rejects unavailable or duplicate display widths and retains focus")
 check('objectName: "resizeCubeGlow"' in cube_shared

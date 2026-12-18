@@ -12,6 +12,7 @@ import "../services/hospital/HospitalWorkerAttentionPolicy.js" as WorkerAttentio
 import "../services/hospital/HospitalWorkerConnectionPolicy.js" as WorkerConnectionPolicy
 import "../services/hospital/HospitalSurgeryStartupPolicy.js" as SurgeryStartupPolicy
 import "../services/hospital/HospitalHorizontalChassisPolicy.js" as SurgeryWidthPolicy
+import "ApolloMixerSizePolicy.js" as CustomSize
 import "../services/github"
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -1065,59 +1066,53 @@ PanelWindow {
         root.scheduleRoomEntryAudit(root.selectedRoomTeam);
     }
 
-    // Same full-height mapped window; only its horizontal content width steps.
-    // The original 744px chassis (700 + 44px floor lane) remains the default.
-    property int panelWidthLevel: 0
+    // The panel is full height and anchored left at all widths.
+    property int panelWidthTick: 0
+    readonly property var panelWidthStops: CustomSize.stops
+    // The shell uses level 3 to hide its tray. No intermediate tick, even
+    // when its width is display-clamped to the maximum, enters that mode.
+    readonly property int panelWidthLevel: panelWidthTick === 100 ? 3
+        : panelWidthTick >= 67 ? 2 : panelWidthTick >= 33 ? 1 : 0
     readonly property int panelDisplayWidth:
         root.screen ? root.screen.width : 744 + panelLeftMargin + glowGutter
-    readonly property int panelWidth: SurgeryWidthPolicy.panelWidth(
-        panelWidthLevel, panelDisplayWidth, panelLeftMargin, glowGutter)
-    readonly property bool canNarrowHospital:
-        SurgeryWidthPolicy.canStep(panelWidthLevel, -1,
-            panelDisplayWidth, panelLeftMargin, glowGutter)
-    readonly property bool canWidenHospital:
-        SurgeryWidthPolicy.canStep(panelWidthLevel, 1,
-            panelDisplayWidth, panelLeftMargin, glowGutter)
+    readonly property var widthKnots: panelWidthStops.map((tick, level) => ({
+        width: SurgeryWidthPolicy.panelWidth(level, panelDisplayWidth, panelLeftMargin, glowGutter),
+        height: 0, right: 0
+    }))
+    readonly property int panelWidth: CustomSize.frameAt(panelWidthTick, widthKnots).width
 
     readonly property var managedWidthOptions: {
         const options = [];
         const widths = [];
-        for (let i = 0; i < 4; ++i) {
-            const width = SurgeryWidthPolicy.panelWidth(i, panelDisplayWidth,
-                panelLeftMargin, glowGutter);
+        for (let i = 0; i < panelWidthStops.length; ++i) {
+            const width = widthKnots[i].width;
             const previous = widths.indexOf(width);
             const option = { id: String(i), label: width + " PX" };
             if (previous < 0) {
                 widths.push(width);
                 options.push(option);
-            } else if (i === panelWidthLevel) {
+            } else if (panelWidthStops[i] === panelWidthTick) {
                 options[previous] = option;
             }
         }
         return options;
     }
 
+    function requestHospitalWidthTick(tick) {
+        if (!menuOpen || !CustomSize.validTick(tick) || tick === panelWidthTick)
+            return false;
+        panelWidthTick = tick;
+        return true;
+    }
+
     function requestHospitalWidth(level) {
-        if (!menuOpen || !managedWidthOptions.some(option => option.id === level))
+        if (!managedWidthOptions.some(option => option.id === level)
+                || !requestHospitalWidthTick(panelWidthStops[Number(level)]))
             return false;
-        const next = Number(level);
-        if (next === panelWidthLevel
-                || SurgeryWidthPolicy.panelWidth(next, panelDisplayWidth,
-                    panelLeftMargin, glowGutter) === panelWidth)
-            return false;
-        panelWidthLevel = next;
         keyboardOwnershipRequested();
         return true;
     }
 
-    function stepHospitalWidth(direction) {
-        const next = SurgeryWidthPolicy.step(panelWidthLevel, direction,
-            panelDisplayWidth, panelLeftMargin, glowGutter);
-        if (next === panelWidthLevel)
-            return false;
-        panelWidthLevel = next;
-        return true;
-    }
     // Notifications' *visible* WindowPanelFrame is inset by frameInset=8
     // at BOTH ends of its stretched layer-shell window. Match that real
     // content rectangle rather than comparing physical screen heights.
@@ -3835,7 +3830,14 @@ PanelWindow {
             managedDividerColor: Colors.cyan
             soulExplanation: "Hospital coordinates patients, rooms, staff, reports and reception. Header controls do not grant room or worker authority."
             prismExplanation: "Magenta identifies the Hospital frame; cyan separates navigation; status colors report the selected surface."
-            currentSize: String(root.panelWidthLevel)
+            currentSize: root.panelWidthStops.indexOf(root.panelWidthTick) >= 0
+                ? String(root.panelWidthLevel) : "custom"
+            tesseractResizeParent: true
+            tesseractResizeProgress: root.panelWidthTick
+            tesseractResizeStops: root.managedWidthOptions.map(option => ({
+                tick: root.panelWidthStops[Number(option.id)], label: option.label
+            }))
+            onManagedResizeProgressRequested: tick => root.requestHospitalWidthTick(tick)
             sizeOptions: root.managedWidthOptions
             onManagedSizeRequested: level => root.requestHospitalWidth(level)
             reloadSupported: true

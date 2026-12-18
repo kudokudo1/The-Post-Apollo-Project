@@ -49,6 +49,7 @@ class MediaController:
         self.owned_active_id: str | None = None
         # Ownership belongs to the playing queue entry, not the next cassette.
         self.owned_active: dict[str, Any] | None = None
+        self._radio_stage: dict[str, Any] | None = None
         self.generation = 0
         self.intent_store = intent_store
         self.persistence_error: str | None = None
@@ -197,14 +198,28 @@ class MediaController:
                     "ownedByController": False, "current": None}
 
     def _loaded_radio_health(self) -> dict[str, Any] | None:
-        if not self.loaded or (self.loaded.get("ref", {}).get("source") != "radio-browser"
-                               and not self.loaded.get("cueUri")):
+        return self._radio_health(self.loaded)
+
+    def _radio_health(self, entry: dict[str, Any] | None) -> dict[str, Any] | None:
+        if (not entry or entry.get("stageId")
+                or (entry.get("ref", {}).get("source") != "radio-browser" and not entry.get("cueUri"))):
             return None
         relay = getattr(self.backends["mpd"], "radio_relay", None)
         observe = getattr(relay, "health", None)
         if not callable(observe):
             return {"state": "unknown", "bytesReceived": 0, "errorCode": None}
-        return observe(self.loaded.get("cueUri"))
+        return observe(entry.get("cueUri"))
+
+    def _playing_deck_radio(self, session: dict[str, Any]) -> dict[str, Any]:
+        # The pending station can differ from the audible one. Never expose
+        # a competing stream or claim a route if the existing readback failed.
+        entry = self.owned_active
+        if (self.dedicated_gain is None or not entry or not entry.get("cueUri")
+                or not session.get("observed") or not session.get("ownedByController")
+                or session.get("state") not in ("play", "pause")):
+            return {}
+        return {"playing": {key: entry[key] for key in ("queueId", "ref", "item", "backend")},
+                "playingRadioHealth": self._radio_health(entry)}
 
     def _client(self, args: dict[str, Any]) -> str:
         return validate_browse_client(args.get("client", "default"))
@@ -221,6 +236,7 @@ class MediaController:
 
     def snapshot(self, client: str = "default") -> dict[str, Any]:
         client = validate_browse_client(client)
+        session = self._session()
         return {
             "generation": self.generation,
             "persistence": {"enabled": self.intent_store is not None,
@@ -230,11 +246,77 @@ class MediaController:
                        else self.browse_contexts.get(client)),
             "selection": self._selection_for(client),
             "loaded": self.loaded,
-            "session": self._session(),
+            "session": session,
+            **self._playing_deck_radio(session),
             "radioHealth": self._loaded_radio_health(),
             "visualization": {"mode": "desktop", "playerAvailable": False},
             "audio": {"playerVolume": "unavailable", "playerCava": "unavailable"},
         }
+
+    def _stage_deck_radio(self, source, ref: dict[str, Any]) -> dict[str, Any]:
+        # The dedicated Deck path stages only validated intent. No relay is
+        # allocated and no MPD item exists until the separate PLAY command.
+        item = source.inspect(ref, client="default")
+        backend = self._backend_for({"requiredKind": "mpd-guarded-radio"})
+        old = self._radio_stage
+        if old and old["backend"] is backend and old["loaded"]["ref"] == item["ref"]:
+            return {"loaded": self.loaded, "autoplay": False, "commandIssued": True,
+                    "reusedStage": True, "session": self._session()}
+        if old and (old.get("cue") or old.get("cueUncertain")):
+            raise MediaBackendError("RADIO_PLAY_PENDING",
+                                    "Previous PLAY may already have queued this station; no new cue was added")
+        loaded = {"ref": item["ref"], "item": item, "backend": backend.id,
+                  "queueId": None, "stageId": uuid4().hex}
+        self._radio_stage = {"backend": backend, "loaded": loaded}
+        self.loaded = loaded
+        self.active_backend = backend.id
+        self._advance()
+        return {"loaded": loaded, "autoplay": False, "commandIssued": True,
+                "session": self._session()}
+
+    def _play_deck_radio_stage(self, expected) -> dict[str, Any]:
+        stage = self._radio_stage
+        if stage is None or self.loaded is not stage["loaded"]:
+            raise MediaBackendError("RADIO_STAGE_CHANGED", "The staged Deck station is no longer current")
+        loaded = stage["loaded"]
+        identity = {"stageId": loaded["stageId"], "ref": loaded["ref"]}
+        if expected is not None and expected != identity:
+            raise MediaBackendError("RADIO_STAGE_CHANGED", "The staged Deck station changed before PLAY")
+        backend = stage["backend"]
+        if self.backends.get(loaded["backend"]) is not backend:
+            raise MediaBackendError("RADIO_STAGE_CHANGED", "The staged Deck backend changed before PLAY")
+        if stage.get("cueUncertain"):
+            raise MediaBackendError("RADIO_CUE_OUTCOME_UNKNOWN",
+                                    "Previous PLAY could have queued a station; no duplicate was added")
+        cue = stage.get("cue")
+        if cue is None:
+            source = self.sources["radio-browser"]
+            prepared = source.prepare(loaded["ref"], client="default")
+            try:
+                queue_id = backend.cue(prepared)
+            except MediaBackendError as exc:
+                # A rejected MPD command did not add a song. A lost reply
+                # cannot prove that addid failed and must never be retried.
+                if exc.code not in ("BACKEND_REJECTED", "INVALID_REF", "UNSUPPORTED"):
+                    stage["cueUncertain"] = True
+                    self._advance()
+                raise
+            cue = {"ref": loaded["ref"], "item": loaded["item"], "backend": backend.id,
+                   "queueId": queue_id, "cueUri": prepared["uri"]}
+            stage["cue"] = cue
+        if not self._queue_matches(backend, cue):
+            raise MediaBackendError("RADIO_CUE_UNVERIFIED",
+                                    "Prepared Deck station disappeared or changed; no duplicate was queued")
+        backend.play_id(cue["queueId"])
+        current = backend.observe().get("current")
+        if not current or str(current.get("queueId")) != cue["queueId"]:
+            raise MediaBackendError("PLAY_NOT_CONFIRMED", "MPD did not confirm the staged station")
+        self.loaded = cue
+        self._radio_stage = None
+        self.owned_active_id = cue["queueId"]
+        self.owned_active = cue.copy()
+        self._advance()
+        return {"commandIssued": True, "session": self._session()}
 
     def dispatch(self, op: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
         if args is None:
@@ -337,6 +419,12 @@ class MediaController:
                    else self._selection_for(client))
             ref = self._media_ref(ref)
             source = self._source_for_client(ref, client)
+            if (self.dedicated_gain is not None and client == "default"
+                    and source.id == "radio-browser" and args.get("autoplay", False) is False):
+                return self._stage_deck_radio(source, ref)
+            if self._radio_stage and (self._radio_stage.get("cue") or self._radio_stage.get("cueUncertain")):
+                raise MediaBackendError("RADIO_PLAY_PENDING",
+                                        "Previous Deck PLAY still owns a queued or uncertain cue")
             autoplay = args.get("autoplay", False)
             if not isinstance(autoplay, bool):
                 raise MediaBackendError("INVALID_ARGUMENT", "autoplay must be boolean")
@@ -366,6 +454,7 @@ class MediaController:
             backend = self._backend_for(prepared)
             # Cue is only an addid: it does not call playid or interrupt MPD.
             queue_id = backend.cue(prepared)
+            self._radio_stage = None
             self.loaded = {"ref": prepared["item"]["ref"], "item": prepared["item"],
                            "backend": backend.id, "queueId": queue_id}
             if prepared["requiredKind"] == "mpd-guarded-radio":
@@ -422,6 +511,10 @@ class MediaController:
             self._advance()
             return {"removed": queue_id, "commandIssued": True}
 
+        if op == "play" and self._radio_stage is not None:
+            return self._play_deck_radio_stage(args.get("expectedLoaded"))
+        if op == "play" and isinstance(args.get("expectedLoaded"), dict) and "stageId" in args["expectedLoaded"]:
+            raise MediaBackendError("RADIO_STAGE_CHANGED", "No exact staged Deck station remains")
         if op == "play":
             if not self.loaded:
                 raise MediaBackendError("NO_LOADED_MEDIA", "Select and load music first")

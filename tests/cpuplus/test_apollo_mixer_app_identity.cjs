@@ -25,3 +25,14 @@ assert.equal(read("/tmp/other --private=abc", "").label,"Playback stream");
 assert.equal(read("other", "unknown-app").key,"other");
 assert.equal(read("", "brave-pwa").key,"brave-pwa");
 console.log("Apollo Mixer exact identity PASS");
+
+const playbackLabel = zone.dedicatedPlaybackLabel;
+assert.equal(playbackLabel({"node.name":"mpd.post-apollo-hifi-radio-owned"}), "Hi-Fi Radio");
+assert.equal(playbackLabel({"node.name":"mpd.post-apollo-hifi-owned"}), "Hi-Fi Library");
+assert.equal(playbackLabel({}, "mpd.post-apollo-weather-radio-owned"), "Weather Radio");
+assert.equal(playbackLabel({"node.name":"mpd.PipeWire", "media.name":"Hi-Fi Radio"}), "");
+assert.equal(playbackLabel({"node.name":"mpd.post-apollo-hifi-radio-owned-copy"}), "");
+assert.equal(playbackLabel({"node.name":"unrelated"}, "mpd.post-apollo-hifi-owned"), "");
+assert.equal(playbackLabel(null, ""), "");
+assert.equal(read("mpd", "", "Hi-Fi Radio").key, "");
+console.log("Apollo Mixer dedicated stream captions PASS");

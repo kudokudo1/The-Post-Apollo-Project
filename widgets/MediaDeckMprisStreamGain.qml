@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../components"
 import "../services/media/MprisExactStreamSelection.js" as Exact
+import "ApolloMixerAppIdentity.js" as StreamIdentity
 
 FocusScope {
     id: gain
@@ -73,6 +74,9 @@ FocusScope {
     }
     function caption(node) {
         const props = (node && node.properties) || {};
+        const namedPlayback = StreamIdentity.dedicatedPlaybackLabel(props, node ? node.name : "");
+        if (namedPlayback)
+            return namedPlayback;
         const app = String(props["application.name"] || "PLAYBACK");
         const detail = String(props["media.name"] || props["node.name"] || "");
         return (app + (detail && detail !== app ? " / " + detail : ""))

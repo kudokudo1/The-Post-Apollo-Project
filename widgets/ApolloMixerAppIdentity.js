@@ -71,3 +71,16 @@ function resolve(props, entries) {
     });
     return exact.length === 1 ? result(exact[0]) : safeFallback;
 }
+
+
+// Display aliases only. The exact same nodes, serials and app identities still
+// back routing and volume. Never infer ownership from a track or app title.
+function dedicatedPlaybackLabel(props, fallbackNodeName) {
+    const name = (props || {})["node.name"] || fallbackNodeName || "";
+    switch (name) {
+    case "mpd.post-apollo-hifi-radio-owned": return "Hi-Fi Radio";
+    case "mpd.post-apollo-hifi-owned": return "Hi-Fi Library";
+    case "mpd.post-apollo-weather-radio-owned": return "Weather Radio";
+    default: return "";
+    }
+}

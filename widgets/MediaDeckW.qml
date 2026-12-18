@@ -26,6 +26,37 @@ PanelWindow {
     }
 
     property bool deckQueueOpen: false
+    property int deckQueueViewZone: 1
+    property string deckQueueSelection: ""
+    readonly property var deckQueueRows: playbackController?.deckQueue?.items || []
+    readonly property int deckQueueIndex: deckQueueRows.findIndex(row => queueIdentity(row) === deckQueueSelection)
+    readonly property var deckQueueSelected: deckQueueIndex >= 0 ? deckQueueRows[deckQueueIndex] : null
+    readonly property bool deckQueueCanPlay: deckQueueOpen && !!deckQueueSelected
+        && deckQueueSelected.ref?.source === "local-mpd" && typeof deckQueueSelected.ref.id === "string"
+        && !deckQueueSelected.ref.id.includes("://") && !playbackController.activeRequest
+    readonly property string deckQueuePlayTicket: deckQueueCanPlay
+        ? JSON.stringify([playbackController.routeKey, playbackController.deckQueue.stamp,
+            deckQueueSelection]) : ""
+    function queueIdentity(row) {
+        return row && row.ref ? JSON.stringify([row.queueId, row.ref.source, row.ref.id]) : "";
+    }
+    function highlightDeckQueue(index) {
+        if (!deckQueueOpen || index < 0 || index >= deckQueueRows.length) return false;
+        deckQueueSelection = queueIdentity(deckQueueRows[index]);
+        deckQueueViewZone = 1;
+        return true;
+    }
+    onDeckQueueOpenChanged: {
+        deckQueueSelection = "";
+        deckQueueViewZone = 1;
+    }
+    Timer {
+        interval: 1800
+        running: deck.menuOpen && deck.deckQueueOpen
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: deck.playbackController.readDeckQueue()
+    }
     function toggleDeckQueue() {
         if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible) return;
         deckQueueOpen = !deckQueueOpen;
@@ -527,6 +558,7 @@ PanelWindow {
     }
 
     function toggleCatalogSource() {
+        deckQueueOpen = false;
         const previous = catalogSource;
         passiveLibraryReturn = previous === "weather-radio";
         catalogSource = catalogSource === "local-mpd" ? "radio-browser"
@@ -797,6 +829,10 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (deckQueueOpen && action === "play") {
+            if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
+            return;
+        }
         if (weatherBrowserVisible) return; // Weather never falls through to Hi-Fi or Empress.
         if (transportMode === "mpris") {
             if (!mediaAdapter.run(action))
@@ -1197,12 +1233,6 @@ PanelWindow {
                     observation: deck.weatherRadioStatus
                     onOpenRequested: deck.openWeatherRadio()
                 }
-                MediaDeckQueueView {
-                    anchors { fill: resultViewport }
-                    visible: deck.deckQueueOpen && deck.transportMode === "mpd" && !deck.weatherBrowserVisible
-                    controller: deck.playbackController
-                    plastic: deck.plasticMaterial
-                }
                 Flickable {
                     id: resultViewport
                     anchors {
@@ -1210,8 +1240,16 @@ PanelWindow {
                         left: parent.left; right: parent.right
                         bottom: parent.bottom; bottomMargin: 26
                     }
-                    visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible && !deck.deckQueueOpen
+                    visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible
                     clip: true
+                    readonly property int activeIndex: deck.deckQueueOpen ? deck.deckQueueIndex : deck.browseIndex
+                    onActiveIndexChanged: scrollToActive()
+                    function scrollToActive() {
+                        if (!visible || activeIndex < 0) return;
+                        const rowY = activeIndex * 24;
+                        contentY = Math.min(Math.max(0, contentHeight - height),
+                                           Math.max(0, rowY - height / 2));
+                    }
                     contentWidth: width
                     contentHeight: resultList.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
@@ -1221,7 +1259,7 @@ PanelWindow {
                         width: resultViewport.width
                         spacing: 2
                         Repeater {
-                            model: deck.browseItems
+                            model: deck.deckQueueOpen ? deck.deckQueueRows : deck.browseItems
                             Rectangle {
                                 id: resultRow
                                 required property int index
@@ -1229,34 +1267,28 @@ PanelWindow {
                                 width: resultList.width
                                 height: 22
                                 radius: 2
-                                color: index === deck.browseIndex
-                                    ? "#34233D" : "transparent"
+                                color: index === resultViewport.activeIndex ? "#34233D" : "transparent"
+                                readonly property bool streamItem: String(modelData.ref?.id || "").includes("://")
+                                TapHandler {
+                                    enabled: deck.deckQueueOpen
+                                    onTapped: deck.highlightDeckQueue(resultRow.index)
+                                }
                                 HiFiScreenText {
                                     glowInViewport: resultRow.y + resultRow.height > resultViewport.contentY
                                         && resultRow.y < resultViewport.contentY + resultViewport.height
                                     anchors { fill: parent; leftMargin: 5; rightMargin: 4 }
                                     verticalAlignment: Text.AlignVCenter
                                     font.pixelSize: 11
-                                    text: (resultRow.index === deck.browseIndex ? "▶ " : "  ")
-                                        + String(resultRow.modelData.title || "(UNTITLED)")
-                                        + " / " + String(resultRow.modelData.artist || "")
-                                    color: resultRow.index === deck.browseIndex
-                                        ? Colors.orange : Colors.white
+                                    text: (resultRow.index === resultViewport.activeIndex ? "▶ " : "  ")
+                                        + (deck.deckQueueOpen ? (resultRow.index + 1) + "  " : "")
+                                        + (deck.deckQueueOpen && resultRow.streamItem
+                                            ? "LIVE STREAM" : String(resultRow.modelData.title || "(UNTITLED)"))
+                                        + (resultRow.modelData.artist ? " / " + String(resultRow.modelData.artist) : "")
+                                    color: resultRow.index === resultViewport.activeIndex ? Colors.orange : Colors.white
                                     elide: Text.ElideRight
                                 }
                             }
                         }
-                    }
-                }
-                Connections {
-                    target: deck
-                    function onBrowseIndexChanged() {
-                        if (!resultViewport.visible) return;
-                        const rowY = deck.browseIndex * 24;
-                        resultViewport.contentY = Math.min(
-                            Math.max(0, resultViewport.contentHeight - resultViewport.height),
-                            Math.max(0, rowY - resultViewport.height / 2)
-                        );
                     }
                 }
                 HiFiScreenText {
@@ -1275,6 +1307,8 @@ PanelWindow {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
+                           : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
+                               ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
                            : deck.browserRouteUnavailable
                            ? deck.browserRouteUnavailable
                            : deck.deferredBrowserStatus
@@ -1449,6 +1483,17 @@ PanelWindow {
                         if (browserControls.searchEditing || ownedGain.sliderHasFocus || seekBar.sliderHasFocus
                                 || event.modifiers !== Qt.NoModifier)
                             return;
+                        if (deck.deckQueueOpen) {
+                            if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                const step = event.key === Qt.Key_Down ? 1 : -1;
+                                deck.highlightDeckQueue(Math.max(0, deck.deckQueueIndex + step));
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                browserControls.activateFaceKey("A");
+                                event.accepted = true;
+                            }
+                            return;
+                        }
                         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                             deck.highlightRow(deck.browseIndex
                                 + (event.key === Qt.Key_Down ? 1 : -1));
@@ -1519,7 +1564,7 @@ PanelWindow {
                                 width: 7
                                 height: browserViewLamps.height
                                 readonly property bool lit: deck.menuOpen && deck.transportMode === "mpd"
-                                    && deck.navigationZone === index
+                                    && (deck.deckQueueOpen ? deck.deckQueueViewZone : deck.navigationZone) === index
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: modelData
                                 Accessible.description: lit ? "Current browser view" : "Inactive browser view"
@@ -1703,6 +1748,7 @@ PanelWindow {
                                     ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
                                 readonly property bool canControl: deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
+                                    : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
                                     : localCanControl
                                 pinActivation: true
                                 activationContext: !deck.menuOpen || !canControl ? null : Object.freeze({
@@ -1711,6 +1757,8 @@ PanelWindow {
                                     target:deck.weatherBrowserVisible ? deck.weatherRadioTransport
                                         : deck.transportMode === "mpris" ? mediaAdapter.activePlayer : deck.playbackController.routeKey,
                                     weather:deck.weatherBrowserVisible,
+                                    queue:deck.deckQueueOpen,
+                                    queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     ticket:weatherTicket
                                 })
                                 x: modelData.column * (transportGrid.keyWidth + transportGrid.spacing)

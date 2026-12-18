@@ -24,9 +24,18 @@ Item {
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
     readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
+    readonly property bool queueMode: !!deckHost.deckQueueOpen
+    readonly property var browserRows: queueMode ? (deckHost.deckQueueRows || []) : deckHost.browseItems
+    readonly property int browserIndex: queueMode ? (deckHost.deckQueueIndex ?? -1) : deckHost.browseIndex
+    function highlightBrowserRow(index) {
+        if (queueMode) return !!deckHost.highlightDeckQueue?.(index);
+        return deckHost.highlightRow(index);
+    }
     readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
         && !deckHost.weatherBrowserVisible && !deckHost.deckQueueOpen
     function canActivateFaceKey(letter) {
+        if (queueMode) return enabled && (letter === "B" || letter === "Y"
+            || (letter === "A" && browserRows.length > 0 && typeof deckHost.highlightDeckQueue === "function"));
         if (!localBrowser) return false;
         switch (letter) {
         case "A": return !!deckHost.highlightedItem?.ref && !controller.busy;
@@ -39,6 +48,12 @@ Item {
 
     function activateFaceKey(letter) {
         if (!canActivateFaceKey(letter)) return false;
+        if (queueMode) {
+            if (letter === "B") deckHost.toggleDeckQueue();
+            else if (letter === "Y") deckHost.deckQueueViewZone = (deckHost.deckQueueViewZone + 1) % 3;
+            else if (letter === "A") highlightBrowserRow(Math.max(0, browserIndex));
+            return true;
+        }
         switch (letter) {
         case "A": deckHost.selectHighlighted(); break;
         case "B": deckHost.navigationZone--; break;
@@ -210,8 +225,8 @@ Item {
                 font.pixelSize: 12
                 clip: true
                 activeFocusOnTab: true
-                readOnly: bay.deckHost.catalogSource === "direct-stream" || !!bay.deckHost.weatherBrowserVisible
-                onAccepted: bay.deckHost.searchLibrary()
+                readOnly: bay.queueMode || bay.deckHost.catalogSource === "direct-stream" || !!bay.deckHost.weatherBrowserVisible
+                onAccepted: if (!bay.queueMode) bay.deckHost.searchLibrary()
             }
             // The Post Apollo writing hand follows the insertion point.
             // Limit the decorative tail to the bezel, not the neighbor keys.
@@ -228,7 +243,8 @@ Item {
             GohuText {
                 anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
                 visible: !searchInput.text.length && !searchInput.activeFocus
-                text: bay.deckHost.catalogSource === "direct-stream"
+                text: bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
+                    : bay.deckHost.catalogSource === "direct-stream"
                     ? "GROOVE SALAD / PRESET"
                     : bay.deckHost.catalogSource === "radio-browser"
                       ? "NAME / TAG:JAZZ / COUNTRY:US"
@@ -262,7 +278,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
-                       && bay.deckHost.catalogSource !== "direct-stream" && !bay.deckHost.weatherBrowserVisible
+                       && !bay.queueMode && bay.deckHost.catalogSource !== "direct-stream" && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
             Image {
                 objectName: "mediaDeckRemoteSearchArtwork"
@@ -302,13 +318,13 @@ Item {
             width: 40
             height: 151
             anchors.verticalCenter: parent.verticalCenter
-            count: bay.deckHost.browseItems.length
-            currentIndex: bay.deckHost.browseIndex
+            count: bay.browserRows.length
+            currentIndex: bay.browserIndex
             sideLabel: "TRACK"
             indexInteraction: "legacy"
-            enabledSlider: bay.localBrowser && count > 1
+            enabledSlider: (bay.localBrowser || bay.queueMode) && count > 1
             onIndexRequested: function(index) {
-                bay.deckHost.highlightRow(index);
+                bay.highlightBrowserRow(index);
             }
         }
 
@@ -490,23 +506,28 @@ Item {
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
                     - socketLayoutRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
-                    && bay.deckHost.browseItems.length > 0 && !bay.controller.busy
+                    && bay.browserRows.length > 0 && (bay.queueMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {
                     if (!interactive) return
-                    if (vertical) bay.deckHost.highlightRow(bay.deckHost.browseIndex + vertical)
-                    if (horizontal) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
+                    if (vertical) bay.highlightBrowserRow(Math.max(0, bay.browserIndex + vertical))
+                    if (horizontal && bay.queueMode) bay.deckHost.deckQueueViewZone = Math.max(0, Math.min(2, bay.deckHost.deckQueueViewZone + horizontal))
+                    else if (horizontal) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
                 }
                 onRotated: function(steps) {
-                    if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
+                    if (interactive && bay.queueMode) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
+                    else if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
                 }
                 onFlicked: function(x, y) {
                     if (interactive && Math.abs(y) > Math.abs(x)) {
-                        const last = bay.deckHost.browseItems.length - 1
-                        const target = bay.deckHost.browseIndex + (y > 0 ? 5 : -5)
-                        bay.deckHost.highlightRow(Math.max(0, Math.min(last, target)))
+                        const last = bay.browserRows.length - 1
+                        const target = bay.browserIndex + (y > 0 ? 5 : -5)
+                        bay.highlightBrowserRow(Math.max(0, Math.min(last, target)))
                     }
                 }
-                onSelectionRequested: if (interactive) bay.deckHost.selectHighlighted()
+                onSelectionRequested: {
+                    if (interactive && bay.queueMode) bay.activateFaceKey("A");
+                    else if (interactive) bay.deckHost.selectHighlighted();
+                }
             }
         }
     }

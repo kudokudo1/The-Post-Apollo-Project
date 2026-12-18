@@ -224,6 +224,7 @@ Item {
             verticalHandlePaintWidthScale: 22 / hardwareThumbWidth
             verticalHandlePaintHeightScale: 36 / hardwareThumbLength
             handleColor: tuningJoystick.faceColor
+            facetedJoystickGrip: true
             insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
             width: 40
             height: 151

@@ -82,6 +82,7 @@ Rectangle {
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
     property bool shadeRoundMoldedFace: false
+    property bool roundMoldedRimGlow: false
     property bool hideMoldedBottomShadow: false
     property bool moldedSemanticPress: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
@@ -487,6 +488,33 @@ Rectangle {
                 color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                 border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                 border.width: 1
+                // The outer falloff is behind the cap, not clipped to its face.
+                Loader {
+                    objectName: "moldedActionRoundRimSpill"
+                    anchors.fill: moldedCap
+                    anchors.margins: -4
+                    active: moldedRimGlow.active
+                    visible: active
+                    sourceComponent: Item {
+                        id: rimSpill
+                        readonly property color tint: actionButton.activeBorderColor
+                        Repeater {
+                            model: [0.40, 0.23, 0.12, 0.06]
+                            delegate: Rectangle {
+                                required property int index
+                                required property real modelData
+                                anchors.fill: parent
+                                anchors.margins: 3 - index
+                                radius: width / 2
+                                antialiasing: true
+                                color: "transparent"
+                                border.width: 1
+                                border.color: rimSpill.tint
+                                opacity: modelData
+                            }
+                        }
+                    }
+                }
                 Rectangle {
                     x: actionButton.plasticSideInset
                     y: actionButton.plasticFaceTop
@@ -517,6 +545,18 @@ Rectangle {
                         anchors.fill: parent; anchors.margins: 1
                         circularClip: actionButton.circularMoldedFace
                         strength: 0.11; density: 0.075; mottleStrength: 0.040
+                    }
+                    Loader {
+                        id: moldedRimGlow
+                        objectName: "moldedActionRoundRimGlow"
+                        anchors.fill: parent
+                        active: actionButton.roundMoldedRimGlow && actionButton.circularMoldedFace
+                            && actionButton.available && (actionButton.hovered || actionButton.pressed)
+                        visible: active
+                        sourceComponent: InteriorStrokeGlow {
+                            tint: actionButton.activeBorderColor
+                            corner: moldedCap.radius
+                        }
                     }
                     Rectangle {
                         objectName: "moldedActionKeyTopHighlight"

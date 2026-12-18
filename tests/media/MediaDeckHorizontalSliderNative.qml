@@ -238,6 +238,15 @@ ShellRoot {
                        && native.roundCapDepth(cap),
                        "round pigment has a real top-to-bottom rendered falloff with no dark tick")) return false;
         }
+        for (const key of [a,b]) {
+            const rim = named(key, "moldedActionRoundRimGlow");
+            const spill = named(key, "moldedActionRoundRimSpill");
+            const cap = named(key, "moldedActionKeyFace");
+            if (!verify(rim && !rim.active && spill && !spill.active
+                       && spill.width === cap.width + 8 && spill.height === cap.height + 8
+                       && spill.x === cap.x - 4 && spill.y === cap.y - 4,
+                       "inner and outer round rim lights stay off at rest")) return false;
+        }
         const zoneBeforePress = browserDeck.navigationZone;
         browserDeck.navigationZone = 1;
         for (const key of [a,b]) {
@@ -245,7 +254,11 @@ ShellRoot {
             const semantic = () => Qt.colorEqual(key.contentGlowColor,key.idleContentGlowColor)
                 && Qt.colorEqual(cap.border.color,key.idleContentGlowColor)
                 && key.effectiveContentGlowOpacity > 0
-                && Qt.colorEqual(cap.color,key.idleFillColor);
+                && Qt.colorEqual(cap.color,key.idleFillColor)
+                && named(key,"moldedActionRoundRimGlow").active
+                && Qt.colorEqual(named(key,"moldedActionRoundRimGlow").item.tint,key.idleContentGlowColor)
+                && named(key,"moldedActionRoundRimSpill").active
+                && Qt.colorEqual(named(key,"moldedActionRoundRimSpill").item.tint,key.idleContentGlowColor);
             native.roundKeyStage(key,0);
             const hover = key.hovered && !key.pressed && semantic()
                 && Qt.colorEqual(key.foregroundColor,key.idleForegroundColor);
@@ -254,6 +267,8 @@ ShellRoot {
                 && Qt.colorEqual(key.foregroundColor,Colors.black) && cap.y === 6;
             native.roundKeyStage(key,2);
             if (!verify(hover && pressed && !key.pressed && cap.y === 2
+                       && !named(key,"moldedActionRoundRimGlow").active
+                       && !named(key,"moldedActionRoundRimSpill").active
                        && Qt.colorEqual(key.foregroundColor,key.idleForegroundColor)
                        && Qt.colorEqual(cap.color,key.idleFillColor),
                        "round cap stays colorful while held lettering darkens under a semantic glow")) return false;

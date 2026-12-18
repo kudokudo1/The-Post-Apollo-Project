@@ -14,6 +14,16 @@ Item {
         function point(x, y) {
             // Rotate the socket/cap path only. Face travel, lighting and
             // the letter stay in screen coordinates.
+            if (surface.button.beanArcAroundNeighbor) {
+                // X's right end and Y's upper end visually continue around A.
+                // Bend progressively toward the facing ends without moving either key box.
+                const t = (x - .5)*2;
+                const facing = surface.button.beanFacesLeft ? -t : t;
+                const depth = y + t*t*(.185 + .095*facing)*(1-y);
+                return surface.button.beanFacesLeft
+                    ? ((1-depth)*w) + " " + (x*h)
+                    : (x*w) + " " + (depth*h);
+            }
             if (surface.button.beanFacesLeft) {
                 // Hi-Fi Y arcs gently toward the A key at its tips.
                 // Apply the same outline to the cap and the pointer socket.

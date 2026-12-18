@@ -259,6 +259,9 @@ ShellRoot {
                         && lamps.mapToItem(modeRow,0,lamps.height).y===-2
                         && lamps.mapToItem(modeRow.parent,0,0).y>=0
                         && lamps.width < modeRow.children[0].width
+                        && viewLamps[1].mapToItem(modeRow,viewLamps[1].width/2,0).x < modeRow.children[0].width
+                        && viewLamps[2].mapToItem(modeRow,viewLamps[2].width/2,0).x > modeRow.children[0].width
+                        && lamps.mapToItem(modeRow,lamps.width,0).x <= modeRow.children[1].x - 1
                         && viewLamps.filter(lamp => lamp.lit).length === (mode==="mpd" ? 1 : 0)
                         && (mode!=="mpd" || viewLamps[deck.navigationZone].lit),
                         "three engraved status lights clear the mode key and follow the native view")) return;

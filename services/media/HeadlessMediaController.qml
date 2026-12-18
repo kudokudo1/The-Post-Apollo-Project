@@ -37,6 +37,8 @@ Scope {
     property string errorText: ""
     property string pendingAction: ""
     signal loadFinished(var ref)
+    signal libraryFolderRequestFinished(bool accepted, string reason)
+    signal libraryFavoritePlayFinished(bool accepted, string reason)
     // Snapshot polling is read-only observation, not a user-initiated load.
     // Never pulse/disable the cassette or transport keys every 2.4 seconds.
     readonly property bool busy: commandProcess.running && pendingAction !== "snapshot"
@@ -208,6 +210,19 @@ Scope {
         }
     }
 
+    function playLibraryFavorite(folder, path) {
+        return ownedHifiRoute && !ownedDeckRadioRoute && requireOwnedPeer && !!ownedHifiPeer
+            && typeof folder === "string" && folder.charAt(0) === "/" && folder.length <= 4096
+            && typeof path === "string" && path.startsWith(folder + "/") && path.length <= 4096
+            && startRequest("library-favorite-play", ["--folder=" + folder, "--file=" + path], null, null);
+    }
+
+    function changeLibraryFolder(folder) {
+        return ownedHifiRoute && !ownedDeckRadioRoute && requireOwnedPeer && !!ownedHifiPeer
+            && typeof folder === "string" && folder.charAt(0) === "/" && folder.length <= 4096
+            && startRequest("library-folder-set", ["--folder=" + folder], null, null);
+    }
+
     function refresh() {
         if (radioClient === "default")
             issue("snapshot", []);
@@ -354,7 +369,9 @@ Scope {
         } else {
             // Search and staged selection update local view data immediately.
             // The next snapshot reconciles this with the persistent controller.
-            if (pendingAction === "search" && payload.result.browse) {
+            if (pendingAction === "library-folder-set" && payload.result.libraryFolder) {
+                snapshot = Object.assign({}, snapshot || {}, {libraryFolder: payload.result.libraryFolder});
+            } else if (pendingAction === "search" && payload.result.browse) {
                 snapshot = Object.assign({}, snapshot || {},
                                          { browse: payload.result.browse });
                 inspectedItem = null;
@@ -379,8 +396,8 @@ Scope {
                     reportLoad(ref);
                 } else return commandFailed("LOAD NOT CONFIRMED");
             }
-            if (pendingAction === "queue-play" && payload.result.commandIssued === true
-                    && payload.result.loaded?.ref)
+            if ((pendingAction === "queue-play" || pendingAction === "library-favorite-play")
+                    && payload.result.commandIssued === true && payload.result.loaded?.ref)
                 snapshot = Object.assign({}, snapshot || {}, {loaded: payload.result.loaded,
                     session: payload.result.session, radioHealth: null});
             if (activeRequest?.deferred) deferredMessage = "";
@@ -404,6 +421,10 @@ Scope {
         pendingAction = "";
         requestRoute = "";
         activeRequest = null;
+        if (request.action === "library-folder-set")
+            libraryFolderRequestFinished(fresh, errorText);
+        if (request.action === "library-favorite-play")
+            libraryFavoritePlayFinished(fresh, errorText);
         if (request.action === "snapshot") drainDeferred(fresh);
         if (permittedRoute && polling && request.generation !== routeGeneration)
             followup.restart();

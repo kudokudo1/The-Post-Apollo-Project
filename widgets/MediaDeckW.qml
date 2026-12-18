@@ -463,9 +463,66 @@ PanelWindow {
     property bool splitHifiPlayers: true
     readonly property bool favoritesView: catalogSource === "favorites"
     readonly property bool splitRadioView: splitHifiPlayers && (catalogSource === "radio-browser" || favoritesView)
-    readonly property bool splitLibraryView: splitHifiPlayers && catalogSource === "local-mpd"
+    readonly property bool libraryFavoritesView: catalogSource === "library-favorites"
+    readonly property bool splitLibraryView: splitHifiPlayers && (catalogSource === "local-mpd" || libraryFavoritesView)
     property var pendingManagedSearch: null
     property bool pendingManagedLaunch: false
+    property string queuedLibraryFolder: ""
+    property string requestedLibraryFolder: ""
+    property double libraryFolderRequestDeadline: 0
+    readonly property var libraryFolderState: ownedMpd.snapshot?.libraryFolder ?? null
+    onLibraryFolderStateChanged: {
+        if (!requestedLibraryFolder || libraryFolderState?.requestedFolder !== requestedLibraryFolder)
+            return;
+        if (libraryFolderState.state === "ready") {
+            requestedLibraryFolder = "";
+            if (splitLibraryView) {
+                browserControls.queryText = "";
+                browseIndex = 0;
+                navigationZone = 1;
+                browserStatus = "LIBRARY / NEW FOLDER READY";
+            }
+        } else if (libraryFolderState.state === "failed") {
+            requestedLibraryFolder = "";
+            if (splitLibraryView) browserStatus = "FOLDER INDEX FAILED / PREVIOUS LIBRARY KEPT";
+        }
+    }
+
+    function switchLibraryFolder(folder) {
+        if (!splitLibraryView || !menuOpen || !managedLibrary.ready) return false;
+        queuedLibraryFolder = folder;
+        requestedLibraryFolder = folder;
+        libraryFolderRequestDeadline = Date.now() + 7000;
+        browserStatus = "LIBRARY / INDEXING NEW FOLDER";
+        return true;
+    }
+    Timer {
+        interval: 140
+        repeat: true
+        running: deck.queuedLibraryFolder !== ""
+        onTriggered: {
+            if (!deck.menuOpen || !deck.splitLibraryView || deck.transportMode !== "mpd"
+                    || Date.now() >= deck.libraryFolderRequestDeadline) {
+                deck.queuedLibraryFolder = "";
+                deck.requestedLibraryFolder = "";
+                if (deck.splitLibraryView) deck.browserStatus = "FOLDER NOT SWITCHED / TRY AGAIN";
+            } else if (ownedMpd.changeLibraryFolder(deck.queuedLibraryFolder)) {
+                deck.queuedLibraryFolder = "";
+            }
+        }
+    }
+    Connections {
+        target: ownedMpd
+        function onLibraryFolderRequestFinished(accepted, reason) {
+            if (accepted || !deck.requestedLibraryFolder || deck.queuedLibraryFolder) return;
+            deck.requestedLibraryFolder = "";
+            if (deck.splitLibraryView)
+                deck.browserStatus = reason === "UNKNOWN_OPERATION" || reason === "UNSUPPORTED"
+                    ? "LIBRARY FOLDER SWITCH NOT AVAILABLE IN THIS PLAYER"
+                    : "FOLDER NOT SWITCHED / " + (reason || "TRY AGAIN");
+        }
+    }
+
     onCatalogSourceChanged: {
         pendingManagedSearch = null;
         if (weatherBrowserVisible) deckQueueOpen = false;
@@ -769,11 +826,114 @@ PanelWindow {
             deck.browserStatus = "COULD NOT SAVE FAVORITE";
         }
     }
+    MediaDeckLibraryFavorites {
+        id: libraryFavoriteStore
+        active: deck.favoritePreferencesStarted
+        onSaved: removed => deck.browserStatus = removed ? "SONG REMOVED FROM FAVORITES" : "SONG SAVED TO FAVORITES"
+        onFailure: reason => deck.browserStatus = reason
+    }
+    readonly property bool libraryFavoriteContext: transportMode === "mpd" && splitLibraryView
+        && !deckQueueOpen && !hifiOutputOpen
+    readonly property var libraryFavoriteCandidate: !libraryFavoriteContext ? null
+        : libraryFavoritesView ? highlightedItem
+        : libraryFavoriteStore.fromHighlight(highlightedItem, libraryFolderState?.activeFolder)
+    readonly property bool libraryFavoriteSaved: !!libraryFavoriteCandidate
+        && libraryFavoriteStore.tracks.some(row => row.path === libraryFavoriteCandidate.path)
+    readonly property bool canToggleLibraryFavorite: menuOpen && !!libraryFavoriteCandidate
+        && libraryFavoriteStore.ready && !libraryFavoriteStore.pending
+
+    function toggleLibraryFavorite(path) {
+        return canToggleLibraryFavorite && libraryFavoriteCandidate.path === path
+            && libraryFavoriteStore.toggle(libraryFavoriteCandidate);
+    }
+
+    property var pendingLibraryFavoritePlay: null
+    readonly property string libraryFavoritePlayTicket: libraryFavoritesView && splitHifiPlayers
+            && !!highlightedItem?.path && !pendingLibraryFavoritePlay && !deckQueueOpen && !hifiOutputOpen
+        ? highlightedItem.path : ""
+
+    function playHighlightedLibraryFavorite() {
+        const entry = libraryFavoriteCandidate;
+        if (!entry || !libraryFavoritePlayTicket) return false;
+        pendingLibraryFavoritePlay = {folder:entry.folder, path:entry.path, deadline:Date.now()+25000};
+        browserStatus = "LIBRARY FAVORITES / OPENING SAVED FOLDER";
+        return true;
+    }
+
+    Timer {
+        interval: 150
+        repeat: true
+        running: !!deck.pendingLibraryFavoritePlay && !deck.pendingLibraryFavoritePlay.playSent
+        onTriggered: {
+            const action = deck.pendingLibraryFavoritePlay;
+            if (!action) return;
+            if (!deck.menuOpen || !deck.libraryFavoritesView || deck.transportMode !== "mpd"
+                    || deck.hifiOutputOpen || deck.deckQueueOpen || deck.highlightedItem?.path !== action.path
+                    || Date.now() >= action.deadline) {
+                deck.pendingLibraryFavoritePlay = null;
+                if (deck.libraryFavoritesView) deck.browserStatus = "FAVORITE PLAY CANCELED";
+                return;
+            }
+            if (!managedLibrary.ready) {
+                if (action.folderSent) {
+                    deck.pendingLibraryFavoritePlay = null;
+                    deck.browserStatus = "LIBRARY PLAYER CHANGED / PRESS PLAY AGAIN";
+                    return;
+                }
+                if (!managedLibrary.starting && managedLibrary.musicFolder !== action.folder) hifiSetup.folder = action.folder;
+                if (managedLibrary.canStart && !managedLibrary.starting && !action.startSent
+                        && managedLibrary.run(true))
+                    deck.pendingLibraryFavoritePlay = Object.assign({}, action, {startSent:true});
+                return;
+            }
+            if (ownedMpd.activeRequest) return;
+            if (!action.folderSent) {
+                if (ownedMpd.changeLibraryFolder(action.folder))
+                    deck.pendingLibraryFavoritePlay = Object.assign({}, action, {
+                        folderSent:true, route:ownedMpd.routeKey});
+                return;
+            }
+            if (action.route !== ownedMpd.routeKey) {
+                deck.pendingLibraryFavoritePlay = null;
+                deck.browserStatus = "LIBRARY PLAYER CHANGED / PRESS PLAY AGAIN";
+                return;
+            }
+            const state = deck.libraryFolderState;
+            if (state?.requestedFolder !== action.folder) return;
+            if (state.state === "failed") {
+                deck.pendingLibraryFavoritePlay = null;
+                deck.browserStatus = "FAVORITE FOLDER UNAVAILABLE / PLAYBACK UNCHANGED";
+            } else if (state.state === "ready" && state.activeFolder === action.folder
+                    && ownedMpd.playLibraryFavorite(action.folder, action.path)) {
+                deck.pendingLibraryFavoritePlay = Object.assign({}, action, {playSent:true});
+            }
+        }
+    }
+
+    Connections {
+        target: ownedMpd
+        function onLibraryFavoritePlayFinished(accepted, reason) {
+            const action = deck.pendingLibraryFavoritePlay;
+            if (!action?.playSent) return;
+            deck.pendingLibraryFavoritePlay = null;
+            if (accepted) hifiSetup.folder = action.folder;
+            if (deck.libraryFavoritesView)
+                deck.browserStatus = accepted ? "LIBRARY FAVORITE PLAYING" : "FAVORITE NOT PLAYED / " + (reason || "TRY AGAIN");
+        }
+        function onLibraryFolderRequestFinished(accepted, reason) {
+            if (!accepted && deck.pendingLibraryFavoritePlay?.folderSent) {
+                deck.pendingLibraryFavoritePlay = null;
+                if (deck.libraryFavoritesView) deck.browserStatus = "FAVORITE FOLDER NOT OPENED / " + (reason || "TRY AGAIN");
+            }
+        }
+    }
+
     property int browseIndex: 0
     property int navigationZone: 1 // SOURCE / RESULTS / NOW
     property string browserStatus: "SEARCH LIBRARY, RADIO OR YOUTUBE"
     readonly property var browseItems:
         favoritesView ? favoriteStations
+        : libraryFavoritesView ? libraryFavoriteStore.tracks
         : headless.browse && headless.browse.source === catalogSource
           && Array.isArray(headless.browse.items) ? headless.browse.items : []
     readonly property string nextBrowseCursor:
@@ -811,14 +971,17 @@ PanelWindow {
         deckQueueOpen = false;
         const previous = catalogSource;
         passiveLibraryReturn = previous === "weather-radio";
-        catalogSource = catalogSource === "local-mpd" ? "radio-browser"
+        catalogSource = catalogSource === "local-mpd" ? (splitHifiPlayers ? "library-favorites" : "radio-browser")
+            : libraryFavoritesView ? "radio-browser"
             : catalogSource === "radio-browser" ? "youtube"
             : catalogSource === "youtube" ? "favorites"
             : favoritesView ? "weather-radio" : "local-mpd";
-        navigationZone = favoritesView ? 1 : 0;
+        navigationZone = (favoritesView || libraryFavoritesView) ? 1 : 0;
         browseIndex = 0;
         browserStatus = catalogSource === "youtube"
             ? "YOUTUBE CATALOG / REQUIRES API KEY / NO PLAYBACK"
+            : libraryFavoritesView ? (libraryFavoriteStore.tracks.length
+                ? "LIBRARY FAVORITES / PRESS PLAY" : "STAR A SONG IN LIBRARY TO SAVE IT")
             : catalogSource === "radio-browser"
               ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
               : favoritesView
@@ -853,7 +1016,7 @@ PanelWindow {
     }
 
     function searchLibrary() {
-        if (weatherBrowserVisible || favoritesView || !menuOpen || transportMode !== "mpd") return;
+        if (weatherBrowserVisible || favoritesView || libraryFavoritesView || !menuOpen || transportMode !== "mpd") return;
         if (splitLibraryView && hifiEjectStatus === "PLAYER EJECTED // SEARCH LIBRARY") hifiEjectStatus = "";
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
@@ -906,6 +1069,11 @@ PanelWindow {
         const item = highlightedItem;
         if (!item || !item.ref) {
             browserStatus = "NO RESULT TO SELECT";
+            return;
+        }
+        if (libraryFavoritesView) {
+            navigationZone = 1;
+            browserStatus = "LIBRARY FAVORITE SELECTED / PRESS PLAY";
             return;
         }
         if (favoritesView) {
@@ -1114,6 +1282,12 @@ PanelWindow {
             if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
             return;
         }
+        if (libraryFavoritesView && action === "play") {
+            playHighlightedLibraryFavorite();
+            return;
+        }
+        if (pendingLibraryFavoritePlay && action === "stop" && !pendingLibraryFavoritePlay.playSent)
+            pendingLibraryFavoritePlay = null;
         if (weatherBrowserVisible) return; // Weather never falls through to Hi-Fi or Empress.
         if (transportMode === "mpris") {
             if (!mediaAdapter.run(action))
@@ -1886,14 +2060,9 @@ PanelWindow {
                     material: deck.plasticMaterial
                     managedMode: deck.splitHifiPlayers
                     outputView: deck.hifiOutputOpen
-                    onFolderSelected: {
-                        // The managed player has a fixed root once started.
-                        // Never pretend its old results came from a new folder.
+                    onFolderSelected: path => {
                         if (!deck.splitLibraryView) return;
-                        if (managedLibrary.ready) {
-                            deck.browserStatus = "LIBRARY PLAYER ALREADY RUNNING / FOLDER APPLIES NEXT START";
-                            return;
-                        }
+                        if (deck.switchLibraryFolder(path)) return;
                         browserControls.queryText = "";
                         deck.searchLibrary();
                     }
@@ -2066,6 +2235,7 @@ PanelWindow {
                            ? "ERROR: " + headless.errorText
                            : hifiSetup.visible && deck.dedicatedSetupOwner?.failure
                              ? deck.dedicatedSetupOwner.failure
+                             : deck.libraryFavoritesView && libraryFavoriteStore.errorText ? libraryFavoriteStore.errorText
                              : deck.favoritesView && deck.favoriteStoreStatus ? deck.favoriteStoreStatus
                            : deck.browserStatus + " / " + headless.message)
                         : deck.empressAudioStatus)
@@ -2527,6 +2697,7 @@ PanelWindow {
                                 readonly property bool canControl: deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
+                                    : deck.libraryFavoritesView && modelData.action === "play" ? !!deck.libraryFavoritePlayTicket
                                     : localCanControl
                                 pinActivation: true
                                 activationContext: !deck.menuOpen || !canControl ? null : Object.freeze({
@@ -2537,6 +2708,7 @@ PanelWindow {
                                     weather:deck.weatherBrowserVisible,
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
+                                    libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
                                     ticket:weatherTicket
                                 })
                                 x: modelData.column * (transportGrid.keyWidth + transportGrid.spacing)

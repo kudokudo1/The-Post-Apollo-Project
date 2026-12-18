@@ -19,6 +19,7 @@ Item {
 
     property var deckOutput: null
     property var weatherRadioStatus: null
+    property var weatherRadioTransport: null
     signal weatherRadioOpenRequested()
     property bool deckOpen: false
     property bool diagnosticTimingActive: false
@@ -763,6 +764,7 @@ Item {
         resizePreferencesEnabled: true
         dedicatedSetupOwner: dedicatedSetup
         weatherRadioStatus: mediaRoot.weatherRadioStatus
+        weatherRadioTransport: mediaRoot.weatherRadioTransport
         onWeatherRadioOpenRequested: mediaRoot.weatherRadioOpenRequested()
         selectedOutput: mediaRoot.deckOutput
         // Keep the dock button and panel synchronized through this single

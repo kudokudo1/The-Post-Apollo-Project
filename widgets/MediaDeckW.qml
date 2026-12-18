@@ -14,6 +14,7 @@ import "../components"
 PanelWindow {
     id: deck
     property var weatherRadioStatus: null
+    property var weatherRadioTransport: null
     signal weatherRadioOpenRequested()
     readonly property bool weatherBrowserVisible:
         transportMode === "mpd" && catalogSource === "weather-radio"
@@ -605,6 +606,7 @@ PanelWindow {
         id: panel
         property var material: null
         property var observation: null
+        property var controller: null
         signal openRequested()
 
         Column {
@@ -620,6 +622,42 @@ PanelWindow {
                     : "WEATHER RADIO / " + (panel.observation.state === "play" ? "PLAYING"
                         : panel.observation.state === "pause" ? "PAUSED" : "READY")
                         + (panel.observation.level === null ? "" : " / VOL " + panel.observation.level + "%")
+            }
+            Row {
+                width: parent.width
+                spacing: 4
+                Repeater {
+                    model: [{action:"play", label:"PLAY WEATHER"},
+                            {action:"pause", label:"PAUSE WEATHER"},
+                            {action:"stop", label:"STOP WEATHER"}]
+                    delegate: ActionButton {
+                        required property var modelData
+                        objectName: "mediaDeckWeatherTransport_" + modelData.action
+                        width: Math.min(112, Math.floor((parent.width - 8) / 3))
+                        height: 23
+                        label: modelData.label
+                        labelPixelSize: 9
+                        moldedInkStates: !!panel.material
+                        plasticMaterial: panel.material
+                        idleFillColor: panel.material?.base ?? Colors.black
+                        idleBorderColor: panel.material?.edge ?? Colors.dark
+                        readonly property var currentTicket: panel.controller?.tickets?.[modelData.action] ?? null
+                        property var armedTicket: null
+                        available: panel.visible && !!currentTicket
+                        onPressStateChanged: function(down) {
+                            if (down) armedTicket = currentTicket;
+                            else Qt.callLater(() => { if (!pressed) armedTicket = null; });
+                        }
+                        onCurrentTicketChanged: if (armedTicket !== currentTicket) armedTicket = null
+                        onVisibleChanged: if (!visible) armedTicket = null
+                        onLeftClicked: {
+                            const ticket = armedTicket;
+                            armedTicket = null;
+                            if (panel.visible && ticket && ticket === currentTicket)
+                                panel.controller.request(modelData.action, ticket);
+                        }
+                    }
+                }
             }
             ActionButton {
                 objectName: "mediaDeckOpenWeatherRadio"
@@ -1136,6 +1174,7 @@ PanelWindow {
                     visible: deck.weatherBrowserVisible
                     material: deck.plasticMaterial
                     observation: deck.weatherRadioStatus
+                    controller: deck.weatherRadioTransport
                     onOpenRequested: deck.openWeatherRadio()
                 }
                 Flickable {

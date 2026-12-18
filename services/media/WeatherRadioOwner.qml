@@ -34,6 +34,54 @@ Item {
         return Object.freeze({attached, playing, state:playing ? state : "idle", level});
     }
 
+    // Tickets are local object identities, not credentials and not serialized.
+    // Any snapshot, lifecycle or command change invalidates an armed gesture.
+    readonly property var deckActionProof: {
+        if (!radio.ready || radio.busy) return null;
+        const expectedController = radio.stamp();
+        if (!expectedController) return null;
+
+        const loadedRef = radio.stationRef(radio.loaded?.ref);
+        const stageId = radio.loaded?.stageId;
+        const queueId = radio.loaded?.queueId;
+        const current = radio.snapshot?.session?.current;
+        const currentRef = radio.stationRef(current?.ref);
+        const currentId = current?.queueId;
+        const currentOwned = radio.ownsPlayback && currentRef
+                && typeof currentId === "string" && /^[0-9]+$/.test(currentId);
+        const samePlaying = currentOwned && !stageId && loadedRef?.id === currentRef.id
+                && queueId === currentId && radio.playbackState === "play";
+        const proof = {};
+        let expectedLoaded = null;
+        if (loadedRef && typeof stageId === "string" && /^[0-9a-f]{32}$/.test(stageId))
+            expectedLoaded = {stageId, ref:loadedRef};
+        else if (loadedRef && typeof queueId === "string" && /^[0-9]+$/.test(queueId))
+            expectedLoaded = {queueId, ref:loadedRef};
+        if (expectedLoaded && !samePlaying)
+            proof.play = {ticket:Object.freeze({}), args:{expectedController, expectedLoaded}};
+        if (currentOwned && (radio.playbackState === "play" || radio.playbackState === "pause")) {
+            const expectedCurrent = {queueId:currentId, ref:currentRef};
+            const args = {expectedController, expectedCurrent};
+            proof.stop = {ticket:Object.freeze({}), args};
+            if (radio.playbackState === "play")
+                proof.pause = {ticket:Object.freeze({}), args};
+        }
+        return proof;
+    }
+    readonly property QtObject deckControlPort: QtObject {
+        readonly property var tickets: Object.freeze({
+            play:radio.deckActionProof?.play?.ticket ?? null,
+            pause:radio.deckActionProof?.pause?.ticket ?? null,
+            stop:radio.deckActionProof?.stop?.ticket ?? null
+        })
+        function request(action, ticket) {
+            if (action !== "play" && action !== "pause" && action !== "stop") return false;
+            const current = radio.deckActionProof?.[action];
+            if (!current || !ticket || ticket !== current.ticket || radio.busy) return false;
+            return radio.issue(action, current.args);
+        }
+    }
+
     function paths(name) {
         return Quickshell.shellPath("scripts/media/" + name);
     }
@@ -116,7 +164,8 @@ Item {
         if (exitCode !== 0 || payload?.version !== 1 || payload?.ok !== true || !payload.result) {
             errorText = String(payload?.error?.code ?? "WEATHER OWNER RESPONSE UNAVAILABLE");
             if (action.startsWith("weather_gain_")) gain = null;
-            if (errorText === "STALE_CONTROLLER" || errorText === "RADIO_STAGE_CHANGED")
+            if (errorText === "STALE_CONTROLLER" || errorText === "RADIO_STAGE_CHANGED"
+                    || errorText === "RADIO_CURRENT_CHANGED")
                 issue("snapshot", {});
             return;
         }

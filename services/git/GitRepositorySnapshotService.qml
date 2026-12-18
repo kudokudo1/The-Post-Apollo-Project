@@ -69,7 +69,10 @@ Scope {
                 && pendingContext.processAction === "push"
             ? String(pendingContext.target || "").split("/")[0] : "";
 
+        // Bound only the evidence reader and its child process group. Never
+        // apply this timeout to the Git mutation or its journal receipts.
         snapshotProcess.exec([
+            "/usr/bin/timeout", "--kill-after=2s", "45s",
             "bash",
             "-lc",
             [
@@ -472,11 +475,9 @@ Scope {
         busy = false;
 
         if (exitCode !== 0 || out.indexOf("ERROR\t") === 0) {
-            const detail = String(
-                err
-                || out
-                || ("SNAPSHOT EXIT " + exitCode)
-            ).trim();
+            const detail = exitCode === 124 || exitCode === 137
+                ? "LOCAL SNAPSHOT EXCEEDED ITS DEADLINE // NO VERIFIED RESULT"
+                : String(err || out || ("SNAPSHOT EXIT " + exitCode)).trim();
 
             pendingRequestId = "";
             pendingLabel = "";

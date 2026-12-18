@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "FinanceChassisPolicy.js" as ChassisPolicy
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "WidgetPositionPolicy.js" as PositionPolicy
 import "../services/tomograph/ServiceCatalog.js" as Catalog
 import "../services/tomograph/RuntimeObservation.js" as Observation
@@ -14,6 +15,9 @@ PanelWindow {
     property bool menuOpen: false
     // The window owns actual geometry. Managed chrome only emits requests.
     property string chassisLevel: "compact"
+    property int customSizeTick: -1
+    readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
+        : chassisLevel === "fullscreen" ? 100 : chassisLevel === "expanded" ? 33 : 0
     property var requestedPosition: null
     property bool positionLocked: false
     property bool dimensionLocked: false
@@ -28,13 +32,13 @@ PanelWindow {
         ? geometryStore.recordForOutput("tomograph", screen.name) : null
     readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
     readonly property string storedLevel: chassisLevel === "fullscreen" ? "large" : chassisLevel
-    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
+    readonly property bool geometryMatchesSaved: customSizeTick < 0 && !!savedGeometry && !geometryDeferred
         && savedGeometry.level === storedLevel
         && savedGeometry.positionLocked === positionLocked
         && savedGeometry.dimensionLocked === dimensionLocked
         && savedGeometry.keepOpen === keepOpen && savedGeometry.startupReopen === startupReopen
         && samePosition(savedGeometry.position, requestedPosition)
-    readonly property bool geometrySaveAvailable: geometryReady && !!screen
+    readonly property bool geometrySaveAvailable: customSizeTick < 0 && geometryReady && !!screen
         && (geometryStorageState === "ready" || geometryStorageState === "empty")
         && (!requestedPosition || requestedPosition.output === screen.name)
         && !geometryMatchesSaved
@@ -43,6 +47,7 @@ PanelWindow {
         : geometryStorageState === "error" || geometryStorageState === "unsupported"
             ? "STORAGE " + geometryStorageState.toUpperCase() + " // " + geometryStore.errorCode
         : geometryStorageState === "unavailable" ? "STORAGE UNAVAILABLE"
+        : customSizeTick >= 0 ? "CUSTOM SIZE // SESSION ONLY"
         : geometryDeferred ? "OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED"
         : geometryMatchesSaved ? "SAVED" : "SESSION ONLY // NOT SAVED"
     function samePosition(a,b) {
@@ -55,6 +60,7 @@ PanelWindow {
         if (geometryStorageState === "ready" && !screen) return false;
         if (geometryStorageState === "ready" && savedGeometry) {
             chassisLevel = savedGeometry.level === "large" ? "fullscreen" : savedGeometry.level;
+            customSizeTick = -1;
             requestedPosition = savedGeometry.position;
             positionLocked = savedGeometry.positionLocked;
             dimensionLocked = savedGeometry.dimensionLocked;
@@ -108,6 +114,15 @@ PanelWindow {
     function requestChassisLevel(level) {
         if (!menuOpen || !geometryReady || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
         chassisLevel = level;
+        customSizeTick = -1;
+        return true;
+    }
+    function requestSizeTick(tick) {
+        if (!menuOpen || !geometryReady || dimensionLocked || !ResizeCurve.validTick(tick)
+                || tick === sizeTick) return false;
+        if (tick === 0 || tick === 33 || tick === 100)
+            return requestChassisLevel(tick === 0 ? "compact" : tick === 33 ? "expanded" : "fullscreen");
+        customSizeTick = tick;
         return true;
     }
     function requestPosition(output, x, y) {
@@ -128,8 +143,24 @@ PanelWindow {
     }
     readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 420
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 525
-    readonly property int targetWidth: chassisLevel === "compact" ? 560 : chassisLevel === "expanded" ? 800 : viewportWidth
-    readonly property int targetHeight: chassisLevel === "compact" ? 460 : chassisLevel === "expanded" ? 720 : viewportHeight
+    function legacySize(level) {
+        return { width: level === "compact" ? 560 : level === "expanded" ? 800 : viewportWidth,
+            height: level === "compact" ? 460 : level === "expanded" ? 720 : viewportHeight };
+    }
+    readonly property var sizeStops: {
+        const compact = legacySize("compact"), expanded = legacySize("expanded"), full = legacySize("fullscreen");
+        return [
+            { tick: 0, label: "COMPACT", width: compact.width, height: compact.height },
+            { tick: 33, label: "EXPANDED", width: expanded.width, height: expanded.height },
+            { tick: 67, label: "WIDE", width: Math.round((expanded.width + full.width) / 2),
+                height: Math.round((expanded.height + full.height) / 2) },
+            { tick: 100, label: "FULL", width: full.width, height: full.height }
+        ];
+    }
+    readonly property var requestedFrame: customSizeTick < 0 ? legacySize(chassisLevel)
+        : ResizeCurve.sample(customSizeTick, sizeStops)
+    readonly property int targetWidth: requestedFrame.width
+    readonly property int targetHeight: requestedFrame.height
     readonly property var catalogRows: Catalog.orderedEntries(Catalog.entries())
     property string voiceState: ""
     property var voiceBusy: null
@@ -379,6 +410,10 @@ PanelWindow {
         soulExplanation: "Read-only source inventory, activity history and resource evidence. Closing the window does not stop monitored services."
         prismExplanation: "Cyan identifies the observation chassis; state colors describe individual evidence, not control authority."
         currentSize: root.chassisLevel
+        tesseractResizeParent: true
+        tesseractResizeProgress: root.sizeTick
+        tesseractResizeStops: root.sizeStops
+        onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
         sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
         positionSupported: true
         geometryOutputName: root.screen ? root.screen.name : ""

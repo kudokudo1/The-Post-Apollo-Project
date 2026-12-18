@@ -81,6 +81,8 @@ Item {
         insetPlastic: bar.insetPlastic
         handleColor: bar.gripColor
         facetedJoystickGrip: bar.facetedGrip
+        handleGlowColor: Colors.magenta
+        handlePressedGlowColor: bar.facetedGrip ? Colors.magenta : "transparent"
         id: scale
         objectName: "mediaDeckSeekScale"
         anchors { left: parent.left; right: parent.right; top: parent.top }

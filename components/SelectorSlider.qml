@@ -1265,6 +1265,18 @@ Rectangle {
                 opacity: slider.enabledSlider ? 0.68 : 0.3
             }
         }
+        Loader {
+            anchors.fill: horizontalThumb
+            active: slider.nativeHorizontalStep && slider.enabledSlider
+                && slider.handlePressedGlowColor.a > 0
+            sourceComponent: RectangularShadow {
+                objectName: "selectorHorizontalHandleGlow"
+                anchors.fill: parent
+                color: pointer.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor
+                spread: pointer.pressed ? 4 : 3
+                opacity: pointer.pressed ? 0.64 : 0.44
+            }
+        }
         Rectangle {
             id: horizontalThumb
             objectName: "selectorHorizontalThumb"

@@ -1,6 +1,6 @@
 import QtQuick
 
-// Reusable Search control. The host owns the action and its availability.
+// Reusable remote search control. The host owns the action and its availability.
 ActionButton {
     id: root
     implicitWidth: 46
@@ -12,7 +12,7 @@ ActionButton {
     keyboardActivationSignal: "leftClicked"
 
     Accessible.role: Accessible.Button
-    Accessible.name: "Search"
+    Accessible.name: "Remote Search"
     Accessible.onPressAction: {
         if (root.enabled && root.available && root.interactive)
             root.leftClicked(null)
@@ -33,7 +33,7 @@ ActionButton {
         anchors.centerIn: parent
         width: Math.max(0, Math.min(root.artworkFaceWidth - 8, 36))
         height: Math.max(0, Math.min(root.artworkFaceHeight - 6, 36))
-        source: "../assets/icons/search-telescope.svg"
+        source: "../assets/icons/remote-search-telescope.svg"
         sourceSize.width: 128
         sourceSize.height: 128
         fillMode: Image.PreserveAspectFit

@@ -10,11 +10,14 @@ Scope {
 
     property bool polling: false
     property bool ownedHifiRoute: false
+    property bool ownedDeckRadioRoute: false
     property string ownedHifiPeer: ""
     property bool routeReady: true
     property bool requireOwnedPeer: false
     readonly property bool permittedRoute: routeReady && (!requireOwnedPeer || ownedHifiPeer !== "")
-    readonly property string routeKey: !permittedRoute ? "blocked" : ownedHifiRoute ? "owned:" + ownedHifiPeer : "shared"
+    readonly property string routeKey: !permittedRoute ? "blocked"
+        : ownedDeckRadioRoute ? "deck-radio:" + ownedHifiPeer
+        : ownedHifiRoute ? "owned:" + ownedHifiPeer : "shared"
     property string requestRoute: ""
     // Empty leaves the legacy Weather caller unchanged. The Hi-Fi owner
     // supplies one opaque version of its currently visible gesture context.
@@ -79,7 +82,7 @@ Scope {
         const queueId = String(entry?.queueId || "");
         const stageId = String(entry?.stageId || "");
         const legacy = /^[0-9]+$/.test(queueId) && !stageId;
-        const staged = !queueId && ownedHifiRoute && requireOwnedPeer && !!ownedHifiPeer
+        const staged = !queueId && (ownedHifiRoute || ownedDeckRadioRoute) && requireOwnedPeer && !!ownedHifiPeer
             && /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(stageId)
             && ["radio-browser", "direct-stream"].includes(ref?.source);
         if ((!legacy && !staged) || !ref
@@ -109,7 +112,10 @@ Scope {
             "/usr/bin/python3",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")
         ];
-        if (ownedHifiRoute) {
+        if (ownedDeckRadioRoute) {
+            if (!ownedHifiPeer) return false;
+            argv.push("--owned-deck-radio","--owned-deck-radio-peer",ownedHifiPeer);
+        } else if (ownedHifiRoute) {
             argv.push("--owned-hifi");
             if (ownedHifiPeer) argv.push("--owned-hifi-peer",ownedHifiPeer);
         }
@@ -135,7 +141,15 @@ Scope {
         if (!permittedRoute) return false;
         if (!activeRequest && !commandProcess.running) {
             if (action !== "snapshot") deferredMessage = "";
-            return startRequest(action, args, null, null);
+            const strict = ownedDeckRadioRoute && ["select","load","play","pause","stop"].includes(action);
+            const expected = strict ? ownerStamp(snapshot) : null;
+            const target = strict && action === "play" ? playTarget(snapshot) : null;
+            if (strict && (!expected || (action === "play" && !target))) {
+                deferredMessage = action.toUpperCase() + " NOT SENT // WAIT FOR VERIFIED RADIO STATUS";
+                refresh();
+                return false;
+            }
+            return startRequest(action, args, expected, target);
         }
         if (!intentContext || action === "snapshot" || activeRequest?.action !== "snapshot")
             return false;

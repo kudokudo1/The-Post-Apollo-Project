@@ -14,10 +14,11 @@ Item {
     property bool horizontalPresentation: false
     property bool dedicatedRouteOnly: false
     property string dedicatedOwnerPeer: ""
+    property bool dedicatedDeckRadioRoute: false
     property bool requireDedicatedPeer: false
     property bool dedicatedRouteSelected: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
     readonly property bool observesOwner: monitoring && (!dedicatedRouteOnly || dedicatedRouteSelected)
-        && (!requireDedicatedPeer || dedicatedOwnerPeer !== "")
+        && (!(requireDedicatedPeer || dedicatedDeckRadioRoute) || dedicatedOwnerPeer !== "")
     readonly property bool sliderHasFocus: scale.activeFocus
     property string epoch: ""
     property string gestureEpoch: ""
@@ -32,7 +33,10 @@ Item {
     function gainCommand(operation) {
         const args = ["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")];
-        if (dedicatedRouteSelected) {
+        if (dedicatedRouteSelected && dedicatedDeckRadioRoute) {
+            if (!dedicatedOwnerPeer) return [];
+            args.push("--owned-deck-radio","--owned-deck-radio-peer",dedicatedOwnerPeer);
+        } else if (dedicatedRouteSelected) {
             args.push("--owned-hifi");
             if (dedicatedOwnerPeer) args.push("--owned-hifi-peer",dedicatedOwnerPeer);
         }
@@ -57,7 +61,9 @@ Item {
         requestGeneration = targetGeneration;
         command.exec(gainCommand("hifi-gain-set").concat([epoch, String(value)]));
     }
-    onDedicatedOwnerPeerChanged: {
+    onDedicatedOwnerPeerChanged: invalidateTarget()
+    onDedicatedDeckRadioRouteChanged: invalidateTarget()
+    function invalidateTarget() {
         ++targetGeneration;
         epoch = "";
         gain = -1;

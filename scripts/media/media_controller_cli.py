@@ -45,6 +45,8 @@ def main() -> int:
     endpoint = parser.add_mutually_exclusive_group()
     endpoint.add_argument("--socket", type=Path, default=None)
     endpoint.add_argument("--owned-hifi", action="store_true")
+    endpoint.add_argument("--owned-deck-radio", action="store_true")
+    parser.add_argument("--owned-deck-radio-peer", help="Require the exact Hi-Fi Radio PID and birth ticks")
     parser.add_argument("--owned-hifi-peer", help="Require the Deck-launched process PID and birth ticks")
 
     parser.add_argument("--expect-owner-epoch")
@@ -142,9 +144,16 @@ def main() -> int:
 
     if args.owned_hifi_peer is not None and not args.owned_hifi:
         parser.error("--owned-hifi-peer requires --owned-hifi")
+    if args.owned_deck_radio != bool(args.owned_deck_radio_peer):
+        parser.error("--owned-deck-radio requires its exact --owned-deck-radio-peer")
+    if args.owned_deck_radio:
+        destination = default_socket().with_name("owned-deck-radio.sock")
+        owner_peer = args.owned_deck_radio_peer
+    else:
+        destination = default_socket().with_name("owned-hifi.sock") if args.owned_hifi else args.socket or default_socket()
+        owner_peer = args.owned_hifi_peer
     try:
-        result = send((default_socket().with_name("owned-hifi.sock") if args.owned_hifi
-                       else args.socket or default_socket()), op, data, owner_peer=args.owned_hifi_peer)
+        result = send(destination, op, data, owner_peer=owner_peer)
     except (OSError, RuntimeError, ValueError) as exc:
         print("HI-FI // CONNECTION ERROR // " + str(exc), file=sys.stderr)
         return 2

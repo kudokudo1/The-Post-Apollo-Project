@@ -5,6 +5,7 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
 import "../../services/weather" as WeatherServices
+import "../../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "StationOfficialAlertPolicy.js" as OfficialAlertPolicy
 import "StationWeatherSubjectPanelPolicy.js" as SubjectPanelPolicy
 import "StationSubjectSourceBadgePolicy.js" as SubjectSourceBadge
@@ -124,34 +125,58 @@ PanelWindow {
     signal keyboardOwnershipRequested()
 
     property bool menuOpen: false
-    // Exactly four manual sizes, following TASKS/Finance. Retain the same
-    // mapped Weather window, data owners, route and terminal session.
+    // Resize the existing layer only. Full alone releases the right reserve
+    // and suppresses the shell dock; regular percentages use regular limits.
     property string chassisLevel: "compact"
+    property int customSizeTick: -1
+    readonly property var sizeTicks: [0, 33, 67, 100]
+    readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
+        : sizeTicks[Math.max(0, ChassisSize.levels.indexOf(chassisLevel))]
+    readonly property int viewportWidth: weatherStation.screen && weatherStation.screen.width > 0
+        ? weatherStation.screen.width : 2560
+    readonly property int viewportHeight: weatherStation.screen && weatherStation.screen.height > 0
+        ? weatherStation.screen.height : 1440
+    readonly property int regularRightMargin: 20
     readonly property int chassisTopInset: 9
     readonly property int chassisBottomGap: 8
     readonly property int chassisRightMargin:
-        chassisLevel === "fullscreen" ? 0 : 20
-    readonly property var chassisFrame: ChassisSize.frame(
-        chassisLevel,
-        weatherStation.screen && weatherStation.screen.width > 0
-            ? weatherStation.screen.width : 2560,
-        weatherStation.screen && weatherStation.screen.height > 0
-            ? weatherStation.screen.height : 1440,
-        chassisTopInset, chassisBottomGap, chassisRightMargin)
+        chassisLevel === "fullscreen" ? 0 : regularRightMargin
+    readonly property var sizeStops: ChassisSize.levels.map((level, index) => {
+        const size = ChassisSize.frame(level, viewportWidth, viewportHeight,
+            chassisTopInset, chassisBottomGap, regularRightMargin);
+        return {tick: sizeTicks[index], label: index === 3 ? "FULL" : level.toUpperCase(),
+                width: size.width, height: size.height};
+    })
+    readonly property var chassisFrame:
+        (customSizeTick >= 0 ? ResizeCurve.sample(customSizeTick, sizeStops) : null)
+        || ChassisSize.frame(chassisLevel, viewportWidth, viewportHeight,
+                             chassisTopInset, chassisBottomGap, chassisRightMargin)
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
 
     function requestChassisSize(level) {
-        if (!menuOpen || ChassisSize.levels.indexOf(level) < 0 || level === chassisLevel)
-            return false;
+        if (!menuOpen || ChassisSize.levels.indexOf(level) < 0
+                || (level === chassisLevel && customSizeTick < 0)) return false;
         chassisLevel = level;
+        customSizeTick = -1;
+        return true;
+    }
+    function requestSizeTick(tick) {
+        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+            return false;
+        const index = sizeTicks.indexOf(tick);
+        if (index >= 0)
+            return requestChassisSize(ChassisSize.levels[index]);
+        // Preserve exact Full sentinel used by the owning shell.
+        chassisLevel = tick > 67 ? "large" : tick > 33 ? "medium" : "compact";
+        customSizeTick = tick;
         return true;
     }
     function expandChassis() {
-        chassisLevel = ChassisSize.step(chassisLevel, 1);
+        return requestSizeTick(sizeTicks.find(tick => tick > sizeTick));
     }
     function collapseChassis() {
-        chassisLevel = ChassisSize.step(chassisLevel, -1);
+        return requestSizeTick(sizeTicks.slice().reverse().find(tick => tick < sizeTick));
     }
 
     // SUBJECTS is the only presentation; the collapsed host unloads it.
@@ -548,7 +573,7 @@ PanelWindow {
     }
 
     // Match the 9px visible top line of FinanceW, TasksW and TimeW.
-    // Only the operator's arrows change size; geometry follows the output.
+    // Only the operator's Tesseract changes size; geometry follows the output.
     margins {
         top: chassisTopInset
         bottom: 0
@@ -989,6 +1014,7 @@ PanelWindow {
         // Transparent overlay: never paint over the terminal cutout.
         WindowPanelFrame {
             id: stationChrome
+            objectName: "weatherStationChrome"
             anchors.fill: parent
             z: 100
             fillVisible: false
@@ -1004,6 +1030,10 @@ PanelWindow {
             prismExplanation: "Cyan identifies the station; magenta identifies its current context. The source badge reports live provider status."
             currentSize: weatherStation.chassisLevel
             sizeOptions: ChassisSize.levels.map(level => ({ id: level, label: level.toUpperCase() }))
+            tesseractResizeParent: true
+            tesseractResizeProgress: weatherStation.sizeTick
+            tesseractResizeStops: weatherStation.sizeStops
+            onManagedResizeProgressRequested: tick => weatherStation.requestSizeTick(tick)
             onManagedSizeRequested: level => weatherStation.requestChassisSize(level)
             onManagedCloseRequested: weatherStation.close()
             managedHeaderExtrasItem: headerActions

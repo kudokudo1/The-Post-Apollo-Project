@@ -58,6 +58,19 @@ ShellRoot {
         MediaDeckBrowserControls { id: browser; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
+    function clearance(browser) {
+        const button = named(browser, "mediaDeckSearchKey");
+        const source = named(browser, "mediaDeckCatalogSourceKey");
+        const bezel = named(browser, "mediaDeckSearchBezel");
+        const inset = named(browser, "mediaDeckOuterSearchBevel");
+        const outer = named(inset, "plasticInsetOuterFacet");
+        const x = outer.mapToItem(button.parent, 0, 0).x;
+        return bezel.x === 86 && bezel.width === browser.width-177
+            && button.x === -2 && button.width === 79
+            && source.x + source.width === browser.width + 2 && source.width === 84
+            && x - (button.x + button.width) === 2
+            && source.x - (x + outer.width) === 2;
+    }
     Timer {
         interval: 150; running: true; repeat: true
         onTriggered: {
@@ -96,6 +109,13 @@ ShellRoot {
                                 && Qt.colorEqual(rail.reflection, bevel.reflection)
                                 && Qt.colorEqual(rail.ink, Colors.cyan))
                             && !named(vs,"selectorInsetRailBevel"), "same deeper material, match colors; mixer unchanged")) return;
+                const facings = [bevel].concat(rails).map(inset => named(inset, "plasticInsetOuterFacet"));
+                if (!verify(facings.every(facet => facet && facet.visible && facet.x === -2 && facet.y === -2
+                                && facet.width === facet.parent.width + 4
+                                && facet.height === facet.parent.height + 4
+                                && Qt.colorEqual(facet.highlight, Qt.alpha(Colors.shelfPlastic.highlight, 0.44)))
+                            && !named(vs, "plasticInsetOuterFacet"), "two-pixel screen-plastic reflection outside each cut")) return;
+                if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 const dialPlate = named(browser, "selectorDialFixedBackplate");
                 const joystickPlate = named(joystick, "selectorJoystickSocketBacking");
@@ -134,7 +154,8 @@ ShellRoot {
                 if (!verify(native.drag(gt,Math.round(gt.width)-1,1) && gs.currentValue===0 && volumeRequests===2,"gain x reverse")) return;
                 native.right(gs);
                 if (!verify(gs.currentValue===1 && volumeRequests===3 && gain.epoch==="" && gain.gain===-1,"gain key/no owner writes")) return;
-                seek.width = 250; gain.width = 300;
+                seek.width = 250; gain.width = 300; browser.width = 332;
+                browser.queryText = "";
                 phase++;
             } else {
                 if (!verify(st.width<250 && gt.width<200 && sth.rotation===0 && gh.rotation===0,"compact dimensions")) return;
@@ -145,6 +166,9 @@ ShellRoot {
                         "compact seek x drag")) return;
                 if (!verify(native.drag(gt,1,Math.round(gt.width)-1) && gs.currentValue===100 && volumeRequests===4,
                         "compact gain x drag")) return;
+                if (!verify(clearance(browser) && native.typeSearch(query)
+                            && browser.queryText.toLowerCase() === "hi" && searches === 2,
+                            "compact search still focuses, types and submits with two-pixel clearance")) return;
                 console.info("HIFI_HORIZONTAL_NATIVE_PASS"); Qt.quit();
             }
         }

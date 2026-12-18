@@ -186,8 +186,13 @@ ShellRoot {
                 if (!h.require(modeRow && searchRow && modeRow.y === 11
                         && searchRow.mapToItem(modeRow.parent,0,0).y === 49
                         && !h.find(deck.contentItem,"mediaDeckEngravedControls")
-                        && h.rect(cassette,frame) === ("14 297 " + (frame.width-28) + " 168"),
-                        "mode and search lifted without moving cassette")) return;
+                        && h.rect(display,frame) === ("14 70 " + (frame.width-28) + " 217")
+                        && h.rect(cassette,frame) === ("14 301 " + (frame.width-28) + " 168")
+                        && Math.round(modeRow.mapToItem(frame,0,0).y) === 490
+                        && frame.height === 910,
+                        "only the inter-screen gap and overall chassis gain four pixels")) return;
+                console.info("HIFI_SCREEN_GAP_FOUR_PASS", mode, frame.width, frame.height,
+                    h.rect(display,frame), h.rect(cassette,frame));
                 const dialPlate = h.find(deck.contentItem,"selectorDialFixedBackplate");
                 const joystickPlate = h.find(deck.contentItem,"selectorJoystickSocketBacking");
                 if (!h.require(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),

@@ -215,6 +215,63 @@ Item {
             }
         }
 
+        ActionButton {
+            id: miniBack
+            objectName: "mediaDeckBrowserBackKey"
+            anchors {
+                left: bay.hasQueue ? spareKey.right : sourceKey.right
+                leftMargin: 4
+                verticalCenter: parent.verticalCenter
+            }
+            width: 22
+            height: width
+            idleFillColor: bay.roundFaceCapColor
+            idleBorderColor: bay.plasticMaterial.edge
+            plasticMaterial: bay.moldedKeys ? ({
+                base: idleFillColor, edge: idleBorderColor,
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+            }) : null
+            circularMoldedFace: true
+            shadeRoundMoldedFace: true
+            roundMoldedRimGlow: true
+            hideMoldedBottomShadow: true
+            deepRoundMoldedSocket: true
+            moldedSemanticPress: true
+            moldedInkStates: bay.moldedKeys
+            matchMoldedHitShape: true
+            keepAvailableLabelInks: true
+            idleContentGlowColor: Colors.red
+            idleForegroundColor: Qt.lighter(Colors.red, 1.50)
+            contentGlowIdleOpacity: 0.61
+            contentGlowHoverOpacity: 0.78
+            showLabel: false
+            available: bay.canActivateFaceKey("B")
+            activeFocusOnTab: available || activeFocus
+            onAvailableChanged: if (!available && activeFocus) focus = false
+            Accessible.role: Accessible.Button
+            Accessible.name: "Back one view"
+            Accessible.onPressAction: bay.activateFaceKey("B")
+            onClicked: bay.activateFaceKey("B")
+            Keys.onPressed: event => {
+                if (event.modifiers !== Qt.NoModifier
+                    || ![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return;
+                event.accepted = true;
+                if (!event.isAutoRepeat) bay.activateFaceKey("B");
+            }
+            MediaTransportGlyph {
+                objectName: "mediaDeckMiniBackStar"
+                anchors.centerIn: parent
+                width: Math.min(miniBack.artworkFaceWidth, miniBack.artworkFaceHeight) - 2
+                height: width
+                symbol: "four-point-star"
+                ink: miniBack.foregroundColor
+                engravedCut: bay.plasticMaterial.recess
+                engravedLip: Qt.alpha(bay.plasticMaterial.highlight, 0.45)
+                engravedDepth: 0.45
+                engravedLeftDepth: 0.30
+            }
+        }
+
         // Keep the deeper search cut. Focus still changes only
         // the magenta engraving, not the typing footprint or the search row.
         PlasticEngravedInset {
@@ -410,8 +467,8 @@ Item {
             }
         }
 
-        // A remains track-side with X above. Y sits above B at right;
-        // leave the center/legend frame and the outer instruments fixed.
+        // Keep the original A, X and Y registration after moving B to the top row;
+        // the former B datum still anchors Y and the hidden legend metrics.
         Item {
             id: faceControls
             objectName: "mediaDeckBrowserFaceControls"
@@ -458,7 +515,6 @@ Item {
                 Repeater {
                     model: [
                         { key: "A", name: "Select highlighted item", object: "mediaDeckBrowserSelectKey" },
-                        { key: "B", name: "Back one view", object: "mediaDeckBrowserBackKey" },
                         { key: "X", name: "Load selection", object: "mediaDeckBrowserLoadKey" },
                         { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey" }
                     ]
@@ -466,13 +522,11 @@ Item {
                         required property var modelData
                         objectName: modelData.object
                         idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.omnitrix, 0.92))
-                            : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.89))
                             : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
                         moldedInkStates: bay.moldedKeys
                         readonly property bool selectKey: modelData.key === "A"
-                        readonly property bool backKey: modelData.key === "B"
-                        circularMoldedFace: selectKey || backKey
+                        circularMoldedFace: selectKey
                         shadeRoundMoldedFace: circularMoldedFace
                         roundMoldedRimGlow: circularMoldedFace
                         hideMoldedBottomShadow: circularMoldedFace
@@ -486,20 +540,19 @@ Item {
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
-                        // B's optical offset does not move Y or its layout datum.
-                        x: selectKey ? -faceCluster.selectCapGrowth / 2 : backKey ? faceCluster.adjustedBackX + 4
+                        x: selectKey ? -faceCluster.selectCapGrowth / 2
                             : modelData.key === "X" ? faceCluster.beanX : faceCluster.viewX
-                        y: selectKey ? faceCluster.selectY - faceCluster.selectCapGrowth / 2 : backKey ? faceCluster.adjustedBackY + 5
+                        y: selectKey ? faceCluster.selectY - faceCluster.selectCapGrowth / 2
                             : modelData.key === "X" ? 0 : faceCluster.viewY
-                        width: selectKey ? faceCluster.selectSize + faceCluster.selectCapGrowth : backKey ? faceCluster.keySize
+                        width: selectKey ? faceCluster.selectSize + faceCluster.selectCapGrowth
                             : beanFacesLeft ? faceCluster.beanHeight : faceCluster.beanWidth
                         height: beanMoldedFace ? (beanFacesLeft ? faceCluster.beanWidth : faceCluster.beanHeight) : width
                         label: modelData.key
                         labelCenterOffsetX: beanFacesLeft ? 1.5 : 0
-                        idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
+                        idleContentGlowColor: selectKey ? Colors.omnitrix
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
                         idleForegroundColor: selectKey ? Qt.lighter(Colors.green, 1.35)
-                            : backKey ? Qt.lighter(Colors.red, 1.50) : idleContentGlowColor
+                            : idleContentGlowColor
                         keepAvailableLabelInks: circularMoldedFace
                         contentGlowIdleOpacity: circularMoldedFace ? 0.61 : VisualLanguage.actionContentIdleOpacity
                         contentGlowHoverOpacity: circularMoldedFace ? 0.78 : VisualLanguage.actionContentHoverOpacity

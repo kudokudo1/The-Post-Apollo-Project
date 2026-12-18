@@ -62,6 +62,9 @@ Canvas {
         } else if(symbol==="next"){
             polygon(ctx,[[8,3],[23,12],[8,21]],tone);
             ctx.fillRect(25,3,3,18);
+        } else if(symbol==="four-point-star"){
+            polygon(ctx,[[16,2],[19.25,8.75],[26,12],[19.25,15.25],[16,22],
+                         [12.75,15.25],[6,12],[12.75,8.75]],tone);
         } else if(symbol==="eject"){
             // Same 15x18 triangular arrow and 3x18 bar as Next,
             // stood upright with the bar behind the arrow.

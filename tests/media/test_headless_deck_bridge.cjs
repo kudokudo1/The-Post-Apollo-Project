@@ -108,10 +108,11 @@ test("control bay exposes four explicit browser actions beside the track and thu
     const keys = [...ui.matchAll(/\{ key: "([ABXY])", name: "([^"]+)", object: "(mediaDeckBrowser[^"]+Key)" \}/g)];
     assert.deepEqual(keys.map(([, key, name, object]) => [key, name, object]), [
         ["A", "Select highlighted item", "mediaDeckBrowserSelectKey"],
-        ["B", "Back one view", "mediaDeckBrowserBackKey"],
         ["X", "Load selection", "mediaDeckBrowserLoadKey"],
         ["Y", "Cycle browser view", "mediaDeckBrowserViewKey"]
     ]);
+    assert.match(ui, /objectName: "mediaDeckBrowserBackKey"/);
+    assert.match(ui, /onClicked: bay\.activateFaceKey\("B"\)/);
     assert.match(ui, /available: bay\.canActivateFaceKey\(modelData\.key\)/);
     assert.match(ui, /onClicked: bay\.activateFaceKey\(modelData\.key\)/);
     assert.match(ui, /case "Y": deckHost\.navigationZone = \(deckHost\.navigationZone \+ 1\) % 3/);

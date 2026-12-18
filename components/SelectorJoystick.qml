@@ -5,6 +5,10 @@ import QtQuick.Window
 Item {
     id: stick
     property bool exposedGrabOutline: false
+    property bool standardInteractionInk: true
+    readonly property bool interactionHeld: interactive && (dragging || alternate || keyDeflected)
+    readonly property color interactionInk: !standardInteractionInk ? hoverColor
+        : interactionHeld ? selectionColor : mouse.containsMouse && interactive ? Colors.yellow : hoverColor
     // Paint only; keep the thumb cap, travel, real pointer area and layout
     // registration the same for hosts that use a narrower socket.
     property int socketDiameterReduction: 0
@@ -55,7 +59,7 @@ Item {
     readonly property real visibleMagnitude: Math.hypot(visibleX,visibleY)
     readonly property real visibleDirection: Math.atan2(visibleY,visibleX)
 
-    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging || keyDeflected)
+    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging || keyDeflected || (standardInteractionInk && alternate))
     signal moved(real x, real y)
     signal stepped(int horizontal, int vertical)
     signal rotated(int steps)
@@ -282,7 +286,7 @@ Item {
             height: width
             radius: width/2
             color: stick.backplateColor
-            border.color: stick.socketLit ? stick.hoverColor : "#45474c"
+            border.color: stick.socketLit ? stick.interactionInk : "#45474c"
             border.width: 2
             // Keep the real rim visible with or without shader support.
             // Sample a matching outline behind it, never the socket fill.
@@ -293,12 +297,12 @@ Item {
                 sourceComponent: Rectangle {
                     radius: width/2
                     color: "transparent"
-                    border.color: stick.hoverColor
+                    border.color: stick.interactionInk
                     border.width: 2
                     layer.enabled: true
                     layer.effect: MultiEffect {
                         shadowEnabled: true
-                        shadowColor: stick.hoverColor
+                        shadowColor: stick.interactionInk
                         shadowBlur: 0.65
                         shadowOpacity: 0.85
                         shadowHorizontalOffset: 0
@@ -386,12 +390,11 @@ Item {
                 anchors.fill: innerPad
                 anchors.margins: 1
                 radius: width/2
-                // SelectorSlider's grabbed thumb ink: translucent yellow
-                // enamel with a 1px orange border. No shadow leaks off this disk.
-                color: Qt.alpha(Colors.yellow, 0.80)
-                border.color: Colors.orange
+                color: Qt.alpha(stick.standardInteractionInk ? stick.interactionInk : Colors.yellow,
+                                stick.standardInteractionInk && !stick.interactionHeld ? 0.26 : 0.80)
+                border.color: stick.standardInteractionInk ? stick.interactionInk : Colors.orange
                 border.width: stick.exposedGrabOutline ? 0 : 1
-                visible: stick.dragging
+                visible: stick.standardInteractionInk ? stick.socketLit : stick.dragging
             }
             Rectangle {
                 anchors.fill: parent;radius:width/2;color:stick.shadowColor
@@ -405,9 +408,9 @@ Item {
                 anchors.margins: 1
                 radius: width / 2
                 color: "transparent"
-                border.color: Colors.orange
+                border.color: stick.standardInteractionInk ? stick.interactionInk : Colors.orange
                 border.width: 1
-                visible: stick.exposedGrabOutline && stick.dragging
+                visible: stick.exposedGrabOutline && (stick.standardInteractionInk ? stick.socketLit : stick.dragging)
             }
         }
         MouseArea {

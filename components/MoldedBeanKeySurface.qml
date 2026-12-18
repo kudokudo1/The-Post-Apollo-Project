@@ -11,7 +11,13 @@ Item {
     function outline(w, h) {
         // Draft the upper shoulder with its shallow relief facing down
         // toward A, then mirror only the outline for the lower shoulder.
-        function point(x, y) { return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h); }
+        function point(x, y) {
+            // Rotate the socket/cap path only. Face travel, lighting and
+            // the letter stay in screen coordinates.
+            if (surface.button.beanFacesLeft)
+                return ((1-y)*w) + " " + (x*h);
+            return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h);
+        }
         return "M " + point(.24,.08)
             + " C " + point(.40,.00) + " " + point(.60,.00) + " " + point(.76,.08)
             + " C " + point(.91,.16) + " " + point(.99,.31) + " " + point(.98,.54)

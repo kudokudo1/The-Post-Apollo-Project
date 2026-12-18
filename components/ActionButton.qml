@@ -82,6 +82,7 @@ Rectangle {
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
+    property bool beanFacesLeft: false
     property bool matchMoldedHitShape: false
     readonly property var moldedHitShape: beanMoldedFace ? beanSurface.item?.hitShape ?? null
         : circularMoldedFace && matchMoldedHitShape ? circularHitShape : null

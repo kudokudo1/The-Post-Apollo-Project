@@ -218,8 +218,22 @@ Item {
                 readonly property int selectY: beanHeight + 3
                 readonly property int backX: selectSize + 6
                 readonly property int backY: selectY + Math.round(selectSize * 0.71)
-                readonly property int viewX: Math.max(selectSize + 3, Math.round(backX + (keySize - beanWidth)/2))
-                readonly property int viewY: backY - beanHeight - 4
+                readonly property real backCenterX: viewLegend.resultsItem
+                    ? viewLegend.x - x + viewLegend.resultsItem.x
+                        + resultsPrefix.advanceWidth
+                        + (resultsU.boundingRect.x + resultsU.boundingRect.width
+                            + resultsU.advanceWidth + resultsL.boundingRect.x) / 2
+                    : backX + keySize / 2
+                readonly property real adjustedBackX: Math.round(backCenterX - keySize / 2)
+                readonly property int adjustedBackY: {
+                    const side = adjustedBackX + keySize/2 - selectSize/2;
+                    const clearance = (selectSize + keySize)/2 + 1;
+                    const below = selectY + selectSize/2 +
+                        Math.sqrt(Math.max(0, clearance*clearance - side*side)) - keySize/2;
+                    return Math.max(backY + 2, Math.ceil(below));
+                }
+                readonly property int viewX: selectSize + 3
+                readonly property int viewY: adjustedBackY - beanWidth - 4
                 width: backX + keySize
                 // Keep the existing layout frame, including the clearance
                 // below the caps for the legend and radio paging button.
@@ -243,18 +257,19 @@ Item {
                         readonly property bool backKey: modelData.key === "B"
                         circularMoldedFace: selectKey || backKey
                         beanMoldedFace: !circularMoldedFace
-                        beanFacesUp: modelData.key === "Y"
+                        beanFacesLeft: modelData.key === "Y"
                         matchMoldedHitShape: true
                         plasticMaterial: bay.moldedKeys ? ({
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
-                        x: selectKey ? 0 : backKey ? faceCluster.backX
+                        x: selectKey ? 0 : backKey ? faceCluster.adjustedBackX
                             : modelData.key === "X" ? faceCluster.beanX : faceCluster.viewX
-                        y: selectKey ? faceCluster.selectY : backKey ? faceCluster.backY
+                        y: selectKey ? faceCluster.selectY : backKey ? faceCluster.adjustedBackY
                             : modelData.key === "X" ? 0 : faceCluster.viewY
-                        width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize : faceCluster.beanWidth
-                        height: beanMoldedFace ? faceCluster.beanHeight : width
+                        width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize
+                            : beanFacesLeft ? faceCluster.beanHeight : faceCluster.beanWidth
+                        height: beanMoldedFace ? (beanFacesLeft ? faceCluster.beanWidth : faceCluster.beanHeight) : width
                         label: modelData.key
                         idleContentGlowColor: selectKey ? Colors.green : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
@@ -283,8 +298,11 @@ Item {
                 objectName: "mediaDeckBrowserViewLegend"
                 anchors { top: faceCluster.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 2 }
                 spacing: 2
+                property Item resultsItem: null
                 Repeater {
                     model: bay.viewLabels
+                    onItemAdded: (index, item) => { if (index === 2) viewLegend.resultsItem = item; }
+                    onItemRemoved: (index, item) => { if (item === viewLegend.resultsItem) viewLegend.resultsItem = null; }
                     GohuText {
                         required property int index
                         required property string modelData
@@ -298,6 +316,21 @@ Item {
                 }
             }
 
+            TextMetrics {
+                id: resultsPrefix
+                font: viewLegend.resultsItem?.font ?? Qt.font({pixelSize: 9})
+                text: viewLegend.resultsItem?.text.slice(0, 3) ?? ""
+            }
+            TextMetrics {
+                id: resultsU
+                font: resultsPrefix.font
+                text: viewLegend.resultsItem?.text.slice(3, 4) ?? ""
+            }
+            TextMetrics {
+                id: resultsL
+                font: resultsPrefix.font
+                text: viewLegend.resultsItem?.text.slice(4, 5) ?? ""
+            }
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
                 anchors { top: viewLegend.bottom; horizontalCenter: faceCluster.horizontalCenter; topMargin: 3 }

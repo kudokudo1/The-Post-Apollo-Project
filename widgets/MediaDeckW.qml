@@ -1435,13 +1435,13 @@ PanelWindow {
                         objectName: "mediaDeckBrowserViewLamps"
                         anchors {
                             left: modeRow.left
-                            // The leftmost lamp leads just outside the MPD key,
-                            // within the control bay's existing plastic inset.
-                            leftMargin: -5
+                            // The left lamp leads the screen edge,
+                            // with clearance from the chassis edge.
+                            leftMargin: -19
                             bottom: modeRow.top
                             bottomMargin: 2
                         }
-                        height: 9
+                        height: 12
                         spacing: 4
                         Repeater {
                             model: ["Source", "Results", "Now"]
@@ -1451,7 +1451,7 @@ PanelWindow {
                                 required property string modelData
                                 objectName: "mediaDeckBrowserLamp_" + modelData
                                 width: 7
-                                height: 9
+                                height: 12
                                 readonly property bool lit: deck.menuOpen && deck.transportMode === "mpd"
                                     && deck.navigationZone === index
                                 Accessible.role: Accessible.StaticText
@@ -1461,13 +1461,13 @@ PanelWindow {
                                     fillColor: deck.housingMaterial.recess
                                     strokeColor: Qt.alpha(deck.housingMaterial.highlight, .66)
                                     strokeWidth: 1
-                                    PathSvg { path: "M 2 1 H 5 L 6 2 V 7 L 5 8 H 2 L 1 7 V 2 Z" }
+                                    PathSvg { path: "M 2 1 H 5 L 6 2 V 10 L 5 11 H 2 L 1 10 V 2 Z" }
                                 }
                                 ShapePath {
                                     strokeWidth: 1
                                     strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
                                     fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
-                                    PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 5.9 L 4 6.6 H 3 L 2.3 5.9 V 3.1 Z" }
+                                    PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 8.9 L 4 9.6 H 3 L 2.3 8.9 V 3.1 Z" }
                                 }
                             }
                         }

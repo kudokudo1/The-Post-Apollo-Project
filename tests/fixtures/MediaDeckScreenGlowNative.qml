@@ -1,5 +1,6 @@
 // Mount only in a private generated Wayland session. No input or playback.
 import QtQuick
+import QtTest
 import Quickshell
 import qs.components as Components
 import "widgets"
@@ -13,6 +14,7 @@ ShellRoot {
     property var disabledGlows: []
     property string baselineGeometry: ""
     MediaDeckW { id: deck; menuOpen: false }
+    TestCase { id: keyInput; when: false }
 
     function require(ok, label) {
         if (!ok) { console.error("HIFI_SCREEN_GLOW_FAIL " + label); Qt.exit(1); }
@@ -121,19 +123,51 @@ ShellRoot {
                 if (!h.require(seek && screenSeek && screenSeek.text === seek.readout
                         && !h.find(seek,"mediaDeckSeekReadout").visible
                         && key && !key.available && key.recessedUnavailable && cap && socket
-                        && cap.x === 4 && cap.y === 5 && cap.width < socket.width
+                        && cap.x === 3 && cap.y === 2 && cap.width < socket.width
                         && !Qt.colorEqual(cap.color, socket.color)
                         && Qt.colorEqual(socket.edgeInk, Qt.darker(key.compactMaterial.recess, 1.7))
                         && glyph && badge && glyph.engravedDepth > 2 && glyph.engravedLip.a <= 0.33
                         && badge.text === "5s" && Qt.colorEqual(badge.color, glyph.ink)
-                        && Qt.colorEqual(glyph.ink, "#090611"),
+                        && Qt.colorEqual(glyph.ink, Components.Colors.black),
                         "seek text in screen and solid unavailable key has a deep unlit engraving")) return;
+                const shade = h.find(key,"mediaDeckTransportPressedShade");
+                const rim = h.find(key,"mediaDeckTransportRimSpill");
+                const halo = h.find(key,"mediaDeckTransportArtworkHalo");
+                if (!h.require(shade && rim && halo, "mounted transport lighting layers")) return;
+                const downX = key.width / 2;
+                const downY = key.height / 2;
+                keyInput.mousePress(key, downX, downY);
+                const inactive = !key.pressed && cap.y === 2 && !shade.visible
+                    && !rim.active && !halo.requestedVisible;
+                keyInput.mouseRelease(key, -10, -10);
+                if (!h.require(inactive, "unavailable transport is inert and unlit")) return;
+                // Exercise the actual pointer path, with no audio ownership.
+                // Release outside the hit target so this never invokes playback.
+                key.enabled = true;
                 key.available = true;
-                const appearsEnabled = !key.recessedUnavailable && cap.x === 2 && cap.y === 2
-                    && Qt.colorEqual(cap.color, key.compactMaterial.base)
+                const restHeight = cap.height;
+                const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
+                    && Qt.colorEqual(cap.color, key.compactMaterial.base);
+                keyInput.mousePress(key, downX, downY);
+                console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y,
+                    cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible,
+                    halo.color, glyph.ink);
+                const held = key.pressed && cap.y === 6 && cap.height === restHeight
+                    && shade.visible && shade.opacity === 0.34 && rim.active
+                    && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
+                    && Qt.colorEqual(glyph.ink, Components.Colors.black);
+                keyInput.mouseRelease(key, -10, -10);
+                keyInput.mouseMove(key, -10, -10);
+                console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height,
+                    shade.visible, rim.active, halo.requestedVisible, glyph.ink);
+                const released = !key.pressed && cap.y === 2 && cap.height === restHeight
+                    && !shade.visible && !rim.active && !halo.requestedVisible
                     && Qt.colorEqual(glyph.ink, Components.Colors.white);
                 key.available = Qt.binding(() => key.canControl);
-                if (!h.require(appearsEnabled, "enabled transport keeps its original face and ink")) return;
+                key.enabled = Qt.binding(() => key.canControl);
+                if (!h.require(appearsEnabled && held && released && !key.canControl,
+                        "actual enabled press sinks four pixels, shades and lights; release restores")) return;
+                console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 11

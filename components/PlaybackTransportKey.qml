@@ -13,9 +13,13 @@ DeckButton {
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
     property bool compactStateSpill: false
     readonly property bool recessedUnavailable: compactStateSpill && !available
-    readonly property color unavailableInkFloor: "#090611"
+    readonly property color unavailableInkFloor: Colors.black
     readonly property color unavailableInkWall: "#040207"
     readonly property bool compactSpillActive: compactStateSpill && available && (hovered || pressed)
+    // Match ActionButton’s molded geometry only on the Hi-Fi transport.
+    readonly property int hiFiCapInset: 3
+    readonly property int hiFiCapRest: 2
+    readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
     readonly property color compactInk: recessedUnavailable ? unavailableInkFloor
         : !available || pressed ? Colors.black
@@ -118,10 +122,11 @@ DeckButton {
             }
             HardKeySurface {
                 objectName: "mediaDeckTransportInsetCap"
-                x: key.recessedUnavailable ? 4 : 2
-                y: key.recessedUnavailable ? 5 : key.pressed ? 3 : 2
+                x: key.compactStateSpill ? key.hiFiCapInset : 2
+                y: key.compactStateSpill ? key.hiFiCapRest + (key.pressed ? key.hiFiCapTravel : 0)
+                    : key.pressed ? 3 : 2
                 width: parent.width - 2 * x
-                height: parent.height - (key.recessedUnavailable ? 9 : 4)
+                height: Math.max(0, parent.height - (key.compactStateSpill ? 7 : 4))
                 chamfer: 2
                 color: key.recessedUnavailable ? Qt.darker(key.compactMaterial.base, 1.24) : key.compactMaterial.base
                 edgeWidth: 1
@@ -136,7 +141,8 @@ DeckButton {
                 Rectangle {
                     x: 4; y: 3; width: parent.width - 8; height: 1
                     color: key.pressed ? Colors.magenta : key.compactMaterial.highlight
-                    opacity: key.recessedUnavailable ? 0.11 : key.pressed ? 0.30 : 0.60
+                    opacity: key.recessedUnavailable ? 0.11
+                        : key.pressed ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
                 }
                 Rectangle {
                     x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
@@ -150,6 +156,7 @@ DeckButton {
                     color: Qt.alpha(key.compactMaterial.highlight, 0.25)
                 }
                 HardKeySurface {
+                    objectName: "mediaDeckTransportPressedShade"
                     anchors.fill: parent
                     chamfer: parent.chamfer
                     visible: key.pressed

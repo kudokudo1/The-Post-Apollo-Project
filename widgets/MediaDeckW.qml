@@ -1710,8 +1710,8 @@ PanelWindow {
                 HiFiScreenText {
                     objectName: "mediaDeckDisplayTrack"
                     anchors { top: parent.top; topMargin: 27; left: parent.left
-                              right: deck.hifiOutputOpen ? outputBack.left : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: deck.hifiOutputOpen || hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
+                              right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? (deck.hifiOutputOpen ? "SELECTED HI-FI OUTPUT // " + hifiSetup.outputName(hifiSetup.output)
                            : (deck.weatherBrowserVisible ? "HI-FI NOW: " : "NOW: ") + (deck.playbackController.loaded
@@ -1726,8 +1726,8 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 49; left: parent.left
-                              right: deck.hifiOutputOpen ? outputBack.left : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: deck.hifiOutputOpen || hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
+                              right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? (deck.hifiOutputOpen ? "THIS DOES NOT CHANGE SYSTEM SOUND"
                            : (deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
@@ -1739,8 +1739,8 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 71; left: parent.left
-                              right: deck.hifiOutputOpen ? outputBack.left : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: deck.hifiOutputOpen || hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
+                              right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "LOWER KEYS / WEATHER PLAY · PAUSE · STOP"
                            : deck.hifiOutputOpen ? "OUTPUTS / " + deck.hifiOutputRows.length
@@ -1774,24 +1774,6 @@ PanelWindow {
                         browserControls.queryText = "";
                         deck.searchLibrary();
                     }
-                }
-
-                ActionButton {
-                    id: outputBack
-                    objectName: "mediaDeckOutputBack"
-                    anchors { top: parent.top; topMargin: 27; right: parent.right }
-                    width: 68
-                    height: 24
-                    visible: deck.hifiOutputOpen
-                    available: visible
-                    label: "BACK"
-                    labelPixelSize: 10
-                    idleFillColor: deck.plasticMaterial.base
-                    idleBorderColor: deck.plasticMaterial.edge
-                    plasticMaterial: deck.plasticMaterial
-                    moldedInkStates: true
-                    Accessible.name: "Close Hi-Fi output menu"
-                    onLeftClicked: deck.hifiOutputOpen = false
                 }
 
                 Column {
@@ -1948,7 +1930,7 @@ PanelWindow {
                         + (deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
                            : deck.hifiOutputOpen ? (deck.hifiOutputRows.length
-                               ? "CHOOSE DEDICATED OUTPUT / ESC TO GO BACK" : "NO PHYSICAL OUTPUTS FOUND")
+                               ? "B BACK / CHOOSE HI-FI OUTPUT" : "B BACK / NO PHYSICAL OUTPUTS FOUND")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
                                ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
                            : deck.hifiEjectCheckAllowed && deck.hifiEjectStatus

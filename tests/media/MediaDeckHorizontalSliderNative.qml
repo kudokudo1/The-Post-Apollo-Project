@@ -169,14 +169,25 @@ ShellRoot {
             }
             return 65;
         }
+        function arcSpan(key, along) {
+            let span = 0;
+            for (let slice = 0; slice <= 64; ++slice) {
+                const d = slice / 64;
+                const p = key.beanFacesLeft ? Qt.point(key.width*(1-d), key.height*along)
+                    : Qt.point(key.width*along, key.height*d);
+                if (key.containmentMask.contains(p)) ++span;
+            }
+            return span;
+        }
         if (!verify(!a.beanArcAroundNeighbor && !b.beanArcAroundNeighbor
                 && x.beanArcAroundNeighbor && y.beanArcAroundNeighbor
                 && arcInset(x,.86) >= arcInset(x,.14) + 2
                 && arcInset(y,.14) >= arcInset(x,.86) + 4
-                && Math.abs(arcInset(y,.86) - arcInset(x,.14)) <= 1
+                && arcSpan(y,.80) >= arcSpan(x,.20) + 3
+                && arcInset(y,.93) > arcInset(y,.80)
                 && Math.abs(arcInset(y,.50) - arcInset(x,.50)) <= 1
                 && x.x + x.width < y.x,
-                "only Y's top tapers further; lower contour and gap stay fixed")) return false;
+                "Y keeps its upper curl and gains a full curved lower shoulder without moving either key")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)

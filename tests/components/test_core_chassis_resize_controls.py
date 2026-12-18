@@ -20,8 +20,6 @@ WINDOWS = (
      1, (1000, 1120, 1360, 99999), (720, 790, 920, 99999)),
     ("widgets/CpuPlusW.qml", "cpuPlusWindow", "stepWindowSize", "cpuPlusResizeCube",
      1, (960, 1000, 1180, 99999), (834, 834, 980, 99999)),
-    ("widgets/notifications/NotificationsHubW.qml", "root", "stepWindowWidth",
-     "notificationResizeCube", 1, (480, 520, 680), None),
 )
 
 
@@ -86,12 +84,6 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         assert "managedSizeIds.indexOf(level)" in source
         assert "index >= resizeSteps.length" in source
         assert "resizeLevel = index;" in source
-    elif path == "widgets/notifications/NotificationsHubW.qml":
-        assert "managed: true" in source
-        assert "ResizeCubeButton {" not in source
-        assert "onManagedSizeRequested: level => root.requestWindowWidth(level)" in source
-        assert "managedWidthIds.indexOf(level)" in source
-        assert "resizeLevel = index;" in source
     else:
         block = control_block(source, cube_id)
         assert "managementEnabled: true" in block, (path, cube_id)
@@ -113,6 +105,13 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
 
 notification = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text(encoding="utf-8")
 assert "managed: true" in notification
+assert "tesseractResizeParent: true" in notification
+assert "property int widthTick: CustomSize.stops[1]" in notification
+assert "[480, 520, 680, 840]" in notification
+assert "onManagedSizeRequested: level => root.requestWindowWidth(level)" in notification
+assert "onManagedResizeProgressRequested: tick => root.requestWidthTick(tick)" in notification
+assert "CustomSize.frameAt(widthTick, widthKnots).width, maxPanelWidth" in notification
+assert "visible: true" in notification and "mask: Region {" in notification
 assert "id: storedCountNumber" in notification
 assert "id: storedStatusRow" in notification
 assert 'managedCloseAccessibleName: "Close Notifications Hub"' in notification

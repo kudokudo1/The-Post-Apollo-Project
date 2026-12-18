@@ -20,13 +20,20 @@ Item {
     readonly property alias deviceList: devices
     property var slots: [null, null, null]
     property int selectedSlot: -1
+    property int confirmRemoval: -1
+    // Keep A numbers stable: null is an empty slot; false is a vacant number.
+    readonly property var visibleSlots: slots.map((slot,index) => slot === false ? -1 : index).filter(index => index >= 0)
+    readonly property bool canAdd: active && settingsReady
+        && (slots.length < slotLimit || slots.indexOf(false) >= 3)
+    readonly property bool canRemove: active && settingsReady && opened
+        && selectedSlot >= 3 && selectedSlot < slots.length && slots[selectedSlot] !== false
     property bool settingsReady: !settingsPath
     property string settingsError: ""
     readonly property var assignment: slots[selectedSlot] || null
     readonly property var knownOptions: options.filter(node => node && node.ready && !!node.audio
         && !!keyFor(node) && options.filter(other => keyFor(other) === keyFor(node)).length === 1)
 
-    width: Math.min(availableWidth, slots.length * (buttonWidth + gap) + addWidth)
+    width: Math.min(availableWidth, visibleSlots.length * (buttonWidth + gap) + addWidth)
     height: 28
 
     function keyFor(node) {
@@ -37,26 +44,50 @@ Item {
         return String(node.nickname || node.description || node.name || "Output device").slice(0, 180);
     }
     function openSlot(index) {
-        if (!active || index < 0 || index >= slots.length) return;
+        if (!active || index < 0 || index >= slots.length || slots[index] === false) return;
         if (opened && selectedSlot === index) { popup.close(); return; }
+        confirmRemoval = -1;
         selectedSlot = index;
-        popup.open();
+        if (!popup.visible) popup.open();
     }
     function persist(next) {
         slots = next;
         if (settingsPath && settingsReady)
-            settings.setText(JSON.stringify({version: 1, slots: next}) + "\n");
+            settings.setText(JSON.stringify({version: 2, slots: next}) + "\n");
     }
     function addSlot() {
-        if (!active || !settingsReady || slots.length >= slotLimit) return;
-        persist(slots.concat([null]));
-        Qt.callLater(() => buttons.positionViewAtIndex(slots.length-1, ListView.Contain));
-        openSlot(slots.length-1);
+        if (!canAdd) return;
+        const next = slots.slice();
+        const vacant = next.indexOf(false);
+        const index = vacant >= 3 ? vacant : next.length;
+        next[index] = null;
+        persist(next);
+        Qt.callLater(() => {
+            const row = visibleSlots.indexOf(index);
+            if (row >= 0) buttons.positionViewAtIndex(row, ListView.Contain);
+        });
+        openSlot(index);
+    }
+    function removeSlot() {
+        if (!canRemove) return;
+        if (assignment && confirmRemoval !== selectedSlot) {
+            confirmRemoval = selectedSlot;
+            return;
+        }
+        const next = slots.slice();
+        next[selectedSlot] = false;
+        while (next.length > 3 && next[next.length-1] === false)
+            next.pop();
+        persist(next);
+        popup.close();
+        selectedSlot = -1;
+        confirmRemoval = -1;
     }
     function assign(node) {
         if (!active || !settingsReady || !opened || selectedSlot < 0 || selectedSlot >= slots.length
-                || (node !== null && knownOptions.indexOf(node) < 0))
+                || slots[selectedSlot] === false || (node !== null && knownOptions.indexOf(node) < 0))
             return;
+        confirmRemoval = -1;
         const next = slots.slice();
         next[selectedSlot] = node === null ? null : {key: keyFor(node), label: labelFor(node)};
         persist(next);
@@ -64,13 +95,14 @@ Item {
     function loadRecord(text) {
         try {
             const record = JSON.parse(text);
-            if (!record || record.version !== 1 || !Array.isArray(record.slots)
+            if (!record || ![1,2].includes(record.version) || !Array.isArray(record.slots)
                     || record.slots.length < 3 || record.slots.length > slotLimit
-                    || !record.slots.every(entry => entry === null || (entry
+                    || !record.slots.every((entry,index) => entry === null
+                        || (record.version === 2 && index >= 3 && entry === false) || (entry
                         && typeof entry.key === "string" && keyFor({name: entry.key}) === entry.key
                         && typeof entry.label === "string" && entry.label.length > 0 && entry.label.length <= 180)))
                 return false;
-            slots = record.slots.map(entry => entry === null ? null : {key: entry.key, label: entry.label});
+            slots = record.slots.map(entry => !entry ? entry : {key: entry.key, label: entry.label});
             return true;
         } catch (_) { return false; }
     }
@@ -99,29 +131,29 @@ Item {
         objectName: "mixer-hardware-slot-strip"
         anchors { top: parent.top; left: parent.left; right: add.left; rightMargin: root.gap; bottom: parent.bottom }
         clip: true
-        model: root.slots.length
+        model: root.visibleSlots
         spacing: root.gap
         orientation: ListView.Horizontal
         boundsBehavior: Flickable.StopAtBounds
         Controls.ScrollBar.horizontal: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded; height: 4 }
         delegate: ActionButton {
-            required property int index
-            objectName: "mixer-hardware-slot-" + (index+1)
-            label: "A" + (index+1)
+            required property int modelData
+            objectName: "mixer-hardware-slot-" + (modelData+1)
+            label: "A" + (modelData+1)
             labelPixelSize: 11
             contentPadding: 3
             width: root.buttonWidth
             height: buttons.height
             available: root.active
-            selected: root.opened && root.selectedSlot === index
+            selected: root.opened && root.selectedSlot === modelData
             activeFocusOnTab: available
             Accessible.role: Accessible.Button
             Accessible.name: label + " hardware output assignment"
-            Accessible.description: root.slots[index]?.label || "Unassigned. Does not route audio."
-            Accessible.onPressAction: root.openSlot(index)
-            onLeftClicked: root.openSlot(index)
-            Keys.onReturnPressed: root.openSlot(index)
-            Keys.onSpacePressed: root.openSlot(index)
+            Accessible.description: root.slots[modelData]?.label || "Unassigned. Does not route audio."
+            Accessible.onPressAction: root.openSlot(modelData)
+            onLeftClicked: root.openSlot(modelData)
+            Keys.onReturnPressed: root.openSlot(modelData)
+            Keys.onSpacePressed: root.openSlot(modelData)
         }
     }
 
@@ -133,11 +165,11 @@ Item {
         label: "+"
         labelPixelSize: 13
         contentPadding: 3
-        available: root.active && root.settingsReady && root.slots.length < root.slotLimit
+        available: root.canAdd
         activeFocusOnTab: available
         Accessible.role: Accessible.Button
         Accessible.name: "Add a hardware output slot"
-        Accessible.description: root.slots.length >= root.slotLimit ? "32 slot limit reached" : "Adds an unassigned slot without routing audio."
+        Accessible.description: !root.canAdd && root.settingsReady ? "No additional slot can be added" : "Adds an unassigned slot without routing audio."
         Accessible.onPressAction: root.addSlot()
         onLeftClicked: root.addSlot()
         Keys.onReturnPressed: root.addSlot()
@@ -151,7 +183,8 @@ Item {
         x: root.width - width
         y: root.height + 4
         width: Math.max(112, Math.min(316, root.x+root.width))
-        height: Math.min(root.popupHeight, Math.max(128, 104 + devices.count * 36))
+        height: Math.min(root.popupHeight, Math.max(128, 104 + devices.count * 36 + (root.canRemove ? 28 : 0)))
+        onClosed: root.confirmRemoval = -1
         padding: 8
         focus: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
@@ -192,6 +225,24 @@ Item {
                 Keys.onReturnPressed: root.assign(null)
                 Keys.onSpacePressed: root.assign(null)
                 onLeftClicked: root.assign(null)
+            }
+            ActionButton {
+                objectName: "mixer-hardware-remove-slot"
+                width: parent.width
+                height: 24
+                visible: root.selectedSlot >= 3
+                available: root.canRemove
+                label: (root.confirmRemoval === root.selectedSlot ? "CONFIRM REMOVE A" : "REMOVE A")
+                    + (root.selectedSlot+1)
+                accentColor: Colors.red
+                activeFocusOnTab: available
+                Accessible.role: Accessible.Button
+                Accessible.name: label
+                Accessible.description: "Removes this slot only. Does not route audio."
+                Accessible.onPressAction: root.removeSlot()
+                Keys.onReturnPressed: root.removeSlot()
+                Keys.onSpacePressed: root.removeSlot()
+                onLeftClicked: root.removeSlot()
             }
             ListView {
                 id: devices

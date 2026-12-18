@@ -43,6 +43,8 @@ class MediaController:
         self.browse_contexts: dict[str, dict[str, Any]] = {}
         self.scoped_selections: dict[str, dict[str, Any]] = {}
         self.loaded: dict[str, Any] | None = None
+        # In-memory only: restored or client-scoped loads never acquire this custody.
+        self._deck_radio_cue: tuple[MpdBackend, dict[str, Any]] | None = None
         self.active_backend: str | None = None
         self.owned_active_id: str | None = None
         # Ownership belongs to the playing queue entry, not the next cassette.
@@ -338,6 +340,27 @@ class MediaController:
             autoplay = args.get("autoplay", False)
             if not isinstance(autoplay, bool):
                 raise MediaBackendError("INVALID_ARGUMENT", "autoplay must be boolean")
+            # A repeated default Deck LOAD for the exact guarded station can
+            # reuse its current cue. Never author a new relay or addid merely
+            # to acknowledge the same request; never infer custody from saved
+            # state, external queue entries, or the Weather browse client.
+            previous = self._deck_radio_cue
+            if (not autoplay and client == "default" and previous is not None
+                    and self.loaded is previous[1] and self.loaded["ref"] == ref
+                    and self.active_backend == previous[0].id
+                    and self.backends.get(self.active_backend) is previous[0]):
+                if source.id == "radio-browser":
+                    source.inspect(ref, client=client)
+                else:
+                    source.inspect(ref)
+                if not self._queue_matches(previous[0], self.loaded):
+                    raise MediaBackendError("LOAD_CUE_UNVERIFIED",
+                                            "Existing Deck radio cue no longer matches; no duplicate queued")
+                # Preserve the v1 LOAD acknowledgement used by Quickshell.
+                # This accepted command is backed by an MPD queue read, not a
+                # second addid, transport call, or change of active ownership.
+                return {"loaded": self.loaded, "autoplay": False,
+                        "commandIssued": True, "reusedCue": True, "session": self._session()}
             prepared = (source.prepare(ref, client=client)
                         if source.id == "radio-browser" else source.prepare(ref))
             backend = self._backend_for(prepared)
@@ -347,6 +370,8 @@ class MediaController:
                            "backend": backend.id, "queueId": queue_id}
             if prepared["requiredKind"] == "mpd-guarded-radio":
                 self.loaded["cueUri"] = prepared["uri"]
+            self._deck_radio_cue = ((backend, self.loaded) if client == "default"
+                                    and prepared["requiredKind"] == "mpd-guarded-radio" else None)
             self.active_backend = backend.id
             # A queued cassette must not revoke ownership of the station
             # still playing. PLAY performs the actual ownership transfer.

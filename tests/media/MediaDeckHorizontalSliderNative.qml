@@ -79,11 +79,29 @@ ShellRoot {
         const inset = named(browser, "mediaDeckOuterSearchBevel");
         const outer = named(inset, "plasticInsetOuterFacet");
         const x = outer.mapToItem(button.parent, 0, 0).x;
-        return bezel.x === 86 && bezel.width === browser.width-177
-            && button.x === -2 && button.width === 79
+        return button.parent.x === -6 && bezel.x === 37 && bezel.width === browser.width-128
+            && button.x === -2 && button.width === button.height && button.width === 30
             && source.x + source.width === browser.width + 2 && source.width === 84
             && x - (button.x + button.width) === 2
             && source.x - (x + outer.width) === 2;
+    }
+    function verifySearchArtwork() {
+        const key = named(browser, "mediaDeckSearchKey");
+        const art = named(key, "mediaDeckRemoteSearchArtwork");
+        const previous = searches;
+        if (!verify(art && art.status === Image.Ready && !key.showLabel
+                    && String(art.source).endsWith("/remote-search-telescope.svg")
+                    && art.height > 0 && art.height < key.height,
+                    "shared telescope fits the square search key")) return false;
+        if (!verify(native.activate(key, false) && searches === previous + 1,
+                    "clicking the telescope submits exactly one search")) return false;
+        browserDeck.catalogSource = "direct-stream";
+        native.activate(key, false);
+        if (!verify(!key.available && art.opacity < 1 && searches === previous + 1,
+                    "unavailable search cannot submit")) return false;
+        browserDeck.catalogSource = "local-mpd";
+        searches = previous;
+        return true;
     }
     function verifyWritingCaret(query) {
         const caret = named(browser,"mediaDeckSearchWritingCaret");
@@ -346,7 +364,7 @@ ShellRoot {
                             && facet.baseEnd === (index === 0 ? 4.5 : 2.5)
                             && facet.end === facet.baseEnd + 1)
                             && !named(vs, "plasticInsetInnerCornerFacets"), "search and sliders get scaled inside cuts; mixer unchanged")) return;
-                if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
+                if (!verify(clearance(browser), "two pixels clear of both search-row keys") || !verifySearchArtwork()) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 if (!verify(!named(browser, "mediaDeckNavigationDial")
                             && named(joystick, "selectorJoystickSocketBacking"),
@@ -404,7 +422,7 @@ ShellRoot {
                         "compact seek x drag")) return;
                 if (!verify(native.drag(gt,1,Math.round(gt.width)-1) && gs.currentValue===100 && volumeRequests===4,
                         "compact gain x drag")) return;
-                if (!verify(clearance(browser) && verifyWritingCaret(query) && searches === 2,
+                if (!verify(clearance(browser) && verifySearchArtwork() && verifyWritingCaret(query) && searches === 2,
                             "compact search still focuses, types and submits with two-pixel clearance")) return;
                 if (!verifyFaceKeys()) return;
                 console.info("HIFI_BROWSER_FACE_NATIVE_PASS", browser.width);

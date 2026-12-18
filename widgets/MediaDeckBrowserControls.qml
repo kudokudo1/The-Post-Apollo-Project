@@ -42,7 +42,11 @@ Item {
         id: searchRow
         readonly property int flankOffset: 2
         objectName: "mediaDeckSearchRow"
-        anchors { top: parent.top; left: parent.left; right: parent.right }
+        anchors {
+            top: parent.top
+            left: parent.left; leftMargin: -6
+            right: parent.right; rightMargin: 6
+        }
         height: 30
 
         ActionButton {
@@ -156,13 +160,26 @@ Item {
             id: searchKey
             objectName: "mediaDeckSearchKey"
             anchors { left: parent.left; top: parent.top; leftMargin: -searchRow.flankOffset }
-            width: 79
+            width: height
             height: parent.height
-            label: "SEARCH"
-            labelPixelSize: 10
+            showLabel: false
+            Accessible.role: Accessible.Button
+            Accessible.name: "Search"
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
                        && bay.deckHost.catalogSource !== "direct-stream" && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
+            Image {
+                objectName: "mediaDeckRemoteSearchArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(searchKey.artworkFaceWidth - 4, 26))
+                height: Math.max(0, Math.min(searchKey.artworkFaceHeight - 4, 26))
+                fillMode: Image.PreserveAspectFit
+                source: "../assets/icons/remote-search-telescope.svg"
+                sourceSize.width: 128
+                sourceSize.height: 128
+                smooth: true
+                opacity: searchKey.available ? 1 : 0.45
+            }
         }
     }
 

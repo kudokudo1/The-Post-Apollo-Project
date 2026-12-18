@@ -13,6 +13,7 @@ ShellRoot {
     property int selects: 0
     property int loads: 0
     property int sources: 0
+    property int pages: 0
     readonly property var finish: Colors.forestPlastic("post-apollo-black")
     QtObject {
         id: browserDeck
@@ -33,6 +34,7 @@ ShellRoot {
         function enterHighlighted() { harness.loads++; }
         function toggleCatalogSource() { catalogSource = "radio-browser"; harness.sources++; }
         function searchLibrary() { harness.searches++; }
+        function nextRadioPage() { harness.pages++; }
     }
     QtObject { id: fakeController; property bool busy: false; property var selection: null }
     QtObject {
@@ -95,7 +97,9 @@ ShellRoot {
         const legend = named(browser,"mediaDeckBrowserViewLegend");
         const gap = diamond.mapToItem(picker,0,0).x-picker.width;
         const right = diamond.mapToItem(joystick.parent,diamond.width,0).x;
-        if (!verify(gap >= 6 && gap <= 8 && right <= -6
+        const socket = named(joystick,"selectorJoystickSocketBacking");
+        const alignment = socket ? Math.abs(diamond.mapToItem(socket,0,diamond.height/2).y-socket.height/2) : 99;
+        if (!verify(gap >= 6 && gap <= 8 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
@@ -121,6 +125,12 @@ ShellRoot {
         browserDeck.transportMode = "mpd";
         if (!verify(native.activate(source,false) && sources === old[2]+1
                 && browserDeck.catalogSource === "radio-browser", "source cycle remains its own deliberate button")) return false;
+        browserDeck.nextBrowseCursor = "fixture-page";
+        const pager = named(browser,"mediaDeckBrowserRadioPageKey");
+        const oldPages = pages;
+        if (!verify(pager.visible && native.activate(pager,false) && pages === oldPages+1,
+                    "station paging remains reachable beside or below the legend")) return false;
+        browserDeck.nextBrowseCursor = "";
         browserDeck.catalogSource = "local-mpd";
         browserDeck.navigationZone = 1;
         return true;

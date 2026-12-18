@@ -213,10 +213,14 @@ ShellRoot {
                 const stick = h.find(deck.contentItem,"mediaDeckTuningJoystick");
                 const gap = rail ? diamond.mapToItem(rail,0,0).x - rail.width : -1;
                 const right = stick ? -diamond.mapToItem(stick.parent,diamond.width,0).x : -1;
-                if (!h.require(gap >= 6 && gap <= 8 && right >= 6
+                const centerOffset = Math.abs(diamond.mapToItem(thumbstick,0,diamond.height/2).y-thumbstick.height/2);
+                const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
+                const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
+                if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
+                        && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
                         && Math.abs(view.mapToItem(diamond,view.width/2,0).x-diamond.width/2) < 1,
                         "diamond sits closer to the track; clear of the rail and thumbstick")) return;
-                console.info("HIFI_FACE_CLEARANCE_PASS", mode, frame.width, gap, right);
+                console.info("HIFI_FACE_CLEARANCE_PASS", mode, frame.width, gap, right, centerOffset);
                 if (h.testedFaceMode !== mode) {
                     const source = deck.catalogSource;
                     const controller = deck.headless;

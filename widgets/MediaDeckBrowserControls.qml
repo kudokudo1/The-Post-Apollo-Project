@@ -197,13 +197,16 @@ Item {
                 id: diamond
                 objectName: "mediaDeckBrowserFaceDiamond"
                 anchors {
-                    top: parent.top; left: parent.left; topMargin: 2
+                    left: parent.left
                     leftMargin: Math.min(2, Math.max(0, faceControls.width-width))
                 }
                 readonly property int keySize: Math.max(18, Math.min(36, Math.floor((faceControls.width-8)/3)))
                 readonly property int step: keySize + 4
                 width: 2*step + keySize
                 height: width
+                // Both holder frames share the same top; align the key cluster
+                // to the neutral socket, not the stick's taller label housing.
+                y: Math.round(tuningJoystick.y + tuningJoystick.restCenterY - height/2)
 
                 Repeater {
                     model: [
@@ -267,6 +270,7 @@ Item {
             }
 
             ActionButton {
+                objectName: "mediaDeckBrowserRadioPageKey"
                 anchors { top: viewLegend.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 3 }
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge

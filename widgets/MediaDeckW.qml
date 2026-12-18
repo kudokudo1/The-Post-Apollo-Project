@@ -1665,7 +1665,7 @@ PanelWindow {
                                 compactSeekAccentInk: modelData.action === "forward5" ? Colors.green
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
-                                    : modelData.action === "rewind5" ? Colors.red : "transparent"
+                                    : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 accessibleLabel: deck.weatherBrowserVisible
                                     ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol

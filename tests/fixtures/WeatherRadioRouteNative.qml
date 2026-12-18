@@ -10,8 +10,14 @@ ShellRoot {
     property int step: 0
     property int ticks: 0
     property bool volumeOnDeck: Quickshell.env("PA_WEATHER_ROUTE_TEST_DECK") === "1"
-    property bool deckEdited: false
-    readonly property QtObject gainPort: owner.gainPort
+    property int deckStage: 0
+    property int openRequests: 0
+    property var stableGain: null
+    property var stableController: null
+    property string stableRoute: ""
+    function rect(item) {
+        return [item.x, item.y, item.width, item.height].join(",");
+    }
     Loader {
         active: test.volumeOnDeck
         sourceComponent: Component {
@@ -19,8 +25,9 @@ ShellRoot {
                 menuOpen: test.step === 0 || test.step === 8
                 panelLeftMargin: 915
                 panelWidth: Quickshell.env("PA_WEATHER_TEST_DECK_WIDTH") === "360" ? 360 : 520
-                catalogSource: "radio-browser"
-                weatherRadioGain: test.gainPort
+                catalogSource: "direct-stream"
+                weatherRadioStatus: owner.deckObservation
+                onWeatherRadioOpenRequested: test.openRequests++
                 resizePreferencesEnabled: false
             }
         }
@@ -61,7 +68,7 @@ ShellRoot {
         return true;
     }
     function fail(reason) {
-        console.error("WEATHER_RADIO_ROUTE_FAIL", reason, step, owner.phase, owner.errorText, owner.playbackState, owner.gain?.percent, test.deckEdited);
+        console.error("WEATHER_RADIO_ROUTE_FAIL", reason, step, owner.phase, owner.errorText, owner.playbackState, owner.gain?.percent, test.deckStage);
         Qt.exit(1);
     }
     Timer {
@@ -73,11 +80,49 @@ ShellRoot {
             case 0:
                 if (owner.separate || owner.peer) return test.fail("auto activation");
                 if (test.volumeOnDeck) {
-                    if (!mountedDeck.item?.contentItem) return;
-                    const fader = test.find(mountedDeck.item.contentItem,"mediaDeckWeatherRadioFader");
-                    if (!fader) return;
-                    if (!fader.visible || fader.enabled || test.gainPort.adjust("stale",98))
-                        return test.fail("unverified Deck Weather gain could act or did not render");
+                    const deck = mountedDeck.item;
+                    if (!deck?.contentItem) return;
+                    const gain = test.find(deck.contentItem, "mediaDeckOwnedGain");
+                    const source = test.find(deck.contentItem, "mediaDeckCatalogSourceKey");
+                    if (!gain?.visible || !source?.visible || !gain.width) return;
+                    if (test.deckStage === 0) {
+                        test.stableGain = test.rect(gain);
+                        test.stableController = deck.playbackController;
+                        test.stableRoute = deck.playbackController.routeKey;
+                        pointer.mouseClick(source, source.width / 2, source.height / 2);
+                        test.deckStage = 1;
+                        return;
+                    }
+                    if (test.deckStage === 1) {
+                        if (deck.catalogSource !== "weather-radio" || test.openRequests !== 0)
+                            return test.fail("source button started or opened Weather");
+                        const action = test.find(deck.contentItem, "mediaDeckOpenWeatherRadio");
+                        const display = test.find(deck.contentItem, "mediaDeckWeatherRadioStatus");
+                        if (!action?.visible || !display?.visible || !display.text.includes("START SEPARATE"))
+                            return test.fail("missing passive Weather mode");
+                        if (test.rect(gain) !== test.stableGain || deck.playbackController !== test.stableController
+                                || deck.playbackController.routeKey !== test.stableRoute)
+                            return test.fail("passive switch changed bottom controls");
+                        pointer.mouseClick(action, action.width / 2, action.height / 2);
+                        test.deckStage = 2;
+                        return;
+                    }
+                    if (test.deckStage === 2) {
+                        if (test.openRequests !== 1 || owner.ready)
+                            return test.fail("explicit open didn't remain view-only");
+                        pointer.mouseClick(source, source.width / 2, source.height / 2);
+                        test.deckStage = 3;
+                        return;
+                    }
+                    if (test.deckStage === 3) {
+                        if (deck.catalogSource !== "local-mpd" || !deck.passiveLibraryReturn)
+                            return test.fail("return to Library was not passive");
+                        if (test.rect(gain) !== test.stableGain)
+                            return test.fail("Library return resized bottom controls");
+                        deck.catalogSource = "weather-radio";
+                        test.deckStage = 4;
+                        return;
+                    }
                 }
                 if (test.click("weather-radio-output-mode")) ++test.step;
                 break;
@@ -115,22 +160,15 @@ ShellRoot {
             case 8:
                 if (owner.playbackState !== "play" || !owner.ownsPlayback) return;
                 if (test.volumeOnDeck) {
-                    if (!mountedDeck.item?.contentItem) return;
-                    const fader = test.find(mountedDeck.item.contentItem,"mediaDeckWeatherRadioFader");
-                    if (!fader?.visible || !fader.enabled || fader.width <= 1)
-                        return test.fail("fader absent, disabled or clipped: " + [fader?.visible,fader?.enabled,fader?.width].join(","));
-                    if (test.gainPort.adjust("stale",98)) return test.fail("stale gain accepted");
-                    if (!test.deckEdited) {
-                        if (owner.gain?.percent !== 34) return test.fail("incorrect pre-gain");
-                        test.deckEdited = true;
-                        pointer.mouseClick(fader,fader.width * 0.7,fader.height / 2);
-                        if (!owner.busy) return test.fail("pointer emitted no command");
-                        return;
-                    }
-                    if (owner.gain?.percent === 34) return;
-                    if (owner.gain?.percent < 60 || owner.gain?.percent > 85)
-                        return test.fail("actual Deck pointer did not reach Weather owner");
-                    console.info("WEATHER_RADIO_DECK_GAIN_PASS", "34 -> " + owner.gain.percent);
+                    const deck = mountedDeck.item;
+                    if (!deck?.contentItem) return;
+                    const display = test.find(deck.contentItem, "mediaDeckWeatherRadioStatus");
+                    if (!display?.visible) return;
+                    if (!display.text.includes("PLAYING") || !display.text.includes("34%")
+                            || test.openRequests !== 1 || owner.gain?.percent !== 34
+                            || Object.keys(owner.deckObservation).sort().join(",") !== "attached,level,playing,state")
+                        return test.fail("Weather status wrong, leaking, or changed playback");
+                    console.info("WEATHER_RADIO_DECK_MODE_PASS", "passive source, immutable status, explicit open, unchanged bottom controls");
                 }
                 transport.playbackAction("stop");
                 ++test.step;

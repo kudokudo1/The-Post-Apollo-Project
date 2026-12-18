@@ -15,7 +15,7 @@ Item {
     readonly property bool searchEditing: searchInput.activeFocus
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
-    readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
+    readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd" && !deckHost.weatherBrowserVisible
     function canActivateFaceKey(letter) {
         if (!localBrowser) return false;
         switch (letter) {
@@ -60,7 +60,8 @@ Item {
             height: parent.height
             label: bay.deckHost.catalogSource === "youtube" ? "YOUTUBE"
                 : bay.deckHost.catalogSource === "radio-browser" ? "RADIO"
-                : bay.deckHost.catalogSource === "direct-stream" ? "PRESET" : "LIBRARY"
+                : bay.deckHost.catalogSource === "direct-stream" ? "PRESET"
+                : bay.deckHost.weatherBrowserVisible ? "WEATHER" : "LIBRARY"
             labelPixelSize: 10
             available: !bay.moldedKeys || bay.enabled
             // Ordinary ActionButton: no specialized/latched selection face.
@@ -114,7 +115,7 @@ Item {
                 font.pixelSize: 12
                 clip: true
                 activeFocusOnTab: true
-                readOnly: bay.deckHost.catalogSource === "direct-stream"
+                readOnly: bay.deckHost.catalogSource === "direct-stream" || !!bay.deckHost.weatherBrowserVisible
                 onAccepted: bay.deckHost.searchLibrary()
             }
             // The Post Apollo writing hand follows the insertion point.
@@ -159,7 +160,7 @@ Item {
             label: "SEARCH"
             labelPixelSize: 10
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
-                       && bay.deckHost.catalogSource !== "direct-stream"
+                       && bay.deckHost.catalogSource !== "direct-stream" && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
         }
     }

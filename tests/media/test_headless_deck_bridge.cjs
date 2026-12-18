@@ -416,3 +416,24 @@ test("Unopened dedicated preference cannot block the first shared source; establ
     assert.equal(current("shared",true),sharedMpd);
     assert.equal(current("",false),sharedMpd);
 });
+test("Weather browser only observes its separate owner and opens the original Weather control view", () => {
+    const read = name => fs.readFileSync(path.join(base, name), "utf8");
+    const shell = read("shell.qml");
+    const media = read("modules/Mediaplayer.qml");
+    const owner = read("services/media/WeatherRadioOwner.qml");
+    const setup = read("services/media/DedicatedHifiSetupOwner.qml");
+    const observation = owner.slice(owner.indexOf("readonly property var deckObservation"), owner.indexOf("function paths"));
+    assert.match(observation, /Object\.freeze\(\{attached, playing, state:playing \? state : "idle", level\}\)/);
+    assert.doesNotMatch(observation, /\b(peer|queueId|stageId|ref|transport|start|setGain)\b/);
+    const mountedWeather = deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"), deck.indexOf("component HiFiScreenText"));
+    assert.match(mountedWeather, /label: "OPEN WEATHER RADIO"/);
+    assert.match(mountedWeather, /panel\.openRequested\(\)/);
+    assert.match(deck, /onOpenRequested: deck\.openWeatherRadio\(\)/);
+    assert.match(shell, /onWeatherRadioOpenRequested: weatherStationWindow\.openNotificationView\("radio"\)/);
+    assert.doesNotMatch(deck, /mediaDeckWeatherRadioFader|weatherRadioGain:/);
+    assert.match(media, /automaticSetupAllowed: !deckPanel\.passiveLibraryReturn/);
+    assert.match(setup, /if \(!automaticSetupAllowed \|\| !localOpen \|\| !librarySelected/);
+    assert.match(setup, /function startSelection\(folder, output, auto\) \{/);
+    assert.doesNotMatch(setup.slice(setup.indexOf("function startSelection"), setup.indexOf("function startFromLibrary")),
+        /automaticSetupAllowed/, "explicit setup remains available after a passive return");
+});

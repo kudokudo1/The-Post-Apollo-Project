@@ -117,7 +117,7 @@ test("CREATORS routes reuse one saved channel store and explicit upload request"
   assert.match(hub,/creatorFeedRows/);
 });
 
-test("RADIO presents directory, favorites and transport without a duplicate MPD owner", () => {
+test("RADIO presents directory, favorites and transport with a single explicit optional owner", () => {
   for(const part of ["directory","saved","transport"])
     assert.equal(policy.kindForRoute("media/radio/"+part),"radio");
   assert.equal(policy.radioGroupVisible("media/radio/directory","directory"),true);
@@ -133,7 +133,7 @@ test("RADIO presents directory, favorites and transport without a duplicate MPD 
   assert.match(radio,/weather-radio-memory\.json/);
   assert.match(radio,/property string subjectRoute: ""/);
   assert.match(radio,/function sectionVisible\(group\)/);
-  assert.equal((radio.match(/stationRadio\.sectionVisible\("([^"]+)"\)/g)||[]).length,19);
+  assert.equal((radio.match(/stationRadio\.sectionVisible\("([^"]+)"\)/g)||[]).length,20);
   assert.match(radio,/sectionVisible\("directory"\)/);
   assert.match(radio,/label: "PLAY"/);
   assert.match(radio,/label: "PAUSE"/);

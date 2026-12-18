@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -130,6 +131,55 @@ try:
     flags = ["--run", "--sink-node", sink, "--sink-serial", str(serial)]
     hifi = launch("hifi", ["/usr/bin/python3", "-IB", "-c", INJECT, "hifi", str(MEDIA),
                           *flags, "--guarded-deck-radio", "--music-directory", str(music)])
+    if os.environ.get("PA_MOUNT_WEATHER_ROUTE") == "1":
+        other_path = default_socket().with_name("owned-hifi.sock")
+        wait(lambda: process_has_socket(other_path, hifi), hifi)
+        other_peer = f"{hifi.pid}:{birth_ticks(hifi.pid)}"
+        def other(op, args=None):
+            return result(send(other_path, op, args, owner_peer=other_peer))
+        other_ref = other("search", {"source":"radio-browser","query":"Synthetic"})["browse"]["items"][0]["ref"]
+        other("load", {"ref":other_ref,"autoplay":False})
+        other("play")
+        other_gain = other("hifi_gain_read")
+        other("hifi_gain_set", {"epoch":other_gain["epoch"], "percent":62})
+        # Test source transport is a scratch override, not a production flag.
+        candidate = ROOT / "candidate"
+        candidate.mkdir()
+        app = MEDIA.parent.parent
+        for entry in ("widgets", "components", "services", "assets"):
+            (candidate / entry).symlink_to(app / entry)
+        shutil.copytree(MEDIA, candidate / "scripts" / "media")
+        shutil.copyfile(app / "tests" / "fixtures" / "WeatherRadioRouteNative.qml", candidate / "shell.qml")
+        local_media = candidate / "scripts" / "media"
+        script = local_media / "dedicated_weather_radio_owner.py"
+        script.rename(local_media / "fixture_weather_impl.py")
+        script.write_text("import sys\nsys.argv[1:1]=['weather', " + repr(str(local_media)) + "]\n"
+                          + INJECT.replace("import dedicated_weather_radio_owner as weather",
+                                           "import fixture_weather_impl as weather"))
+        (local_media / "weather_radio_client.py").write_text(
+            (MEDIA / "weather_radio_client.py").read_text().replace("from dedicated_weather_radio_owner",
+                                                                      "from fixture_weather_impl"))
+        cfg = ROOT / "sway.conf"
+        cfg.write_text("output HEADLESS-1 mode 1600x900\n")
+        os.environ.update(WLR_BACKENDS="headless", WLR_HEADLESS_OUTPUTS="1",
+                          WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1")
+        compositor = launch("sway", ["sway", "--unsupported-gpu", "-c", str(cfg)])
+        os.environ["WAYLAND_DISPLAY"] = wait(lambda: next((p.name for p in RUNTIME.glob("wayland-*")
+                                                           if p.is_socket()), None), compositor)
+        mounted = launch("mounted", ["qs", "--path", str(candidate)])
+        try:
+            assert mounted.wait(timeout=22) == 0
+            output = (ROOT / "mounted.log").read_text()
+            assert "WEATHER_RADIO_ROUTE_PASS" in output, output
+        except BaseException:
+            print((ROOT / "mounted.log").read_text())
+            raise
+        print(next(line for line in output.splitlines() if "WEATHER_RADIO_ROUTE_PASS" in line))
+        assert not default_socket().exists()
+        assert other("snapshot")["session"]["state"] == "play"
+        assert other("hifi_gain_read")["percent"] == 62
+        print("WEATHER_RADIO_ROUTE_OTHER_PASS Hi-Fi remained playing at 62%")
+        raise SystemExit(0)
     weather = launch("weather", ["/usr/bin/python3", "-IB", "-c", INJECT, "weather", str(MEDIA), *flags])
     wx_path = endpoint()
     hf_path = default_socket().with_name("owned-hifi.sock")

@@ -9,6 +9,7 @@ import "StationMediaViewportPolicy.js" as ViewportPolicy
 // Existing subject panes remain the only data-panel implementations.
 Rectangle {
     id: surface
+    property var weatherRadioOwner: null
     color: Colors.black
     property string currentPath: "home/overview"
     // INDEX remains mounted for persistent HOME, but its own MEDIA viewer
@@ -189,6 +190,7 @@ Rectangle {
         }
 
         StationMediaSubjectPane {
+            weatherRadioOwner: surface.weatherRadioOwner
             id: mediaWorkspacePane
             anchors.fill: parent
             visible: surface.activeFamily === "media"

@@ -8,6 +8,7 @@ import "StationMediaViewportPolicy.js" as ViewportPolicy
 // controller for RADIO subroutes. There is no second feed or MPD server.
 Rectangle {
     id: mediaPane
+    property var weatherRadioOwner: null
     color: Colors.black
     property string subjectRoute: ""
     property real runtimeNowMs: Date.now()
@@ -188,6 +189,7 @@ Rectangle {
     Component {
         id: radioComponent
         StationRadio {
+            weatherRadioOwner: mediaPane.weatherRadioOwner
             stationOpen: mediaPane.visible && mediaPane.providerActivationAllowed
             subjectRoute: mediaPane.subjectRoute
             embeddedHeader: true
@@ -275,6 +277,7 @@ Rectangle {
                 color: Colors.black
 
                 StationRadio {
+                    weatherRadioOwner: mediaPane.weatherRadioOwner
                     id: overviewRadio
                     objectName: "media-m3-overview-full-radio"
                     anchors.fill: parent

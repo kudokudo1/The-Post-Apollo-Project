@@ -12,6 +12,14 @@ import "StationMediaSubjectPanelPolicy.js" as MediaPanelPolicy
 Rectangle {
     id: stationRadio
 
+    property var weatherRadioOwner: null
+    readonly property bool separateRadio: weatherRadioOwner?.separate === true
+    readonly property var controller: separateRadio ? weatherRadioOwner : sharedController
+    onSeparateRadioChanged: {
+        lastLoadRequestedId = "";
+        recallTargetId = "";
+        browseIndex = 0;
+    }
     property bool stationOpen: true
     property string subjectRoute: ""
     readonly property bool compactOverview: subjectRoute === "media/overview"
@@ -91,19 +99,19 @@ Rectangle {
         !!(loadedMedia && loadedMedia.ref
            && loadedMedia.ref.source === "radio-browser")
     readonly property bool loadMatchesView:
-        loadedIsRadio && lastLoadRequestedId !== ""
-        && loadedMedia.ref.id === lastLoadRequestedId
+        loadedIsRadio && (separateRadio ? !!(loadedMedia.stageId || loadedMedia.queueId)
+                          : (lastLoadRequestedId !== "" && loadedMedia.ref.id === lastLoadRequestedId))
     readonly property bool canOperate:
-        stationOpen && visible && !controller.busy
+        stationOpen && visible && !controller.busy && (!separateRadio || weatherRadioOwner.ready)
     readonly property bool canPlaySelected:
         canOperate && loadMatchesView
     readonly property bool canTransport:
         canOperate && loadedIsRadio && controller.ownsPlayback
 
     MediaServices.HeadlessMediaController {
-        id: controller
+        id: sharedController
         radioClient: "weather-radio"
-        polling: stationRadio.stationOpen && stationRadio.visible
+        polling: stationRadio.stationOpen && stationRadio.visible && !stationRadio.separateRadio
         // This is a UI observer of the EXISTING private controller,
         // not a second server; polling stops when RADIO is not loaded.
         pollingInterval: 6000
@@ -350,7 +358,7 @@ Rectangle {
         interval: 800
         repeat: true
         running: stationRadio.stationOpen
-                 && stationRadio.visible && !stationRadio.initialSearchSent
+                 && stationRadio.visible && !stationRadio.initialSearchSent && !stationRadio.separateRadio
                  && stationRadio.sectionVisible("directory")
         onTriggered: {
             if (stationRadio.search("tag:news", null))
@@ -376,6 +384,13 @@ Rectangle {
         spacing: stationRadio.overviewDocked ? 2 : 3
         visible: !stationRadio.compactOverview
         height: visible ? implicitHeight : 0
+            StationWeatherRadioControls {
+                width: parent.width
+                visible: stationRadio.stationOpen && !!stationRadio.weatherRadioOwner
+                         && !stationRadio.overviewDocked && stationRadio.sectionVisible("search")
+                height: visible ? implicitHeight : 0
+                owner: stationRadio.weatherRadioOwner
+            }
             GohuText {
                 objectName: "media-m4-fixed-radio-label"
                 visible: stationRadio.overviewDocked

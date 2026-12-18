@@ -33,3 +33,20 @@ output or for separate UI activation review.
 
 Run in a disposable namespace:
 `PA_WEATHER_RADIO_TEST=DISPOSABLE_ONLY bash tests/media/run_weather_radio_owned_native.sh`.
+
+## Explicit Weather panel selection
+
+Weather RADIO still opens in Shared mode. In the full RADIO view or its
+directory, choose **SHARED OUT**, cycle to a named verified output, then press
+**START SEPARATE**. Opening the picker does not start the owner, select a default
+output, or change playback. Choose a station and **LOAD**, then press **PLAY**
+separately. The minus and plus keys change only the Weather owner's gain.
+Both Weather Radio views use the same process and the same playback state.
+Switching controls back to Shared never stops the separate stream; stop it
+explicitly before leaving the separate controls if you want it quiet. No UI
+setting persists this choice or starts audio on a subsequent shell launch.
+
+For the additional mounted, hardware-free click witness, add
+`PA_MOUNT_WEATHER_ROUTE=1` to the disposable native test command. This uses a
+test-only provider and guarded relay fixture, actual isolated MPD and PipeWire,
+and no host audio hardware, real station network, or installed configuration.

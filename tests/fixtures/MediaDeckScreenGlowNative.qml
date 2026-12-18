@@ -122,6 +122,7 @@ ShellRoot {
                 const badge = key && h.find(key,"mediaDeckTransportSeekBadge");
                 const socketWall = key && h.find(key,"mediaDeckTransportSocketWall");
                 const socketLip = key && h.find(key,"mediaDeckTransportSocketLip");
+                const seamGlow = key && h.find(key,"mediaDeckTransportSocketLipGlow");
                 if (!h.require(seek && screenSeek && screenSeek.text === seek.readout
                         && !h.find(seek,"mediaDeckSeekReadout").visible
                         && key && !key.available && key.recessedUnavailable && cap && socket
@@ -149,7 +150,7 @@ ShellRoot {
                 const downY = key.height / 2;
                 keyInput.mousePress(key, downX, downY);
                 const inactive = !key.pressed && cap.y === 2 && !shade.visible
-                    && !rim.active && !halo.requestedVisible;
+                    && !rim.active && !halo.requestedVisible && seamGlow && !seamGlow.visible;
                 keyInput.mouseRelease(key, -10, -10);
                 if (!h.require(inactive, "unavailable transport is inert and unlit")) return;
                 // Exercise the actual pointer path, with no audio ownership.
@@ -160,11 +161,18 @@ ShellRoot {
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactMaterial.base)
                     && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
+                keyInput.mouseMove(key, downX, downY);
+                const softHover = key.hovered && seamGlow.visible && seamGlow.height === 4
+                    && seamGlow.y === socketLip.y + socketLip.height && seamGlow.strength < 0.3
+                    && Qt.colorEqual(seamGlow.ink, Components.Colors.yellow)
+                    && Qt.colorEqual(socketLip.color, Components.Colors.yellow);
                 keyInput.mousePress(key, downX, downY);
                 console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y, cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible, halo.color, glyph.ink);
                 const held = key.pressed && cap.y === 6 && cap.height === restHeight && sameSocket()
                     && shade.visible && shade.opacity === 0.34 && rim.active
                     && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
+                    && seamGlow.visible && seamGlow.strength < 0.3
+                    && Qt.colorEqual(seamGlow.ink, Components.Colors.magenta)
                     && Qt.colorEqual(glyph.ink, Components.Colors.black);
                 keyInput.mouseRelease(key, -10, -10);
                 keyInput.mouseMove(key, -10, -10);
@@ -176,9 +184,10 @@ ShellRoot {
                     && Qt.colorEqual(glyph.ink, key.hovered ? Components.Colors.orange : Components.Colors.white);
                 key.available = Qt.binding(() => key.canControl);
                 key.enabled = Qt.binding(() => key.canControl);
-                if (!h.require(appearsEnabled && held && released && !key.canControl
-                        && !rim.active && !halo.requestedVisible,
+                if (!h.require(appearsEnabled && softHover && held && released && !key.canControl
+                        && !rim.active && !halo.requestedVisible && !seamGlow.visible,
                         "actual enabled press sinks four pixels, shades and lights; release restores")) return;
+                console.info("HIFI_TRANSPORT_SEAM_GLOW_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_MATCHING_SOCKET_PASS", mode, frame.width, socketStroke, socketWallHeight);
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");

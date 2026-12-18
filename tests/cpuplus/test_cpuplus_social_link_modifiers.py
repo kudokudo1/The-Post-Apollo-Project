@@ -35,12 +35,12 @@ class CpuPlusSocialLinkModifiers(unittest.TestCase):
         # The default remains 1000x834, but screen-bounded resize steps
         # replaced fixed implicit dimensions without changing these bays.
         for x in (
-                  "property int resizeLevel: 1",
+                  "property int sizeTick: 33",
                   "{ width: 1000, height: 834 }",
-                  "implicitWidth: Math.min(",
-                  "resizeSteps[resizeLevel].width",
-                  "implicitHeight: Math.min(",
-                  "resizeSteps[resizeLevel].height",
+                  "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width",
+                  "width: Math.min(size.width, normalWidthBudget)",
+                  "implicitHeight: sizeTick === 100",
+                  "height: Math.min(size.height, heightBudget)",
                   "id: sharedInstrumentPane", "width: 390",
                   "id: targetPane", "width: 260", "id: actuatorPane"):
             self.assertIn(x, CPU)

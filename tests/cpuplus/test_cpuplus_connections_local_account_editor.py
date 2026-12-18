@@ -17,9 +17,9 @@ REQUEST = (ROOT / "services/connections/ConnectionsRequestStatus.qml").read_text
 class CpuPlusConnectionsLocalAccountEditor(unittest.TestCase):
     def test_existing_connections_three_bays_and_selection_preserved(self):
         # CPU++ keeps its original chassis size as a middle resize step.
-        for part in ("property int resizeLevel: 1",
+        for part in ("property int sizeTick: 33",
                      "{ width: 1000, height: 834 }",
-                     "implicitWidth: Math.min(", "implicitHeight: Math.min(",
+                     "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
                      "width: 390", "width: 260",
                      "id: settingsConnectionsOverview",
                      "id: settingsConnectionsList",

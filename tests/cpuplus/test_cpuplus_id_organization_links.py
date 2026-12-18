@@ -25,7 +25,7 @@ DETAIL_STORE = (ROOT / "services/social/SocialAccountDetailsStore.qml").read_tex
 class CpuPlusLocalOrganizationLinksContracts(unittest.TestCase):
     def test_no_chassis_change_and_editor_stays_in_existing_right_bay(self):
         for expected in ("{ width: 1000, height: 834 }",
-                         "implicitWidth: Math.min(", "implicitHeight: Math.min(",
+                         "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
                          "id: sharedInstrumentPane", "width: 390",
                          "id: targetPane", "width: 260",
                          "id: actuatorPane", 'name: "ID MANAGEMENT"',

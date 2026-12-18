@@ -38,14 +38,14 @@ def control_block(source, ident):
 for path, owner, func, cube_id, default, widths, heights in WINDOWS:
     source = (ROOT / path).read_text(encoding="utf-8")
     assert source.count("PanelWindow {") == 1, path
-    continuous = path == "widgets/ApolloHubW.qml"
+    continuous = path in ("widgets/ApolloHubW.qml", "widgets/GitW.qml", "widgets/CpuPlusW.qml")
     if continuous:
         assert "property int sizeTick: 33" in source, path
         assert "readonly property var sizeTicks: [0, 33, 67, 100]" in source, path
         assert "readonly property int resizeLevel: sizeTick === 100 ? 3" in source, path
         assert "ResizeCurve.sample(sizeTick, sizeStops)" in source, path
         assert "tesseractResizeParent: true" in source, path
-        assert "tesseractResizeProgress: hub.canResize ? hub.sizeTick : -1" in source, path
+        assert "tesseractResizeProgress:" in source and f"{owner}.sizeTick" in source, path
     else:
         assert f"property int resizeLevel: {default}" in source, path
     assert "readonly property var resizeSteps:" in source, path
@@ -85,15 +85,23 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         assert "SharedComponents.ResizeCubeButton {" not in source
         assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in source
         assert "managedSizeIds.indexOf(level)" in source
-        assert "index >= resizeSteps.length" in source
-        assert "resizeLevel = index;" in source
+        assert "index >= 0 && requestSizeTick(sizeTicks[index])" in source
+        assert f"onManagedResizeProgressRequested: tick => {owner}.requestSizeTick(tick)" in source
+        request = source.split("function requestSizeTick(tick) {", 1)[1].split("\n    }", 1)[0]
+        assert "sizeTick = tick" in request and "ResizeCurve.validTick(tick)" in request
+        assert not any(term in request for term in (
+            "gitService.", "refresh(", "save(", "activePage =", "menuOpen ="))
     elif path == "widgets/CpuPlusW.qml":
         assert "managed: true" in source
         assert "ResizeCubeButton {" not in source
         assert "onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)" in source
         assert "managedSizeIds.indexOf(level)" in source
-        assert "index >= resizeSteps.length" in source
-        assert "resizeLevel = index;" in source
+        assert "index >= 0 && requestSizeTick(sizeTicks[index])" in source
+        assert f"onManagedResizeProgressRequested: tick => {owner}.requestSizeTick(tick)" in source
+        request = source.split("function requestSizeTick(tick) {", 1)[1].split("\n    }", 1)[0]
+        assert "sizeTick = tick" in request and "ResizeCurve.validTick(tick)" in request
+        assert not any(term in request for term in (
+            "gitService.", "refresh(", "save(", "activePage =", "menuOpen ="))
     else:
         block = control_block(source, cube_id)
         assert "managementEnabled: true" in block, (path, cube_id)

@@ -14,6 +14,11 @@ function validate(widget, operation, args) {
         return "";
     }
     if (widget !== "projector") return "UNSUPPORTED_OPERATION";
+    if (operation === "size_tick") {
+        if (keys !== "tick" || !Number.isInteger(args.tick) || args.tick < 0 || args.tick > 100)
+            return "INVALID_ARGUMENTS";
+        return "";
+    }
     if (operation === "move") {
         if (keys !== "output,x,y" || typeof args.output !== "string" || !args.output
                 || !Number.isFinite(args.x) || !Number.isFinite(args.y))
@@ -54,6 +59,7 @@ function localBackend(projector, company) {
             if (!owner || owner.menuOpen !== true) return false;
             if (operation === "size") return owner.requestChassisLevel(args.level);
             if (widget !== "projector") return false;
+            if (operation === "size_tick") return owner.requestSizeTick(args.tick);
             if (operation === "reset") return owner.resetPosition();
             if (!owner.screen || owner.screen.name !== args.output) return false;
             if (operation === "move") return owner.requestPosition(args.x, args.y);

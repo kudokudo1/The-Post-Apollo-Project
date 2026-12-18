@@ -83,6 +83,7 @@ Rectangle {
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
     property bool beanFacesLeft: false
+    property real beanShoulderSweep: 0
     property bool matchMoldedHitShape: false
     readonly property var moldedHitShape: beanMoldedFace ? beanSurface.item?.hitShape ?? null
         : circularMoldedFace && matchMoldedHitShape ? circularHitShape : null

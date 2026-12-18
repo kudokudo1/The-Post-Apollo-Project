@@ -62,6 +62,31 @@ Canvas {
         } else if(symbol==="next"){
             polygon(ctx,[[8,3],[23,12],[8,21]],tone);
             ctx.fillRect(25,3,3,18);
+        } else if(symbol==="hush"){
+            // A compact original profile and finger-to-lips gesture.
+            // The round button cap supplies the enclosing circle.
+            ctx.strokeStyle=tone;
+            ctx.lineWidth=2.15;
+            ctx.lineJoin="round";
+            ctx.lineCap="round";
+            ctx.beginPath();
+            ctx.moveTo(10.5,2.4);
+            ctx.lineTo(10.1,6.5);
+            ctx.lineTo(14.5,10.2);
+            ctx.lineTo(11.6,11.7);
+            ctx.lineTo(12.8,14);
+            ctx.lineTo(10.5,15);
+            ctx.quadraticCurveTo(10.6,20.7,4.5,21.2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(17.7,21.5);
+            ctx.lineTo(17.7,10);
+            ctx.quadraticCurveTo(17.7,7.4,20.2,7.7);
+            ctx.quadraticCurveTo(22.2,7.9,22.2,10.1);
+            ctx.lineTo(22.2,14.7);
+            ctx.quadraticCurveTo(28.1,14.7,28.1,18.7);
+            ctx.lineTo(27,21.5);
+            ctx.stroke();
         } else if(symbol==="four-point-star"){
             polygon(ctx,[[16,2],[19.25,8.75],[26,12],[19.25,15.25],[16,22],
                          [12.75,15.25],[6,12],[12.75,8.75]],tone);

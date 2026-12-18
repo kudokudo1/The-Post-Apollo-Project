@@ -231,6 +231,17 @@ ShellRoot {
                     && key.keepAvailableLabelInks && key.contentGlowIdleOpacity === 0.61),
                 "shaped hit masks; brighter round cap engravings and no rectangular bottom strokes")) return false;
         for (const key of [a,b]) {
+            const bevel = named(key,"moldedActionRoundSocketBevel");
+            const outer = named(key,"moldedActionKeySocket");
+            if (!verify(bevel && bevel.active && bevel.item && bevel.width === outer.width
+                       && bevel.height === outer.height
+                       && Qt.colorEqual(bevel.item.well,key.plasticMaterial.recess)
+                       && Qt.colorEqual(bevel.item.edge,key.plasticMaterial.highlight),
+                       "round A/B socket has a distinct non-glowing counter-shadow and lip")) return false;
+        }
+        if (!verify(!named(x,"moldedActionRoundSocketBevel") && !named(y,"moldedActionRoundSocketBevel"),
+                    "X and Y keep their own bean socket paint")) return false;
+        for (const key of [a,b]) {
             const cap = named(key,"moldedActionKeyFace");
             if (!verify(cap && cap.gradient && cap.gradient.stops.length === 4
                        && Qt.colorEqual(cap.gradient.stops[1].color,key.idleFillColor)

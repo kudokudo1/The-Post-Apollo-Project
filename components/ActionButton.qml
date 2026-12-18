@@ -84,6 +84,7 @@ Rectangle {
     property bool shadeRoundMoldedFace: false
     property bool roundMoldedRimGlow: false
     property bool hideMoldedBottomShadow: false
+    property bool deepRoundMoldedSocket: false
     property bool moldedSemanticPress: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
@@ -482,6 +483,49 @@ Rectangle {
             active: actionButton.plasticFace && !actionButton.beanMoldedFace
             visible: active
             sourceComponent: Rectangle {
+                Loader {
+                    objectName: "moldedActionRoundSocketBevel"
+                    anchors.fill: parent
+                    active: actionButton.circularMoldedFace && actionButton.deepRoundMoldedSocket
+                    visible: active
+                    sourceComponent: Canvas {
+                        readonly property color well: actionButton.plasticMaterial.recess
+                        readonly property color edge: actionButton.plasticMaterial.highlight
+                        onWellChanged: requestPaint()
+                        onEdgeChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        Component.onCompleted: requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.reset();
+                            const r = Math.min(width, height) / 2;
+                            if (r <= 3) return;
+                            const shadow = Qt.darker(well, 1.9);
+                            // The outer lip reflects on the side opposite the
+                            // hard upper wall, so the rim reads as a recess.
+                            const lip = ctx.createLinearGradient(0, 0, width, height);
+                            lip.addColorStop(0, shadow);
+                            lip.addColorStop(0.50, well);
+                            lip.addColorStop(1, Qt.tint(well, Qt.alpha(edge, 0.84)));
+                            ctx.beginPath();
+                            ctx.arc(width / 2, height / 2, r - 1.05, 0, 2 * Math.PI);
+                            ctx.lineWidth = 1.2;
+                            ctx.strokeStyle = lip;
+                            ctx.stroke();
+
+                            const wall = ctx.createLinearGradient(0, 0, width, height);
+                            wall.addColorStop(0, shadow);
+                            wall.addColorStop(0.60, well);
+                            wall.addColorStop(1, Qt.alpha(well, 0.55));
+                            ctx.beginPath();
+                            ctx.arc(width / 2, height / 2, r - 2.18, 0, 2 * Math.PI);
+                            ctx.lineWidth = 1.1;
+                            ctx.strokeStyle = wall;
+                            ctx.stroke();
+                        }
+                    }
+                }
                 objectName: "moldedActionKeySocket"
                 radius: actionButton.circularMoldedFace ? Math.min(width,height)/2 : 0
                 antialiasing: actionButton.circularMoldedFace

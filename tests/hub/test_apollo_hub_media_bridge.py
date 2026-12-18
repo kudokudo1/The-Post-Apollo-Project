@@ -60,7 +60,12 @@ assert "HeadlessMediaController {" in deck
 assert "MprisPlaybackAdapter {" in deck
 # The references stay on the existing dock/deck. No duplicate controller or
 # implicit MPRIS selection is introduced by the shell.
-assert "readonly property var hubMediaController: headless" in deck
+# Browsing may use another controller while playback continues on the
+# confirmed route. Verify the actual route boundary, not the stale deck ID.
+assert "readonly property var hubMediaController: playbackController" in deck
+assert "readonly property var hubMediaController: headless" not in deck
+assert 'playbackController: loadedMpdRoute === "shared" ? sharedMpd' in deck
+assert "acknowledged.source === expected.source && acknowledged.id === expected.id" in deck
 assert "readonly property string hubSelectedMprisBusName: mediaAdapter.selectedBusName" in deck
 assert "readonly property var hubMediaController: deckPanel.hubMediaController" in media_dock
 assert "readonly property string hubSelectedMprisBusName:" in media_dock

@@ -8,6 +8,7 @@ DeckButton {
     property string symbol: "play"
     property color symbolInk: symbol === "play" ? Colors.green : Colors.white
     property var compactMaterial: null
+    property color compactCapColor: compactMaterial?.base ?? "transparent"
     property bool deeperCompactGlyph: false
     property string compactSeekBadge: ""
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
@@ -153,7 +154,7 @@ DeckButton {
                 width: parent.width - 2 * x
                 height: Math.max(0, parent.height - (key.compactStateSpill ? 7 : 4))
                 chamfer: 2
-                color: key.recessedUnavailable ? Qt.darker(key.compactMaterial.base, 1.24) : key.compactMaterial.base
+                color: key.recessedUnavailable ? Qt.darker(key.compactCapColor, 1.24) : key.compactCapColor
                 edgeWidth: 1
                 edgeInk: key.recessedUnavailable ? Qt.darker(key.compactMaterial.edge, 1.6) : key.compactRim
                 PlasticGrain {

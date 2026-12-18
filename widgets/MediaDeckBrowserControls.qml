@@ -122,15 +122,17 @@ Item {
                 : bay.deckHost.catalogSource === "favorites" ? "Favorites"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
             readonly property bool favoriteMode: modeName === "Favorites"
-            readonly property bool semanticMode: modeName === "YouTube" || modeName === "Weather" || favoriteMode
+            readonly property bool libraryMode: modeName === "Library"
+            readonly property bool semanticMode: libraryMode || modeName === "YouTube" || modeName === "Weather" || favoriteMode
             readonly property bool semanticHeld: semanticMode && pressed
             readonly property color modeLight: favoriteMode ? Colors.magenta
-                : modeName === "YouTube" ? Colors.red : Colors.yellow
+                : modeName === "YouTube" ? Colors.red : libraryMode ? accentColor : Colors.yellow
             moldedSemanticPress: semanticMode
             moldedStateGlowUsesConfiguredColors: semanticMode
-            readonly property url heldIcon: modeName === "YouTube" ? "../assets/icons/hifi-youtube-pressed.svg"
+            readonly property url heldIcon: libraryMode ? "../assets/icons/hifi-library-shelf-pressed.svg"
+                : modeName === "YouTube" ? "../assets/icons/hifi-youtube-pressed.svg"
                 : "../assets/icons/hifi-weather-sun-pressed.svg"
-            readonly property url modeIcon: modeName === "Library" ? "../assets/icons/hifi-library-shelf.svg"
+            readonly property url modeIcon: libraryMode ? "../assets/icons/hifi-library-shelf.svg"
                 : modeName === "YouTube" ? "../assets/icons/hifi-youtube-red.svg"
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
             label: modeName.charAt(0)

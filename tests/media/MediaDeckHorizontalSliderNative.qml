@@ -122,6 +122,15 @@ ShellRoot {
                     && String(art.source).endsWith("/"+icon))),
                     "readable square mode face: "+mode)) return false;
         }
+        browserDeck.catalogSource = "local-mpd";
+        key.keyboardPressPaint = true;
+        const libraryHeld = key.semanticHeld && key.deeperMoldedArtwork && key.moldedSemanticPress
+            && String(art.source).endsWith("/hifi-library-shelf-pressed.svg")
+            && Qt.colorEqual(key.plasticMaterial.base, Colors.dark)
+            && Qt.colorEqual(key.pressedContentGlowColor, key.accentColor);
+        key.keyboardPressPaint = false;
+        if (!verify(libraryHeld && !key.semanticHeld && String(art.source).endsWith("/hifi-library-shelf.svg"),
+                "Library engraving darkens when held and restores its colored shelf on release")) return false;
         browserDeck.catalogSource=prior;
         const queue = named(browser,"mediaDeckQueueKey");
         if (!verify(queue && queue.deeperMoldedArtwork

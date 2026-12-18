@@ -186,14 +186,17 @@ ShellRoot {
                 keyInput.mouseMove(key, -10, -10);
                 const restHeight = cap.height;
                 const softIdle = idleGlow.active && idleGlow.item && idleGlow.item.safeSource === glyph && idleGlow.parent.clip
-                    && idleGlow.item.radius < halo.radius && idleGlow.item.opacity < halo.opacity
+                    && idleGlow.item.radius === halo.radius && idleGlow.item.samples === halo.samples
+                    && idleGlow.item.opacity === Components.VisualLanguage.actionContentIdleOpacity
+                    && idleGlow.item.radius === Components.VisualLanguage.actionContentGlowRadius
                     && Qt.colorEqual(idleGlow.item.color, glyph.ink)
                     && !halo.requestedVisible && !rim.active && !seamGlow.visible;
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactCapColor)
                     && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
                 keyInput.mouseMove(key, downX, downY);
-                const softHover = key.hovered && !idleGlow.active && seamGlow.visible && seamGlow.height === 4
+                const softHover = key.hovered && !idleGlow.active
+                    && halo.opacity === Components.VisualLanguage.actionContentHoverOpacity && seamGlow.visible && seamGlow.height === 4
                     && seamGlow.y === socketLip.y + socketLip.height && seamGlow.strength < 0.3
                     && Qt.colorEqual(seamGlow.ink, Components.Colors.yellow)
                     && Qt.colorEqual(socketLip.color, Components.Colors.yellow);
@@ -201,7 +204,8 @@ ShellRoot {
                 console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y, cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible, halo.color, glyph.ink);
                 const held = key.pressed && cap.y === 6 && cap.height === restHeight && sameSocket()
                     && shade.visible && shade.opacity === 0.34 && rim.active
-                    && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
+                    && halo.requestedVisible && halo.opacity === Components.VisualLanguage.actionContentPressedOpacity
+                    && Qt.colorEqual(halo.color, Components.Colors.magenta)
                     && !idleGlow.active && seamGlow.visible && seamGlow.strength < 0.3
                     && Qt.colorEqual(seamGlow.ink, Components.Colors.magenta)
                     && Qt.colorEqual(glyph.ink, Components.Colors.black);

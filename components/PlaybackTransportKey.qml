@@ -250,8 +250,8 @@ DeckButton {
                         engravedLip: Qt.alpha(key.compactMaterial.highlight, key.recessedUnavailable ? 0.32 : key.available ? 0.65 : 0.90)
                         stopColor: key.recessedUnavailable ? key.unavailableInkFloor : key.available ? Colors.red : key.compactMaterial.recess
                     }
-                    // Rest lighting belongs to the glyph, not the full
-                    // artwork group (which also contains the seek badge).
+                    // Unaccented keys light the glyph here. Accented keys use
+                    // the artwork halo below, so no key stacks two idle blurs.
                     Item {
                         // Seek badges sit close enough for a soft falloff to
                         // reach them. End the idle paint before the badge.
@@ -266,15 +266,16 @@ DeckButton {
                             x: compactGlyph.x - parent.x; y: compactGlyph.y
                             width: compactGlyph.width; height: compactGlyph.height
                             active: key.compactStateSpill && key.available && key.visible
-                                && !key.hovered && !key.pressed
+                                && !key.hovered && !key.pressed && !key.restingAccent
                             sourceComponent: SafeDropShadow {
                                 safeSource: compactGlyph
-                                color: key.compactSeekAccented ? key.compactSeekAccentGlow
-                                    : key.symbol === "stop" ? compactGlyph.stopColor : compactGlyph.ink
-                                radius: 4
-                                samples: 9
+                                color: compactGlyph.ink
+                                radius: VisualLanguage.actionContentGlowRadius
+                                samples: VisualLanguage.actionContentGlowSamples
+                                horizontalOffset: 0
+                                verticalOffset: 0
                                 transparentBorder: true
-                                opacity: 0.21
+                                opacity: VisualLanguage.actionContentIdleOpacity
                             }
                         }
                     }
@@ -316,9 +317,15 @@ DeckButton {
                     color: key.restingAccent ? key.restingGlowInk : key.pressed ? Colors.magenta
                         : key.compactSeekAccented ? key.compactSeekAccentGlow
                         : key.compactStateSpill ? Colors.orange : Colors.yellow
-                    radius: key.restingAccent ? 5 : key.compactStateSpill ? (key.pressed ? 8 : 7) : 5
-                    samples: key.compactStateSpill ? (key.pressed ? 17 : 15) : 11
-                    opacity: key.restingAccent ? 0.38 : key.compactStateSpill ? (key.pressed ? 0.70 : 0.64) : 0.65
+                    radius: key.compactStateSpill ? VisualLanguage.actionContentGlowRadius : 5
+                    samples: key.compactStateSpill ? VisualLanguage.actionContentGlowSamples : 11
+                    horizontalOffset: 0
+                    verticalOffset: 0
+                    transparentBorder: key.compactStateSpill
+                    opacity: !key.compactStateSpill ? 0.65
+                        : key.pressed ? VisualLanguage.actionContentPressedOpacity
+                        : key.hovered ? VisualLanguage.actionContentHoverOpacity
+                        : VisualLanguage.actionContentIdleOpacity
                 }
             }
         }

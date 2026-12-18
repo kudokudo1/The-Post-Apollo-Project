@@ -219,8 +219,8 @@ Rectangle {
     property real contentGlowSelectedOpacity: VisualLanguage.actionContentSelectedOpacity
     property real contentGlowKeyboardSelectedOpacity: contentGlowHoverOpacity
 
-    property real contentGlowRadius: 7
-    property int contentGlowSamples: 7
+    property real contentGlowRadius: VisualLanguage.actionContentGlowRadius
+    property int contentGlowSamples: VisualLanguage.actionContentGlowSamples
 
     // Primary action halo. AppControl commonly uses one rectangular halo.
     property bool softGlowEnabled: !normalFace

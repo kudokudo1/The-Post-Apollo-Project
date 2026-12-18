@@ -112,17 +112,18 @@ ShellRoot {
         const results = named(browser, "mediaDeckBrowserView_Results");
         const now = named(browser, "mediaDeckBrowserView_Now");
         const source = named(browser, "mediaDeckCatalogSourceKey");
-        if (!verify(a && b && x && y && a.x === 0 && x.x === y.x
-                && x.y + x.height === a.y - 3 && y.y === a.y + a.height + 3
+        if (!verify(a && b && x && y && a.x === 0 && y.x >= a.x + a.width + 3
+                && x.y + x.height === a.y - 3 && y.y + y.height === b.y - 4
+                && y.x <= b.x && y.x + y.width >= b.x + b.width
                 && b.y > a.y + a.height/2 && b.x === a.x + a.width + 6
                 && Math.abs(Math.pow(((a.circularCapDiameter - 4) / b.circularCapDiameter), 2) - 2.5) < 0.08,
-                "X above A, Y below, larger A and old round B diagonally right")) return false;
+                "X above A; Y clears A and sits four pixels above B")) return false;
         const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
         const picker = named(browser,"mediaDeckTrackSelector");
         const joystick = named(browser,"mediaDeckTuningJoystick");
         const legend = named(browser,"mediaDeckBrowserViewLegend");
         const gap = diamond.mapToItem(picker,0,0).x-picker.width;
-        const right = diamond.mapToItem(joystick.parent,diamond.width,0).x;
+        const right = diamond.mapToItem(joystick.parent,Math.max(diamond.width,y.x+y.width),0).x;
         const socket = named(joystick,"selectorJoystickSocketBacking");
         const alignment = socket ? Math.abs(diamond.mapToItem(socket,0,diamond.height/2).y-socket.height/2) : 99;
         const railRim = named(picker,"plasticInsetOuterFacet");

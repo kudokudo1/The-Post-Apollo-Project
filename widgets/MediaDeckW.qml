@@ -2016,6 +2016,9 @@ PanelWindow {
             x: Math.floor((moduleFace.width - width) * 0.40)
             y: Math.max(panelReadout.y + panelReadout.height - 4,
                 Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33) - 13)
+            // Reproduce the small engraved M's position on the reference
+            // platter (not the orange memo key on the housing).
+            readonly property point brandStarCenter: Qt.point(width * 0.755, height * 0.755)
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -2090,8 +2093,7 @@ PanelWindow {
                 ctx.fillText("PA//2008", 0, 0);
                 ctx.restore();
 
-                // Optical center: the numerals put more ink below the font midpoint.
-                const starX = c * 1.66, starY = engravingY + c * 0.022;
+                const starX = brandStarCenter.x, starY = brandStarCenter.y;
                 const ray = Math.max(4, c * 0.064);
                 function star(drop, ink) {
                     ctx.beginPath();
@@ -2266,8 +2268,9 @@ PanelWindow {
                     Rectangle {
                         objectName: "mediaDeckRecorderMemoInsetCap"
                         anchors.fill: parent
-                        anchors.margins: memoBadge.socketInset
-                        anchors.topMargin: memoBadge.socketInset + (memoBadge.pressed ? 4 : 2)
+                        // A straight press exposes the same recess on
+                        // all four edges; keep the cap center stationary.
+                        anchors.margins: memoBadge.socketInset + (memoBadge.pressed ? 2 : 1)
                         radius: 1
                         border.color: memoBadge.pressed ? Qt.darker(memoBadge.orangeCap, 1.6) : Qt.lighter(memoBadge.orangeCap, 1.18)
                         gradient: Gradient {

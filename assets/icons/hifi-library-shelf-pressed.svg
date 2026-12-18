@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 67">
+  <!-- Dark engraved Library mark: books and a box standing on a double shelf line. -->
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#100815" d="M13 49V20H25V49"/>
+    <path stroke="#100815" d="M32 49V10H44V49"/>
+    <path stroke="#100815" d="M54 49L49 20L61 18L67 49"/>
+    <path stroke="#100815" d="M74 49V30H91V49M74 37H91"/>
+    <path stroke="#100815" d="M6 49H98M6 62H98"/>
+  </g>
+</svg>

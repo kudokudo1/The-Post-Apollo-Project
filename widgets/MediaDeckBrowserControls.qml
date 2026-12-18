@@ -163,13 +163,33 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: false
+            available: bay.enabled && !!bay.deckHost.hifiEjectTicket
+            property string pressedTicket: ""
+            onPressedChanged: if (pressed) pressedTicket = bay.deckHost.hifiEjectTicket || ""
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
             showLabel: false
-            Accessible.ignored: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "Eject idle Library player"
+            Accessible.description: bay.deckHost.hifiEjectStatus || "Only available for a verified idle older player"
+            onTriggered: mouseEvent => {
+                const ticket = mouseEvent ? pressedTicket : bay.deckHost.hifiEjectTicket;
+                if (ticket && ticket === bay.deckHost.hifiEjectTicket)
+                    bay.deckHost.requestHifiEject(ticket);
+                pressedTicket = "";
+            }
+            MediaTransportGlyph {
+                objectName: "mediaDeckEjectArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(spareKey.artworkFaceWidth, spareKey.artworkFaceHeight) - 3)
+                height: width
+                symbol: "eject"
+                ink: spareKey.available ? (spareKey.pressed ? Colors.black : Colors.white) : Colors.black
+                engravedCut: bay.plasticMaterial.recess
+                engravedLip: Qt.alpha(bay.plasticMaterial.highlight, 0.45)
+            }
         }
 
         // Keep the deeper search cut. Focus still changes only

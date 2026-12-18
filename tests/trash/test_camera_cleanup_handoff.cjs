@@ -176,7 +176,9 @@ test("compact Cleanup fits via scroll instead of clipping or changing Camera dat
 });
 
 test("compact Batch stacks list above preview while wide layout stays side by side",()=>{
-    assert.match(cleanupSource,/readonly property bool compactHosted: width <= 450/);
+    assert.match(cleanupSource,/property bool hostedCompactLayout: false/);
+    assert.match(cleanupSource,/readonly property bool compactHosted: hostedCompactLayout \|\| width <= 450/);
+    assert.match(trashSource,/hostedCompactLayout: trashLauncher\.chassisSize === "compact"/);
     assert.match(cleanupSource,/id: cleanupBatchView/);
     assert.match(cleanupSource,/id: cleanupBatchListPane/);
     assert.match(cleanupSource,/id: cleanupBatchPreviewPane/);

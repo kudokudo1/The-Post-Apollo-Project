@@ -176,8 +176,8 @@ for workarea_y in (-1080, 0, 42, 82, 1440):
 # horizontally stepped, screen-clamped chassis. Vertical top/bottom geometry
 # and the other widgets' geometry remain independent of those width steps.
 hospital_width = source("services/hospital/HospitalHorizontalChassisPolicy.js")
-assert "property int panelWidthLevel: 0" in hospital
-assert "readonly property int panelWidth: SurgeryWidthPolicy.panelWidth(" in hospital
+assert "property int panelWidthTick: 0" in hospital
+assert "readonly property int panelWidth: CustomSize.frameAt(panelWidthTick, widthKnots).width" in hospital
 assert "const HOSPITAL_WIDTH_STEPS = [744, 984, 1224, 1464]" in hospital_width
 assert "anchors.topMargin: root.frameInset" in hospital
 assert "height: root.panelHeight" in hospital

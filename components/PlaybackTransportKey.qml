@@ -175,14 +175,14 @@ DeckButton {
                         objectName: lightSide ? "mediaDeckCapRightHighlight" : "mediaDeckCapLeftShadow"
                         readonly property color bevelInk: lightSide ? key.compactInnerEdgeHighlight : Colors.black
                         x: lightSide ? parent.width - 3 : 2
-                        y: 4
+                        y: lightSide ? 4 : Math.ceil(parent.height / 2)
                         width: 1
-                        height: Math.max(0, Math.floor(parent.height / 2) - y)
+                        height: Math.max(0, Math.floor(parent.height / 2) - 4)
                         opacity: key.recessedUnavailable ? 0.45 : 1
                         gradient: Gradient {
-                            GradientStop { position: 0.00; color: Qt.alpha(bevelInk, 0.58) }
-                            GradientStop { position: 0.55; color: Qt.alpha(bevelInk, 0.43) }
-                            GradientStop { position: 1.00; color: Qt.alpha(bevelInk, 0) }
+                            GradientStop { position: 0.00; color: Qt.alpha(bevelInk, lightSide ? 0.58 : 0) }
+                            GradientStop { position: lightSide ? 0.55 : 0.45; color: Qt.alpha(bevelInk, 0.43) }
+                            GradientStop { position: 1.00; color: Qt.alpha(bevelInk, lightSide ? 0 : 0.58) }
                         }
                     }
                 }

@@ -33,6 +33,7 @@ ShellRoot {
             width: Math.min(230, parent.width)
             height: Math.min(300, parent.height)
             backend: observer
+            hardwareSettingsPath: Quickshell.env("MIXER_HARDWARE_TEST_PREFS")
             desktopApps: [
                 {id: "chatgpt", name: "ChatGPT", command: ["chatgpt"], icon: "chatgpt"},
                 {id: "brave-browser", name: "Brave", command: ["/usr/bin/brave-browser-stable"], icon: "brave-browser"}
@@ -63,6 +64,39 @@ ShellRoot {
                       "compact square OUT above first strip on left");
                 check(pane.speakerOptions.length === 2 && pane.speakerOptions.indexOf(virtualOutput) < 0,
                       "physical speakers/headphones only");
+                const hardware = find(pane,"mixer-hardware-output-slots");
+                const slotStrip = find(hardware,"mixer-hardware-slot-strip");
+                const addSlot = find(hardware,"mixer-hardware-add-slot");
+                const click = item => pointer.mouseClick(item, item.width/2, item.height/2, Qt.LeftButton, Qt.NoModifier, 0);
+                const restored = Quickshell.env("MIXER_HARDWARE_TEST_RESTORE") === "1";
+                check(hardware.settingsReady && hardware.x >= outputPicker.x+outputPicker.width+8
+                      && hardware.x+hardware.width <= pane.width-12 && hardware.knownOptions.length === 2,
+                      "compact OUT stays put, new hardware strip fits and sees only physical outputs");
+                if (restored) {
+                    check(hardware.slots.length === 4 && hardware.slots[0]?.key === phones.name
+                          && hardware.slots[3] === null && observer.preferredDefaultAudioSink === null,
+                          "saved slots reopen with exact assignment and no writes");
+                    console.warn("MIXER_HARDWARE_RESTORE_PASS");
+                    Qt.quit(); return;
+                }
+                check(hardware.slots.length === 3 && hardware.slots.every(slot => slot === null)
+                      && slotStrip.itemAtIndex(2).label === "A3" && addSlot.label === "+",
+                      "A1–A3 start empty and plus is separate");
+                check(click(slotStrip.itemAtIndex(0)) && hardware.opened && hardware.selectedSlot === 0,
+                      "A1 pointer opens assignment");
+                const devices = hardware.deviceList;
+                check(devices && click(devices.itemAtIndex(1)) && hardware.slots[0]?.key === phones.name,
+                      "A1 exact physical assignment by native click");
+                check(observer.preferredDefaultAudioSink === null && observer.defaultAudioSink === output
+                      && near(firstAudio.volume,0.6), "assigning A1 does not touch system or stream routes");
+                pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!hardware.opened && click(addSlot) && hardware.opened && hardware.selectedSlot === 3
+                      && hardware.slots.length === 4 && hardware.slots[3] === null,
+                      "plus creates and opens empty A4 without audio routing");
+                pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!hardware.opened && observer.preferredDefaultAudioSink === null,
+                      "focused addon closes without route writes");
+                console.warn("MIXER_HARDWARE_PASS");
                 check(!pane.requestSpeaker(phones) && observer.preferredDefaultAudioSink === null,
                       "closed picker cannot write");
                 const x = launcher.width / 2;

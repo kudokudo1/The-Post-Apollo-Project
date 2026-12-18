@@ -15,6 +15,8 @@ Item {
         Quickshell.env("POST_APOLLO_HIFI_OWNED_GAIN_UI") === "1"
     // Injectable only so a disposable fixture can exercise the live UI path.
     property var backend: Pipewire
+    property string hardwareSettingsPath: backend === Pipewire
+        ? Quickshell.dataDir + "/apollo-mixer-hardware-outputs.json" : ""
     property var desktopApps: DesktopEntries.applications.values
     function appIdentity(node) {
         return AppIdentity.resolve(node ? node.properties : null, desktopApps);
@@ -465,15 +467,28 @@ Item {
         id: status
         anchors.top: parent.top
         anchors.left: speakerPicker.right
-        anchors.right: parent.right
+        anchors.right: hardwareOutputs.left
         anchors.topMargin: 12
         anchors.leftMargin: 8
-        anchors.rightMargin: 12
+        anchors.rightMargin: 8
         elide: Text.ElideRight
         text: !pane.connected ? "AUDIO DISCONNECTED"
               : pane.rows.length ? "APP PLAYBACK // LIVE STREAMS"
               : "NO ACTIVE APP PLAYBACK"
         color: Colors.cyan
+    }
+    ApolloMixerHardwareOutputs {
+        id: hardwareOutputs
+        objectName: "mixer-hardware-output-slots"
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 6
+        anchors.rightMargin: 12
+        availableWidth: Math.max(0, Math.min(pane.width * 0.67, pane.width - 58))
+        popupHeight: Math.max(90, Math.min(260, pane.height - height - 24))
+        active: pane.monitoring
+        options: pane.speakerOptions
+        settingsPath: pane.hardwareSettingsPath
     }
     ApolloMixerOutputPicker {
         id: speakerPicker

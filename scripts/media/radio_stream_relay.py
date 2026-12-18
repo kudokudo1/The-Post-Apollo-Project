@@ -10,6 +10,7 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import secrets
+import select
 import socket
 import ssl
 import threading
@@ -24,6 +25,19 @@ _MAX_ACTIVE_STREAMS = 2
 _MAX_REGISTERED_STATIONS = 256
 _TOKEN_LIFETIME_SECONDS = 12 * 60 * 60
 _ALLOWED_MIME = {"audio/mpeg", "audio/mp3", "audio/x-mpeg"}
+_RETRY_BACKOFF = (.35, .8, 1.6)
+_RETRY_RESET_SECONDS = 60
+
+
+class _TemporaryUpstreamHTTP(MediaBackendError):
+    pass
+
+
+def _transient(exc):
+    if isinstance(exc, _TemporaryUpstreamHTTP):
+        return True
+    return isinstance(exc, (OSError, http.client.HTTPException)) and not isinstance(
+        exc, (ssl.SSLError, http.client.InvalidURL))
 
 
 def public_endpoint(hostname: str, resolve=socket.getaddrinfo) -> str:
@@ -85,8 +99,8 @@ def open_public_mp3_stream(uri: str, resolver=public_endpoint):
                                     "Icy-MetaData": "0", "User-Agent": "Post-Apollo-HiFi/0.1"})
         response = connection.getresponse()
         if response.status != 200:
-            raise MediaBackendError("STREAM_HTTP",
-                                    "Station did not return an HTTP 200 audio stream")
+            error = _TemporaryUpstreamHTTP if response.status in (502, 503, 504) else MediaBackendError
+            raise error("STREAM_HTTP", "Station did not return an HTTP 200 audio stream")
         media_type = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
         if media_type not in _ALLOWED_MIME:
             raise MediaBackendError("STREAM_FORMAT", "Station did not return MP3 audio")
@@ -99,9 +113,11 @@ def open_public_mp3_stream(uri: str, resolver=public_endpoint):
 class RadioStreamRelay:
     """One existing controller-owned loopback relay, started lazily on LOAD."""
 
-    def __init__(self, opener=open_public_mp3_stream, now=time.monotonic):
+    def __init__(self, opener=open_public_mp3_stream, now=time.monotonic, *, retry=False):
         self._opener = opener
         self._now = now
+        self._retry = retry
+        self._readers: dict[str, set[threading.Event]] = {}
         self._entries: dict[str, tuple[str, float]] = {}
         # Token-scoped observations only: never expose origin URLs or tokens.
         self._health: dict[str, dict] = {}
@@ -122,52 +138,120 @@ class RadioStreamRelay:
                 # Never log token or stream URL.
                 return
 
+            def _client_open(self):
+                # A disconnected local decoder is not a reason to contact an origin again.
+                try:
+                    ready, _, _ = select.select([self.connection], [], [], 0)
+                    return not ready or bool(self.connection.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT))
+                except OSError:
+                    return False
+
+            def _wait_retry(self, path, uri, cancellation, seconds):
+                deadline = time.monotonic() + seconds
+                while True:
+                    if cancellation.is_set() or not self._client_open() or relay._resolve(path) != uri:
+                        return False
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        return True
+                    if cancellation.wait(min(.05, left)):
+                        return False
+
             def do_GET(self):
                 if not relay._capacity.acquire(blocking=False):
                     self.send_error(503, "Audio relay busy")
                     return
-                connection = None
                 token_path = self.path
+                cancellation = threading.Event()
                 bytes_received = 0
                 headers_sent = False
+                attempts = 0
+
+                def fail(code):
+                    relay._record(token_path, "failed", code, bytes_received=bytes_received)
+                    if not headers_sent and self._client_open():
+                        try:
+                            self.send_error(502, "Audio stream unavailable")
+                        except OSError:
+                            pass
+
                 try:
-                    uri = relay._resolve(token_path)
+                    with relay._lock:
+                        uri = relay._resolve(token_path)
+                        if uri is not None:
+                            relay._readers.setdefault(token_path, set()).add(cancellation)
                     if uri is None:
                         self.send_error(404, "Unknown or expired audio token")
                         return
                     relay._record(token_path, "connecting")
-                    connection, response = relay._opener(uri)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "audio/mpeg")
-                    self.send_header("Cache-Control", "no-store")
-                    self.end_headers()
-                    headers_sent = True
-                    relay._record(token_path, "connected")
-                    while True:
-                        frame = response.read(16_384)
-                        if not frame:
-                            relay._record(token_path, "ended" if bytes_received else "empty",
-                                          "STREAM_EMPTY" if not bytes_received else None)
-                            break
-                        self.wfile.write(frame)
-                        bytes_received += len(frame)
-                        relay._record(token_path, "streaming", bytes_received=bytes_received)
-                except (OSError, ssl.SSLError, BrokenPipeError, ConnectionResetError,
-                        MediaBackendError, http.client.HTTPException) as exc:
-                    # Never expose origin URLs, exception strings or relay tokens.
-                    error_code = (exc.code if isinstance(exc, MediaBackendError)
-                                  else "STREAM_INTERRUPTED" if bytes_received
-                                  else "STREAM_CONNECTION")
-                    relay._record(token_path, "failed", error_code,
-                                  bytes_received=bytes_received)
-                    if not headers_sent:
+                    while not cancellation.is_set():
+                        connection = None
+                        healthy_since = None
                         try:
-                            self.send_error(502, "Audio stream unavailable")
-                        except (BrokenPipeError, OSError):
-                            pass
+                            connection, response = relay._opener(uri)
+                            if cancellation.is_set() or not self._client_open():
+                                return
+                            if not headers_sent:
+                                self.send_response(200)
+                                self.send_header("Content-Type", "audio/mpeg")
+                                self.send_header("Cache-Control", "no-store")
+                                self.end_headers()
+                                headers_sent = True
+                                relay._record(token_path, "connected")
+                            reader = getattr(response, "read1", response.read) if relay._retry else response.read
+                            while not cancellation.is_set():
+                                frame = reader(16_384)
+                                if cancellation.is_set() or not self._client_open():
+                                    return
+                                if not frame:
+                                    break
+                                try:
+                                    self.wfile.write(frame)
+                                except OSError:
+                                    return
+                                bytes_received += len(frame)
+                                relay._record(token_path, "streaming", bytes_received=bytes_received)
+                                if healthy_since is None:
+                                    healthy_since = relay._now()
+                                elif relay._now() - healthy_since >= _RETRY_RESET_SECONDS:
+                                    attempts = 0
+                        except (OSError, MediaBackendError, http.client.HTTPException) as exc:
+                            if cancellation.is_set() or not self._client_open():
+                                return
+                            code = (exc.code if isinstance(exc, MediaBackendError)
+                                    else "STREAM_INTERRUPTED" if bytes_received else "STREAM_CONNECTION")
+                            if not relay._retry or not bytes_received or not _transient(exc):
+                                fail(code)
+                                return
+                        else:
+                            if cancellation.is_set():
+                                return
+                            if not relay._retry or not bytes_received:
+                                relay._record(token_path, "ended" if bytes_received else "empty",
+                                              "STREAM_EMPTY" if not bytes_received else None)
+                                return
+                        finally:
+                            if connection is not None:
+                                connection.close()
+                        if attempts >= len(_RETRY_BACKOFF):
+                            fail("STREAM_RETRY_EXHAUSTED")
+                            return
+                        relay._record(token_path, "reconnecting", "STREAM_INTERRUPTED",
+                                      bytes_received=bytes_received)
+                        delay = _RETRY_BACKOFF[attempts]
+                        attempts += 1
+                        if not self._wait_retry(token_path, uri, cancellation, delay):
+                            return
+                except OSError:
+                    # Decoder closed during request setup or local response headers.
+                    return
                 finally:
-                    if connection is not None:
-                        connection.close()
+                    with relay._lock:
+                        readers = relay._readers.get(token_path)
+                        if readers is not None:
+                            readers.discard(cancellation)
+                            if not readers:
+                                relay._readers.pop(token_path, None)
                     relay._capacity.release()
 
         class Server(ThreadingHTTPServer):
@@ -250,11 +334,21 @@ class RadioStreamRelay:
                 return False
             return self._resolve(uri[len(prefix):]) is not None
 
+    def cancel_delivery(self, uri: str):
+        """Cancel active delivery/retries without preventing explicit replay."""
+        with self._lock:
+            if not self.owns(uri):
+                return
+            path = "/radio/" + uri.rsplit("/", 1)[-1]
+            for event in self._readers.get(path, ()):
+                event.set()
+
     def revoke(self, uri: str):
         """Release an unused token if MPD rejected its queue addition."""
         with self._lock:
             if not isinstance(uri, str) or not self.owns(uri):
                 return
+            self.cancel_delivery(uri)
             token = uri.rsplit("/", 1)[-1]
             self._entries.pop(token, None)
             self._health.pop(token, None)
@@ -264,6 +358,9 @@ class RadioStreamRelay:
             server, thread = self._server, self._thread
             self._server = None
             self._thread = None
+            for readers in self._readers.values():
+                for event in readers:
+                    event.set()
             self._entries.clear()
             self._health.clear()
         if server is not None:

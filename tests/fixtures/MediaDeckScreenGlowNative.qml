@@ -255,7 +255,10 @@ ShellRoot {
                     const right = face && h.find(face, "mediaDeckCapRightHighlight");
                     const edgesFit = action.endsWith("5") ? !left && !right
                         : left && right && left.x === 2 && right.x === face.width - 3
-                            && left.y + left.height === Math.floor(face.height / 2)
+                            && left.y === Math.ceil(face.height / 2)
+                            && left.y + left.height === face.height - 4
+                            && left.gradient.stops[0].color.a === 0 && left.gradient.stops[2].color.a > 0
+                            && right.gradient.stops[0].color.a > 0 && right.gradient.stops[2].color.a === 0
                             && right.y + right.height === Math.floor(face.height / 2)
                             && Qt.colorEqual(left.bevelInk, Components.Colors.black)
                             && Qt.colorEqual(right.bevelInk, headerKey.plasticMaterial.highlight);

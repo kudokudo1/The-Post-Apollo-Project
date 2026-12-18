@@ -104,6 +104,7 @@ ShellRoot {
         query.cursorPosition = query.text.length;
         return true;
     }
+    FontMetrics { id: resultsMeasure }
     function verifyFaceKeys() {
         const a = named(browser, "mediaDeckBrowserSelectKey");
         const b = named(browser, "mediaDeckBrowserBackKey");
@@ -112,13 +113,23 @@ ShellRoot {
         const results = named(browser, "mediaDeckBrowserView_Results");
         const now = named(browser, "mediaDeckBrowserView_Now");
         const source = named(browser, "mediaDeckCatalogSourceKey");
+        const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
+        resultsMeasure.font = results.font;
+        const start = resultsMeasure.advanceWidth("Res");
+        const visibleU = resultsMeasure.boundingRect("u");
+        const visibleL = resultsMeasure.boundingRect("l");
+        const gapCenter = results.mapToItem(diamond, start +
+            (visibleU.x + visibleU.width + resultsMeasure.advanceWidth("u") + visibleL.x)/2,0).x;
+        const centers = Math.hypot(b.x + (b.width-a.width)/2,b.y + (b.height-a.height)/2-a.y);
         if (!verify(a && b && x && y && a.x === 0 && y.x >= a.x + a.width + 3
                 && x.y + x.height === a.y - 3 && y.y + y.height === b.y - 4
-                && y.x <= b.x && y.x + y.width >= b.x + b.width
-                && b.y > a.y + a.height/2 && b.x === a.x + a.width + 6
+                && y.height > y.width && y.x < b.x + b.width && y.x + y.width > b.x
+                && Math.abs(b.x + b.width/2 - gapCenter) <= 0.5
+                && centers >= (a.width + b.width)/2 + 1
                 && Math.abs(Math.pow(((a.circularCapDiameter - 4) / b.circularCapDiameter), 2) - 2.5) < 0.08,
-                "X above A; Y clears A and sits four pixels above B")) return false;
-        const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
+                "upright Y clears A and B; B centers on the gap between u and l")) return false;
+        console.info("HIFI_UPRIGHT_Y_GEOMETRY", browser.width, y.width, y.height,
+            b.x+b.width/2,gapCenter,b.y,centers-(a.width+b.width)/2);
         const picker = named(browser,"mediaDeckTrackSelector");
         const joystick = named(browser,"mediaDeckTuningJoystick");
         const legend = named(browser,"mediaDeckBrowserViewLegend");
@@ -136,10 +147,12 @@ ShellRoot {
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;
         if (!verify([a,b].every(key => key.circularMoldedFace && key.containmentMask && key.width === key.height)
                 && [x,y].every(key => key.beanMoldedFace && key.containmentMask
-                    && key.containmentMask.contains(Qt.point(key.width/2,key.height/2))
-                    && key.containmentMask.contains(Qt.point(key.width/2, key.height * (key.beanFacesUp ? 0.26 : 0.74)))
-                    && !key.containmentMask.contains(Qt.point(key.width/2, key.height * (key.beanFacesUp ? 0.08 : 0.92))))
-                && !x.beanFacesUp && y.beanFacesUp
+                    && key.containmentMask.contains(Qt.point(key.width/2,key.height/2)))
+                && !x.beanFacesLeft && y.beanFacesLeft
+                && x.containmentMask.contains(Qt.point(x.width/2, x.height * 0.74))
+                && !x.containmentMask.contains(Qt.point(x.width/2, x.height * 0.92))
+                && y.containmentMask.contains(Qt.point(y.width * 0.74, y.height/2))
+                && !y.containmentMask.contains(Qt.point(y.width * 0.08, y.height/2))
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.green,Colors.red,Colors.cyan,Colors.yellow][i])
                     && Qt.colorEqual(key.idleFillColor,browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight)),
@@ -159,7 +172,7 @@ ShellRoot {
                 && native.activate(b,false) && browserDeck.navigationZone === 0
                 && selects === old[0]+1 && loads === old[1]+1 && sources === old[2]
                 && browserDeck.browseIndex === old[3], "Back is view-only and clamps at Source")) return false;
-        if (!verify(native.activate(y,false) && browserDeck.navigationZone === 1
+        if (!verify(native.activate(y,true) && browserDeck.navigationZone === 1
                 && native.activate(y,false) && native.activate(y,false)
                 && browserDeck.navigationZone === 0 && sources === old[2], "Y wraps all three views without changing source")) return false;
         browserDeck.transportMode = "mpris";

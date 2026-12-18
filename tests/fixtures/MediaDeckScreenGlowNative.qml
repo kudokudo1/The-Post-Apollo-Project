@@ -137,7 +137,8 @@ ShellRoot {
                 const shade = h.find(key,"mediaDeckTransportPressedShade");
                 const rim = h.find(key,"mediaDeckTransportRimSpill");
                 const halo = h.find(key,"mediaDeckTransportArtworkHalo");
-                if (!h.require(shade && rim && halo, "mounted transport lighting layers")) return;
+                const idleGlow = h.find(key,"mediaDeckTransportIdleIconGlow");
+                if (!h.require(shade && rim && halo && idleGlow, "mounted transport lighting layers")) return;
                 if (!h.require(socketWall && socketWall.visible && socketLip, "solid socket wall is painted")) return;
                 const socketColor = socket.color;
                 const socketEdge = socket.edgeInk;
@@ -151,19 +152,24 @@ ShellRoot {
                 const downY = key.height / 2;
                 keyInput.mousePress(key, downX, downY);
                 const inactive = !key.pressed && cap.y === 2 && !shade.visible
-                    && !rim.active && !halo.requestedVisible && seamGlow && !seamGlow.visible;
+                    && !rim.active && !halo.requestedVisible && !idleGlow.active && seamGlow && !seamGlow.visible;
                 keyInput.mouseRelease(key, -10, -10);
                 if (!h.require(inactive, "unavailable transport is inert and unlit")) return;
                 // Exercise the actual pointer path, with no audio ownership.
                 // Release outside the hit target so this never invokes playback.
                 key.enabled = true;
                 key.available = true;
+                keyInput.mouseMove(key, -10, -10);
                 const restHeight = cap.height;
+                const softIdle = idleGlow.active && idleGlow.item && idleGlow.item.safeSource === glyph && idleGlow.parent.clip
+                    && idleGlow.item.radius < halo.radius && idleGlow.item.opacity < halo.opacity
+                    && Qt.colorEqual(idleGlow.item.color, glyph.ink)
+                    && !halo.requestedVisible && !rim.active && !seamGlow.visible;
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactMaterial.base)
                     && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
                 keyInput.mouseMove(key, downX, downY);
-                const softHover = key.hovered && seamGlow.visible && seamGlow.height === 4
+                const softHover = key.hovered && !idleGlow.active && seamGlow.visible && seamGlow.height === 4
                     && seamGlow.y === socketLip.y + socketLip.height && seamGlow.strength < 0.3
                     && Qt.colorEqual(seamGlow.ink, Components.Colors.yellow)
                     && Qt.colorEqual(socketLip.color, Components.Colors.yellow);
@@ -172,7 +178,7 @@ ShellRoot {
                 const held = key.pressed && cap.y === 6 && cap.height === restHeight && sameSocket()
                     && shade.visible && shade.opacity === 0.34 && rim.active
                     && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
-                    && seamGlow.visible && seamGlow.strength < 0.3
+                    && !idleGlow.active && seamGlow.visible && seamGlow.strength < 0.3
                     && Qt.colorEqual(seamGlow.ink, Components.Colors.magenta)
                     && Qt.colorEqual(glyph.ink, Components.Colors.black);
                 keyInput.mouseRelease(key, -10, -10);
@@ -180,14 +186,15 @@ ShellRoot {
                 console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height, shade.visible, rim.active, halo.requestedVisible, glyph.ink);
                 const released = !key.pressed && cap.y === 2 && cap.height === restHeight && sameSocket()
                     && !shade.visible && rim.active === key.hovered
-                    && halo.requestedVisible === key.hovered
+                    && halo.requestedVisible === key.hovered && idleGlow.active !== key.hovered
                     && Qt.colorEqual(halo.color, Components.Colors.orange)
                     && Qt.colorEqual(glyph.ink, key.hovered ? Components.Colors.orange : Components.Colors.white);
                 key.available = Qt.binding(() => key.canControl);
                 key.enabled = Qt.binding(() => key.canControl);
-                if (!h.require(appearsEnabled && softHover && held && released && !key.canControl
-                        && !rim.active && !halo.requestedVisible && !seamGlow.visible,
+                if (!h.require(appearsEnabled && softIdle && softHover && held && released && !key.canControl
+                        && !rim.active && !halo.requestedVisible && !idleGlow.active && !seamGlow.visible,
                         "actual enabled press sinks four pixels, shades and lights; release restores")) return;
+                console.info("HIFI_TRANSPORT_IDLE_ICON_GLOW_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_SEAM_GLOW_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_MATCHING_SOCKET_PASS", mode, frame.width, socketStroke, socketWallHeight);

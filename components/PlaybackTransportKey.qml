@@ -188,6 +188,7 @@ DeckButton {
                     id: compactArtwork
                     anchors.fill: parent
                     MediaTransportGlyph {
+                        id: compactGlyph
                         objectName: "mediaDeckTransportGlyph"
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: key.compactSeekBadge ? -5 : 0
@@ -199,6 +200,31 @@ DeckButton {
                         engravedLeftDepth: key.recessedUnavailable ? 1.10 : key.deeperCompactGlyph ? 0.90 : 0.55
                         engravedLip: Qt.alpha(key.compactMaterial.highlight, key.recessedUnavailable ? 0.32 : key.available ? 0.65 : 0.90)
                         stopColor: key.recessedUnavailable ? key.unavailableInkFloor : key.available ? Colors.red : key.compactMaterial.recess
+                    }
+                    // Rest lighting belongs to the glyph, not the full
+                    // artwork group (which also contains the seek badge).
+                    Item {
+                        // Seek badges sit close enough for a soft falloff to
+                        // reach them. End the idle paint before the badge.
+                        width: compactBadge.visible ? Math.max(0, compactBadge.x - 1) : parent.width
+                        height: parent.height
+                        clip: compactBadge.visible
+                        z: -1
+                        Loader {
+                            objectName: "mediaDeckTransportIdleIconGlow"
+                            x: compactGlyph.x; y: compactGlyph.y
+                            width: compactGlyph.width; height: compactGlyph.height
+                            active: key.compactStateSpill && key.available && key.visible
+                                && !key.hovered && !key.pressed
+                            sourceComponent: SafeDropShadow {
+                                safeSource: compactGlyph
+                                color: key.symbol === "stop" ? compactGlyph.stopColor : compactGlyph.ink
+                                radius: 4
+                                samples: 9
+                                transparentBorder: true
+                                opacity: 0.21
+                            }
+                        }
                     }
                     Repeater {
                         model: key.recessedUnavailable && key.compactSeekBadge.length > 0 ? 2 : 0
@@ -215,6 +241,7 @@ DeckButton {
                         }
                     }
                     GohuText {
+                        id: compactBadge
                         objectName: "mediaDeckTransportSeekBadge"
                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                         anchors.horizontalCenterOffset: 11

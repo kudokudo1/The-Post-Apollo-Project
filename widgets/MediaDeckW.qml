@@ -1628,10 +1628,8 @@ PanelWindow {
                                 height: transportGrid.keyHeight
                                 objectName: "mediaDeckTransportKey_" + modelData.action
                                 compactMaterial: deck.plasticMaterial
-                                readonly property bool headerMatchedCap:
-                                    ["previous", "play", "stop", "pause", "next"].includes(modelData.action)
                                 compactCapColor: deckFrame.managedHeaderPlasticMaterial.base
-                                compactInnerEdgeHighlight: headerMatchedCap ? deckFrame.managedHeaderPlasticMaterial.highlight : "transparent"
+                                compactInnerEdgeHighlight: deckFrame.managedHeaderPlasticMaterial.highlight
                                 deeperCompactGlyph: deck.moldedTransportControls
                                 compactSeekBadge: modelData.badge || ""
                                 compactSeekBadgeLeading: modelData.action === "forward5"

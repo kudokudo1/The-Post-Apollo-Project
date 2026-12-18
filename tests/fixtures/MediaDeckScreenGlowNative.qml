@@ -253,8 +253,7 @@ ShellRoot {
                     const painted = item.recessedUnavailable ? Qt.darker(item.compactCapColor, 1.24) : item.compactCapColor;
                     const left = face && h.find(face, "mediaDeckCapLeftShadow");
                     const right = face && h.find(face, "mediaDeckCapRightHighlight");
-                    const edgesFit = action.endsWith("5") ? !left && !right
-                        : left && right && left.x === 2 && right.x === face.width - 3
+                    const edgesFit = left && right && left.x === 2 && right.x === face.width - 3
                             && left.y === Math.ceil(face.height / 2)
                             && left.y + left.height === face.height - 4
                             && left.gradient.stops[0].color.a === 0 && left.gradient.stops[2].color.a > 0
@@ -264,7 +263,7 @@ ShellRoot {
                             && Qt.colorEqual(right.bevelInk, headerKey.plasticMaterial.highlight);
                     return face && edgesFit && Qt.colorEqual(item.compactCapColor, expected)
                         && Qt.colorEqual(face.color, painted);
-                }), "all transport caps match the header plastic; skip keys keep their trim")) return;
+                }), "all transport caps match the header plastic and share the same bevels")) return;
                 for (const [action, ink, glow, leading] of [["forward5", Components.Colors.green, Components.Colors.omnitrix, true],
                         ["rewind5", Components.Colors.yellow, Components.Colors.red, false]]) {
                     const skip = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);

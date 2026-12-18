@@ -100,7 +100,7 @@ jobs:
                   x,y,w,h = rectangles[i]
                   assert amount > max(100,w*h*.09), (mode,"not a full-face wash",i,amount)
                   print(f"HIFI_GLASS_WASH_PIXEL_PASS {mode} area={i} center_cyan_pixels={amount} outside={outside}")
-              cut_data = re.search(rf"HIFI_CAST_CUT {mode} ([0-9.]+) ([0-9.]+) ([0-9.]+) (\\d+)", log)
+              cut_data = re.search(rf"HIFI_CAST_CUT {mode} ([0-9.]+) ([0-9.]+) ([0-9.]+) ([0-9]+)", log)
               assert cut_data, (mode, "missing native cast dimensions")
               cut, rise, top, lower = map(float, cut_data.groups())
               alpha = Image.open(root / f"{mode}-cast-contact.png").convert("RGBA").getchannel("A")

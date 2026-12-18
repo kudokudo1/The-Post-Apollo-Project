@@ -296,6 +296,13 @@ PanelWindow {
     readonly property bool dedicatedConfigured: inDeckDedicated || manualDedicated
     readonly property bool requestedGuardedRadio: dedicatedSetupOwner?.guardedRadioRequested === true
     readonly property bool verifiedGuardedRadio: dedicatedSetupOwner?.guardedRadioReady === true
+    // The legacy environment test explicitly opted both Radio and the builtin Preset in.
+    // A user changing the Radio preference does not move the Preset or its active route.
+    readonly property bool requestedGuardedPreset: dedicatedSetupOwner?.guardedPresetRequested ?? requestedGuardedRadio
+    function requestsGuardedSource(source) {
+        return source === "radio-browser" ? requestedGuardedRadio
+            : source === "direct-stream" && requestedGuardedPreset;
+    }
     readonly property bool guardedRadioGainReady: {
         const snap = ownedMpd.snapshot;
         const staged = !!ownedMpd.loaded?.stageId;
@@ -306,10 +313,10 @@ PanelWindow {
             && (session.state === "play" || session.state === "pause")
             && String(session.current?.queueId || "") === String(loaded?.queueId || "--")
             && (staged ? snap?.playingRadioHealth : snap?.radioHealth)?.state === "streaming"
-            && (kind === "radio-browser" || (kind === "direct-stream" && loaded.ref.id === radioStreamUrl));
+            && (kind === "radio-browser" || (requestedGuardedPreset && kind === "direct-stream" && loaded.ref.id === radioStreamUrl));
     }
     readonly property var headless: (catalogSource === "local-mpd" && dedicatedConfigured
-        || requestedGuardedRadio && (catalogSource === "radio-browser" || catalogSource === "direct-stream"))
+        || requestsGuardedSource(catalogSource))
         ? ownedMpd : sharedMpd
     property string loadedMpdRoute: ""
     property bool sharedRadioRecoveryProbed: false
@@ -381,8 +388,8 @@ PanelWindow {
         loadGuardStatus = "";
         if (pendingLoadController || !controller || !ref || ref.source === "youtube"
                 || (controller === ownedMpd && ref.source !== "local-mpd"
-                    && !(verifiedGuardedRadio && (ref.source === "radio-browser"
-                        || (ref.source === "direct-stream" && ref.id === radioStreamUrl)))))
+                    && !(verifiedGuardedRadio && requestsGuardedSource(ref.source)
+                        && (ref.source !== "direct-stream" || ref.id === radioStreamUrl))))
             return false;
         if (controller !== playbackController) {
             const route = playbackController;
@@ -495,8 +502,7 @@ PanelWindow {
                 ? "RADIO PRESET / SELECT THEN LOAD / NO AUTOPLAY"
                 : "LOCAL MPD LIBRARY";
         if (catalogSource === "local-mpd") hifiSetup.activateLibrary();
-        if (requestedGuardedRadio && !verifiedGuardedRadio &&
-                (catalogSource === "radio-browser" || catalogSource === "direct-stream"))
+        if (requestsGuardedSource(catalogSource) && !verifiedGuardedRadio)
             browserStatus = "START THE INDEPENDENT LIBRARY PLAYER FOR GUARDED RADIO";
     }
 
@@ -621,7 +627,7 @@ PanelWindow {
         const otherRouteIdle = playingOwner || (!!active?.observed
             && (active.state === "stop" || active.state === "unloaded"));
         return JSON.stringify([catalogSource, loadedMpdRoute, browsing, playingOwner,
-            playbackController.routeKey, otherRouteIdle, requestedGuardedRadio, verifiedGuardedRadio]);
+            playbackController.routeKey, otherRouteIdle, requestsGuardedSource(catalogSource), verifiedGuardedRadio]);
     }
 
     function deferredSelectionContext(controller) {

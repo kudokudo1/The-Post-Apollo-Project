@@ -144,6 +144,21 @@ Column {
         onTriggered: rail.startOnce()
     }
     ActionButton {
+        objectName: "hifi-radio-next-start"
+        width: rail.width
+        height: 24
+        label: rail.owner?.guardedRadioForced ? "RADIO // FORCED"
+            : rail.owner?.guardedRadioDesired ? "NEXT: RADIO OWN" : "NEXT: RADIO SHARED"
+        labelPixelSize: 9
+        idleFillColor: rail.material.base
+        idleBorderColor: rail.material.edge
+        plasticMaterial: rail.material
+        moldedInkStates: true
+        available: rail.active && rail.owner?.canSetGuardedRadio === true
+        Accessible.name: "Change Hi-Fi radio route on the next local player start"
+        onTriggered: if (available) rail.owner.setGuardedRadio(!rail.owner.guardedRadioDesired)
+    }
+    ActionButton {
         objectName: "hifi-select-folder"
         width: rail.width
         height: 24

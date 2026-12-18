@@ -9,7 +9,13 @@ Item {
     visible: false
     property bool localOpen: false
     property bool librarySelected: true
-    readonly property bool guardedRadioRequested: Quickshell.env("POST_APOLLO_HIFI_DECK_GUARDED_RADIO") === "1"
+    readonly property bool guardedRadioForced: Quickshell.env("POST_APOLLO_HIFI_DECK_GUARDED_RADIO") === "1"
+    readonly property bool guardedRadioDesired: preference.guardedRadio === true
+    // Custody of an in-flight or running player is fixed by its launch arguments.
+    property bool guardedRadioLaunch: false
+    readonly property bool guardedRadioRequested: guardedRadioForced || guardedRadioLaunch
+    readonly property bool guardedPresetRequested: guardedRadioForced
+    readonly property bool canSetGuardedRadio: preferenceReady && !guardedRadioForced && !saveContext.before
     property bool guardedRadioAdvertised: false
     readonly property bool guardedRadioReady: guardedRadioRequested && ready && guardedRadioAdvertised
     property bool setupVisible: false
@@ -84,6 +90,11 @@ Item {
         }
         onSaved: saveContext.before=null
     }
+    function setGuardedRadio(desired) {
+        if (!canSetGuardedRadio || typeof desired !== "boolean" || desired === guardedRadioDesired)
+            return false
+        return remember(Object.assign({}, preference, {guardedRadio:desired}))
+    }
     function libraryFolder(folder) {
         const clean=Policy.cleanFolder(folder)
         return clean && clean!==Quickshell.env("HOME") ? clean : ""
@@ -103,7 +114,7 @@ Item {
             return false
         }
         if (auto)
-            remember({version:1,enabled:true,folder:path,key:selected.key})
+            remember({version:1,enabled:true,folder:path,key:selected.key,guardedRadio:guardedRadioDesired})
         autoAttempted=true
         return launch(path,selected)
     }
@@ -113,7 +124,7 @@ Item {
             return false
         const selected=Policy.outputTuple(output)
         const path=libraryFolder(folder)
-        if (!remember({version:1,enabled:true,folder:path,key:selected.key})) return false
+        if (!remember({version:1,enabled:true,folder:path,key:selected.key,guardedRadio:guardedRadioDesired})) return false
         autoAttempted=true
         return launch(path,selected)
     }
@@ -128,6 +139,7 @@ Item {
         activeOutput=selected
         const args=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/dedicated_hifi_owner.py"),
                     "--run","--music-directory",folder,"--sink-node",selected.name,"--sink-serial",selected.serial]
+        guardedRadioLaunch=guardedRadioDesired
         if (guardedRadioRequested) args.push("--guarded-deck-radio")
         owner.exec(args)
         startup.restart()
@@ -145,7 +157,7 @@ Item {
     }
     function useShared() {
         if (owner.running) return
-        if (!remember({version:1,enabled:false,shared:true})) return
+        if (!remember({version:1,enabled:false,shared:true,guardedRadio:guardedRadioDesired})) return
         explicitRequested=false
         failure=""
         phase="idle"

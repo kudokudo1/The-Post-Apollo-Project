@@ -4,6 +4,11 @@ import "../components"
 Item {
     id: bar
     property var insetPlastic: null
+    property bool showStripReadout: true
+    readonly property string readout: hasProgress
+        ? formatTime(scale.stepGestureActive ? scale.pendingStepValue : observedPosition)
+            + " / " + formatTime(duration) + (seekable ? "" : " // READ ONLY")
+        : "SEEK // UNAVAILABLE"
     required property bool exposed
     required property bool externalMode
     property var player: null
@@ -106,9 +111,7 @@ Item {
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         font.pixelSize: 9
         color: bar.hasProgress ? Colors.cyan : Colors.white
-        text: bar.hasProgress
-            ? formatTime(scale.stepGestureActive ? scale.pendingStepValue : bar.observedPosition)
-                + " / " + formatTime(bar.duration) + (bar.seekable ? "" : " // READ ONLY")
-            : "SEEK // UNAVAILABLE"
+        visible: bar.showStripReadout
+        text: bar.readout
     }
 }

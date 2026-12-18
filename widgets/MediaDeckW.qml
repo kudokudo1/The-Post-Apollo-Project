@@ -1201,6 +1201,17 @@ PanelWindow {
                     }
                 }
                 HiFiScreenText {
+                    objectName: "mediaDeckScreenSeekReadout"
+                    anchors { left: parent.left; right: parent.right; bottom: browserFooter.top }
+                    height: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: seekBar.readout
+                    color: seekBar.hasProgress ? Colors.cyan : Colors.white
+                    font.pixelSize: 10
+                }
+                HiFiScreenText {
+                    id: browserFooter
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
                         ? (headless.errorText
@@ -1481,7 +1492,7 @@ PanelWindow {
                         id: modeRow
                         objectName: "mediaDeckModeRow"
                         anchors {
-                            top: parent.top; topMargin: 15
+                            top: parent.top; topMargin: 11
                             left: parent.left; right: parent.right
                         }
                         spacing: 7
@@ -1548,7 +1559,7 @@ PanelWindow {
                         id: browserControls
                         navigationOffset: 8
                         anchors {
-                            top: modeRow.bottom; topMargin: 4
+                            top: modeRow.bottom; topMargin: 8
                             left: parent.left; right: parent.right
                         }
                         height: 194
@@ -1574,6 +1585,7 @@ PanelWindow {
 
                         MediaDeckSeekBar {
                             id: seekBar
+                            showStripReadout: false
                             insetPlastic: deck.plasticMaterial
                             objectName: "mediaDeckSeekBar"
                             x: transportGrid.keyWidth + transportGrid.spacing
@@ -1666,7 +1678,7 @@ PanelWindow {
                         font.pixelSize: 10
                         color: Colors.orange
                         text: deck.transportMode === "mpd"
-                            ? "SELECT ≠ LOAD ≠ PLAY / SHIFT KEY PENDING FOCUS PROOF"
+                            ? "SELECT ≠ LOAD ≠ PLAY"
                             : "3S AUDIO EXPERIMENT / STREAM MAY COVER MANY TABS"
                         elide: Text.ElideRight
                     }

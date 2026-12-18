@@ -6,6 +6,7 @@ import "../components"
 Item {
     id: strip
     property var insetPlastic: null
+    property var volumeActionPlastic: null
     required property bool monitoring
     property bool horizontalPresentation: false
     property bool dedicatedRouteOnly: false
@@ -156,19 +157,19 @@ Item {
         onStepGestureActiveChanged: strip.gestureEpoch = stepGestureActive ? strip.epoch : ""
         onValueRequested: value => strip.setGain(value)
     }
-    ActionButton {
+    MediaDeckVolumeAction {
         id: refreshButton
+        moldedVolumePlastic: strip.horizontalPresentation ? strip.volumeActionPlastic : null
         objectName: "hifi-owned-refresh"
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
         anchors.right: strip.horizontalPresentation ? parent.right : undefined
-        width: strip.horizontalPresentation ? 126 : 86
+        width: strip.horizontalPresentation ? moldedVolumeWidth : 86
         height: 25
         label: strip.horizontalPresentation
-            ? (strip.gain >= 0 ? "HI-FI // " + strip.gain + "%" : "HI-FI UNAVAILABLE")
+            ? (strip.gain >= 0 ? "HI-FI // " + strip.gain + "%"
+                : moldedVolumePlastic && strip.observesOwner ? "VERIFY HI-FI" : "HI-FI UNAVAILABLE")
             : (strip.gain < 0 ? "VERIFY" : strip.gain + "% // SYNC")
-        labelPixelSize: 9
-        accentColor: Colors.cyan
         available: strip.observesOwner && !command.running
         Accessible.name: "Verify the dedicated Hi-Fi owner and current gain"
         onLeftClicked: strip.refresh()

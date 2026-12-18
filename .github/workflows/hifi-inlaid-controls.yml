@@ -9,6 +9,7 @@ on:
       - "components/PlasticEngravedInset.qml"
       - "components/SelectorSlider.qml"
       - "widgets/MediaDeckSeekBar.qml"
+      - "widgets/MediaDeckVolumeAction.qml"
       - "widgets/MediaDeckBrowserControls.qml"
       - "widgets/ApolloMixerHifiFader.qml"
       - "tests/media/*horizontal*"

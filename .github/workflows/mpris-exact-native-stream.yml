@@ -6,6 +6,7 @@ on:
       - "tests/media/test_mpris_exact_stream_selection.cjs"
       - "tests/media/fixtures/MprisExactStreamNative.qml"
       - "widgets/MediaDeckMprisStreamGain.qml"
+      - "widgets/MediaDeckVolumeAction.qml"
       - "widgets/MediaDeckW.qml"
       - "tests/media/fixtures/EmpressExactStreamControlsNative.qml"
       - "tests/media/fixtures/EmpressMprisFixture.py"

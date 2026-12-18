@@ -43,6 +43,8 @@ Rectangle {
     property var insetPlastic: null
     readonly property real insetOuterOverhang: insetRim.item?.outerOverhang ?? 0
     readonly property bool shallowInset: insetPlastic?.shallowSliderBevel === true
+    readonly property bool unpoweredMoldedSlider: insetPlastic?.solidUnpowered === true && !enabledSlider
+    readonly property color railInk: unpoweredMoldedSlider ? insetPlastic.edge : accentColor
     readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
     property color focusBorderColor: Colors.cyan
@@ -397,7 +399,7 @@ Rectangle {
             shallow: slider.shallowInset
             notchedOuterFacet: slider.shallowInset
             innerCornerFacets: slider.shallowInset
-            ink: slider.frameColor
+            ink: slider.unpoweredMoldedSlider ? slider.insetPlastic.edge : slider.frameColor
         }
     }
 
@@ -462,7 +464,7 @@ Rectangle {
         transformOrigin: Item.Center
         text: slider.sideLabel
         font.pixelSize: 8
-        color: slider.accentColor
+        color: slider.railInk
         opacity: 0.94
     }
 
@@ -504,7 +506,7 @@ Rectangle {
                     width: index % 4 === 0 ? 8 : 5
                     height: 1
                     anchors.left: parent.left
-                    color: slider.accentColor
+                    color: slider.railInk
                     opacity: index % 4 === 0 ? 0.68 : 0.32
                 }
 
@@ -512,7 +514,7 @@ Rectangle {
                     width: index % 4 === 0 ? 8 : 5
                     height: 1
                     anchors.right: parent.right
-                    color: slider.accentColor
+                    color: slider.railInk
                     opacity: index % 4 === 0 ? 0.68 : 0.32
                 }
             }
@@ -540,7 +542,7 @@ Rectangle {
                 Rectangle {
                     width: 6
                     height: 2
-                    color: slider.accentColor
+                    color: slider.railInk
                     opacity: 0.80
                 }
 
@@ -549,7 +551,7 @@ Rectangle {
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
                     text: slider.valueText(parent.tickValue)
-                    color: slider.accentColor
+                    color: slider.railInk
                     font.pixelSize: 8
                     opacity: 0.85
                 }
@@ -598,26 +600,26 @@ Rectangle {
                     bottomMargin: 6
                 }
 
-                color: slider.accentColor
+                color: slider.railInk
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop {
                         position: 0.0
                         color: slider.handleGradientEnabled
                                ? slider.handleGradientAccentColor
-                               : slider.accentColor
+                               : slider.railInk
                     }
                     GradientStop {
                         position: 0.2
                         color: slider.handleGradientEnabled
                                ? slider.handleGradientAccentColor
-                               : slider.accentColor
+                               : slider.railInk
                     }
                     GradientStop {
                         position: 1.0
                         color: slider.handleGradientEnabled
                                ? slider.handleGradientBaseColor
-                               : slider.accentColor
+                               : slider.railInk
                     }
                 }
                 opacity: (slider.numericMode || slider.count > 0)
@@ -628,7 +630,7 @@ Rectangle {
             // This is not a claim that an external operation completed.
             Rectangle {
                 id: valueFill
-                visible: slider.numericMode
+                visible: slider.numericMode && !slider.unpoweredMoldedSlider
                 objectName: "selectorNumericFill"
                 width: slider.energizedValueFill ? Math.max(4,slot.width-4) : 4
                 x: (parent.width - width) / 2
@@ -721,6 +723,7 @@ Rectangle {
 
             RectangularShadow {
                 id: thumbGlow
+                visible: !slider.unpoweredMoldedSlider
 
                 x: thumb.x
                 y: thumb.y
@@ -1150,6 +1153,7 @@ Rectangle {
             height: 3
             radius: 1
             color: slider.valueFillColor
+            visible: !slider.unpoweredMoldedSlider
             opacity: slider.enabledSlider ? 0.7 : 0.35
         }
         Repeater {
@@ -1163,7 +1167,7 @@ Rectangle {
                 y: 1
                 width: 1
                 height: index % 2 === 0 ? 4 : 2
-                color: slider.accentColor
+                color: slider.railInk
                 opacity: slider.enabledSlider ? 0.68 : 0.3
             }
         }
@@ -1178,7 +1182,7 @@ Rectangle {
             color: pointer.pressed ? Colors.yellow : slider.handleColor
             border.width: 1
             border.color: pointer.pressed ? Colors.orange : slider.handleColor
-            opacity: slider.enabledSlider ? 1 : 0.65
+            opacity: slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
             Row {
                 anchors.centerIn: parent
                 spacing: 2
@@ -1278,7 +1282,7 @@ Rectangle {
         z: 12
         visible: !slider.rangeMode
             && (slider.indexPilot || slider.numericMode)
-            && slider.activeFocus
+            && slider.activeFocus && !slider.unpoweredMoldedSlider
         color: "transparent"
         radius: slider.radius
         border.width: 2
@@ -1300,7 +1304,7 @@ Rectangle {
             ? String(slider.currentIndex + 1)
             : "—"
         font.pixelSize: 8
-        color: slider.accentColor
+        color: slider.railInk
         opacity: 0.72
     }
 }

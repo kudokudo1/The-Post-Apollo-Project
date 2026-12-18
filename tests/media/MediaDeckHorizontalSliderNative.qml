@@ -214,8 +214,9 @@ ShellRoot {
             if (phase === 0) {
                 if (!verify(!named(ss,"selectorInsetPlasticFace") && !named(vs,"selectorInsetPlasticFace"), "no default engraving")) return;
                 if (!verify(native.capture(seek,stencil + "/before.png"), "unengraved native paint")) return;
-                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true });
+                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true, solidUnpowered: true });
                 gain.insetPlastic = seek.insetPlastic;
+                gain.volumeActionPlastic = harness.finish;
                 phase++;
                 return;
             }
@@ -229,10 +230,10 @@ ShellRoot {
                 if (!verify(bevel && bezel.border.width === 0 && bevel.lipWidth === 1
                             && Qt.colorEqual(bevel.ink, Colors.magenta), "magenta search is engraved")) return;
                 const rails = [ss, gs, picker].map(scale => named(scale, "selectorInsetRailBevel"));
-                if (!verify(rails.every(rail => rail && rail.depth === 2.5 && bevel.depth === 5
+                if (!verify(rails.every((rail, index) => rail && rail.depth === 2.5 && bevel.depth === 5
                                 && !Qt.colorEqual(rail.seat, bevel.seat)
                                 && Qt.colorEqual(rail.reflection, bevel.reflection)
-                                && Qt.colorEqual(rail.ink, Colors.cyan))
+                                && Qt.colorEqual(rail.ink, index === 1 ? harness.finish.edge : Colors.cyan))
                             && !named(vs,"selectorInsetRailBevel"), "shallower slider cut; search and mixer keep their original depths")) return;
                 const facings = [bevel].concat(rails).map(inset => named(inset, "plasticInsetOuterFacet"));
                 if (!verify(facings.every(facet => facet && facet.visible && facet.x === -2 && facet.y === -2
@@ -272,6 +273,11 @@ ShellRoot {
                    && seekReadout.rotation===0 && seekReadout.text.includes("0:45 / 2:01")
                    && gainReadout.rotation===0, "mount or geometry")) return;
                 if (!verify(native.pixels(sth) && native.pixels(gh),"paint")) return;
+                if (!verify(gs.unpoweredMoldedSlider && gh.opacity === 1 && !vs.unpoweredMoldedSlider
+                            && gainReadout.moldedKeyUnpowered && !gainReadout.available
+                            && gainReadout.label === "HI-FI UNAVAILABLE"
+                            && native.drag(gt,1,Math.round(gt.width)-1) && gain.gain === -1 && volumeRequests === 0,
+                            "offline molded slider stays opaque and cannot write")) return;
                 if (!verify(native.drag(st,1,Math.round(st.width)-1) && player.position===120,"seek x drag")) return;
                 if (!verify(native.drag(st,Math.round(st.width)-1,1) && player.position===0,"seek x reverse")) return;
                 native.right(ss);

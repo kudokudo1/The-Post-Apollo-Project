@@ -1151,11 +1151,12 @@ PanelWindow {
     // Grow the transparent surface leftward without moving the main deck.
     property bool sideMixerOpen: false
     readonly property int sideMixerGap: 6
+    readonly property int sideMixerShadowLeft: 4
     readonly property int sideMixerWidth: Math.max(0, Math.min(controlSection.width, chassisLeft - sideMixerGap - 4))
     readonly property bool sideMixerCanOpen: menuOpen && sideMixerWidth >= 116
     readonly property int sideKeyOverhang: Math.min(9, chassisLeft)
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
-        sideMixerOpen ? sideMixerWidth + sideMixerGap : 0)
+        sideMixerOpen ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
 
     onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
 
@@ -1465,6 +1466,62 @@ PanelWindow {
                 ctx.moveTo(5, seamY);
                 ctx.lineTo(width - 5, seamY);
                 ctx.stroke();
+            }
+        }
+    }
+
+    // Shorter than the deck cast: this lower panel sits closer to the
+    // desktop. The shadow is outside the input mask and above no controls.
+    Loader {
+        id: sideMixerCast
+        objectName: "mediaDeckSideMixerCast"
+        x: sideMixerReveal.x - deck.sideMixerShadowLeft
+        y: sideMixerReveal.y
+        width: sideMixerReveal.width + deck.sideMixerShadowLeft * 2
+        height: sideMixerReveal.height + 8
+        active: deck.sideMixerOpen
+
+        sourceComponent: Canvas {
+            objectName: "mediaDeckSideMixerCastInk"
+            anchors.fill: parent
+            readonly property color ink: deck.housingMaterial.recess
+            onInkChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+
+            NumberAnimation on opacity {
+                from: 0; to: 1
+                duration: 170
+                easing.type: Easing.OutCubic
+            }
+
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                if (width <= 20 || height <= 20) return;
+                const left = deck.sideMixerShadowLeft, right = width - left;
+                for (let band = 4; band > 0; --band) {
+                    const x0 = left - band, x1 = right + band;
+                    const y0 = 4 - band, y1 = height - 4 + band;
+                    const cut = 10 + band * 0.4;
+                    ctx.beginPath();
+                    ctx.moveTo(x0 + cut, y0);
+                    ctx.lineTo(x1 - cut, y0);
+                    ctx.lineTo(x1, y0 + cut);
+                    ctx.lineTo(x1, y1 - cut);
+                    ctx.lineTo(x1 - cut, y1);
+                    ctx.lineTo(x0 + cut, y1);
+                    ctx.lineTo(x0, y1 - cut);
+                    ctx.lineTo(x0, y0 + cut);
+                    ctx.closePath();
+                    const falloff = ctx.createLinearGradient(0, y0, 0, y1);
+                    falloff.addColorStop(0, Qt.alpha(ink, .012));
+                    falloff.addColorStop(.72, Qt.alpha(ink, .035 + (4-band)*.018));
+                    falloff.addColorStop(1, Qt.alpha(ink, .045 + (4-band)*.04));
+                    ctx.fillStyle = falloff;
+                    ctx.fill();
+                }
             }
         }
     }

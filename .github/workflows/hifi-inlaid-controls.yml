@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/hifi-inlaid-controls.yml"
       - "components/PlasticControlRecess.qml"
+      - "components/PlasticEngravedInset.qml"
       - "components/SelectorSlider.qml"
       - "widgets/MediaDeckSeekBar.qml"
       - "widgets/MediaDeckBrowserControls.qml"

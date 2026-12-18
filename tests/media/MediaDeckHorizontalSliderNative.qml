@@ -88,16 +88,14 @@ ShellRoot {
                 if (!verify(native.capture(seek,stencil + "/after.png"), "engraved native paint")) return;
                 const bevel = named(browser, "mediaDeckOuterSearchBevel");
                 const bezel = named(browser, "mediaDeckSearchBezel");
-                const magentaLip = named(browser, "mediaDeckSearchOuterMagentaLip");
-                if (!verify(magentaLip && magentaLip.width === bevel.width + 2
-                      && bezel.border.width === 0 && magentaLip.activeWidth === 1,
-                      "magenta is now on separate engraved outside lip")) return;
+                if (!verify(bevel && bezel.border.width === 0 && bevel.lipWidth === 1
+                            && Qt.colorEqual(bevel.ink, Colors.magenta), "magenta search is engraved")) return;
                 const rails = [ss, gs, picker].map(scale => named(scale, "selectorInsetRailBevel"));
-                if (!verify(rails.every(rail => rail && rail.inside === 3
-                                && Qt.colorEqual(rail.seat, bevel.shade)
-                                && Qt.colorEqual(rail.facet, Qt.alpha(harness.finish.highlight, 0.38))
-                                && Qt.colorEqual(rail.lip, Colors.cyan))
-                            && !named(vs,"selectorInsetRailBevel"), "shared search cut material with cyan lips; mixer unchanged")) return;
+                if (!verify(rails.every(rail => rail && rail.depth === bevel.depth && rail.depth === 5
+                                && Qt.colorEqual(rail.seat, bevel.seat)
+                                && Qt.colorEqual(rail.reflection, bevel.reflection)
+                                && Qt.colorEqual(rail.ink, Colors.cyan))
+                            && !named(vs,"selectorInsetRailBevel"), "same deeper material, match colors; mixer unchanged")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 const dialPlate = named(browser, "selectorDialFixedBackplate");
                 const joystickPlate = named(joystick, "selectorJoystickSocketBacking");
@@ -105,7 +103,7 @@ ShellRoot {
                             "fixed dial and joystick backplates use the same paint")) return;
                 const outline = named(joystick, "selectorJoystickExposedGrabOutline");
                 const wash = named(joystick, "selectorJoystickGrabWash");
-                if (!verify(bevel && bevel.width === bezel.width + 6 && bevel.height === bezel.height + 6
+                if (!verify(bevel && bevel.width === bezel.width + 10 && bevel.height === bezel.height + 10
                             && outline && !outline.visible && !wash.visible, "outside bezel / no idle ring")) return;
                 joystick.dragging = true;
                 if (!verify(outline.visible && wash.visible && Qt.colorEqual(outline.border.color, Colors.orange)
@@ -113,7 +111,7 @@ ShellRoot {
                             "pressed orange stroke follows center wash, not outer socket")) return;
                 joystick.dragging = false;
                 if (!verify(native.typeSearch(query) && browser.searchEditing && browser.queryText.toLowerCase() === "hi"
-                            && searches === 1 && magentaLip.activeWidth === 2,"search focus, typing and Return")) return;
+                            && searches === 1 && bevel.lipWidth === 2,"search focus, typing and Return")) return;
                 const pickSlot = named(picker,"selectorInsetVerticalTrack");
                 if (!verify(native.vertical(pickSlot) && browserDeck.browseIndex !== 3 && trackRequests > 0
                             && searches === 1, "track gesture: index=" + browserDeck.browseIndex

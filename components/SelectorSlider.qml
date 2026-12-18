@@ -16,6 +16,28 @@ Rectangle {
     property color horizontalGrooveGlowColor: "transparent"
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
+    property bool facetedJoystickGrip: false
+    // The joystick's face tones on a vertical plane, not a round highlight.
+    component GripFaceGradient: Gradient {
+        required property color pigment
+        required property bool powered
+        GradientStop { position: 0; color: Qt.lighter(pigment, powered ? 1.16 : 1.08) }
+        GradientStop { position: 0.44; color: pigment }
+        GradientStop { position: 1; color: Qt.darker(pigment, powered ? 1.55 : 1.26) }
+    }
+    component GripSideFacets: Item {
+        required property color pigment
+        Rectangle {
+            x: 1; y: 2
+            width: 1; height: Math.max(0,parent.height - 4)
+            color: Qt.alpha(Qt.lighter(parent.pigment, 1.32), 0.52)
+        }
+        Rectangle {
+            x: parent.width - 2; y: 2
+            width: 1; height: Math.max(0,parent.height - 4)
+            color: Qt.alpha(Qt.darker(parent.pigment, 1.55), 0.58)
+        }
+    }
     // Diagnostic hardware opts in; existing vertical controls remain unchanged.
     property bool responsiveHardware: false
     // Paint only: preserve the unscaled thumb's travel and pointer mapping.
@@ -800,6 +822,16 @@ Rectangle {
                     : slider.handleGradientEnabled
                     ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
 
+                gradient: slider.facetedJoystickGrip ? finish : null
+                GripFaceGradient { id: finish; pigment: thumb.color; powered: slider.enabledSlider }
+                GripSideFacets {
+                    objectName: "selectorVerticalGripFacets"
+                    anchors.fill: parent
+                    visible: !!thumb.gradient
+                    opacity: slider.enabledSlider ? 1 : 0.55
+                    pigment: thumb.color
+                }
+
                 Shapes.Shape {
                     id: thumbGradientInk
                     anchors.fill: parent
@@ -1228,6 +1260,15 @@ Rectangle {
             border.width: 1
             border.color: pointer.pressed ? Colors.orange : slider.materialPigment(slider.handleColor)
             opacity: slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
+            gradient: slider.facetedJoystickGrip ? horizontalFinish : null
+            GripFaceGradient { id: horizontalFinish; pigment: horizontalThumb.color; powered: slider.enabledSlider }
+            GripSideFacets {
+                objectName: "selectorHorizontalGripFacets"
+                anchors.fill: parent
+                visible: !!horizontalThumb.gradient
+                opacity: slider.enabledSlider ? 1 : 0.55
+                pigment: horizontalThumb.color
+            }
             Row {
                 anchors.centerIn: parent
                 spacing: 2

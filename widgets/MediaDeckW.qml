@@ -1482,15 +1482,72 @@ PanelWindow {
         active: deck.sideMixerOpen
         sourceComponent: Item {
             anchors.fill: parent
-            PlasticTopDeck {
+            Item {
                 objectName: "mediaDeckSideMixerChassis"
                 width: parent.width
                 height: parent.height
-                straightCornerCut: 10
-                plastic: deck.housingMaterial.base
-                plasticEdge: deck.housingMaterial.edge
-                plasticHighlight: deck.housingMaterial.highlight
-                recessShadow: deck.housingMaterial.recess
+
+                Canvas {
+                    id: mixerFace
+                    objectName: "mediaDeckSideMixerAluminum"
+                    anchors.fill: parent
+                    readonly property color anodizedBlack: Colors.black
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+
+                    function outline(ctx, w, h, inset) {
+                        const corner = 10;
+                        ctx.beginPath();
+                        ctx.moveTo(corner, inset);
+                        ctx.lineTo(w - corner, inset);
+                        ctx.lineTo(w - inset, corner);
+                        ctx.lineTo(w - inset, h - corner);
+                        ctx.lineTo(w - corner, h - inset);
+                        ctx.lineTo(corner, h - inset);
+                        ctx.lineTo(inset, h - corner);
+                        ctx.lineTo(inset, corner);
+                        ctx.closePath();
+                    }
+
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        if (width <= 20 || height <= 20)
+                            return;
+                        const w = width, h = height;
+                        const metal = anodizedBlack;
+
+                        ctx.save();
+                        outline(ctx, w, h, 0);
+                        ctx.clip();
+                        const face = ctx.createLinearGradient(0, 0, 0, h);
+                        face.addColorStop(0, Qt.lighter(metal, 1.34));
+                        face.addColorStop(0.23, Qt.tint(metal, "#24677585"));
+                        face.addColorStop(0.5, metal);
+                        face.addColorStop(1, Qt.darker(metal, 1.22));
+                        ctx.fillStyle = face;
+                        ctx.fillRect(0, 0, w, h);
+
+                        // Aligned fine marks, not the deck plastic's speckles.
+                        for (let y = 2; y < h - 2; y += 2) {
+                            const variation = (y * 37 % 61) / 61;
+                            ctx.fillStyle = Qt.rgba(0.72, 0.75, 0.82, 0.018 + variation * 0.042);
+                            const x = (y * 23 % 103) * w / 230;
+                            const extent = w * (0.50 + variation * 0.46);
+                            ctx.fillRect(x, y, Math.min(extent, w - x), 1);
+                        }
+                        ctx.restore();
+
+                        const rim = ctx.createLinearGradient(0, 0, w * 0.35, h);
+                        rim.addColorStop(0, "#9990A4");
+                        rim.addColorStop(0.38, "#554B62");
+                        rim.addColorStop(1, "#2B2334");
+                        outline(ctx, w, h, 0.75);
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeStyle = rim;
+                        ctx.stroke();
+                    }
+                }
 
                 NumberAnimation on x {
                     from: 34; to: 0

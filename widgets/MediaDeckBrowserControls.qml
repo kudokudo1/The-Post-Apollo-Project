@@ -110,17 +110,25 @@ Item {
                 color: Colors.magenta
                 selectionColor: Colors.magenta
                 selectedTextColor: Colors.black
-                cursorDelegate: Rectangle {
-                    width: 2
-                    height: Math.max(12, searchInput.cursorRectangle.height)
-                    color: Colors.orange
-                }
+                cursorDelegate: Item { width: 0; height: 0; visible: false }
                 font.pixelSize: 12
                 clip: true
                 activeFocusOnTab: true
                 readOnly: bay.deckHost.catalogSource === "direct-stream"
                 onAccepted: bay.deckHost.searchLibrary()
             }
+            // The Post Apollo writing hand follows the insertion point.
+            // Limit the decorative tail to the bezel, not the neighbor keys.
+            Item {
+                anchors.fill: parent
+                clip: true
+                AnimatedTextCursor {
+                    objectName: "mediaDeckSearchWritingCaret"
+                    input: searchInput
+                    visible: searchInput.activeFocus && searchInput.enabled && !searchInput.readOnly
+                }
+            }
+
             GohuText {
                 anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
                 visible: !searchInput.text.length && !searchInput.activeFocus

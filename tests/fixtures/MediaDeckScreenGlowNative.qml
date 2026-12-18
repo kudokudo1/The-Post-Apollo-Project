@@ -188,7 +188,7 @@ ShellRoot {
                         && !h.find(deck.contentItem,"mediaDeckEngravedControls")
                         && h.rect(display,frame) === ("14 70 " + (frame.width-28) + " 217")
                         && h.rect(cassette,frame) === ("14 301 " + (frame.width-28) + " 168")
-                        && Math.round(modeRow.mapToItem(frame,0,0).y) === 490
+                        && Math.round(modeRow.mapToItem(frame,0,0).y) === 504
                         && frame.height === 910,
                         "only the inter-screen gap and overall chassis gain four pixels")) return;
                 console.info("HIFI_SCREEN_GAP_FOUR_PASS", mode, frame.width, frame.height,

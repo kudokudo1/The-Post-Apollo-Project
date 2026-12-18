@@ -461,8 +461,36 @@ PanelWindow {
         }
     }
 
+    // Version the visible gesture context without changing either media
+    // route. SEARCH can intentionally move the highlight; the bridge pins
+    // the separate selection key only for item/transport actions.
+    function deferredGestureContext(controller) {
+        if (!menuOpen || !visible || transportMode !== "mpd" || !controller.permittedRoute)
+            return "";
+        const browsing = headless === controller;
+        const playingOwner = playbackController === controller;
+        if (!browsing && !playingOwner) return "";
+        const active = playingOwner ? null : playbackController.snapshot?.session;
+        const otherRouteIdle = playingOwner || (!!active?.observed
+            && (active.state === "stop" || active.state === "unloaded"));
+        return JSON.stringify([catalogSource, loadedMpdRoute, browsing, playingOwner,
+            playbackController.routeKey, otherRouteIdle, requestedGuardedRadio, verifiedGuardedRadio]);
+    }
+
+    function deferredSelectionContext(controller) {
+        const highlight = headless === controller ? highlightedItem?.ref : null;
+        return JSON.stringify([navigationZone, highlight?.source || "", highlight?.id || "",
+            controller.selection?.source || "", controller.selection?.id || ""]);
+    }
+
+    readonly property string deferredBrowserStatus:
+        pendingLoadController?.deferredMessage || playbackController?.deferredMessage
+            || headless?.deferredMessage || ""
+
     HeadlessMediaController {
         id: ownedMpd
+        intentContext: deck.deferredGestureContext(ownedMpd)
+        intentSelectionContext: deck.deferredSelectionContext(ownedMpd)
         ownedHifiRoute: true
         requireOwnedPeer: deck.inDeckDedicated
         ownedHifiPeer: deck.inDeckDedicated ? (deck.dedicatedSetupOwner.peer || "") : ""
@@ -473,6 +501,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: sharedMpd
+        intentContext: deck.deferredGestureContext(sharedMpd)
+        intentSelectionContext: deck.deferredSelectionContext(sharedMpd)
         routeReady: !deck.dedicatedSetupOwner || deck.dedicatedSetupOwner.preferenceReady
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === sharedMpd
         onLoadFinished: ref => deck.finishBrowserLoad(sharedMpd,ref)
@@ -1126,9 +1156,12 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     id: browserFooter
+                    objectName: "mediaDeckDeferredBrowserStatus"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
-                        ? (headless.errorText
+                        ? (deck.deferredBrowserStatus
+                           ? deck.deferredBrowserStatus
+                           : headless.errorText
                            ? "ERROR: " + headless.errorText
                            : hifiSetup.visible && deck.dedicatedSetupOwner?.failure
                              ? deck.dedicatedSetupOwner.failure

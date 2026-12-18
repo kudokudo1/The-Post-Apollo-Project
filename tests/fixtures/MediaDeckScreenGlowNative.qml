@@ -201,6 +201,7 @@ ShellRoot {
                 console.info("HIFI_TRANSPORT_MATCHING_SOCKET_PASS", mode, frame.width, socketStroke, socketWallHeight);
                 for (const [action, tone] of [["play", Components.Colors.omnitrix],
                                                 ["pause", Components.Colors.yellow],
+                                                ["stop", Components.Colors.red],
                                                 ["next", Components.Colors.white]]) {
                     const key = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);
                     const halo = key ? h.find(key,"mediaDeckTransportArtworkHalo") : null;

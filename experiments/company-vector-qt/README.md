@@ -89,3 +89,26 @@ Sources:
 - https://maplibre.org/maplibre-native-qt/docs/md_docs_2Usage.html
 - https://openfreemap.org/quick_start/
 - https://openfreemap.org/
+
+
+### Reproduce the optional relocatable Linux actor
+
+The default source-tree build is unchanged. Enable `COMPANY_RELOCATABLE_ACTOR` for a separately packaged actor. Stage the two styles, fixture hubs, and the existing read-only Company helper in `assets/` beside the executable. The package provides compatible libraries in `lib/` and the appropriate Qt plugin/QML paths. No libraries are vendored here.
+
+From this directory, with CMake already configured to find matching Qt and QMapLibre developer packages (set CMAKE_PREFIX_PATH if needed):
+
+```bash
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export SOURCE_DATE_EPOCH=1796851200
+for n in a b; do
+  cp -a . "$work/source-$n"
+  cmake -S "$work/source-$n" -B "$work/build-$n" -G Ninja -DCOMPANY_RELOCATABLE_ACTOR=ON
+  cmake --build "$work/build-$n" --target company-vector-probe --parallel 2
+done
+cmp "$work/build-a/company-vector-probe" "$work/build-b/company-vector-probe"
+readelf -d "$work/build-a/company-vector-probe" | grep -F '[$ORIGIN/lib]'
+```
+
+This build option does not grant a Sway seat lease or enable in-panel input.

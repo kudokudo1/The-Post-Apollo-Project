@@ -30,6 +30,12 @@
 #include <QVector>
 #include <QtMath>
 
+#ifdef COMPANY_RELOCATABLE_ACTOR
+#define COMPANY_ASSET(name, legacy) (QCoreApplication::applicationDirPath() + QStringLiteral("/assets/" name))
+#else
+#define COMPANY_ASSET(name, legacy) QStringLiteral(legacy)
+#endif
+
 int main(int argc, char **argv) {
     // MapLibre Native Qt v3 QML needs OpenGL RHI. This is PROCESS-LOCAL.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGLRhi);
@@ -93,8 +99,8 @@ int main(int argc, char **argv) {
         qCritical() << "M30V_READBACK_ARGUMENTS_REFUSED";
         return 16;
     }
-    const QString localPath = QStringLiteral(COMPANY_PROBE_STYLE_PATH);
-    const QString styledPath = QStringLiteral(COMPANY_PROBE_ONLINE_STYLE_PATH);
+    const QString localPath = COMPANY_ASSET("style-fixture.json", COMPANY_PROBE_STYLE_PATH);
+    const QString styledPath = COMPANY_ASSET("style-post-apollo-online.json", COMPANY_PROBE_ONLINE_STYLE_PATH);
     // No online vector source can be selected implicitly or by theme alone.
     if (!anyOnline && !QFileInfo::exists(localPath)) {
         qCritical() << "OFFLINE_FIXTURE_MISSING" << localPath;
@@ -122,7 +128,7 @@ int main(int argc, char **argv) {
     // Reject additional/private fields and any malformed coordinates.
     QVariantList fixtureRecords;
     if (fixtureHubs) {
-        QFile fixture(QStringLiteral(COMPANY_PROBE_HUB_FIXTURE_PATH));
+        QFile fixture(COMPANY_ASSET("fixture-hubs.json", COMPANY_PROBE_HUB_FIXTURE_PATH));
         if (!fixture.open(QIODevice::ReadOnly) || fixture.size() > 4096) {
             qCritical() << "FIXTURE_READ_FAILED";
             return 10;
@@ -178,7 +184,7 @@ int main(int argc, char **argv) {
         QProcess ownerReader;
         ownerReader.setProgram(QStringLiteral("/usr/bin/python3"));
         ownerReader.setArguments({
-            QStringLiteral(COMPANY_OWNER_MAP_READONLY_SCRIPT),
+            COMPANY_ASSET("CompanyHubMapReadOnly.py", COMPANY_OWNER_MAP_READONLY_SCRIPT),
             QStringLiteral("--owner-local-view")
         });
         ownerReader.start();

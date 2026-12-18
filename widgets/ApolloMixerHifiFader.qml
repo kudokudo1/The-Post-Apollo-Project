@@ -6,6 +6,7 @@ import "../components"
 Item {
     id: strip
     property var insetPlastic: null
+    property color gripColor: Colors.white
     property var volumeActionPlastic: null
     required property bool monitoring
     property bool horizontalPresentation: false
@@ -134,6 +135,7 @@ Item {
     }
     SelectorSlider {
         insetPlastic: strip.insetPlastic
+        handleColor: strip.gripColor
         id: scale
         objectName: "hifi-owned-volume-fader"
         anchors.top: strip.horizontalPresentation ? parent.top : status.bottom

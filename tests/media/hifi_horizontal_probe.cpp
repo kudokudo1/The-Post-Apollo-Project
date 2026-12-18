@@ -64,11 +64,14 @@ public:
   if (item && item->window() && QGuiApplication::platformName()=="offscreen")
     QTest::keyClick(item->window(),Qt::Key_Right);
  }
- Q_INVOKABLE bool pixels(QQuickItem *thumb) {
+ Q_INVOKABLE bool pixels(QQuickItem *thumb, const QColor &pigment) {
   if (!thumb || !thumb->window() || QGuiApplication::platformName()!="offscreen") return false;
   const auto p=thumb->mapToScene({3,3}).toPoint();
   auto im=thumb->window()->grabWindow();
-  return im.valid(p) && im.pixelColor(p).lightness()>125;
+  if (!im.valid(p) || !pigment.isValid()) return false;
+  const QColor actual=im.pixelColor(p);
+  return qAbs(actual.red()-pigment.red())<=8 && qAbs(actual.green()-pigment.green())<=8
+      && qAbs(actual.blue()-pigment.blue())<=8;
  }
 };
 class Plugin : public QQmlExtensionPlugin {

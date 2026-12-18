@@ -65,7 +65,12 @@ assert "MprisPlaybackAdapter {" in deck
 assert "readonly property var hubMediaController: playbackController" in deck
 assert "readonly property var hubMediaController: headless" not in deck
 assert 'playbackController: loadedMpdRoute === "shared" ? sharedMpd' in deck
-assert "acknowledged.source === expected.source && acknowledged.id === expected.id" in deck
+assert "pendingLoadController !== controller" in deck
+assert "controller.permittedRoute && controller.routeKey === pendingLoadRouteKey" in deck
+assert "!exactRoute || !validIdentity || !matchesLoadRef(acknowledged, expected)" in deck
+assert "!matchesLoadRef(accepted?.ref, expected)" in deck
+assert "actual.source !== expected.source" in deck
+assert 'actual.source === "radio-browser" && uuid.test(actual.id) && uuid.test(expected.id)' in deck
 assert "readonly property string hubSelectedMprisBusName: mediaAdapter.selectedBusName" in deck
 assert "readonly property var hubMediaController: deckPanel.hubMediaController" in media_dock
 assert "readonly property string hubSelectedMprisBusName:" in media_dock

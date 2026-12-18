@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import "../components"
 import "../widgets"
 import "../services/hospital"
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // TRASH // Bottom-left utility backed by the user's existing GIO Trash.
 // The 50x50 dock button retains Power's exact edge clearances; the panel is
@@ -901,8 +902,12 @@ PanelWindow {
 
     // Four chassis sizes share ONE mapped PanelWindow. The dock button never
     // changes its 50x50 geometry or 25px-left/20px-bottom position.
-    property string chassisSize: "compact"
+    property int sizeTick: 0
     readonly property var chassisSizes: ["compact", "medium", "large", "full"]
+    // Keep the established inner interaction profiles until their actual
+    // notches. Full is the shell's tray sentinel, never a near-max width.
+    readonly property string chassisSize:
+        sizeTick === 100 ? "full" : sizeTick >= 67 ? "large" : sizeTick >= 33 ? "medium" : "compact"
     readonly property int usableWidth: screen ? screen.width : 2560
     readonly property int usableHeight: screen ? screen.height : 1440
     // Top bar is 70px; keep a 10px gap below it. The bottom-anchored
@@ -916,17 +921,20 @@ PanelWindow {
         activeMode === "cleanup" && !!cameraCleanupController
         && cameraCleanupController.cleanupQueueOpen
         && (chassisSize === "compact" || chassisSize === "medium")
-    readonly property int frameWidth: Math.max(320, Math.min(
-        chassisSize === "compact" ? 420
-        : chassisSize === "medium" ? 620
-        : chassisSize === "large" ? 900 : usableWidth - 55,
-        usableWidth - 55))
-    readonly property int frameHeight: Math.max(330, Math.min(
-        chassisSize === "compact" ? 450
-        : chassisSize === "medium" ? 570
-        : chassisSize === "large" ? 730
-        : usableHeight - fullHeightReserve,
-        usableHeight - fullHeightReserve))
+    readonly property var sizeStops: chassisSizes.map((level,index) => {
+        const widthBudget = usableWidth - 55;
+        const heightBudget = usableHeight - fullHeightReserve;
+        const targetWidth = [420, 620, 900, widthBudget][index];
+        const targetHeight = [450, 570, 730, heightBudget][index];
+        return {
+            tick: [0, 33, 67, 100][index], label: level.toUpperCase(),
+            width: Math.max(320, Math.min(targetWidth, widthBudget)),
+            height: Math.max(330, Math.min(targetHeight, heightBudget))
+        };
+    })
+    readonly property var sizeFrame: ResizeCurve.sample(sizeTick, sizeStops)
+    readonly property int frameWidth: sizeFrame.width
+    readonly property int frameHeight: sizeFrame.height
     readonly property bool burnWarning:
         confirmMode !== "" || pendingAction === "burn"
         || pendingAction === "burn-all" || pendingAction === "burn-combined"
@@ -934,17 +942,15 @@ PanelWindow {
         || researchPending === "burn" || researchPending === "burn-all"
         || burnUiStage !== ""
 
-    function requestChassisSize(level) {
-        if (!menuOpen || chassisSizes.indexOf(level) < 0 || level === chassisSize)
+    function requestSizeTick(tick) {
+        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
             return false;
-        chassisSize = level;
+        sizeTick = tick;
         return true;
     }
-
-    function stepChassis(direction) {
-        const index = chassisSizes.indexOf(chassisSize);
-        chassisSize = chassisSizes[Math.max(0, Math.min(
-            chassisSizes.length - 1, index + direction))];
+    function requestChassisSize(level) {
+        const index = chassisSizes.indexOf(level);
+        return index >= 0 && requestSizeTick(sizeStops[index].tick);
     }
 
     property bool busy: false
@@ -1787,7 +1793,12 @@ PanelWindow {
         managedDividerColor: Colors.cyan
         soulExplanation: "Trash++ hosts cleanup, archive, recoverable Trash and reviewed Burn. The header does not authorize file operations."
         prismExplanation: "Green identifies the inventory; orange border and red glow warn of armed destructive operations. The feed badge reports actual index health."
-        currentSize: trashLauncher.chassisSize
+        currentSize: trashLauncher.sizeStops.some(stop => stop.tick === trashLauncher.sizeTick)
+            ? trashLauncher.chassisSize : "custom"
+        tesseractResizeParent: true
+        tesseractResizeProgress: trashLauncher.sizeTick
+        tesseractResizeStops: trashLauncher.sizeStops
+        onManagedResizeProgressRequested: tick => trashLauncher.requestSizeTick(tick)
         sizeOptions: trashLauncher.chassisSizes.map(level => ({
             id: level, label: level.toUpperCase()
         }))
@@ -2243,6 +2254,7 @@ PanelWindow {
                 // redirect to the Camera window and no cloned queue.
                 Flickable {
                     id: cleanupPageViewport
+                    objectName: "trashCleanupPageViewport"
                     anchors.fill: parent
                     // Compact keeps a pinned scroll rail beneath the content.
                     // Hunt and Swipe retain their own pointer gestures.
@@ -2289,6 +2301,8 @@ PanelWindow {
                             sourceComponent: Component {
                                 CameraCleanupView {
                                     camera: trashLauncher.cameraCleanupController
+                                    hostedCompactLayout: trashLauncher.chassisSize === "compact"
+                                    hostedNarrowQueue: trashLauncher.cleanupQueueFocused
                                 }
                             }
                         }

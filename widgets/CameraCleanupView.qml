@@ -15,11 +15,15 @@ Column {
     // The 420px Trash++ chassis is a genuine narrow workspace. Keep all
     // Camera-owned actions, but do not force the wide two-column preview
     // or lengthy filter labels into it.
-    readonly property bool compactHosted: width <= 450
+    // Trash's intermediate geometry must keep its active layout profile
+    // until the next original notch. Other hosts keep their local criteria.
+    property bool hostedCompactLayout: false
+    property bool hostedNarrowQueue: false
+    readonly property bool compactHosted: hostedCompactLayout || width <= 450
     // In the two narrow Trash chassis, VIEW QUEUE becomes a focused
     // review page. The mode/search/filter controls are still available
     // after BACK TO MODE, but cannot push the final TRASH action offscreen.
-    readonly property bool queueFocused: camera.cleanupQueueOpen && width < 640
+    readonly property bool queueFocused: camera.cleanupQueueOpen && (hostedNarrowQueue || width < 640)
     // Camera owns every queue item and file action. This component only
     // renders and selects, and now lives INSIDE the Trash++ PanelWindow.
     function focusSwipe() {
@@ -283,6 +287,7 @@ Column {
                     height: Math.max(40, cleanupWorkArea.height - 112)
                     ListView {
                         id: cleanupQueuedList
+                        objectName: "cameraCleanupQueuedList"
                         anchors.fill: parent
                         anchors.rightMargin: 21
                         clip: true
@@ -336,6 +341,7 @@ Column {
                 // The actual one-use plan/GIO move stays Camera-owned.
                 TrashLifecycleActionDeck {
                     id: cleanupQueueTrashReviewDeck
+                    objectName: "cameraCleanupQueueTrashReviewDeck"
                     width: parent.width
                     height: 36
                     actionWidth: width

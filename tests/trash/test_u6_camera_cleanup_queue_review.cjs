@@ -170,7 +170,8 @@ test("compact and medium VIEW QUEUE keep TRASH inside the visible viewport",()=>
     assert.match(trash,/property bool cleanupQueueFocused:/);
     assert.match(trash,/contentHeight: trashLauncher\.cleanupQueueFocused\s*\? height/);
     assert.match(trash,/!cleanupQueueFocused\s*&& \(chassisSize === "compact"/);
-    assert.match(cleanup,/property bool queueFocused: camera\.cleanupQueueOpen && width < 640/);
+    assert.match(cleanup,/property bool queueFocused: camera\.cleanupQueueOpen && \(hostedNarrowQueue \|\| width < 640\)/);
+    assert.match(trash,/hostedNarrowQueue: trashLauncher\.cleanupQueueFocused/);
     assert.match(cleanup,/id: cleanupModeRow[\s\S]{0,140}visible: !cleanupPage\.queueFocused/);
     assert.match(cleanup,/cleanupPage\.height - 24 - 38\s*- 2 \* cleanupPage\.spacing/);
 

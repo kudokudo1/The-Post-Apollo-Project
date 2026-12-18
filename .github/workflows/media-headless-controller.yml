@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "widgets/MediaDeckW.qml"
+      - "widgets/MediaDeckMprisStreamGain.qml"
       - "components/DeckButton.qml"
       - "components/PlaybackTransportKey.qml"
       - "components/MediaTransportGlyph.qml"
@@ -386,7 +387,7 @@ jobs:
                           deck.housingMaterial.recess === finish.recess &&
                           deck.plasticMaterial.base !== finish.base) {
                           deck.transportMode = "mpris";
-                          const mprisLabels = labels.concat(["NEXT PLAYER", "ARM TEST", "NEXT STREAM", "MUTE / 3S", "VOLUME / 3S"]);
+                          const mprisLabels = labels.concat(["NEXT PLAYER", "CHOOSE STREAM", "MUTE", "VOLUME"]);
                           const mprisKeys = {};
                           keyVariants(deck.contentItem, mprisLabels, mprisKeys);
                           if (well.backingEnabled || !mprisLabels.every(label => mprisKeys[label] &&
@@ -405,8 +406,8 @@ jobs:
                               Qt.quit();
                               return;
                           }
-                          const mprisInk = named(mprisKeys["MUTE / 3S"], "actionButtonRenderedLabel");
-                          if (!mprisInk || !mprisInk.text.includes(Components.Colors.white.toString())) {
+                          const mprisInk = named(mprisKeys["MUTE"], "actionButtonRenderedLabel");
+                          if (!mprisInk || !isUnpowered(mprisKeys["MUTE"]) || !isUnpowered(mprisKeys["VOLUME"])) {
                               console.error("HIFI_RENDERED_MPRIS_INK_FAIL");
                               Qt.quit();
                               return;
@@ -436,38 +437,38 @@ jobs:
                           return;
                       }
                       console.info("HIFI_TRANSPORT_LAYOUT_PASS");
-                      const rail = named(deck.contentItem, "mediaDeckMprisExperimentRail");
+                      const rail = named(deck.contentItem, "mediaDeckEmpressAudioRail");
                       const trackLabel = named(deck.contentItem, "mediaDeckDisplayTrack");
-                      if (!rail || !trackLabel || rail.visible || !deck.menuOpen || deck.audioCandidateInputs.length) {
-                          console.error("HIFI_MPRIS_EXPERIMENT_FIXTURE_FAIL");
+                      if (!rail || !trackLabel || rail.visible || !deck.menuOpen || deck.empressStream) {
+                          console.error("HIFI_MPRIS_STREAM_FIXTURE_FAIL");
                           Qt.quit();
                           return;
                       }
                       deck.transportMode = "mpris";
-                      const buttons = ["arm","next","mute","volume"].map(action =>
-                          named(rail, "mediaDeckMprisExperiment_" + action));
-                      if (!rail.visible || buttons.some(key => !key || !key.available) ||
+                      const buttons = ["choose","mute","volume"].map(action =>
+                          named(rail, "mediaDeckEmpressAudio_" + action));
+                      if (!rail.visible || buttons.some(key => !key || key.available) ||
                           trackLabel.x + trackLabel.width > rail.x - 4 ||
                           rail.x + rail.width > rail.parent.width + 1 ||
                           buttons.slice(1).some((key,i) => key.y <= buttons[i].y)) {
-                          console.error("HIFI_MPRIS_EXPERIMENT_RAIL_FAIL");
+                          console.error("HIFI_MPRIS_STREAM_RAIL_FAIL");
                           Qt.quit();
                           return;
                       }
                       input.mouseClick(buttons[1], buttons[1].width / 2, buttons[1].height / 2);
-                      if (deck.audioTestStatus !== "NO AUDIO STREAMS TO SELECT" || deck.audioTestArmed ||
-                          deck.manualAudioBinding !== null) {
-                          console.error("HIFI_MPRIS_EXPERIMENT_ROUTE_FAIL", deck.audioTestStatus);
+                      if (!deck.empressStream || deck.empressStream.ticket ||
+                          deck.empressAudioStatus !== "SELECT AN EMPRESS PLAYER") {
+                          console.error("HIFI_MPRIS_STREAM_ROUTE_FAIL", deck.empressAudioStatus);
                           Qt.quit();
                           return;
                       }
                       deck.transportMode = "mpd";
-                      if (rail.visible) {
-                          console.error("HIFI_MPRIS_EXPERIMENT_HIDE_FAIL");
+                      if (rail.visible || deck.empressStream) {
+                          console.error("HIFI_MPRIS_STREAM_HIDE_FAIL");
                           Qt.quit();
                           return;
                       }
-                      console.info("HIFI_MPRIS_EXPERIMENT_RAIL_PASS");
+                      console.info("HIFI_MPRIS_STREAM_RAIL_PASS");
                       const frame = named(deck.contentItem, "mediaDeckHousingFrame");
                       if (!frame || !deck.visible || frame.radius !== 0 || frame.fillOpacity !== 0 || frame.borderWidth !== 0 ||
                           frame.width !== deck.panelWidth || frame.height !== deck.panelHeight + deck.managedHeaderHeight) {
@@ -640,7 +641,7 @@ jobs:
           grep -q 'INFO qml: HIFI_HEADER_KEYS_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_ENGRAVED_HOUSING_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UNPOWERED_KEYS_PASS' "$work/log"
-          grep -q 'INFO qml: HIFI_MPRIS_EXPERIMENT_RAIL_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_MPRIS_STREAM_RAIL_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_TRANSPORT_LAYOUT_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_SHARED_PLAYBACK_GRID_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_UPPER_KEYS_PASS' "$work/log"

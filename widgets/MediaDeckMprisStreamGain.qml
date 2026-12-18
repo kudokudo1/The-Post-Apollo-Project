@@ -10,8 +10,12 @@ FocusScope {
     property var insetPlastic: null
     property var player: null
     readonly property string playerBus: player ? String(player.dbusName || "") : ""
+    readonly property string trackIdentity: {
+        const id = player ? String(player.metadata?.["mpris:trackid"] || "") : "";
+        return id === "/org/mpris/MediaPlayer2/TrackList/NoTrack" ? "" : id;
+    }
     readonly property string selection: player && Number.isInteger(player.uniqueId)
-        ? playerBus + "#" + player.uniqueId : ""
+        ? JSON.stringify([playerBus, player.uniqueId, trackIdentity]) : ""
     property var ticket: null
     property var gestureTicket: null
     property var pending: null
@@ -30,8 +34,18 @@ FocusScope {
     readonly property var audio: chosen && chosen.audio ? chosen.audio : null
     readonly property bool playableSelection: !!selection && /^(?::[A-Za-z0-9_.-]+|org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+)$/.test(playerBus)
     readonly property bool sliderHasFocus: slider.activeFocus
+    readonly property bool canChoose: playableSelection && graphReady && !pending
+    readonly property bool canMute: !!audio && typeof audio.muted === "boolean" && !pending
+    readonly property bool canSetVolume: !!audio && Number.isFinite(audio.volume) && audio.volume >= 0 && !pending
+    readonly property bool muted: !!audio && audio.muted === true
+    readonly property string statusText: notice || (!playableSelection ? "SELECT AN EMPRESS PLAYER"
+        : !graphReady ? "AUDIO GRAPH UNAVAILABLE"
+        : audio ? "MANUAL STREAM // " + Math.round(audio.volume * 100) + "%"
+        : "NO VERIFIED MATCH / CHOOSE STREAM")
 
     function snapshot(owner) {
+        // Stock MPRIS and the graph provide no tab-to-stream binding.
+        // An existing verified-direct policy is not evidence by itself.
         return { graphEpoch: graphEpoch, session: {
             uniqueOwner: owner, selection: selection, directAttribution: false
         }, nodes: rows };
@@ -51,6 +65,13 @@ FocusScope {
     }
     onPlayerChanged: invalidate()
     onSelectionChanged: invalidate()
+    Connections {
+        target: gain.player
+        ignoreUnknownSignals: true
+        function onMetadataChanged() {
+            if (!gain.trackIdentity) gain.invalidate();
+        }
+    }
     onGraphReadyChanged: {
         graphEpoch = {};
         invalidate();
@@ -68,13 +89,27 @@ FocusScope {
             "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", playerBus]);
         return true;
     }
+    function chooseStream() {
+        if (!canChoose) return false;
+        popup.open();
+        return true;
+    }
+    function focusVolume() {
+        if (!canSetVolume) return false;
+        slider.forceActiveFocus();
+        return true;
+    }
+    function toggleMute() {
+        if (!canMute) return false;
+        return resolve({kind: "mute", ticket: ticket, wasMuted: muted});
+    }
     function pick(node) {
         if (!popup.opened || !node || !node.ready || !Exact.serial(node.properties["object.serial"]))
             return false;
         return resolve({kind: "pick", node: node});
     }
     function setGain(amount) {
-        if (!chosen || !audio || !Number.isFinite(amount) || amount < 0
+        if (!canSetVolume || !Number.isFinite(amount) || amount < 0
                 || amount > Math.max(100, Math.ceil(audio.volume * 100))
                 || (slider.stepGestureActive && gestureTicket !== ticket))
             return false;
@@ -107,15 +142,25 @@ FocusScope {
                     return;
                 }
                 const node = request.ticket === gain.ticket ? Exact.revalidate(snapshot, request.ticket) : null;
-                if (!node || !node.audio || !Number.isFinite(node.audio.volume)
-                        || request.amount > Math.max(100, Math.ceil(node.audio.volume * 100))) {
+                if (!node || !node.audio) {
                     gain.invalidate();
                     gain.notice = "RESELECT STREAM";
                     return;
                 }
-                if (Math.abs(node.audio.volume - request.amount / 100) > .0001)
-                    node.audio.volume = request.amount / 100;
-                // Live audio.volume is the readback; no optimistic replacement.
+                if (request.kind === "mute") {
+                    if (typeof node.audio.muted !== "boolean" || node.audio.muted !== request.wasMuted) {
+                        gain.notice = "MUTE STATE CHANGED / TRY AGAIN";
+                        return;
+                    }
+                    node.audio.muted = !request.wasMuted;
+                    gain.notice = "";
+                } else if (request.kind === "set" && Number.isFinite(node.audio.volume)
+                        && request.amount <= Math.max(100, Math.ceil(node.audio.volume * 100))) {
+                    if (Math.abs(node.audio.volume - request.amount / 100) > .0001)
+                        node.audio.volume = request.amount / 100;
+                    gain.notice = "";
+                }
+                // Live audio.volume/muted provide readback; never substitute a neighbor.
         }
     }
     SelectorSlider {
@@ -124,7 +169,7 @@ FocusScope {
         objectName: "mpris-explicit-volume-slider"
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: selector.left; rightMargin: 8 }
         selectorProfile: "step"
-        horizontalStepPresentation: true
+        horizontalLayout: true
         enabledSlider: !!gain.audio && Number.isFinite(gain.audio.volume) && gain.audio.volume >= 0
         currentValue: enabledSlider ? gain.audio.volume * 100 : 0
         minimumValue: 0
@@ -143,9 +188,9 @@ FocusScope {
         label: gain.audio ? "STREAM // " + Math.round(gain.audio.volume * 100) + "%" : (gain.notice || "CHOOSE STREAM")
         accentColor: Colors.cyan
         selected: popup.opened
-        available: gain.playableSelection && gain.graphReady
+        available: gain.canChoose
         Accessible.name: "Manually choose a live playback stream; not automatically associated with this player"
-        onLeftClicked: popup.opened ? popup.close() : popup.open()
+        onLeftClicked: popup.opened ? popup.close() : gain.chooseStream()
     }
     Controls.Popup {
         id: popup
@@ -161,7 +206,7 @@ FocusScope {
             spacing: 4
             GohuText {
                 width: parent.width
-                text: "MANUAL STREAM // NOT VERIFIED AS THIS PLAYER"
+                text: "MANUAL STREAM // MAY INCLUDE MULTIPLE TABS"
                 textFormat: Text.PlainText
                 font.pixelSize: 9
                 color: Colors.cyan

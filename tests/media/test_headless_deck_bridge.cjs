@@ -57,10 +57,16 @@ test("live streams disallow seek/next and transport requires ownership", () => {
     assert.match(deck, /!deck\.playbackController\.busy/);
 });
 
-test("original browser audio experiment remains isolated to MPRIS", () => {
-    assert.match(deck, /transportMode\s*!==\s*"mpris"/);
-    assert.match(deck, /id: audioExperimentRail[\s\S]*?visible: deck\.transportMode === "mpris"\s+enabled: visible/);
-    assert.match(deck, /audioProbe\.refresh\(\)/);
+test("Empress exposes persistent audio controls only for a pinned exact stream", () => {
+    assert.match(deck, /id: empressAudioRail[\s\S]*?visible: deck\.transportMode === "mpris"\s+enabled: visible/);
+    assert.match(deck, /id: externalStreamGain[\s\S]*?active: deck\.menuOpen && deck\.transportMode === "mpris"/);
+    assert.doesNotMatch(deck, /temporary_audio_test|audioProbe|AUTO_TITLE|set-sink-input|\/ 3S/);
+    const stream = fs.readFileSync(path.join(base, "widgets/MediaDeckMprisStreamGain.qml"), "utf8");
+    assert.match(stream, /directAttribution: false/);
+    assert.match(stream, /GetNameOwner[\s\S]*?Exact\.revalidate\(snapshot, request\.ticket\)/);
+    assert.match(stream, /node\.audio\.muted = !request\.wasMuted/);
+    assert.match(stream, /node\.audio\.volume = request\.amount \/ 100/);
+    assert.doesNotMatch(stream, /player\.volume|pactl|wpctl/);
 });
 
 test("background snapshot polling never flashes or disables radio cassette controls", () => {
@@ -286,7 +292,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(shelf, /shelfMaterial: Colors\.shelfPlastic/);
     assert.match(deck, /idleFillColor: deck\.plasticMaterial\.base/);
     const middle = deck.slice(deck.indexOf("id: displaySection"), deck.indexOf("id: controlSection"));
-    const railStart = middle.indexOf("id: audioExperimentRail");
+    const railStart = middle.indexOf("id: empressAudioRail");
     const railEnd = middle.indexOf("id: resultViewport", railStart);
     assert.ok(railStart > 0 && railEnd > railStart);
     const panelBody = middle.slice(0, railStart) + middle.slice(railEnd);
@@ -294,7 +300,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(panelBody, /id: hifiSetup[\s\S]*?material: deck\.plasticMaterial/);
     assert.equal((panelBody.match(/\bplasticMaterial\b/g) || []).length, 1);
     const rail = middle.slice(railStart, railEnd);
-    assert.match(rail, /mediaDeckMprisExperiment_[\s\S]*?plasticMaterial:/);
+    assert.match(rail, /mediaDeckEmpressAudio_[\s\S]*?plasticMaterial:/);
     assert.doesNotMatch(rail, /PlasticTopDeck|PlasticGrain/);
     assert.match(middle, /id: grooveCassette/);
     assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
@@ -302,8 +308,8 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(controls, /fillVisible: false\s*borderVisible: false/);
     assert.match(controls, /objectName: "mediaDeckControlMountingWell"[\s\S]*?backingEnabled: !deck\.moldedTransportControls[\s\S]*?visible: backingEnabled && modelData\.visible/);
     assert.match(controls, /moldedKeys: deck\.moldedTransportControls/);
-    assert.match(deck, /id: audioExperimentRail[\s\S]*?visible: deck\.transportMode === "mpris"[\s\S]*?onClicked: deck\.handleAudioExperiment/);
-    assert.doesNotMatch(controls, /handleAudioExperiment/);
+    assert.match(deck, /id: empressAudioRail[\s\S]*?visible: deck\.transportMode === "mpris"[\s\S]*?onClicked: \{[\s\S]*?stream\.toggleMute/);
+    assert.doesNotMatch(controls, /temporary_audio_test/);
     assert.match(controls, /PlaybackTransportKey\s*\{[\s\S]*?compactMaterial: deck\.plasticMaterial/);
     assert.match(controls, /onTriggered: if \(canControl\) deck\.runTransport\(modelData\.action\)/);
     const renderSwitch = fs.readFileSync(path.join(base, "components/PlaybackTransportKey.qml"), "utf8");

@@ -5,6 +5,11 @@ on:
       - "services/media/MprisExactStreamSelection.js"
       - "tests/media/test_mpris_exact_stream_selection.cjs"
       - "tests/media/fixtures/MprisExactStreamNative.qml"
+      - "widgets/MediaDeckMprisStreamGain.qml"
+      - "widgets/MediaDeckW.qml"
+      - "tests/media/fixtures/EmpressExactStreamControlsNative.qml"
+      - "tests/media/fixtures/EmpressMprisFixture.py"
+      - "tests/media/run_empress_exact_stream_native.sh"
       - ".github/workflows/mpris-exact-native-stream.yml"
 permissions:
   contents: read
@@ -91,3 +96,24 @@ jobs:
           await_marker MPRIS_EXACT_NATIVE_STREAM_PASS
           wait "$witness"
           grep -E 'INFO qml: MPRIS_EXACT_(WAIT_REMOVE|WAIT_REPLACE|NATIVE_STREAM_PASS)' "$work/qs.log"
+
+  connected-deck-controls:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False pipewire pipewire-utils wireplumber sway quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtwayland qt6-qt5compat qt6-qtsvg git util-linux python3 python3-dbus python3-gobject dbus-daemon mesa-dri-drivers
+      - uses: actions/checkout@v4
+      - name: Verify Empress mute and volume never retarget a replacement
+        run: |
+          set -euo pipefail
+          test ! -e /dev/snd
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          chmod 755 "$runner"
+          install -m 755 "$(command -v sway)" "$runner/sway-headless"
+          runuser -u nobody -- env EMPRESS_FIXTURE_SWAY="$runner/sway-headless" \
+            dbus-run-session bash "$PWD/tests/media/run_empress_exact_stream_native.sh" --private-bus

@@ -77,9 +77,10 @@ DeckButton {
         HardKeySurface {
             objectName: "mediaDeckTransportSocket"
             chamfer: 3
-            color: key.recessedUnavailable ? Qt.darker(key.compactMaterial.recess, 2.6) : key.compactMaterial.recess
+            // Socket depth belongs to the housing, not to the action state.
+            color: key.compactStateSpill ? Qt.darker(key.compactMaterial.recess, 2.6) : key.compactMaterial.recess
             edgeWidth: 1
-            edgeInk: key.recessedUnavailable ? Qt.darker(key.compactMaterial.recess, 1.7) : key.compactMaterial.edge
+            edgeInk: key.compactStateSpill ? Qt.darker(key.compactMaterial.recess, 1.7) : key.compactMaterial.edge
             // Sample only a hard-cut outline behind the solid socket. The
             // glow can spill beyond it without washing the recessed plastic.
             Loader {
@@ -110,11 +111,12 @@ DeckButton {
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
                 color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
-                opacity: key.recessedUnavailable ? 0.28 : 0.58
+                opacity: key.compactStateSpill && !key.compactSpillActive ? 0.28 : 0.58
             }
             HardKeySurface {
-                // Upper wall between the original socket rim and the solid cap.
-                visible: key.recessedUnavailable
+                // The same cut wall shows around either cap; availability changes only the key.
+                objectName: "mediaDeckTransportSocketWall"
+                visible: key.compactStateSpill
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 2 }
                 height: 4
                 chamfer: 2

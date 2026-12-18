@@ -9,6 +9,7 @@ FocusScope {
     id: gain
     property var insetPlastic: null
     property color gripColor: Colors.white
+    property bool facetedGrip: false
     property var volumeActionPlastic: null
     property var player: null
     readonly property string playerBus: player ? String(player.dbusName || "") : ""
@@ -168,6 +169,7 @@ FocusScope {
     SelectorSlider {
         insetPlastic: gain.insetPlastic
         handleColor: gain.gripColor
+        facetedJoystickGrip: gain.facetedGrip
         id: slider
         objectName: "mpris-explicit-volume-slider"
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: selector.left; rightMargin: 8 }

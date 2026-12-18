@@ -1622,6 +1622,7 @@ PanelWindow {
 
                         MediaDeckSeekBar {
                             gripColor: Colors.joystickFaceGray
+                            facetedGrip: true
                             id: seekBar
                             showStripReadout: false
                             insetPlastic: deck.sliderPlastic
@@ -1709,6 +1710,7 @@ PanelWindow {
 
                     ApolloMixerHifiFader {
                         gripColor: Colors.joystickFaceGray
+                        facetedGrip: true
                         id: ownedGain
                         volumeActionPlastic: deck.plasticMaterial
                         insetPlastic: deck.sliderPlastic
@@ -1736,6 +1738,7 @@ PanelWindow {
                         active: deck.menuOpen && deck.transportMode === "mpris"
                         sourceComponent: MediaDeckMprisStreamGain {
                             gripColor: Colors.joystickFaceGray
+                            facetedGrip: true
                             objectName: "mediaDeckEmpressStreamGain"
                             volumeActionPlastic: deck.plasticMaterial
                             insetPlastic: deck.sliderPlastic

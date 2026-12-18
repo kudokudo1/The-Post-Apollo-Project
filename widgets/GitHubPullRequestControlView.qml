@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs.components
 
 Rectangle {
@@ -338,6 +339,7 @@ Rectangle {
 
         property string label: ""
         property color accent: Colors.cyan
+        property bool glowLabel: false
         property bool enabledAction: true
         property bool selectedAction: false
         property string actionToken: ""
@@ -495,6 +497,16 @@ Rectangle {
             color: button.loading || button.loadingComplete
                    ? Colors.black : button.accent
             elide: Text.ElideRight
+            layer.enabled: visible && button.glowLabel && button.enabledAction
+                           && button.visualPhase === "idle"
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: button.accent
+                shadowOpacity: 0.8
+                shadowBlur: 0.55
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: 0
+            }
         }
 
         MouseArea {
@@ -928,7 +940,8 @@ Rectangle {
                             root.pullRequestDraft
                             ? "MARK READY"
                             : "MAKE DRAFT"
-                        accent: Colors.cyan
+                        accent: root.pullRequestDraft ? Colors.omnitrix : Colors.cyan
+                        glowLabel: root.pullRequestDraft
                         enabledAction:
                             root.hasTarget
                             && root.isOpen
@@ -1463,7 +1476,8 @@ Rectangle {
                     height: visible ? 28 : 0
                     actionToken: "draft-toggle"
                     label: "MARK READY"
-                    accent: Colors.cyan
+                    accent: Colors.omnitrix
+                    glowLabel: true
                     enabledAction: root.hasTarget && !root.lifecycleService.busy
                     onTriggered: root.markDraftReady()
                 }
@@ -1473,7 +1487,7 @@ Rectangle {
                     height: visible ? 78 : 0
                     fillColor: Colors.black
                     borderWidth: 1
-                    borderColor: Colors.red
+                    borderColor: Colors.orange
                     inset: 8
 
                     Row {
@@ -1491,7 +1505,7 @@ Rectangle {
                                     : "UNKNOWN HEAD"
                                   )
                             font.pixelSize: 10
-                            color: Colors.red
+                            color: Colors.orange
                             elide: Text.ElideRight
                         }
 
@@ -1513,7 +1527,7 @@ Rectangle {
                                 selectedAction:
                                     root.armedAction
                                         === "merge-" + modelData
-                                accent: Colors.red
+                                accent: Colors.orange
                                 enabledAction:
                                     root.hasTarget
                                     && root.isOpen

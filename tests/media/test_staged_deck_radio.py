@@ -82,9 +82,15 @@ class StagedRadioTests(unittest.TestCase):
         self.assertEqual(len(backend.queue_items), 2)
         with self.assertRaisesRegex(MediaBackendError, "Previous PLAY"):
             ctl.dispatch("load", {"ref": a})
+        local = {"source": "local-mpd", "kind": "track", "id": "music/one.ogg"}
+        queued_local = ctl.dispatch("load", {"ref": local})["loaded"]
+        self.assertEqual(queued_local["ref"], local)
         backend.play_id = original_play
         ctl.dispatch("play")
-        self.assertEqual(len(backend.queue_items), 2)
+        self.assertEqual(backend.playing_id, queued_local["queueId"])
+        ctl.dispatch("load", {"ref": b})
+        ctl.dispatch("play")
+        self.assertEqual(len(backend.queue_items), 3)
         self.assertNotEqual(backend.playing_id, playing)
 
     def test_unknown_addid_refuses_duplicate_and_shared_load_keeps_legacy_queue(self):

@@ -12,10 +12,13 @@ DeckButton {
     property string compactSeekBadge: ""
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
     property bool compactStateSpill: false
-    readonly property bool hollowUnavailable: compactStateSpill && !available
+    readonly property bool recessedUnavailable: compactStateSpill && !available
+    readonly property color unavailableInkFloor: "#090611"
+    readonly property color unavailableInkWall: "#040207"
     readonly property bool compactSpillActive: compactStateSpill && available && (hovered || pressed)
     readonly property bool compactTransport: compactMaterial !== null
-    readonly property color compactInk: !available || pressed ? Colors.black
+    readonly property color compactInk: recessedUnavailable ? unavailableInkFloor
+        : !available || pressed ? Colors.black
         : hovered ? Colors.orange : Colors.white
     readonly property color compactRim: pressed ? Colors.magenta
         : hovered ? (compactStateSpill ? Colors.yellow : Colors.cyan)
@@ -70,9 +73,9 @@ DeckButton {
         HardKeySurface {
             objectName: "mediaDeckTransportSocket"
             chamfer: 3
-            color: key.hollowUnavailable ? Qt.darker(key.compactMaterial.recess, 2.6) : key.compactMaterial.recess
+            color: key.recessedUnavailable ? Qt.darker(key.compactMaterial.recess, 2.6) : key.compactMaterial.recess
             edgeWidth: 1
-            edgeInk: key.hollowUnavailable ? Qt.darker(key.compactMaterial.recess, 1.7) : key.compactMaterial.edge
+            edgeInk: key.recessedUnavailable ? Qt.darker(key.compactMaterial.recess, 1.7) : key.compactMaterial.edge
             // Sample only a hard-cut outline behind the solid socket. The
             // glow can spill beyond it without washing the recessed plastic.
             Loader {
@@ -103,34 +106,48 @@ DeckButton {
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
                 color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
-                opacity: key.hollowUnavailable ? 0.28 : 0.58
+                opacity: key.recessedUnavailable ? 0.28 : 0.58
+            }
+            HardKeySurface {
+                // Upper wall between the original socket rim and the solid cap.
+                visible: key.recessedUnavailable
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 2 }
+                height: 4
+                chamfer: 2
+                color: key.unavailableInkWall
             }
             HardKeySurface {
                 objectName: "mediaDeckTransportInsetCap"
-                x: key.hollowUnavailable ? 4 : 2
-                y: key.hollowUnavailable ? 4 : key.pressed ? 3 : 2
+                x: key.recessedUnavailable ? 4 : 2
+                y: key.recessedUnavailable ? 5 : key.pressed ? 3 : 2
                 width: parent.width - 2 * x
-                height: parent.height - (key.hollowUnavailable ? 8 : 4)
+                height: parent.height - (key.recessedUnavailable ? 9 : 4)
                 chamfer: 2
-                color: key.hollowUnavailable ? Colors.dark : key.compactMaterial.base
+                color: key.recessedUnavailable ? Qt.darker(key.compactMaterial.base, 1.24) : key.compactMaterial.base
                 edgeWidth: 1
-                edgeInk: key.compactRim
+                edgeInk: key.recessedUnavailable ? Qt.darker(key.compactMaterial.edge, 1.6) : key.compactRim
                 PlasticGrain {
                     anchors.fill: parent
                     anchors.margins: 2
-                    visible: !key.hollowUnavailable
-                    strength: key.compactMaterial.grain.strength
+                    strength: key.compactMaterial.grain.strength * (key.recessedUnavailable ? 0.55 : 1)
                     density: key.compactMaterial.grain.density
                     mottleStrength: key.compactMaterial.grain.mottle
                 }
                 Rectangle {
                     x: 4; y: 3; width: parent.width - 8; height: 1
                     color: key.pressed ? Colors.magenta : key.compactMaterial.highlight
-                    opacity: key.hollowUnavailable ? 0.11 : key.pressed ? 0.30 : 0.60
+                    opacity: key.recessedUnavailable ? 0.11 : key.pressed ? 0.30 : 0.60
                 }
                 Rectangle {
                     x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
                     color: key.compactMaterial.recess
+                }
+                Rectangle {
+                    visible: key.recessedUnavailable
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom;
+                              leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
+                    height: 1
+                    color: Qt.alpha(key.compactMaterial.highlight, 0.25)
                 }
                 HardKeySurface {
                     anchors.fill: parent
@@ -149,11 +166,25 @@ DeckButton {
                         width: 27; height: 23
                         symbol: key.symbol
                         ink: key.compactInk
-                        engravedCut: Qt.darker(key.compactMaterial.recess, key.deeperCompactGlyph ? 1.60 : 1.30)
-                        engravedDepth: key.deeperCompactGlyph ? 1.95 : 1.40
-                        engravedLeftDepth: key.deeperCompactGlyph ? 0.90 : 0.55
-                        engravedLip: Qt.alpha(key.compactMaterial.highlight, key.available ? 0.65 : 0.90)
-                        stopColor: key.available ? Colors.red : key.compactMaterial.recess
+                        engravedCut: key.recessedUnavailable ? key.unavailableInkWall : Qt.darker(key.compactMaterial.recess, key.deeperCompactGlyph ? 1.60 : 1.30)
+                        engravedDepth: key.recessedUnavailable ? 2.25 : key.deeperCompactGlyph ? 1.95 : 1.40
+                        engravedLeftDepth: key.recessedUnavailable ? 1.10 : key.deeperCompactGlyph ? 0.90 : 0.55
+                        engravedLip: Qt.alpha(key.compactMaterial.highlight, key.recessedUnavailable ? 0.32 : key.available ? 0.65 : 0.90)
+                        stopColor: key.recessedUnavailable ? key.unavailableInkFloor : key.available ? Colors.red : key.compactMaterial.recess
+                    }
+                    Repeater {
+                        model: key.recessedUnavailable && key.compactSeekBadge.length > 0 ? 2 : 0
+                        delegate: GohuText {
+                            required property int index
+                            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
+                            anchors.horizontalCenterOffset: index === 0 ? 10 : 11.5
+                            anchors.verticalCenterOffset: index === 0 ? 2 : 4
+                            text: key.compactSeekBadge
+                            textFormat: Text.PlainText
+                            font.pixelSize: 8
+                            color: index === 0 ? key.unavailableInkWall : Qt.alpha(key.compactMaterial.highlight, 0.32)
+                            Accessible.ignored: true
+                        }
                     }
                     GohuText {
                         objectName: "mediaDeckTransportSeekBadge"
@@ -171,7 +202,7 @@ DeckButton {
                     objectName: "mediaDeckTransportArtworkHalo"
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
-                    requestedVisible: key.pressed || key.hovered
+                    requestedVisible: !key.recessedUnavailable && (key.pressed || key.hovered)
                     color: key.pressed ? Colors.magenta
                         : key.compactStateSpill ? Colors.orange : Colors.yellow
                     radius: key.compactStateSpill ? (key.pressed ? 8 : 7) : 5

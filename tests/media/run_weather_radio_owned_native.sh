@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 d=$(mktemp -d /var/tmp/pa-weather-audio-test.XXXXXX)
 trap 'rm -rf -- "$d"' EXIT
 host_net=$(readlink /proc/self/ns/net)
-env -i PATH=/usr/bin:/bin LANG=C.UTF-8 /usr/bin/unshare -Urnmp --fork --mount-proc \
+env -i PATH=/usr/bin:/bin LANG=C.UTF-8 PA_MOUNT_WEATHER_ROUTE="${PA_MOUNT_WEATHER_ROUTE:-0}" /usr/bin/unshare -Urnmp --fork --mount-proc \
     bash -s -- "$d" "$root" "$host_net" <<'FIXTURE'
 set -euo pipefail
 d=$1 root=$2 host_net=$3

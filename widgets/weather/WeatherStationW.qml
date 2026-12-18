@@ -5,6 +5,7 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
 import "../../services/weather" as WeatherServices
+import "../../services/media" as MediaServices
 import "../../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "StationOfficialAlertPolicy.js" as OfficialAlertPolicy
 import "StationWeatherSubjectPanelPolicy.js" as SubjectPanelPolicy
@@ -20,6 +21,8 @@ import "../../services/favorites/FavoritesExactNavigationPolicy.js" as ExactNavi
 
 PanelWindow {
     id: weatherStation
+
+    MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
 
     property var weatherService: null
     property var spaceService: null
@@ -1230,6 +1233,7 @@ PanelWindow {
             clip: true
 
             StationSubjectNavigator {
+                weatherRadioOwner: ownedWeatherRadio
                 id: subjectNavigator
                 celestialSource: celestialVisualService
                 anchors.fill: parent

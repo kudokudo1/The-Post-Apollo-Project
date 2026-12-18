@@ -1,0 +1,176 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "HifiSetupPolicy.js" as OutputPolicy
+
+// One instance belongs to WeatherStationW, not either transient radio view.
+Item {
+    id: radio
+    visible: false
+    property bool separate: false
+    property string peer: ""
+    property string phase: "shared"
+    property string pending: ""
+    property var snapshot: null
+    property var gain: null
+    property string errorText: ""
+    property string message: "CHOOSE A WEATHER STATION"
+    readonly property bool busy: pending !== "" || phase === "starting"
+    readonly property bool ready: phase === "ready"
+    readonly property var loaded: snapshot?.loaded ?? null
+    readonly property var browse: snapshot?.browse ?? null
+    readonly property var selection: snapshot?.selection ?? null
+    readonly property bool ownsPlayback: snapshot?.session?.ownedByController === true
+    readonly property string playbackState: String(snapshot?.session?.state ?? "unloaded")
+
+    function paths(name) {
+        return Quickshell.shellPath("scripts/media/" + name);
+    }
+    function start(node) {
+        if (phase === "ready" || owner.running || busy) return false;
+        const tuple = OutputPolicy.outputTuple(node);
+        if (!tuple) return false;
+        separate = true;
+        phase = "starting";
+        errorText = "";
+        owner.command = ["/usr/bin/python3", "-B", paths("dedicated_weather_radio_owner.py"),
+                         "--run", "--sink-node", tuple.name, "--sink-serial", tuple.serial];
+        owner.running = true;
+        startup.restart();
+        return true;
+    }
+    function useShared() {
+        if (busy) return false;
+        separate = false; // A routing choice is never a stop operation.
+        return true;
+    }
+    function useSeparate() {
+        if (busy || !ready || !owner.running) return false;
+        separate = true;
+        issue("snapshot", {});
+        return true;
+    }
+    function issue(action, args) {
+        if (pending !== "" || !peer || (!ready && action !== "snapshot")) return false;
+        pending = action;
+        client.command = ["/usr/bin/python3", "-B", paths("weather_radio_client.py"),
+                          peer, action, JSON.stringify(args)];
+        client.running = true;
+        return true;
+    }
+    function searchMedia(source, query, cursor) {
+        if (source !== "radio-browser" || typeof query !== "string" || query.length > 256
+                || (cursor && (typeof cursor !== "string" || cursor.length > 256))) return false;
+        return issue("search", cursor ? {source, query, cursor} : {source, query});
+    }
+    function stamp() {
+        const epoch = snapshot?.ownerEpoch, generation = snapshot?.generation;
+        return typeof epoch === "string" && epoch.length && Number.isSafeInteger(generation)
+                ? {ownerEpoch:epoch, generation} : null;
+    }
+    function stationRef(ref) {
+        return ref?.source === "radio-browser" && ref?.kind === "station"
+            && typeof ref.id === "string" && ref.id.length <= 128 && ref.id.length > 0
+            ? {source:ref.source, kind:ref.kind, id:ref.id} : null;
+    }
+    function stationCommand(action, ref) {
+        const expectedController = stamp(), exact = stationRef(ref);
+        return !!(expectedController && exact && issue(action, {ref:exact, expectedController}));
+    }
+    function selectMedia(ref) { return stationCommand("select", ref); }
+    function loadMedia(ref) { return stationCommand("load", ref); }
+    function loadSelectedMedia() { return loadMedia(selection); }
+    function transport(action) {
+        const expectedController = stamp();
+        if (!expectedController) return false;
+        if (action === "pause" || action === "stop")
+            return ownsPlayback && issue(action, {expectedController});
+        if (action !== "play") return false;
+        const ref = stationRef(loaded?.ref);
+        const expectedLoaded = !ref ? null : loaded.stageId ? {stageId:loaded.stageId, ref}
+                               : loaded.queueId ? {queueId:loaded.queueId, ref} : null;
+        return !!(expectedLoaded && issue("play", {expectedLoaded, expectedController}));
+    }
+    function refreshGain() { return issue("weather_gain_read", {}); }
+    function setGain(value) {
+        return !!(gain?.epoch && Number.isInteger(value) && value >= 0 && value <= 100 &&
+                  issue("weather_gain_set", {epoch:gain.epoch, percent:value}));
+    }
+    function handle(raw, exitCode) {
+        const action = pending;
+        pending = "";
+        if (!peer) return; // An owner loss invalidates an in-flight response.
+        let payload;
+        try { payload = JSON.parse(String(raw)); } catch (_) {}
+        if (exitCode !== 0 || payload?.version !== 1 || payload?.ok !== true || !payload.result) {
+            errorText = String(payload?.error?.code ?? "WEATHER OWNER RESPONSE UNAVAILABLE");
+            if (action.startsWith("weather_gain_")) gain = null;
+            if (errorText === "STALE_CONTROLLER" || errorText === "RADIO_STAGE_CHANGED")
+                issue("snapshot", {});
+            return;
+        }
+        const result = payload.result;
+        errorText = "";
+        if (action === "snapshot") {
+            if (result.playbackOwner !== "weather-radio") {
+                snapshot = null;
+                errorText = "WEATHER OWNER NOT VERIFIED";
+                return;
+            }
+            snapshot = result;
+            phase = "ready";
+            startup.stop();
+            if (!gain) refreshGain();
+        } else if (action.startsWith("weather_gain_")) {
+            gain = result;
+        } else {
+            if (action === "search" && result.browse)
+                snapshot = Object.assign({}, snapshot, {browse:result.browse});
+            if (action === "select" && result.selection)
+                snapshot = Object.assign({}, snapshot, {selection:result.selection});
+            if (action === "load" && result.loaded)
+                snapshot = Object.assign({}, snapshot, {loaded:result.loaded});
+            message = action.toUpperCase() + " // COMMAND ACCEPTED";
+            issue("snapshot", {});
+        }
+    }
+
+    Timer {
+        id: startup
+        interval: 12000
+        onTriggered: {
+            radio.errorText = "WEATHER OWNER NOT READY // CHECK OUTPUT";
+            // Do not restart, or redirect commands to the shared controller.
+            radio.phase = "unavailable";
+        }
+    }
+    Process {
+        id: owner
+        stdout: SplitParser {
+            onRead: raw => {
+                const match = /^WEATHER RADIO OWNER PEER ([1-9][0-9]{0,9}:[1-9][0-9]{0,19})$/.exec(String(raw).trim());
+                if (radio.phase === "starting" && match
+                        && Number(match[1].split(":")[0]) === Number(owner.processId)) {
+                    radio.peer = match[1];
+                    radio.issue("snapshot", {});
+                }
+            }
+        }
+        onExited: {
+            startup.stop();
+            radio.peer = "";
+            radio.snapshot = null;
+            radio.gain = null;
+            radio.phase = "unavailable";
+            if (!radio.errorText) radio.errorText = "WEATHER OWNER STOPPED";
+        }
+    }
+    Process {
+        id: client
+        stdout: StdioCollector { id: receipt }
+        onExited: (code, status) => {
+            const raw = receipt.text;
+            Qt.callLater(() => radio.handle(raw, code));
+        }
+    }
+}

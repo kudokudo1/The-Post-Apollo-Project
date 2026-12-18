@@ -16,6 +16,7 @@ import "StationMapProjectionPolicy.js" as MapProjection
 // HOME is the original running StationHome. No extra providers or writers.
 Rectangle {
     id: browser
+    property var weatherRadioOwner: null
     color: Colors.black
 
     property string currentPath: "home/overview"
@@ -316,6 +317,7 @@ Rectangle {
         visible: browser.visible && !browser.indexOpen
         sourceComponent: Component {
             StationWorkspaceSurface {
+                weatherRadioOwner: browser.weatherRadioOwner
                 currentPath: browser.currentPath
                 subjectWorkspaceActive: !browser.indexOpen
                 newsMentionOverlay: browser.newsMentionOverlay
@@ -673,6 +675,7 @@ Rectangle {
     }
 
     StationMediaSubjectPane {
+        weatherRadioOwner: browser.weatherRadioOwner
         id: mediaLivePane
         anchors.left: parent.left
         anchors.right: parent.right

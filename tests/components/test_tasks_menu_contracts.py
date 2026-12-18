@@ -13,8 +13,9 @@ assert "PanelWindow {" in MENU
 assert 'import "Quickshell"' not in MENU  # built-in imports, not string imports
 assert 'import "../components"' in MENU
 assert 'import "TasksChassisPolicy.js" as TasksChassisPolicy' in MENU
-assert 'property string chassisLevel: "compact"' in MENU
-assert "readonly property var chassisFrame: TasksChassisPolicy.frame(" in MENU
+assert 'property int resizeTick: 0' in MENU
+assert "readonly property var chassisFrame: CustomSize.frameAt(resizeTick, resizeKnots)" in MENU
+assert "TasksChassisPolicy.frame(" in MENU
 assert "readonly property int frameWidth: chassisFrame.width" in MENU
 assert "readonly property int frameHeight: chassisFrame.height" in MENU
 assert "readonly property int glowGutter: 12" in MENU
@@ -28,10 +29,9 @@ assert "TasksChassisPolicy.leftMargin(" in MENU
 assert "TasksChassisPolicy.topMargin(" in MENU
 assert "root.implicitWidth)" in MENU
 assert "root.implicitHeight, root.glowGutter)" in MENU
-assert "function expandChassis()" in MENU
-assert "function collapseChassis()" in MENU
-assert "chassisLevel = TasksChassisPolicy.step(chassisLevel, 1);" in MENU
-assert "chassisLevel = TasksChassisPolicy.step(chassisLevel, -1);" in MENU
+assert "function requestChassisTick(tick)" in MENU
+assert "resizeTick = tick;" in MENU
+assert '["compact", "expanded", "tall", "large"]' in MENU
 # Shared Tesseract owns gestures and forwards only valid owner size intents.
 CHROME = (ROOT / "components/WidgetChrome.qml").read_text(encoding="utf-8")
 FRAME = (ROOT / "components/WindowPanelFrame.qml").read_text(encoding="utf-8")
@@ -43,10 +43,10 @@ assert "managementEnabled: true" in CHROME
 assert "onResizeStepRequested: delta => root.stepSize(delta)" in CHROME
 assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in CHROME
 assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in FRAME
-assert "sizeOptions: TasksChassisPolicy.levels.map" in MENU
+assert "sizeOptions: root.managedSizeIds.map" in MENU
 assert "onManagedSizeRequested: level => root.requestChassisLevel(level)" in MENU
-assert "TasksChassisPolicy.levels.indexOf(level) < 0" in MENU
-assert "level === chassisLevel" in MENU
+assert "onManagedResizeProgressRequested: tick => root.requestChassisTick(tick)" in MENU
+assert "!CustomSize.validTick(tick) || tick === resizeTick" in MENU
 assert "managedHeaderExtras: Component {" in MENU
 assert "id: feedBadge" in MENU
 assert "id: notesSaveProgress" in MENU
@@ -54,14 +54,14 @@ assert 'root.notesStoreState === "saving"' in MENU
 assert 'caption: "SAVING"' in MENU
 assert "managedBodyItem: tasksBody" in MENU
 assert "parent: tasksFrame.managedBodyHost" in MENU
-assert 'root.chassisLevel === "compact" ? 350' in MENU
-assert 'root.chassisLevel === "expanded" ? 480 : 640' in MENU
+assert 'root.editorHeightLimit' in MENU
+assert '[350, 480, 560, 640]' in MENU
 assert "mainModeContent.height * 0.55" in MENU
 # The size changes must not reconstruct the Tasks page or shared store.
 assert MENU.count("PanelWindow {") == 1
 assert MENU.count("ApolloHubTodoMini {") == 1
 assert MENU.count("TaskDetailsPane {") == 1
-resize_code = MENU[MENU.index("function expandChassis()"):MENU.index("function toggle()")]
+resize_code = MENU[MENU.index("function requestChassisTick(tick)"):MENU.index("function toggle()")]
 for forbidden in ("menuOpen =", "selectedMainModeIndex =", "refresh()", "addTask(", "saveDetails("):
     assert forbidden not in resize_code, forbidden
 

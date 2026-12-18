@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "TasksChassisPolicy.js" as TasksChassisPolicy
+import "ApolloMixerSizePolicy.js" as CustomSize
 import "../components"
 import "hub"
 import "tasks"
@@ -19,18 +20,29 @@ PanelWindow {
     property real chassisTopY: 0
     signal openGithubProjectsRequested()
 
-    // FinanceW-style arrows, but three portrait TASKS sizes. This property
-    // changes only mapped-panel geometry, never store/editor lifecycle.
-    property string chassisLevel: "compact"
+    // One mapped window and one store. A sizing tick changes presentation only.
+    property int resizeTick: 0
     readonly property int glowGutter: 12
     readonly property int frameTopInset: 9 // shared visible top line
     readonly property int bottomScreenGap: 12 // retain TASKS compact gutter
-    readonly property var chassisFrame: TasksChassisPolicy.frame(
-        chassisLevel,
-        root.screen ? root.screen.width : 456,
-        root.screen ? root.screen.height : 768,
-        glowGutter, frameTopInset, bottomScreenGap
-    )
+    readonly property int displayWidth: screen ? screen.width : 456
+    readonly property int displayHeight: screen ? screen.height : 768
+    readonly property var managedSizeIds: ["compact", "expanded", "tall", "large"]
+    readonly property var resizeKnots: managedSizeIds.map(level => {
+        const tall = level === "tall";
+        const frame = TasksChassisPolicy.frame(
+            tall ? "large" : level,
+            tall ? Math.min(displayWidth, 660 + 2 * glowGutter) : displayWidth,
+            tall ? Math.min(displayHeight, 1180 + frameTopInset + bottomScreenGap) : displayHeight,
+            glowGutter, frameTopInset, bottomScreenGap
+        );
+        return {width: frame.width, height: frame.height, right: 0};
+    })
+    readonly property var chassisFrame: CustomSize.frameAt(resizeTick, resizeKnots)
+    readonly property var editorHeightKnots: [350, 480, 560, 640].map(height => ({
+        width: 0, height: height, right: 0
+    }))
+    readonly property int editorHeightLimit: CustomSize.frameAt(resizeTick, editorHeightKnots).height
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
 
@@ -135,19 +147,16 @@ PanelWindow {
         return tasksContentKeys.activate();
     }
 
-    function expandChassis() {
-        chassisLevel = TasksChassisPolicy.step(chassisLevel, 1);
-    }
-
-    function collapseChassis() {
-        chassisLevel = TasksChassisPolicy.step(chassisLevel, -1);
+    function requestChassisTick(tick) {
+        if (!menuOpen || !CustomSize.validTick(tick) || tick === resizeTick)
+            return false;
+        resizeTick = tick;
+        return true;
     }
 
     function requestChassisLevel(level) {
-        if (!menuOpen || TasksChassisPolicy.levels.indexOf(level) < 0 || level === chassisLevel)
-            return false;
-        chassisLevel = level;
-        return true;
+        const index = managedSizeIds.indexOf(level);
+        return index >= 0 && requestChassisTick(CustomSize.stops[index]);
     }
 
     function toggle() {
@@ -288,8 +297,14 @@ PanelWindow {
         managedDividerColor: Colors.cyan
         soulExplanation: "Tasks and Notes share the existing local Hub stores. Each editor retains its own draft and write confirmation."
         prismExplanation: "Cyan identifies the local Tasks workspace. Magenta identifies its active mode and saving state. The feed badge reports actual storage status."
-        currentSize: root.chassisLevel
-        sizeOptions: TasksChassisPolicy.levels.map(level => ({
+        currentSize: root.managedSizeIds[CustomSize.stops.indexOf(root.resizeTick)] || "custom"
+        tesseractResizeParent: true
+        tesseractResizeProgress: root.resizeTick
+        tesseractResizeStops: root.managedSizeIds.map((level, index) => ({
+            tick: CustomSize.stops[index], label: level.toUpperCase()
+        }))
+        onManagedResizeProgressRequested: tick => root.requestChassisTick(tick)
+        sizeOptions: root.managedSizeIds.map(level => ({
             id: level, label: level.toUpperCase()
         }))
         onManagedSizeRequested: level => root.requestChassisLevel(level)
@@ -450,8 +465,7 @@ PanelWindow {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.min(
-                    root.chassisLevel === "compact" ? 350
-                    : root.chassisLevel === "expanded" ? 480 : 640,
+                    root.editorHeightLimit,
                     mainModeContent.height * 0.55)
                 visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"
                 taskScrollbarEnabled: true

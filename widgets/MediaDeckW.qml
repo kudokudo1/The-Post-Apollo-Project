@@ -1388,7 +1388,7 @@ PanelWindow {
                                 }
                                 ShapePath {
                                     strokeWidth: 1
-                                    strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : Colors.transparent
+                                    strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
                                     fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
                                     PathSvg { path: "M 4 2.5 H 11 L 12 3.5 L 11 4.5 H 4 L 3 3.5 Z" }
                                 }

@@ -48,7 +48,7 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/services/speech"
-          cp services/speech/HyperVoiceInputService.qml services/speech/HyperVoiceService.qml services/speech/HyperVoiceSession.qml services/speech/HyperVoiceViewBinding.qml services/speech/HyperVoiceManualModes.qml services/speech/HyperVoiceModeCoordinator.qml services/speech/HyperVoiceInteraction.js "$config/services/speech/"
+          cp services/speech/HyperVoiceInputService.qml services/speech/HyperVoiceService.qml services/speech/HyperVoiceSession.qml services/speech/HyperVoiceViewBinding.qml services/speech/HyperVoiceManualModes.qml services/speech/HyperVoiceModeCoordinator.qml services/speech/HyperVoiceInteraction.js services/speech/SpeechTags.js "$config/services/speech/"
           sed 's|"../../services/speech"|"services/speech"|' tests/components/hypervoice-session-fixture.qml > "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
             mkdir -m 700 "$config/$key"

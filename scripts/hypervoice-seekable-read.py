@@ -2,7 +2,7 @@
 """One explicitly requested local seekable speech session.
 
 No audio device is opened until a valid LOAD has been received. The current
-direct eSpeak/Piper reader is independent; this worker is not mounted by QML.
+direct eSpeak/Piper/Kokoro reader is independent; this worker is not mounted by QML.
 Audio is retained in a sealed anonymous RAM file, not a persistent recording.
 Player time and pause state come from the original private mpv IPC endpoint.
 """
@@ -28,6 +28,8 @@ MAX_TEXT = 4096
 MAX_PCM = 32 * 1024 * 1024
 MAX_FRAME = 32768
 SYNTH_SECONDS = 30
+# Kokoro-82M runs about 2x real time on CPU: 4096 characters can take minutes.
+KOKORO_SYNTH_SECONDS = 150
 SESSION_SECONDS = 600
 IDLE_SECONDS = 120
 SIGNALS = {signal.SIGTERM, signal.SIGINT}
@@ -89,7 +91,7 @@ class Unavailable(RuntimeError):
     pass
 
 
-def capture_synthesis(text, argv):
+def capture_synthesis(text, argv, seconds=SYNTH_SECONDS):
     """Capture a fixed original synthesizer; bound bytes DURING collection."""
     raw = checked_text(text)
     fd = os.memfd_create("hypervoice-text", os.MFD_CLOEXEC)
@@ -99,7 +101,7 @@ def capture_synthesis(text, argv):
         os.lseek(fd, 0, os.SEEK_SET)
         with original_child(argv, stdin=fd,
                             stdout=subprocess.PIPE) as child:
-            deadline = time.monotonic() + SYNTH_SECONDS
+            deadline = time.monotonic() + seconds
             data = bytearray()
             while True:
                 left = deadline - time.monotonic()
@@ -195,6 +197,17 @@ def synthesize_piper(text):
     python, _ = piper_installation()
     return capture_synthesis(text, [str(python), "-B", str(Path(__file__).resolve()),
                                     "--piper-synthesis"])
+
+
+def synthesize_kokoro(text):
+    lab = Path.home() / ".local/share/cherry-lab/kokoro"
+    python = lab / ".venv/bin/python"
+    if not (python.is_file() and os.access(python, os.X_OK)
+            and (lab / "kokoro-v1.0.onnx").is_file() and (lab / "voices-v1.0.bin").is_file()):
+        raise Unavailable("Kokoro unavailable")
+    helper = Path(__file__).resolve().with_name("hypervoice-kokoro-read.py")
+    return capture_synthesis(text, [str(python), "-B", str(helper), "--synthesis"],
+                             KOKORO_SYNTH_SECONDS)
 
 
 @contextlib.contextmanager
@@ -374,6 +387,8 @@ def session(mpv, *, output=None):
         pcm, rate = synthesize_espeak(first["text"], shutil.which("espeak-ng"))
     elif engine == "piper":
         pcm, rate = synthesize_piper(first["text"])
+    elif engine == "kokoro":
+        pcm, rate = synthesize_kokoro(first["text"])
     else:
         return 65
     del first

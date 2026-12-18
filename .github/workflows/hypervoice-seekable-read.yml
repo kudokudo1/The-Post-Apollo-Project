@@ -6,6 +6,7 @@ on:
       - 'scripts/hypervoice-piper-read.py'
       - 'tests/components/test_hypervoice_seekable_read.py'
       - 'services/speech/HyperVoiceService.qml'
+      - 'services/speech/SpeechTags.js'
       - 'tests/components/hypervoice-seekable-fixture.qml'
       - 'tests/components/hypervoice-seekable-null-entry.py'
       - '.github/workflows/hypervoice-seekable-read.yml'
@@ -48,7 +49,7 @@ jobs:
           config="$(mktemp -d)"
           trap 'rm -rf "$config"' EXIT
           mkdir -p "$config/services/speech" "$config/scripts"
-          cp services/speech/HyperVoiceService.qml "$config/services/speech/"
+          cp services/speech/HyperVoiceService.qml services/speech/SpeechTags.js "$config/services/speech/"
           cp scripts/hypervoice-seekable-read.py "$config/scripts/seekable-original.py"
           cp tests/components/hypervoice-seekable-null-entry.py "$config/scripts/hypervoice-seekable-read.py"
           cp tests/components/hypervoice-seekable-fixture.qml "$config/shell.qml"

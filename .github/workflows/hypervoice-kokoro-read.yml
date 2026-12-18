@@ -1,0 +1,37 @@
+name: HyperVoice local Kokoro READ and speech tags
+on:
+  pull_request:
+    paths:
+      - 'scripts/hypervoice-kokoro-read.py'
+      - 'scripts/hypervoice-piper-read.py'
+      - 'services/speech/SpeechTags.js'
+      - 'services/speech/HyperVoiceService.qml'
+      - 'tests/components/test_hypervoice_kokoro_read.py'
+      - 'tests/components/speech-tags.cjs'
+      - '.github/workflows/hypervoice-kokoro-read.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/hypervoice-kokoro-read.py'
+      - 'scripts/hypervoice-piper-read.py'
+      - 'services/speech/SpeechTags.js'
+      - 'services/speech/HyperVoiceService.qml'
+      - 'tests/components/test_hypervoice_kokoro_read.py'
+      - 'tests/components/speech-tags.cjs'
+      - '.github/workflows/hypervoice-kokoro-read.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+permissions:
+  contents: read
+jobs:
+  offline-adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -y -q python3-numpy
+      - run: python3 -B tests/components/test_hypervoice_kokoro_read.py
+      - run: node tests/components/speech-tags.cjs

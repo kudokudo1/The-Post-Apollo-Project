@@ -24,7 +24,7 @@ ShellRoot {
     property bool voiceAllowed:true
     function selectEngine(observation,engine){
         if(!voiceAllowed||observation!==voiceObservation||!observation.selectable
-            ||["espeak","piper"].indexOf(engine)<0)return false;
+            ||["espeak","piper","kokoro"].indexOf(engine)<0)return false;
         voiceSelections++;
         voiceObservation=Object.freeze({engine:engine,selectable:true});
         return true;
@@ -289,6 +289,11 @@ ShellRoot {
             root.check(voiceMenu.visible&&piper.selected&&espeak.available,"same voice owner shown in VOICE");
             espeak.pressStateChanged(true);espeak.leftClicked(null);
             root.check(root.voiceSelections===2&&espeak.selected,"VOICE selects same owner");
+            const kokoro=root.findItem(compact,"cherryVoiceEngineKokoro");
+            root.check(!!kokoro&&kokoro.available&&!kokoro.selected,"Kokoro offered in the same voice slot");
+            kokoro.pressStateChanged(true);kokoro.leftClicked(null);
+            root.check(root.voiceSelections===3&&kokoro.selected&&espeak.available&&piper.available,
+                "Kokoro selected through the same owner");
             root.check(compact.selectSurface("CHAT")&&compact.setModelPopup(true),"model popup remains independent");
             root.supplyMounted(trees);
             const mounted=settings.capture();

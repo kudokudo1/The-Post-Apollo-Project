@@ -47,7 +47,7 @@ Item {
     property var voiceEngineSelector:null
     property double voiceEngineGeneration:0
     readonly property bool voiceEngineKnown: !!voiceEngineObservation
-        && ["espeak","piper"].indexOf(voiceEngineObservation.engine)>=0
+        && ["espeak","piper","kokoro"].indexOf(voiceEngineObservation.engine)>=0
         && typeof voiceEngineObservation.selectable==="boolean"
     readonly property bool voiceEngineReady: visible&&(engineSurface==="CHAT"||engineSurface==="VOICE")&&voiceEngineKnown
         && voiceEngineObservation.selectable===true&&typeof voiceEngineSelector==="function"
@@ -62,7 +62,7 @@ Item {
     function requestVoiceEngine(c,engine){
         if(!c||!voiceEngineReady||c.generation!==voiceEngineGeneration
             ||c.observation!==voiceEngineObservation||c.engine!==voiceEngineObservation.engine
-            ||c.selector!==voiceEngineSelector||["espeak","piper"].indexOf(engine)<0
+            ||c.selector!==voiceEngineSelector||["espeak","piper","kokoro"].indexOf(engine)<0
             ||engine===c.engine)return false;
         try{return c.selector(c.observation,engine)===true;}catch(_){return false;}
     }

@@ -61,10 +61,10 @@ Rectangle {
                 wrapMode:Text.WordWrap
             }
             Repeater {
-                model:[{engine:"piper",label:"FORTUNE // PIPER"},{engine:"espeak",label:"ESPEAK NG"}]
+                model:[{engine:"kokoro",label:"HEART // KOKORO"},{engine:"piper",label:"FORTUNE // PIPER"},{engine:"espeak",label:"ESPEAK NG"}]
                 Shared.ActionButton {
                     required property var modelData
-                    objectName:modelData.engine==="piper"?"cherryVoiceEnginePiper":"cherryVoiceEngineEspeak"
+                    objectName:({kokoro:"cherryVoiceEngineKokoro",piper:"cherryVoiceEnginePiper",espeak:"cherryVoiceEngineEspeak"})[modelData.engine]
                     Layout.fillWidth:true
                     Layout.preferredHeight:32
                     label:modelData.label

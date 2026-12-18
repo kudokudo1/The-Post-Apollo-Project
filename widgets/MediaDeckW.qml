@@ -1366,7 +1366,7 @@ PanelWindow {
                         id: browserViewLamps
                         objectName: "mediaDeckBrowserViewLamps"
                         anchors { left: modeRow.left; leftMargin: 6; bottom: modeRow.top; bottomMargin: 2 }
-                        height: 7
+                        height: 9
                         spacing: 4
                         Repeater {
                             model: ["Source", "Results", "Now"]
@@ -1375,8 +1375,8 @@ PanelWindow {
                                 required property int index
                                 required property string modelData
                                 objectName: "mediaDeckBrowserLamp_" + modelData
-                                width: 15
-                                height: 7
+                                width: 7
+                                height: 9
                                 readonly property bool lit: deck.menuOpen && deck.transportMode === "mpd"
                                     && deck.navigationZone === index
                                 Accessible.role: Accessible.StaticText
@@ -1386,13 +1386,13 @@ PanelWindow {
                                     fillColor: deck.housingMaterial.recess
                                     strokeColor: Qt.alpha(deck.housingMaterial.highlight, .66)
                                     strokeWidth: 1
-                                    PathSvg { path: "M 3 1 H 12 L 14 3 V 4 L 12 6 H 3 L 1 4 V 3 Z" }
+                                    PathSvg { path: "M 2 1 H 5 L 6 2 V 7 L 5 8 H 2 L 1 7 V 2 Z" }
                                 }
                                 ShapePath {
                                     strokeWidth: 1
                                     strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
                                     fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
-                                    PathSvg { path: "M 4 2.5 H 11 L 12 3.5 L 11 4.5 H 4 L 3 3.5 Z" }
+                                    PathSvg { path: "M 3 2.4 H 4 L 4.7 3.1 V 5.9 L 4 6.6 H 3 L 2.3 5.9 V 3.1 Z" }
                                 }
                             }
                         }

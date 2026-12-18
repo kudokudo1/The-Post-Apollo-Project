@@ -398,9 +398,10 @@ PanelWindow {
         return sizeStops[sizeStops.length - 1].width;
     }
     property int panelWidth: Math.min(modelWidth, maximumPanelWidth)
-    readonly property int chassisLeft: shadowOutputWidth > 0
+    readonly property int restingChassisLeft: shadowOutputWidth > 0
         ? Math.max(0, Math.min(panelLeftMargin, shadowOutputWidth - panelWidth - 8))
         : panelLeftMargin
+    readonly property int chassisLeft: rightSidePanelOpen ? recorderChassisLeft : restingChassisLeft
     readonly property bool resizeWidthAvailable: maximumPanelWidth > sizeStops[0].width
     function validSizeTick(tick) {
         return Number.isInteger(tick) && tick >= 0 && tick <= 100;
@@ -1161,6 +1162,8 @@ PanelWindow {
         property alias color: ink.color
         property alias font: ink.font
         property alias elide: ink.elide
+        property alias wrapMode: ink.wrapMode
+        property alias maximumLineCount: ink.maximumLineCount
         property alias horizontalAlignment: ink.horizontalAlignment
         readonly property int effectiveHorizontalAlignment: ink.effectiveHorizontalAlignment
         property alias verticalAlignment: ink.verticalAlignment
@@ -1336,18 +1339,29 @@ PanelWindow {
     readonly property int surfaceBottom: Math.max(castBottom, bottomClearance < jackBelowChassis
         ? 0 : jackBelowChassis + jackCordLength)
 
-    // Grow the transparent surface leftward without moving the main deck.
+    // Widen the recorder by borrowing only the room the mixer does not need.
     property bool sideMixerOpen: false
     property bool rightSidePanelOpen: false
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
     readonly property int sideMixerWidth: Math.max(0, Math.min(
-        controlSection.width, Math.max(190, rightSidePanelWidth),
-        shadowOutputWidth - chassisLeft - panelWidth - sideMixerGap - sideMixerShadowLeft))
+        controlSection.width, Math.max(190, Math.min(controlSection.width,
+            restingChassisLeft - sideMixerGap - sideMixerShadowLeft)),
+        shadowOutputWidth - restingChassisLeft - panelWidth - sideMixerGap - sideMixerShadowLeft))
     readonly property bool sideMixerCanOpen: menuOpen && sideKeyOverhang > 0 && sideMixerWidth >= 116
-    readonly property int sideKeyOverhang: Math.min(9, chassisLeft)
+    readonly property int sideKeyOverhang: Math.min(9, restingChassisLeft)
+    readonly property int preferredRecorderWidth: Math.round(controlSection.height * 420 / 605)
+    readonly property int recorderChassisLeft: {
+        if (shadowOutputWidth <= 0) return restingChassisLeft;
+        const mixerReserve = sideMixerWidth >= 116
+            ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0;
+        const reserve = Math.max(8, mixerReserve);
+        const limit = shadowOutputWidth - panelWidth - reserve;
+        return Math.max(restingChassisLeft, Math.min(limit,
+            preferredRecorderWidth + sideMixerGap + sideMixerShadowLeft));
+    }
     readonly property int rightSidePanelWidth: Math.max(0, Math.min(
-        controlSection.width, chassisLeft - sideMixerGap - sideMixerShadowLeft))
+        preferredRecorderWidth, recorderChassisLeft - sideMixerGap - sideMixerShadowLeft))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
     readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
         ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
@@ -1717,9 +1731,10 @@ PanelWindow {
     component DeckSideCast: Loader {
         required property Item modulePanel
         x: modulePanel.x - deck.sideMixerShadowLeft
-        y: modulePanel.y
+        readonly property int topLift: 5
+        y: modulePanel.y - topLift
         width: modulePanel.width + deck.sideMixerShadowLeft * 2
-        height: modulePanel.height + 8
+        height: modulePanel.height + topLift + 10
 
         sourceComponent: Canvas {
             objectName: "mediaDeckSideMixerCastInk"
@@ -1756,9 +1771,12 @@ PanelWindow {
                     ctx.lineTo(x0, y0 + cut);
                     ctx.closePath();
                     const falloff = ctx.createLinearGradient(0, y0, 0, y1);
-                    falloff.addColorStop(0, Qt.alpha(ink, .012));
-                    falloff.addColorStop(.72, Qt.alpha(ink, .035 + (4-band)*.018));
-                    falloff.addColorStop(1, Qt.alpha(ink, .045 + (4-band)*.04));
+                    // Close contact shadow at the shoulder, without a wide halo.
+                    falloff.addColorStop(0, Qt.alpha(ink, .024 + (4-band)*.032));
+                    falloff.addColorStop(.025, Qt.alpha(ink, .085 + (4-band)*.055));
+                    falloff.addColorStop(.14, Qt.alpha(ink, .027));
+                    falloff.addColorStop(.68, Qt.alpha(ink, .05 + (4-band)*.026));
+                    falloff.addColorStop(1, Qt.alpha(ink, .085 + (4-band)*.065));
                     ctx.fillStyle = falloff;
                     ctx.fill();
                 }
@@ -1804,7 +1822,7 @@ PanelWindow {
                 objectName: "mediaDeckRightPanelChassis"
                 width: parent.width
                 height: parent.height
-                heading: "HI-FI // RECORDER"
+                heading: "PX-7"
                 showsTransport: true
             }
         }
@@ -1868,7 +1886,7 @@ PanelWindow {
                 ctx.restore();
 
                 const rim = ctx.createLinearGradient(0, 0, w * 0.35, h);
-                rim.addColorStop(0, "#9990A4");
+                rim.addColorStop(0, "#7F738B");
                 rim.addColorStop(0.38, "#554B62");
                 rim.addColorStop(1, "#2B2334");
                 outline(ctx, w, h, 0.75);
@@ -1885,8 +1903,8 @@ PanelWindow {
         }
 
         ShelfEngravedText {
-            anchors { left: parent.left; right: parent.right; top: parent.top
-                      leftMargin: 14; rightMargin: 14; topMargin: 12 }
+            anchors { left: parent.left; top: parent.top; right: moduleFace.showsTransport ? panelReadout.left : parent.right
+                      leftMargin: 12; rightMargin: 4; topMargin: 12 }
             text: moduleFace.heading
             ink: Colors.cyan
             recess: deck.housingMaterial.recess
@@ -1895,29 +1913,88 @@ PanelWindow {
             sharpDeepCut: true
         }
         RecessedScreenPocket {
+            id: panelReadout
             objectName: moduleFace.showsTransport ? "mediaDeckRightPanelScreen" : "mediaDeckSideMixerScreen"
             housingPalette: deck.housingMaterial
-            anchors { left: parent.left; right: parent.right; top: parent.top
-                      leftMargin: 14; rightMargin: 14; topMargin: 37 }
-            height: 52
-            inset: 8
+            x: moduleFace.showsTransport ? moduleFace.width - width - 9 : 14
+            y: moduleFace.showsTransport ? 10 : 37
+            width: moduleFace.showsTransport ? Math.round(moduleFace.width * 0.35) : moduleFace.width - 28
+            height: moduleFace.showsTransport ? 32 : 52
+            inset: moduleFace.showsTransport ? 4 : 8
             fillColor: Colors.dark
             fillOpacity: 1
             borderColor: Colors.cyan
             borderOpacity: 0.55
+            Accessible.name: statusLine.text
             HiFiScreenText {
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                id: statusLine
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                          leftMargin: moduleFace.showsTransport ? 3 : 0
+                          rightMargin: moduleFace.showsTransport ? 3 : 0 }
                 text: moduleFace.showsTransport ? (recorderControls.item?.headline || "RECORDER") : "SIDE MODULE"
                 color: recorderControls.item?.recording ? Colors.red : Colors.cyan
-                font.pixelSize: 10
+                font.pixelSize: moduleFace.showsTransport ? 8 : 10
+                wrapMode: moduleFace.showsTransport ? Text.WordWrap : Text.NoWrap
+                maximumLineCount: moduleFace.showsTransport ? 2 : 1
                 elide: Text.ElideRight
+                clip: true
+            }
+        }
+
+        // The chassis and reel are visual only; take transport still owns input.
+        Canvas {
+            id: takeReel
+            objectName: "mediaDeckRecorderReel"
+            visible: moduleFace.showsTransport
+            readonly property real regionTop: panelReadout.y + panelReadout.height + 6
+            readonly property real regionBottom: recorderControls.y - 8
+            width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
+            height: width
+            x: Math.floor((moduleFace.width - width) * 0.40)
+            y: Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33)
+            onWidthChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const c = width / 2;
+                if (c < 10) return;
+                function disc(radius, stops, stroke, offset) {
+                    const g = ctx.createLinearGradient(0, c - radius, c, c + radius);
+                    for (const stop of stops) g.addColorStop(stop[0], stop[1]);
+                    ctx.beginPath();
+                    ctx.arc(c, c + (offset || 0), radius, 0, Math.PI * 2);
+                    ctx.fillStyle = g;
+                    ctx.fill();
+                    if (stroke) {
+                        ctx.lineWidth = 1;
+                        ctx.strokeStyle = stroke;
+                        ctx.stroke();
+                    }
+                }
+                disc(c - 2, [[0,"#0e0812"],[1,"#08050b"]], null, 1);
+                disc(c - 4, [[0,"#9c94aa"],[0.39,"#60586a"],[0.51,"#4e465b"],[0.78,"#544a60"],[1,"#292234"]], "#201728");
+                disc(c - 7, [[0,"#736980"],[0.52,"#494153"],[1,"#31293c"]], "#938a9e");
+                for (let r = c * 0.46; r < c - 7; r += 2.2) {
+                    ctx.beginPath();
+                    ctx.arc(c, c, r, 0, Math.PI * 2);
+                    ctx.lineWidth = 0.55;
+                    ctx.strokeStyle = "rgba(212,199,225,0.18)";
+                    ctx.stroke();
+                }
+                disc(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
+                disc(c * 0.27, [[0,"#aaa2b5"],[0.32,"#7c728c"],[0.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
+                ctx.beginPath();
+                ctx.arc(c, c, c * 0.225, Math.PI * 1.08, Math.PI * 1.81);
+                ctx.lineWidth = 0.8;
+                ctx.strokeStyle = "#d0c6d9";
+                ctx.stroke();
             }
         }
 
         Loader {
             id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                      leftMargin: 12; rightMargin: 12; bottomMargin: 12 }
+                      leftMargin: 0; rightMargin: 0; bottomMargin: 0 }
             height: 64
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderTransport {

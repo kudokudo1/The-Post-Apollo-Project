@@ -1,4 +1,5 @@
 import QtQuick
+import QtTest
 import Quickshell
 import "widgets"
 
@@ -7,6 +8,7 @@ ShellRoot {
     readonly property string mode: Quickshell.env("PA_DECK_PENDING_MODE")
     property int phase: 0
     property int ticks: 0
+    TestCase { id: input; when: false }
     QtObject {
         id: setup
         readonly property bool dedicatedRequested: true
@@ -94,7 +96,7 @@ ShellRoot {
                         && radio.loaded.queueId === null && !deck.pendingLoadController
                         && deck.loadedMpdRoute === "owned" && play.available, "X stages, does not start playback");
                     radio.refresh();
-                    play.triggered(null);
+                    input.mouseClick(play, play.width / 2, play.height / 2);
                     test.check(radio.deferredAction === "play" && footer.text.includes("PLAY PENDING"),
                                "physical PLAY dispatch queued visibly");
                     test.phase=3; return;

@@ -606,7 +606,6 @@ PanelWindow {
         id: panel
         property var material: null
         property var observation: null
-        property var controller: null
         signal openRequested()
 
         Column {
@@ -622,42 +621,6 @@ PanelWindow {
                     : "WEATHER RADIO / " + (panel.observation.state === "play" ? "PLAYING"
                         : panel.observation.state === "pause" ? "PAUSED" : "READY")
                         + (panel.observation.level === null ? "" : " / VOL " + panel.observation.level + "%")
-            }
-            Row {
-                width: parent.width
-                spacing: 4
-                Repeater {
-                    model: [{action:"play", label:"PLAY WEATHER"},
-                            {action:"pause", label:"PAUSE WEATHER"},
-                            {action:"stop", label:"STOP WEATHER"}]
-                    delegate: ActionButton {
-                        required property var modelData
-                        objectName: "mediaDeckWeatherTransport_" + modelData.action
-                        width: Math.min(112, Math.floor((parent.width - 8) / 3))
-                        height: 23
-                        label: modelData.label
-                        labelPixelSize: 9
-                        moldedInkStates: !!panel.material
-                        plasticMaterial: panel.material
-                        idleFillColor: panel.material?.base ?? Colors.black
-                        idleBorderColor: panel.material?.edge ?? Colors.dark
-                        readonly property var currentTicket: panel.controller?.tickets?.[modelData.action] ?? null
-                        property var armedTicket: null
-                        available: panel.visible && !!currentTicket
-                        onPressStateChanged: function(down) {
-                            if (down) armedTicket = currentTicket;
-                            else Qt.callLater(() => { if (!pressed) armedTicket = null; });
-                        }
-                        onCurrentTicketChanged: if (armedTicket !== currentTicket) armedTicket = null
-                        onVisibleChanged: if (!visible) armedTicket = null
-                        onLeftClicked: {
-                            const ticket = armedTicket;
-                            armedTicket = null;
-                            if (panel.visible && ticket && ticket === currentTicket)
-                                panel.controller.request(modelData.action, ticket);
-                        }
-                    }
-                }
             }
             ActionButton {
                 objectName: "mediaDeckOpenWeatherRadio"
@@ -784,6 +747,7 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (weatherBrowserVisible) return; // Weather never falls through to Hi-Fi or Empress.
         if (transportMode === "mpris") {
             if (!mediaAdapter.run(action))
                 console.log("MediaDeck: MPRIS command unavailable", action);
@@ -1067,7 +1031,7 @@ PanelWindow {
                               right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ("NOW: " + (deck.playbackController.loaded
+                        ? ((deck.weatherBrowserVisible ? "HI-FI NOW: " : "NOW: ") + (deck.playbackController.loaded
                             ? String(deck.playbackController.loaded.item.title || "LOADED")
                             : "NO CASSETTE LOADED"))
                         : (mediaAdapter.connected
@@ -1082,7 +1046,7 @@ PanelWindow {
                               right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ("STATE: " + deck.playbackController.playbackState.toUpperCase()
+                        ? ((deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
                            + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))
                         : ("MPRIS / " + deck.empressAudioStatus)
                     color: Colors.orange
@@ -1094,7 +1058,7 @@ PanelWindow {
                               right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? (deck.weatherBrowserVisible ? "LOWER CONTROLS / HI-FI PLAYBACK"
+                        ? (deck.weatherBrowserVisible ? "LOWER KEYS / WEATHER PLAY · PAUSE · STOP"
                            : "RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
                         : "CONTROLS THE CHOSEN STREAM"
@@ -1174,7 +1138,6 @@ PanelWindow {
                     visible: deck.weatherBrowserVisible
                     material: deck.plasticMaterial
                     observation: deck.weatherRadioStatus
-                    controller: deck.weatherRadioTransport
                     onOpenRequested: deck.openWeatherRadio()
                 }
                 Flickable {
@@ -1248,7 +1211,7 @@ PanelWindow {
                     objectName: "mediaDeckDeferredBrowserStatus"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
-                        ? (deck.weatherBrowserVisible ? "WEATHER CONTROLS IN WEATHER STATION"
+                        ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
                            : deck.deferredBrowserStatus
                            ? deck.deferredBrowserStatus
                            : headless.errorText
@@ -1366,7 +1329,8 @@ PanelWindow {
                     }
 
                     HiFiScreenText {
-                        text: "LOAD DOES NOT AUTOPLAY / PRESS PLAY BELOW"
+                        text: deck.weatherBrowserVisible ? "HI-FI CASSETTE / CHOOSE HI-FI SOURCE TO PLAY"
+                                                         : "LOAD DOES NOT AUTOPLAY / PRESS PLAY BELOW"
                         font.pixelSize: 10
                         color: Colors.white
                     }
@@ -1612,7 +1576,7 @@ PanelWindow {
                             y: transportGrid.keyHeight + transportGrid.spacing + 5
                             width: 3 * transportGrid.keyWidth + 2 * transportGrid.spacing
                             height: transportGrid.keyHeight
-                            exposed: deck.menuOpen
+                            exposed: deck.menuOpen && !deck.weatherBrowserVisible
                             externalMode: deck.transportMode === "mpris"
                             player: externalMode && exposed ? mediaAdapter.activePlayer : null
                             localSession: !externalMode && exposed && deck.playbackController.loaded?.ref?.source === "local-mpd"
@@ -1640,10 +1604,21 @@ PanelWindow {
                                                 || (!deck.playbackController.loaded.item.live
                                                     && ["previous", "next", "rewind5",
                                                         "forward5"].indexOf(modelData.action) !== -1))))
-                                readonly property bool canControl:
-                                    deck.transportMode === "mpris"
-                                    ? mediaAdapter.supports(modelData.action)
+                                readonly property var weatherTicket:
+                                    deck.weatherBrowserVisible && ["play", "pause", "stop"].includes(modelData.action)
+                                    ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
+                                readonly property bool canControl: deck.weatherBrowserVisible ? !!weatherTicket
+                                    : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : localCanControl
+                                pinActivation: true
+                                activationContext: !deck.menuOpen || !canControl ? null : Object.freeze({
+                                    source:deck.catalogSource,
+                                    mode:deck.transportMode,
+                                    target:deck.weatherBrowserVisible ? deck.weatherRadioTransport
+                                        : deck.transportMode === "mpris" ? mediaAdapter.activePlayer : deck.playbackController.routeKey,
+                                    weather:deck.weatherBrowserVisible,
+                                    ticket:weatherTicket
+                                })
                                 x: modelData.column * (transportGrid.keyWidth + transportGrid.spacing)
                                 y: modelData.row * (transportGrid.keyHeight + transportGrid.spacing)
                                 width: transportGrid.keyWidth
@@ -1652,12 +1627,19 @@ PanelWindow {
                                 compactMaterial: deck.plasticMaterial
                                 deeperCompactGlyph: deck.moldedTransportControls
                                 compactSeekBadge: modelData.badge || ""
-                                accessibleLabel: modelData.name
+                                accessibleLabel: deck.weatherBrowserVisible
+                                    ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol
                                 enabled: canControl
                                 available: canControl
                                 compactStateSpill: true
-                                onTriggered: if (canControl) deck.runTransport(modelData.action)
+                                onContextTriggered: function(context) {
+                                    if (!canControl || !deck.menuOpen || context !== activationContext) return;
+                                    if (context.weather) {
+                                        if (context.target === deck.weatherRadioTransport && context.ticket === weatherTicket)
+                                            context.target.request(modelData.action, context.ticket);
+                                    } else deck.runTransport(modelData.action);
+                                }
                             }
                         }
                     }
@@ -1673,7 +1655,8 @@ PanelWindow {
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
-                        monitoring: deck.menuOpen && visible && deck.playbackController === ownedMpd && ownedMpd.permittedRoute
+                        enabled: !deck.weatherBrowserVisible
+                        monitoring: deck.menuOpen && visible && enabled && deck.playbackController === ownedMpd && ownedMpd.permittedRoute
                             && (!ownedMpd.loaded || ownedMpd.loaded.ref?.source === "local-mpd"
                                 || deck.guardedRadioGainReady)
                         horizontalPresentation: true
@@ -1700,7 +1683,8 @@ PanelWindow {
                         anchors { bottom: parent.bottom; bottomMargin: -3; left: parent.left; right: parent.right }
                         visible: deck.transportMode === "mpd"
                         height: streamFooter.implicitHeight
-                        text: "SELECT ≠ LOAD ≠ PLAY"
+                        text: deck.weatherBrowserVisible ? "WEATHER RADIO // LOAD A STATION IN WEATHER"
+                                                         : "SELECT ≠ LOAD ≠ PLAY"
                         pixelSize: 10
                         ink: Colors.orange
                         recess: deck.housingMaterial.recess

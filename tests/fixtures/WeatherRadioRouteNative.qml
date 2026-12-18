@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
+import WeatherRouteProof
 import Quickshell
+import Quickshell.Wayland
 import "widgets/weather"
 import "widgets"
 import "services/media" as MediaServices
@@ -20,7 +22,7 @@ ShellRoot {
     readonly property string secondStation: "f42d0555-1e8e-4c57-a03d-396faba6f337"
     function clickDeckTransport(op) {
         const button = mountedDeck.item?.contentItem
-            ? test.find(mountedDeck.item.contentItem, "mediaDeckWeatherTransport_" + op) : null;
+            ? test.find(mountedDeck.item.contentItem, "mediaDeckTransportKey_" + op) : null;
         if (!button?.visible || !button.available) return false;
         pointer.mouseClick(button, button.width / 2, button.height / 2);
         return owner.busy;
@@ -28,14 +30,31 @@ ShellRoot {
     function rect(item) {
         return [item.x, item.y, item.width, item.height].join(",");
     }
+    QtObject {
+        id: proofSetup
+        readonly property bool dedicatedRequested: true
+        readonly property bool guardedRadioRequested: true
+        readonly property bool guardedRadioReady: true
+        readonly property bool preferenceReady: true
+        readonly property bool ready: true
+        readonly property bool running: true
+        readonly property string peer: Quickshell.env("PA_WEATHER_FIXTURE_HIFI_PEER") || ""
+        readonly property var preference: ({enabled:false, shared:false})
+        readonly property var outputOptions: []
+    }
     Loader {
         active: test.volumeOnDeck
         sourceComponent: Component {
             MediaDeckW {
                 menuOpen: test.step === 0 || (test.step >= 7 && test.step !== 10)
+                // Synthetic pointer events bypass the compositor; request the
+                // private seat here to exercise the Deck's keyboard handler.
+                WlrLayershell.keyboardFocus: menuOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
                 panelLeftMargin: 915
                 panelWidth: Quickshell.env("PA_WEATHER_TEST_DECK_WIDTH") === "360" ? 360 : 520
                 catalogSource: "direct-stream"
+                loadedMpdRoute: "owned"
+                dedicatedSetupOwner: proofSetup
                 weatherRadioStatus: owner.deckObservation
                 weatherRadioTransport: owner.deckControlPort
                 onWeatherRadioOpenRequested: test.openRequests++
@@ -46,6 +65,7 @@ ShellRoot {
     }
     MediaServices.WeatherRadioOwner { id: owner }
     TestCase { id: pointer; when: false }
+    RouteKeyProbe { id: keyProbe }
     FloatingWindow {
         width: 900; height: 600
         visible: true
@@ -95,7 +115,7 @@ ShellRoot {
                     if (!deck?.contentItem) return;
                     const gain = test.find(deck.contentItem, "mediaDeckOwnedGain");
                     const source = test.find(deck.contentItem, "mediaDeckCatalogSourceKey");
-                    if (!gain?.visible || !source?.visible || !gain.width) return;
+                    if (!gain?.visible || !source?.visible || !gain.width || !deck.playbackController.ownsPlayback) return;
                     if (test.deckStage === 0) {
                         test.stableGain = test.rect(gain);
                         test.stableController = deck.playbackController;
@@ -113,6 +133,19 @@ ShellRoot {
                             return test.fail("missing passive Weather mode");
                         if (owner.deckControlPort.tickets.play || owner.deckControlPort.tickets.stop)
                             return test.fail("unverified Weather gained controls");
+                        for (const op of ["play","pause","stop","previous","next","rewind5","forward5"]) {
+                            const key = test.find(deck.contentItem, "mediaDeckTransportKey_" + op);
+                            if (!key?.visible || key.available)
+                                return test.fail("unverified Weather could reach a Hi-Fi key: " + op);
+                        }
+                        const seek = test.find(deck.contentItem,"mediaDeckSeekBar");
+                        if (gain.enabled || seek.exposed
+                                || test.find(deck.contentItem,"mediaDeckWeatherTransport_play"))
+                            return test.fail("duplicate or hidden Hi-Fi controls remain active");
+                        // Even the legacy public method must never fall through.
+                        deck.runTransport("stop");
+                        if (deck.playbackController.pendingAction === "stop")
+                            return test.fail("Weather invoked Hi-Fi through legacy entry");
                         if (test.rect(gain) !== test.stableGain || deck.playbackController !== test.stableController
                                 || deck.playbackController.routeKey !== test.stableRoute)
                             return test.fail("passive switch changed bottom controls");
@@ -130,8 +163,10 @@ ShellRoot {
                     if (test.deckStage === 3) {
                         if (deck.catalogSource !== "local-mpd" || !deck.passiveLibraryReturn)
                             return test.fail("return to Library was not passive");
-                        if (test.rect(gain) !== test.stableGain)
-                            return test.fail("Library return resized bottom controls");
+                        const stop = test.find(deck.contentItem,"mediaDeckTransportKey_stop");
+                        if (test.rect(gain) !== test.stableGain || !stop?.available
+                                || stop.accessibleLabel !== "Stop")
+                            return test.fail("Library return did not restore original controls");
                         deck.catalogSource = "weather-radio";
                         test.deckStage = 4;
                         return;
@@ -170,7 +205,7 @@ ShellRoot {
                 if (test.volumeOnDeck) {
                     const deck = mountedDeck.item;
                     if (!deck?.contentItem) return;
-                    const play = test.find(deck.contentItem, "mediaDeckWeatherTransport_play");
+                    const play = test.find(deck.contentItem, "mediaDeckTransportKey_play");
                     if (!play?.visible || !play.available) return;
                     test.stalePlay = owner.deckControlPort.tickets.play;
                     test.pressedPlay = play;
@@ -194,7 +229,20 @@ ShellRoot {
                 if (owner.busy || owner.playbackState === "play") return test.fail("held old cue was replayed");
                 test.step = 72;
                 break;
-            case 72:
+            case 72: {
+                const deck = mountedDeck.item;
+                const play = test.find(deck.contentItem,"mediaDeckTransportKey_play");
+                pointer.mousePress(play,play.width / 2,play.height / 2);
+                if (!play.heldContext?.weather) return test.fail("Weather press did not pin owner");
+                deck.catalogSource = "radio-browser";
+                pointer.mouseRelease(play,play.width / 2,play.height / 2);
+                if (owner.busy || ["play","pause","stop"].includes(deck.playbackController.pendingAction))
+                    return test.fail("Weather press fell through after switching to Hi-Fi");
+                deck.catalogSource = "weather-radio";
+                test.step = 73;
+                break;
+            }
+            case 73:
                 if (!test.clickDeckTransport("play")) return test.fail("Weather PLAY click missing");
                 test.step = 8;
                 break;
@@ -212,7 +260,17 @@ ShellRoot {
                     console.info("WEATHER_RADIO_DECK_MODE_PASS", "passive source, immutable status, explicit open, unchanged bottom controls");
                     if (owner.snapshot?.session?.current?.ref?.id !== test.secondStation)
                         return test.fail("Play did not adopt the exact replacement cue");
-                    if (!test.clickDeckTransport("pause")) return test.fail("Weather PAUSE click missing");
+                    const pause = test.find(deck.contentItem,"mediaDeckTransportKey_pause");
+                    if (!pause?.available) return test.fail("Weather PAUSE unavailable");
+                    if (!keyProbe.space(pause, true) || !pause.heldContext?.weather
+                            || pause.heldDevice !== "keyboard")
+                        return test.fail("Weather keyboard press did not pin owner");
+                    deck.catalogSource = "radio-browser";
+                    deck.catalogSource = "weather-radio";
+                    if (!keyProbe.space(pause, false) || owner.busy)
+                        return test.fail("held keyboard action survived leaving Weather");
+                    if (!keyProbe.space(pause, true) || !keyProbe.space(pause, false) || !owner.busy)
+                        return test.fail("Weather keyboard PAUSE missing");
                     test.step = 81;
                     return;
                 }
@@ -224,7 +282,7 @@ ShellRoot {
                 if (owner.deckControlPort.tickets.pause) return test.fail("stale Pause ticket");
                 if (!test.clickDeckTransport("stop")) return test.fail("Weather STOP click missing");
                 test.step = 9;
-                console.info("WEATHER_RADIO_DECK_TRANSPORT_PASS", "stale held cue refused, exact Play/Pause/Stop accepted");
+                console.info("WEATHER_RADIO_DECK_TRANSPORT_PASS", "lower keys; stale held cue/mode refused; mouse Play/Stop and keyboard Pause accepted");
             case 9:
                 if (owner.playbackState === "stop") ++test.step;
                 break;

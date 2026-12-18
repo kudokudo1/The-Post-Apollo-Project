@@ -68,7 +68,7 @@ ShellRoot {
         visible: true
         width: 550; height: 400; color: "#19151D"
         MediaDeckSeekBar { id: seek; gripColor: Colors.joystickFaceGray; facetedGrip: true; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
-        ApolloMixerHifiFader { id: gain; gripColor: Colors.joystickFaceGray; facetedGrip: true; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
+        ApolloMixerHifiFader { id: gain; levelLightColor: Colors.omnitrix; gripColor: Colors.joystickFaceGray; facetedGrip: true; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
         MediaDeckBrowserControls { id: browser; roundFaceCapColor: Colors.shelfPlastic.base; searchKeyCenterX: -4.5; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
@@ -118,14 +118,17 @@ ShellRoot {
         const tick = named(scale, "selectorHorizontalTick");
         const otherTick = named(otherScale, "selectorHorizontalTick");
         const otherFill = named(otherScale, "selectorHorizontalProgressFill");
+        const otherHalo = named(otherScale, "selectorHorizontalGrooveGlow");
         return verify(fill && fill.visible && Qt.colorEqual(fill.color, Colors.magenta)
                     && halo && Qt.colorEqual(halo.color, Colors.magenta)
                     && lip && Qt.colorEqual(lip.ink, Colors.magenta)
                     && tick && Qt.colorEqual(tick.color, Colors.white)
                     && otherTick && Qt.colorEqual(otherTick.color, otherScale.railInk)
-                    && otherFill && Qt.colorEqual(otherFill.color, Colors.cyan)
-                    && !named(otherScale, "selectorHorizontalGrooveGlow"),
-                    "seek border, progress and halo magenta; white ticks; Volume palette unchanged");
+                    && otherFill && Qt.colorEqual(otherFill.color, Colors.omnitrix)
+                    && (otherScale.enabledSlider
+                        ? otherFill.visible && otherHalo && Qt.colorEqual(otherHalo.color, Colors.omnitrix)
+                        : !otherFill.visible && !otherHalo),
+                    "seek stays magenta; powered Volume fill and glow are green; unpowered Volume is dark");
     }
     function verifyTrackHandle(rail, mixer) {
         const thumb = named(rail, "selectorHardwareThumb");
@@ -512,6 +515,7 @@ ShellRoot {
                 native.right(ss);
                 if (!verify(player.position===1,"seek right key")) return;
                 gs.enabledSlider = true; // Test FX/input only; bound owner stays disabled.
+                if (!verifySeekPaint(ss, gs)) return;
                 if (!verify(gh.gradient.powered && named(gh,"selectorHorizontalGripFacets").opacity === 1,
                             "gain brightens the same cubular finish when available")) return;
                 gs.valueRequested.connect(value=>{ harness.volumeRequests++; gs.currentValue=value; });

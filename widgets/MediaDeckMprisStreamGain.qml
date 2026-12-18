@@ -9,6 +9,7 @@ FocusScope {
     id: gain
     property var insetPlastic: null
     property color gripColor: Colors.white
+    property color levelLightColor: "transparent"
     property bool facetedGrip: false
     property var volumeActionPlastic: null
     property var player: null
@@ -169,6 +170,8 @@ FocusScope {
     SelectorSlider {
         insetPlastic: gain.insetPlastic
         handleColor: gain.gripColor
+        valueFillColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
+        horizontalGrooveGlowColor: gain.levelLightColor
         facetedJoystickGrip: gain.facetedGrip
         id: slider
         objectName: "mpris-explicit-volume-slider"

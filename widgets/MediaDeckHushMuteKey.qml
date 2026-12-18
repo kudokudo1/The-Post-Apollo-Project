@@ -11,7 +11,7 @@ ActionButton {
     property var volumeActionPlastic: null
     property string targetLabel: "selected stream"
     signal toggleRequested(var requestedTarget, bool previousMuted)
-    width: 27
+    width: 31
     height: width
     idleFillColor: muteKey.muteKeyPlastic
     idleBorderColor: available ? muteKey.stateInk : muteKey.volumeActionPlastic?.edge ?? Colors.dark
@@ -69,7 +69,7 @@ ActionButton {
         id: hushGlyph
         objectName: "mediaDeckHushMuteArtwork"
         anchors.centerIn: parent
-        width: Math.min(muteKey.artworkFaceWidth, muteKey.artworkFaceHeight) - 2
+        width: Math.min(muteKey.artworkFaceWidth, muteKey.artworkFaceHeight)
         height: width
         symbol: "hush"
         ink: !muteKey.available || muteKey.pressed ? Colors.black : muteKey.stateInk

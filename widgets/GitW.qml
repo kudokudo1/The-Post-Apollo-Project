@@ -4850,16 +4850,17 @@ PanelWindow {
                                         height: 28
                                         spacing: 4
 
-                                        GitPrimaryAction {
+                                        GitActionButton {
                                             objectName: "gitRepositoryArrowPrevious"
                                             width: 28
                                             height: 28
                                             label: "<"
-                                            compactRepositoryArrow: true
                                             keyboardNavigable: false
                                             activeFocusOnTab: false
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: label
                                             enabledAction: gitService.repoCount > 1
-                                            onLeftClicked: if (enabledAction) gitService.cycleRepo(-1)
+                                            onTriggered: if (enabledAction) gitService.cycleRepo(-1)
                                         }
 
                                         SelectorInput {
@@ -4873,16 +4874,17 @@ PanelWindow {
                                             }
                                         }
 
-                                        GitPrimaryAction {
+                                        GitActionButton {
                                             objectName: "gitRepositoryArrowNext"
                                             width: 28
                                             height: 28
                                             label: ">"
-                                            compactRepositoryArrow: true
                                             keyboardNavigable: false
                                             activeFocusOnTab: false
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: label
                                             enabledAction: gitService.repoCount > 1
-                                            onLeftClicked: if (enabledAction) gitService.cycleRepo(1)
+                                            onTriggered: if (enabledAction) gitService.cycleRepo(1)
                                         }
                                     }
 

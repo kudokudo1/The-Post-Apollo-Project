@@ -16,6 +16,26 @@ import "../../services/favorites/FavoritesThermalSelectionPolicy.js" as ThermalS
 // No new FileView, owner process, or action authority is created here.
 Item {
     id: pane
+    // Filter rail arrows use the Git target-selector recipe: a solid dark
+    // face and ink/rim feedback, not the generic action's color wash.
+    component MenuFilterArrow: ActionButton {
+        width: 22
+        height: 29
+        labelPixelSize: 15
+        accentColor: Colors.cyan
+        hoverFillColor: idleFillColor
+        hoverForegroundColor: idleForegroundColor
+        unavailableOpacity: 1.0
+        unavailableContentOpacity: 0.34
+        unavailableContentGlowOpacity: 0.10
+        contentGlowIdleOpacity: 0.68
+        contentGlowHoverOpacity: 0.64
+        contentGlowRadius: 10
+        contentGlowSamples: 11
+        perimeterGlowEnabled: false
+        softGlowEnabled: false
+        wideGlowEnabled: false
+    }
     required property string area // overview | selector | details
     property var catalogSnapshot: null
     property var candidates: null
@@ -1075,13 +1095,10 @@ Item {
             width: parent.width
             height: 35
             spacing: 3
-            ActionButton {
+            MenuFilterArrow {
                 id: menuFilterPrev
-                width: 22
-                height: 29
+                objectName: "cpuFavoritesMenuFilterPrev"
                 label: "‹"
-                labelPixelSize: 15
-                accentColor: Colors.cyan
                 available: subfilterScroll.contentX>0
                 onLeftClicked: subfilterScroll.contentX=Math.max(
                     0,subfilterScroll.contentX-140)
@@ -1176,13 +1193,10 @@ Item {
                     }
                 }
             }
-            ActionButton {
+            MenuFilterArrow {
                 id: menuFilterNext
-                width: 22
-                height: 29
+                objectName: "cpuFavoritesMenuFilterNext"
                 label: "›"
-                labelPixelSize: 15
-                accentColor: Colors.cyan
                 available: subfilterScroll.contentX <
                     subfilterScroll.contentWidth-subfilterScroll.width-1
                 onLeftClicked: subfilterScroll.contentX=Math.min(

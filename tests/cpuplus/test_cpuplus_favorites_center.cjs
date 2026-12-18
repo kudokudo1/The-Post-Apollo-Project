@@ -1551,6 +1551,18 @@ test("U8a left dossier can collapse every group and keeps per-group toggle",()=>
   assert.match(pane,/pane\.toggleIndexGroup\(\s*dossierGroup\.section\.key\)/);
   assert.match(pane,/label: pane\.allIndexGroupsCollapsed\(\) \? "EXPAND ALL" : "COLLAPSE ALL"/);
 });
+test("CPU++ menu filter arrows have a solid dark face and no blue perimeter wash",()=>{
+  const pane=read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml");
+  const style=pane.slice(pane.indexOf("component MenuFilterArrow:"),pane.indexOf("required property string area"));
+  assert.match(style,/hoverFillColor: idleFillColor/);
+  assert.match(style,/unavailableOpacity: 1\.0/);
+  assert.match(style,/unavailableContentOpacity: 0\.34/);
+  for (const prop of ["perimeterGlowEnabled","softGlowEnabled","wideGlowEnabled"])
+    assert.match(style,new RegExp(prop+": false"));
+  for(const direction of ["Prev","Next"])
+    assert.match(pane,new RegExp("MenuFilterArrow \\{\\s+id: menuFilter"+direction));
+});
+
 test("U8a bottom subfilters are scoped to the main category and are view-only",()=>{
   const pane=read("widgets/cpuplus/CpuPlusFavoritesHubPane.qml");
   const cpu=read("widgets/CpuPlusW.qml");

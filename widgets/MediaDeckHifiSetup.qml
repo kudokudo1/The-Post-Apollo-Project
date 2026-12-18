@@ -24,10 +24,11 @@ Column {
     property bool pickerExited: false
     property bool pickerSuccess: false
     property string pickerResult: ""
+    readonly property bool canChooseFolder: active && !!owner && !owner.running && !pickerPending && !folderPicker.running
     signal folderSelected(string path)
     spacing: 4
     function chooseFolder() {
-        if (!active || !owner || owner.running || pickerPending || folderPicker.running) return
+        if (!canChooseFolder) return
         pickerPending=true
         pickerGeneration=generation
         pickerOwner=owner
@@ -163,17 +164,5 @@ Column {
         Accessible.name: "Change Hi-Fi radio route on the next local player start"
         onTriggered: if (available) rail.owner.setGuardedRadio(!rail.owner.guardedRadioDesired)
     }
-    ActionButton {
-        objectName: "hifi-select-folder"
-        width: rail.width
-        height: 24
-        label: "FOLDER"
-        labelPixelSize: 10
-        idleFillColor: rail.material.base
-        idleBorderColor: rail.material.edge
-        plasticMaterial: rail.material
-        moldedInkStates: true
-        available: rail.active && !rail.owner?.running && !rail.pickerPending && !folderPicker.running
-        onTriggered: rail.chooseFolder()
-    }
+
 }

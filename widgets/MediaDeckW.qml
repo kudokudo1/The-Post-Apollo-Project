@@ -1456,6 +1456,20 @@ PanelWindow {
                     anchors.fill: parent
                     focus: true
                     property bool shiftCandidate: false
+                    property var heldArrows: ({})
+                    readonly property bool arrowContext: deck.menuOpen && deck.transportMode === "mpd"
+                        && !deck.weatherBrowserVisible && !browserControls.searchEditing
+                        && !ownedGain.sliderHasFocus && !seekBar.sliderHasFocus
+                    readonly property bool windowFocused: Window.active
+                    readonly property point arrowDirection: Qt.point(
+                        (heldArrows[Qt.Key_Right] ? 1 : 0) - (heldArrows[Qt.Key_Left] ? 1 : 0),
+                        (heldArrows[Qt.Key_Down] ? 1 : 0) - (heldArrows[Qt.Key_Up] ? 1 : 0))
+                    onArrowContextChanged: if (!arrowContext) heldArrows = ({})
+                    onWindowFocusedChanged: if (!windowFocused) heldArrows = ({})
+                    function isArrow(key) {
+                        return key === Qt.Key_Left || key === Qt.Key_Right || key === Qt.Key_Down || key === Qt.Key_Up;
+                    }
+
                     // Fail closed until modifier-only events and cross-widget
                     // ownership have been verified on the compositor.
                     property bool standaloneShiftVerified: false
@@ -1483,6 +1497,16 @@ PanelWindow {
                         if (browserControls.searchEditing || ownedGain.sliderHasFocus || seekBar.sliderHasFocus
                                 || event.modifiers !== Qt.NoModifier)
                             return;
+                        if (arrowContext && isArrow(event.key)) {
+                            if (!event.isAutoRepeat)
+                                heldArrows = Object.assign({}, heldArrows, {[event.key]: true});
+                            if (deck.deckQueueOpen && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+                                deck.deckQueueViewZone = Math.max(0, Math.min(2, deck.deckQueueViewZone
+                                    + (event.key === Qt.Key_Right ? 1 : -1)));
+                                event.accepted = true;
+                                return;
+                            }
+                        }
                         if (deck.deckQueueOpen) {
                             if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                                 const step = event.key === Qt.Key_Down ? 1 : -1;
@@ -1508,6 +1532,12 @@ PanelWindow {
                         }
                     }
                     Keys.onReleased: function(event) {
+                        if (isArrow(event.key) && heldArrows[event.key]) {
+                            if (!event.isAutoRepeat)
+                                heldArrows = Object.assign({}, heldArrows, {[event.key]: false});
+                            event.accepted = true;
+                            return;
+                        }
                         if (event.key !== Qt.Key_Shift) return;
                         const selectNow = shiftCandidate
                             && standaloneShiftVerified
@@ -1671,6 +1701,7 @@ PanelWindow {
 
                     MediaDeckBrowserControls {
                         id: browserControls
+                        arrowKeyDirection: controlKeys.arrowDirection
                         roundFaceCapColor: deckFrame.managedHeaderPlasticMaterial.base
                         searchGlassTexture: HiFiGlassFace { backing: Colors.dark }
                         navigationOffset: 8

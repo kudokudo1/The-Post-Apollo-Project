@@ -194,6 +194,15 @@ ShellRoot {
                     && browser.queryText.toLowerCase() === "hi" && searches === before+1
                     && caret.visible && caret.typingRecently,
                     "the familiar writing cursor appears while typing and Return still searches once")) return false;
+        const search = named(browser,"mediaDeckSearchKey");
+        const face = named(search,"moldedActionKeyFace");
+        const restingY = face.y;
+        if (!verify(native.keyStage(query,Qt.Key_Return,true) && search.pressed
+                    && face.y === restingY + 4 && searches === before+1
+                    && native.keyStage(query,Qt.Key_Return,false)
+                    && !search.pressed && face.y === restingY && searches === before+2,
+                    "Enter physically moves the telescope four pixels and submits once on release")) return false;
+        searches = before + 1; // Keep the surrounding single-search fixture count.
         const afterText = caret.x;
         query.cursorPosition = 0;
         if (!verify(caret.x < afterText && caret.x === query.x + query.cursorRectangle.x-1,

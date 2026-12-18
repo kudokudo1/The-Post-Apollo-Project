@@ -34,7 +34,28 @@ Item {
     property bool flash: false
     readonly property real magnitude: Math.sqrt(dx*dx+dy*dy)
     readonly property real direction: Math.atan2(dy,dx)
-    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging)
+    // Keyboard paint is independent of pointer drag/repeat accounting.
+    property point keyDirection: Qt.point(0,0)
+    property bool focusedKeyFeedback: false
+    property var ownArrows: ({})
+    readonly property point ownDirection: Qt.point(
+        (ownArrows[Qt.Key_Right] ? 1 : 0) - (ownArrows[Qt.Key_Left] ? 1 : 0),
+        (ownArrows[Qt.Key_Down] ? 1 : 0) - (ownArrows[Qt.Key_Up] ? 1 : 0))
+    readonly property point visibleKeyDirection: activeFocus && focusedKeyFeedback ? ownDirection : keyDirection
+    property real keyThrowX: 0.8 * visibleKeyDirection.x / Math.max(1, Math.hypot(visibleKeyDirection.x,visibleKeyDirection.y))
+    property real keyThrowY: 0.8 * visibleKeyDirection.y / Math.max(1, Math.hypot(visibleKeyDirection.x,visibleKeyDirection.y))
+    onActiveFocusChanged: if (!activeFocus) ownArrows = ({})
+    readonly property bool keyboardWindowActive: Window.active
+    onKeyboardWindowActiveChanged: if (!keyboardWindowActive) ownArrows = ({})
+    Behavior on keyThrowX { NumberAnimation { duration: 65 } }
+    Behavior on keyThrowY { NumberAnimation { duration: 65 } }
+    readonly property bool keyDeflected: interactive && !dragging && (Math.abs(keyThrowX) > 0.001 || Math.abs(keyThrowY) > 0.001)
+    readonly property real visibleX: keyDeflected ? keyThrowX : dx
+    readonly property real visibleY: keyDeflected ? keyThrowY : dy
+    readonly property real visibleMagnitude: Math.hypot(visibleX,visibleY)
+    readonly property real visibleDirection: Math.atan2(visibleY,visibleX)
+
+    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging || keyDeflected)
     signal moved(real x, real y)
     signal stepped(int horizontal, int vertical)
     signal rotated(int steps)
@@ -298,7 +319,7 @@ Item {
             width: art.width*0.40
             height: art.width*0.33
             radius: height/2
-            rotation: stick.direction*180/Math.PI
+            rotation: stick.visibleDirection*180/Math.PI
             gradient: Gradient {
                 GradientStop {position:0;color:"#41444b"}
                 GradientStop {position:0.5;color:"#24262b"}
@@ -307,12 +328,12 @@ Item {
             border.color: "#151619"
         }
         Rectangle {
-            width: art.width*0.21+stick.magnitude*art.travel
+            width: art.width*0.21+stick.visibleMagnitude*art.travel
             height: art.width*0.18
             radius: height/2
-            x: art.width/2-width/2+stick.dx*art.travel/2
-            y: art.height/2-height/2+stick.dy*art.travel/2
-            rotation: stick.direction*180/Math.PI
+            x: art.width/2-width/2+stick.visibleX*art.travel/2
+            y: art.height/2-height/2+stick.visibleY*art.travel/2
+            rotation: stick.visibleDirection*180/Math.PI
             gradient: Gradient {
                 GradientStop {position:0;color:"#80838a"}
                 GradientStop {position:0.45;color:"#474a50"}
@@ -323,14 +344,14 @@ Item {
             id: cap
             width: art.width*0.64
             height: width
-            x: art.width/2-width/2+stick.dx*art.travel
-            y: art.height/2-height/2+stick.dy*art.travel
+            x: art.width/2-width/2+stick.visibleX*art.travel
+            y: art.height/2-height/2+stick.visibleY*art.travel
             scale: stick.depressed?0.88:1
             Behavior on scale { NumberAnimation {duration:90} }
             transform: Scale {
                 origin.x:cap.width/2; origin.y:cap.height/2
-                xScale:1-Math.abs(stick.dx)*0.12
-                yScale:1-Math.abs(stick.dy)*0.12
+                xScale:1-Math.abs(stick.visibleX)*0.12
+                yScale:1-Math.abs(stick.visibleY)*0.12
             }
             Rectangle {
                 anchors.fill: parent; anchors.topMargin: 3
@@ -433,6 +454,9 @@ Item {
     }
     Keys.onPressed: function(event) {
         if (!interactive) return
+        if (focusedKeyFeedback && !event.isAutoRepeat &&
+                [Qt.Key_Up,Qt.Key_Down,Qt.Key_Left,Qt.Key_Right].includes(event.key))
+            ownArrows = Object.assign({}, ownArrows, {[event.key]: true})
         switch(event.key) {
         case Qt.Key_Up: stepped(0,-1);break
         case Qt.Key_Down: stepped(0,1);break
@@ -442,5 +466,11 @@ Item {
         default:return
         }
         event.accepted=true
+    }
+    Keys.onReleased: event => {
+        if (!focusedKeyFeedback || !ownArrows[event.key]) return
+        if (!event.isAutoRepeat)
+            ownArrows = Object.assign({}, ownArrows, {[event.key]: false})
+        event.accepted = true
     }
 }

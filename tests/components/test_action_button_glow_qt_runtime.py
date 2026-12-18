@@ -255,7 +255,9 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert red.property("hovered") is True
         assert abs(red.property("stateContentGlowOpacity") - .65) < .001
         assert color(red, "fillColor") == color(red, "hoverFillColor")
-        assert color(red, "foregroundColor") == color(red, "idleForegroundColor")
+        assert color(red, "foregroundColor") == color(red, "hoverForegroundColor")
+        assert color(red, "foregroundColor") == color(red, "accentColor")
+        assert color(red, "foregroundColor") != color(red, "idleForegroundColor")
         assert color(red, "activeBorderColor") == color(red, "accentColor")
         QTest.mousePress(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(240,30))
         app.processEvents()

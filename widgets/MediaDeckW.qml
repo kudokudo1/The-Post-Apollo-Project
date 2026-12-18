@@ -1436,9 +1436,10 @@ PanelWindow {
         z: 1 // Let the seam's spill touch the chassis rather than hide beneath it.
         width: 24
         height: 10
-        // Real mute readback for the current, verified Empress stream only.
+        // Real mute readback for the current selected or dedicated stream.
         active: jackHousing.visible && jackPlug.status === Image.Ready
-            && deck.transportMode === "mpris" && deck.empressStream?.muted === true
+            && (deck.transportMode === "mpris" ? deck.empressStream?.muted === true
+                : deck.transportMode === "mpd" && ownedGain.dedicatedMuted)
         visible: active
         sourceComponent: Canvas {
             objectName: "mediaDeckJackMuteEntrancePaint"
@@ -2566,6 +2567,23 @@ PanelWindow {
                         gripColor: Colors.joystickFaceGray
                         facetedGrip: true
                         id: ownedGain
+                        muteKeyPlastic: deckFrame.managedHeaderPlasticMaterial.base
+                        muteRoute: {
+                            if (!deck.menuOpen || deck.transportMode !== "mpd") return "";
+                            if (deck.weatherBrowserVisible)
+                                return deck.weatherRadioStatus?.attached === true
+                                    ? "mpd.post-apollo-weather-radio-owned" : "";
+                            if (deck.splitRadioView)
+                                return splitRadioMpd.permittedRoute && !!splitRadioMpd.ownedHifiPeer
+                                    ? "mpd.post-apollo-hifi-radio-owned" : "";
+                            if (deck.playbackController === ownedMpd && ownedMpd.permittedRoute
+                                    && !!ownedMpd.ownedHifiPeer
+                                    && (deck.catalogSource === "local-mpd" || deck.guardedRadioGainReady))
+                                return "mpd.post-apollo-hifi-owned";
+                            return "";
+                        }
+                        muteRouteLabel: deck.weatherBrowserVisible ? "Weather Radio"
+                            : deck.splitRadioView ? "Hi-Fi Radio" : "Hi-Fi Library"
                         volumeActionPlastic: deck.plasticMaterial
                         insetPlastic: deck.sliderPlastic
                         objectName: "mediaDeckOwnedGain"

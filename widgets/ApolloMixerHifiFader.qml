@@ -1,11 +1,51 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
+import "../services/media/MprisExactStreamSelection.js" as Exact
 import "../components"
 
 Item {
     id: strip
     property var insetPlastic: null
+    property string muteRoute: ""
+    property string muteRouteLabel: ""
+    property color muteKeyPlastic: Colors.black
+    // Bind to one live stream instance. A duplicate, teardown, or route
+    // change clears the target rather than borrowing volume from a neighbor.
+    readonly property var muteMatches: muteRoute && Pipewire.ready ? Pipewire.nodes.values.filter(node =>
+        !!node && node.type === PwNodeType.AudioOutStream && node.isStream
+        && (node.properties?.["node.name"] || node.name) === muteRoute) : []
+    readonly property var muteNode: muteMatches.length === 1 ? muteMatches[0] : null
+    // Tracking populates node metadata; defer it past the graph binding
+    // so metadata refresh cannot re-enter the candidate calculation.
+    property var trackedMuteNodes: []
+    function refreshMuteTracking() {
+        const node = muteNode;
+        trackedMuteNodes = node ? [node] : [];
+    }
+    onMuteNodeChanged: Qt.callLater(refreshMuteTracking)
+    PwObjectTracker { objects: strip.trackedMuteNodes }
+    readonly property var muteTarget: {
+        const node = muteNode;
+        const serial = Exact.serial(node?.properties?.["object.serial"]);
+        if (!node?.ready || !serial || typeof node.audio?.muted !== "boolean")
+            return null;
+        return { node, serial, audio: node.audio, route: muteRoute };
+    }
+    readonly property bool dedicatedMuted: !!muteTarget && muteTarget.audio.muted === true
+
+    function toggleDedicatedMute(target, previousMuted) {
+        if (target !== muteTarget || !target || !Pipewire.ready || !visible
+                || muteMatches.length !== 1 || muteMatches[0] !== target.node
+                || target.route !== muteRoute || !target.node.ready
+                || target.node.audio !== target.audio
+                || Exact.serial(target.node.properties?.["object.serial"]) !== target.serial
+                || target.audio.muted !== previousMuted)
+            return false;
+        target.audio.muted = !previousMuted;
+        return true;
+    }
     property color gripColor: Colors.white
     property color levelLightColor: "transparent"
     property bool facetedGrip: false
@@ -148,6 +188,19 @@ Item {
         color: Colors.cyan
         font.pixelSize: 9
     }
+    MediaDeckHushMuteKey {
+        id: muteKey
+        objectName: "mediaDeckDedicatedAudio_mute"
+        visible: strip.horizontalPresentation && strip.visible
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+        target: strip.muteTarget
+        targetLabel: strip.muteRouteLabel || "dedicated Hi-Fi stream"
+        muted: strip.dedicatedMuted
+        canMute: !!strip.muteTarget
+        muteKeyPlastic: strip.muteKeyPlastic
+        volumeActionPlastic: strip.volumeActionPlastic
+        onToggleRequested: (target, previousMuted) => strip.toggleDedicatedMute(target, previousMuted)
+    }
     SelectorSlider {
         insetPlastic: strip.insetPlastic
         handleColor: strip.gripColor
@@ -165,7 +218,8 @@ Item {
         anchors.bottom: strip.horizontalPresentation ? parent.bottom : refreshButton.top
         anchors.bottomMargin: strip.horizontalPresentation ? 0 : 5
         anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
-        anchors.left: strip.horizontalPresentation ? parent.left : undefined
+        anchors.left: strip.horizontalPresentation ? muteKey.right : undefined
+        anchors.leftMargin: strip.horizontalPresentation ? 4 : 0
         anchors.right: strip.horizontalPresentation ? refreshButton.left : undefined
         anchors.rightMargin: strip.horizontalPresentation ? 8 : 0
         width: 39

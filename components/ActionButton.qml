@@ -83,6 +83,7 @@ Rectangle {
     property bool circularMoldedFace: false
     property bool shadeRoundMoldedFace: false
     property bool roundMoldedRimGlow: false
+    property color roundMoldedOuterGlowColor: activeBorderColor
     property bool hideMoldedBottomShadow: false
     property color moldedLeftSocketLip: "transparent"
     property bool deepRoundMoldedSocket: false
@@ -558,7 +559,7 @@ Rectangle {
                     visible: active
                     sourceComponent: Item {
                         id: rimSpill
-                        readonly property color tint: actionButton.activeBorderColor
+                        readonly property color tint: actionButton.roundMoldedOuterGlowColor
                         Repeater {
                             model: [0.40, 0.23, 0.12, 0.06]
                             delegate: Rectangle {

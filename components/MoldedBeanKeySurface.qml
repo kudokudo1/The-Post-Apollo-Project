@@ -62,13 +62,16 @@ Item {
             }
             return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h);
         }
+        // Adjust the upper bulb handles only; all on-curve points and the bend stay fixed.
+        const easeUpperY = surface.button.beanArcAroundNeighbor && surface.button.beanFacesLeft;
         return "M " + point(.24,.08)
             + " C " + point(.40,.00) + " " + point(.60,.00) + " " + point(.76,.08)
             + " C " + point(.91,.16) + " " + point(.99,.31) + " " + point(.98,.54)
             + " C " + point(.97,.78) + " " + point(.88,.94) + " " + point(.71,.94)
             + " C " + point(.57,.78) + " " + point(.43,.78) + " " + point(.29,.94)
-            + " C " + point(.12,.94) + " " + point(.03,.78) + " " + point(.02,.54)
-            + " C " + point(.01,.31) + " " + point(.09,.16) + " " + point(.24,.08) + " Z";
+            + " C " + point(.12,.94) + " " + point(easeUpperY ? .023 : .03,.78) + " " + point(.02,.54)
+            + " C " + point(easeUpperY ? .016 : .01,.31)
+            + " " + point(.09,easeUpperY ? .151 : .16) + " " + point(.24,.08) + " Z";
     }
 
     Shape {

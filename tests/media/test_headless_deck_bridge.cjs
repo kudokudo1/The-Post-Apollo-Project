@@ -115,7 +115,15 @@ test("control bay exposes four explicit browser actions beside the track and thu
     assert.match(ui, /available: bay\.canActivateFaceKey\(modelData\.key\)/);
     assert.match(ui, /onClicked: bay\.activateFaceKey\(modelData\.key\)/);
     assert.match(ui, /case "Y": deckHost\.navigationZone = \(deckHost\.navigationZone \+ 1\) % 3/);
-    assert.match(ui, /"Source", "·", "Results", "·", "Now"/);
+    const lamps = deck.slice(deck.indexOf("id: browserViewLamps"), deck.indexOf("id: modeRow"));
+    assert.match(lamps, /model: \["Source", "Results", "Now"\]/);
+    assert.match(lamps, /readonly property bool lit: deck\.menuOpen && deck\.transportMode === "mpd"\s*&& deck\.navigationZone === index/);
+    assert.match(lamps, /Accessible\.name: modelData/);
+    const hiddenMetrics = ui.slice(ui.indexOf("id: viewMetrics"), ui.indexOf("id: resultsPrefix"));
+    assert.match(hiddenMetrics, /visible: false/);
+    assert.match(hiddenMetrics, /Accessible\.ignored: true/);
+    assert.match(hiddenMetrics, /sourceMetric[\s\S]+resultsMetric[\s\S]+nowMetric/);
+    assert.match(ui, /top: viewMetrics\.bottom/);
     assert.match(ui, /case "A": deckHost\.selectHighlighted\(\)/);
     assert.match(ui, /case "B": deckHost\.navigationZone--/);
     assert.match(ui, /case "X": deckHost\.enterHighlighted\(\)/);

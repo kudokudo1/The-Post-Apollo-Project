@@ -50,3 +50,9 @@ For the additional mounted, hardware-free click witness, add
 `PA_MOUNT_WEATHER_ROUTE=1` to the disposable native test command. This uses a
 test-only provider and guarded relay fixture, actual isolated MPD and PipeWire,
 and no host audio hardware, real station network, or installed configuration.
+
+Hi-Fi's **RADIO** browser also shows a separate **WEATHER RADIO** gain
+control. It stays disabled until **START SEPARATE** has succeeded in
+Weather. The fader only uses the authenticated Weather owner's gain;
+it cannot start, stop, retune or change outputs, and leaves Hi-Fi's
+existing fader and transport independent. This does not combine queues.

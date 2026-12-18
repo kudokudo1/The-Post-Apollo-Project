@@ -675,8 +675,8 @@ Rectangle {
     }
 
     StationMediaSubjectPane {
-        weatherRadioOwner: browser.weatherRadioOwner
         id: mediaLivePane
+        weatherRadioOwner: browser.weatherRadioOwner
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: liveChildren.visible

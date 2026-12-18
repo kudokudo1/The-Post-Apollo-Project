@@ -23,6 +23,7 @@ PanelWindow {
     id: weatherStation
 
     MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
+    readonly property QtObject weatherRadioGain: ownedWeatherRadio.gainPort
 
     property var weatherService: null
     property var spaceService: null
@@ -1233,8 +1234,8 @@ PanelWindow {
             clip: true
 
             StationSubjectNavigator {
-                weatherRadioOwner: ownedWeatherRadio
                 id: subjectNavigator
+                weatherRadioOwner: ownedWeatherRadio
                 celestialSource: celestialVisualService
                 anchors.fill: parent
                 visible: weatherStation.subjectNavigationOpen

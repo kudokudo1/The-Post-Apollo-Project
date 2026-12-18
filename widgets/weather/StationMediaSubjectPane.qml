@@ -189,8 +189,8 @@ Rectangle {
     Component {
         id: radioComponent
         StationRadio {
-            weatherRadioOwner: mediaPane.weatherRadioOwner
             stationOpen: mediaPane.visible && mediaPane.providerActivationAllowed
+            weatherRadioOwner: mediaPane.weatherRadioOwner
             subjectRoute: mediaPane.subjectRoute
             embeddedHeader: true
         }
@@ -277,8 +277,8 @@ Rectangle {
                 color: Colors.black
 
                 StationRadio {
-                    weatherRadioOwner: mediaPane.weatherRadioOwner
                     id: overviewRadio
+                    weatherRadioOwner: mediaPane.weatherRadioOwner
                     objectName: "media-m3-overview-full-radio"
                     anchors.fill: parent
                     stationOpen: mediaPane.visible && mediaPane.providerActivationAllowed

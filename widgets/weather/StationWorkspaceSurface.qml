@@ -190,8 +190,8 @@ Rectangle {
         }
 
         StationMediaSubjectPane {
-            weatherRadioOwner: surface.weatherRadioOwner
             id: mediaWorkspacePane
+            weatherRadioOwner: surface.weatherRadioOwner
             anchors.fill: parent
             visible: surface.activeFamily === "media"
                      && surface.subjectWorkspaceActive

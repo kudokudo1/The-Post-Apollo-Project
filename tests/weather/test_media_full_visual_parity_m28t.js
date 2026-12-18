@@ -121,7 +121,7 @@ test("RADIO // ALL restores all seven original sections, search, saved stations,
                   'onClicked: stationRadio.playbackAction("stop")',
                   "NeonScrollBar {","id: radioScroll","NO AUTOPLAY"])
     assert.ok(radio.includes(x),"original RADIO source/control "+x);
-  assert.match(radio,/running: stationRadio\.stationOpen\s*&& stationRadio\.visible && !stationRadio\.initialSearchSent\s*&& stationRadio\.sectionVisible\("directory"\)/);
+  assert.match(radio,/running: stationRadio\.stationOpen\s*&& stationRadio\.visible && !stationRadio\.initialSearchSent && !stationRadio\.separateRadio\s*&& stationRadio\.sectionVisible\("directory"\)/);
 });
 
 test("native MEDIA uses same original NEWS/RADIO components and preserves safe-mode video",()=>{

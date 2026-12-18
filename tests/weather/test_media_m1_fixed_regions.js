@@ -52,7 +52,8 @@ test("M1 RADIO search and transport are fixed above and below the only scrollabl
     assert.ok(pinnedBottom.includes('onClicked: stationRadio.playbackAction("stop")'));
     assert.ok(pinnedBottom.includes("controller.playbackState.toUpperCase()"));
     assert.ok(pinnedBottom.includes("controller.ownsPlayback"));
-    assert.equal((radio.match(/stationRadio\.sectionVisible\("/g)||[]).length,19);
+    assert.equal((radio.match(/stationRadio\.sectionVisible\("/g)||[]).length,20);
+    assert.match(pinnedTop,/StationWeatherRadioControls\s*\{[^}]+stationRadio\.sectionVisible\("search"\)/);
     assert.equal((radio.match(/id: radioScroll/g)||[]).length,1);
     assert.ok(radio.includes('readonly property bool compactOverview: subjectRoute === "media/overview"'));
     assert.match(radio,/visible: !stationRadio\.compactOverview/);

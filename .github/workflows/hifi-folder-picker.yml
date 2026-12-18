@@ -31,7 +31,7 @@ jobs:
           trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
           mkdir -p "$work"/{scene,home,runtime} "$work/music original" "$work/selected # café  "
           chmod 700 "$work/runtime"
-          git archive HEAD | tar -x -C "$work/scene"
+          git -c safe.directory="$PWD" archive HEAD | tar -x -C "$work/scene"
           cp "$work/scene/scripts/media/hifi_choose_directory.py" "$work/actual.py"
           cp "$work/scene/tests/fixtures/MediaDeckHifiFolderPickerNative.qml" "$work/scene/hifi-picker-fixture.qml"
           cp "$work/scene/tests/media/hifi_folder_picker_stub.py" "$work/scene/scripts/media/hifi_choose_directory.py"

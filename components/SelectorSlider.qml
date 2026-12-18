@@ -45,6 +45,15 @@ Rectangle {
     readonly property bool shallowInset: insetPlastic?.shallowSliderBevel === true
     readonly property bool unpoweredMoldedSlider: insetPlastic?.solidUnpowered === true && !enabledSlider
     readonly property color railInk: unpoweredMoldedSlider ? insetPlastic.edge : accentColor
+    readonly property real inactiveWash: unpoweredMoldedSlider ? (insetPlastic.unpoweredGrayWash ?? 0) : 0
+    // Blend the plastic pigment, not the item's opacity. The mitered rim,
+    // engraving, painted symbols, focus, and emissive layers are separate.
+    function materialPigment(color) {
+        return inactiveWash > 0 ? Qt.tint(color, Qt.rgba(0.5, 0.5, 0.5, inactiveWash)) : color;
+    }
+    readonly property var trackPlastic: inactiveWash > 0
+        ? Object.assign({}, insetPlastic, {recess: materialPigment(insetPlastic.recess)})
+        : insetPlastic
     readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
     property color focusBorderColor: Colors.cyan
@@ -574,10 +583,10 @@ Rectangle {
             border.color: "#35283D"
             Loader {
                 anchors.fill: parent
-                active: slot.visible && slider.insetPlastic !== null
+                active: slot.visible && slider.trackPlastic !== null
                 sourceComponent: PlasticControlRecess {
                     objectName: "selectorInsetVerticalTrack"
-                    material: slider.insetPlastic
+                    material: slider.trackPlastic
                     corner: 5
                 }
             }
@@ -765,11 +774,11 @@ Rectangle {
                 // Idle Forest sliders may opt into Tree-gradient color ink.
                 color: dragArea.pressed ? Colors.yellow
                     : slider.handleGradientEnabled
-                    ? slider.handleGradientBaseColor : slider.handleColor
+                    ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
                 border.width: 1
                 border.color: dragArea.pressed ? Colors.orange
                     : slider.handleGradientEnabled
-                    ? slider.handleGradientBaseColor : slider.handleColor
+                    ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
 
                 Shapes.Shape {
                     id: thumbGradientInk
@@ -1139,10 +1148,10 @@ Rectangle {
             border.color: "#453649"
             Loader {
                 anchors.fill: parent
-                active: horizontalTrack.visible && slider.insetPlastic !== null
+                active: horizontalTrack.visible && slider.trackPlastic !== null
                 sourceComponent: PlasticControlRecess {
                     objectName: "selectorInsetHorizontalTrack"
-                    material: slider.insetPlastic
+                    material: slider.trackPlastic
                 }
             }
         }
@@ -1179,9 +1188,9 @@ Rectangle {
             y: 1
             x: horizontalTrack.logicalX
             radius: 2
-            color: pointer.pressed ? Colors.yellow : slider.handleColor
+            color: pointer.pressed ? Colors.yellow : slider.materialPigment(slider.handleColor)
             border.width: 1
-            border.color: pointer.pressed ? Colors.orange : slider.handleColor
+            border.color: pointer.pressed ? Colors.orange : slider.materialPigment(slider.handleColor)
             opacity: slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
             Row {
                 anchors.centerIn: parent

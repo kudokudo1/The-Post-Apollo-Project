@@ -180,7 +180,7 @@ Item {
         SelectorSlider {
             id: resultSlider
             objectName: "mediaDeckTrackSelector"
-            insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true, solidUnpowered: true })
+            insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
             width: 40
             height: 151
             anchors.verticalCenter: parent.verticalCenter

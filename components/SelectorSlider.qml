@@ -408,6 +408,7 @@ Rectangle {
             shallow: slider.shallowInset
             notchedOuterFacet: slider.shallowInset
             innerCornerFacets: slider.shallowInset
+            deeperInnerCornerFacets: slider.insetPlastic?.deeperInnerCornerFacets === true
             ink: slider.unpoweredMoldedSlider ? slider.insetPlastic.edge : slider.frameColor
         }
     }

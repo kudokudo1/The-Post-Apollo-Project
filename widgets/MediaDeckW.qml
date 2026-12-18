@@ -31,7 +31,7 @@ PanelWindow {
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
-    readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
+    readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
     // The divider's engraved lip wraps over the adjacent plastic while
     // the independently shaded pocket still starts at the original screen edge.
     component RecessedScreenPocket: SectionFrame {

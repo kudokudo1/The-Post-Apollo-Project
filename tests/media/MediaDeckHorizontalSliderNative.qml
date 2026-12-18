@@ -313,7 +313,7 @@ ShellRoot {
             if (phase === 0) {
                 if (!verify(!named(ss,"selectorInsetPlasticFace") && !named(vs,"selectorInsetPlasticFace"), "no default engraving")) return;
                 if (!verify(native.capture(seek,stencil + "/before.png"), "unengraved native paint")) return;
-                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true, solidUnpowered: true, unpoweredGrayWash: 0.10 });
+                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 });
                 gain.insetPlastic = seek.insetPlastic;
                 gain.volumeActionPlastic = harness.finish;
                 phase++;
@@ -343,7 +343,8 @@ ShellRoot {
                             && !named(vs, "plasticInsetOuterFacet"), "two-pixel screen-plastic reflection outside each cut")) return;
                 const diagonals = [bevel].concat(rails).map(inset => named(inset, "plasticInsetInnerCornerFacets"));
                 if (!verify(diagonals.every((facet, index) => facet && facet.visible && facet.start === 1.5
-                            && facet.end === (index === 0 ? 4.5 : 2.5))
+                            && facet.baseEnd === (index === 0 ? 4.5 : 2.5)
+                            && facet.end === facet.baseEnd + 1)
                             && !named(vs, "plasticInsetInnerCornerFacets"), "search and sliders get scaled inside cuts; mixer unchanged")) return;
                 if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");

@@ -11,6 +11,8 @@ Shape {
     property bool shallow: false
     property bool notchedOuterFacet: false
     property bool innerCornerFacets: false
+    // Optional extra tier only at the ends of the existing diagonals.
+    property bool deeperInnerCornerFacets: false
     readonly property real depth: Math.max(0, Math.min(shallow ? 2.5 : 5, (width-2)/2, (height-2)/2))
     readonly property real edge: 0.5
     readonly property real outerOverhang: -outer.x
@@ -178,7 +180,8 @@ Shape {
     }
 
     // Per-corner reflections inside the miter, separate from the outside
-    // shoulder and the colored lip. Stop before painting the track floor.
+    // shoulder and the colored lip. The optional extra step stays at the
+    // four corners; it does not move the full-length cut or track floor.
     Loader {
         anchors.fill: parent
         active: cut.innerCornerFacets && cut.depth > 1.5
@@ -187,7 +190,10 @@ Shape {
             id: innerFacets
             objectName: "plasticInsetInnerCornerFacets"
             readonly property real start: 1.5
-            readonly property real end: Math.floor(cut.depth - 0.5) + 0.5
+            readonly property real baseEnd: Math.floor(cut.depth - 0.5) + 0.5
+            readonly property real end: cut.deeperInnerCornerFacets
+                ? Math.max(baseEnd, Math.min(baseEnd + 1, (Math.min(width, height) - 1) / 2))
+                : baseEnd
             readonly property color reflection: Qt.alpha(cut.material.highlight, 0.54)
             ShapePath {
                 fillColor: "transparent"

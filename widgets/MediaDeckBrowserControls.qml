@@ -120,8 +120,9 @@ Item {
             readonly property string modeName: bay.deckHost.catalogSource === "youtube" ? "YouTube"
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
                 : bay.deckHost.catalogSource === "favorites" ? "Favorites"
+                : bay.deckHost.catalogSource === "library-favorites" ? "Library Favorites"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
-            readonly property bool favoriteMode: modeName === "Favorites"
+            readonly property bool favoriteMode: modeName === "Favorites" || modeName === "Library Favorites"
             readonly property bool libraryMode: modeName === "Library"
             readonly property bool semanticMode: libraryMode || modeName === "YouTube" || modeName === "Weather" || favoriteMode
             readonly property bool semanticHeld: semanticMode && pressed
@@ -278,20 +279,29 @@ Item {
             contentGlowIdleOpacity: 0.61
             contentGlowHoverOpacity: 0.78
             showLabel: false
-            readonly property bool saved: !!bay.deckHost.favoriteCandidateSaved
+            readonly property bool libraryFavorite: !!bay.deckHost.libraryFavoriteContext
+            readonly property bool saved: libraryFavorite ? !!bay.deckHost.libraryFavoriteSaved : !!bay.deckHost.favoriteCandidateSaved
             property string pressedStationId: ""
-            available: bay.localBrowser && !!bay.deckHost.canToggleRadioFavorite
+            property bool pressedLibrary: false
+            available: bay.localBrowser && (libraryFavorite
+                ? !!bay.deckHost.canToggleLibraryFavorite : !!bay.deckHost.canToggleRadioFavorite)
             selected: available && saved
             selectedFillColor: idleFillColor
             selectedBorderColor: Colors.magenta
             Accessible.role: Accessible.Button
-            Accessible.name: saved ? "Remove station from Favorites" : "Save station to Favorites"
-            Accessible.description: "Toggle the highlighted Radio station without changing playback"
-            onPressedChanged: if (pressed) pressedStationId = bay.deckHost.favoriteCandidateId || ""
+            Accessible.name: (saved ? "Remove " : "Save ") + (libraryFavorite ? "song" : "station") + (saved ? " from Favorites" : " to Favorites")
+            Accessible.description: "Toggle the highlighted favorite without changing playback"
+            onPressedChanged: if (pressed) {
+                pressedLibrary = libraryFavorite;
+                pressedStationId = pressedLibrary ? bay.deckHost.libraryFavoriteCandidate?.path || ""
+                    : bay.deckHost.favoriteCandidateId || "";
+            }
             onTriggered: {
                 const stationId = pressedStationId;
                 pressedStationId = "";
-                if (stationId) bay.deckHost.toggleRadioFavorite(stationId);
+                if (!stationId || pressedLibrary !== libraryFavorite) return;
+                if (pressedLibrary) bay.deckHost.toggleLibraryFavorite(stationId);
+                else bay.deckHost.toggleRadioFavorite(stationId);
             }
             FavoriteStar {
                 objectName: "mediaDeckMiniStarArtwork"
@@ -362,8 +372,8 @@ Item {
                 clip: true
                 autoScroll: true
                 activeFocusOnTab: true
-                visible: !bay.outputMode && bay.deckHost.catalogSource !== "favorites"
-                readOnly: bay.outputMode || bay.queueMode || bay.deckHost.catalogSource === "favorites"
+                visible: !bay.outputMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
+                readOnly: bay.outputMode || bay.queueMode || (bay.deckHost.catalogSource === "favorites" || bay.deckHost.libraryFavoritesView)
                     || !!bay.deckHost.weatherBrowserVisible
                 Keys.priority: Keys.BeforeItem
                 Keys.onPressed: event => {
@@ -408,12 +418,12 @@ Item {
                     verticalCenter: parent.verticalCenter
                 }
                 elide: Text.ElideRight
-                visible: bay.outputMode || bay.deckHost.catalogSource === "favorites"
+                visible: bay.outputMode || (bay.deckHost.catalogSource === "favorites" || bay.deckHost.libraryFavoritesView)
                     || (!searchInput.text.length && !searchInput.activeFocus)
                 text: bay.outputMode ? "OUTPUT / MOVE TO CHOOSE"
                     : bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
-                    : bay.deckHost.catalogSource === "favorites"
-                    ? "FAVORITES / CHOOSE A SAVED STATION"
+                    : bay.deckHost.libraryFavoritesView ? "LIBRARY FAVORITES / CHOOSE A SAVED SONG"
+                    : bay.deckHost.catalogSource === "favorites" ? "FAVORITES / CHOOSE A SAVED STATION"
                     : bay.deckHost.catalogSource === "radio-browser"
                       ? "NAME / TAG:JAZZ / COUNTRY:US"
                       : "ARTIST / SONG / ALBUM"
@@ -448,7 +458,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
-                       && !bay.outputMode && !bay.queueMode && bay.deckHost.catalogSource !== "favorites"
+                       && !bay.outputMode && !bay.queueMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
                        && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
             Image {

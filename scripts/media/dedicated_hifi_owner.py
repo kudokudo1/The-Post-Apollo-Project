@@ -23,6 +23,7 @@ from headless_mpd import MediaBackendError, MpdBackend
 from direct_stream_source import DirectHttpsStreamSource
 from radio_stream_relay import RadioStreamRelay
 from media_controller import MediaController
+from owned_library_catalog import OwnedFolderCatalog
 from media_controller_server import HiFiServer, default_socket, prepare_directory
 from hifi_owner_identity import birth_ticks
 
@@ -66,9 +67,12 @@ class GuardedDeckPreset(DirectHttpsStreamSource):
 
 
 class OwnedLocalController(MediaController):
-    def __init__(self, backend, dedicated_gain, radio_relay=None):
+    def __init__(self, backend, dedicated_gain, radio_relay=None, *, music=None):
         super().__init__(backend=backend, dedicated_gain=dedicated_gain, radio_relay=radio_relay)
         self.allowed = {"local-mpd"}
+        self.folder_catalog = OwnedFolderCatalog(backend, music) if music is not None else None
+        if self.folder_catalog is not None:
+            self.sources["local-mpd"] = self.folder_catalog
         if radio_relay is not None:
             self.allowed.update(("radio-browser", "direct-stream"))
             self.sources["direct-stream"] = GuardedDeckPreset(backend, radio_relay)
@@ -87,7 +91,33 @@ class OwnedLocalController(MediaController):
             raise MediaBackendError("UNSUPPORTED", "Source/action not admitted to this independent Deck owner")
         if op == "sources":
             return {"sources": [self.sources[source].describe() for source in sorted(self.allowed)]}
-        return super().dispatch(op, args)
+        catalog = self.folder_catalog
+        if op == "library_folder_set":
+            if catalog is None or set(args) != {"folder"}:
+                raise MediaBackendError("UNSUPPORTED", "Folder handoff requires the dedicated Library owner")
+            catalog.request_folder(args["folder"])
+            return {"libraryFolder": catalog.status()}
+        if op == "library_favorite_play":
+            if catalog is None or set(args) != {"folder", "file"}:
+                raise MediaBackendError("UNSUPPORTED", "Favorites require the dedicated Library owner")
+            if (catalog.state != "ready" or catalog.tracks is None
+                    or str(catalog.active) != args["folder"]):
+                raise MediaBackendError("LIBRARY_FOLDER_CHANGED", "The saved folder is not the active Library")
+            ref = {"source": "local-mpd", "kind": "track", "id": args["file"]}
+            catalog.inspect(ref)
+            loaded = super().dispatch("load", {"ref": ref})["loaded"]
+            played = super().dispatch("play", {"expectedLoaded": {
+                "queueId": loaded["queueId"], "ref": loaded["ref"]}})
+            return {"loaded": loaded, **played}
+        if catalog and op in ("snapshot", "search") and catalog.collect():
+            result = catalog.search("")
+            self.browse_context = {"source": "local-mpd", "query": "", **result}
+            self.selection = None
+            self._advance()
+        result = super().dispatch(op, args)
+        if catalog and op == "snapshot":
+            result["libraryFolder"] = catalog.status()
+        return result
 
 
 def strict_mpd_env(root, serial, base=None, *, output_name=OUTPUT_NAME):
@@ -323,7 +353,7 @@ def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
                 backend = OwnedMpdBackend(gain, guarded_radio)
                 backend.command("update")  # indexes only the explicitly selected local directory
                 with HiFiServer(str(destination),
-                                OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay)) as server:
+                                OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay, music=music)) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
                     server.timeout = 0.20

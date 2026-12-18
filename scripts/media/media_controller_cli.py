@@ -66,6 +66,11 @@ def main() -> int:
     queue_play = subs.add_parser("queue-play")
     queue_play.add_argument("--queue-id", required=True)
     queue_play.add_argument("--file", required=True)
+    folder = subs.add_parser("library-folder-set")
+    folder.add_argument("--folder", required=True)
+    favorite_play = subs.add_parser("library-favorite-play")
+    favorite_play.add_argument("--folder", required=True)
+    favorite_play.add_argument("--file", required=True)
     subs.add_parser("hifi-gain-read")
     gain = subs.add_parser("hifi-gain-set")
     gain.add_argument("epoch")
@@ -125,6 +130,12 @@ def main() -> int:
 
     if op == "queue_play":
         data = {"queueId": args.queue_id, "ref": ref(args.file)}
+    if op in ("library_folder_set", "library_favorite_play"):
+        if not args.owned_hifi or not args.owned_hifi_peer or args.owned_deck_radio:
+            parser.error("Folder handoff requires an exact dedicated Library owner")
+        data = {"folder": args.folder}
+        if op == "library_favorite_play":
+            data["file"] = args.file
     if op == "hifi_gain_set":
         data = {"epoch": args.epoch, "percent": args.percent}
 

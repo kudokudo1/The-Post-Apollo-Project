@@ -214,7 +214,7 @@ ShellRoot {
             if (phase === 0) {
                 if (!verify(!named(ss,"selectorInsetPlasticFace") && !named(vs,"selectorInsetPlasticFace"), "no default engraving")) return;
                 if (!verify(native.capture(seek,stencil + "/before.png"), "unengraved native paint")) return;
-                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true, solidUnpowered: true });
+                seek.insetPlastic = Object.assign({}, harness.finish, { shallowSliderBevel: true, solidUnpowered: true, unpoweredGrayWash: 0.10 });
                 gain.insetPlastic = seek.insetPlastic;
                 gain.volumeActionPlastic = harness.finish;
                 phase++;
@@ -273,7 +273,10 @@ ShellRoot {
                    && seekReadout.rotation===0 && seekReadout.text.includes("0:45 / 2:01")
                    && gainReadout.rotation===0, "mount or geometry")) return;
                 if (!verify(native.pixels(sth) && native.pixels(gh),"paint")) return;
-                if (!verify(gs.unpoweredMoldedSlider && gh.opacity === 1 && !vs.unpoweredMoldedSlider
+                if (!verify(gs.unpoweredMoldedSlider && gh.opacity === 1 && gs.inactiveWash === 0.10
+                            && Qt.colorEqual(gh.color, Qt.tint(gs.handleColor, Qt.rgba(0.5,0.5,0.5,0.10)))
+                            && Qt.colorEqual(gs.trackPlastic.recess, Qt.tint(harness.finish.recess, Qt.rgba(0.5,0.5,0.5,0.10)))
+                            && ss.inactiveWash === 0 && vs.inactiveWash === 0 && !vs.unpoweredMoldedSlider
                             && gainReadout.moldedKeyUnpowered && !gainReadout.available
                             && gainReadout.label === "HI-FI UNAVAILABLE"
                             && native.drag(gt,1,Math.round(gt.width)-1) && gain.gain === -1 && volumeRequests === 0,

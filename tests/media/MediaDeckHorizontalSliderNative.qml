@@ -110,8 +110,7 @@ ShellRoot {
         const b = named(browser, "mediaDeckBrowserBackKey");
         const x = named(browser, "mediaDeckBrowserLoadKey");
         const y = named(browser, "mediaDeckBrowserViewKey");
-        const results = named(browser, "mediaDeckBrowserView_Results");
-        const now = named(browser, "mediaDeckBrowserView_Now");
+        const results = named(browser, "mediaDeckBrowserResultsMetric");
         const source = named(browser, "mediaDeckCatalogSourceKey");
         const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
         resultsMeasure.font = results.font;
@@ -132,7 +131,7 @@ ShellRoot {
             b.x+b.width/2,gapCenter,b.y,centers-(a.width+b.width)/2);
         const picker = named(browser,"mediaDeckTrackSelector");
         const joystick = named(browser,"mediaDeckTuningJoystick");
-        const legend = named(browser,"mediaDeckBrowserViewLegend");
+        const legend = named(browser,"mediaDeckBrowserViewMetrics");
         const gap = diamond.mapToItem(picker,0,0).x-picker.width;
         const right = diamond.mapToItem(joystick.parent,Math.max(diamond.width,y.x+y.width),0).x;
         const socket = named(joystick,"selectorJoystickSocketBacking");
@@ -177,10 +176,10 @@ ShellRoot {
         browserDeck.navigationZone = 1;
         if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)
                 && selects === old[0] && loads === old[1], "empty circle and bean corners do not click")) return false;
-        if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1
+        if (!verify(browserDeck.navigationZone === 1 && native.activate(a,false) && selects === old[0]+1
                 && loads === old[1] && native.activate(x,true) && loads === old[1]+1,
                 "A click selects, X keyboard confirms separately")) return false;
-        if (!verify(native.activate(y,false) && browserDeck.navigationZone === 2 && now.lit
+        if (!verify(native.activate(y,false) && browserDeck.navigationZone === 2
                 && !x.available && native.activate(x,false) && loads === old[1]+1,
                 "Y lights Now and X cannot load out of Results")) return false;
         if (!verify(native.activate(b,true) && browserDeck.navigationZone === 1

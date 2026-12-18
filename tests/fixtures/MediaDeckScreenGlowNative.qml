@@ -253,12 +253,20 @@ ShellRoot {
                         "only the inter-screen gap and overall chassis gain four pixels")) return;
                 console.info("HIFI_SCREEN_GAP_FOUR_PASS", mode, frame.width, frame.height,
                     h.rect(display,frame), h.rect(cassette,frame));
+                const lamps = h.find(deck.contentItem,"mediaDeckBrowserViewLamps");
+                const viewLamps = ["Source","Results","Now"].map(name => h.find(lamps,"mediaDeckBrowserLamp_"+name));
+                if (!h.require(lamps && viewLamps.every(lamp => lamp && lamp.width===15 && lamp.height===7)
+                        && lamps.mapToItem(modeRow,0,lamps.height).y===-2
+                        && lamps.width < modeRow.children[0].width
+                        && viewLamps.filter(lamp => lamp.lit).length === (mode==="mpd" ? 1 : 0)
+                        && (mode!=="mpd" || viewLamps[deck.navigationZone].lit),
+                        "three engraved status lights clear the mode key and follow the native view")) return;
                 const diamond = h.find(deck.contentItem,"mediaDeckBrowserFaceDiamond");
                 const thumbstick = h.find(deck.contentItem,"selectorJoystickSocketBacking");
-                const view = h.find(deck.contentItem,"mediaDeckBrowserViewLegend");
-                if (!h.require(diamond && thumbstick && view && view.y > diamond.y + diamond.height
+                const view = h.find(deck.contentItem,"mediaDeckBrowserViewMetrics");
+                if (!h.require(diamond && thumbstick && view && !view.visible && view.y > diamond.y + diamond.height
                         && diamond.width <= diamond.parent.width && !h.find(deck.contentItem,"mediaDeckNavigationDial"),
-                        "four-key face and inline view legend fit beside the original thumbstick")) return;
+                        "four-key face and hidden registration fit beside the original thumbstick")) return;
                 const rail = h.find(deck.contentItem,"mediaDeckTrackSelector");
                 const stick = h.find(deck.contentItem,"mediaDeckTuningJoystick");
                 const gap = rail ? diamond.mapToItem(rail,0,0).x - rail.width : -1;
@@ -279,7 +287,7 @@ ShellRoot {
                 if (!h.require(pager && viewKey && !pager.visible
                         && Math.abs(pager.mapToItem(diamond,pager.width/2,0).x-diamond.width/2) <= 0.5
                         && pager.y === view.y + view.height + 3,
-                        "Radio page key stays under the fixed cluster legend and off in Library"))
+                        "Radio page key stays under the fixed cluster spacer and off in Library"))
                     return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
@@ -295,8 +303,8 @@ ShellRoot {
                         h.find(deck.contentItem,"mediaDeckBrowser" + name + "Key"));
                     if (!h.require(keys.every(key => !!key), "mounted face keys")) return;
                     const [selectKey, backKey, loadKey, cycleKey] = keys;
-                    const results = h.find(view,"mediaDeckBrowserView_Results");
-                    if (!h.require(results && results.text === "Results", "Results legend")) return;
+                    const results = h.find(view,"mediaDeckBrowserResultsMetric");
+                    if (!h.require(results && !results.visible, "Results metrics are never painted")) return;
                     resultsMeasure.font = results.font;
                     const u = resultsMeasure.boundingRect("u");
                     const l = resultsMeasure.boundingRect("l");
@@ -392,16 +400,16 @@ ShellRoot {
                         keyInput.mouseClick(cycleKey, 1, 1);
                         if (!h.require(deck.navigationZone === 1, "blank shoulder corner cannot hit Y")) return;
                         keyInput.mouseClick(cycleKey, cycleKey.width/2, cycleKey.height/2);
-                        if (!h.require(deck.navigationZone === 2 && !keys[2].available
+                        if (!h.require(deck.navigationZone === 2 && viewLamps[2].lit && !keys[2].available
                                 && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
-                        if (!h.require(deck.navigationZone === 1 && deck.browserLoadCandidate.id === staged.id,
+                        if (!h.require(deck.navigationZone === 1 && viewLamps[1].lit && deck.browserLoadCandidate.id === staged.id,
                                 "Back returns to Results and preserves staging")) return;
                         controller.snapshot = Object.assign({}, stored, {selection: {source:"radio-browser", id:"fictional-stale"}});
                         if (!h.require(deck.browserLoadCandidate.id === highlight && keys[2].available,
                                 "A stale selection from another source cannot load")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
-                        if (!h.require(deck.navigationZone === 0 && deck.browserLoadCandidate === null
+                        if (!h.require(deck.navigationZone === 0 && viewLamps[0].lit && deck.browserLoadCandidate === null
                                 && !keys[2].available && deck.catalogSource === source
                                 && deck.pendingLoadController === null,
                                 "Back preserves source and loading authority")) return;

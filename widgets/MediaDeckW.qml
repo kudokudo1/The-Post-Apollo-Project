@@ -1361,6 +1361,41 @@ PanelWindow {
                         }
                     }
                     Row {
+                        id: browserViewLamps
+                        objectName: "mediaDeckBrowserViewLamps"
+                        anchors { left: modeRow.left; leftMargin: 6; bottom: modeRow.top; bottomMargin: 2 }
+                        height: 7
+                        spacing: 4
+                        Repeater {
+                            model: ["Source", "Results", "Now"]
+                            Shape {
+                                id: lamp
+                                required property int index
+                                required property string modelData
+                                objectName: "mediaDeckBrowserLamp_" + modelData
+                                width: 15
+                                height: 7
+                                readonly property bool lit: deck.menuOpen && deck.transportMode === "mpd"
+                                    && deck.navigationZone === index
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: modelData
+                                Accessible.description: lit ? "Current browser view" : "Inactive browser view"
+                                ShapePath {
+                                    fillColor: deck.housingMaterial.recess
+                                    strokeColor: Qt.alpha(deck.housingMaterial.highlight, .66)
+                                    strokeWidth: 1
+                                    PathSvg { path: "M 3 1 H 12 L 14 3 V 4 L 12 6 H 3 L 1 4 V 3 Z" }
+                                }
+                                ShapePath {
+                                    strokeWidth: 1
+                                    strokeColor: lamp.lit ? Qt.alpha(Colors.yellow, .58) : "transparent"
+                                    fillColor: lamp.lit ? Colors.yellow : Qt.darker(deck.housingMaterial.recess, 1.4)
+                                    PathSvg { path: "M 4 2.5 H 11 L 12 3.5 L 11 4.5 H 4 L 3 3.5 Z" }
+                                }
+                            }
+                        }
+                    }
+                    Row {
                         id: modeRow
                         objectName: "mediaDeckModeRow"
                         anchors {

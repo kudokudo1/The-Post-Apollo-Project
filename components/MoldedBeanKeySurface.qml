@@ -9,14 +9,19 @@ Item {
     readonly property alias hitShape: socket
 
     function pairPoint(x, flat, curved, w, h, outerSocket) {
+        // Lean the silhouette about its existing center; fold the outer
+        // side of the lower bulb back toward A without rotating the label.
+        const t = (x - .5)*2;
+        const lower = Math.max(0,t);
+        const axis = 2.4*t - 2.55*lower*lower*lower*(1.1-.32*flat);
         if (!outerSocket)
-            return ((1-curved)*w) + " " + (x*h);
+            return ((1-curved)*w + axis) + " " + (x*h);
         // Match the moving cap's bend in actual pixels instead of scaling
         // the bend up with the wider socket. The fixed trough gives the
         // curved shoulder a little extra room into the pressed position.
         const bendWidth = Math.min(w, surface.button.artworkFaceWidth);
         const trail = 1-x;
-        const insetX = (1-flat)*w - (curved-flat)*bendWidth;
+        const insetX = (1-flat)*w - (curved-flat)*bendWidth + axis;
         const insetY = x*h + 1.5*surface.button.plasticTravel*x*trail*trail;
         return insetX + " " + insetY;
     }

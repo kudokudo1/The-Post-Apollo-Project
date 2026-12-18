@@ -39,6 +39,14 @@ Rectangle {
 
     // The service's active operation, not an arbitrary countdown, owns the
     // progress indicator. A command may dwell at 90% until verified.
+    function markDraftReady() {
+        if (!hasTarget || !isOpen || !pullRequestDraft) return false;
+        clearArm();
+        return startLifecycleAction("draft-toggle", function() {
+            return lifecycleService.markReady(repositorySlug, pullRequestNumber);
+        });
+    }
+
     function startLifecycleAction(token, callback) {
         if (!hasTarget || lifecycleService.busy)
             return false;
@@ -929,12 +937,7 @@ Rectangle {
                             root.clearArm();
 
                             if (root.pullRequestDraft) {
-                                root.startLifecycleAction("draft-toggle", function() {
-                                    return root.lifecycleService.markReady(
-                                    root.repositorySlug,
-                                    root.pullRequestNumber
-                                );
-                                });
+                                root.markDraftReady();
                             } else {
                                 root.startLifecycleAction("draft-toggle", function() {
                                     return root.lifecycleService.convertToDraft(
@@ -1453,6 +1456,16 @@ Rectangle {
                     font.pixelSize: 10
                     color: Colors.cyan
                     wrapMode: Text.Wrap
+                }
+                ActionButton {
+                    visible: root.isOpen && root.pullRequestDraft
+                    width: 110
+                    height: visible ? 28 : 0
+                    actionToken: "draft-toggle"
+                    label: "MARK READY"
+                    accent: Colors.cyan
+                    enabledAction: root.hasTarget && !root.lifecycleService.busy
+                    onTriggered: root.markDraftReady()
                 }
                 SectionFrame {
                     width: parent.width

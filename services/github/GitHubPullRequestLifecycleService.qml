@@ -113,8 +113,19 @@ Scope {
         evidenceStderrText = "";
     }
 
+    function githubCommand(args) {
+        // Sway can launch QuickShell without the interactive shell's PATH.
+        // Use a POSIX launcher so a missing gh returns an actionable exit
+        // status, and pass the PR data only as positional arguments.
+        return ["/bin/sh", "-c",
+            'PATH="$PATH:$HOME/.local/bin:/usr/local/bin:/usr/bin"; '
+            + 'export PATH GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0; '
+            + 'command -v gh >/dev/null 2>&1 || { printf "%s\n" "GitHub CLI (gh) not found" >&2; exit 127; }; '
+            + 'exec "$@"', "post-apollo-github"].concat(args);
+    }
+
     function startMutation(name, repo, target, args, targetFromStdout) {
-        if (busy)
+        if (busy || mutationProcess.running || evidenceProcess.running)
             return false;
 
         const cleanRepo = normalizeRepository(repo);
@@ -142,7 +153,7 @@ Scope {
             + " // WORKING";
 
         resetStreams();
-        mutationProcess.exec(args);
+        mutationProcess.exec(githubCommand(args));
         watchdog.restart();
         return true;
     }
@@ -719,7 +730,7 @@ Scope {
         evidenceStdoutText = "";
         evidenceStderrText = "";
 
-        evidenceProcess.exec([
+        evidenceProcess.exec(githubCommand([
             "gh",
             "pr",
             "view",
@@ -728,7 +739,7 @@ Scope {
             pendingRepository,
             "--json",
             "number,title,body,state,url,isDraft,labels,assignees,milestone,author,createdAt,updatedAt,closed,closedAt,mergedAt,mergedBy,baseRefName,baseRefOid,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository,maintainerCanModify,mergeable,mergeStateStatus,reviewDecision,reviewRequests,latestReviews,statusCheckRollup,autoMergeRequest"
-        ]);
+        ]));
     }
 
     function finishWithoutEvidence(detail) {
@@ -854,6 +865,7 @@ Scope {
 
     Process {
         id: mutationProcess
+        workingDirectory: Quickshell.env("HOME") || "/"
 
         stdout: StdioCollector {
             onStreamFinished: {
@@ -880,6 +892,7 @@ Scope {
 
     Process {
         id: evidenceProcess
+        workingDirectory: Quickshell.env("HOME") || "/"
 
         stdout: StdioCollector {
             onStreamFinished: {
@@ -906,7 +919,7 @@ Scope {
 
     Timer {
         id: watchdog
-        interval: 120000
+        interval: 30000
         repeat: false
 
         onTriggered: {
@@ -917,7 +930,7 @@ Scope {
             root.lastError =
                 wasMutationSucceeded
                 ? "PULL REQUEST MUTATED // EVIDENCE TIMEOUT"
-                : "PULL REQUEST MUTATION TIMEOUT";
+                : "PULL REQUEST OUTCOME UNKNOWN // REFRESH BEFORE TRYING AGAIN";
             root.status =
                 wasMutationSucceeded
                 ? "PULL REQUEST // MUTATED // EVIDENCE UNVERIFIED"

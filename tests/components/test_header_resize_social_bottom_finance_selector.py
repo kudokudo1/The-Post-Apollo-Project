@@ -32,14 +32,10 @@ for path,source in (("apollo",apollo),("git",git),("cpu",cpu)):
     assert "notificationsReference.panelTopMargin" in source, path
     assert "readonly property int visualBottomY:" in source, path
     assert "{ width: 99999, height: 99999 }" in source, path
-    if path == "apollo":
-        assert "property int sizeTick: 33" in source, path
-        assert "readonly property int resizeLevel: sizeTick === 100 ? 3" in source, path
-        assert "sizeTicks.find(tick => tick > sizeTick)" in source, path
-        assert "find(tick => tick < sizeTick)" in source, path
-    else:
-        assert "property int resizeLevel: 1" in source, path
-        assert "resizeLevel + delta" in source, path
+    assert "property int sizeTick: 33" in source, path
+    assert "readonly property int resizeLevel: sizeTick === 100 ? 3" in source, path
+    assert "sizeTicks.find(tick => tick > sizeTick)" in source, path
+    assert "find(tick => tick < sizeTick)" in source, path
 for path,token in (
     ("apollo","notificationsReference: notificationsHubWindow"),
     ("git","notificationsReference: notificationsHubWindow"),
@@ -68,7 +64,10 @@ for pane in ("background", "sharedInstrumentPane", "targetPane", "actuatorPane")
 assert cpu.count("anchors.bottomMargin: cpuPlusWindow.chassisBottomInset")==4
 assert "readonly property int fullscreenHeightBudget:" in cpu
 assert "visualBottomY + chassisBottomInset + 3" in cpu
-assert "resizeLevel === resizeSteps.length - 1 ? fullscreenHeightBudget : 99999" in cpu
+assert "implicitHeight: sizeTick === 100" in cpu
+assert "Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)" in cpu
+assert ": normalSize.height" in cpu
+assert "readonly property int panelHeight: sizeTick === 100 ? heightBudget : normalSize.height" in git
 
 # A layer-shell surface occupies the compositor's AVAILABLE height; the
 # physical screen can be taller when the dock reserves a top strip. Regression:

@@ -1,4 +1,5 @@
 import Quickshell
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import QtQuick
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -897,7 +898,9 @@ PanelWindow {
 
     // Keep the established 1000x834 default and preserve the same CPU++ actor.
     // Size steps affect the existing panel only, not monitors or control state.
-    property int resizeLevel: 1
+    property int sizeTick: 33
+    // Existing shell integrations only treat exact 100% as fullscreen.
+    readonly property int resizeLevel: sizeTick === 100 ? 3 : sizeTick >= 67 ? 2 : sizeTick >= 33 ? 1 : 0
     readonly property var resizeSteps: [
         { width: 960, height: 834 },
         { width: 1000, height: 834 },
@@ -925,29 +928,41 @@ PanelWindow {
         ? Math.max(0, visualBottomGap - 3) : 12
     readonly property int fullscreenHeightBudget:
         Math.max(1, visualBottomY + chassisBottomInset + 3)
-    implicitWidth: Math.min(
-        resizeSteps[resizeLevel].width,
-        Math.max(1, (screen ? screen.width : 2560)
-                 - chassisRightMargin
-                 - (resizeLevel === resizeSteps.length - 1 ? 1 : 0)))
-    implicitHeight: Math.min(
-        resizeSteps[resizeLevel].height,
-        Math.max(1, (screen ? screen.height : 1440)
-                 - (resizeLevel === resizeSteps.length - 1 ? 0 : 12)),
-        resizeLevel === resizeSteps.length - 1 ? fullscreenHeightBudget : 99999)
+    readonly property int normalWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 220)
+    readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - 12)
+    readonly property int fullWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 2)
+    implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
+    implicitHeight: sizeTick === 100
+        ? Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)
+        : normalSize.height
     readonly property var managedSizeIds: ["compact", "standard", "large", "fullscreen"]
+    readonly property var sizeTicks: [0, 33, 67, 100]
+    // Stay inside the regular viewport through 99%. FULL retains its
+    // longstanding discrete change of placement and bottom alignment.
+    readonly property var sizeStops: resizeSteps.map((size, i) => ({
+        tick: sizeTicks[i],
+        label: i === 3 ? "FULL" : managedSizeIds[i].toUpperCase(),
+        width: Math.min(size.width, normalWidthBudget),
+        height: Math.min(size.height, heightBudget)
+    }))
+    readonly property var normalSize: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[1]
+    function requestSizeTick(tick) {
+        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick
+                || (cpuChrome.managedManagementOpen && !cpuChrome.managedManagementOwnerActive))
+            return false;
+        sizeTick = tick;
+        return true;
+    }
     function requestWindowSize(level) {
         const index = managedSizeIds.indexOf(level);
-        if (!menuOpen || index < 0 || index >= resizeSteps.length || index === resizeLevel)
-            return false;
-        resizeLevel = index;
-        return true;
+        return index >= 0 && requestSizeTick(sizeTicks[index]);
     }
     function stepWindowSize(delta) {
         if (delta !== -1 && delta !== 1)
-            return;
-        resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1,
-                                           resizeLevel + delta));
+            return false;
+        const next = delta > 0 ? sizeTicks.find(tick => tick > sizeTick)
+            : sizeTicks.slice().reverse().find(tick => tick < sizeTick);
+        return requestSizeTick(next);
     }
 
     anchors {
@@ -1093,6 +1108,7 @@ PanelWindow {
         // Keep the existing mode rail and all monitor surfaces in place.
         WindowPanelFrame {
             id: cpuChrome
+            objectName: "cpuChrome"
             x: 0
             y: -8
             width: modeRail.width
@@ -1116,6 +1132,10 @@ PanelWindow {
             prismExplanation: "Orange identifies the CPU++ chassis. The badge follows actual CPU or network observations."
             currentSize: cpuPlusWindow.managedSizeIds[cpuPlusWindow.resizeLevel]
             sizeOptions: cpuPlusWindow.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
+            tesseractResizeParent: true
+            tesseractResizeProgress: cpuPlusWindow.sizeTick
+            tesseractResizeStops: cpuPlusWindow.sizeStops
+            onManagedResizeProgressRequested: tick => cpuPlusWindow.requestSizeTick(tick)
             onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)
             onManagedCloseRequested: cpuPlusWindow.close()
             reloadSupported: true

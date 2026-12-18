@@ -22,9 +22,9 @@ CLI = (ROOT / "services/identity/identity_display_reader_cli_v0.py").read_text(
 class CpuPlusIdentityHostContextContracts(unittest.TestCase):
     def test_uses_existing_cpuplus_overview_not_an_extra_window(self):
         for expected in (
-            "property int resizeLevel: 1",
+            "property int sizeTick: 33",
             "{ width: 1000, height: 834 }",
-            "implicitWidth: Math.min(", "implicitHeight: Math.min(",
+            "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
             "id: modeRail", "height: 110",
             "id: sharedInstrumentPane", "width: 390",
             "id: targetPane", "width: 260",

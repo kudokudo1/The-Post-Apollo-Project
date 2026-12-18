@@ -19,7 +19,7 @@ assert 'readonly property int frameHeight: chassisFrame.height' in menu
 # Git retains the same 790px height at its default (middle) tier,
 # but now permits a deliberately operator-selected fullscreen fourth tier.
 assert '{ width: 1120, height: 790 }' in git
-assert 'readonly property int panelHeight: Math.min(' in git
+assert 'readonly property int panelHeight: sizeTick === 100 ? heightBudget : normalSize.height' in git
 assert 'property int topGlowGutter: 9' in git
 assert 'var financeLevels = ["compact", "expanded", "tall", "large", "fullscreen"]' in policy
 assert 'var levels = ["compact", "expanded", "fullscreen"]' in policy

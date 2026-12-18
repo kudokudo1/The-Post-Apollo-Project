@@ -255,8 +255,9 @@ ShellRoot {
                     h.rect(display,frame), h.rect(cassette,frame));
                 const lamps = h.find(deck.contentItem,"mediaDeckBrowserViewLamps");
                 const viewLamps = ["Source","Results","Now"].map(name => h.find(lamps,"mediaDeckBrowserLamp_"+name));
-                if (!h.require(lamps && viewLamps.every(lamp => lamp && lamp.width===15 && lamp.height===7)
+                if (!h.require(lamps && viewLamps.every(lamp => lamp && lamp.width===7 && lamp.height===9)
                         && lamps.mapToItem(modeRow,0,lamps.height).y===-2
+                        && lamps.mapToItem(modeRow.parent,0,0).y>=0
                         && lamps.width < modeRow.children[0].width
                         && viewLamps.filter(lamp => lamp.lit).length === (mode==="mpd" ? 1 : 0)
                         && (mode!=="mpd" || viewLamps[deck.navigationZone].lit),

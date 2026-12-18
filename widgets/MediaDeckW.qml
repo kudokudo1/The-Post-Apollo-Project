@@ -27,6 +27,7 @@ PanelWindow {
     component RecessedScreenPocket: SectionFrame {
         id: pocket
         required property var housingPalette
+        property bool cassetteRim: false
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
         readonly property real outerLipOffset: 2
@@ -102,10 +103,59 @@ PanelWindow {
             ShapePath {
                 objectName: "mediaDeckTopLeftPocketMitre"
                 strokeWidth: 1
-                strokeColor: Qt.alpha(pocket.plasticHighlight, 0.62)
+                strokeColor: pocket.cassetteRim ? "transparent" : Qt.alpha(pocket.plasticHighlight, 0.62)
                 fillColor: "transparent"
                 startX: 0.75; startY: 0.75
                 PathLine { x: pocket.inner - 1; y: pocket.inner - 1 }
+            }
+        }
+
+        Loader {
+            parent: pocket.surfaceItem
+            anchors.fill: parent
+            active: pocket.cassetteRim && pocket.inner > 2
+            z: 0.55
+            sourceComponent: Shape {
+                id: facets
+                objectName: "mediaDeckCassetteRimFacets"
+                readonly property real edgeInset: pocket.inner - 1
+                readonly property color strong: Qt.alpha(pocket.plasticHighlight, 0.72)
+                readonly property color soft: Qt.alpha(pocket.plasticHighlight, 0.42)
+                ShapePath {
+                    strokeWidth: 0.75
+                    strokeColor: facets.strong
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.MiterJoin
+                    PathPolyline { path: [
+                        Qt.point(0.75, facets.height - 0.75),
+                        Qt.point(facets.edgeInset, facets.height - facets.edgeInset),
+                        Qt.point(facets.edgeInset, facets.edgeInset),
+                        Qt.point(facets.width - facets.edgeInset, facets.edgeInset),
+                        Qt.point(facets.width - facets.edgeInset, facets.height - facets.edgeInset),
+                        Qt.point(facets.width - 0.75, facets.height - 0.75)
+                    ] }
+                }
+                ShapePath {
+                    strokeWidth: 0.75
+                    strokeColor: facets.strong
+                    fillColor: "transparent"
+                    startX: 0.75; startY: 0.75
+                    PathLine { x: facets.edgeInset; y: facets.edgeInset }
+                }
+                ShapePath {
+                    strokeWidth: 0.75
+                    strokeColor: facets.strong
+                    fillColor: "transparent"
+                    startX: facets.width - 0.75; startY: 0.75
+                    PathLine { x: facets.width - facets.edgeInset; y: facets.edgeInset }
+                }
+                ShapePath {
+                    strokeWidth: 0.75
+                    strokeColor: facets.soft
+                    fillColor: "transparent"
+                    startX: facets.edgeInset; startY: facets.height - facets.edgeInset
+                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset }
+                }
             }
         }
 
@@ -1177,6 +1227,7 @@ PanelWindow {
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
+                cassetteRim: true
                 housingPalette: deck.housingMaterial
                 width: parent.width
                 height: Math.round(

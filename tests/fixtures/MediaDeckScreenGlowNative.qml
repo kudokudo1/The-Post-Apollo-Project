@@ -120,6 +120,8 @@ ShellRoot {
                     if (!h.require(top && sample && top.corner > 0 && top.cornerRise > 0,
                                  "native shadow passes")) return;
                     h.capturing = true;
+                    if (!h.require(deck.castTop === 6 && deck.castLeft === 18 && deck.castRight === 10
+                                 && deck.castBottom === 21, "all cast margins available")) return;
                     sample.visible = false;
                     console.info("HIFI_CAST_CUT", mode, top.corner, top.cornerRise, top.height, deck.castBottom);
                     if (!cast.grabToImage(image => {

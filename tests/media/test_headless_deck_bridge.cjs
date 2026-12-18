@@ -46,7 +46,8 @@ test("controller response determines UI status, not command launch", () => {
 test("UI polling follows deck visibility; backend survives closure", () => {
     assert.match(deck, /polling:\s*deck\.menuOpen\s*&&\s*deck\.transportMode\s*===\s*"mpd"/);
     assert.match(bridge, /running:\s*bridge\.polling/);
-    assert.doesNotMatch(bridge, /systemctl|pkill|killall|set-volume|wpctl|pactl|cava|\.stop\(\)/i);
+    assert.doesNotMatch(bridge, /systemctl|pkill|killall|set-volume|wpctl|pactl|cava/i);
+    assert.doesNotMatch(bridge.replace(/\bfollowup\.stop\(\);/g, ""), /\.stop\(\)/);
 });
 
 test("live streams disallow seek/next and transport requires ownership", () => {
@@ -99,8 +100,8 @@ test("control bay provides two differently sized knobs, slider and explicit acti
     assert.match(ui, /scale:\s*0\.77/);
     assert.match(ui, /id:\s*resultSlider/);
     assert.match(ui, /indexRequested|onIndexRequested/);
-    assert.match(ui, /id:\s*tuningDial/);
-    assert.match(ui, /scale:\s*1\.0/);
+    assert.match(ui, /id:\s*tuningJoystick/);
+    assert.match(ui, /width:\s*150[\s\S]*?SelectorJoystick\s*\{\s*id:\s*tuningJoystick/);
     assert.match(ui, /label:\s*"SELECT"/);
     assert.match(ui, /label:\s*"ENTER"/);
     assert.match(ui, /label:\s*"LOAD"/);
@@ -169,14 +170,14 @@ test("analog controls follow slider, horizontal dial, actions, tune dial order",
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     const parts = [
         "id: resultSlider", "id: navigationDial",
-        "id: mediaActionColumn", "id: tuningDial"
+        "id: mediaActionColumn", "id: tuningJoystick"
     ];
     const offsets = parts.map(id => ui.indexOf(id));
     assert.ok(offsets.every(offset => offset !== -1));
     assert.ok(offsets.every((offset, i) => i === 0 || offset > offsets[i - 1]));
     assert.match(ui, /id:\s*resultSlider[\s\S]*?width:\s*40/);
     assert.match(ui, /id:\s*navigationDial[\s\S]*?scale:\s*0\.77/);
-    assert.match(ui, /id:\s*tuningDial[\s\S]*?scale:\s*1\.0/);
+    assert.match(ui, /id:\s*tuningJoystick[\s\S]*?onStepped:/);
     assert.match(ui, /navigationRig\.width - 40 - 110 - 150/);
 });
 
@@ -185,7 +186,7 @@ test("SEARCH and source button positions are swapped, input uses magenta and ora
     assert.match(ui, /id:\s*searchKey[\s\S]*?anchors \{ left: parent\.left/);
     assert.match(ui, /id:\s*sourceKey[\s\S]*?anchors \{ right: parent\.right/);
     assert.match(ui, /left: searchKey\.right; right: sourceKey\.left/);
-    assert.match(ui, /id:\s*queryBezel[\s\S]*?border\.color:\s*Colors\.magenta/);
+    assert.match(ui, /id:\s*searchLip[\s\S]*?strokeColor:\s*Colors\.magenta/);
     assert.match(ui, /id:\s*searchInput[\s\S]*?color:\s*Colors\.magenta/);
     assert.match(ui, /cursorDelegate:\s*Rectangle\s*\{[\s\S]*?color:\s*Colors\.orange/);
     assert.match(ui, /GohuText\s*\{[\s\S]*?GROOVE SALAD \/ PRESET[\s\S]*?color:\s*Colors\.magenta/);
@@ -196,7 +197,7 @@ test("browser action controls retain ordinary ActionButton variants", () => {
     assert.equal((ui.match(/ActionButton\s*\{/g) || []).length, 6);
     assert.doesNotMatch(ui, /selected:\s*bay\.deckHost\.navigationZone/);
     assert.doesNotMatch(ui, /destructive:\s*true|variant:\s*"special"/);
-    assert.match(ui, /id:\s*sourceKey[\s\S]*?onClicked:\s*bay\.deckHost\.toggleCatalogSource/);
+    assert.match(ui, /id:\s*sourceKey[\s\S]*?onTriggered:\s*bay\.deckHost\.toggleCatalogSource/);
     assert.match(ui, /id:\s*searchKey[\s\S]*?onClicked:\s*bay\.deckHost\.searchLibrary/);
 });
 
@@ -268,7 +269,8 @@ test("Weather RADIO opts into shared Hi-Fi client scope without new playback own
 test("DW6r shared Media Deck chrome keeps dock authority and all section heights", () => {
     assert.match(deck, /WindowPanelFrame\s*\{\s*id: deckFrame/);
     assert.match(deck, /managed: true/);
-    assert.match(deck, /implicitHeight: panelHeight \+ managedHeaderHeight/);
+    assert.match(deck, /chassisHeight: panelHeight \+ managedHeaderHeight/);
+    assert.match(deck, /implicitHeight: chassisHeight \+ castTop \+ castBottom/);
     assert.match(deck, /anchors.topMargin: deck.contentInset \+ deck.managedHeaderHeight/);
     assert.match(deck, /onManagedCloseRequested: deck.closeRequested\(\)/);
     assert.match(deck, /sizeOptions: \[\{ id: "fixed", label: "STANDARD" \}\]/);
@@ -279,9 +281,9 @@ test("DW6r shared Media Deck chrome keeps dock authority and all section heights
 test("media plastic is one full housing behind opaque screen pockets and controls", () => {
     assert.match(deck, /plasticPreset: "post-apollo-black"/);
     assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
-    assert.match(deck, /PlasticTopDeck\s*\{\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
+    assert.match(deck, /PlasticTopDeck\s*\{\s*id: housing\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
     assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 1);
-    assert.match(deck, /borderColor: deck\.housingMaterial\.edge/);
+    assert.match(deck, /plasticEdge: deck\.housingMaterial\.edge/);
     assert.match(deck, /\? Colors\.shelfPlastic : plasticMaterial/);
     const shelf = fs.readFileSync(path.join(base, "widgets/ShelfW.qml"), "utf8");
     assert.match(shelf, /shelfMaterial: Colors\.shelfPlastic/);
@@ -290,7 +292,10 @@ test("media plastic is one full housing behind opaque screen pockets and control
     const railStart = middle.indexOf("id: audioExperimentRail");
     const railEnd = middle.indexOf("id: resultViewport", railStart);
     assert.ok(railStart > 0 && railEnd > railStart);
-    assert.doesNotMatch(middle.slice(0, railStart) + middle.slice(railEnd), /PlasticTopDeck|plasticMaterial|PlasticGrain/);
+    const panelBody = middle.slice(0, railStart) + middle.slice(railEnd);
+    assert.doesNotMatch(panelBody, /PlasticTopDeck|PlasticGrain/);
+    assert.match(panelBody, /id: hifiSetup[\s\S]*?material: deck\.plasticMaterial/);
+    assert.equal((panelBody.match(/\bplasticMaterial\b/g) || []).length, 1);
     const rail = middle.slice(railStart, railEnd);
     assert.match(rail, /mediaDeckMprisExperiment_[\s\S]*?plasticMaterial:/);
     assert.doesNotMatch(rail, /PlasticTopDeck|PlasticGrain/);
@@ -306,7 +311,7 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(controls, /onTriggered: if \(canControl\) deck\.runTransport\(modelData\.action\)/);
     const renderSwitch = fs.readFileSync(path.join(base, "components/PlaybackTransportKey.qml"), "utf8");
     assert.match(renderSwitch, /PlasticGrain\s*\{/);
-    assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?color: key\.compactMaterial\.recess/);
+    assert.match(renderSwitch, /mediaDeckTransportSocket[\s\S]*?color: key\.recessedUnavailable[^\n]+ : key\.compactMaterial\.recess/);
     const browser = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(browser, /color: bay\.plasticMaterial\.recess/);
 });

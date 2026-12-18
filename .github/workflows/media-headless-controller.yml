@@ -193,7 +193,7 @@ jobs:
                   const glyph = named(key, "mediaDeckTransportGlyph");
                   const halo = named(key, "mediaDeckTransportArtworkHalo");
                   return key && !key.canControl && !key.available && !key.enabled && key.opacity === 1 &&
-                      glyph && glyph.engravedLip.a > 0.8 &&
+                      glyph && glyph.engravedLip.a > 0.25 && glyph.engravedLip.a < 0.40 &&
                       Qt.colorEqual(glyph.ink, Components.Colors.black) && halo && !halo.requestedVisible;
               }
               readonly property var unavailableSeekActions: ["previous", "next", "rewind5", "forward5"]
@@ -223,12 +223,12 @@ jobs:
                       key.compactTransport && !key.enabled && !key.available && key.opacity === 1 &&
                       key.accessibleLabel === "Play or resume" && !key.buttonText.length &&
                       glyph.symbol === "play" && Qt.colorEqual(glyph.ink, Components.Colors.black) &&
-                      Qt.colorEqual(socket.color, deck.plasticMaterial.recess) &&
-                      Qt.colorEqual(cap.color, deck.plasticMaterial.base) &&
-                      Qt.colorEqual(glyph.engravedCut, Qt.darker(deck.plasticMaterial.recess, 1.30)) &&
-                      glyph.engravedDepth === 1.40 && socket.chamfer === 3 && cap.chamfer === 2 &&
-                      glyph.engravedLip.a > 0.8 &&
-                      cap.x === 2 && cap.y === 2 && key.height - cap.height === 4;
+                      Qt.colorEqual(socket.color, Qt.darker(deck.plasticMaterial.recess, 2.6)) &&
+                      Qt.colorEqual(cap.color, Qt.darker(deck.plasticMaterial.base, 1.24)) &&
+                      Qt.colorEqual(glyph.engravedCut, key.unavailableInkWall) &&
+                      glyph.engravedDepth === 2.25 && socket.chamfer === 3 && cap.chamfer === 2 &&
+                      glyph.engravedLip.a > 0.25 && glyph.engravedLip.a < 0.40 &&
+                      cap.x === 3 && cap.y === 2 && key.height - cap.height === 7;
               }
               Timer {
                   interval: 250
@@ -257,13 +257,11 @@ jobs:
                       const groove = named(divider, "engravedDividerGroove");
                       const lip = named(divider, "engravedDividerLip");
                       const halo = named(divider, "engravedDividerGlow");
-                      if (!title || !controls || !groove || !lip || !halo ||
-                          !title.luminousCut || !controls.luminousCut ||
-                          title.text !== "HI-FI // MEDIA DECK" || controls.text !== "CONTROLS" ||
+                      if (!title || controls || !groove || !lip || !halo ||
+                          !title.luminousCut ||
+                          title.text !== "HI-FI // MEDIA DECK" ||
                           !Qt.colorEqual(title.recess, finish.recess) ||
-                          !Qt.colorEqual(controls.highlight, finish.highlight) ||
                           !Qt.colorEqual(title.ink, Components.Colors.cyan) ||
-                          !Qt.colorEqual(controls.ink, Components.Colors.cyan) ||
                           !Qt.colorEqual(divider.ink, Components.Colors.cyan) ||
                           !Qt.colorEqual(halo.foregroundColor, Components.Colors.cyan) ||
                           divider.height !== 1 || groove.width !== divider.width ||
@@ -486,7 +484,7 @@ jobs:
                           !screen || !housingLip || !transportCap ||
                           selectKey.available || !Qt.colorEqual(selectInk.color, Components.Colors.black) ||
                           selectLip.opacity !== 0.86 || selectLip.text !== "SELECT" ||
-                          !Qt.colorEqual(screen.fillColor, Components.Colors.black) ||
+                          !Qt.colorEqual(screen.fillColor, Components.Colors.dark) ||
                           housingLip.edge.a <= 0) {
                           console.error("HIFI_ETCHED_SOCKET_FAIL", JSON.stringify({
                               ink: !!selectInk, lip: !!selectLip, cut: !!selectCut, title: !!housingTitle,
@@ -544,7 +542,7 @@ jobs:
                       transport.enabled = true;
                       transport.available = true;
                       input.mousePress(transport, transport.width / 2, transport.height / 2);
-                      const held = pointer.pressed && transportCap.y === 3 && socketShade.visible &&
+                      const held = pointer.pressed && transportCap.y === 6 && socketShade.visible &&
                           Qt.colorEqual(transportCap.color, deck.plasticMaterial.base) &&
                           Qt.colorEqual(lip.color, Components.Colors.magenta);
                       input.mouseRelease(transport, -10, -10);

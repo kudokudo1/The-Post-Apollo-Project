@@ -304,6 +304,7 @@ Item {
                         shadeRoundMoldedFace: circularMoldedFace
                         roundMoldedRimGlow: circularMoldedFace
                         hideMoldedBottomShadow: circularMoldedFace
+                        deepRoundMoldedSocket: circularMoldedFace
                         moldedSemanticPress: circularMoldedFace
                         beanMoldedFace: !circularMoldedFace
                         beanFacesLeft: modelData.key === "Y"

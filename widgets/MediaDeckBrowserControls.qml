@@ -195,8 +195,8 @@ Item {
             }
         }
 
-        // A remains track-side. X and Y wrap its top and bottom, with
-        // the old-size B diagonally below-right. Keep the outer instruments fixed.
+        // A remains track-side with X above. Y sits above B at right;
+        // leave the center/legend frame and the outer instruments fixed.
         Item {
             id: faceControls
             objectName: "mediaDeckBrowserFaceControls"
@@ -216,11 +216,14 @@ Item {
                 readonly property int beanWidth: Math.round(selectSize * 0.93)
                 readonly property int beanX: Math.floor((selectSize - beanWidth)/2)
                 readonly property int selectY: beanHeight + 3
-                readonly property int viewY: selectY + selectSize + 3
                 readonly property int backX: selectSize + 6
                 readonly property int backY: selectY + Math.round(selectSize * 0.71)
+                readonly property int viewX: Math.max(selectSize + 3, Math.round(backX + (keySize - beanWidth)/2))
+                readonly property int viewY: backY - beanHeight - 4
                 width: backX + keySize
-                height: Math.max(viewY + beanHeight, backY + keySize)
+                // Keep the existing layout frame, including the clearance
+                // below the caps for the legend and radio paging button.
+                height: Math.max(selectY + selectSize + 3 + beanHeight, backY + keySize)
                 y: Math.round(tuningJoystick.y + tuningJoystick.restCenterY - height/2)
 
                 Repeater {
@@ -246,7 +249,8 @@ Item {
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
-                        x: selectKey ? 0 : backKey ? faceCluster.backX : faceCluster.beanX
+                        x: selectKey ? 0 : backKey ? faceCluster.backX
+                            : modelData.key === "X" ? faceCluster.beanX : faceCluster.viewX
                         y: selectKey ? faceCluster.selectY : backKey ? faceCluster.backY
                             : modelData.key === "X" ? 0 : faceCluster.viewY
                         width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize : faceCluster.beanWidth

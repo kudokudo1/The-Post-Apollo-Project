@@ -7,6 +7,7 @@ Item {
     id: strip
     property var insetPlastic: null
     property color gripColor: Colors.white
+    property color levelLightColor: "transparent"
     property bool facetedGrip: false
     property var volumeActionPlastic: null
     required property bool monitoring
@@ -137,6 +138,8 @@ Item {
     SelectorSlider {
         insetPlastic: strip.insetPlastic
         handleColor: strip.gripColor
+        valueFillColor: strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor
+        horizontalGrooveGlowColor: strip.levelLightColor
         facetedJoystickGrip: strip.facetedGrip
         id: scale
         objectName: "hifi-owned-volume-fader"

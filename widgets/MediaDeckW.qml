@@ -1709,6 +1709,7 @@ PanelWindow {
                     }
 
                     ApolloMixerHifiFader {
+                        levelLightColor: Colors.omnitrix
                         gripColor: Colors.joystickFaceGray
                         facetedGrip: true
                         id: ownedGain
@@ -1737,6 +1738,7 @@ PanelWindow {
                         anchors.fill: ownedGain
                         active: deck.menuOpen && deck.transportMode === "mpris"
                         sourceComponent: MediaDeckMprisStreamGain {
+                            levelLightColor: Colors.omnitrix
                             gripColor: Colors.joystickFaceGray
                             facetedGrip: true
                             objectName: "mediaDeckEmpressStreamGain"

@@ -322,6 +322,8 @@ Item {
             id: queryBezel
             objectName: "mediaDeckSearchBezel"
             opacity: bay.decorationOpacity
+            // The outer bevel is a sibling; clip only the glass and its contents.
+            clip: true
             anchors {
                 left: searchKey.right; right: sourceKey.left
                 top: parent.top; bottom: parent.bottom
@@ -358,6 +360,7 @@ Item {
                 cursorDelegate: Item { width: 0; height: 0; visible: false }
                 font.pixelSize: 12
                 clip: true
+                autoScroll: true
                 activeFocusOnTab: true
                 visible: !bay.outputMode && bay.deckHost.catalogSource !== "favorites"
                 readOnly: bay.outputMode || bay.queueMode || bay.deckHost.catalogSource === "favorites"
@@ -398,7 +401,13 @@ Item {
             }
 
             GohuText {
-                anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
+                objectName: "mediaDeckSearchHint"
+                anchors {
+                    left: parent.left; right: parent.right
+                    leftMargin: 7; rightMargin: 7
+                    verticalCenter: parent.verticalCenter
+                }
+                elide: Text.ElideRight
                 visible: bay.outputMode || bay.deckHost.catalogSource === "favorites"
                     || (!searchInput.text.length && !searchInput.activeFocus)
                 text: bay.outputMode ? "OUTPUT / MOVE TO CHOOSE"

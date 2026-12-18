@@ -1942,7 +1942,7 @@ PanelWindow {
             x: moduleFace.width - width - 9
             y: 10
             width: Math.max(42, Math.round(moduleFace.width * 0.245))
-            height: 32
+            height: 35
             readonly property real cornerCut: 5
             Accessible.name: statusLine.text
             Canvas {
@@ -2009,12 +2009,12 @@ PanelWindow {
             objectName: "mediaDeckRecorderReel"
             visible: moduleFace.showsTransport
             rotation: reelPointer.phase
-            readonly property real regionTop: panelReadout.y + panelReadout.height + 6
+            readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 8
             width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
             height: width
             x: Math.floor((moduleFace.width - width) * 0.40)
-            y: Math.max(panelReadout.y + panelReadout.height - 4,
+            y: Math.max(regionTop - 10,
                 Math.round(regionTop + Math.max(0, regionBottom - regionTop - height) * 0.33) - 13)
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
@@ -2414,6 +2414,51 @@ PanelWindow {
                                 color: takeSkip.available ? "#24172b" : "#54495e"
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // A perforated front insert, visual only; no audio routing lives here.
+        Canvas {
+            id: recorderGrille
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderSpeakerGrille" : ""
+            visible: moduleFace.showsTransport
+            width: Math.max(12, Math.min(23, Math.round(moduleFace.width * 0.078)))
+            height: width
+            x: Math.round(moduleFace.width * 0.12 - width / 2)
+            y: Math.round(moduleFace.height * 0.69 - height / 2)
+            onWidthChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const r = width / 2;
+                ctx.beginPath();
+                ctx.arc(r, r, r - 0.5, 0, Math.PI * 2);
+                const lip = ctx.createLinearGradient(0, 0, 0, height);
+                lip.addColorStop(0, "#100616");
+                lip.addColorStop(1, "#5e4a69");
+                ctx.fillStyle = lip;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(r, r, r - 1.25, 0, Math.PI * 2);
+                ctx.fillStyle = "#3b2d42";
+                ctx.fill();
+                const pitch = Math.max(2.4, width / 6.8);
+                const hole = Math.max(0.55, width * 0.036);
+                let row = 0;
+                for (let y = r - pitch * 3; y <= r + pitch * 3; y += pitch, ++row) {
+                    for (let x = r - pitch * 3 + (row % 2) * pitch / 2; x <= r + pitch * 3; x += pitch) {
+                        if (Math.hypot(x - r, y - r) > r - 2.3) continue;
+                        ctx.beginPath();
+                        ctx.arc(x, y + 0.38, hole, 0, Math.PI * 2);
+                        ctx.fillStyle = "#715d7c";
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(x, y, hole, 0, Math.PI * 2);
+                        ctx.fillStyle = "#110817";
+                        ctx.fill();
                     }
                 }
             }

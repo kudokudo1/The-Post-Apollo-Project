@@ -1,0 +1,55 @@
+name: App Control grow-only geometry
+on:
+  pull_request:
+    paths:
+      - 'components/AppControlPanel.qml'
+      - 'widgets/AppControlW.qml'
+      - 'tests/components/fixtures/AppControlGrowNative.qml'
+      - '.github/workflows/appcontrol-grow-only.yml'
+permissions:
+  contents: read
+jobs:
+  dummy-wayland:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    strategy:
+      matrix:
+        include:
+          - { width: 1440, height: 1080, small: 0, pass: APP_CONTROL_GROW_NATIVE_PASS }
+          - { width: 800, height: 700, small: 1, pass: APP_CONTROL_GROW_SMALL_NATIVE_PASS }
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Mount only the shared panel and dummy contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          fixture="$PWD/ci-appcontrol-grow.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$tmp"' EXIT
+          chmod 755 "$tmp"
+          mkdir -m 700 "$tmp/home" "$tmp/runtime"
+          chown -R nobody "$tmp/home" "$tmp/runtime"
+          cp tests/components/fixtures/AppControlGrowNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom ${{ matrix.width }}x${{ matrix.height }}' >"$tmp/sway.conf"
+          install -m 755 "$(command -v sway)" "$tmp/sway-headless"
+          runuser -u nobody -- env HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$tmp/sway-headless" --config "$tmp/sway.conf" >"$tmp/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$tmp/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .1
+          done
+          [ -n "$socket" ] || { cat "$tmp/sway.log"; exit 1; }
+          HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/runtime" WAYLAND_DISPLAY="$socket" DISPLAY= \
+            QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software APP_CONTROL_RESIZE_SMALL=${{ matrix.small }} \
+            timeout 15s quickshell --no-color -p "$fixture" |& tee "$tmp/scene.log"
+          grep -q '${{ matrix.pass }}' "$tmp/scene.log"

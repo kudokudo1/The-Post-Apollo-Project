@@ -46,6 +46,7 @@ AppControlPanel {
     // ============================================================
 
     property bool menuOpen: false
+    chassisResizeLocked: !menuOpen || destructiveConfirmOpen
     // Shell-owned visibility demand: read-only telemetry consumers do not start their own pollers.
     readonly property var cpuBulkReview: KillBackend.KillStore.cpuBulkReview
     readonly property bool cpuBulkOperation: hunterOperationController.recipientOwned
@@ -27378,13 +27379,14 @@ AppControlPanel {
         prismExplanation: "Orange identifies the outer chassis; mode and action colors remain owned by the workspace."
         currentSize: "fixed"
         sizeOptions: [{ id: "fixed", label: "STANDARD" }]
+        tesseractResizeParent: appControlWindow.chassisCanGrow && !appControlWindow.chassisResizeLocked
+        tesseractResizeProgress: appControlWindow.chassisSizeTick
+        tesseractResizeStops: appControlWindow.chassisResizeStops
         onManagedCloseRequested: {
             if (!appControlWindow.destructiveConfirmOpen)
                 appControlWindow.menuOpen = false;
         }
-        onManagedSizeRequested: level => {
-            // The existing window has one supported geometry.
-        }
+        onManagedResizeProgressRequested: tick => appControlWindow.requestChassisSizeTick(tick)
     }
 
     // Paint only the new header band, below the canonical chrome.

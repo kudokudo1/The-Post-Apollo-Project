@@ -993,6 +993,7 @@ PanelWindow {
 
             AppControlPanel {
                 id: appControlPreview
+                chassisSizeTick: appControlHost.window?.chassisSizeTick ?? 0
                 readonly property bool waitingForFrame: appControlHost.menuOpen
                     && !!appControlHost.window && !appControlHost.window.firstContentFrame
                 visible: appControlHost.showPlaceholder || waitingForFrame

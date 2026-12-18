@@ -50,6 +50,9 @@ For the additional mounted, hardware-free click witness, add
 `PA_MOUNT_WEATHER_ROUTE=1` to the disposable native test command. This uses a
 test-only provider and guarded relay fixture, actual isolated MPD and PipeWire,
 and no host audio hardware, real station network, or installed configuration.
+Add `PA_WEATHER_ROUTE_TEST_DECK=1` for the lower Deck pointer/keyboard
+witness (`PA_WEATHER_TEST_DECK_WIDTH=360` or `520`); this additional test
+compiles the private Qt 6 Test/Quick/QML keyboard probe with a C++ compiler.
 
 Hi-Fi cycles Library → Radio → YouTube → Preset → **Weather** in its
 source button. Weather displays the separate owner's verified state and
@@ -59,10 +62,15 @@ which keeps its own verified gain and playback controls. Opening that
 view does not start the separate owner; use **START SEPARATE** there if
 needed. Neither Hi-Fi nor Weather queues are combined.
 
-The Weather view in Hi-Fi also offers **PLAY WEATHER**, **PAUSE WEATHER**
-and **STOP WEATHER** for a verified separate Weather owner. Load a station
-in Weather first. The buttons do not start an owner or open a stream from
-the directory by themselves; Play applies only to the current staged or
-loaded Weather station. If that cue changes while you hold Play, release
-does nothing. Pause and Stop act only on the Weather item confirmed to be
-playing, not on what is highlighted or on Hi-Fi's own playback.
+While **Weather** is selected in Hi-Fi, its original bottom Play, Pause
+and Stop keys serve only a verified separate Weather owner. There is no
+fallback to Hi-Fi when Weather is unavailable. Load a station in Weather
+first. Play applies only to the exact current staged or loaded Weather
+station. Changing the cue or leaving Weather while a key is held cancels
+that gesture. Pause and Stop target the item that Weather has confirmed
+is playing. Outside Weather the same keys return to Hi-Fi or Empress.
+
+Seek, skip and lower volume remain in place but unavailable in Weather.
+Use the original Weather Radio controls for Weather gain, selecting an
+output or loading a station. Changing the browser source never plays,
+stops, or transfers either stream on its own.

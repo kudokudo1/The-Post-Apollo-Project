@@ -23,25 +23,77 @@ Item {
     property bool keyHeld: false
     signal triggered()
     signal pressStateChanged(bool down)
+    // Opt-in only for keys whose target can change while physically held.
+    property bool pinActivation: false
+    property var activationContext: null
+    property var heldContext: null
+    property string heldDevice: ""
+    property int heldKey: 0
+    signal contextTriggered(var context)
+
+    function armActivation(device) {
+        if (pinActivation && (!heldDevice || heldDevice === device) && activationContext) {
+            heldDevice = device;
+            heldContext = activationContext;
+        }
+    }
+    function cancelActivation(device) {
+        if (!device || device === heldDevice) {
+            heldDevice = "";
+            heldContext = null;
+        }
+    }
+    function completeActivation(device) {
+        if (!pinActivation) {
+            triggered();
+            return;
+        }
+        const context = heldDevice === device ? heldContext : null;
+        cancelActivation(device);
+        if (context && context === activationContext)
+            contextTriggered(context);
+    }
+
+    onActivationContextChanged: cancelActivation()
+    onEnabledChanged: if (!enabled) cancelActivation()
     onPressedChanged: pressStateChanged(pressed)
-    onAvailableChanged: if (!available) keyHeld=false
-    onActiveFocusChanged: if (!activeFocus) keyHeld=false
+    onAvailableChanged: if (!available) {
+        keyHeld = false;
+        cancelActivation();
+    }
+    onActiveFocusChanged: if (!activeFocus) {
+        keyHeld = false;
+        cancelActivation("keyboard");
+    }
     activeFocusOnTab: available
     Accessible.role: Accessible.Button
     Accessible.name: accessibleLabel
-    Accessible.onPressAction: if (available && enabled) triggered()
+    Accessible.onPressAction: if (available && enabled) {
+        // Accessibility invokes the currently announced target in one explicit
+        // action, rather than borrowing a potentially stale pointer gesture.
+        if (pinActivation) {
+            if (activationContext) contextTriggered(activationContext);
+        } else triggered();
+    }
     opacity: available || alternateFace ? 1 : 0.45
     Keys.onPressed: event => {
         if (available && [Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)) {
-            if (!event.isAutoRepeat) keyHeld=true;
+            if (pinActivation && event.modifiers !== Qt.NoModifier) return;
+            if (!event.isAutoRepeat && (!pinActivation || !keyHeld)) {
+                keyHeld = true;
+                heldKey = event.key;
+                armActivation("keyboard");
+            }
             event.accepted=true;
         }
     }
     Keys.onReleased: event => {
         if ([Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)) {
-            if (!event.isAutoRepeat && keyHeld) {
-                keyHeld=false;
-                if (available && enabled) triggered();
+            if (!event.isAutoRepeat && keyHeld && (!pinActivation || heldKey === event.key)) {
+                keyHeld = false;
+                if (available && enabled && (!pinActivation || event.modifiers === Qt.NoModifier))
+                    completeActivation("keyboard");
+                else cancelActivation("keyboard");
             }
             event.accepted=true;
         }
@@ -159,7 +211,13 @@ Item {
         enabled: buttonRoot.available
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onPressed: buttonRoot.forceActiveFocus()
-        onClicked: if (buttonRoot.available) buttonRoot.triggered()
+        onPressed: {
+            buttonRoot.forceActiveFocus();
+            buttonRoot.armActivation("pointer");
+        }
+        onCanceled: buttonRoot.cancelActivation("pointer")
+        onReleased: if (buttonRoot.pinActivation)
+            Qt.callLater(() => { if (!pointer.pressed) buttonRoot.cancelActivation("pointer"); });
+        onClicked: if (buttonRoot.available) buttonRoot.completeActivation("pointer")
     }
 }

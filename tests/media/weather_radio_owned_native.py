@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 import shutil
+import shlex
 import socket
 import struct
 import subprocess
@@ -139,6 +140,7 @@ try:
         other_path = default_socket().with_name("owned-hifi.sock")
         wait(lambda: process_has_socket(other_path, hifi), hifi)
         other_peer = f"{hifi.pid}:{birth_ticks(hifi.pid)}"
+        os.environ["PA_WEATHER_FIXTURE_HIFI_PEER"] = other_peer
         def other(op, args=None):
             return result(send(other_path, op, args, owner_peer=other_peer))
         other_ref = other("search", {"source":"radio-browser","query":"Synthetic"})["browse"]["items"][0]["ref"]
@@ -146,6 +148,7 @@ try:
         other("play")
         other_gain = other("hifi_gain_read")
         other("hifi_gain_set", {"epoch":other_gain["epoch"], "percent":62})
+        other_generation = other("snapshot")["generation"]
         # Test source transport is a scratch override, not a production flag.
         candidate = ROOT / "candidate"
         candidate.mkdir()
@@ -153,7 +156,29 @@ try:
         for entry in ("widgets", "components", "services", "assets"):
             (candidate / entry).symlink_to(app / entry)
         shutil.copytree(MEDIA, candidate / "scripts" / "media")
-        shutil.copyfile(app / "tests" / "fixtures" / "WeatherRadioRouteNative.qml", candidate / "shell.qml")
+        fixture = app / "tests" / "fixtures" / "WeatherRadioRouteNative.qml"
+        qml = fixture.read_text()
+        if os.environ.get("PA_WEATHER_ROUTE_TEST_DECK") == "1":
+            module = candidate / "WeatherRouteProof"
+            module.mkdir()
+            (module / "qmldir").write_text("module WeatherRouteProof\nplugin routekeyproof\n")
+            src = module / "RouteKeyProbe.cpp"
+            shutil.copyfile(app / "tests" / "media" / "weather_route_key_probe.cpp", src)
+            libexec = subprocess.check_output(
+                ["pkg-config", "--variable=libexecdir", "Qt6Core"], text=True, timeout=3).strip()
+            subprocess.run([str(Path(libexec) / "moc"), str(src),
+                            "-o", str(module / "RouteKeyProbe.moc")], check=True, timeout=8)
+            flags = shlex.split(subprocess.check_output(
+                ["pkg-config", "--cflags", "--libs", "Qt6Test", "Qt6Quick", "Qt6Qml"],
+                text=True, timeout=3))
+            subprocess.run(["c++", "-fPIC", "-shared", str(src),
+                            "-o", str(module / "libroutekeyproof.so"), *flags], check=True, timeout=35)
+            os.environ["QML_IMPORT_PATH"] = str(candidate)
+        else:
+            # The Weather-only witness does not need the Deck's keyboard probe.
+            qml = qml.replace("import WeatherRouteProof\n", "").replace(
+                "RouteKeyProbe { id: keyProbe }", "QtObject { id: keyProbe }")
+        (candidate / "shell.qml").write_text(qml)
         local_media = candidate / "scripts" / "media"
         script = local_media / "dedicated_weather_radio_owner.py"
         script.rename(local_media / "fixture_weather_impl.py")
@@ -183,7 +208,9 @@ try:
             print(next(line for line in output.splitlines() if "WEATHER_RADIO_DECK_MODE_PASS" in line))
             print(next(line for line in output.splitlines() if "WEATHER_RADIO_DECK_TRANSPORT_PASS" in line))
         assert not default_socket().exists()
-        assert other("snapshot")["session"]["state"] == "play"
+        other_final = other("snapshot")
+        assert other_final["session"]["state"] == "play"
+        assert other_final["generation"] == other_generation, "Weather actions issued a hidden Hi-Fi command"
         assert other("hifi_gain_read")["percent"] == 62
         print("WEATHER_RADIO_ROUTE_OTHER_PASS Hi-Fi remained playing at 62%")
         raise SystemExit(0)

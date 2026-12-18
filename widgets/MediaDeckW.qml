@@ -538,8 +538,27 @@ PanelWindow {
             browserStatus = "START THE INDEPENDENT LIBRARY PLAYER FOR GUARDED RADIO";
     }
 
+    // The selected catalog can be blocked while a different playback
+    // route is still valid. This is presentation only: never switch or
+    // adopt a route to make a search succeed.
+    readonly property string browserRouteUnavailable: {
+        if (weatherBrowserVisible || headless.permittedRoute) return "";
+        const source = catalogSource === "radio-browser" ? "RADIO"
+            : catalogSource === "direct-stream" ? "PRESET"
+            : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
+        if (headless === ownedMpd) {
+            const failure = String(dedicatedSetupOwner?.failure || "").trim();
+            const instruction = dedicatedSetupOwner?.phase === "starting"
+                ? "LOCAL PLAYER STARTING"
+                : source === "LIBRARY" ? "START PLAYER IN LIBRARY"
+                : "OPEN LIBRARY TO START PLAYER";
+            return source + " UNAVAILABLE / " + (failure || instruction);
+        }
+        return source + " UNAVAILABLE / CONTROLLER NOT READY";
+    }
+
     function searchLibrary() {
-        if (weatherBrowserVisible) return;
+        if (weatherBrowserVisible || browserRouteUnavailable) return;
         if (catalogSource === "direct-stream") {
             browserStatus = "RADIO / USE SELECT THEN LOAD";
             return;
@@ -560,11 +579,15 @@ PanelWindow {
                 ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
                 : "SEARCH REQUESTED / " + catalogSource.toUpperCase();
         } else {
-            browserStatus = "SEARCH UNAVAILABLE / CONTROLLER BUSY";
+            browserStatus = headless.activeRequest || headless.busy
+                ? "SEARCH UNAVAILABLE / CONTROLLER BUSY"
+                : query.length > 256 ? "SEARCH UNAVAILABLE / QUERY TOO LONG"
+                : "SEARCH UNAVAILABLE";
         }
     }
 
     function nextRadioPage() {
+        if (catalogSource === "radio-browser" && browserRouteUnavailable) return;
         if (catalogSource !== "radio-browser" || !nextBrowseCursor) {
             browserStatus = "NO NEXT RADIO PAGE";
             return;
@@ -1245,6 +1268,8 @@ PanelWindow {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
+                           : deck.browserRouteUnavailable
+                           ? deck.browserRouteUnavailable
                            : deck.deferredBrowserStatus
                            ? deck.deferredBrowserStatus
                            : headless.errorText
@@ -1253,7 +1278,8 @@ PanelWindow {
                              ? deck.dedicatedSetupOwner.failure
                              : deck.browserStatus + " / " + headless.message)
                         : deck.empressAudioStatus
-                    color: headless.errorText ? Colors.orange : Colors.cyan
+                    color: (headless.errorText || (deck.transportMode === "mpd" && deck.browserRouteUnavailable))
+                        ? Colors.orange : Colors.cyan
                     font.pixelSize: 10
                     elide: Text.ElideRight
                 }

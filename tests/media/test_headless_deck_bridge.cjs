@@ -342,7 +342,7 @@ test("catalog navigation cannot change the exact routed transport or dedicated g
 
 test("Deck refuses unknown, stale or active routes and only cues a fresh stopped route", () => {
     const vm = require("node:vm");
-    const source = ["matchesLoadRef","queueFromBrowser","finishBrowserLoad"].map(name => {
+    const source = ["requestsGuardedSource","matchesLoadRef","queueFromBrowser","finishBrowserLoad"].map(name => {
         const start = deck.indexOf("    function " + name + "(");
         assert.ok(start >= 0, name);
         return deck.slice(start, deck.indexOf("\n    }", start) + 6);
@@ -353,6 +353,7 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
         refresh() {calls.push("snapshot")}};
     const owned = {permittedRoute:true,routeKey:"owned:peer",loadMedia() {calls.push("load");return true}};
     const ctx = vm.createContext({ownedMpd:owned,playbackController:old,verifiedGuardedRadio:true,
+        requestedGuardedRadio:true,requestedGuardedPreset:false,
         pendingLoadController:null,pendingLoadRef:null,pendingLoadRouteKey:"",loadedMpdRoute:"",
         loadGuardStatus:"",lastLoadGuardProbeAt:0,lastLoadGuardProbeKey:"",
         radioStreamUrl:"https://invalid.example", browserStatus:""});
@@ -370,6 +371,8 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
     assert.equal(ctx.queueFromBrowser(owned,ref), false);
     assert.match(ctx.loadGuardStatus,/STOP CURRENT/);
     old.snapshot.session.state = "stop";
+    assert.equal(ctx.queueFromBrowser(owned,{source:"direct-stream",id:ctx.radioStreamUrl}), false);
+    assert.deepEqual(calls,["snapshot"]); // Radio preference does not admit the built-in Preset.
     assert.equal(ctx.queueFromBrowser(owned,ref), true);
     assert.deepEqual(calls,["snapshot","load"]); // No Play or Stop was issued.
     owned.loaded = {ref,queueId:null,stageId:"not-a-stage"};

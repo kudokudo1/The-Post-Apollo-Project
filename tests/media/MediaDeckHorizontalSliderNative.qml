@@ -142,8 +142,13 @@ ShellRoot {
         const railRim = named(picker,"plasticInsetOuterFacet");
         const railX = railRim.mapToItem(browser,0,0).x;
         const stickX = socket.mapToItem(browser,socket.width,0).x;
-        if (!verify(Math.abs(railX + stickX - browser.width) <= 0.5,
-                    "painted socket and rail outer edges mirror")) return false;
+        const stickCenter = socket.mapToItem(browser,socket.width/2,0).x;
+        // The old backing registered this center using its 60.5px radius.
+        const mirroredEdge = browser.width - railX;
+        if (!verify(socket.width === 117 && socket.height === 117
+                    && Math.abs(stickCenter + 60.5 - mirroredEdge) <= 0.5
+                    && stickX - stickCenter === 58.5 && Math.abs(stickX + 2 - mirroredEdge) <= 0.5,
+                    "original socket center mirrors rail; backing is exactly 2px inset")) return false;
         if (!verify(gap >= 6 && gap <= 8 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;

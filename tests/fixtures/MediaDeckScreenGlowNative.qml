@@ -282,10 +282,16 @@ ShellRoot {
                 const bevel = rail && h.find(rail,"plasticInsetOuterFacet");
                 const railX = bevel ? bevel.mapToItem(frame,0,bevel.height/2).x : -1;
                 const stickX = thumbstick.mapToItem(frame,thumbstick.width,thumbstick.height/2).x;
+                const stickCenter = thumbstick.mapToItem(frame,thumbstick.width/2,thumbstick.height/2).x;
                 const inputRight = stick.mapToItem(frame,stick.width,0).x;
+                // #4455 keeps the old center registration, using the
+                // original 60.5px backing radius as its mirror datum.
+                const mirroredEdge = frame.width - railX;
                 if (!h.require(railX > 0 && inputRight < frame.width && stick.width === 136
-                        && Math.abs((frame.width/2-railX) - (stickX-frame.width/2)) <= 0.5,
-                        "painted track and socket edges mirror across the deck without clipping input")) return;
+                        && thumbstick.width === 117 && thumbstick.height === 117
+                        && Math.abs(stickCenter + 60.5 - mirroredEdge) <= 0.5
+                        && stickX - stickCenter === 58.5 && Math.abs(stickX + 2 - mirroredEdge) <= 0.5,
+                        "original center mirrors the rail, with backing exactly 2px inside and input clear")) return;
                 console.info("HIFI_MIRRORED_OUTER_EDGES_PASS", mode, frame.width, railX, stickX, inputRight);
                 const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");

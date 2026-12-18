@@ -425,8 +425,16 @@ ShellRoot {
                         if (!h.require(writing.visible && writing.typingRecently
                                 && writing.x === field.x + field.cursorRectangle.x-1,
                                 "the shared writing caret follows the actual edit position")) return;
+                        keyInput.mouseClick(field, 12, field.height/2);
+                        if (!h.require(field.activeFocus && field.text === "Fixture",
+                                "inside Search preserves focus and the query")) return;
+                        const beforeOutside = deck.navigationZone;
+                        keyInput.mouseClick(cycleKey, cycleKey.width/2, cycleKey.height/2);
+                        if (!h.require(!field.activeFocus && !writing.visible
+                                && field.text === "Fixture" && deck.navigationZone === (beforeOutside + 1) % 3,
+                                "outside Y tap releases Search without submitting or consuming the Y action")) return;
+                        console.info("HIFI_SEARCH_OUTSIDE_FOCUS_NATIVE_PASS", deck.panelWidth);
                         field.text = previousQuery;
-                        field.focus = false;
                         deck.navigationZone = 1;
                         const neutral = thumbstick.mapToItem(stick,thumbstick.width/2,thumbstick.height/2);
                         const beforeWheel = deck.browseIndex;

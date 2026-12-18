@@ -465,7 +465,7 @@ ShellRoot {
                         const materialInk = arc.item.ink;
                         const materialStrength = arc.item.strength;
                         const arcPos = arc.mapToItem(selectKey,0,0).y;
-                        const greenPair = () => Qt.colorEqual(selectKey.foregroundColor, Components.Colors.green)
+                        const greenPair = () => Qt.colorEqual(selectKey.foregroundColor, Qt.lighter(Components.Colors.green, 1.35))
                             && Qt.colorEqual(selectKey.contentGlowColor, Components.Colors.omnitrix);
                         if (!h.require(greenPair() && selectKey.available, "available A idle engraving and halo hues")) return;
                         keyInput.mouseMove(selectKey,selectKey.width/2,selectKey.height/2);

@@ -81,6 +81,7 @@ Rectangle {
     property bool keepAvailableLabelInks: false
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
+    property bool hideMoldedBottomShadow: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
@@ -552,6 +553,8 @@ Rectangle {
                         }
                     }
                     Rectangle {
+                        objectName: "moldedActionKeyBottomShadow"
+                        visible: !actionButton.hideMoldedBottomShadow
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         anchors.margins: 1; height: 2
                         anchors.leftMargin: actionButton.circularMoldedFace

@@ -38,12 +38,26 @@ def control_block(source, ident):
 for path, owner, func, cube_id, default, widths, heights in WINDOWS:
     source = (ROOT / path).read_text(encoding="utf-8")
     assert source.count("PanelWindow {") == 1, path
-    assert f"property int resizeLevel: {default}" in source, path
+    continuous = path == "widgets/ApolloHubW.qml"
+    if continuous:
+        assert "property int sizeTick: 33" in source, path
+        assert "readonly property var sizeTicks: [0, 33, 67, 100]" in source, path
+        assert "readonly property int resizeLevel: sizeTick === 100 ? 3" in source, path
+        assert "ResizeCurve.sample(sizeTick, sizeStops)" in source, path
+        assert "tesseractResizeParent: true" in source, path
+        assert "tesseractResizeProgress: hub.canResize ? hub.sizeTick : -1" in source, path
+    else:
+        assert f"property int resizeLevel: {default}" in source, path
     assert "readonly property var resizeSteps:" in source, path
     assert f"function {func}(delta) {{" in source, path
     func_src = source.split(f"function {func}(delta) {{", 1)[1].split("\n    }", 1)[0]
     assert "if (delta !== -1 && delta !== 1)" in func_src, path
-    assert "resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1," in func_src, path
+    if continuous:
+        assert "sizeTicks.find(tick => tick > sizeTick)" in func_src, path
+        assert "find(tick => tick < sizeTick)" in func_src, path
+        assert "return requestSizeTick(next)" in func_src, path
+    else:
+        assert "resizeLevel = Math.max(0, Math.min(resizeSteps.length - 1," in func_src, path
     for forbidden in ("menuOpen =", "selectedMode", "activeFilter =", "activePage =",
                       "save(", "restore(", "reload(", "close(", "refresh(",
                       "NotificationsService.", "gitService."):
@@ -59,8 +73,13 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         assert "ResizeCubeButton {" not in source
         assert "onManagedSizeRequested: level => hub.requestWindowSize(level)" in source
         assert "managedSizeIds.indexOf(level)" in source
-        assert "index >= resizeSteps.length" in source
-        assert "resizeLevel = index;" in source
+        assert "index >= 0 && requestSizeTick(sizeTicks[index])" in source
+        assert "onManagedResizeProgressRequested: tick => hub.requestSizeTick(tick)" in source
+        mutation = source.split("function requestSizeTick(tick) {", 1)[1].split("\n    }", 1)[0]
+        assert "ResizeCurve.validTick(tick)" in mutation
+        assert "sizeTick = tick" in mutation
+        assert not any(name in mutation for name in (
+            "layout =", "editMode =", "menuOpen =", "NotificationsService.", "refresh("))
     elif path == "widgets/GitW.qml":
         assert "managed: true" in source
         assert "SharedComponents.ResizeCubeButton {" not in source

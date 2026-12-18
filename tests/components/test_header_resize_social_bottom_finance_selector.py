@@ -32,8 +32,14 @@ for path,source in (("apollo",apollo),("git",git),("cpu",cpu)):
     assert "notificationsReference.panelTopMargin" in source, path
     assert "readonly property int visualBottomY:" in source, path
     assert "{ width: 99999, height: 99999 }" in source, path
-    assert "property int resizeLevel: 1" in source, path
-    assert "resizeLevel + delta" in source, path
+    if path == "apollo":
+        assert "property int sizeTick: 33" in source, path
+        assert "readonly property int resizeLevel: sizeTick === 100 ? 3" in source, path
+        assert "sizeTicks.find(tick => tick > sizeTick)" in source, path
+        assert "find(tick => tick < sizeTick)" in source, path
+    else:
+        assert "property int resizeLevel: 1" in source, path
+        assert "resizeLevel + delta" in source, path
 for path,token in (
     ("apollo","notificationsReference: notificationsHubWindow"),
     ("git","notificationsReference: notificationsHubWindow"),
@@ -41,8 +47,8 @@ for path,token in (
 ):
     assert shell.count(token)>=3, (path,"one live source bound to all three widgets")
 assert "top: 0" in apollo and "anchors.topMargin: 0" in apollo
-assert "readonly property int frameHeight: Math.min(" in apollo
-assert "resizeSteps[resizeLevel].height, visualBottomY" in apollo
+assert "readonly property int frameHeight: sizeFrame.height" in apollo
+assert "height: Math.min(size.height, visualBottomY)" in apollo
 assert "- visualBottomGap" in apollo
 assert "readonly property int effectivePanelLeftMargin:" in git
 assert "resizeLevel === resizeSteps.length - 1 ? glowGutter : panelLeftMargin" in git

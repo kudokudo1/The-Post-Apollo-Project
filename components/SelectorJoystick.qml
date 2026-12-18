@@ -8,6 +8,8 @@ Item {
     width: 136
     height: 160
     property bool interactive: true
+    // Neutral socket center, independent of visual cap deflection.
+    readonly property real restCenterY: art.y + art.height / 2
     readonly property color backplateColor: "#101115"
     property color faceColor: "#777a80"
     property color hoverColor: Colors.orange

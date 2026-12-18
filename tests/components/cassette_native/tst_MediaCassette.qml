@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../../components" as Components
+import "../../../components/MediaCassetteDeckState.js" as DeckState
 
 Item {
     width: 400; height: 300
@@ -72,6 +73,27 @@ Item {
             const hidden = live.supplyAngle
             wait(100)
             compare(live.supplyAngle,hidden)
+        }
+        function test_deck_observed_projection() {
+            const ref = {source:"local-mpd", id:"test.mp3"}
+            const loaded = {ref:ref, queueId:"42", item:{title:"Queued"}}
+            const session = {observed:true, ownedByController:true, state:"play",
+                duration:"100", elapsed:"25", current:{ref:ref, queueId:"42", title:"Playing"}}
+            const v = DeckState.project(loaded, session, true, "shared")
+            live.mediaIdentity = v.identity
+            live.trackTitle = v.title
+            live.positionSeconds = v.positionSeconds
+            live.durationSeconds = v.durationSeconds
+            live.playing = v.playing
+            compare(live.progress, 0.25)
+            verify(live.rotating)
+            const paused = DeckState.project(loaded, Object.assign({}, session, {state:"pause"}), true, "shared")
+            live.playing = paused.playing
+            compare(live.progress, 0.25)
+            verify(!live.rotating)
+            const unowned = DeckState.project(loaded, session, false, "shared")
+            compare(unowned.positionSeconds, -1)
+            verify(!unowned.playing)
         }
         function test_artwork_fallback() {
             live.coverArt = Qt.resolvedUrl("../../../assets/icons/mp3-apollo-mini.svg")

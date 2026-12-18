@@ -67,3 +67,69 @@ test('presentation components expose owner input and are discoverable', () => {
     for(const name of ['MediaCassetteArtwork','MediaCassetteIcon'])
       assert.ok(read('components/qmldir').includes(`${name} 1.0 ${name}.qml`));
 });
+
+const deckState = vm.createContext({});
+vm.runInContext(read('components/MediaCassetteDeckState.js'),deckState);
+const {project} = deckState;
+const ref = {source:'local-mpd',kind:'track',id:'Music/Example.MP3'};
+const loaded = {ref,queueId:'17',item:{title:'Queued',artist:'Artist',album:'Album'}};
+const session = {observed:true,ownedByController:true,state:'play',duration:'200',elapsed:'60',
+    current:{ref,queueId:'17',title:'Observed',artist:'Live artist',album:'Live album'}};
+
+test('deck projects only loaded MP3, not radio, other formats or empty bay', () => {
+    assert.equal(project(null,session,true,'shared'),null);
+    for (const other of [
+        {source:'radio-browser',id:'test.mp3'},
+        {source:'direct-stream',id:'https://example.invalid/test.mp3'},
+        {source:'local-mpd',id:'Music/Example.flac'},
+    ]) assert.equal(project({...loaded,ref:other},session,true,'shared'),null);
+    const view = project(loaded,session,true,'shared');
+    assert.equal(view.title,'Observed');
+    assert.equal(view.artist,'Live artist');
+    assert.equal(view.album,'Live album');
+    assert.equal(view.positionSeconds,60);
+    assert.equal(view.durationSeconds,200);
+    assert.equal(view.playing,true);
+    assert.notEqual(view.identity,project(loaded,session,true,'owned:test').identity);
+    assert.notEqual(view.identity,project({...loaded,queueId:'18'},session,true,'shared').identity);
+});
+
+test('paused keeps observed tape position; stop, wrong identity and unavailable never animate', () => {
+    const paused = project(loaded,{...session,state:'pause'},true,'shared');
+    assert.equal(paused.playing,false);
+    assert.equal(paused.positionSeconds,60);
+    assert.equal(paused.identity,project(loaded,session,true,'shared').identity);
+    for (const [s,ready] of [
+        [null,true],[session,false],
+        [{...session,state:'stop'},true],
+        [{...session,observed:false},true],
+        [{...session,ownedByController:false},true],
+        [{...session,current:{...session.current,queueId:'18'}},true],
+        [{...session,current:{...session.current,ref:{...ref,id:'different.mp3'}}},true],
+    ]) {
+        const view=project(loaded,s,ready,'shared');
+        assert.equal(view.playing,false);
+        assert.equal(view.positionSeconds,-1);
+        assert.equal(view.durationSeconds,-1);
+        assert.equal(view.title,'Queued');
+    }
+});
+
+test('missing times are not invented; observed playing can animate unknown-duration reels', () => {
+    for (const value of [null,'',undefined,false,'NaN',-1]) {
+        const view=project(loaded,{...session,elapsed:value},true,'shared');
+        assert.equal(view.positionSeconds,-1);
+        assert.equal(view.durationSeconds,-1);
+        assert.equal(view.playing,true);
+    }
+    assert.equal(project(loaded,{...session,elapsed:'300'},true,'shared').positionSeconds,200);
+});
+
+test('actual deck uses loaded-only read-only artwork; radio and external evidence remain', () => {
+    const deck=read('widgets/MediaDeckW.qml');
+    assert.match(deck,/CassetteState\.project\(\s*playbackController\.loaded, playbackController\.snapshot\?\.session/);
+    assert.match(deck,/id: loadedMp3Cassette[\s\S]*?active: deck\.menuOpen && deck\.transportMode === "mpd" && !!deck\.cassetteView/);
+    assert.match(deck,/sourceComponent: MediaCassetteArtwork[\s\S]*?playing: deck\.cassetteView\?\.playing === true/);
+    assert.match(deck,/id: radioCassette[\s\S]*?visible: deck\.transportMode === "mpd" && !deck\.cassetteView/);
+    assert.match(deck,/id: audioEvidenceRows[\s\S]*?visible: deck\.transportMode === "mpris"/);
+});

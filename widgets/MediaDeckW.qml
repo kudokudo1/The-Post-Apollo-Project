@@ -1267,6 +1267,19 @@ PanelWindow {
     readonly property string hubSelectedMprisBusName: mediaAdapter.selectedBusName
 
     readonly property var empressStream: externalStreamGain.item
+
+    MediaDeckTakeCapture {
+        id: sideRecorderCapture
+        panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+        sourceSerial: {
+            if (deck.transportMode === "mpris") {
+                const gain = deck.empressStream;
+                return gain?.audio?.muted === false ? String(gain.chosen?.properties?.["object.serial"] || "") : "";
+            }
+            return deck.transportMode === "mpd" && ownedGain.muteTarget?.audio?.muted === false
+                ? ownedGain.muteTarget.serial : "";
+        }
+    }
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
@@ -1791,7 +1804,7 @@ PanelWindow {
                 objectName: "mediaDeckRightPanelChassis"
                 width: parent.width
                 height: parent.height
-                heading: "HI-FI // TRANSPORT"
+                heading: "HI-FI // RECORDER"
                 showsTransport: true
             }
         }
@@ -1894,49 +1907,26 @@ PanelWindow {
             borderOpacity: 0.55
             HiFiScreenText {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                text: "SIDE MODULE"
-                color: Colors.cyan
+                text: moduleFace.showsTransport ? (recorderControls.item?.headline || "RECORDER") : "SIDE MODULE"
+                color: recorderControls.item?.recording ? Colors.red : Colors.cyan
                 font.pixelSize: 10
                 elide: Text.ElideRight
             }
         }
 
-        Row {
-            id: rightTransportBar
-            objectName: "mediaDeckRightPanelTransport"
-            visible: moduleFace.showsTransport
+        Loader {
+            id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                       leftMargin: 12; rightMargin: 12; bottomMargin: 12 }
-            height: 38
-            spacing: 5
-            Repeater {
-                model: moduleFace.showsTransport ? ["stop", "play", "record"] : []
-                delegate: PlaybackTransportKey {
-                    id: rightTransportKey
-                    required property string modelData
-                    readonly property var primary: modelData === "record" ? null : deckTransportKeys.byAction(modelData)
-                    objectName: "mediaDeckRightPanelTransport_" + modelData
-                    width: Math.floor((rightTransportBar.width - 2 * rightTransportBar.spacing) / 3)
-                    height: rightTransportBar.height
-                    symbol: modelData
-                    compactMaterial: deck.plasticMaterial
-                    compactCapColor: deckFrame.managedHeaderPlasticMaterial.base
-                    compactInnerEdgeHighlight: deckFrame.managedHeaderPlasticMaterial.highlight
-                    deeperCompactGlyph: deck.moldedTransportControls
-                    compactStateSpill: true
-                    accessibleLabel: modelData === "record" ? "Record unavailable"
-                        : primary?.accessibleLabel ?? modelData
-                    available: deck.rightSidePanelOpen && !!primary?.available
-                    enabled: available
-                    pinActivation: true
-                    activationContext: available ? primary.activationContext : null
-                    onContextTriggered: function(context) {
-                        // No second player and no fallback: dispatch exactly
-                        // the main key's already-pinned route and guards.
-                        if (primary?.available && context && context === primary.activationContext)
-                            primary.contextTriggered(context);
-                    }
-                }
+            height: 64
+            active: moduleFace.showsTransport
+            sourceComponent: MediaDeckRecorderTransport {
+                id: takeControls
+                objectName: "mediaDeckSideRecorder"
+                panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+                recordPort: sideRecorderCapture
+                material: deck.plasticMaterial
+                capColor: deckFrame.managedHeaderPlasticMaterial.base
             }
         }
     }
@@ -1945,10 +1935,7 @@ PanelWindow {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
         x: deckFrame.x - deck.sideKeyOverhang
-        // Align to the printed name, independently of the reveal panel.
-        y: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
-                      + cassetteSection.contentItem.y + cassetteBayLabel.y
-                      + (cassetteBayLabel.height - height) / 2)
+        y: rightSidePanelKey.y + rightSidePanelKey.height + 5
         width: deck.sideKeyOverhang + 4
         height: 42
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
@@ -1997,7 +1984,10 @@ PanelWindow {
         id: rightSidePanelKey
         objectName: "mediaDeckRightPanelKey"
         x: deckFrame.x - deck.sideKeyOverhang
-        y: sideMixerKey.y + sideMixerKey.height + 5
+        // Align to the printed name, independently of the reveal panel.
+        y: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
+                      + cassetteSection.contentItem.y + cassetteBayLabel.y
+                      + (cassetteBayLabel.height - height) / 2)
         width: deck.sideKeyOverhang + 4
         height: 42
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
@@ -2007,7 +1997,7 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         Accessible.role: Accessible.Button
-        Accessible.name: deck.rightSidePanelOpen ? "Close Hi-Fi transport panel" : "Open Hi-Fi transport panel"
+        Accessible.name: deck.rightSidePanelOpen ? "Close Hi-Fi recorder panel" : "Open Hi-Fi recorder panel"
         Accessible.onPressAction: if (enabled) deck.toggleRightSidePanel()
         Keys.onReturnPressed: if (enabled) deck.toggleRightSidePanel()
         Keys.onEnterPressed: if (enabled) deck.toggleRightSidePanel()
@@ -2833,14 +2823,6 @@ PanelWindow {
                         }
 
                         Repeater {
-                            id: deckTransportKeys
-                            function byAction(action) {
-                                for (let i = 0; i < count; ++i) {
-                                    const key = itemAt(i);
-                                    if (key?.modelData?.action === action) return key;
-                                }
-                                return null;
-                            }
                             model: [
                                 { action: "previous", symbol: "previous", name: "Previous track", column: 0, row: 0 },
                                 { action: "play", symbol: "play", name: "Play or resume", column: 1, row: 0 },

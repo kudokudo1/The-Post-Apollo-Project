@@ -85,6 +85,9 @@ ShellRoot {
                 if (pane.page === "CAP" && !smoke.check(bottomRail && bottomRail.visible
                     && Math.abs(bottomRail.mapToItem(pane, 0, bottomRail.height).y - pane.height) < 2,
                     "CAP bottom rail not stapled")) return;
+                // The offscreen timer can read a newly visible DIAG row before Qt polishes its Column.
+                const workHeader=smoke.find(pane,"cpuplusWorkHeader");
+                if (pane.page === "DIAG" && workHeader) workHeader.forceLayout();
                 if (pane.width <= 0 || pane.height <= 0 || footer.height <= 0) return;
                 if (!smoke.check(rail.height > 0 && scroll.y >= rail.y + rail.height
                         && scroll.y + scroll.height <= footer.y + 1,
@@ -101,7 +104,6 @@ ShellRoot {
                 // an observation label and info control above that same header.
                 // Test actual non-overlap, not the retired global +6 offset.
                 const headerTop=header.mapToItem(pane,0,0).y;
-                const workHeader=smoke.find(pane,"cpuplusWorkHeader");
                 const info=pane.page==="DIAG"
                     ?smoke.find(pane,"cpuplusMemoryDiagnosticsInfo"):null;
                 const placement=pane.page==="DIAG"

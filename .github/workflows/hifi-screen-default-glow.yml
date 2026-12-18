@@ -100,4 +100,13 @@ jobs:
                   x,y,w,h = rectangles[i]
                   assert amount > max(100,w*h*.09), (mode,"not a full-face wash",i,amount)
                   print(f"HIFI_GLASS_WASH_PIXEL_PASS {mode} area={i} center_cyan_pixels={amount} outside={outside}")
+              pockets = re.search(rf"HIFI_POCKET_PIXEL_RECTS {mode} ((?:\d+ +){{7}}\d+)", log)
+              assert pockets, (mode, "missing screen pockets")
+              origins = list(map(int, pockets[1].split()))
+              for i in (0,4):
+                  x,y = origins[i:i+2]
+                  samples = [sum(on.getpixel((x+d,y+d)))-sum(on.getpixel((x+d+3,y+d)))
+                             for d in range(2,7)]
+                  assert sum(delta > 9 for delta in samples) >= 2, (mode,i,"no lighter diagonal miter",samples)
+                  print(f"HIFI_POCKET_MITRE_PIXEL_PASS {mode} area={i//4} deltas={samples}")
           PY

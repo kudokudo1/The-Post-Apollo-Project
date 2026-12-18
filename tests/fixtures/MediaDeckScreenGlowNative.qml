@@ -109,6 +109,7 @@ ShellRoot {
                         && w.samples === Components.VisualLanguage.textHashSamples),
                         "both face masks use the shared hash falloff")) return;
                 console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
+                console.info("HIFI_POCKET_PIXEL_RECTS", mode, h.rect(display,frame), h.rect(cassette,frame));
                 h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));
                 h.save(frame, mode + "-on");

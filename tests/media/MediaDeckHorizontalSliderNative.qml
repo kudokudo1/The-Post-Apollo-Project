@@ -157,15 +157,17 @@ ShellRoot {
         const otherTick = named(otherScale, "selectorHorizontalTick");
         const otherFill = named(otherScale, "selectorHorizontalProgressFill");
         const otherHalo = named(otherScale, "selectorHorizontalGrooveGlow");
+        const otherLip = named(otherScale, "selectorInsetRailBevel");
         return verify(fill && fill.visible && Qt.colorEqual(fill.color, Colors.magenta)
                     && halo && Qt.colorEqual(halo.color, Colors.magenta)
                     && lip && Qt.colorEqual(lip.ink, Colors.magenta)
                     && tick && Qt.colorEqual(tick.color, Colors.white)
                     && otherTick && Qt.colorEqual(otherTick.color, otherScale.railInk)
                     && otherFill && Qt.colorEqual(otherFill.color, Colors.omnitrix)
-                    && (otherScale.enabledSlider
+                    && otherLip && (otherScale.enabledSlider
                         ? otherFill.visible && otherHalo && Qt.colorEqual(otherHalo.color, Colors.omnitrix)
-                        : !otherFill.visible && !otherHalo),
+                            && Qt.colorEqual(otherLip.ink, Colors.omnitrix)
+                        : !otherFill.visible && !otherHalo && Qt.colorEqual(otherLip.ink, harness.finish.edge)),
                     "seek stays magenta; powered Volume fill and glow are green; unpowered Volume is dark");
     }
     function verifyTrackHandle(rail, mixer) {

@@ -171,6 +171,7 @@ FocusScope {
         insetPlastic: gain.insetPlastic
         handleColor: gain.gripColor
         valueFillColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
+        frameColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
         horizontalGrooveGlowColor: gain.levelLightColor
         facetedJoystickGrip: gain.facetedGrip
         id: slider

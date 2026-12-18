@@ -139,6 +139,7 @@ Item {
         insetPlastic: strip.insetPlastic
         handleColor: strip.gripColor
         valueFillColor: strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor
+        frameColor: strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor
         horizontalGrooveGlowColor: strip.levelLightColor
         facetedJoystickGrip: strip.facetedGrip
         id: scale

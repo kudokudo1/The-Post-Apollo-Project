@@ -199,6 +199,20 @@ ShellRoot {
                 console.info("HIFI_TRANSPORT_SEAM_GLOW_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_TOP_TRAVEL_PASS", mode, frame.width);
                 console.info("HIFI_TRANSPORT_MATCHING_SOCKET_PASS", mode, frame.width, socketStroke, socketWallHeight);
+                for (const [action, tone] of [["play", Components.Colors.green],
+                                                ["pause", Components.Colors.yellow],
+                                                ["next", Components.Colors.white]]) {
+                    const key = h.find(deck.contentItem,"mediaDeckTransportKey_" + action);
+                    const halo = h.find(key,"mediaDeckTransportArtworkHalo");
+                    if (!h.require(key && halo && !key.available && !halo.requestedVisible,
+                                   "unavailable key emits no light: " + action)) return;
+                    key.available = true;
+                    const accented = action !== "next";
+                    if (!h.require(Qt.colorEqual(key.compactInk,tone) && halo.requestedVisible === accented
+                            && (!accented || Qt.colorEqual(halo.color,tone)),
+                            "resting engraved transport ink only: " + action)) return;
+                    key.available = Qt.binding(() => key.canControl);
+                }
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 11

@@ -977,6 +977,16 @@ PanelWindow {
         sizeOptions: [{ id: "fixed", label: "STANDARD" }]
         onManagedCloseRequested: deck.closeRequested()
 
+        // Observe a tap without owning it: buttons still receive the same
+        // click, and a drag that started in Search cannot dismiss the edit.
+        TapHandler {
+            parent: deckFrame
+            enabled: browserControls.searchEditing
+            acceptedButtons: Qt.LeftButton
+            gesturePolicy: TapHandler.DragThreshold
+            onTapped: (point, button) => browserControls.releaseSearchFocusAt(point.scenePosition)
+        }
+
         // One continuous molded housing: header, side rails, lower bay and
         // bottom edge are the same surface, with no seams between them.
         PlasticTopDeck {

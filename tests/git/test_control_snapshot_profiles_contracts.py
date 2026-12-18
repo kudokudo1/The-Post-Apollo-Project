@@ -14,11 +14,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "services/git/GitRepositorySnapshotService.qml").read_text()
 
 match = re.search(
-    r'snapshotProcess\.exec\(\[\s*"bash",\s*"-lc",\s*\[(.*?)'
+    r'snapshotProcess\.exec\(\[\s*"/usr/bin/timeout",\s*"--kill-after=2s",\s*"45s",\s*"bash",\s*"-lc",\s*\[(.*?)'
     r'\]\.join\("\\n"\)',
     SOURCE, re.S,
 )
-assert match, "Snapshot subprocess Bash payload was not found"
+assert match, "Bounded snapshot subprocess Bash payload was not found"
 def literal_shell(source):
     commands = []
     for raw in source.splitlines():
@@ -57,7 +57,8 @@ def run(*argv, cwd=None):
 
 
 def snapshot(repo, profile):
-    raw = run("bash", "-lc", script, "git-repository-snapshot", str(repo), profile)
+    raw = run("/usr/bin/timeout", "--kill-after=2s", "45s",
+              "bash", "-lc", script, "git-repository-snapshot", str(repo), profile)
     lines = raw.splitlines()
     assert f"PROFILE\t{profile}" in lines
     assert any(row.startswith("IDENTITY\t") for row in lines)

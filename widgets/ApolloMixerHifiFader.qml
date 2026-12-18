@@ -10,6 +10,9 @@ Item {
     property color levelLightColor: "transparent"
     property bool facetedGrip: false
     property var volumeActionPlastic: null
+    property bool folderActionVisible: false
+    property bool folderActionAvailable: false
+    signal folderRequested()
     required property bool monitoring
     property bool horizontalPresentation: false
     property bool dedicatedRouteOnly: false
@@ -175,13 +178,28 @@ Item {
         onValueRequested: value => strip.setGain(value)
     }
     MediaDeckVolumeAction {
+        id: folderButton
+        objectName: "hifi-select-folder"
+        visible: strip.horizontalPresentation && strip.folderActionVisible
+        anchors { right: parent.right; verticalCenter: refreshButton.verticalCenter }
+        width: Math.min(70, Math.max(46, Math.floor(strip.width * 0.20)))
+        height: refreshButton.height
+        moldedVolumePlastic: strip.volumeActionPlastic
+        label: "FOLDER"
+        available: visible && strip.folderActionAvailable
+        Accessible.name: "Choose the Hi-Fi Library folder"
+        onLeftClicked: if (available) strip.folderRequested()
+    }
+    MediaDeckVolumeAction {
         id: refreshButton
         moldedVolumePlastic: strip.horizontalPresentation ? strip.volumeActionPlastic : null
         objectName: "hifi-owned-refresh"
         anchors.bottom: strip.horizontalPresentation && moldedVolumePlastic ? undefined : parent.bottom
         anchors.verticalCenter: strip.horizontalPresentation && moldedVolumePlastic ? scale.verticalCenter : undefined
         anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
-        anchors.right: strip.horizontalPresentation ? parent.right : undefined
+        anchors.right: strip.horizontalPresentation
+            ? (folderButton.visible ? folderButton.left : parent.right) : undefined
+        anchors.rightMargin: folderButton.visible ? 4 : 0
         width: strip.horizontalPresentation ? moldedVolumeWidth : 86
         height: 25
         label: strip.horizontalPresentation

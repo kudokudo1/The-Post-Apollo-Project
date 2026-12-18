@@ -297,9 +297,10 @@ ShellRoot {
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
                 const xKey = h.find(diamond,"mediaDeckBrowserLoadKey");
                 if (!h.require(pager && viewKey && xKey && pager.visible && !pager.available
-                        && Math.abs(pager.mapToItem(diamond,0,0).x-xKey.x) <= 0.5
+                        && pager.mapToItem(diamond,0,0).x === xKey.x - 3
+                        && pager.mapToItem(rail,0,0).x - rail.width >= 6
                         && pager.y === view.y + view.height + 3,
-                        "NEXT 50 remains visible under X and refuses input outside Radio"))
+                        "NEXT 50 nudges left of X, clears Track and refuses input outside Radio"))
                     return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
@@ -325,13 +326,13 @@ ShellRoot {
                     const circleClearance = Math.hypot(backKey.x + (backKey.width-selectKey.width)/2-selectKey.x,
                         backKey.y + (backKey.height-selectKey.height)/2-selectKey.y)
                         - (selectKey.width + backKey.width)/2;
-                    if (!h.require(Math.abs(backKey.x + backKey.width/2 - between) <= 0.5
+                    if (!h.require(Math.abs(backKey.x + backKey.width/2 - (between + 4)) <= 0.5
                                 && circleClearance >= 1
-                                && cycleKey.y + cycleKey.height + 4 === backKey.y
+                                && cycleKey.y + cycleKey.height + 9 === backKey.y
                                 && cycleKey.x >= selectKey.x + selectKey.width + 3
                                 && cycleKey.height > cycleKey.width && cycleKey.beanFacesLeft
                                 && loadKey.width > loadKey.height && !loadKey.beanFacesLeft,
-                            "Y is upright above B; B aligns between u/l with room beside A")) return;
+                            "Y stays fixed and B moves four right and five down from its registration")) return;
                     if (!h.require([selectKey, backKey].every(key => {
                             const socket = h.find(key,"moldedActionKeySocket");
                             const cap = h.find(key,"moldedActionKeyFace");

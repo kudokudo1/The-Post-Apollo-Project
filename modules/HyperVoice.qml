@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "../widgets/FinanceChassisPolicy.js" as ChassisPolicy
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
 import "../services/speech" as Speech
 import "../widgets/forest/ui2" as ForestUI
@@ -480,6 +481,9 @@ Scope {
     onHeldCompactPreviewChanged: if (!heldCompactPreview) { endDevelopmentChat(); releaseHeldPreviewOwner(); }
     // One speech service and one fixed dock; independent reader surface.
     property string chassisLevel: "compact"
+    property int customSizeTick: -1
+    readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
+        : chassisLevel === "fullscreen" ? 100 : chassisLevel === "expanded" ? 33 : 0
     property bool dimensionLocked: false
     property var geometryStore: null
     property bool geometryRecovered: false
@@ -492,13 +496,13 @@ Scope {
         ? geometryStore.recordForOutput("cherry", screen.name) : null
     readonly property bool geometryDeferred: !!savedGeometry && savedGeometry.positionDeferred
     readonly property string storedLevel: chassisLevel === "fullscreen" ? "large" : chassisLevel
-    readonly property bool geometryMatchesSaved: !!savedGeometry && !geometryDeferred
+    readonly property bool geometryMatchesSaved: customSizeTick < 0 && !!savedGeometry && !geometryDeferred
         && savedGeometry.level === storedLevel
         && savedGeometry.positionLocked === positionLocked
         && savedGeometry.dimensionLocked === dimensionLocked
         && savedGeometry.keepOpen === keepOpen && savedGeometry.startupReopen === startupReopen
         && samePosition(savedGeometry.position, requestedPosition)
-    readonly property bool geometrySaveAvailable: geometryReady && !!screen
+    readonly property bool geometrySaveAvailable: customSizeTick < 0 && geometryReady && !!screen
         && (geometryStorageState === "ready" || geometryStorageState === "empty")
         && (!requestedPosition || requestedPosition.output === screen.name)
         && !geometryMatchesSaved
@@ -507,6 +511,7 @@ Scope {
         : geometryStorageState === "error" || geometryStorageState === "unsupported"
             ? "STORAGE " + geometryStorageState.toUpperCase() + " // " + geometryStore.errorCode
         : geometryStorageState === "unavailable" ? "STORAGE UNAVAILABLE"
+        : customSizeTick >= 0 ? "CUSTOM SIZE // SESSION ONLY"
         : geometryDeferred ? "OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED"
         : geometryMatchesSaved ? "SAVED" : "SESSION ONLY // NOT SAVED"
     function samePosition(a,b) {
@@ -519,6 +524,7 @@ Scope {
         if (geometryStorageState === "ready" && !screen) return false;
         if (geometryStorageState === "ready" && savedGeometry) {
             chassisLevel = savedGeometry.level === "large" ? "fullscreen" : savedGeometry.level;
+            customSizeTick = -1;
             requestedPosition = savedGeometry.position;
             positionLocked = savedGeometry.positionLocked;
             dimensionLocked = savedGeometry.dimensionLocked;
@@ -596,12 +602,44 @@ Scope {
     function requestChassisLevel(level) {
         if (!menuOpen || !geometryReady || dimensionLocked || ChassisPolicy.levels.indexOf(level) < 0) return false;
         chassisLevel = level;
+        customSizeTick = -1;
+        return true;
+    }
+    function requestSizeTick(tick) {
+        if (!menuOpen || !geometryReady || dimensionLocked || !ResizeCurve.validTick(tick)
+                || tick === sizeTick) return false;
+        if (tick === 0 || tick === 33 || tick === 100)
+            return requestChassisLevel(tick === 0 ? "compact" : tick === 33 ? "expanded" : "fullscreen");
+        customSizeTick = tick;
         return true;
     }
     readonly property int viewportWidth: screen && screen.width > 0 ? screen.width : 635
     readonly property int viewportHeight: screen && screen.height > 0 ? screen.height : 530
-    readonly property int targetWidth: chassisLevel === "compact" ? 562 : chassisLevel === "expanded" ? 1000 : viewportWidth
-    readonly property int targetHeight: chassisLevel === "compact" ? 440 : chassisLevel === "expanded" ? 800 : viewportHeight
+    // Clamp the legacy footprints before interpolation so short displays
+    // cannot produce a shrinking segment or move the reader outside its area.
+    function legacyFootprint(level) {
+        const targetWidth = level === "compact" ? 562 : level === "expanded" ? 1000 : viewportWidth;
+        const targetHeight = level === "compact" ? 440 : level === "expanded" ? 800 : viewportHeight;
+        return {
+            width: Math.max(1, Math.min(targetWidth, screen ? viewportWidth - 73 : 562) - 122),
+            height: Math.max(1, Math.min(targetHeight, screen ? viewportHeight - 90 : 440) - 70)
+        };
+    }
+    readonly property var sizeStops: {
+        const compact = legacyFootprint("compact");
+        const expanded = legacyFootprint("expanded");
+        const full = legacyFootprint("fullscreen");
+        return [
+            { tick: 0, label: "COMPACT", width: compact.width, height: compact.height },
+            { tick: 33, label: "EXPANDED", width: expanded.width, height: expanded.height },
+            { tick: 67, label: "WIDE", width: Math.round((expanded.width + full.width) / 2),
+                height: Math.round((expanded.height + full.height) / 2) },
+            { tick: 100, label: "FULL", width: full.width, height: full.height }
+        ];
+    }
+    readonly property var readerFootprint: customSizeTick < 0 ? legacyFootprint(chassisLevel)
+        : ResizeCurve.sample(customSizeTick, sizeStops);
+
 
     Component.onCompleted: Qt.callLater(root.recoverGeometry)
 
@@ -868,8 +906,8 @@ Scope {
         screen: dockWindow.screen
         anchors { bottom: true; left: true }
         margins { bottom: root.effectiveBottom; left: root.effectiveLeft }
-        implicitWidth: Math.max(1, Math.min(root.targetWidth, root.screen ? root.viewportWidth - 73 : 562) - 122)
-        implicitHeight: Math.max(1, Math.min(root.targetHeight, root.screen ? root.viewportHeight - 90 : 440) - 70)
+        implicitWidth: root.readerFootprint.width
+        implicitHeight: root.readerFootprint.height
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -911,7 +949,11 @@ Scope {
                 ? "Mini Forest has local VOICE reading only; no conversational inference is granted. Preview drafts are temporary; EXIT PREVIEW restores the original reader."
                 : "READ starts local speech. TALK requests a Forest voice session. Closing ends TALK; standalone READ keeps its original STOP control. MINI FOREST opens the visual preview."
             prismExplanation: "Magenta identifies Cherry. The CRT transport reads the editor locally; TALK is a separate conversation request. Red STOP cancels the active operation."
-            currentSize: root.chassisLevel
+            currentSize: root.customSizeTick < 0 ? root.chassisLevel : "custom"
+            tesseractResizeParent: true
+            tesseractResizeProgress: root.sizeTick
+            tesseractResizeStops: root.sizeStops
+            onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
             sizeOptions: ChassisPolicy.levels.map(level => ({id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()}))
             dimensionLocked: root.dimensionLocked
             positionSupported: true

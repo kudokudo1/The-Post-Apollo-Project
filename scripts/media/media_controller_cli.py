@@ -61,6 +61,9 @@ def main() -> int:
             target.add_argument("--expect-stage-id")
             command.add_argument("--expect-source", choices=["local-mpd", "direct-stream", "radio-browser"])
             command.add_argument("--expect-media-id")
+    queue_play = subs.add_parser("queue-play")
+    queue_play.add_argument("--queue-id", required=True)
+    queue_play.add_argument("--file", required=True)
     subs.add_parser("hifi-gain-read")
     gain = subs.add_parser("hifi-gain-set")
     gain.add_argument("epoch")
@@ -115,6 +118,8 @@ def main() -> int:
     elif op == "queue_remove":
         data = {"queueId": args.queue_id}
 
+    if op == "queue_play":
+        data = {"queueId": args.queue_id, "ref": ref(args.file)}
     if op == "hifi_gain_set":
         data = {"epoch": args.epoch, "percent": args.percent}
 

@@ -23,7 +23,9 @@ Item {
 
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
-    readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd" && !deckHost.weatherBrowserVisible
+    readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
+    readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
+        && !deckHost.weatherBrowserVisible && !deckHost.deckQueueOpen
     function canActivateFaceKey(letter) {
         if (!localBrowser) return false;
         switch (letter) {
@@ -62,24 +64,74 @@ Item {
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
-                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess, deepIconCut: true
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
             objectName: "mediaDeckCatalogSourceKey"
-            anchors { right: parent.right; top: parent.top; rightMargin: -searchRow.flankOffset }
-            width: 84
-            height: parent.height
-            label: bay.deckHost.catalogSource === "youtube" ? "YOUTUBE"
-                : bay.deckHost.catalogSource === "radio-browser" ? "RADIO"
-                : bay.deckHost.catalogSource === "direct-stream" ? "PRESET"
-                : bay.deckHost.weatherBrowserVisible ? "WEATHER" : "LIBRARY"
-            labelPixelSize: 10
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: -searchRow.flankOffset }
+            width: searchKey.width
+            height: searchKey.height
+            readonly property string modeName: bay.deckHost.catalogSource === "youtube" ? "YouTube"
+                : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
+                : bay.deckHost.catalogSource === "direct-stream" ? "Preset"
+                : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
+            readonly property url modeIcon: modeName === "YouTube" ? "../assets/notifications/youtube.svg"
+                : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
+            label: modeName.charAt(0)
+            labelPixelSize: 16
+            showLabel: !String(modeIcon).length
+            Accessible.role: Accessible.Button
+            Accessible.name: modeName
+            Accessible.description: "Cycle the Hi-Fi browser source"
+            Image {
+                objectName: "mediaDeckCatalogSourceArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
+                height: width
+                source: sourceKey.modeIcon
+                sourceSize: Qt.size(96,96)
+                fillMode: Image.PreserveAspectFit
+                visible: !sourceKey.showLabel
+                opacity: sourceKey.available ? 1 : 0.38
+            }
             available: !bay.moldedKeys || bay.enabled
             // Ordinary ActionButton: no specialized/latched selection face.
             onTriggered: bay.deckHost.toggleCatalogSource()
         }
 
+
+        ActionButton {
+            id: queueKey
+            objectName: "mediaDeckQueueKey"
+            anchors { right: sourceKey.left; rightMargin: 4; verticalCenter: sourceKey.verticalCenter }
+            width: sourceKey.width
+            height: sourceKey.height
+            visible: bay.hasQueue
+            available: bay.hasQueue && bay.enabled && !bay.deckHost.weatherBrowserVisible
+            idleFillColor: bay.plasticMaterial.base
+            idleBorderColor: bay.plasticMaterial.edge
+            moldedInkStates: bay.moldedKeys
+            plasticMaterial: bay.moldedKeys ? ({
+                base: idleFillColor, edge: idleBorderColor,
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess,
+                deepIconCut: true
+            }) : null
+            selected: !!bay.deckHost.deckQueueOpen
+            showLabel: false
+            Accessible.role: Accessible.Button
+            Accessible.name: selected ? "Close music queue" : "Open music queue"
+            onTriggered: bay.deckHost.toggleDeckQueue()
+            Image {
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(queueKey.artworkFaceWidth, queueKey.artworkFaceHeight) - 6)
+                height: width
+                source: "../assets/icons/hifi-queue.svg"
+                sourceSize: Qt.size(96,96)
+                fillMode: Image.PreserveAspectFit
+                opacity: queueKey.available ? 1 : 0.38
+            }
+        }
 
         // Keep the deeper search cut. Focus still changes only
         // the magenta engraving, not the typing footprint or the search row.
@@ -102,7 +154,7 @@ Item {
             objectName: "mediaDeckSearchBezel"
             opacity: bay.decorationOpacity
             anchors {
-                left: searchKey.right; right: sourceKey.left
+                left: searchKey.right; right: bay.hasQueue ? queueKey.left : sourceKey.left
                 top: parent.top; bottom: parent.bottom
                 leftMargin: 7 + searchRow.flankOffset; rightMargin: 7 + searchRow.flankOffset
             }
@@ -172,7 +224,7 @@ Item {
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
-                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess, deepIconCut: true
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey
@@ -233,7 +285,7 @@ Item {
             currentIndex: bay.deckHost.browseIndex
             sideLabel: "TRACK"
             indexInteraction: "legacy"
-            enabledSlider: bay.deckHost.transportMode === "mpd" && count > 1
+            enabledSlider: bay.localBrowser && count > 1
             onIndexRequested: function(index) {
                 bay.deckHost.highlightRow(index);
             }

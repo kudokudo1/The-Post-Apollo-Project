@@ -48,6 +48,20 @@ Scope {
     readonly property var selection:
         snapshot && snapshot.selection ? snapshot.selection : null
     property var inspectedItem: null
+    property var deckQueue: null
+
+    function readDeckQueue() {
+        return startRequest("queue", [], null, null);
+    }
+
+    function playDeckQueueRow(item) {
+        if (!deckQueue || !item?.ref || item.ref.source !== "local-mpd"
+                || item.ref.id.includes("://") || !/^[0-9]+$/.test(item.queueId || "")
+                || !deckQueue.items.some(row => row.queueId === item.queueId && row.ref?.id === item.ref.id))
+            return false;
+        return startRequest("queue-play", ["--queue-id=" + item.queueId, "--file=" + item.ref.id],
+                            deckQueue.stamp, null);
+    }
 
     function ownerStamp(value) {
         return value && /^[0-9a-f]{32}$/.test(String(value.ownerEpoch || ""))
@@ -312,6 +326,11 @@ Scope {
         errorText = "";
         if (pendingAction === "snapshot") {
             snapshot = payload.result;
+        } else if (pendingAction === "queue") {
+            const stamp = ownerStamp(payload);
+            if (!stamp || !Array.isArray(payload.result.items))
+                return commandFailed("QUEUE RESPONSE NOT VERIFIED");
+            deckQueue = {stamp: stamp, items: payload.result.items};
         } else {
             // Search and staged selection update local view data immediately.
             // The next snapshot reconciles this with the persistent controller.
@@ -340,6 +359,10 @@ Scope {
                     reportLoad(ref);
                 } else return commandFailed("LOAD NOT CONFIRMED");
             }
+            if (pendingAction === "queue-play" && payload.result.commandIssued === true
+                    && payload.result.loaded?.ref)
+                snapshot = Object.assign({}, snapshot || {}, {loaded: payload.result.loaded,
+                    session: payload.result.session, radioHealth: null});
             if (activeRequest?.deferred) deferredMessage = "";
             // A successful command result is NOT evidence of audible output.
             message = pendingAction.toUpperCase() + " / COMMAND ACCEPTED";
@@ -373,6 +396,7 @@ Scope {
         requestRoute="";
         snapshot=null;
         inspectedItem=null;
+        deckQueue=null;
         errorText="";
         message="SELECT A STATION TO LOAD";
         followup.stop();

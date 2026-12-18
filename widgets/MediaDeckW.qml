@@ -25,6 +25,15 @@ PanelWindow {
         return true;
     }
 
+    property bool deckQueueOpen: false
+    function toggleDeckQueue() {
+        if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible) return;
+        deckQueueOpen = !deckQueueOpen;
+    }
+    onTransportModeChanged: deckQueueOpen = false
+    onCatalogSourceChanged: if (weatherBrowserVisible) deckQueueOpen = false
+    onPlaybackControllerChanged: deckQueueOpen = false
+
     property bool menuOpen: false
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
@@ -780,7 +789,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (!menuOpen) sharedRadioRecoveryProbed = false;
+        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; }
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
         if (menuOpen && transportMode === "mpd")
@@ -1067,7 +1076,8 @@ PanelWindow {
                 HiFiScreenText {
                     anchors { left: parent.left; top: parent.top }
                     text: deck.transportMode === "mpd"
-                        ? (deck.weatherBrowserVisible ? "HI-FI / WEATHER RADIO" : "HI-FI / MUSIC BROWSER")
+                        ? (deck.weatherBrowserVisible ? "HI-FI / WEATHER RADIO"
+                            : deck.deckQueueOpen ? "HI-FI / MUSIC QUEUE" : "HI-FI / MUSIC BROWSER")
                         : "DISPLAY / EXTERNAL PLAYER"
                     color: Colors.cyan
                     font.pixelSize: 16
@@ -1187,6 +1197,12 @@ PanelWindow {
                     observation: deck.weatherRadioStatus
                     onOpenRequested: deck.openWeatherRadio()
                 }
+                MediaDeckQueueView {
+                    anchors { fill: resultViewport }
+                    visible: deck.deckQueueOpen && deck.transportMode === "mpd" && !deck.weatherBrowserVisible
+                    controller: deck.playbackController
+                    plastic: deck.plasticMaterial
+                }
                 Flickable {
                     id: resultViewport
                     anchors {
@@ -1194,7 +1210,7 @@ PanelWindow {
                         left: parent.left; right: parent.right
                         bottom: parent.bottom; bottomMargin: 26
                     }
-                    visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible
+                    visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible && !deck.deckQueueOpen
                     clip: true
                     contentWidth: width
                     contentHeight: resultList.implicitHeight

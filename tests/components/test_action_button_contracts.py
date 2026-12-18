@@ -813,8 +813,8 @@ for needle in (
     "property real contentGlowIdleOpacity: VisualLanguage.actionContentIdleOpacity",
     "property real contentGlowHoverOpacity: VisualLanguage.actionContentHoverOpacity",
     "property real contentGlowSelectedOpacity: VisualLanguage.actionContentSelectedOpacity",
-    "property real contentGlowRadius: 7",
-    "property int contentGlowSamples: 7",
+    "property real contentGlowRadius: VisualLanguage.actionContentGlowRadius",
+    "property int contentGlowSamples: VisualLanguage.actionContentGlowSamples",
     "property real contentGlowPressedOpacity: VisualLanguage.actionContentPressedOpacity",
 ):
     require(COMPONENT, needle, "visible shared content glow")
@@ -822,6 +822,8 @@ print("Shared ActionButton content illumination: PASS")
 
 RECIPES = (ROOT / "components/VisualLanguage.qml").read_text(encoding="utf-8")
 for needle in (
+    "actionContentGlowRadius: 7",
+    "actionContentGlowSamples: 7",
     "actionContentIdleOpacity: 0.35",
     "actionContentHoverOpacity: 0.65",
     "actionContentPressedOpacity: 0.85",

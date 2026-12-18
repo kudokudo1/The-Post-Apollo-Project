@@ -46,6 +46,8 @@ QtObject {
 
     // Operator-approved sampled content hierarchy. Modules are the reference
     // and retain their independent authored recipes unchanged.
+    readonly property real actionContentGlowRadius: 7
+    readonly property int actionContentGlowSamples: 7
     readonly property real actionContentIdleOpacity: 0.35
     readonly property real actionContentHoverOpacity: 0.65
     readonly property real actionContentPressedOpacity: 0.85

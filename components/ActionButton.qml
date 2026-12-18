@@ -77,6 +77,8 @@ Rectangle {
     readonly property bool deeperMoldedArtwork: plasticFace && plasticMaterial.deepIconCut === true
     // Opt-in: the face/rim stay molded and dark; mode feedback is engraved ink.
     property bool moldedInkStates: false
+    // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
+    property bool circularMoldedFace: false
     // Hi-Fi can lock its material palette and leave state color on the
     // engraved layers, without changing a caller's existing glyph style.
     property bool moldedStateRimOnly: false
@@ -95,11 +97,16 @@ Rectangle {
     }
     // Full socket clearance and four-pixel mechanical travel.
     readonly property int plasticTravel: 4
-    readonly property int plasticSideInset: 3
+    readonly property real plasticSideInset: circularMoldedFace ? (width - circularCapDiameter)/2 : 3
+    readonly property real circularCapDiameter: Math.max(0, Math.min(width-6, plasticFaceHeight))
+    function capChordInset(diameter, depth) {
+        const r = diameter / 2;
+        return r - Math.sqrt(Math.max(0, r*r - (r-depth)*(r-depth)));
+    }
     readonly property int plasticFaceTop: pressed ? 2 + plasticTravel : 2
     readonly property int plasticFaceHeight: Math.max(0, height - 7)
     readonly property real artworkFaceWidth: plasticFace ? Math.max(0, width - 2 * plasticSideInset) : width
-    readonly property real artworkFaceHeight: plasticFace ? plasticFaceHeight : height
+    readonly property real artworkFaceHeight: plasticFace ? (circularMoldedFace ? circularCapDiameter : plasticFaceHeight) : height
 
     // Red actions have their own filled-state recipe. Close × and specialized
     // controls may explicitly opt out; normal-face selectors stay separate.
@@ -380,7 +387,7 @@ Rectangle {
 
     implicitWidth: 112
     implicitHeight: 30
-    radius: 0
+    radius: circularMoldedFace ? Math.min(width,height)/2 : 0
     clip: false
 
     opacity:
@@ -440,6 +447,8 @@ Rectangle {
             visible: active
             sourceComponent: Rectangle {
                 objectName: "moldedActionKeySocket"
+                radius: actionButton.circularMoldedFace ? Math.min(width,height)/2 : 0
+                antialiasing: actionButton.circularMoldedFace
                 color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                 border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                 border.width: 1
@@ -449,6 +458,8 @@ Rectangle {
                     width: actionButton.artworkFaceWidth
                     height: actionButton.artworkFaceHeight
                     objectName: "moldedActionKeyFace"
+                    radius: actionButton.circularMoldedFace ? width/2 : 0
+                    antialiasing: actionButton.circularMoldedFace
                     color: !actionButton.moldedMaterialLocked
                         && (actionButton.selected || actionButton.hovered || actionButton.pressed)
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
@@ -456,10 +467,17 @@ Rectangle {
                         : actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                     border.width: 1
                     clip: true
-                    PlasticGrain { anchors.fill: parent; anchors.margins: 1; strength: 0.11; density: 0.075; mottleStrength: 0.040 }
+                    PlasticGrain {
+                        anchors.fill: parent; anchors.margins: 1
+                        circularClip: actionButton.circularMoldedFace
+                        strength: 0.11; density: 0.075; mottleStrength: 0.040
+                    }
                     Rectangle {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 2; height: 1
+                        anchors.leftMargin: actionButton.circularMoldedFace
+                            ? Math.ceil(actionButton.capChordInset(parent.width, 2))+1 : 2
+                        anchors.rightMargin: anchors.leftMargin
                         color: actionButton.moldedRimFeedbackActive ? actionButton.contentGlowColor
                             : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
                         opacity: actionButton.pressed ? 0.45 : 0.9
@@ -467,10 +485,15 @@ Rectangle {
                     Rectangle {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         anchors.margins: 1; height: 2
+                        anchors.leftMargin: actionButton.circularMoldedFace
+                            ? Math.ceil(actionButton.capChordInset(parent.width, 1))+1 : 1
+                        anchors.rightMargin: anchors.leftMargin
                         color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                     }
                     Rectangle {
                         objectName: "moldedActionKeyPressedShade"
+                        radius: parent.radius
+                        antialiasing: actionButton.circularMoldedFace
                         anchors.fill: parent
                         visible: actionButton.moldedPressedRimActive
                         color: Colors.black
@@ -747,6 +770,7 @@ Rectangle {
         visible: active
         sourceComponent: Rectangle {
             color: "transparent"
+            radius: actionButton.circularMoldedFace ? Math.min(width,height)/2 : 0
             border.width: 1
             border.color: actionButton.activeBorderColor
             layer.enabled: true

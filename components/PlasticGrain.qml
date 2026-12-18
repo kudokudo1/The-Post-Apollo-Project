@@ -4,6 +4,7 @@ import QtQuick
 // Original Post-Apollo family code: PolyForm Noncommercial 1.0.0; see LICENSE.md.
 // Extracted for shared use; original CRT source remains unchanged.
 Canvas {
+    property bool circularClip: false
     property real straightCornerCut: 0
     property real straightTopCornerRise: straightCornerCut
     property real density: 0.072
@@ -18,6 +19,7 @@ Canvas {
 
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
+    onCircularClipChanged: requestPaint()
     onStraightCornerCutChanged: requestPaint()
     onStraightTopCornerRiseChanged: requestPaint()
     onDensityChanged: requestPaint()
@@ -36,7 +38,11 @@ Canvas {
         var ctx = getContext("2d");
         ctx.reset();
         const cut = Math.min(straightCornerCut, width / 2, height / 2);
-        if (cut > 0) {
+        if (circularClip && width > 0 && height > 0) {
+            ctx.beginPath();
+            ctx.arc(width / 2, height / 2, Math.min(width,height) / 2, 0, Math.PI * 2);
+            ctx.clip();
+        } else if (cut > 0) {
             const upper = Math.min(straightTopCornerRise, height / 2);
             ctx.beginPath();
             ctx.moveTo(cut, 0); ctx.lineTo(width - cut, 0);

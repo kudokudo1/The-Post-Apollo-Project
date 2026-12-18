@@ -221,6 +221,7 @@ Item {
                         idleFillColor: bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
                         moldedInkStates: bay.moldedKeys
+                        circularMoldedFace: true
                         plasticMaterial: bay.moldedKeys ? ({
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess

@@ -102,6 +102,9 @@ ShellRoot {
         if (!verify(gap >= 6 && gap <= 8 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;
+        if (!verify([a,b,x,y].every(key => key.circularMoldedFace
+                && !key.containmentMask && key.width === key.height && key.radius === key.width/2),
+                "round paint, original square hit rectangle on all four")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1

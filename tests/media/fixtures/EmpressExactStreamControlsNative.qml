@@ -19,6 +19,11 @@ ShellRoot {
     property bool originalMuteA: false
     property bool originalMuteB: false
     property string serial: ""
+    property string ownedSocket: ""
+    function socketBounds(item) {
+        const p=item.mapToItem(deck.contentItem,0,0);
+        return [p.x,p.y,item.width,item.height].join("/");
+    }
     readonly property var nodes: Pipewire.ready ? Pipewire.nodes.values.filter(node => node.type === PwNodeType.AudioOutStream) : []
     PwObjectTracker { objects: h.nodes }
     function find(item, key) {
@@ -49,7 +54,11 @@ ShellRoot {
             if (h.phase===0) {
                 if (!(a && b && a.ready && b.ready && a.audio && b.audio && a.audio.volume > .1 && b.audio.volume > .1)) return;
                 const button=h.find(deck.contentItem,"mediaDeckModeRow")?.children.find(n=>n.label==="USE MPRIS");
-                if (!button) return;
+                const owned=h.find(deck.contentItem,"hifi-owned-refresh");
+                if (!button || !owned) return;
+                if (!h.check(owned.label==="HI-FI UNAVAILABLE" && owned.moldedKeyUnpowered && !owned.available,
+                        "MPD readout is a solid unavailable button")) return;
+                h.ownedSocket=h.socketBounds(owned);
                 h.click(button);
                 if (deck.transportMode!=="mpris") return;
                 h.originalA=a.audio.volume; h.originalB=b.audio.volume;
@@ -57,8 +66,12 @@ ShellRoot {
                 h.phase++;
             } else if (h.phase===1 && gain.canChoose) {
                 if (!h.check(!gain.ticket && !mute.available && !vol.available, "not auto matched; no writes")) return;
+                const railPicker=h.find(gain,"mpris-explicit-volume-choose");
+                if (!h.check(railPicker && railPicker.moldedInkStates && railPicker.available
+                        && h.socketBounds(railPicker)===h.ownedSocket,
+                        "Empress chooser is molded and uses same socket as MPD")) return;
                 h.click(mute);
-                h.click(choose);
+                h.click(railPicker);
                 h.phase++;
             } else if (h.phase===2 && gain.pick(a)) {
                 h.phase++;

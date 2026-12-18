@@ -8,6 +8,7 @@ import "../services/media/MprisExactStreamSelection.js" as Exact
 FocusScope {
     id: gain
     property var insetPlastic: null
+    property var volumeActionPlastic: null
     property var player: null
     readonly property string playerBus: player ? String(player.dbusName || "") : ""
     readonly property string trackIdentity: {
@@ -178,15 +179,18 @@ FocusScope {
         onStepGestureActiveChanged: gain.gestureTicket = stepGestureActive ? gain.ticket : null
         onValueRequested: value => gain.setGain(value)
     }
-    ActionButton {
+    MediaDeckVolumeAction {
         id: selector
+        moldedVolumePlastic: gain.volumeActionPlastic
         objectName: "mpris-explicit-volume-choose"
-        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        width: 130
+        anchors {
+            right: parent.right
+            bottom: moldedVolumePlastic ? parent.bottom : undefined
+            verticalCenter: moldedVolumePlastic ? undefined : parent.verticalCenter
+        }
+        width: moldedVolumePlastic ? moldedVolumeWidth : 130
         height: 25
-        labelPixelSize: 9
         label: gain.audio ? "STREAM // " + Math.round(gain.audio.volume * 100) + "%" : (gain.notice || "CHOOSE STREAM")
-        accentColor: Colors.cyan
         selected: popup.opened
         available: gain.canChoose
         Accessible.name: "Manually choose a live playback stream; not automatically associated with this player"

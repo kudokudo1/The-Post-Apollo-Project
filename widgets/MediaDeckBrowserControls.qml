@@ -612,7 +612,8 @@ Item {
                         activeFocusOnTab: available || activeFocus
                         onAvailableChanged: if (!available && activeFocus) focus = false
                         Accessible.role: Accessible.Button
-                        Accessible.name: modelData.name
+                        Accessible.name: bay.outputMode && modelData.key === "B"
+                            ? "Back from Hi-Fi Output" : modelData.name
                         Accessible.onPressAction: bay.activateFaceKey(modelData.key)
                         onClicked: bay.activateFaceKey(modelData.key)
                         Keys.onPressed: event => {

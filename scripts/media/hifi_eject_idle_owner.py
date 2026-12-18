@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit recovery for an unclaimed, empty, Library-only Hi-Fi player."""
+"""Explicit recovery for a detached, empty, legacy Hi-Fi player."""
 from __future__ import annotations
 
 import argparse
@@ -73,6 +73,13 @@ def verify_empty_queue(endpoint, child):
         require(fields.get(b"playlistlength") == b"0", "QUEUE IS NOT EMPTY")
 
 
+def legacy_sources(command, split):
+    if "--guarded-deck-radio" in command:
+        require(split, "COMBINED PLAYER CAN ONLY BE EJECTED IN SPLIT MODE")
+        return {"local-mpd", "radio-browser", "direct-stream"}
+    return {"local-mpd"}
+
+
 def candidate(path):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(1.5)
@@ -83,8 +90,8 @@ def candidate(path):
     expected_script = Path(__file__).resolve().with_name("dedicated_hifi_owner.py")
     command = argv(pid)
     require(len(command) > 4 and command[1] == "-B" and command[3] == "--run"
-            and Path(command[2]).resolve() == expected_script
-            and "--guarded-deck-radio" not in command, "NOT THE OLDER LIBRARY-ONLY PLAYER")
+            and Path(command[2]).resolve() == expected_script, "NOT A LEGACY HI-FI PLAYER")
+    expected_sources = legacy_sources(command, os.environ.get("POST_APOLLO_HIFI_SPLIT_PLAYERS") == "1")
     parent = Path(f"/proc/{pid}/status").read_text().splitlines()
     require(any(line.split() == ["PPid:", "1"] for line in parent),
             "PLAYER STILL ATTACHED TO ITS ORIGINAL DECK")
@@ -98,8 +105,8 @@ def candidate(path):
             return False
     require(any(matches_lock(entry) for entry in descriptors.iterdir()), "PLAYER LOCK OWNER NOT VERIFIED")
     sources = send(path, "sources", owner_peer=identity)
-    require(sources.get("ok") and [x.get("id") for x in sources["result"]["sources"]] == ["local-mpd"],
-            "NOT THE OLDER LIBRARY-ONLY PLAYER")
+    require(sources.get("ok") and {x.get("id") for x in sources["result"]["sources"]} == expected_sources,
+            "LEGACY HI-FI PROFILE NOT VERIFIED")
     result = send(path, "snapshot", owner_peer=identity)
     snapshot = result.get("result") or {}
     require(result.get("ok") and not snapshot.get("loaded") and
@@ -156,7 +163,7 @@ def run(ticket=None):
         _, observed = candidate(path)
         return {"ready": True, "ticket": observed, "message": "EJECT IDLE LIBRARY PLAYER"}
     eject(path, ticket)
-    return {"ready": False, "finished": True, "message": "PLAYER EJECTED // START ONCE"}
+    return {"ready": False, "finished": True, "message": "PLAYER EJECTED"}
 
 
 def main():

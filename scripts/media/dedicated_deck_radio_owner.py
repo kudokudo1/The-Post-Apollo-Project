@@ -42,7 +42,7 @@ class DeckRadioController(MediaController):
         "search": ("query", "source", "cursor", "expectedController"),
         "inspect": ("ref", "expectedController"),
         "select": ("ref", "expectedController"),
-        "load": ("ref", "autoplay", "expectedController"),
+        "load": ("ref", "autoplay", "favorite", "expectedController"),
         "play": ("expectedLoaded", "expectedController"),
         "pause": ("expectedController",),
         "stop": ("expectedController",),

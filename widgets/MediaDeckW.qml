@@ -374,7 +374,10 @@ PanelWindow {
             sizeSaveTimer.restart();
         return true;
     }
-    Component.onCompleted: if (menuOpen && resizePreferencesEnabled) resizePreferencesStarted = true
+    Component.onCompleted: if (menuOpen) {
+        if (resizePreferencesEnabled) resizePreferencesStarted = true;
+        favoritePreferencesStarted = true;
+    }
     Timer {
         id: sizeSaveTimer
         interval: 350
@@ -417,7 +420,8 @@ PanelWindow {
     // Trial only: the legacy path remains available during qualification.
     // Runtime default. Legacy fixtures may explicitly select the old route.
     property bool splitHifiPlayers: true
-    readonly property bool splitRadioView: splitHifiPlayers && catalogSource === "radio-browser"
+    readonly property bool favoritesView: catalogSource === "favorites"
+    readonly property bool splitRadioView: splitHifiPlayers && (catalogSource === "radio-browser" || favoritesView)
     readonly property bool splitLibraryView: splitHifiPlayers && catalogSource === "local-mpd"
     property var pendingManagedSearch: null
     property bool pendingManagedLaunch: false
@@ -446,12 +450,18 @@ PanelWindow {
             const request = deck.pendingManagedSearch;
             if (!request) return;
             const manager = deck.splitRadioView ? managedRadio : managedLibrary;
-            if (!deck.menuOpen || deck.transportMode !== "mpd"
-                    || request.source !== deck.catalogSource || request.query !== browserControls.queryText) {
+            if (!deck.menuOpen || deck.transportMode !== "mpd" || request.source !== deck.catalogSource
+                    || (request.favoriteId ? deck.browserLoadCandidate?.id !== request.favoriteId
+                                           : request.query !== browserControls.queryText)) {
                 deck.pendingManagedSearch = null;
-            } else if (manager.ready && !deck.headless.activeRequest) {
+            } else if (request.favoriteId && Date.now() >= request.favoriteDeadline) {
                 deck.pendingManagedSearch = null;
-                deck.searchLibrary();
+                deck.browserStatus = "CAN'T VERIFY RADIO FOR FAVORITE LOAD / TRY AGAIN";
+            } else if (manager.ready && !deck.headless.activeRequest
+                       && (!request.favoriteId || deck.headless.ownerStamp(deck.headless.snapshot))) {
+                deck.pendingManagedSearch = null;
+                if (request.favoriteId) deck.enterHighlighted();
+                else deck.searchLibrary();
             } else if (!manager.ready && manager.canStart && !manager.starting && !deck.pendingManagedLaunch) {
                 deck.pendingManagedLaunch = manager.run(true);
             } else if (!manager.ready && !manager.starting
@@ -469,7 +479,7 @@ PanelWindow {
     // A user changing the Radio preference does not move the Preset or its active route.
     readonly property bool requestedGuardedPreset: dedicatedSetupOwner?.guardedPresetRequested ?? requestedGuardedRadio
     function requestsGuardedSource(source) {
-        return source === "radio-browser" ? requestedGuardedRadio
+        return source === "radio-browser" || source === "favorites" ? requestedGuardedRadio
             : source === "direct-stream" && requestedGuardedPreset;
     }
     readonly property bool guardedRadioGainReady: {
@@ -555,7 +565,7 @@ PanelWindow {
             loadedMpdRoute = ""
     }
 
-    function queueFromBrowser(controller, ref) {
+    function queueFromBrowser(controller, ref, favorite) {
         loadGuardStatus = "";
         if (pendingLoadController || !controller || !ref || ref.source === "youtube"
                 || (controller === ownedMpd && ref.source !== "local-mpd"
@@ -587,7 +597,7 @@ PanelWindow {
                 return false;
             }
         }
-        const started = ref.source === "direct-stream" ? controller.loadRadio(ref.id) : controller.loadMedia(ref);
+        const started = ref.source === "direct-stream" ? controller.loadRadio(ref.id) : controller.loadMedia(ref, favorite);
         if (!started) return false;
         pendingLoadController=controller;
         pendingLoadRef=ref;
@@ -620,13 +630,108 @@ PanelWindow {
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
     readonly property bool moldedTransportControls: transportMode === "mpd" || transportMode === "mpris"
     property string catalogSource: "local-mpd"
+    property bool favoritePreferencesStarted: false
+    property bool favoriteStoreReady: false
+    property string favoriteStoreStatus: ""
+    property var favoriteStations: []
+    property var pendingFavoriteWrite: null
+    property string pendingFavoriteStatus: ""
+    readonly property string favoriteCandidateId: {
+        if (transportMode !== "mpd" || deckQueueOpen
+                || (!favoritesView && catalogSource !== "radio-browser")) return "";
+        const ref = highlightedItem?.ref;
+        return ref?.source === "radio-browser" && ref?.kind === "station" && validFavoriteId(ref.id)
+            ? ref.id : "";
+    }
+    readonly property bool favoriteCandidateSaved: favoriteCandidateId !== ""
+        && favoriteStations.some(row => row.ref.id === favoriteCandidateId)
+    readonly property bool canToggleRadioFavorite: menuOpen && favoriteStoreReady
+        && !pendingFavoriteWrite && favoriteCandidateId !== ""
+
+    function validFavoriteId(id) {
+        return typeof id === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
+    }
+
+    function favoriteRow(id, title, artist) {
+        if (!validFavoriteId(id) || typeof title !== "string" || typeof artist !== "string") return null;
+        const name = title.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 100);
+        if (!name) return null;
+        return {ref: {source: "radio-browser", kind: "station", id: id}, title: name,
+            artist: artist.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 40), live: true};
+    }
+
+    function acceptFavoriteFile(text) {
+        try {
+            if (text.length > 90000) throw new Error("Favorite file too large");
+            const file = JSON.parse(text);
+            if (file.version !== 1 || !Array.isArray(file.stations) || file.stations.length > 100)
+                throw new Error("Favorite file invalid");
+            const seen = new Set();
+            const rows = [];
+            for (const record of file.stations) {
+                const row = favoriteRow(record?.id, record?.title, record?.artist);
+                if (!row || seen.has(row.ref.id)) throw new Error("Favorite record invalid");
+                rows.push(row);
+                seen.add(row.ref.id);
+            }
+            favoriteStations = rows;
+            favoriteStoreReady = true;
+            favoriteStoreStatus = "";
+        } catch (_) {
+            favoriteStoreStatus = "FAVORITES FILE UNREADABLE";
+            favoriteStoreReady = false;
+        }
+    }
+
+    function toggleRadioFavorite(stationId) {
+        if (!canToggleRadioFavorite || stationId !== favoriteCandidateId) return false;
+        const saved = favoriteCandidateSaved;
+        const item = highlightedItem;
+        const row = favoriteRow(stationId, item?.title, item?.artist || "");
+        if (!row) return false;
+        if (!saved && favoriteStations.length >= 100) {
+            browserStatus = "FAVORITES FULL / REMOVE A STATION FIRST";
+            return false;
+        }
+        const next = saved ? favoriteStations.filter(entry => entry.ref.id !== stationId)
+            : favoriteStations.concat([row]);
+        pendingFavoriteWrite = next;
+        pendingFavoriteStatus = saved ? "STATION REMOVED FROM FAVORITES" : "STATION SAVED TO FAVORITES";
+        const stations = next.map(entry => ({id: entry.ref.id, title: entry.title, artist: entry.artist}));
+        favoriteFile.setText(JSON.stringify({version: 1, stations: stations}) + "\n");
+        return true;
+    }
+
+    FileView {
+        id: favoriteFile
+        path: deck.favoritePreferencesStarted ? Quickshell.dataDir + "/hi-fi-radio-favorites.json" : ""
+        preload: deck.favoritePreferencesStarted
+        watchChanges: false
+        atomicWrites: true
+        printErrors: false
+        onLoaded: deck.acceptFavoriteFile(text())
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) deck.favoriteStoreReady = true;
+            else deck.favoriteStoreStatus = "FAVORITES FILE UNREADABLE";
+        }
+        onSaved: {
+            if (!deck.pendingFavoriteWrite) return;
+            deck.favoriteStations = deck.pendingFavoriteWrite;
+            deck.pendingFavoriteWrite = null;
+            deck.browserStatus = deck.pendingFavoriteStatus;
+            deck.pendingFavoriteStatus = "";
+        }
+        onSaveFailed: {
+            deck.pendingFavoriteWrite = null;
+            deck.pendingFavoriteStatus = "";
+            deck.browserStatus = "COULD NOT SAVE FAVORITE";
+        }
+    }
     property int browseIndex: 0
     property int navigationZone: 1 // SOURCE / RESULTS / NOW
     property string browserStatus: "SEARCH LIBRARY, RADIO OR YOUTUBE"
     readonly property var browseItems:
-        catalogSource === "direct-stream"
-        ? [{ref: {source: "direct-stream", kind: "stream", id: radioStreamUrl},
-            title: "Groove Salad", artist: "SomaFM"}]
+        favoritesView ? favoriteStations
         : headless.browse && headless.browse.source === catalogSource
           && Array.isArray(headless.browse.items) ? headless.browse.items : []
     readonly property string nextBrowseCursor:
@@ -666,19 +771,19 @@ PanelWindow {
         passiveLibraryReturn = previous === "weather-radio";
         catalogSource = catalogSource === "local-mpd" ? "radio-browser"
             : catalogSource === "radio-browser" ? "youtube"
-            : catalogSource === "youtube" ? "direct-stream"
-            : catalogSource === "direct-stream" ? "weather-radio" : "local-mpd";
-        navigationZone = 0;
+            : catalogSource === "youtube" ? "favorites"
+            : favoritesView ? "weather-radio" : "local-mpd";
+        navigationZone = favoritesView ? 1 : 0;
         browseIndex = 0;
         browserStatus = catalogSource === "youtube"
             ? "YOUTUBE CATALOG / REQUIRES API KEY / NO PLAYBACK"
             : catalogSource === "radio-browser"
               ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
-              : catalogSource === "direct-stream"
-                ? "RADIO PRESET / SELECT THEN LOAD / NO AUTOPLAY"
+              : favoritesView
+                ? (favoriteStations.length ? "FAVORITES / LOAD THEN PLAY" : "STAR A STATION IN RADIO TO SAVE IT")
                 : weatherBrowserVisible ? "WEATHER RADIO / SEPARATE PLAYER" : "LOCAL MPD LIBRARY";
         if (!splitHifiPlayers && catalogSource === "local-mpd" && !passiveLibraryReturn) hifiSetup.activateLibrary();
-        if (requestsGuardedSource(catalogSource) && !verifiedGuardedRadio)
+        if (!splitHifiPlayers && requestsGuardedSource(catalogSource) && !verifiedGuardedRadio)
             browserStatus = "START THE INDEPENDENT LIBRARY PLAYER FOR GUARDED RADIO";
     }
 
@@ -686,9 +791,9 @@ PanelWindow {
     // route is still valid. This is presentation only: never switch or
     // adopt a route to make a search succeed.
     readonly property string browserRouteUnavailable: {
-        if (weatherBrowserVisible || headless.permittedRoute) return "";
+        if (weatherBrowserVisible || favoritesView || headless.permittedRoute) return "";
         const source = catalogSource === "radio-browser" ? "RADIO"
-            : catalogSource === "direct-stream" ? "PRESET"
+            : catalogSource === "direct-stream" ? "DIRECT STREAM"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
@@ -706,7 +811,7 @@ PanelWindow {
     }
 
     function searchLibrary() {
-        if (weatherBrowserVisible || !menuOpen || transportMode !== "mpd") return;
+        if (weatherBrowserVisible || favoritesView || !menuOpen || transportMode !== "mpd") return;
         if (splitLibraryView && hifiEjectStatus === "PLAYER EJECTED // SEARCH LIBRARY") hifiEjectStatus = "";
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
@@ -717,10 +822,6 @@ PanelWindow {
             }
         }
         if (browserRouteUnavailable) return;
-        if (catalogSource === "direct-stream") {
-            browserStatus = "RADIO / USE SELECT THEN LOAD";
-            return;
-        }
         if (!splitHifiPlayers && catalogSource === "local-mpd") {
             passiveLibraryReturn = false;
             hifiSetup.activateLibrary();
@@ -765,6 +866,11 @@ PanelWindow {
             browserStatus = "NO RESULT TO SELECT";
             return;
         }
+        if (favoritesView) {
+            navigationZone = 1;
+            browserStatus = "FAVORITE SELECTED / PRESS LOAD THEN PLAY";
+            return;
+        }
         if (headless.selectMedia(item.ref))
             browserStatus = item.ref.source === "radio-browser"
                 ? "STATION SELECTED / PRESS LOAD THEN PLAY"
@@ -774,21 +880,34 @@ PanelWindow {
     }
 
     function isLoadableBrowserRef(ref) {
-        return !!ref && ref.source === catalogSource
+        if (!ref) return false;
+        if (favoritesView)
+            return ref.source === "radio-browser" && ref.kind === "station"
+                && ref.id === favoriteCandidateId;
+        return ref.source === catalogSource
             && (ref.source === "local-mpd" || ref.source === "direct-stream" || ref.source === "radio-browser");
     }
 
     // Results can confirm the staged item in this catalog, or its current
     // highlight. Source and Now never silently cue an unseen item.
     readonly property var browserLoadCandidate: navigationZone !== 1 ? null
-        : isLoadableBrowserRef(headless.selection) ? headless.selection
+        : !favoritesView && isLoadableBrowserRef(headless.selection) ? headless.selection
         : isLoadableBrowserRef(highlightedItem?.ref) ? highlightedItem.ref : null
 
     function enterHighlighted() {
         const ref = browserLoadCandidate;
-        if (!ref || transportMode !== "mpd" || headless.busy || pendingLoadController)
+        if (!ref || !menuOpen || transportMode !== "mpd" || headless.busy || pendingLoadController)
             return false;
-        if (queueFromBrowser(headless, ref)) {
+        if (favoritesView && splitRadioView
+                && (!managedRadio.ready || !headless.ownerStamp(headless.snapshot))) {
+            if (pendingManagedSearch) return false;
+            pendingManagedLaunch = managedRadio.starting;
+            pendingManagedSearch = {source: catalogSource, favoriteId: ref.id,
+                favoriteDeadline: Date.now() + 15000};
+            browserStatus = "FAVORITES / STARTING RADIO FOR LOAD";
+            return true;
+        }
+        if (queueFromBrowser(headless, ref, favoritesView)) {
             browserStatus = "LOAD REQUESTED / PLAY SEPARATELY";
             return true;
         }
@@ -796,7 +915,7 @@ PanelWindow {
         return false;
     }
 
-    // Operator-selected initial radio station, not a searchable catalog.
+    // Retained only for an already-staged legacy direct stream.
     readonly property string radioStreamUrl:
         "https://ice5.somafm.com/groovesalad-128-mp3"
 
@@ -954,6 +1073,7 @@ PanelWindow {
 
     onMenuOpenChanged: {
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; }
+        else favoritePreferencesStarted = true;
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
         if (menuOpen && transportMode === "mpd")
@@ -1531,7 +1651,8 @@ PanelWindow {
                            ? "ERROR: " + headless.errorText
                            : hifiSetup.visible && deck.dedicatedSetupOwner?.failure
                              ? deck.dedicatedSetupOwner.failure
-                             : deck.browserStatus + " / " + headless.message)
+                             : deck.favoritesView && deck.favoriteStoreStatus ? deck.favoriteStoreStatus
+                           : deck.browserStatus + " / " + headless.message)
                         : deck.empressAudioStatus
                     color: (headless.errorText || (deck.transportMode === "mpd" && deck.browserRouteUnavailable))
                         ? Colors.orange : Colors.cyan

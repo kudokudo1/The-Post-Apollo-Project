@@ -109,39 +109,14 @@ class RadioBrowserCatalogSource:
         scanned = 0
         for row in payload:
             scanned += 1
-            if not isinstance(row, dict) or row.get("lastcheckok") not in (True, 1):
+            record = self._station_record(row)
+            if record is None:
                 continue
-            if str(row.get("codec", "")).upper() != "MP3":
-                continue
-            uri = row.get("url_resolved") or row.get("url")
-            try:
-                uri = validate_https_audio_url(uri)
-                station_id = str(uuid.UUID(str(row.get("stationuuid", ""))))
-            except (MediaBackendError, ValueError, AttributeError):
-                continue
-            # These commonly reference playlists or redirects, not direct MP3.
-            if urlsplit(uri).path.lower().endswith((".m3u", ".m3u8", ".pls", ".asx", ".xspf")):
-                continue
+            item, uri = record
+            station_id = item["ref"]["id"]
             if uri in seen or station_id in known:
                 continue
             seen.add(uri)
-            name = _clean(row.get("name"), 100)
-            if not name:
-                continue
-            item = {
-                "ref": {"source": self.id, "kind": "station", "id": station_id},
-                "title": name,
-                "artist": _clean(row.get("countrycode"), 2),
-                "album": _clean(row.get("tags"), 100),
-                "genre": _clean(row.get("tags"), 100),
-                "codec": "MP3", "live": True,
-                "stationuuid": station_id,
-                "streamHost": urlsplit(uri).hostname,
-                "bitrate": _bitrate(row.get("bitrate")),
-                "playback": {"available": self._relay is not None,
-                             "reason": "Guarded MP3 relay" if self._relay
-                                       else "Relay unavailable"},
-            }
             items.append(item)
             known[station_id] = item
             station_urls[station_id] = uri
@@ -162,16 +137,75 @@ class RadioBrowserCatalogSource:
                           and next_offset <= _MAX_OFFSET else None,
         }
 
-    def _request(self, params: dict[str, str]) -> list[dict[str, Any]]:
+    def _station_record(self, row: Any) -> tuple[dict[str, Any], str] | None:
+        if not isinstance(row, dict) or row.get("lastcheckok") not in (True, 1):
+            return None
+        if str(row.get("codec", "")).upper() != "MP3":
+            return None
+        try:
+            uri = validate_https_audio_url(row.get("url_resolved") or row.get("url"))
+            station_id = str(uuid.UUID(str(row.get("stationuuid", ""))))
+        except (MediaBackendError, ValueError, AttributeError):
+            return None
+        host = urlsplit(uri)
+        if host.path.lower().endswith((".m3u", ".m3u8", ".pls", ".asx", ".xspf")):
+            return None
+        name = _clean(row.get("name"), 100)
+        if not name:
+            return None
+        return ({
+            "ref": {"source": self.id, "kind": "station", "id": station_id},
+            "title": name,
+            "artist": _clean(row.get("countrycode"), 2),
+            "album": _clean(row.get("tags"), 100),
+            "genre": _clean(row.get("tags"), 100),
+            "codec": "MP3", "live": True,
+            "stationuuid": station_id,
+            "streamHost": host.hostname,
+            "bitrate": _bitrate(row.get("bitrate")),
+            "playback": {"available": self._relay is not None,
+                         "reason": "Guarded MP3 relay" if self._relay else "Relay unavailable"},
+        }, uri)
+
+    def resolve_favorite(self, media_ref: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        # No URL enters this path from the stored favorite or the caller.
+        # Ask the same fixed directory mirrors for an exact UUID only.
+        station_id = media_ref.get("id")
+        if (media_ref.get("source") != self.id or media_ref.get("kind") != "station"
+                or not isinstance(station_id, str)
+                or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", station_id)):
+            raise MediaBackendError("INVALID_REF", "Expected exact saved station UUID")
+        endpoints = tuple(endpoint.removesuffix("/search") + "/byuuid/" + station_id
+                          for endpoint in _API_MIRRORS)
+        # The injected transport still receives a structured request for tests.
+        matches = []
+        for row in self._request({"limit": "2"}, endpoints=endpoints, favorite_uuid=station_id):
+            record = self._station_record(row)
+            if record and record[0]["ref"] == media_ref:
+                matches.append(record)
+        if len(matches) != 1:
+            raise MediaBackendError("STATION_UNAVAILABLE", "Saved station not available as guarded HTTPS MP3")
+        return matches[0]
+
+    def prepare_favorite(self, record: tuple[dict[str, Any], str]) -> dict[str, Any]:
+        item, uri = record
+        if self._relay is None:
+            raise MediaBackendError("PLAYBACK_UNAVAILABLE", "Guarded radio relay not available")
+        return {"requiredKind": "mpd-guarded-radio",
+                "uri": self._relay.register(uri), "item": item.copy()}
+
+    def _request(self, params: dict[str, str], *,
+                 endpoints: tuple[str, ...] = _API_MIRRORS,
+                 favorite_uuid: str | None = None) -> list[dict[str, Any]]:
         if self._fetch is not None:
-            payload = self._fetch(dict(params))
+            payload = self._fetch(dict(params, favorite_uuid=favorite_uuid) if favorite_uuid else dict(params))
         else:
             # No arbitrary redirects. Fallback stays on approved Radio Browser
             # mirror names and within the existing 5-second socket timeout.
             opener = build_opener(_RejectRedirects())
             payload = None
             error = "SOURCE_OFFLINE"
-            for endpoint in _API_MIRRORS:
+            for endpoint in endpoints:
                 req = Request(endpoint + "?" + urlencode(params),
                               headers={"Accept": "application/json",
                                        "User-Agent": "Post-Apollo-HiFi/0.1"})

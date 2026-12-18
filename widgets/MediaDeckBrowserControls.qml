@@ -27,6 +27,16 @@ Item {
 
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
+    // Both physical keys use the very same engraved four-pointed star.
+    component FavoriteStar: MediaTransportGlyph {
+        symbol: "four-point-star"
+        ink: Colors.magenta
+        engravedCut: bay.plasticMaterial.recess
+        engravedLip: Qt.alpha(bay.plasticMaterial.highlight, 0.45)
+        engravedDepth: 0.45
+        engravedLeftDepth: 0.30
+    }
+
     readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
     readonly property bool queueMode: !!deckHost.deckQueueOpen
     readonly property var browserRows: queueMode ? (deckHost.deckQueueRows || []) : deckHost.browseItems
@@ -99,11 +109,13 @@ Item {
             height: searchKey.height
             readonly property string modeName: bay.deckHost.catalogSource === "youtube" ? "YouTube"
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
-                : bay.deckHost.catalogSource === "direct-stream" ? "Preset"
+                : bay.deckHost.catalogSource === "favorites" ? "Favorites"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
-            readonly property bool semanticMode: modeName === "YouTube" || modeName === "Weather"
+            readonly property bool favoriteMode: modeName === "Favorites"
+            readonly property bool semanticMode: modeName === "YouTube" || modeName === "Weather" || favoriteMode
             readonly property bool semanticHeld: semanticMode && pressed
-            readonly property color modeLight: modeName === "YouTube" ? Colors.red : Colors.yellow
+            readonly property color modeLight: favoriteMode ? Colors.magenta
+                : modeName === "YouTube" ? Colors.red : Colors.yellow
             moldedSemanticPress: semanticMode
             moldedStateGlowUsesConfiguredColors: semanticMode
             readonly property url heldIcon: modeName === "YouTube" ? "../assets/icons/hifi-youtube-pressed.svg"
@@ -113,7 +125,7 @@ Item {
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
             label: modeName.charAt(0)
             labelPixelSize: 16
-            showLabel: !String(modeIcon).length
+            showLabel: !favoriteMode && !String(modeIcon).length
             Accessible.role: Accessible.Button
             Accessible.name: modeName
             Accessible.description: "Cycle the Hi-Fi browser source"
@@ -138,7 +150,16 @@ Item {
                 source: sourceKey.semanticHeld ? sourceKey.heldIcon : sourceKey.modeIcon
                 sourceSize: Qt.size(96,96)
                 fillMode: Image.PreserveAspectFit
-                visible: !sourceKey.showLabel
+                visible: !sourceKey.favoriteMode && !sourceKey.showLabel
+                opacity: sourceKey.available ? 1 : 0.38
+            }
+            FavoriteStar {
+                objectName: "mediaDeckFavoriteModeArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
+                height: width
+                visible: sourceKey.favoriteMode
+                ink: sourceKey.semanticHeld ? Colors.dark : Colors.magenta
                 opacity: sourceKey.available ? 1 : 0.38
             }
             available: !bay.moldedKeys || bay.enabled
@@ -245,22 +266,27 @@ Item {
             contentGlowIdleOpacity: 0.61
             contentGlowHoverOpacity: 0.78
             showLabel: false
-            // Decorative until it is given its own action.
-            available: false
+            readonly property bool saved: !!bay.deckHost.favoriteCandidateSaved
+            property string pressedStationId: ""
+            available: bay.localBrowser && !!bay.deckHost.canToggleRadioFavorite
+            selected: available && saved
+            selectedFillColor: idleFillColor
+            selectedBorderColor: Colors.magenta
             Accessible.role: Accessible.Button
-            Accessible.name: "Star"
-            Accessible.description: "Unassigned"
-            MediaTransportGlyph {
+            Accessible.name: saved ? "Remove station from Favorites" : "Save station to Favorites"
+            Accessible.description: "Toggle the highlighted Radio station without changing playback"
+            onPressedChanged: if (pressed) pressedStationId = bay.deckHost.favoriteCandidateId || ""
+            onTriggered: {
+                const stationId = pressedStationId;
+                pressedStationId = "";
+                if (stationId) bay.deckHost.toggleRadioFavorite(stationId);
+            }
+            FavoriteStar {
                 objectName: "mediaDeckMiniStarArtwork"
                 anchors.centerIn: parent
                 width: Math.min(miniStar.artworkFaceWidth, miniStar.artworkFaceHeight) - 2
                 height: width
-                symbol: "four-point-star"
-                ink: Colors.magenta
-                engravedCut: bay.plasticMaterial.recess
-                engravedLip: Qt.alpha(bay.plasticMaterial.highlight, 0.45)
-                engravedDepth: 0.45
-                engravedLeftDepth: 0.30
+                opacity: miniStar.available ? (miniStar.saved ? 1 : 0.86) : 0.38
             }
         }
 
@@ -321,7 +347,8 @@ Item {
                 font.pixelSize: 12
                 clip: true
                 activeFocusOnTab: true
-                readOnly: bay.queueMode || bay.deckHost.catalogSource === "direct-stream" || !!bay.deckHost.weatherBrowserVisible
+                readOnly: bay.queueMode || bay.deckHost.catalogSource === "favorites" || !!bay.deckHost.weatherBrowserVisible
+                visible: bay.deckHost.catalogSource !== "favorites"
                 Keys.priority: Keys.BeforeItem
                 Keys.onPressed: event => {
                     if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
@@ -359,10 +386,11 @@ Item {
 
             GohuText {
                 anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                visible: !searchInput.text.length && !searchInput.activeFocus
+                visible: bay.deckHost.catalogSource === "favorites"
+                    || (!searchInput.text.length && !searchInput.activeFocus)
                 text: bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
-                    : bay.deckHost.catalogSource === "direct-stream"
-                    ? "GROOVE SALAD / PRESET"
+                    : bay.deckHost.catalogSource === "favorites"
+                    ? "FAVORITES / CHOOSE A SAVED STATION"
                     : bay.deckHost.catalogSource === "radio-browser"
                       ? "NAME / TAG:JAZZ / COUNTRY:US"
                       : "ARTIST / SONG / ALBUM"
@@ -396,7 +424,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
-                       && !bay.queueMode && bay.deckHost.catalogSource !== "direct-stream" && !bay.deckHost.weatherBrowserVisible
+                       && !bay.queueMode && bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
             Image {
                 id: telescopeArt

@@ -279,13 +279,15 @@ class MediaController:
             "audio": {"playerVolume": "unavailable", "playerCava": "unavailable"},
         }
 
-    def _stage_deck_radio(self, source, ref: dict[str, Any]) -> dict[str, Any]:
+    def _stage_deck_radio(self, source, ref: dict[str, Any], *, favorite: bool = False) -> dict[str, Any]:
         # The dedicated Deck path stages only validated intent. No relay is
         # allocated and no MPD item exists until the separate PLAY command.
-        item = source.inspect(ref, client="default")
+        record = source.resolve_favorite(ref) if favorite else None
+        item = record[0] if record else source.inspect(ref, client="default")
         backend = self._backend_for({"requiredKind": "mpd-guarded-radio"})
         old = self._radio_stage
-        if old and old["backend"] is backend and old["loaded"]["ref"] == item["ref"]:
+        if (old and old["backend"] is backend and old["loaded"]["ref"] == item["ref"]
+                and (not favorite or old.get("favoriteRecord") == record)):
             if self.loaded is not old["loaded"]:
                 self.loaded = old["loaded"]
                 self.active_backend = backend.id
@@ -297,7 +299,7 @@ class MediaController:
                                     "Previous PLAY may already have queued this station; no new cue was added")
         loaded = {"ref": item["ref"], "item": item, "backend": backend.id,
                   "queueId": None, "stageId": uuid4().hex}
-        self._radio_stage = {"backend": backend, "loaded": loaded}
+        self._radio_stage = {"backend": backend, "loaded": loaded, "favoriteRecord": record}
         self.loaded = loaded
         self.active_backend = backend.id
         self._advance()
@@ -321,7 +323,8 @@ class MediaController:
         cue = stage.get("cue")
         if cue is None:
             source = self.sources["radio-browser"]
-            prepared = source.prepare(loaded["ref"], client="default")
+            prepared = (source.prepare_favorite(stage["favoriteRecord"]) if stage.get("favoriteRecord")
+                        else source.prepare(loaded["ref"], client="default"))
             try:
                 queue_id = backend.cue(prepared)
             except MediaBackendError as exc:
@@ -460,9 +463,14 @@ class MediaController:
                    else self._selection_for(client))
             ref = self._media_ref(ref)
             source = self._source_for_client(ref, client)
+            favorite = args.get("favorite", False)
+            if "favorite" in args and (favorite is not True or client != "default"
+                                       or source.id != "radio-browser" or args.get("ref") is None
+                                       or args.get("autoplay", False) is not False):
+                raise MediaBackendError("INVALID_ARGUMENT", "Favorites require explicit non-autoplay Deck Station LOAD")
             if (self.dedicated_gain is not None and client == "default"
                     and source.id == "radio-browser" and args.get("autoplay", False) is False):
-                return self._stage_deck_radio(source, ref)
+                return self._stage_deck_radio(source, ref, favorite=favorite)
             autoplay = args.get("autoplay", False)
             if not isinstance(autoplay, bool):
                 raise MediaBackendError("INVALID_ARGUMENT", "autoplay must be boolean")
@@ -475,7 +483,9 @@ class MediaController:
                     and self.loaded is previous[1] and self.loaded["ref"] == ref
                     and self.active_backend == previous[0].id
                     and self.backends.get(self.active_backend) is previous[0]):
-                if source.id == "radio-browser":
+                if favorite:
+                    source.resolve_favorite(ref)
+                elif source.id == "radio-browser":
                     source.inspect(ref, client=client)
                 else:
                     source.inspect(ref)
@@ -487,7 +497,8 @@ class MediaController:
                 # second addid, transport call, or change of active ownership.
                 return {"loaded": self.loaded, "autoplay": False,
                         "commandIssued": True, "reusedCue": True, "session": self._session()}
-            prepared = (source.prepare(ref, client=client)
+            prepared = (source.prepare_favorite(source.resolve_favorite(ref)) if favorite
+                        else source.prepare(ref, client=client)
                         if source.id == "radio-browser" else source.prepare(ref))
             backend = self._backend_for(prepared)
             # Cue is only an addid: it does not call playid or interrupt MPD.

@@ -273,11 +273,17 @@ Scope {
 
     // Contextual ENTER cues an exact local track or guarded radio station
     // without autoplay. YouTube and collection loading stay unavailable.
-    function loadMedia(ref) {
+    function loadMedia(ref, favorite) {
         const args = mediaRefArgs(ref);
         if (args === null || (ref.source !== "local-mpd"
                               && ref.source !== "radio-browser"))
             return false;
+        if (favorite === true) {
+            if (ref.source !== "radio-browser" || radioClient !== "default"
+                    || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(ref.id))
+                return false;
+            return issue("load", ["--uri", ref.id, "--source", ref.source, "--favorite"]);
+        }
         if (ref.source === "radio-browser" && radioClient !== "default")
             return issue("load", ["--uri", ref.id, "--source", ref.source,
                                   "--client", radioClient]);

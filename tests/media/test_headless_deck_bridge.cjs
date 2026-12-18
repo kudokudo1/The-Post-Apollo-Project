@@ -26,7 +26,7 @@ test("MPRIS transport is kept explicitly separate", () => {
 
 test("radio station load is explicit and does not autoplay", () => {
     assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
-    assert.match(deck, /controller\.loadMedia\(ref\)/);
+    assert.match(deck, /controller\.loadMedia\(ref, favorite\)/);
     assert.match(deck, /catalogSource === "direct-stream"/);
     assert.doesNotMatch(deck, /onClicked:\s*headless\.loadRadio/);
     assert.match(bridge, /issue\("load",\s*\["--source",\s*"direct-stream",\s*"--uri",\s*url\]\)/);
@@ -178,10 +178,10 @@ test("radio cassette is display-only; its SELECT and LOAD are on the bay", () =>
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(deck, /catalogSource === "direct-stream"/);
     assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
-    assert.match(deck, /controller\.loadMedia\(ref\)/);
+    assert.match(deck, /controller\.loadMedia\(ref, favorite\)/);
     assert.match(deck, /function selectHighlighted\(\)/);
     assert.match(bridge, /ref\.source !== "direct-stream"/);
-    assert.match(ui, /label: bay\.deckHost\.catalogSource === "youtube"/);
+    assert.match(ui, /modeName: bay\.deckHost\.catalogSource === "youtube"/);
     assert.match(deck, /ref\.source === "direct-stream" \|\| ref\.source === "radio-browser"/);
     assert.doesNotMatch(deck, /id:\s*grooveMouse/);
 });
@@ -209,7 +209,7 @@ test("SEARCH and source button positions are swapped, input uses magenta and the
     assert.match(ui, /id:\s*searchInput[\s\S]*?color:\s*Colors\.magenta/);
     assert.match(ui, /cursorDelegate:\s*Item\s*\{ width: 0; height: 0; visible: false \}/);
     assert.match(ui, /AnimatedTextCursor\s*\{\s*objectName: "mediaDeckSearchWritingCaret"\s*input: searchInput/);
-    assert.match(ui, /GohuText\s*\{[\s\S]*?GROOVE SALAD \/ PRESET[\s\S]*?color:\s*Colors\.magenta/);
+    assert.match(ui, /GohuText\s*\{[\s\S]*?FAVORITES \/ CHOOSE A SAVED STATION[\s\S]*?color:\s*Colors\.magenta/);
 });
 
 test("browser action controls retain ordinary ActionButton variants", () => {
@@ -227,11 +227,11 @@ test("radio directory supports paging and station-specific guarded loading", () 
     assert.match(deck, /function nextRadioPage\(\)/);
     assert.match(deck, /headless\.searchMedia\("radio-browser", browserControls\.queryText, nextBrowseCursor\)/);
     assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
-    assert.match(deck, /controller\.loadMedia\(ref\)/);
+    assert.match(deck, /controller\.loadMedia\(ref, favorite\)/);
     assert.match(deck, /headless\.browse\.nextCursor/);
     assert.match(ui, /label: "NEXT 50"/);
     assert.match(ui, /onClicked: bay\.deckHost\.nextRadioPage\(\)/);
-    assert.match(ui, /label: bay\.deckHost\.catalogSource === "youtube"/);
+    assert.match(ui, /modeName: bay\.deckHost\.catalogSource === "youtube"/);
     assert.match(bridge, /source !== "radio-browser"/);
     assert.match(bridge, /ref\.source !== "radio-browser"/);
     assert.match(bridge, /issue\("load", \["--uri", ref\.id, "--source", ref\.source\]\)/);

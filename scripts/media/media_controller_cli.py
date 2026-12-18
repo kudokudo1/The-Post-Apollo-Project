@@ -88,6 +88,7 @@ def main() -> int:
     load.add_argument("--uri", default=None,
                       help="Exact MPD library file or approved HTTPS stream URL; otherwise selected media")
     load.add_argument("--source", choices=["local-mpd", "youtube", "direct-stream", "radio-browser"], default="local-mpd")
+    load.add_argument("--favorite", action="store_true", help="Resolve the exact saved station UUID")
     load.add_argument("--autoplay", action="store_true",
                       help="Explicitly start after loading (default is NO autoplay)")
     seek = subs.add_parser("seek")
@@ -112,6 +113,8 @@ def main() -> int:
         data = {"ref": ref(args.uri, args.source)}
     elif op == "load":
         data = {"autoplay": args.autoplay}
+        if args.favorite:
+            data["favorite"] = True
         if args.uri is not None:
             data["ref"] = ref(args.uri, args.source)
     elif op == "seek":

@@ -105,13 +105,17 @@ ShellRoot {
     function verifyModeArtwork() {
         const key = named(browser,"mediaDeckCatalogSourceKey");
         const art = named(key,"mediaDeckCatalogSourceArtwork");
+        const star = named(key,"mediaDeckFavoriteModeArtwork");
+        const mini = named(browser,"mediaDeckMiniStarArtwork");
         const prior = browserDeck.catalogSource;
         for (const [mode,name,icon] of [["local-mpd","Library","hifi-library-shelf.svg"],["radio-browser","Radio",""],
-                ["youtube","YouTube","hifi-youtube-red.svg"],["direct-stream","Preset",""],
+                ["youtube","YouTube","hifi-youtube-red.svg"],["favorites","Favorites",""],
                 ["weather-radio","Weather","hifi-weather-sun.svg"]]) {
             browserDeck.catalogSource = mode;
-            if (!verify(key.modeName===name && key.label===name.charAt(0) && key.showLabel===!icon
-                    && String(key.idleContentGlowColor)===String(mode==="youtube" ? Colors.red : mode==="weather-radio" ? Colors.yellow : key.accentColor)
+            const favorite = mode === "favorites";
+            if (!verify(key.modeName===name && key.label===name.charAt(0) && key.showLabel===(!icon && !favorite)
+                    && star.visible===favorite && (!favorite || star.symbol===mini.symbol && Qt.colorEqual(star.ink,Colors.magenta))
+                    && String(key.idleContentGlowColor)===String(favorite ? Colors.magenta : mode==="youtube" ? Colors.red : mode==="weather-radio" ? Colors.yellow : key.accentColor)
                     && (mode!=="youtube" || String(key.hoverContentGlowColor)===String(Colors.red)
                         && String(key.pressedContentGlowColor)===String(Colors.red))
                     && art.visible===!!icon && (!icon || (art.status===Image.Ready
@@ -159,7 +163,7 @@ ShellRoot {
                     "enlarged square artwork stays centered inside the molded telescope key")) return false;
         if (!verify(native.activate(key, false) && searches === previous + 1,
                     "clicking the telescope submits exactly one search")) return false;
-        browserDeck.catalogSource = "direct-stream";
+        browserDeck.catalogSource = "favorites";
         native.activate(key, false);
         if (!verify(!key.available && !edge.visible && art.opacity === 1 && art.status === Image.Ready
                     && String(art.source).endsWith("/remote-search-telescope-inset.svg")
@@ -233,8 +237,8 @@ ShellRoot {
         query.select(0,1);
         if (!verify(query.selectedText.toLowerCase() === "h" && caret.visible,
                     "search selection is still native")) return false;
-        browserDeck.catalogSource = "direct-stream";
-        if (!verify(query.readOnly && !caret.visible, "Preset read-only field does not show a writing caret"))
+        browserDeck.catalogSource = "favorites";
+        if (!verify(query.readOnly && !caret.visible, "Favorites read-only field does not show a writing caret"))
             return false;
         browserDeck.catalogSource = "local-mpd";
         query.cursorPosition = query.text.length;
@@ -249,7 +253,7 @@ ShellRoot {
         if (!verify(star && !star.available && star.width === 22
                     && star.mapToItem(eject,0,0).x === eject.width + 3
                     && Qt.colorEqual(named(star,"mediaDeckMiniStarArtwork").ink,Colors.magenta),
-                    "unassigned magenta star sits three pixels from Eject")) return false;
+                    "unavailable magenta star sits three pixels from Eject")) return false;
         const x = named(browser, "mediaDeckBrowserLoadKey");
         const y = named(browser, "mediaDeckBrowserViewKey");
         const results = named(browser, "mediaDeckBrowserResultsMetric");
@@ -482,7 +486,7 @@ ShellRoot {
         browserDeck.transportMode = "mpris";
         if (!verify(refusesPaging(), "Empress refuses stale Radio cursor")) return false;
         browserDeck.transportMode = "mpd";
-        for (const kind of ["local-mpd","youtube","direct-stream"]) {
+        for (const kind of ["local-mpd","youtube","favorites"]) {
             browserDeck.catalogSource = kind;
             if (!verify(refusesPaging(), kind + " refuses stale Radio cursor")) return false;
         }

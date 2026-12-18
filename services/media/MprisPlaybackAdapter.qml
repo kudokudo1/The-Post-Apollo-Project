@@ -22,6 +22,12 @@ QtObject {
 
     readonly property bool connected: activePlayer !== null
 
+    function selectPlayer(player) {
+        if (!player || availablePlayers.indexOf(player) < 0) return false;
+        selectedBusName = player.dbusName;
+        return true;
+    }
+
     function selectNextPlayer() {
         const players = availablePlayers;
         if (players.length === 0) {

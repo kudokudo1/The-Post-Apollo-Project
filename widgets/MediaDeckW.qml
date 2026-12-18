@@ -1787,7 +1787,7 @@ PanelWindow {
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
-                            width: (modeRow.width - 2 * modeRow.spacing) / 3
+                            width: (modeRow.width - modeRow.spacing) / 2
                             height: parent.height
                             label: "HI-FI / MPD"
                             labelPixelSize: 11
@@ -1802,7 +1802,7 @@ PanelWindow {
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
-                            width: (modeRow.width - 2 * modeRow.spacing) / 3
+                            width: (modeRow.width - modeRow.spacing) / 2
                             height: parent.height
                             label: "USE MPRIS"
                             labelPixelSize: 11
@@ -1811,25 +1811,6 @@ PanelWindow {
                                 if (!mediaAdapter.connected && !mediaAdapter.selectNextPlayer())
                                     return;
                                 deck.transportMode = "mpris";
-                            }
-                        }
-                        ActionButton {
-                            idleFillColor: deck.plasticMaterial.base
-                            moldedInkStates: deck.moldedTransportControls
-                            plasticMaterial: deck.moldedTransportControls ? ({
-                                base: idleFillColor, edge: idleBorderColor,
-                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
-                            }) : null
-                            idleBorderColor: deck.plasticMaterial.edge
-                            width: (modeRow.width - 2 * modeRow.spacing) / 3
-                            height: parent.height
-                            label: "NEXT PLAYER"
-                            labelPixelSize: 11
-                            available: mediaAdapter.availablePlayers.length > 0
-                            onClicked: {
-                                if (mediaAdapter.selectNextPlayer()) {
-                                    deck.transportMode = "mpris";
-                                    }
                             }
                         }
                     }
@@ -1999,6 +1980,9 @@ PanelWindow {
                             volumeActionPlastic: deck.plasticMaterial
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
+                            playerPickerEnabled: true
+                            players: mediaAdapter.availablePlayers
+                            onPlayerRequested: target => mediaAdapter.selectPlayer(target)
                         }
                     }
 

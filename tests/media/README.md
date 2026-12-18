@@ -6,7 +6,7 @@
 ## Setup
 
 1. Pull `main` and restart Quickshell. Play a normal YouTube video in any existing MPRIS-compatible browser. No downloaded music is needed. The Hi-Fi opens from its taskbar button.
-2. In the display, choose **USE MPRIS**. If more than one external player is exposed, use **NEXT PLAYER** until the intended one is shown. The seven transport keys now act on that one MPRIS player; **LOCAL / MPD** restores the previous MPD-only controls. Browser MPRIS may represent the browser's current media session, not the individual YouTube tab.
+2. In the display, choose **USE MPRIS**. If more than one external player is exposed, open **CHOOSE PLAYER** beside the volume slider and select the intended one. The seven transport keys now act on that one MPRIS player; **LOCAL / MPD** restores the previous MPD-only controls. Browser MPRIS may represent the browser's current media session, not the individual YouTube tab.
 3. Verify that the displayed title changes to the currently playing media and that play/pause works. If it does not, stop here: the transport bridge itself is unverified.
 4. Open a **second tab in the same browser** playing its own audible content. Both audio sources must actually be sounding simultaneously for the comparison to mean anything.
 5. Read the **AUDIO: N APP-MATCHED STREAM(S)** line in the Hi-Fi. It uses the extracted `services/audio/ApplicationAudioService.qml` `resolve()` and `pactl` observations. A candidate stream is only an *application match*: it does not prove a tab-specific route.
@@ -45,7 +45,7 @@ mutation is authorized by this probe.
 
 ## Empress audio: exact, explicit stream control
 
-Choose the external player with **USE MPRIS** / **NEXT PLAYER**. Then use
+Choose the external player with **USE MPRIS** / **CHOOSE PLAYER**. Then use
 **CHOOSE STREAM** to pick the exact live playback stream. **MUTE** toggles
 that stream's mute state and **VOLUME** focuses its horizontal fader. The
 controls remain disabled until there is an exact choice; selection alone

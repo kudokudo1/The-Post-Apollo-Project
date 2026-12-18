@@ -13,6 +13,21 @@ FocusScope {
     property bool facetedGrip: false
     property var volumeActionPlastic: null
     property var player: null
+    property bool playerPickerEnabled: false
+    property var players: []
+    signal playerRequested(var target)
+    function playerCaption(target) {
+        const app = String(target?.identity || "Media player");
+        const endpoint = String(target?.dbusName || "").replace(/^org[.]mpris[.]MediaPlayer2[.]/, "");
+        return (endpoint && endpoint.toLowerCase() !== app.toLowerCase() ? app + " / " + endpoint : app)
+            .replace(/[<>]/g, " ").slice(0, 80);
+    }
+    function pickPlayer(target) {
+        if (!playerPopup.opened || !target || players.indexOf(target) < 0) return false;
+        playerPopup.close();
+        if (target !== player) playerRequested(target);
+        return true;
+    }
     readonly property string playerBus: player ? String(player.dbusName || "") : ""
     readonly property string trackIdentity: {
         const id = player ? String(player.metadata?.["mpris:trackid"] || "") : "";
@@ -94,6 +109,7 @@ FocusScope {
         return true;
     }
     function chooseStream() {
+        playerPopup.close();
         if (!canChoose) return false;
         popup.open();
         return true;
@@ -176,7 +192,7 @@ FocusScope {
         facetedJoystickGrip: gain.facetedGrip
         id: slider
         objectName: "mpris-explicit-volume-slider"
-        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: selector.left; rightMargin: 8 }
+        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: playerSelector.visible ? playerSelector.left : selector.left; rightMargin: 8 }
         selectorProfile: "step"
         horizontalLayout: true
         enabledSlider: !!gain.audio && Number.isFinite(gain.audio.volume) && gain.audio.volume >= 0
@@ -188,6 +204,65 @@ FocusScope {
         onValueRequested: value => gain.setGain(value)
     }
     MediaDeckVolumeAction {
+        id: playerSelector
+        objectName: "mpris-choose-player"
+        moldedVolumePlastic: gain.volumeActionPlastic
+        visible: gain.playerPickerEnabled
+        anchors { right: selector.left; rightMargin: 4; verticalCenter: slider.verticalCenter }
+        width: Math.min(112, Math.floor(gain.width * .34))
+        height: selector.height
+        label: "CHOOSE PLAYER"
+        selected: playerPopup.opened
+        available: visible && gain.players.length > 0
+        Accessible.name: "Choose external media player"
+        Accessible.description: gain.player ? "Current: " + gain.playerCaption(gain.player) : "None selected"
+        onLeftClicked: {
+            if (playerPopup.opened) playerPopup.close();
+            else { popup.close(); playerPopup.open(); }
+        }
+    }
+    Controls.Popup {
+        id: playerPopup
+        objectName: "mpris-player-popup"
+        parent: playerSelector
+        x: selector.width + 4 + playerSelector.width - width
+        y: -height - 5
+        width: Math.min(300, gain.width)
+        height: Math.min(206, 35 + Math.max(1, playerList.count) * 31)
+        padding: 7
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
+        background: Rectangle { color: Colors.dark; border.color: Colors.cyan }
+        contentItem: Column {
+            spacing: 4
+            GohuText {
+                width: parent.width
+                text: "PLAYER / PLAYBACK CONTROLS"
+                font.pixelSize: 9
+                color: Colors.cyan
+            }
+            ListView {
+                id: playerList
+                width: parent.width
+                height: Math.max(20, parent.height - y)
+                spacing: 3
+                clip: true
+                model: gain.players
+                GohuText { visible: playerList.count === 0; text: "NO MEDIA PLAYERS"; color: Colors.white }
+                delegate: ActionButton {
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 28
+                    accentColor: Colors.cyan
+                    labelPixelSize: 9
+                    label: gain.playerCaption(modelData)
+                    selected: gain.player === modelData
+                    onLeftClicked: gain.pickPlayer(modelData)
+                }
+            }
+        }
+    }
+    MediaDeckVolumeAction {
         id: selector
         moldedVolumePlastic: gain.volumeActionPlastic
         objectName: "mpris-explicit-volume-choose"
@@ -195,13 +270,17 @@ FocusScope {
             right: parent.right
             verticalCenter: slider.verticalCenter
         }
-        width: moldedVolumePlastic ? moldedVolumeWidth : 130
+        width: gain.playerPickerEnabled ? Math.min(moldedVolumeWidth, Math.floor(gain.width * .38))
+             : moldedVolumePlastic ? moldedVolumeWidth : 130
         height: 25
         label: gain.audio ? "STREAM // " + Math.round(gain.audio.volume * 100) + "%" : (gain.notice || "CHOOSE STREAM")
         selected: popup.opened
         available: gain.canChoose
         Accessible.name: "Manually choose a live playback stream; not automatically associated with this player"
-        onLeftClicked: popup.opened ? popup.close() : gain.chooseStream()
+        onLeftClicked: {
+            playerPopup.close();
+            if (popup.opened) popup.close(); else gain.chooseStream();
+        }
     }
     Controls.Popup {
         id: popup

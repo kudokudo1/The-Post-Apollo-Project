@@ -711,10 +711,6 @@ PanelWindow {
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
             if (!player.ready) {
-                if (splitLibraryView && !browserControls.queryText.trim()) {
-                    browserStatus = "ENTER A SEARCH QUERY";
-                    return;
-                }
                 pendingManagedLaunch = player.starting;
                 pendingManagedSearch = {source:catalogSource,query:browserControls.queryText};
                 return;
@@ -730,7 +726,7 @@ PanelWindow {
             hifiSetup.activateLibrary();
         }
         const query = browserControls.queryText;
-        if (!query.trim() && catalogSource !== "radio-browser") {
+        if (!query.trim() && catalogSource === "youtube") {
             browserStatus = "ENTER A SEARCH QUERY";
             return;
         }
@@ -739,7 +735,8 @@ PanelWindow {
             navigationZone = 1;
             browserStatus = catalogSource === "radio-browser"
                 ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
-                : "SEARCH REQUESTED / " + catalogSource.toUpperCase();
+                : catalogSource === "local-mpd" && !query.trim()
+                  ? "LIBRARY / BROWSE INDEXED TRACKS" : "SEARCH REQUESTED / " + catalogSource.toUpperCase();
         } else {
             browserStatus = headless.activeRequest || headless.busy
                 ? "SEARCH UNAVAILABLE / CONTROLLER BUSY"
@@ -1347,6 +1344,17 @@ PanelWindow {
                     owner: deck.dedicatedSetupOwner
                     material: deck.plasticMaterial
                     managedMode: deck.splitHifiPlayers
+                    onFolderSelected: {
+                        // The managed player has a fixed root once started.
+                        // Never pretend its old results came from a new folder.
+                        if (!deck.splitLibraryView) return;
+                        if (managedLibrary.ready) {
+                            deck.browserStatus = "LIBRARY PLAYER ALREADY RUNNING / FOLDER APPLIES NEXT START";
+                            return;
+                        }
+                        browserControls.queryText = "";
+                        deck.searchLibrary();
+                    }
                 }
 
                 Column {

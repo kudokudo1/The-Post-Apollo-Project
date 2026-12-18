@@ -223,12 +223,25 @@ class LocalMpdSource:
         }
 
     def search(self, query: str) -> dict[str, Any]:
-        if not isinstance(query, str) or not query.strip() or len(query) > 256:
-            raise MediaBackendError("INVALID_ARGUMENT", "Search requires 1..256 characters")
-        rows = [track_item(row) for row in parse_records(self.backend.command("search", "any", query))
-                if row.get("file")]
-        return {"items": rows[:100], "totalObserved": len(rows),
-                "truncated": len(rows) > 100}
+        if not isinstance(query, str) or len(query) > 256:
+            raise MediaBackendError("INVALID_ARGUMENT", "Search accepts up to 256 characters")
+        query = query.strip()
+        # MPD's any tag filter does not include the filename. Browse an
+        # empty query by indexed path, and preserve tagged matches first.
+        limit = 100
+        fields = ("any", "file") if query else ("file",)
+        rows = {}
+        for field in fields:
+            lines = self.backend.command("search", field, query, "window", f"0:{limit + 1}")
+            for row in parse_records(lines):
+                uri = row.get("file")
+                # This source exposes Library files, never URLs or relay entries.
+                if uri and not uri.startswith("/") and "://" not in uri:
+                    rows.setdefault(uri, track_item(row))
+            if len(rows) > limit:
+                break
+        return {"items": list(rows.values())[:limit], "totalObserved": len(rows),
+                "truncated": len(rows) > limit}
 
     def inspect(self, media_ref: dict[str, str]) -> dict[str, Any]:
         uri = self._valid_ref(media_ref)

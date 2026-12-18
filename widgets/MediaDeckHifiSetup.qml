@@ -24,6 +24,7 @@ Column {
     property bool pickerExited: false
     property bool pickerSuccess: false
     property string pickerResult: ""
+    signal folderSelected(string path)
     spacing: 4
     function chooseFolder() {
         if (!active || !owner || owner.running || pickerPending || folderPicker.running) return
@@ -49,6 +50,7 @@ Column {
                 if (response.version===1 && Object.keys(response).length===2 && selected) {
                     folder=selected
                     if (owner.failure==="HI-FI FOLDER PICKER UNAVAILABLE") owner.failure=""
+                    folderSelected(selected)
                 }
             } catch (_) {}
         }

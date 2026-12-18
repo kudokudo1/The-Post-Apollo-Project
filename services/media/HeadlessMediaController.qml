@@ -221,7 +221,7 @@ Scope {
         if ((source !== "local-mpd" && source !== "youtube"
                 && source !== "radio-browser")
                 || typeof query !== "string"
-                || (query.trim().length === 0 && source !== "radio-browser")
+                || (query.trim().length === 0 && source === "youtube")
                 || query.length > 256)
             return false;
         const args = [query, "--source", source];

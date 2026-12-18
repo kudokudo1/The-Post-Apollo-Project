@@ -14,8 +14,12 @@ Item {
         function point(x, y) {
             // Rotate the socket/cap path only. Face travel, lighting and
             // the letter stay in screen coordinates.
-            if (surface.button.beanFacesLeft)
-                return ((1-y)*w) + " " + (x*h);
+            if (surface.button.beanFacesLeft) {
+                // Hi-Fi Y arcs gently toward the A key at its tips.
+                // Apply the same outline to the cap and the pointer socket.
+                const fromCenter = (x - .5)*2;
+                return ((1-y - .085*fromCenter*fromCenter)*w) + " " + (x*h);
+            }
             return (x*w) + " " + ((surface.button.beanFacesUp ? 1-y : y)*h);
         }
         return "M " + point(.24,.08)

@@ -8,6 +8,7 @@ import Quickshell.Io
 import "../services/audio"
 import "../services/media"
 import "../services/media/MediaAudioTargetResolver.js" as AudioTarget
+import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components"
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
@@ -244,6 +245,12 @@ PanelWindow {
     property string loadedMpdRoute: ""
     readonly property var playbackController: loadedMpdRoute === "shared" ? sharedMpd
         : loadedMpdRoute === "owned" || dedicatedConfigured ? ownedMpd : sharedMpd
+    // Display only: never adopt another MPD queue entry or send a transport command.
+    readonly property var cassetteView: CassetteState.project(
+        playbackController.loaded, playbackController.snapshot?.session,
+        menuOpen && transportMode === "mpd" && playbackController.permittedRoute
+            && playbackController.errorText === "",
+        playbackController.routeKey)
     property var pendingLoadController: null
     property var pendingLoadRef: null
     onDedicatedConfiguredChanged: {
@@ -1208,7 +1215,7 @@ PanelWindow {
                 }
             }
 
-            // Middle zone: the future cassette or alternative loaded medium.
+            // Middle zone: loaded MP3 cassette or alternate source evidence.
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
@@ -1228,9 +1235,30 @@ PanelWindow {
                 HiFiScreenText {
                     anchors.left: parent.left
                     anchors.top: parent.top
-                    text: "CASSETTE BAY"
+                    text: deck.transportMode === "mpd" && deck.cassetteView ? "CASSETTE BAY / MP3" : "CASSETTE BAY"
                     color: Colors.cyan
                     font.pixelSize: 16
+                }
+
+                // The existing player owns playback. This Loader only creates
+                // hardware artwork while the MP3 bay is exposed.
+                Loader {
+                    id: loadedMp3Cassette
+                    objectName: "mediaDeckLoadedMp3Cassette"
+                    anchors.fill: parent
+                    anchors.topMargin: 24
+                    active: deck.menuOpen && deck.transportMode === "mpd" && !!deck.cassetteView
+                    visible: active
+                    sourceComponent: MediaCassetteArtwork {
+                        cassettePalette: "apollo"
+                        mediaIdentity: deck.cassetteView?.identity || ""
+                        trackTitle: deck.cassetteView?.title || ""
+                        artist: deck.cassetteView?.artist || ""
+                        album: deck.cassetteView?.album || ""
+                        positionSeconds: deck.cassetteView?.positionSeconds ?? -1
+                        durationSeconds: deck.cassetteView?.durationSeconds ?? -1
+                        playing: deck.cassetteView?.playing === true
+                    }
                 }
 
                 // Independent radio cassette. A station click queues the URL;
@@ -1242,10 +1270,11 @@ PanelWindow {
                     anchors.top: parent.top
                     anchors.topMargin: 28
                     spacing: 4
-                    visible: deck.transportMode === "mpd"
+                    visible: deck.transportMode === "mpd" && !deck.cassetteView
+                    readonly property bool localOther: deck.playbackController.loaded?.ref?.source === "local-mpd"
 
                     HiFiScreenText {
-                        text: "INTERNET RADIO / NO LOCAL LIBRARY REQUIRED"
+                        text: radioCassette.localOther ? "LOCAL MUSIC" : "INTERNET RADIO / NO LOCAL LIBRARY REQUIRED"
                         font.pixelSize: 11
                         color: Colors.orange
                     }
@@ -1260,7 +1289,12 @@ PanelWindow {
                         border.color: Colors.cyan
                         HiFiScreenText {
                             anchors.centerIn: parent
-                            text: deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "radio-browser"
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            text: radioCassette.localOther
+                                ? String(deck.playbackController.loaded.item.title || "LOCAL TRACK") + " / INSERTED"
+                                : deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "radio-browser"
                                 ? String(deck.playbackController.loaded.item.title || "RADIO") + " / INSERTED"
                                 : deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "direct-stream"
                                   ? "GROOVE SALAD / INSERTED" : "CASSETTE BAY / NOT INSERTED"
@@ -1271,7 +1305,8 @@ PanelWindow {
 
                     HiFiScreenText {
                         width: parent.width
-                        text: deck.playbackController.loaded && (deck.playbackController.loaded.ref.source === "direct-stream"
+                        text: radioCassette.localOther ? "LOCAL MEDIA / QUEUED"
+                              : deck.playbackController.loaded && (deck.playbackController.loaded.ref.source === "direct-stream"
                                              || deck.playbackController.loaded.ref.source === "radio-browser")
                               ? "CASSETTE: RADIO / QUEUED"
                               : "CASSETTE: EMPTY / SELECT STATION"

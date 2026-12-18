@@ -73,6 +73,7 @@ from radio_stream_relay import RadioStreamRelay
 # No external DNS, HTTP, systemd or hardware. Real MPD, controller socket,
 # PipeWire graph/gain/ownership and local guarded token relay are in use.
 target = "https://example.org/weather-fixture.mp3"
+target2 = "https://example.org/weather-fixture-replacement.mp3"
 buf = Path("fixture.mp3").read_bytes()
 class Synthetic:
     def read(self, size):
@@ -80,11 +81,14 @@ class Synthetic:
         return (buf * (size // len(buf) + 1))[:size]
     def close(self): pass
 def open_synthetic(uri):
-    assert uri == target
+    assert uri in (target, target2)
     return Synthetic(), Synthetic()
 RadioBrowserCatalogSource._request = lambda self, params: [{
     "stationuuid":"c3082509-4676-4a65-8113-09a0444935e0",
     "name":"Synthetic Directory", "lastcheckok":1, "codec":"MP3", "hls":0, "url_resolved":target
+}, {
+    "stationuuid":"f42d0555-1e8e-4c57-a03d-396faba6f337",
+    "name":"Synthetic Replacement", "lastcheckok":1, "codec":"MP3", "hls":0, "url_resolved":target2
 }]
 @contextlib.contextmanager
 def pin_fixture_graph(runtime, work):
@@ -177,6 +181,7 @@ try:
         print(next(line for line in output.splitlines() if "WEATHER_RADIO_ROUTE_PASS" in line))
         if os.environ.get("PA_WEATHER_ROUTE_TEST_DECK") == "1":
             print(next(line for line in output.splitlines() if "WEATHER_RADIO_DECK_MODE_PASS" in line))
+            print(next(line for line in output.splitlines() if "WEATHER_RADIO_DECK_TRANSPORT_PASS" in line))
         assert not default_socket().exists()
         assert other("snapshot")["session"]["state"] == "play"
         assert other("hifi_gain_read")["percent"] == 62
@@ -240,7 +245,12 @@ try:
     active = wx("snapshot")
     assert active["playbackOwner"] == CLIENT and active["session"]["state"] == "play"
     assert active["session"]["current"]["ref"] == ref and "cueUri" not in active["loaded"]
-    wx("pause", {"expectedController": stamp(active)})
+    wrong_target = {"queueId":"0", "ref":ref}
+    assert wx("pause", {"expectedController": stamp(active), "expectedCurrent":wrong_target},
+              ok=False)["code"] == "RADIO_CURRENT_CHANGED"
+    assert wx("snapshot")["session"]["state"] == "play"
+    exact_target = {"queueId":active["session"]["current"]["queueId"], "ref":ref}
+    wx("pause", {"expectedController": stamp(active), "expectedCurrent":exact_target})
     paused = wx("snapshot")
     assert paused["session"]["state"] == "pause" and hf("snapshot")["session"]["state"] == "play"
     wx("play", {"expectedController": stamp(paused),

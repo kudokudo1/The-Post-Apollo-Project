@@ -422,7 +422,7 @@ test("Weather browser only observes its separate owner and opens the original We
     const media = read("modules/Mediaplayer.qml");
     const owner = read("services/media/WeatherRadioOwner.qml");
     const setup = read("services/media/DedicatedHifiSetupOwner.qml");
-    const observation = owner.slice(owner.indexOf("readonly property var deckObservation"), owner.indexOf("function paths"));
+    const observation = owner.slice(owner.indexOf("readonly property var deckObservation"), owner.indexOf("readonly property var deckActionProof"));
     assert.match(observation, /Object\.freeze\(\{attached, playing, state:playing \? state : "idle", level\}\)/);
     assert.doesNotMatch(observation, /\b(peer|queueId|stageId|ref|transport|start|setGain)\b/);
     const mountedWeather = deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"), deck.indexOf("component HiFiScreenText"));
@@ -436,4 +436,17 @@ test("Weather browser only observes its separate owner and opens the original We
     assert.match(setup, /function startSelection\(folder, output, auto\) \{/);
     assert.doesNotMatch(setup.slice(setup.indexOf("function startSelection"), setup.indexOf("function startFromLibrary")),
         /automaticSetupAllowed/, "explicit setup remains available after a passive return");
+});
+
+test("Weather transport pins the press-time receipt and never becomes the shared bottom transport", () => {
+    const owner=fs.readFileSync(path.join(base,"services/media/WeatherRadioOwner.qml"), "utf8");
+    const widget=deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"),deck.indexOf("component HiFiScreenText"));
+    assert.match(widget,/model: \[\{action:"play", label:"PLAY WEATHER"\},\s*\{action:"pause", label:"PAUSE WEATHER"\},\s*\{action:"stop", label:"STOP WEATHER"\}\]/);
+    assert.match(widget,/if \(down\) armedTicket = currentTicket/);
+    assert.match(widget,/ticket === currentTicket\)\s*panel\.controller\.request/);
+    assert.match(owner,/ticket !== current\.ticket\s*\|\| radio\.busy/);
+    assert.match(owner,/args:\{expectedController, expectedLoaded\}/);
+    assert.match(owner,/const args = \{expectedController, expectedCurrent\}/);
+    assert.doesNotMatch(widget,/runTransport|setGain|openWeatherRadio\(\)/);
+    assert.match(deck,/onTriggered: if \(canControl\) deck\.runTransport\(modelData\.action\)/);
 });

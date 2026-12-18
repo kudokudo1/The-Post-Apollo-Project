@@ -51,7 +51,8 @@ class WeatherRadioController(MediaController):
         "inspect": {"ref"}, "select": {"ref", "expectedController"},
         "load": {"ref", "expectedController"},
         "play": {"expectedLoaded", "expectedController"},
-        "pause": {"expectedController"}, "stop": {"expectedController"},
+        "pause": {"expectedController", "expectedCurrent"},
+        "stop": {"expectedController", "expectedCurrent"},
         "weather_gain_read": set(), "weather_gain_set": {"epoch", "percent"},
     }
     guarded = frozenset(("select", "load", "play", "pause", "stop"))
@@ -75,9 +76,17 @@ class WeatherRadioController(MediaController):
                     or stamp["ownerEpoch"] != self.owner_epoch
                     or type(stamp["generation"]) is not int or stamp["generation"] != self.generation):
                 raise MediaBackendError("STALE_CONTROLLER", "Refresh the exact Weather Radio owner first")
-            # Legacy controller's pause/stop verify the *playing queue item*
-            # internally, but don't consume the optional generation token.
             if op in ("pause", "stop"):
+                # Deck control carries the exact already-observed Weather
+                # queue item. The older Weather screen still uses the
+                # controller-owned-current check below without an envelope.
+                if "expectedCurrent" in args:
+                    target = args.pop("expectedCurrent")
+                    if (not isinstance(target, dict) or set(target) != {"queueId", "ref"}
+                            or not self.owned_active or target["queueId"] != self.owned_active_id
+                            or target["ref"] != self.owned_active.get("ref")):
+                        raise MediaBackendError("RADIO_CURRENT_CHANGED", "Weather playing item changed")
+                    self._require_station(target["ref"])
                 args.pop("expectedController")
         if op == "play":
             target = args.get("expectedLoaded")

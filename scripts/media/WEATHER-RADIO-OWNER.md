@@ -58,3 +58,11 @@ volume without switching playback or moving the bottom controls.
 which keeps its own verified gain and playback controls. Opening that
 view does not start the separate owner; use **START SEPARATE** there if
 needed. Neither Hi-Fi nor Weather queues are combined.
+
+The Weather view in Hi-Fi also offers **PLAY WEATHER**, **PAUSE WEATHER**
+and **STOP WEATHER** for a verified separate Weather owner. Load a station
+in Weather first. The buttons do not start an owner or open a stream from
+the directory by themselves; Play applies only to the current staged or
+loaded Weather station. If that cue changes while you hold Play, release
+does nothing. Pause and Stop act only on the Weather item confirmed to be
+playing, not on what is highlighted or on Hi-Fi's own playback.

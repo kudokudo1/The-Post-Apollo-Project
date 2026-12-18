@@ -86,11 +86,12 @@ ShellRoot {
             && button.x === -16.5 && button.y === -3
             && button.width === button.height && button.width === 36
             && button.x + button.width/2 + button.parent.x === browser.searchKeyCenterX && button.y + button.height/2 === 15
-            && source.x + source.width === browser.width + 2 && source.width === 36 && source.height === 36 && source.y === -3
+            && source.width === 36 && source.height === 36 && source.y === -3
             && named(browser,"mediaDeckQueueKey").width === 36
-            && source.x - named(browser,"mediaDeckQueueKey").x - 36 === 4
+            && named(browser,"mediaDeckQueueKey").x + 36 === browser.width + 2
+            && named(browser,"mediaDeckQueueKey").x - (source.x + source.width) === 4
             && x - (button.x + button.width) === 2
-            && named(browser,"mediaDeckQueueKey").x - (x + outer.width) === 2;
+            && source.x - (x + outer.width) === 2;
     }
     function verifyModeArtwork() {
         const key = named(browser,"mediaDeckCatalogSourceKey");

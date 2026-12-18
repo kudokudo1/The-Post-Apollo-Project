@@ -69,7 +69,11 @@ Item {
             idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
             objectName: "mediaDeckCatalogSourceKey"
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: -searchRow.flankOffset }
+            anchors {
+                right: bay.hasQueue ? queueKey.left : parent.right
+                verticalCenter: parent.verticalCenter
+                rightMargin: bay.hasQueue ? 4 : -searchRow.flankOffset
+            }
             width: searchKey.width
             height: searchKey.height
             readonly property string modeName: bay.deckHost.catalogSource === "youtube" ? "YouTube"
@@ -104,7 +108,7 @@ Item {
         ActionButton {
             id: queueKey
             objectName: "mediaDeckQueueKey"
-            anchors { right: sourceKey.left; rightMargin: 4; verticalCenter: sourceKey.verticalCenter }
+            anchors { right: parent.right; rightMargin: -searchRow.flankOffset; verticalCenter: parent.verticalCenter }
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
@@ -154,7 +158,7 @@ Item {
             objectName: "mediaDeckSearchBezel"
             opacity: bay.decorationOpacity
             anchors {
-                left: searchKey.right; right: bay.hasQueue ? queueKey.left : sourceKey.left
+                left: searchKey.right; right: sourceKey.left
                 top: parent.top; bottom: parent.bottom
                 leftMargin: 7 + searchRow.flankOffset; rightMargin: 7 + searchRow.flankOffset
             }

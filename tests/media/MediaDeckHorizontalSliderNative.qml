@@ -244,19 +244,33 @@ ShellRoot {
     function verifyFaceKeys() {
         const a = named(browser, "mediaDeckBrowserSelectKey");
         const b = named(browser, "mediaDeckBrowserBackKey");
+        const star = named(browser, "mediaDeckMiniStarKey");
+        const eject = named(browser, "mediaDeckSpareSquareKey");
+        if (!verify(star && !star.available && star.width === 22
+                    && star.mapToItem(eject,0,0).x === eject.width + 3
+                    && Qt.colorEqual(named(star,"mediaDeckMiniStarArtwork").ink,Colors.magenta),
+                    "unassigned magenta star sits three pixels from Eject")) return false;
         const x = named(browser, "mediaDeckBrowserLoadKey");
         const y = named(browser, "mediaDeckBrowserViewKey");
+        const results = named(browser, "mediaDeckBrowserResultsMetric");
         const source = named(browser, "mediaDeckCatalogSourceKey");
-        const eject = named(browser, "mediaDeckSpareSquareKey");
         const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
-        const star = named(b, "mediaDeckMiniBackStar");
-        if (!verify(a && b && x && y && eject && star && star.symbol === "four-point-star"
-                && b.width === 22 && b.height === 22
-                && b.mapToItem(eject,0,0).x === eject.width + 4
-                && b.y + b.height/2 === eject.y + eject.height/2
-                && a.x === -2 && y.x >= a.x + a.width + 1
-                && x.y + x.height === a.y - 1 && y.height > y.width,
-                "B is a separate mini round star beside Eject and A/X/Y stay registered")) return false;
+        resultsMeasure.font = results.font;
+        const start = resultsMeasure.advanceWidth("Res");
+        const visibleU = resultsMeasure.boundingRect("u");
+        const visibleL = resultsMeasure.boundingRect("l");
+        const gapCenter = results.mapToItem(diamond, start +
+            (visibleU.x + visibleU.width + resultsMeasure.advanceWidth("u") + visibleL.x)/2,0).x;
+        const centers = Math.hypot(b.x + (b.width-a.width)/2-a.x,b.y + (b.height-a.height)/2-a.y);
+        if (!verify(a && b && x && y && a.x === -2 && y.x >= a.x + a.width + 1
+                && x.y + x.height === a.y - 1 && y.y + y.height === b.y - 9
+                && y.height > y.width && y.x < b.x + b.width && y.x + y.width > b.x
+                && Math.abs(b.x + b.width/2 - (gapCenter + 4)) <= 0.5
+                && centers >= (a.width + b.width)/2 + 1
+                && Math.abs(Math.pow(((a.circularCapDiameter - 8) / b.circularCapDiameter), 2) - 2.5) < 0.08,
+                "Y stays fixed and B moves four right and five down from its registration")) return false;
+        console.info("HIFI_UPRIGHT_Y_GEOMETRY", browser.width, y.width, y.height,
+            b.x+b.width/2,gapCenter,b.y,centers-(a.width+b.width)/2);
         const picker = named(browser,"mediaDeckTrackSelector");
         const joystick = named(browser,"mediaDeckTuningJoystick");
         const legend = named(browser,"mediaDeckBrowserViewMetrics");
@@ -290,7 +304,7 @@ ShellRoot {
                 && [x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.omnitrix,Colors.red,Colors.cyan,Colors.yellow][i])
                     && Qt.colorEqual(key.idleFillColor, i === 0 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.omnitrix, 0.92))
-                        : i === 1 ? Colors.shelfPlastic.base : browser.plasticMaterial.base)
+                        : i === 1 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.red, 0.89)) : browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight))
                 && [a,b].every(key => Qt.colorEqual(named(key,"moldedActionKeyFace").color,key.idleFillColor)
                     && !named(key,"moldedActionKeyBottomShadow").visible

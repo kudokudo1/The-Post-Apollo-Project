@@ -170,8 +170,11 @@ ShellRoot {
         if (!verify(!a.beanArcAroundNeighbor && !b.beanArcAroundNeighbor
                 && x.beanArcAroundNeighbor && y.beanArcAroundNeighbor
                 && arcInset(x,.86) >= arcInset(x,.14) + 2
-                && arcInset(y,.14) >= arcInset(y,.86) + 2,
-                "facing X and Y shoulders continue the same inward arc")) return false;
+                && arcInset(y,.14) >= arcInset(x,.86) + 4
+                && Math.abs(arcInset(y,.86) - arcInset(x,.14)) <= 1
+                && Math.abs(arcInset(y,.50) - arcInset(x,.50)) <= 1
+                && x.x + x.width < y.x,
+                "only Y's top tapers further; lower contour and gap stay fixed")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)

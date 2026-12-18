@@ -270,6 +270,7 @@ Item {
                             : beanFacesLeft ? faceCluster.beanHeight : faceCluster.beanWidth
                         height: beanMoldedFace ? (beanFacesLeft ? faceCluster.beanWidth : faceCluster.beanHeight) : width
                         label: modelData.key
+                        labelCenterOffsetX: beanFacesLeft ? 1.5 : 0
                         idleContentGlowColor: selectKey ? Colors.green : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
                         idleForegroundColor: idleContentGlowColor

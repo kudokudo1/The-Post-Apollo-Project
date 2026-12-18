@@ -10,6 +10,7 @@ Shape {
     property int lipWidth: 1
     property bool shallow: false
     property bool notchedOuterFacet: false
+    property bool innerCornerFacets: false
     readonly property real depth: Math.max(0, Math.min(shallow ? 2.5 : 5, (width-2)/2, (height-2)/2))
     readonly property real edge: 0.5
     readonly property real outerOverhang: -outer.x
@@ -174,5 +175,48 @@ Shape {
         PathLine { x: cut.edge; y: cut.height-cut.edge }
         PathLine { x: cut.width-cut.edge; y: cut.height-cut.edge }
         PathLine { x: cut.width-cut.edge; y: 1 }
+    }
+
+    // Per-corner reflections inside the miter, separate from the outside
+    // shoulder and the colored lip. Stop before painting the track floor.
+    Loader {
+        anchors.fill: parent
+        active: cut.innerCornerFacets && cut.depth > 1.5
+        z: 0.5
+        sourceComponent: Shape {
+            id: innerFacets
+            objectName: "plasticInsetInnerCornerFacets"
+            readonly property real start: 1.5
+            readonly property real end: Math.floor(cut.depth - 0.5) + 0.5
+            readonly property color reflection: Qt.alpha(cut.material.highlight, 0.54)
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: innerFacets.reflection
+                strokeWidth: 0.75
+                startX: innerFacets.start; startY: innerFacets.start
+                PathLine { x: innerFacets.end; y: innerFacets.end }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: innerFacets.reflection
+                strokeWidth: 0.75
+                startX: innerFacets.width - innerFacets.start; startY: innerFacets.start
+                PathLine { x: innerFacets.width - innerFacets.end; y: innerFacets.end }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: innerFacets.reflection
+                strokeWidth: 0.75
+                startX: innerFacets.start; startY: innerFacets.height - innerFacets.start
+                PathLine { x: innerFacets.end; y: innerFacets.height - innerFacets.end }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: innerFacets.reflection
+                strokeWidth: 0.75
+                startX: innerFacets.width - innerFacets.start; startY: innerFacets.height - innerFacets.start
+                PathLine { x: innerFacets.width - innerFacets.end; y: innerFacets.height - innerFacets.end }
+            }
+        }
     }
 }

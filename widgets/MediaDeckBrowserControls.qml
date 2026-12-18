@@ -80,6 +80,7 @@ Item {
             material: bay.plasticMaterial
             ink: Colors.magenta
             notchedOuterFacet: true
+            innerCornerFacets: true
             lipWidth: searchInput.activeFocus ? 2 : 1
         }
 

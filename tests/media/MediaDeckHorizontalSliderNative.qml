@@ -131,10 +131,13 @@ ShellRoot {
         browserDeck.nextBrowseCursor = "fixture-page";
         const pager = named(browser,"mediaDeckBrowserRadioPageKey");
         const oldPages = pages;
-        if (!verify(pager.visible && native.activate(pager,false) && pages === oldPages+1,
-                    "station paging remains reachable beside or below the legend")) return false;
+        if (!verify(pager.visible && Math.abs(pager.mapToItem(y,pager.width/2,0).x-y.width/2) <= 0.5
+                    && pager.y === legend.y + legend.height + 3
+                    && native.activate(pager,false) && pages === oldPages+1,
+                    "station paging aligns with Y and requests exactly one page")) return false;
         browserDeck.nextBrowseCursor = "";
         browserDeck.catalogSource = "local-mpd";
+        if (!verify(!pager.visible, "station paging never appears outside Radio")) return false;
         browserDeck.navigationZone = 1;
         return true;
     }

@@ -272,7 +272,7 @@ Item {
 
             ActionButton {
                 objectName: "mediaDeckBrowserRadioPageKey"
-                anchors { top: viewLegend.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 3 }
+                anchors { top: viewLegend.bottom; horizontalCenter: diamond.horizontalCenter; topMargin: 3 }
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys

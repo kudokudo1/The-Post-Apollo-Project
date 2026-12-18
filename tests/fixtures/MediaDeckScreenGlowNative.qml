@@ -223,6 +223,12 @@ ShellRoot {
                 const centerOffset = Math.abs(diamond.mapToItem(thumbstick,0,diamond.height/2).y-thumbstick.height/2);
                 const pager = h.find(deck.contentItem,"mediaDeckBrowserRadioPageKey");
                 const grid = h.find(deck.contentItem,"mediaDeckTransportGrid");
+                const viewKey = h.find(diamond,"mediaDeckBrowserViewKey");
+                if (!h.require(pager && viewKey && !pager.visible
+                        && Math.abs(pager.mapToItem(viewKey,pager.width/2,0).x-viewKey.width/2) <= 0.5
+                        && pager.y === view.y + view.height + 3,
+                        "Radio page key stays under the legend and Y without appearing in Library"))
+                    return;
                 if (!h.require(gap >= 6 && gap <= 8 && right >= 6 && centerOffset <= 1
                         && pager && grid && pager.mapToItem(grid,0,pager.height).y < 0
                         && Math.abs(view.mapToItem(diamond,view.width/2,0).x-diamond.width/2) < 1,

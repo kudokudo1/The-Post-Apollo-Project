@@ -1367,9 +1367,9 @@ PanelWindow {
                         objectName: "mediaDeckBrowserViewLamps"
                         anchors {
                             left: modeRow.left
-                            // The last lamp's center sits just beyond the key,
-                            // with 2 px left clear before the neighboring button.
-                            leftMargin: hifiModeKey.x + hifiModeKey.width + 5 - browserViewLamps.width
+                            // The leftmost lamp leads just outside the MPD key,
+                            // within the control bay's existing plastic inset.
+                            leftMargin: -5
                             bottom: modeRow.top
                             bottomMargin: 2
                         }
@@ -1424,7 +1424,6 @@ PanelWindow {
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            id: hifiModeKey
                             label: "HI-FI / MPD"
                             labelPixelSize: 11
                             selected: deck.transportMode === "mpd"

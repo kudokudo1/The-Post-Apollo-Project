@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Emit numeric peaks for one immutable PipeWire source; never save audio."""
+"""Emit numeric peaks for one immutable PipeWire node; never save audio."""
 from array import array
 import ctypes
 import os
@@ -16,8 +16,18 @@ STRICT_TARGET = (
     ' "node.dont-move": true, "stream.capture.sink": false }'
 )
 
+PLAYBACK_TARGET = (
+    '{ "node.name": "post-apollo-playback-meter",'
+    ' "node.dont-fallback": true, "node.dont-reconnect": true,'
+    ' "node.dont-move": true, "node.passive": true,'
+    ' "stream.capture.sink": false, "stream.monitor": true }'
+)
+
 
 def main(argv):
+    playback = len(argv) == 2 and argv[0] == "--playback"
+    if playback:
+        argv = argv[1:]
     if len(argv) != 1 or not re.fullmatch(r"[1-9][0-9]{0,19}", argv[0]):
         return 2
     if int(argv[0]) > (1 << 64) - 1 or not os.path.isfile(PW_CAT):
@@ -36,8 +46,9 @@ def main(argv):
 
     signal.signal(signal.SIGTERM, cancel)
     signal.signal(signal.SIGINT, cancel)
-    command = [PW_CAT, "--record", "--target", argv[0], "--properties", STRICT_TARGET,
-               "--raw", "--format", "s16", "--rate", "16000", "--channels", "1", "-"]
+    command = [PW_CAT, "--record", "--target", argv[0], "--properties",
+               PLAYBACK_TARGET if playback else STRICT_TARGET,
+               "--raw", "--format", "s16", "--rate", "16000", "--channels", "2" if playback else "1", "-"]
     try:
         with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, preexec_fn=guard_parent) as child:

@@ -1,0 +1,70 @@
+name: Hi-Fi external folder picker
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckHifiSetup.qml'
+      - 'scripts/media/hifi_choose_directory.py'
+      - 'tests/fixtures/MediaDeckHifiFolderPickerNative.qml'
+      - 'tests/media/hifi_folder_picker_stub.py'
+      - '.github/workflows/hifi-folder-picker.yml'
+permissions:
+  contents: read
+jobs:
+  private-folder-chooser:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject gtk3 git
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Exercise the real GTK chooser and the mounted Hi-Fi button lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          chmod 755 "$work"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+          mkdir -p "$work"/{scene,home,runtime} "$work/music original" "$work/selected # café  "
+          chmod 700 "$work/runtime"
+          git archive HEAD | tar -x -C "$work/scene"
+          cp "$work/scene/scripts/media/hifi_choose_directory.py" "$work/actual.py"
+          cp "$work/scene/tests/fixtures/MediaDeckHifiFolderPickerNative.qml" "$work/scene/hifi-picker-fixture.qml"
+          cp "$work/scene/tests/media/hifi_folder_picker_stub.py" "$work/scene/scripts/media/hifi_choose_directory.py"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1440x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" >"$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            ipc="$(find "$work/runtime" -type s -name 'sway-ipc.*.sock' -print -quit)"
+            if [ -n "$socket" ] && [ -n "$ipc" ]; then break; fi
+            sleep .1
+          done
+          [ -n "$socket" ] && [ -n "$ipc" ] || { cat "$work/sway.log"; exit 1; }
+          export HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" SWAYSOCK="$ipc" DISPLAY=
+          GDK_BACKEND=wayland /usr/bin/python3 "$work/actual.py" "$work/music original" >"$work/real.log" 2>&1 &
+          chooser="$!"
+          for i in {1..60}; do
+            swaymsg -t get_tree >"$work/tree"
+            if grep -q 'Choose your local Hi-Fi music folder' "$work/tree"; then break; fi
+            sleep .1
+          done
+          grep -q 'Choose your local Hi-Fi music folder' "$work/tree" || { cat "$work/real.log"; exit 1; }
+          swaymsg '[title="^Choose your local Hi-Fi music folder$"] kill'
+          result=0
+          wait "$chooser" || result=$?
+          [ "$result" = 1 ]
+          HIFI_PICKER_INITIAL="$work/music original" HIFI_PICKER_SELECTED="$work/selected # café  " \
+            HIFI_PICKER_COUNTER="$work/stub-count" POST_APOLLO_HIFI_DECK_OWNED=0 \
+            QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
+            timeout 25s dbus-run-session quickshell --no-color -p "$work/scene/hifi-picker-fixture.qml" |& tee "$work/qs.log"
+          grep -q HIFI_FOLDER_PICKER_MOUNTED_PASS "$work/qs.log"
+          test "$(cat "$work/stub-count")" = 5

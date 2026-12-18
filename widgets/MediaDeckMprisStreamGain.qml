@@ -194,7 +194,7 @@ FocusScope {
         handlePressedGlowColor: gain.facetedGrip ? Colors.magenta : "transparent"
         id: slider
         objectName: "mpris-explicit-volume-slider"
-        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: playerSelector.visible ? playerSelector.left : selector.left; rightMargin: 8 }
+        anchors { top: parent.top; bottom: parent.bottom; left: parent.left; right: selector.left; rightMargin: 8 }
         selectorProfile: "step"
         horizontalLayout: true
         enabledSlider: !!gain.audio && Number.isFinite(gain.audio.volume) && gain.audio.volume >= 0
@@ -210,7 +210,7 @@ FocusScope {
         objectName: "mpris-choose-player"
         moldedVolumePlastic: gain.volumeActionPlastic
         visible: gain.playerPickerEnabled
-        anchors { right: selector.left; rightMargin: 4; verticalCenter: slider.verticalCenter }
+        anchors { right: parent.right; verticalCenter: slider.verticalCenter }
         width: Math.min(112, Math.floor(gain.width * .34))
         height: selector.height
         label: "CHOOSE PLAYER"
@@ -227,7 +227,7 @@ FocusScope {
         id: playerPopup
         objectName: "mpris-player-popup"
         parent: playerSelector
-        x: selector.width + 4 + playerSelector.width - width
+        x: playerSelector.width - width
         y: -height - 5
         width: Math.min(300, gain.width)
         height: Math.min(206, 35 + Math.max(1, playerList.count) * 31)
@@ -269,7 +269,8 @@ FocusScope {
         moldedVolumePlastic: gain.volumeActionPlastic
         objectName: "mpris-explicit-volume-choose"
         anchors {
-            right: parent.right
+            right: playerSelector.visible ? playerSelector.left : parent.right
+            rightMargin: playerSelector.visible ? 4 : 0
             verticalCenter: slider.verticalCenter
         }
         width: gain.playerPickerEnabled ? Math.min(moldedVolumeWidth, Math.floor(gain.width * .38))

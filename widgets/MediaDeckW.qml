@@ -2322,6 +2322,9 @@ PanelWindow {
                         volumeActionPlastic: deck.plasticMaterial
                         insetPlastic: deck.sliderPlastic
                         objectName: "mediaDeckOwnedGain"
+                        folderActionVisible: hifiSetup.visible
+                        folderActionAvailable: !deck.hifiOutputOpen && hifiSetup.canChooseFolder
+                        onFolderRequested: hifiSetup.chooseFolder()
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
                             left: parent.left; right: parent.right

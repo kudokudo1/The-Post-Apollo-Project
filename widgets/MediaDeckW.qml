@@ -1541,8 +1541,8 @@ PanelWindow {
                         id: browserControls
                         navigationOffset: 8
                         // Both items share the bank. The Results lamp's
-                        // dark left recess runs just inside its rim.
-                        searchKeyCenterX: browserViewLamps.x + browserViewLamps.width / 2 - 2 - browserControls.x
+                        // recess is the reference; give the cap 1px more left clearance.
+                        searchKeyCenterX: browserViewLamps.x + browserViewLamps.width / 2 - 1 - browserControls.x
                         anchors {
                             top: modeRow.bottom; topMargin: 8
                             left: parent.left; right: parent.right

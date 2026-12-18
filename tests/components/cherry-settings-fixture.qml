@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "widgets/forest/ui2" as UI
+import "components" as Components
 ShellRoot {
     id:root
     property bool failed:false
@@ -204,7 +205,8 @@ ShellRoot {
                 &&inventory.y===55&&inventory.height===56
                 &&leftDivider.visible&&leftDivider.width===1&&rightDivider.width===1
                 &&leftDivider.height===status.height&&rightDivider.height===status.height
-                &&footer.y+footer.height===status.height&&newChat.parent===footer,
+                &&footer.y+footer.height+Components.VisualLanguage.forestComposerBottomGap===status.height
+                &&newChat.parent===footer,
                 "original Forest heading/inventory/divider geometry, new action in footer");
             root.check(!!status&&status.visible&&!status.statusOnly&&!status.inventoryObserved
                 &&!status.selectionEnabled&&!status.hostConnected&&!!newChat&&!newChat.available

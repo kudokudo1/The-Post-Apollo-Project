@@ -14,8 +14,12 @@ Item {
         const t = (x - .5)*2;
         const lower = Math.max(0,t);
         const axis = 2.4*t - 2.55*lower*lower*lower*(1.1-.32*flat);
-        if (!outerSocket)
-            return ((1-curved)*w + axis) + " " + (x*h);
+        if (!outerSocket) {
+            // Expose another half pixel of the existing A-facing trough.
+            // Fade into the curved tips; the far edge and hit mask stay put.
+            const leftRecess = .5*Math.max(0,Math.min(1,(flat-.52)/.26));
+            return ((1-curved)*w + axis + leftRecess) + " " + (x*h);
+        }
         // Match the moving cap's bend in actual pixels instead of scaling
         // the bend up with the wider socket. The fixed trough gives the
         // curved shoulder a little extra room into the pressed position.

@@ -380,3 +380,17 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
     assert.equal(ctx.loadedMpdRoute,"owned");
     assert.equal(ctx.browserStatus,"LOADED / PRESS PLAY");
 });
+
+test("Unopened dedicated preference cannot block the first shared source; established custody stays pinned", () => {
+    const vm = require("node:vm");
+    const expression = /readonly property var playbackController: ([^\n]+\n\s*:[^\n]+)/.exec(deck)[1];
+    const ownedMpd={permittedRoute:false},sharedMpd={};
+    const current = (loadedMpdRoute, dedicatedConfigured) =>
+        vm.runInNewContext(expression,{ownedMpd,sharedMpd,loadedMpdRoute,dedicatedConfigured});
+    assert.equal(current("",true),sharedMpd);
+    assert.equal(current("owned",true),ownedMpd);
+    ownedMpd.permittedRoute=true;
+    assert.equal(current("",true),ownedMpd);
+    assert.equal(current("shared",true),sharedMpd);
+    assert.equal(current("",false),sharedMpd);
+});

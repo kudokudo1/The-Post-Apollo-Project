@@ -244,8 +244,10 @@ PanelWindow {
         || requestedGuardedRadio && (catalogSource === "radio-browser" || catalogSource === "direct-stream"))
         ? ownedMpd : sharedMpd
     property string loadedMpdRoute: ""
+    // A saved preference is not an active route. Preserve established custody,
+    // but never make an unopened dedicated player block a first shared cue.
     readonly property var playbackController: loadedMpdRoute === "shared" ? sharedMpd
-        : loadedMpdRoute === "owned" || dedicatedConfigured ? ownedMpd : sharedMpd
+        : (loadedMpdRoute === "owned" || (dedicatedConfigured && ownedMpd.permittedRoute)) ? ownedMpd : sharedMpd
     // Display only: never adopt another MPD queue entry or send a transport command.
     readonly property var cassetteView: CassetteState.project(
         playbackController.loaded, playbackController.snapshot?.session,

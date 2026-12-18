@@ -691,7 +691,9 @@ jobs:
           for action, (ax, ay, aw, ah) in icon_points.items():
               icon_pixels = [image.getpixel((a,b))[:3] for a in range(ax,ax+aw) for b in range(ay,ay+ah)]
               assert any(max(abs(a-b) for a,b in zip(p, (27,6,35))) <= 12 for p in icon_pixels), (action, "No dark engraved icon floor")
-              assert any(p[0] > 78 and p[1] > 60 and p[2] > 82 for p in icon_pixels), (action, "No reflected icon lip")
+              # Unavailable glyphs retain low reflected light, not active key luminance.
+              brightest = max(map(sum, icon_pixels))
+              assert sum(cap[:3]) + 7 <= brightest < 220, (action, "Missing or over-bright inactive lip", brightest, cap)
           print("HIFI_ETCHED_TRANSPORT_ICON_PIXELS_PASS")
           print("HIFI_BEVEL_PIXELS_PASS")
           log = open(sys.argv[2]).read()

@@ -32,6 +32,45 @@ PanelWindow {
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
     readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
+    // One face texture, shared by the two screen pockets and the search glass.
+    component HiFiGlassFace: Item {
+        id: glass
+        objectName: "mediaDeckGlassWash"
+        property color borderInk: Colors.cyan
+        property real borderStrength: 0.68
+        property color backing: "transparent"
+        clip: true
+
+        function emission(alpha) {
+            return Qt.rgba(borderInk.r, borderInk.g, borderInk.b,
+                           borderInk.a * borderStrength * alpha);
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: glass.backing
+            visible: color.a > 0
+        }
+        Rectangle {
+            id: faceEmission
+            anchors.fill: parent
+            // Source for the hash, not a second visible coat of ink.
+            visible: false
+            gradient: Gradient {
+                GradientStop { position: 0; color: glass.emission(0.21) }
+                GradientStop { position: 0.34; color: glass.emission(0.075) }
+                GradientStop { position: 0.66; color: glass.emission(0.058) }
+                GradientStop { position: 1; color: glass.emission(0.13) }
+            }
+        }
+        TextHashGlow {
+            objectName: "mediaDeckGlassWashHash"
+            safeSource: requestedVisible ? faceEmission : null
+            foregroundColor: glass.borderInk
+            opacity: 0.62
+        }
+    }
+
     // The divider's engraved lip wraps over the adjacent plastic while
     // the independently shaded pocket still starts at the original screen edge.
     component RecessedScreenPocket: SectionFrame {
@@ -154,37 +193,16 @@ PanelWindow {
             }
         }
 
-        // The secondary cyan reflection lives in the glass, not on the
-        // plastic walls. Sample one soft face mask with the same hash as
-        // engraved lines and screen text; clip it to the glass plane.
+        // Clip the glass texture to the face, clear of the plastic walls.
         Loader {
             parent: pocket.surfaceItem
             anchors.fill: parent
             anchors.margins: pocket.inner
             active: deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
-            sourceComponent: Item {
-                objectName: "mediaDeckGlassWash"
-                clip: true
-
-                Rectangle {
-                    id: faceEmission
-                    anchors.fill: parent
-                    // Source for the hash, not a second visible coat of ink.
-                    visible: false
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: pocket.cyan(0.21) }
-                        GradientStop { position: 0.34; color: pocket.cyan(0.075) }
-                        GradientStop { position: 0.66; color: pocket.cyan(0.058) }
-                        GradientStop { position: 1; color: pocket.cyan(0.13) }
-                    }
-                }
-                TextHashGlow {
-                    objectName: "mediaDeckGlassWashHash"
-                    safeSource: requestedVisible ? faceEmission : null
-                    foregroundColor: pocket.borderColor
-                    opacity: 0.62
-                }
+            sourceComponent: HiFiGlassFace {
+                borderInk: pocket.borderColor
+                borderStrength: pocket.borderOpacity
             }
         }
 
@@ -1539,6 +1557,7 @@ PanelWindow {
 
                     MediaDeckBrowserControls {
                         id: browserControls
+                        searchGlassTexture: HiFiGlassFace { backing: Colors.dark }
                         navigationOffset: 8
                         // Both items share the bank. The Results lamp's
                         // recess is the reference; give the cap 1px more left clearance.

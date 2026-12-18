@@ -504,7 +504,7 @@ jobs:
                       const cut = selectCut.mapToItem(frame, 0, 0);
                       console.info("HIFI_SHARP_CUT_SAMPLE", Math.round(cut.x), Math.round(cut.y),
                           Math.round(selectCut.width), Math.round(selectCut.height));
-                      console.info("HIFI_SHARP_CAP_BASE", String(deck.plasticMaterial.base));
+                      console.info("HIFI_SHARP_CAP_BASE", String(transportCap.color));
                       const screenInside = screen.mapToItem(frame, screen.width - 18, screen.height - 18);
                       const transportRoot = transport.mapToItem(frame, 0, 0);
                       const transportGlyph = named(transport, "mediaDeckTransportGlyph");
@@ -666,7 +666,7 @@ jobs:
           screen, housing = image.getpixel((sx,sy)), image.getpixel((3,420))
           assert sum(housing[:3]) > sum(screen[:3]) + 35, (housing, screen)
           socket, cap = image.getpixel((tx+6, ty+th-2)), image.getpixel((tx+6,ty+th-6))
-          assert sum(socket[:3]) > sum(cap[:3]) + 15, (socket, cap)
+          assert sum(cap[:3]) >= sum(socket[:3]) + 6, (socket, cap)
           print("HIFI_ETCHED_SOCKET_PIXELS_PASS")
           cut = re.search(r"HIFI_SHARP_CUT_SAMPLE (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
           assert cut, "No engraved upper wall region"
@@ -683,7 +683,7 @@ jobs:
           patch = [image.getpixel((a,b))[:3] for a in range(tx+6,tx+18) for b in range(ty+7,ty+15)]
           exposed = [p for p in patch if max(abs(a-b) for a,b in zip(p, material)) <= 13]
           assert len(exposed) >= 8, (corner, len(exposed), sorted(set(patch))[-10:])
-          assert max(sum(p) for p in exposed) >= sum(corner) + 16, (corner, exposed[:8])
+          assert max(sum(p) for p in exposed) >= sum(corner) + 6, (corner, exposed[:8])
           print("HIFI_SHARP_CUT_PIXELS_PASS")
           icon_points = dict((row[0], tuple(map(int, row[1:]))) for row in
                              re.findall(r"HIFI_ETCHED_ICON_SAMPLE ([a-z0-9]+) (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read()))

@@ -4,9 +4,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
-import "../services/audio"
 import "../services/media"
-import "../services/media/MediaAudioTargetResolver.js" as AudioTarget
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components"
 
@@ -519,219 +517,10 @@ PanelWindow {
     readonly property var hubMediaController: playbackController
     readonly property string hubSelectedMprisBusName: mediaAdapter.selectedBusName
 
-    // Read-only use of the existing AppControl-extracted audio physiology.
-    // Discovery is application/stream evidence, NOT per-browser-tab ownership.
-    ApplicationAudioService {
-        id: audioProbe
-    }
-
-    function playerAudioDescriptor() {
-        const p = mediaAdapter.activePlayer;
-        if (!p)
-            return null;
-
-        const blocked = [
-            "browser", "stable", "beta", "dev", "bin", "app",
-            "desktop", "player", "media", "org", "com", "chromium",
-            "application", "electron"
-        ];
-        const tokens = [];
-        const names = [String(p.desktopEntry || ""), String(p.identity || "")];
-        for (let i = 0; i < names.length; i++) {
-            const parts = [names[i]].concat(names[i].split(/[^a-zA-Z0-9]+/));
-            for (let j = 0; j < parts.length; j++) {
-                const token = String(parts[j]).toLowerCase().replace(/[^a-z0-9]/g, "");
-                if (token.length >= 3 && blocked.indexOf(token) === -1
-                        && tokens.indexOf(token) === -1)
-                    tokens.push(token);
-            }
-        }
-        return { pids: [], tokens: tokens, strictTokens: true };
-    }
-
-    readonly property var browserAudioDescriptor: playerAudioDescriptor()
-    readonly property var browserAudioEvidence:
-        browserAudioDescriptor
-        ? audioProbe.resolve(browserAudioDescriptor, audioProbe.sinkInputs)
-        : null
-
-    readonly property var audioCandidateInputs:
-        browserAudioEvidence ? browserAudioEvidence.inputs : []
-
-    // Exact-title evidence can select a stream automatically. Otherwise a
-    // stream must be selected manually; disappearance never picks a neighbor.
-    // Neither route establishes general browser-tab identity.
-    readonly property string playerAudioBusName:
-        mediaAdapter.activePlayer
-        ? String(mediaAdapter.activePlayer.dbusName || "") : ""
-    readonly property string playerAudioTitle:
-        mediaAdapter.activePlayer
-        ? String(mediaAdapter.activePlayer.trackTitle || "") : ""
-
-    // AUTO FOLLOW stays active across tracks; NEXT STREAM is a manual
-    // override for *this* MPRIS media title only.
-    property bool autoFollowEnabled: true
-    property var manualAudioBinding: null
-    readonly property var audioTargetResolution:
-        AudioTarget.resolve(playerAudioBusName, playerAudioTitle,
-                            audioCandidateInputs,
-                            autoFollowEnabled ? null : manualAudioBinding)
-    readonly property var selectedAudioCandidate: audioTargetResolution.input
-    readonly property int selectedAudioCandidatePosition:
-        selectedAudioCandidate
-        ? audioCandidateInputs.findIndex(function(input) {
-            return Number(input.index) === Number(selectedAudioCandidate.index);
-        }) : -1
-
-    readonly property string audioSelectionLabel:
-        selectedAudioCandidate
-        ? ((audioTargetResolution.mode === "AUTO_TITLE" ? "AUTO" : "MANUAL")
-           + " STREAM #" + selectedAudioCandidate.index
-           + " (" + (selectedAudioCandidatePosition + 1)
-           + "/" + audioCandidateInputs.length + ")")
-        : "NO AUDIO TARGET"
-
-    // A manual stream choice applies to one media session, not to every
-    // browser tab the player may subsequently represent. On a new track,
-    // expire the override and resume evidence-gated automatic following.
-    readonly property string playerAudioSessionKey:
-        playerAudioBusName + "|" + playerAudioTitle
-    onPlayerAudioSessionKeyChanged: {
-        audioTestArmed = false;
-        armedAudioFingerprint = null;
-        manualAudioBinding = null;
-        autoFollowEnabled = true;
-        audioTestStatus = "MEDIA CHANGED / AUTO FOLLOW";
-        if (menuOpen && transportMode === "mpris")
-            audioProbe.refresh();
-    }
-
-    // This is an explicitly armed *stream-level* experiment, not per-tab
-    // targeting. A browser stream may contain multiple tabs.
-    property bool audioTestArmed: false
-    property var armedAudioFingerprint: null
-    property string audioTestStatus: "NO EXPERIMENT RUN YET"
-
-    function handleAudioExperiment(action) {
-        if (action === "arm") {
-            if (!selectedAudioCandidate) {
-                audioTestArmed = false;
-                armedAudioFingerprint = null;
-                audioTestStatus = "NO TARGET / " + audioTargetResolution.status;
-                return;
-            }
-            audioTestArmed = !audioTestArmed;
-            armedAudioFingerprint = audioTestArmed
-                ? AudioTarget.fingerprint(selectedAudioCandidate) : null;
-            audioTestStatus = audioTestArmed
-                ? "ARMED " + audioSelectionLabel : "EXPERIMENT DISARMED";
-            return;
-        }
-
-        if (action === "auto") {
-            audioTestArmed = false;
-            armedAudioFingerprint = null;
-            manualAudioBinding = null;
-            autoFollowEnabled = true;
-            audioTestStatus = "AUTO FOLLOW ON / " + audioTargetResolution.status;
-            audioProbe.refresh();
-            return;
-        }
-
-        if (action === "next") {
-            audioTestArmed = false;
-            armedAudioFingerprint = null;
-            const inputs = audioCandidateInputs;
-            if (inputs.length === 0) {
-                audioTestStatus = "NO AUDIO STREAMS TO SELECT";
-                return;
-            }
-
-            const nextPosition = selectedAudioCandidatePosition < 0
-                ? 0 : (selectedAudioCandidatePosition + 1) % inputs.length;
-            const next = inputs[nextPosition];
-            const binding = AudioTarget.bindManual(playerAudioBusName,
-                                                   playerAudioTitle, next);
-            if (!binding) {
-                audioTestStatus = "NO PROCESS EVIDENCE / NOT SELECTED";
-                return;
-            }
-
-            manualAudioBinding = binding;
-            autoFollowEnabled = false;
-            audioTestStatus = "MANUAL SELECTED " + (nextPosition + 1)
-                              + "/" + inputs.length + " • #" + next.index;
-            console.log("MediaDeck: manually selected PipeWire stream",
-                        next.index, "of", inputs.length, "candidates");
-            return;
-        }
-
-        if (!audioTestArmed || audioExperimentProcess.running
-                || transportMode !== "mpris")
-            return;
-
-        // A target can disappear or be replaced after ARM, particularly when
-        // temporary TTS streams come and go. Never mutate the replacement.
-        if (!selectedAudioCandidate
-                || !AudioTarget.sameFingerprint(selectedAudioCandidate,
-                                                armedAudioFingerprint)) {
-            audioTestArmed = false;
-            armedAudioFingerprint = null;
-            audioTestStatus = "TARGET CHANGED / RE-ARM REQUIRED";
-            return;
-        }
-
-        const input = selectedAudioCandidate;
-        const props = input.properties || {};
-        const pid = String(props["application.process.id"] || "");
-        const binary = String(props["application.process.binary"] || "");
-        if (!pid && !binary) {
-            audioTestStatus = "CANNOT VERIFY STREAM IDENTITY";
-            audioTestArmed = false;
-            return;
-        }
-
-        audioTestArmed = false;
-        armedAudioFingerprint = null;
-        audioTestStatus = "TESTING STREAM " + input.index + " / 3 SEC";
-        audioExperimentProcess.exec([
-            "/usr/bin/python3",
-            Quickshell.shellPath("scripts/media/temporary_audio_test.py"),
-            String(input.index), action, pid, binary
-        ]);
-    }
-
-    Process {
-        id: audioExperimentProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const response = String(text || "").trim();
-                if (response)
-                    deck.audioTestStatus = response;
-                audioProbe.refresh();
-            }
-        }
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const message = String(text || "").trim();
-                if (message)
-                    deck.audioTestStatus = "TEST ERROR: " + message;
-            }
-        }
-    }
-
-    Timer {
-        interval: 2000
-        repeat: true
-        running: deck.menuOpen && deck.transportMode === "mpris"
-        onTriggered: audioProbe.refresh()
-    }
+    readonly property var empressStream: externalStreamGain.item
+    readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (menuOpen && transportMode === "mpris")
-            audioProbe.refresh();
         if (menuOpen && transportMode === "mpd")
             playbackController.refresh();
     }
@@ -1012,8 +801,8 @@ PanelWindow {
                 HiFiScreenText {
                     objectName: "mediaDeckDisplayTrack"
                     anchors { top: parent.top; topMargin: 27; left: parent.left
-                              right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
-                              rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
+                              right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("NOW: " + (deck.playbackController.loaded
                             ? String(deck.playbackController.loaded.item.title || "LOADED")
@@ -1027,25 +816,24 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 49; left: parent.left
-                              right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
-                              rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
+                              right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("STATE: " + deck.playbackController.playbackState.toUpperCase()
                            + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))
-                        : ("MPRIS / " + deck.audioSelectionLabel)
+                        : ("MPRIS / " + deck.empressAudioStatus)
                     color: Colors.orange
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 71; left: parent.left
-                              right: hifiSetup.visible ? hifiSetup.left : audioExperimentRail.visible ? audioExperimentRail.left : parent.right
-                              rightMargin: hifiSetup.visible || audioExperimentRail.visible ? 8 : 0 }
+                              right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? ("RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
-                        : ("AUDIO STREAM EVIDENCE / "
-                           + deck.audioCandidateInputs.length + " CANDIDATES")
+                        : "CONTROLS THE CHOSEN STREAM"
                     color: Colors.cyan
                     font.pixelSize: 11
                     elide: Text.ElideRight
@@ -1063,8 +851,8 @@ PanelWindow {
                 }
 
                 Column {
-                    id: audioExperimentRail
-                    objectName: "mediaDeckMprisExperimentRail"
+                    id: empressAudioRail
+                    objectName: "mediaDeckEmpressAudioRail"
                     anchors { top: parent.top; topMargin: 27; right: parent.right }
                     width: Math.min(118, Math.floor(parent.width * 0.40))
                     spacing: 4
@@ -1076,19 +864,18 @@ PanelWindow {
                         font.pixelSize: 9
                         color: Colors.cyan
                         horizontalAlignment: Text.AlignHCenter
-                        text: "STREAM TESTS"
+                        text: "EMPRESS STREAM"
                     }
                     Repeater {
                         model: [
-                            { label: deck.audioTestArmed ? "ARMED" : "ARM TEST", action: "arm" },
-                            { label: "NEXT STREAM", action: "next" },
-                            { label: "MUTE / 3S", action: "mute" },
-                            { label: "VOLUME / 3S", action: "volume" }
+                            { label: "CHOOSE STREAM", action: "choose" },
+                            { label: deck.empressStream?.muted ? "UNMUTE" : "MUTE", action: "mute" },
+                            { label: "VOLUME", action: "volume" }
                         ]
                         ActionButton {
                             required property var modelData
-                            objectName: "mediaDeckMprisExperiment_" + modelData.action
-                            width: audioExperimentRail.width
+                            objectName: "mediaDeckEmpressAudio_" + modelData.action
+                            width: empressAudioRail.width
                             height: 24
                             idleFillColor: deck.plasticMaterial.base
                             idleBorderColor: deck.plasticMaterial.edge
@@ -1099,8 +886,17 @@ PanelWindow {
                                 base: idleFillColor, edge: idleBorderColor,
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             })
-                            available: audioExperimentRail.enabled
-                            onClicked: deck.handleAudioExperiment(modelData.action)
+                            available: empressAudioRail.enabled && !!deck.empressStream
+                                && (modelData.action === "choose" ? deck.empressStream.canChoose
+                                    : modelData.action === "mute" ? deck.empressStream.canMute
+                                    : deck.empressStream.canSetVolume)
+                            onClicked: {
+                                const stream = deck.empressStream;
+                                if (!available || !stream) return;
+                                if (modelData.action === "choose") stream.chooseStream();
+                                else if (modelData.action === "mute") stream.toggleMute();
+                                else stream.focusVolume();
+                            }
                         }
                     }
                 }
@@ -1183,7 +979,7 @@ PanelWindow {
                            : hifiSetup.visible && deck.dedicatedSetupOwner?.failure
                              ? deck.dedicatedSetupOwner.failure
                              : deck.browserStatus + " / " + headless.message)
-                        : (audioProbe.errorText || deck.audioTestStatus)
+                        : deck.empressAudioStatus
                     color: headless.errorText ? Colors.orange : Colors.cyan
                     font.pixelSize: 10
                     elide: Text.ElideRight
@@ -1299,68 +1095,6 @@ PanelWindow {
                     }
                 }
 
-                // Temporary read-only evidence bench. PipeWire media.name
-                // often differs from an MPRIS track title, which must be
-                // inspected before attempting any more automatic matching.
-                // Do not infer browser-tab ownership from these observations.
-                Column {
-                    id: audioEvidenceRows
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.topMargin: 32
-                    spacing: 4
-                    visible: deck.transportMode === "mpris"
-                             && deck.audioTargetResolution.mode !== "AUTO_TITLE"
-
-                    HiFiScreenText {
-                        text: "STREAM EVIDENCE / READ ONLY"
-                              + (deck.audioCandidateInputs.length > 3
-                                 ? " / FIRST 3 OF " + deck.audioCandidateInputs.length
-                                 : "")
-                        color: Colors.orange
-                        font.pixelSize: 10
-                    }
-
-                    Repeater {
-                        model: deck.audioCandidateInputs.slice(0, 3)
-
-                        Column {
-                            id: candidateEvidenceRow
-                            required property var modelData
-                            width: audioEvidenceRows.width
-                            spacing: 0
-
-                            HiFiScreenText {
-                                width: parent.width
-                                text: "#" + candidateEvidenceRow.modelData.index
-                                      + "  MEDIA: "
-                                      + String((candidateEvidenceRow.modelData.properties || {})
-                                               ["media.name"] || "(none)")
-                                color: Colors.cyan
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                            }
-
-                            HiFiScreenText {
-                                width: parent.width
-                                text: "APP: "
-                                      + String((candidateEvidenceRow.modelData.properties || {})
-                                               ["application.name"] || "(none)")
-                                      + "  /  BIN: "
-                                      + String((candidateEvidenceRow.modelData.properties || {})
-                                               ["application.process.binary"] || "(none)")
-                                      + "  /  PID: "
-                                      + String((candidateEvidenceRow.modelData.properties || {})
-                                               ["application.process.id"] || "(none)")
-                                color: Colors.white
-                                opacity: 0.75
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-                }
             }
 
             Item { width: 1; height: deck.sectionSpacing }
@@ -1497,7 +1231,6 @@ PanelWindow {
                                 if (!mediaAdapter.connected && !mediaAdapter.selectNextPlayer())
                                     return;
                                 deck.transportMode = "mpris";
-                                audioProbe.refresh();
                             }
                         }
                         ActionButton {
@@ -1516,8 +1249,7 @@ PanelWindow {
                             onClicked: {
                                 if (mediaAdapter.selectNextPlayer()) {
                                     deck.transportMode = "mpris";
-                                    audioProbe.refresh();
-                                }
+                                    }
                             }
                         }
                     }
@@ -1633,8 +1365,8 @@ PanelWindow {
                         id: externalStreamGain
                         anchors.fill: ownedGain
                         active: deck.menuOpen && deck.transportMode === "mpris"
-                            && Quickshell.env("POST_APOLLO_MPRIS_EXPLICIT_GAIN_UI") === "1"
                         sourceComponent: MediaDeckMprisStreamGain {
+                            objectName: "mediaDeckEmpressStreamGain"
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                         }
@@ -1646,7 +1378,7 @@ PanelWindow {
                         color: Colors.orange
                         text: deck.transportMode === "mpd"
                             ? "SELECT ≠ LOAD ≠ PLAY"
-                            : "3S AUDIO EXPERIMENT / STREAM MAY COVER MANY TABS"
+                            : "CHOSEN STREAM VOLUME / NOT PER TAB"
                         elide: Text.ElideRight
                     }
                 }

@@ -4,6 +4,7 @@ on:
     paths:
       - "widgets/MediaDeckW.qml"
       - "components/TextHashGlow.qml"
+      - "components/PlaybackTransportKey.qml"
       - "tests/fixtures/MediaDeckScreenGlowNative.qml"
       - ".github/workflows/hifi-screen-default-glow.yml"
 permissions:

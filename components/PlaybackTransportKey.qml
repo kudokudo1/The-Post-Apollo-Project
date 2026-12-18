@@ -106,12 +106,31 @@ DeckButton {
                 }
             }
             Rectangle {
+                id: socketLip
                 objectName: "mediaDeckTransportSocketLip"
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
                 color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
                 opacity: key.compactStateSpill && !key.compactSpillActive ? 0.28 : 0.58
+            }
+            // A soft reflection below the existing seam. Only the seam's
+            // own ink spills; the cap, icon and larger perimeter stay separate.
+            Rectangle {
+                id: seamGlow
+                objectName: "mediaDeckTransportSocketLipGlow"
+                anchors { top: socketLip.bottom; left: socketLip.left; right: socketLip.right
+                          leftMargin: -1; rightMargin: -1 }
+                height: 4
+                radius: 2
+                visible: key.compactSpillActive && key.visible
+                readonly property color ink: socketLip.color
+                readonly property real strength: key.pressed ? 0.24 : 0.21
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(seamGlow.ink, seamGlow.strength) }
+                    GradientStop { position: 0.45; color: Qt.alpha(seamGlow.ink, seamGlow.strength * 0.42) }
+                    GradientStop { position: 1; color: Qt.alpha(seamGlow.ink, 0) }
+                }
             }
             HardKeySurface {
                 // The same cut wall shows around either cap; availability changes only the key.

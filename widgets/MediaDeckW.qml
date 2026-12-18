@@ -58,11 +58,10 @@ PanelWindow {
         onTriggered: deck.playbackController.readDeckQueue()
     }
     function toggleDeckQueue() {
-        if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible) return;
+        if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible || splitRadioView) return;
         deckQueueOpen = !deckQueueOpen;
     }
     onTransportModeChanged: deckQueueOpen = false
-    onCatalogSourceChanged: if (weatherBrowserVisible) deckQueueOpen = false
     onPlaybackControllerChanged: deckQueueOpen = false
 
     readonly property bool hifiEjectCheckAllowed: menuOpen && transportMode === "mpd"
@@ -414,6 +413,52 @@ PanelWindow {
     // selected external player; it is not a loaded YouTube playlist.
     property string transportMode: "mpd"
     property var dedicatedSetupOwner: null
+    // Trial only: the legacy path remains available during qualification.
+    property bool splitHifiPlayers: Quickshell.env("POST_APOLLO_HIFI_SPLIT_PLAYERS") === "1"
+    readonly property bool splitRadioView: splitHifiPlayers && catalogSource === "radio-browser"
+    readonly property bool splitLibraryView: splitHifiPlayers && catalogSource === "local-mpd"
+    property var pendingManagedSearch: null
+    property bool pendingManagedLaunch: false
+    onCatalogSourceChanged: {
+        pendingManagedSearch = null;
+        if (weatherBrowserVisible) deckQueueOpen = false;
+    }
+    PersistentHifiPlayer {
+        id: managedLibrary
+        role: "library"
+        observing: deck.splitHifiPlayers && deck.menuOpen
+        output: hifiSetup.output || deck.dedicatedSetupOwner?.suggestedOutput || null
+        musicFolder: hifiSetup.folder || deck.dedicatedSetupOwner?.savedFolder || ""
+    }
+    PersistentHifiPlayer {
+        id: managedRadio
+        role: "radio"
+        observing: deck.splitHifiPlayers && deck.menuOpen
+        output: managedLibrary.output
+    }
+    Timer {
+        running: !!deck.pendingManagedSearch
+        repeat: true
+        interval: 110
+        onTriggered: {
+            const request = deck.pendingManagedSearch;
+            if (!request) return;
+            const manager = deck.splitRadioView ? managedRadio : managedLibrary;
+            if (!deck.menuOpen || deck.transportMode !== "mpd"
+                    || request.source !== deck.catalogSource || request.query !== browserControls.queryText) {
+                deck.pendingManagedSearch = null;
+            } else if (manager.ready && !deck.headless.activeRequest) {
+                deck.pendingManagedSearch = null;
+                deck.searchLibrary();
+            } else if (!manager.ready && manager.canStart && !manager.starting && !deck.pendingManagedLaunch) {
+                deck.pendingManagedLaunch = manager.run(true);
+            } else if (!manager.ready && !manager.starting
+                    && (!manager.canStart || (deck.pendingManagedLaunch && manager.state === "unavailable"))) {
+                deck.pendingManagedSearch = null;
+                deck.browserStatus = manager.message || "SELECT OUTPUT AND LIBRARY FOLDER";
+            }
+        }
+    }
     readonly property bool inDeckDedicated: !!dedicatedSetupOwner?.dedicatedRequested
     readonly property bool dedicatedConfigured: inDeckDedicated || manualDedicated
     readonly property bool requestedGuardedRadio: dedicatedSetupOwner?.guardedRadioRequested === true
@@ -437,12 +482,13 @@ PanelWindow {
             && (staged ? snap?.playingRadioHealth : snap?.radioHealth)?.state === "streaming"
             && (kind === "radio-browser" || (requestedGuardedPreset && kind === "direct-stream" && loaded.ref.id === radioStreamUrl));
     }
-    readonly property var headless: (catalogSource === "local-mpd" && dedicatedConfigured
+    readonly property var headless: splitRadioView ? splitRadioMpd : splitLibraryView ? ownedMpd
+        : (catalogSource === "local-mpd" && dedicatedConfigured
         || requestsGuardedSource(catalogSource))
         ? ownedMpd : sharedMpd
     property string loadedMpdRoute: ""
     property bool sharedRadioRecoveryProbed: false
-    readonly property bool mayProbeSharedRadio: menuOpen && transportMode === "mpd"
+    readonly property bool mayProbeSharedRadio: !splitHifiPlayers && menuOpen && transportMode === "mpd"
         && !loadedMpdRoute && !pendingLoadController && playbackController === ownedMpd
         && ownedMpd.permittedRoute && !ownedMpd.errorText && !ownedMpd.loaded
         && ownedMpd.snapshot?.session?.observed === true
@@ -479,7 +525,8 @@ PanelWindow {
     }
     // A saved preference is not an active route. Preserve established custody,
     // but never make an unopened dedicated player block a first shared cue.
-    readonly property var playbackController: loadedMpdRoute === "shared" ? sharedMpd
+    readonly property var playbackController: splitRadioView ? splitRadioMpd : splitLibraryView ? ownedMpd
+        : loadedMpdRoute === "shared" ? sharedMpd
         : (loadedMpdRoute === "owned" || (dedicatedConfigured && ownedMpd.permittedRoute)) ? ownedMpd : sharedMpd
     // Display only: never adopt another MPD queue entry or send a transport command.
     readonly property var cassetteView: CassetteState.project(
@@ -555,7 +602,7 @@ PanelWindow {
         pendingLoadRouteKey = "";
         if (!acknowledged) return; // The bridge reports the failed command.
         const accepted = controller.loaded; // Published by the verified bridge before its receipt signal.
-        const stage = controller === ownedMpd && expected?.source === "radio-browser";
+        const stage = (controller === splitRadioMpd || controller === ownedMpd) && expected?.source === "radio-browser";
         const validIdentity = stage
             ? accepted?.queueId === null && /^[0-9a-f]{32}$/.test(String(accepted.stageId || ""))
             : /^[0-9]+$/.test(String(accepted?.queueId ?? "")) && !accepted?.stageId;
@@ -564,7 +611,8 @@ PanelWindow {
             browserStatus = "LOAD RECEIPT NOT VERIFIED / RESELECT AND LOAD";
             return;
         }
-        loadedMpdRoute = controller === ownedMpd ? "owned" : "shared";
+        if (controller !== splitRadioMpd && !splitLibraryView)
+            loadedMpdRoute = controller === ownedMpd ? "owned" : "shared";
         browserStatus = "LOADED / PRESS PLAY";
     }
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
@@ -627,7 +675,7 @@ PanelWindow {
               : catalogSource === "direct-stream"
                 ? "RADIO PRESET / SELECT THEN LOAD / NO AUTOPLAY"
                 : weatherBrowserVisible ? "WEATHER RADIO / SEPARATE PLAYER" : "LOCAL MPD LIBRARY";
-        if (catalogSource === "local-mpd" && !passiveLibraryReturn) hifiSetup.activateLibrary();
+        if (!splitHifiPlayers && catalogSource === "local-mpd" && !passiveLibraryReturn) hifiSetup.activateLibrary();
         if (requestsGuardedSource(catalogSource) && !verifiedGuardedRadio)
             browserStatus = "START THE INDEPENDENT LIBRARY PLAYER FOR GUARDED RADIO";
     }
@@ -640,6 +688,10 @@ PanelWindow {
         const source = catalogSource === "radio-browser" ? "RADIO"
             : catalogSource === "direct-stream" ? "PRESET"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
+        if (splitRadioView || splitLibraryView) {
+            const player = splitRadioView ? managedRadio : managedLibrary;
+            return source + " / " + (player.starting ? "PLAYER STARTING" : player.message || "SEARCH TO START PLAYER");
+        }
         if (headless === ownedMpd) {
             const failure = String(dedicatedSetupOwner?.failure || "").trim();
             const instruction = dedicatedSetupOwner?.phase === "starting"
@@ -652,12 +704,25 @@ PanelWindow {
     }
 
     function searchLibrary() {
-        if (weatherBrowserVisible || browserRouteUnavailable) return;
+        if (weatherBrowserVisible || !menuOpen || transportMode !== "mpd") return;
+        if (splitRadioView || splitLibraryView) {
+            const player = splitRadioView ? managedRadio : managedLibrary;
+            if (!player.ready) {
+                if (splitLibraryView && !browserControls.queryText.trim()) {
+                    browserStatus = "ENTER A SEARCH QUERY";
+                    return;
+                }
+                pendingManagedLaunch = player.starting;
+                pendingManagedSearch = {source:catalogSource,query:browserControls.queryText};
+                return;
+            }
+        }
+        if (browserRouteUnavailable) return;
         if (catalogSource === "direct-stream") {
             browserStatus = "RADIO / USE SELECT THEN LOAD";
             return;
         }
-        if (catalogSource === "local-mpd") {
+        if (!splitHifiPlayers && catalogSource === "local-mpd") {
             passiveLibraryReturn = false;
             hifiSetup.activateLibrary();
         }
@@ -837,11 +902,25 @@ PanelWindow {
         intentContext: deck.deferredGestureContext(ownedMpd)
         intentSelectionContext: deck.deferredSelectionContext(ownedMpd)
         ownedHifiRoute: true
-        requireOwnedPeer: deck.inDeckDedicated
-        ownedHifiPeer: deck.inDeckDedicated ? (deck.dedicatedSetupOwner.peer || "") : ""
-        routeReady: deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
+        requireOwnedPeer: deck.splitHifiPlayers || deck.inDeckDedicated
+        ownedHifiPeer: deck.splitHifiPlayers ? managedLibrary.peer
+            : deck.inDeckDedicated ? (deck.dedicatedSetupOwner.peer || "") : ""
+        routeReady: deck.splitHifiPlayers ? managedLibrary.ready
+            : deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
         onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
+    }
+
+    HeadlessMediaController {
+        id: splitRadioMpd
+        ownedDeckRadioRoute: true
+        requireOwnedPeer: true
+        ownedHifiPeer: managedRadio.peer
+        routeReady: managedRadio.ready
+        intentContext: deck.deferredGestureContext(splitRadioMpd)
+        intentSelectionContext: deck.deferredSelectionContext(splitRadioMpd)
+        polling: deck.splitRadioView && deck.menuOpen && deck.transportMode === "mpd" && routeReady
+        onLoadFinished: ref => deck.finishBrowserLoad(splitRadioMpd, ref)
     }
 
     HeadlessMediaController {
@@ -1222,6 +1301,7 @@ PanelWindow {
                     active: visible && deck.menuOpen
                     owner: deck.dedicatedSetupOwner
                     material: deck.plasticMaterial
+                    managedMode: deck.splitHifiPlayers
                 }
 
                 Column {
@@ -1894,14 +1974,17 @@ PanelWindow {
                         height: 32
                         visible: deck.transportMode === "mpd"
                         enabled: !deck.weatherBrowserVisible
-                        monitoring: deck.menuOpen && visible && enabled && deck.playbackController === ownedMpd && ownedMpd.permittedRoute
-                            && (!ownedMpd.loaded || ownedMpd.loaded.ref?.source === "local-mpd"
-                                || deck.guardedRadioGainReady)
+                        monitoring: deck.menuOpen && visible && enabled
+                            && (deck.splitRadioView ? splitRadioMpd.permittedRoute
+                                : deck.playbackController === ownedMpd && ownedMpd.permittedRoute
+                                    && (!ownedMpd.loaded || ownedMpd.loaded.ref?.source === "local-mpd"
+                                        || deck.guardedRadioGainReady))
                         horizontalPresentation: true
                         dedicatedRouteOnly: true
-                        dedicatedRouteSelected: deck.playbackController === ownedMpd
-                        dedicatedOwnerPeer: ownedMpd.ownedHifiPeer
-                        requireDedicatedPeer: deck.inDeckDedicated
+                        dedicatedRouteSelected: deck.splitRadioView || deck.playbackController === ownedMpd
+                        dedicatedDeckRadioRoute: deck.splitRadioView
+                        dedicatedOwnerPeer: deck.splitRadioView ? splitRadioMpd.ownedHifiPeer : ownedMpd.ownedHifiPeer
+                        requireDedicatedPeer: deck.splitHifiPlayers || deck.inDeckDedicated
                     }
 
                     Loader {

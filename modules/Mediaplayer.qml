@@ -757,7 +757,7 @@ Item {
         id: dedicatedSetup
         localOpen: mediaRoot.deckOpen && deckPanel.transportMode === "mpd"
         librarySelected: deckPanel.catalogSource === "local-mpd"
-        automaticSetupAllowed: !deckPanel.passiveLibraryReturn
+        automaticSetupAllowed: !deckPanel.splitHifiPlayers && !deckPanel.passiveLibraryReturn
     }
     MediaDeckW {
         id: deckPanel

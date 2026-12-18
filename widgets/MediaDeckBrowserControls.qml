@@ -131,7 +131,7 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: bay.hasQueue && bay.enabled && !bay.deckHost.weatherBrowserVisible
+            available: bay.hasQueue && bay.enabled && !bay.deckHost.weatherBrowserVisible && !bay.deckHost.splitRadioView
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
             moldedInkStates: bay.moldedKeys

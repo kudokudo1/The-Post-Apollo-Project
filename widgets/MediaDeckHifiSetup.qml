@@ -9,6 +9,7 @@ Column {
     required property var owner
     required property var material
     property bool active: visible
+    property bool managedMode: false
     property string folder: ""
     property var selectedOutput: null
     readonly property var output: selectedOutput || (owner?.preference.enabled ? owner.savedOutput : owner?.suggestedOutput)
@@ -67,7 +68,7 @@ Column {
             launchAfterDiscovery=false
             if (folder && output) owner.startSelection(folder,output,false)
             else owner.failure="SELECT HI-FI FOLDER AND OUTPUT"
-        } else if (result.sharedStopped && !selectedOutput && !owner.preference.shared && !owner.dedicatedRequested) {
+        } else if (!managedMode && result.sharedStopped && !selectedOutput && !owner.preference.shared && !owner.dedicatedRequested) {
             owner.startFromLibrary(folder)
         }
     }
@@ -132,6 +133,7 @@ Column {
     }
     ActionButton {
         objectName: "hifi-start-once"
+        visible: !rail.managedMode
         width: rail.width
         height: 24
         label: "START ONCE"
@@ -145,6 +147,7 @@ Column {
     }
     ActionButton {
         objectName: "hifi-radio-next-start"
+        visible: !rail.managedMode
         width: rail.width
         height: 24
         label: rail.owner?.guardedRadioForced ? "RADIO // FORCED"

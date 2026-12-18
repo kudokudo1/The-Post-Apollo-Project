@@ -111,9 +111,16 @@ ShellRoot {
                         && w.samples === Components.VisualLanguage.textHashSamples),
                         "both face masks use the shared hash falloff")) return;
                 console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
+                const seek = h.find(deck.contentItem,"mediaDeckSeekBar");
+                const screenSeek = h.find(display,"mediaDeckScreenSeekReadout");
+                const cap = h.find(deck.contentItem,"mediaDeckTransportInsetCap");
+                if (!h.require(seek && screenSeek && screenSeek.text === seek.readout
+                        && !h.find(seek,"mediaDeckSeekReadout").visible
+                        && cap && Qt.colorEqual(cap.color, Components.Colors.dark),
+                        "seek text in screen and unavailable cap painted dark")) return;
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
-                if (!h.require(modeRow && searchRow && modeRow.y === 15
+                if (!h.require(modeRow && searchRow && modeRow.y === 11
                         && searchRow.mapToItem(modeRow.parent,0,0).y === 49
                         && !h.find(deck.contentItem,"mediaDeckEngravedControls")
                         && h.rect(cassette,frame) === ("14 297 " + (frame.width-28) + " 168"),

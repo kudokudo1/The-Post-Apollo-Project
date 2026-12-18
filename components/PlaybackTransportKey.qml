@@ -12,6 +12,7 @@ DeckButton {
     property string compactSeekBadge: ""
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
     property bool compactStateSpill: false
+    readonly property bool hollowUnavailable: compactStateSpill && !available
     readonly property bool compactSpillActive: compactStateSpill && available && (hovered || pressed)
     readonly property bool compactTransport: compactMaterial !== null
     readonly property color compactInk: !available || pressed ? Colors.black
@@ -69,9 +70,9 @@ DeckButton {
         HardKeySurface {
             objectName: "mediaDeckTransportSocket"
             chamfer: 3
-            color: key.compactMaterial.recess
+            color: key.hollowUnavailable ? Qt.darker(key.compactMaterial.recess, 2.6) : key.compactMaterial.recess
             edgeWidth: 1
-            edgeInk: key.compactMaterial.edge
+            edgeInk: key.hollowUnavailable ? Qt.darker(key.compactMaterial.recess, 1.7) : key.compactMaterial.edge
             // Sample only a hard-cut outline behind the solid socket. The
             // glow can spill beyond it without washing the recessed plastic.
             Loader {
@@ -102,21 +103,22 @@ DeckButton {
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
                 color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
-                opacity: 0.58
+                opacity: key.hollowUnavailable ? 0.28 : 0.58
             }
             HardKeySurface {
                 objectName: "mediaDeckTransportInsetCap"
-                x: 2
-                y: key.pressed ? 3 : 2
-                width: parent.width - 4
-                height: parent.height - 4
+                x: key.hollowUnavailable ? 4 : 2
+                y: key.hollowUnavailable ? 4 : key.pressed ? 3 : 2
+                width: parent.width - 2 * x
+                height: parent.height - (key.hollowUnavailable ? 8 : 4)
                 chamfer: 2
-                color: key.compactMaterial.base
+                color: key.hollowUnavailable ? Colors.dark : key.compactMaterial.base
                 edgeWidth: 1
                 edgeInk: key.compactRim
                 PlasticGrain {
                     anchors.fill: parent
                     anchors.margins: 2
+                    visible: !key.hollowUnavailable
                     strength: key.compactMaterial.grain.strength
                     density: key.compactMaterial.grain.density
                     mottleStrength: key.compactMaterial.grain.mottle
@@ -124,7 +126,7 @@ DeckButton {
                 Rectangle {
                     x: 4; y: 3; width: parent.width - 8; height: 1
                     color: key.pressed ? Colors.magenta : key.compactMaterial.highlight
-                    opacity: key.pressed ? 0.30 : 0.60
+                    opacity: key.hollowUnavailable ? 0.11 : key.pressed ? 0.30 : 0.60
                 }
                 Rectangle {
                     x: 4; y: parent.height - 5; width: parent.width - 8; height: 2

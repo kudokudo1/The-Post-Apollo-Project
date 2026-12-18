@@ -757,6 +757,7 @@ Item {
     }
     MediaDeckW {
         id: deckPanel
+        resizePreferencesEnabled: true
         dedicatedSetupOwner: dedicatedSetup
         selectedOutput: mediaRoot.deckOutput
         // Keep the dock button and panel synchronized through this single

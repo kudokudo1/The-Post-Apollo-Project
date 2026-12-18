@@ -52,6 +52,7 @@ jobs:
             timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q 'HIFI_SCREEN_DEFAULT_GLOW_NATIVE_PASS' "$work/log"
           python3 - "$work" <<'PY'
+          import math
           import re
           import sys
           from pathlib import Path
@@ -120,24 +121,36 @@ jobs:
                   x,y,w,h = rectangles[i]
                   assert amount > max(100,w*h*.09), (mode,"not a full-face wash",i,amount)
                   print(f"HIFI_GLASS_WASH_PIXEL_PASS {mode} area={i} center_cyan_pixels={amount} outside={outside}")
-              cut_data = re.search(rf"HIFI_CAST_CUT {mode} ([0-9.]+) ([0-9.]+) ([0-9.]+) ([0-9]+)", log)
+              cut_data = re.search(rf"HIFI_CAST_CUT {mode} ((?:[0-9.]+ +){{5}}[0-9.]+)", log)
               assert cut_data, (mode, "missing native cast dimensions")
-              cut, rise, top, lower = map(float, cut_data.groups())
+              cut, rise, left, top, span, height = map(float, cut_data[1].split())
+              right, bottom = left+span, top+height
               alpha = Image.open(root / f"{mode}-cast-contact.png").convert("RGBA").getchannel("A")
-              for y in range(int(min(rise,top))):
-                  excluded = max(0,int(cut*(1-(y+.5)/rise))-2)
-                  for x in range(excluded):
-                      assert alpha.getpixel((x,y)) == alpha.getpixel((alpha.width-1-x,y)) == 0, (mode,x,y)
-              assert alpha.getpixel((int(cut+4),max(1,int(top/3)))) > 0, (mode,"top shoulder lost")
-              assert lower == 21, (mode,"need full lower clearance",lower)
-              upper = [alpha.getpixel((i,4)) for i in range(int(cut+2),alpha.width-int(cut+2))]
-              # The chassis starts at x=18. Compare near-edge cast, not
-              # the outermost left feather 14px away from the chassis.
-              side = alpha.getpixel((15,alpha.height//2))
-              bottom = alpha.getpixel((alpha.width//2,alpha.height-int(lower)+8))
-              assert min(upper) >= 4 and upper[len(upper)//2] < min(side,bottom), (mode,min(upper),side,bottom)
-              print(f"HIFI_CAST_WRAP_PIXEL_PASS {mode} span={len(upper)} min_top={min(upper)} side={side} bottom={bottom}")
-              if lower >= 3:
-                  assert alpha.getpixel((alpha.width//2,alpha.height-int(lower)+min(8,int(lower)//2))) > 0, (mode,"lower weight lost")
-              print(f"HIFI_CAST_CHAMFER_PIXEL_PASS {mode} cut={cut} rise={rise} available_bottom={lower}")
+              def pixel(x, y):
+                  return alpha.getpixel((int(x), int(y)))
+              # Walk the left wall, both bevels and upper rail at a fixed normal
+              # distance from the hull. Require both actual contact and smooth
+              # join transitions, not just one nonzero center pixel.
+              outline = [(left,top+rise+12),(left,top+rise),(left+cut,top),
+                         (right-cut,top),(right,top+rise),(right,top+rise+12)]
+              contact = []
+              for (x,y),(x2,y2) in zip(outline,outline[1:]):
+                  distance = math.hypot(x2-x,y2-y)
+                  nx, ny = (y2-y)/distance, -(x2-x)/distance
+                  points = max(2,math.ceil(distance))
+                  for i in range(points+1):
+                      fraction = i/points
+                      px,py=x+(x2-x)*fraction,y+(y2-y)*fraction
+                      near, far = pixel(px+nx*2,py+ny*2),pixel(px+nx*5,py+ny*5)
+                      assert near > far > 0, (mode,px,py,near,far)
+                      contact.append(near)
+              jump = max(abs(a-b) for a,b in zip(contact,contact[1:]))
+              assert jump <= 9, (mode,"hard cast join",jump)
+              upper = pixel(left+span/2,top-3)
+              side = min(pixel(left-3,top+height/2),pixel(right+3,top+height/2))
+              lower = pixel(left+span/2,bottom+3)
+              assert 0 < upper < side < lower, (mode,upper,side,lower)
+              assert alpha.crop((0,0,alpha.width,1)).getbbox() is None, (mode,"cast clipped at top")
+              assert pixel(left+span/2,top+height/2) == 0, (mode,"cast overlaps the chassis interior")
+              print(f"HIFI_CAST_WRAP_PIXEL_PASS {mode} min={min(contact)} joint_delta={jump} top={upper} side={side} bottom={lower}")
           PY

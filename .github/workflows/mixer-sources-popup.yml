@@ -1,0 +1,53 @@
+name: Mixer sources popup
+on:
+  pull_request:
+    paths:
+      - "widgets/ApolloMixerSourcePicker.qml"
+      - "widgets/ApolloMixerVolumePane.qml"
+      - "tests/fixtures/ApolloMixerSourceInventoryNative.qml"
+      - ".github/workflows/mixer-sources-popup.yml"
+permissions:
+  contents: read
+jobs:
+  native-popup:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon git
+      - uses: actions/checkout@v4
+      - name: Click the mounted Mixer SOURCES launcher with a fake audio graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e /dev/snd
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-mixer-sources-popup.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime"
+          chmod 700 "$work/runtime"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          sed 's#"../../widgets"#"widgets"#' tests/fixtures/ApolloMixerSourceInventoryNative.qml > "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1280x1080' > "$work/sway.conf"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..50}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .2
+          done
+          if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            PIPEWIRE_RUNTIME_DIR="$work/runtime" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software \
+            WAYLAND_DISPLAY="$socket" DISPLAY= \
+            timeout 25s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/mixer.log"
+          grep -q 'MIXER_SOURCE_INVENTORY_NATIVE_PASS' "$work/mixer.log"

@@ -23,6 +23,23 @@ Item {
     readonly property bool ownsPlayback: snapshot?.session?.ownedByController === true
     readonly property string playbackState: String(snapshot?.session?.state ?? "unloaded")
 
+    // Hand a separately scoped object to Hi-Fi. It has no owner pointer,
+    // process token, launch/output controls, station loading or transport.
+    readonly property QtObject gainPort: QtObject {
+        id: weatherPort
+        readonly property var receipt: radio.ready && radio.gain?.epoch
+                                       && Number.isInteger(radio.gain.percent)
+                                       && radio.gain.percent >= 0 && radio.gain.percent <= 100
+            ? {epoch:String(radio.gain.epoch), percent:radio.gain.percent} : null
+        readonly property bool busy: radio.busy
+        function adjust(epoch, percent) {
+            if (!weatherPort.receipt || weatherPort.busy || epoch !== weatherPort.receipt.epoch
+                    || !Number.isInteger(percent) || percent < 0 || percent > 100)
+                return false;
+            return radio.setGain(percent);
+        }
+    }
+
     function paths(name) {
         return Quickshell.shellPath("scripts/media/" + name);
     }

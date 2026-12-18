@@ -1123,6 +1123,7 @@ PanelWindow {
 
         Mediaplayer {
             id: sharedMediaDock
+            weatherRadioGain: weatherStationWindow.weatherRadioGain
             deckOutput: shellRoot.preferredShellOutput
             diagnosticTimingActive: universalLifecycle.measures("media")
             onDiagnosticFrameTiming: function(elapsedMs,timestampMs) {

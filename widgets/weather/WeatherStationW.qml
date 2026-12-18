@@ -23,6 +23,7 @@ PanelWindow {
     id: weatherStation
 
     MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
+    readonly property QtObject weatherRadioGain: ownedWeatherRadio.gainPort
 
     property var weatherService: null
     property var spaceService: null

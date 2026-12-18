@@ -18,6 +18,7 @@ Item {
     implicitHeight: mediaDock.implicitHeight
 
     property var deckOutput: null
+    property var weatherRadioGain: null
     property bool deckOpen: false
     property bool diagnosticTimingActive: false
     signal diagnosticFrameTiming(real elapsedMs, real timestampMs)
@@ -759,6 +760,7 @@ Item {
         id: deckPanel
         resizePreferencesEnabled: true
         dedicatedSetupOwner: dedicatedSetup
+        weatherRadioGain: mediaRoot.weatherRadioGain
         selectedOutput: mediaRoot.deckOutput
         // Keep the dock button and panel synchronized through this single
         // owner. Escape must not write into the bound child menuOpen property.

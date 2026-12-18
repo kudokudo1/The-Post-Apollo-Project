@@ -13,6 +13,7 @@ import "../components"
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
+    property var weatherRadioGain: null
 
     property bool menuOpen: false
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
@@ -1311,6 +1312,7 @@ PanelWindow {
                         }
                         shiftCandidate = false;
                         if (browserControls.searchEditing || ownedGain.sliderHasFocus || seekBar.sliderHasFocus
+                                || weatherGain.sliderHasFocus
                                 || event.modifiers !== Qt.NoModifier)
                             return;
                         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -1519,7 +1521,9 @@ PanelWindow {
                         objectName: "mediaDeckOwnedGain"
                         anchors {
                             top: transportGrid.bottom; topMargin: 5
-                            left: parent.left; right: parent.right
+                            left: parent.left
+                            right: weatherGain.visible ? weatherGain.left : parent.right
+                            rightMargin: weatherGain.visible ? 8 : 0
                         }
                         height: 32
                         visible: deck.transportMode === "mpd"
@@ -1543,6 +1547,18 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                         }
+                    }
+
+                    MediaDeckWeatherRadioGain {
+                        id: weatherGain
+                        objectName: "mediaDeckWeatherRadioGain"
+                        anchors { top: ownedGain.top; right: parent.right }
+                        width: Math.floor(parent.width * 0.44)
+                        height: ownedGain.height
+                        visible: deck.menuOpen && deck.transportMode === "mpd"
+                                 && deck.catalogSource === "radio-browser"
+                        gainPort: deck.weatherRadioGain
+                        plasticMaterial: deck.sliderPlastic
                     }
 
                     GohuText {

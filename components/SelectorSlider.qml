@@ -13,6 +13,7 @@ Rectangle {
     property color frameGlowColor: frameColor
     // Optional numeric fill ink; existing controls inherit their original accent.
     property color valueFillColor: accentColor
+    property color horizontalGrooveGlowColor: "transparent"
     property color handleColor: Colors.white
     // Diagnostic hardware opts in; existing vertical controls remain unchanged.
     property bool responsiveHardware: false
@@ -1142,7 +1143,21 @@ Rectangle {
             return travel - (x - pointer.dragOffset);
         }
 
+        Loader {
+            anchors.fill: horizontalGroove
+            active: horizontalTrack.visible && slider.enabledSlider
+                && !slider.unpoweredMoldedSlider && slider.horizontalGrooveGlowColor.a > 0
+            sourceComponent: RectangularShadow {
+                objectName: "selectorHorizontalGrooveGlow"
+                radius: 2
+                spread: 2
+                blur: 5
+                color: slider.horizontalGrooveGlowColor
+                opacity: 0.42
+            }
+        }
         Rectangle {
+            id: horizontalGroove
             x: horizontalTrack.lead
             y: Math.round((parent.height - height) / 2)
             width: horizontalTrack.travel
@@ -1160,6 +1175,7 @@ Rectangle {
             }
         }
         Rectangle {
+            objectName: "selectorHorizontalProgressFill"
             x: horizontalTrack.lead
             y: Math.round((parent.height - height) / 2)
             width: Math.max(0, horizontalTrack.logicalX)

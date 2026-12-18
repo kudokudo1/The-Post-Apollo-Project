@@ -313,6 +313,86 @@ Item {
         readonly property bool microphone: kind === "input"
         readonly property bool endpoint: master || microphone
         required property var retained
+        required property bool inViewport
+        readonly property bool playbackMeter: kind === "stream" && !!node
+        readonly property bool hasMeter: microphone || playbackMeter
+        readonly property string streamSerial: {
+            if (!playbackMeter || !pane.visible || !inViewport || pane.backend !== Pipewire
+                    || !audio || audio.muted !== false || !node.isStream
+                    || node.type !== PwNodeType.AudioOutStream)
+                return "";
+            const props = node.properties || {};
+            if (props["media.class"] !== "Stream/Output/Audio")
+                return "";
+            const serial = props["object.serial"];
+            const value = typeof serial === "string" ? serial
+                : Number.isSafeInteger(serial) ? String(serial) : "";
+            return /^[1-9][0-9]{0,19}$/.test(value) ? value : "";
+        }
+        property string activeStreamSerial: ""
+        property var activeStreamNode: null
+        property bool streamStopping: false
+        property real streamPeak: -1
+        readonly property bool streamMatches: !streamStopping && !!activeStreamSerial
+            && activeStreamSerial === streamSerial && activeStreamNode === node
+        onStreamSerialChanged: refreshStreamMeter()
+        onNodeChanged: refreshStreamMeter()
+        Component.onCompleted: refreshStreamMeter()
+
+        function refreshStreamMeter() {
+            if (activeStreamSerial)
+                syncStreamMeter();
+            else
+                Qt.callLater(syncStreamMeter);
+        }
+
+        function syncStreamMeter() {
+            if (activeStreamSerial) {
+                if (!streamMatches && !streamStopping) {
+                    streamStopping = true;
+                    streamPeak = -1;
+                    streamExpiry.stop();
+                    streamMonitor.running = false;
+                }
+                return;
+            }
+            if (!streamSerial)
+                return;
+            streamStopping = false;
+            streamPeak = -1;
+            activeStreamNode = node;
+            activeStreamSerial = streamSerial;
+            streamMonitor.command = ["/usr/bin/python3", "-B", "-I",
+                Quickshell.shellPath("scripts/audio/apollo_mixer_mic_peak.py"),
+                "--playback", activeStreamSerial];
+            streamMonitor.running = true;
+        }
+        Timer {
+            id: streamExpiry
+            interval: 500
+            onTriggered: strip.streamPeak = -1
+        }
+        Process {
+            id: streamMonitor
+            stdout: SplitParser {
+                onRead: line => {
+                    if (strip.streamMatches && /^(?:1000|[0-9]{1,3})$/.test(line)) {
+                        strip.streamPeak = Number(line) / 1000;
+                        streamExpiry.restart();
+                    }
+                }
+            }
+            onExited: {
+                const replaced = strip.streamStopping && !!strip.streamSerial;
+                strip.activeStreamSerial = "";
+                strip.activeStreamNode = null;
+                strip.streamStopping = false;
+                strip.streamPeak = -1;
+                streamExpiry.stop();
+                if (replaced)
+                    Qt.callLater(strip.syncStreamMeter);
+            }
+        }
         width: pane.stripWidth
         readonly property var audio: pane.connected && node && node.ready ? node.audio : null
         readonly property var identity: endpoint ? null : (retained || pane.appIdentity(node))
@@ -380,7 +460,7 @@ Item {
             anchors.bottomMargin: 5
             anchors.horizontalCenter: parent.horizontalCenter
             width: 39
-            anchors.horizontalCenterOffset: strip.microphone ? 17 : 0
+            anchors.horizontalCenterOffset: strip.hasMeter ? 17 : 0
             selectorProfile: "step"
             compactVerticalStep: true
             responsiveHardware: true
@@ -408,24 +488,27 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: pane.displayVolume(strip.audio)
             horizontalAlignment: Text.AlignHCenter
-            anchors.horizontalCenterOffset: strip.microphone ? 17 : 0
+            anchors.horizontalCenterOffset: strip.hasMeter ? 17 : 0
             color: Colors.cyan
         }
         GohuText {
-            visible: strip.microphone
+            visible: strip.hasMeter
             anchors.baseline: level.baseline
             anchors.horizontalCenter: meterTrack.horizontalCenter
             font.pixelSize: 9
             text: !strip.audio ? "—"
                   : strip.audio.muted ? "MUTED"
-                  : pane.meterMatches && pane.meterPeak >= 0 ? "LIVE"
-                  : pane.meterMatches ? "STARTING" : "OFF"
+                  : meterTrack.currentPeak >= 0 ? "LIVE"
+                  : strip.microphone && pane.meterMatches ? "STARTING" : "—"
             color: Colors.cyan
         }
         Rectangle {
             id: meterTrack
-            objectName: "microphone-peak-meter"
-            visible: strip.microphone
+            objectName: strip.microphone ? "microphone-peak-meter" : "playback-peak-meter"
+            visible: strip.hasMeter
+            readonly property real currentPeak: strip.microphone
+                ? (pane.meterMatches ? pane.meterPeak : -1)
+                : (strip.streamMatches ? strip.streamPeak : -1)
             anchors.top: detailText.bottom
             anchors.topMargin: 5
             anchors.bottom: level.top
@@ -437,13 +520,14 @@ Item {
             border.color: Colors.cyan
             clip: true
             Accessible.role: Accessible.Indicator
-            Accessible.name: "Default microphone peak level"
+            Accessible.name: strip.microphone ? "Default microphone peak level"
+                : strip.label + " " + strip.detail + " peak level"
             Rectangle {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: parent.width - 4
-                height: pane.meterMatches ? Math.max(0, pane.meterPeak) * Math.max(0, parent.height - 4) : 0
+                height: Math.max(0, meterTrack.currentPeak) * Math.max(0, parent.height - 4)
                 color: Colors.cyan
             }
         }
@@ -525,6 +609,9 @@ Item {
             required property int index
             width: pane.stripWidth
             height: ListView.view.height
+            readonly property bool inViewport: ListView.view
+                && x + width > ListView.view.contentX
+                && x < ListView.view.contentX + ListView.view.width
             sourceComponent: modelData.hifi ? ownedHifi : playback
             Component {
                 id: ownedHifi
@@ -536,6 +623,7 @@ Item {
                     kind: stripLoader.index === 0 ? "output" : stripLoader.index === 1 ? "input" : "stream"
                     node: stripLoader.modelData.node
                     retained: stripLoader.modelData.retained
+                    inViewport: stripLoader.inViewport
                 }
             }
         }

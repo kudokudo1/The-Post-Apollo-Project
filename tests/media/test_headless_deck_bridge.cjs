@@ -186,7 +186,7 @@ test("SEARCH and source button positions are swapped, input uses magenta and ora
     assert.match(ui, /id:\s*searchKey[\s\S]*?anchors \{ left: parent\.left/);
     assert.match(ui, /id:\s*sourceKey[\s\S]*?anchors \{ right: parent\.right/);
     assert.match(ui, /left: searchKey\.right; right: sourceKey\.left/);
-    assert.match(ui, /id:\s*searchLip[\s\S]*?strokeColor:\s*Colors\.magenta/);
+    assert.match(ui, /PlasticEngravedInset\s*\{\s*id:\s*searchCut[\s\S]*?anchors\.fill:\s*queryBezel[\s\S]*?ink:\s*Colors\.magenta[\s\S]*?lipWidth:\s*searchInput\.activeFocus/);
     assert.match(ui, /id:\s*searchInput[\s\S]*?color:\s*Colors\.magenta/);
     assert.match(ui, /cursorDelegate:\s*Rectangle\s*\{[\s\S]*?color:\s*Colors\.orange/);
     assert.match(ui, /GohuText\s*\{[\s\S]*?GROOVE SALAD \/ PRESET[\s\S]*?color:\s*Colors\.magenta/);

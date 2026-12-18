@@ -8,7 +8,20 @@ Item {
     required property var button
     readonly property alias hitShape: socket
 
-    function outline(w, h) {
+    function pairPoint(x, flat, curved, w, h, outerSocket) {
+        if (!outerSocket)
+            return ((1-curved)*w) + " " + (x*h);
+        // Match the moving cap's bend in actual pixels instead of scaling
+        // the bend up with the wider socket. The fixed trough gives the
+        // curved shoulder a little extra room into the pressed position.
+        const bendWidth = Math.min(w, surface.button.artworkFaceWidth);
+        const trail = 1-x;
+        const insetX = (1-flat)*w - (curved-flat)*bendWidth;
+        const insetY = x*h + 1.5*surface.button.plasticTravel*x*trail*trail;
+        return insetX + " " + insetY;
+    }
+
+    function outline(w, h, outerSocket) {
         // Draft the upper shoulder with its shallow relief facing down
         // toward A, then mirror only the outline for the lower shoulder.
         function point(x, y) {
@@ -29,7 +42,7 @@ Item {
                 const curl = broad + (.46*upperTip*upperTip*upperTip
                     + .14*lower*lower*lower*lower)*(1-broad);
                 return surface.button.beanFacesLeft
-                    ? ((1-curl)*w) + " " + (x*h)
+                    ? pairPoint(x,y,curl,w,h,outerSocket)
                     : (x*w) + " " + (depth*h);
             }
             if (surface.button.beanFacesLeft) {
@@ -59,7 +72,7 @@ Item {
             fillColor: surface.button.plasticFace ? surface.button.plasticMaterial.recess : surface.button.idleFillColor
             strokeColor: surface.button.idleBorderColor
             strokeWidth: 1
-            PathSvg { path: surface.outline(socket.width, socket.height) }
+            PathSvg { path: surface.outline(socket.width, socket.height, true) }
         }
     }
 

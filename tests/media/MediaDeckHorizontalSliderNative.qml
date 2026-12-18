@@ -81,6 +81,29 @@ ShellRoot {
             && x - (button.x + button.width) === 2
             && source.x - (x + outer.width) === 2;
     }
+    function verifyWritingCaret(query) {
+        const caret = named(browser,"mediaDeckSearchWritingCaret");
+        if (!verify(caret && !caret.visible && caret.input === query,
+                    "writing hand waits for editable search focus")) return false;
+        const before = searches;
+        if (!verify(native.typeSearch(query) && browser.searchEditing
+                    && browser.queryText.toLowerCase() === "hi" && searches === before+1
+                    && caret.visible && caret.typingRecently,
+                    "the familiar writing cursor appears while typing and Return still searches once")) return false;
+        const afterText = caret.x;
+        query.cursorPosition = 0;
+        if (!verify(caret.x < afterText && caret.x === query.x + query.cursorRectangle.x-1,
+                    "writing hand tracks the actual insertion point")) return false;
+        query.select(0,1);
+        if (!verify(query.selectedText.toLowerCase() === "h" && caret.visible,
+                    "search selection is still native")) return false;
+        browserDeck.catalogSource = "direct-stream";
+        if (!verify(query.readOnly && !caret.visible, "Preset read-only field does not show a writing caret"))
+            return false;
+        browserDeck.catalogSource = "local-mpd";
+        query.cursorPosition = query.text.length;
+        return true;
+    }
     function verifyFaceKeys() {
         const a = named(browser, "mediaDeckBrowserSelectKey");
         const b = named(browser, "mediaDeckBrowserBackKey");
@@ -191,6 +214,10 @@ ShellRoot {
                                 && facet.notch === 2
                                 && Qt.colorEqual(facet.highlight, Qt.alpha(Colors.shelfPlastic.highlight, 0.58)))
                             && !named(vs, "plasticInsetOuterFacet"), "two-pixel screen-plastic reflection outside each cut")) return;
+                const diagonals = [bevel].concat(rails).map(inset => named(inset, "plasticInsetInnerCornerFacets"));
+                if (!verify(diagonals.every((facet, index) => facet && facet.visible && facet.start === 1.5
+                            && facet.end === (index === 0 ? 4.5 : 2.5))
+                            && !named(vs, "plasticInsetInnerCornerFacets"), "search and sliders get scaled inside cuts; mixer unchanged")) return;
                 if (!verify(clearance(browser), "two pixels clear of each full-size search key")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 if (!verify(!named(browser, "mediaDeckNavigationDial")
@@ -205,8 +232,7 @@ ShellRoot {
                             && outline.border.width === 1 && outline.width === wash.width,
                             "pressed orange stroke follows center wash, not outer socket")) return;
                 joystick.dragging = false;
-                if (!verify(native.typeSearch(query) && browser.searchEditing && browser.queryText.toLowerCase() === "hi"
-                            && searches === 1 && bevel.lipWidth === 2,"search focus, typing and Return")) return;
+                if (!verify(verifyWritingCaret(query) && bevel.lipWidth === 2,"search focus, typing and Return")) return;
                 const pickSlot = named(picker,"selectorInsetVerticalTrack");
                 if (!verify(native.vertical(pickSlot) && browserDeck.browseIndex !== 3 && trackRequests > 0
                             && searches === 1, "track gesture: index=" + browserDeck.browseIndex
@@ -231,7 +257,7 @@ ShellRoot {
                 if (!verify(gs.currentValue===1 && volumeRequests===3 && gain.epoch==="" && gain.gain===-1,"gain key/no owner writes")) return;
                 if (!verifyFaceKeys()) return;
                 seek.width = 250; gain.width = 300; browser.width = 304;
-                browser.queryText = "";
+                browser.queryText = ""; query.focus = false;
                 phase++;
             } else {
                 if (!verify(st.width<250 && gt.width<200 && sth.rotation===0 && gh.rotation===0,"compact dimensions")) return;
@@ -242,8 +268,7 @@ ShellRoot {
                         "compact seek x drag")) return;
                 if (!verify(native.drag(gt,1,Math.round(gt.width)-1) && gs.currentValue===100 && volumeRequests===4,
                         "compact gain x drag")) return;
-                if (!verify(clearance(browser) && native.typeSearch(query)
-                            && browser.queryText.toLowerCase() === "hi" && searches === 2,
+                if (!verify(clearance(browser) && verifyWritingCaret(query) && searches === 2,
                             "compact search still focuses, types and submits with two-pixel clearance")) return;
                 if (!verifyFaceKeys()) return;
                 console.info("HIFI_BROWSER_FACE_NATIVE_PASS", browser.width);

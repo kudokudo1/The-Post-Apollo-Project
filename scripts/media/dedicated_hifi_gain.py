@@ -17,6 +17,7 @@ import subprocess
 MPD = Path("/usr/bin/mpd")
 OUTPUT_NAME = "post-apollo-hifi-owned"
 WEATHER_OUTPUT_NAME = "post-apollo-weather-radio-owned"
+DECK_RADIO_OUTPUT_NAME = "post-apollo-hifi-radio-owned"
 CONFIG_NAME = "hifi-mpd.conf"
 SOCKET_NAME = "hifi-mpd.sock"
 
@@ -40,7 +41,7 @@ def dedicated_config(runtime: Path, *, target: str, music: Path | None = None,
                      output_name: str = OUTPUT_NAME) -> str:
     """Construct a one-output config, but do not write it or launch anything."""
     root = _runtime(runtime)
-    if output_name not in (OUTPUT_NAME, WEATHER_OUTPUT_NAME):
+    if output_name not in (OUTPUT_NAME, WEATHER_OUTPUT_NAME, DECK_RADIO_OUTPUT_NAME):
         raise HifiGainError("Unrecognized independent output identity")
     if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", target):
         raise HifiGainError("Hi-Fi output target is not an explicit node name")

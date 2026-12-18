@@ -15,6 +15,30 @@ Item {
     readonly property bool searchEditing: searchInput.activeFocus
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
+    readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
+    readonly property var viewLabels: ["Source", "·", "Results", "·", "Now"]
+    function canActivateFaceKey(letter) {
+        if (!localBrowser) return false;
+        switch (letter) {
+        case "A": return !!deckHost.highlightedItem?.ref && !controller.busy;
+        case "B": return deckHost.navigationZone > 0;
+        case "X": return !!deckHost.browserLoadCandidate && !controller.busy && !deckHost.pendingLoadController;
+        case "Y": return true;
+        default: return false;
+        }
+    }
+
+    function activateFaceKey(letter) {
+        if (!canActivateFaceKey(letter)) return false;
+        switch (letter) {
+        case "A": deckHost.selectHighlighted(); break;
+        case "B": deckHost.navigationZone--; break;
+        case "X": deckHost.enterHighlighted(); break;
+        case "Y": deckHost.navigationZone = (deckHost.navigationZone + 1) % 3; break;
+        }
+        return true;
+    }
+
     Item {
         id: searchRow
         readonly property int flankOffset: 2
@@ -161,110 +185,100 @@ Item {
             }
         }
 
-        // Smaller horizontal encoder: SOURCE / RESULTS / NOW.
+        // The diamond takes the former dial and action column. On narrow
+        // decks it scales inside that space; the track and thumbstick keep their hardware.
         Item {
-            width: 110
+            id: faceControls
+            objectName: "mediaDeckBrowserFaceControls"
+            width: Math.max(0, navigationRig.width - resultSlider.width - 150 - 2*navigationRig.spacing)
             height: navigationRig.height
-            // Availability turns off the lamps, not the molded hardware.
-            SelectorDial {
-                id: navigationDial
-                fixedBackplateColor: tuningJoystick.backplateColor
-                objectName: "mediaDeckNavigationDial"
-                anchors.centerIn: parent
-                scale: 0.77
-                labelText: "HORIZONTAL"
-                options: ["SOURCE", "RESULTS", "NOW"]
-                currentIndex: bay.deckHost.navigationZone
-                interactive: bay.enabled && bay.deckHost.transportMode === "mpd" && options.length > 1
-                accentColor: Colors.cyan
-                markerColor: Colors.orange
-                onSelectionRequested: function(index, value) {
-                    if (interactive) bay.deckHost.navigationZone = index;
+
+            Item {
+                id: diamond
+                objectName: "mediaDeckBrowserFaceDiamond"
+                anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 2 }
+                readonly property int keySize: Math.max(18, Math.min(36, Math.floor((faceControls.width-8)/3)))
+                readonly property int step: keySize + 4
+                width: 2*step + keySize
+                height: width
+
+                Repeater {
+                    model: [
+                        { key: "X", name: "Load selection", object: "mediaDeckBrowserLoadKey", column: 1, row: 0 },
+                        { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey", column: 0, row: 1 },
+                        { key: "A", name: "Select highlighted item", object: "mediaDeckBrowserSelectKey", column: 2, row: 1 },
+                        { key: "B", name: "Back one view", object: "mediaDeckBrowserBackKey", column: 1, row: 2 }
+                    ]
+                    ActionButton {
+                        required property var modelData
+                        objectName: modelData.object
+                        idleFillColor: bay.plasticMaterial.base
+                        idleBorderColor: bay.plasticMaterial.edge
+                        moldedInkStates: bay.moldedKeys
+                        plasticMaterial: bay.moldedKeys ? ({
+                            base: idleFillColor, edge: idleBorderColor,
+                            highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                        }) : null
+                        x: modelData.column * diamond.step
+                        y: modelData.row * diamond.step
+                        width: diamond.keySize
+                        height: diamond.keySize
+                        label: modelData.key
+                        labelPixelSize: 13
+                        contentPadding: 3
+                        available: bay.canActivateFaceKey(modelData.key)
+                        activeFocusOnTab: available || activeFocus
+                        onAvailableChanged: if (!available && activeFocus) focus = false
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.name
+                        Accessible.onPressAction: bay.activateFaceKey(modelData.key)
+                        onClicked: bay.activateFaceKey(modelData.key)
+                        Keys.onPressed: event => {
+                            if (event.modifiers !== Qt.NoModifier
+                                || ![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return;
+                            event.accepted = true;
+                            if (!event.isAutoRepeat) bay.activateFaceKey(modelData.key);
+                        }
+                    }
                 }
             }
-        }
 
-        // Ordinary action buttons between the small encoder and the tuner.
-        Column {
-            id: mediaActionColumn
-            width: Math.max(90, navigationRig.width - 40 - 110 - 150
-                                - 3 * navigationRig.spacing)
-            height: navigationRig.height
-            spacing: 6
+            Row {
+                id: viewLegend
+                objectName: "mediaDeckBrowserViewLegend"
+                anchors { top: diamond.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 2 }
+                spacing: 2
+                Repeater {
+                    model: bay.viewLabels
+                    GohuText {
+                        required property int index
+                        required property string modelData
+                        objectName: index % 2 ? "" : "mediaDeckBrowserView_" + modelData
+                        readonly property bool lit: bay.localBrowser && bay.deckHost.navigationZone * 2 === index
+                        text: modelData
+                        color: lit ? Colors.yellow : Colors.orange
+                        opacity: lit ? 1 : bay.decorationOpacity * 0.58
+                        font.pixelSize: 9
+                    }
+                }
+            }
 
             ActionButton {
+                anchors { top: viewLegend.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 3 }
                 idleFillColor: bay.plasticMaterial.base
+                idleBorderColor: bay.plasticMaterial.edge
                 moldedInkStates: bay.moldedKeys
                 plasticMaterial: bay.moldedKeys ? ({
                     base: idleFillColor, edge: idleBorderColor,
                     highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
-                    }) : null
-                idleBorderColor: bay.plasticMaterial.edge
-                width: parent.width; height: 42
-                label: "SELECT"
-                objectName: "mediaDeckBrowserSelectKey"
-                labelPixelSize: 12
-                available: (!bay.moldedKeys || bay.enabled) && !!bay.deckHost.highlightedItem && !bay.controller.busy
-                           && bay.deckHost.transportMode === "mpd"
-                onClicked: bay.deckHost.selectHighlighted()
-            }
-            ActionButton {
-                idleFillColor: bay.plasticMaterial.base
-                moldedInkStates: bay.moldedKeys
-                plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: idleBorderColor,
-                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
-                    }) : null
-                idleBorderColor: bay.plasticMaterial.edge
-                width: parent.width; height: 42
-                label: "ENTER"
-                labelPixelSize: 12
-                available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy && bay.deckHost.transportMode === "mpd"
-                onClicked: bay.deckHost.enterHighlighted()
-            }
-            ActionButton {
-                idleFillColor: bay.plasticMaterial.base
-                moldedInkStates: bay.moldedKeys
-                plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: idleBorderColor,
-                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
-                    }) : null
-                idleBorderColor: bay.plasticMaterial.edge
-                width: parent.width; height: 42
-                label: "LOAD"
-                labelPixelSize: 12
-                available: (!bay.moldedKeys || bay.enabled) && !!bay.controller.selection
-                           && (bay.controller.selection.source === "local-mpd"
-                               || bay.controller.selection.source === "direct-stream"
-                               || bay.controller.selection.source === "radio-browser")
-                           && !bay.controller.busy
-                           && bay.deckHost.transportMode === "mpd"
-                onClicked: bay.deckHost.loadStaged()
-            }
-            ActionButton {
-                idleFillColor: bay.plasticMaterial.base
-                moldedInkStates: bay.moldedKeys
-                plasticMaterial: bay.moldedKeys ? ({
-                    base: idleFillColor, edge: idleBorderColor,
-                    highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
-                    }) : null
-                idleBorderColor: bay.plasticMaterial.edge
-                width: parent.width
+                }) : null
+                width: Math.min(parent.width, 76)
                 height: 16
                 visible: bay.deckHost.catalogSource === "radio-browser"
                 label: "NEXT 50"
                 labelPixelSize: 9
-                available: (!bay.moldedKeys || bay.enabled) && !!bay.deckHost.nextBrowseCursor && !bay.controller.busy
+                available: bay.localBrowser && !!bay.deckHost.nextBrowseCursor && !bay.controller.busy
                 onClicked: bay.deckHost.nextRadioPage()
-            }
-            GohuText {
-                width: parent.width
-                visible: bay.deckHost.catalogSource !== "radio-browser"
-                horizontalAlignment: Text.AlignHCenter
-                opacity: bay.decorationOpacity
-                text: "SHIFT / SELECT"
-                color: Colors.orange
-                font.pixelSize: 9
             }
         }
 

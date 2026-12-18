@@ -401,43 +401,28 @@ PanelWindow {
             browserStatus = "SELECT UNAVAILABLE";
     }
 
-    function loadStaged() {
-        if (!headless.selection
-                || (headless.selection.source !== "local-mpd"
-                    && headless.selection.source !== "direct-stream"
-                    && headless.selection.source !== "radio-browser")) {
-            browserStatus = "STAGED SOURCE CANNOT LOAD INTO MPD";
-            return;
-        }
-        if (queueFromBrowser(headless,headless.selection))
-            browserStatus = "LOAD REQUESTED / PLAY SEPARATELY";
-        else if (!browserStatus.startsWith("STOP CURRENT"))
-            browserStatus = "LOAD UNAVAILABLE";
+    function isLoadableBrowserRef(ref) {
+        return !!ref && ref.source === catalogSource
+            && (ref.source === "local-mpd" || ref.source === "direct-stream" || ref.source === "radio-browser");
     }
 
+    // Results can confirm the staged item in this catalog, or its current
+    // highlight. Source and Now never silently cue an unseen item.
+    readonly property var browserLoadCandidate: navigationZone !== 1 ? null
+        : isLoadableBrowserRef(headless.selection) ? headless.selection
+        : isLoadableBrowserRef(highlightedItem?.ref) ? highlightedItem.ref : null
+
     function enterHighlighted() {
-        if (navigationZone === 0) {
-            toggleCatalogSource();
-            return;
+        const ref = browserLoadCandidate;
+        if (!ref || transportMode !== "mpd" || headless.busy || pendingLoadController)
+            return false;
+        if (queueFromBrowser(headless, ref)) {
+            browserStatus = "LOAD REQUESTED / PLAY SEPARATELY";
+            return true;
         }
-        if (navigationZone === 2) {
-            navigationZone = 1;
-            return;
-        }
-        const item = highlightedItem;
-        if (!item || !item.ref) {
-            browserStatus = "NO RESULT TO OPEN";
-            return;
-        }
-        if (item.ref.source === "youtube") {
-            browserStatus = "YOUTUBE IS CATALOG-ONLY / NO PLAYBACK";
-            return;
-        }
-        const requested = queueFromBrowser(headless,item.ref);
-        if (requested)
-            browserStatus = "ENTER / LOAD REQUESTED / PRESS PLAY";
-        else if (!browserStatus.startsWith("STOP CURRENT"))
-            browserStatus = "ENTER / LOAD UNAVAILABLE";
+        if (!browserStatus.startsWith("STOP CURRENT"))
+            browserStatus = "LOAD UNAVAILABLE";
+        return false;
     }
 
     // Operator-selected initial radio station, not a searchable catalog.
@@ -1382,7 +1367,7 @@ PanelWindow {
                                 deck.navigationZone + (event.key === Qt.Key_Right ? 1 : -1)));
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            deck.enterHighlighted();
+                            browserControls.activateFaceKey("X");
                             event.accepted = true;
                         }
                     }

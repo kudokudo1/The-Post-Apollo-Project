@@ -10,6 +10,7 @@ ShellRoot {
     property int step: 0
     property string renderedFacetMode: ""
     property string testedCastMode: ""
+    property string testedFaceMode: ""
     property bool capturing: false
     property var disabledGlows: []
     property string baselineGeometry: ""
@@ -202,10 +203,48 @@ ShellRoot {
                         "only the inter-screen gap and overall chassis gain four pixels")) return;
                 console.info("HIFI_SCREEN_GAP_FOUR_PASS", mode, frame.width, frame.height,
                     h.rect(display,frame), h.rect(cassette,frame));
-                const dialPlate = h.find(deck.contentItem,"selectorDialFixedBackplate");
-                const joystickPlate = h.find(deck.contentItem,"selectorJoystickSocketBacking");
-                if (!h.require(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),
-                               "shared fixed dial/joystick backplate paint")) return;
+                const diamond = h.find(deck.contentItem,"mediaDeckBrowserFaceDiamond");
+                const thumbstick = h.find(deck.contentItem,"selectorJoystickSocketBacking");
+                const view = h.find(deck.contentItem,"mediaDeckBrowserViewLegend");
+                if (!h.require(diamond && thumbstick && view && view.y > diamond.y + diamond.height
+                        && diamond.width <= diamond.parent.width && !h.find(deck.contentItem,"mediaDeckNavigationDial"),
+                        "four-key face and inline view legend fit beside the original thumbstick")) return;
+                if (h.testedFaceMode !== mode) {
+                    const source = deck.catalogSource;
+                    const controller = deck.headless;
+                    const stored = controller.snapshot;
+                    const zone = deck.navigationZone;
+                    const keys = ["Select","Back","Load","View"].map(name =>
+                        h.find(deck.contentItem,"mediaDeckBrowser" + name + "Key"));
+                    if (!h.require(keys.every(key => !!key), "mounted face keys")) return;
+                    if (mode === "mpd") {
+                        deck.navigationZone = 1;
+                        const staged = {source, kind:"track", id:"fictional-staged"};
+                        const highlight = deck.highlightedItem.ref.id;
+                        controller.snapshot = Object.assign({}, stored, {selection: staged});
+                        if (!h.require(deck.browserLoadCandidate.id === staged.id && keys[2].available,
+                                "Results prefers the staged item")) return;
+                        keyInput.mouseClick(keys[3], keys[3].width/2, keys[3].height/2);
+                        if (!h.require(deck.navigationZone === 2 && !keys[2].available
+                                && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;
+                        keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
+                        if (!h.require(deck.navigationZone === 1 && deck.browserLoadCandidate.id === staged.id,
+                                "Back returns to Results and preserves staging")) return;
+                        controller.snapshot = Object.assign({}, stored, {selection: {source:"radio-browser", id:"fictional-stale"}});
+                        if (!h.require(deck.browserLoadCandidate.id === highlight && keys[2].available,
+                                "A stale selection from another source cannot load")) return;
+                        keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
+                        if (!h.require(deck.navigationZone === 0 && deck.browserLoadCandidate === null
+                                && !keys[2].available && deck.catalogSource === source
+                                && deck.pendingLoadController === null,
+                                "Back preserves source and loading authority")) return;
+                        controller.snapshot = stored;
+                        deck.navigationZone = zone;
+                    } else if (!h.require(keys.every(key => !key.available), "Empress has no local browser actions"))
+                        return;
+                    h.testedFaceMode = mode;
+                    console.info("HIFI_BROWSER_FACE_REAL_DECK_PASS", mode, frame.width);
+                }
                 console.info("HIFI_POCKET_PIXEL_RECTS", mode, h.rect(display,frame), h.rect(cassette,frame));
                 h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));

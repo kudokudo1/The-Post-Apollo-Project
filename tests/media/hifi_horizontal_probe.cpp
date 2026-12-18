@@ -33,6 +33,18 @@ public:
   QTest::mouseRelease(w,Qt::LeftButton,Qt::NoModifier,b);
   return true;
  }
+ Q_INVOKABLE bool activate(QQuickItem *item, bool keyboard) {
+  auto *window=item ? item->window() : nullptr;
+  if (!window || QGuiApplication::platformName()!="offscreen") return false;
+  if (keyboard) {
+    item->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+  } else {
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      item->mapToScene({item->width()/2,item->height()/2}).toPoint());
+  }
+  return true;
+ }
  Q_INVOKABLE bool typeSearch(QQuickItem *field) {
   auto *w=field ? field->window() : nullptr;
   if (!w || QGuiApplication::platformName()!="offscreen") return false;

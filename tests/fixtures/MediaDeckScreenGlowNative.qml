@@ -149,12 +149,17 @@ ShellRoot {
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactMaterial.base);
                 keyInput.mousePress(key, downX, downY);
+                console.info("HIFI_TRANSPORT_HELD", mode, appearsEnabled, key.pressed, key.hovered, cap.y,
+                    cap.height, restHeight, shade.visible, shade.opacity, rim.active, halo.requestedVisible,
+                    halo.color, glyph.ink);
                 const held = key.pressed && cap.y === 6 && cap.height === restHeight
                     && shade.visible && shade.opacity === 0.34 && rim.active
                     && halo.requestedVisible && Qt.colorEqual(halo.color, Components.Colors.magenta)
                     && Qt.colorEqual(glyph.ink, Components.Colors.black);
                 keyInput.mouseRelease(key, -10, -10);
                 keyInput.mouseMove(key, -10, -10);
+                console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height,
+                    shade.visible, rim.active, halo.requestedVisible, glyph.ink);
                 const released = !key.pressed && cap.y === 2 && cap.height === restHeight
                     && !shade.visible && !rim.active && !halo.requestedVisible
                     && Qt.colorEqual(glyph.ink, Components.Colors.white);

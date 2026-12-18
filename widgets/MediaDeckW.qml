@@ -992,7 +992,7 @@ PanelWindow {
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
     readonly property int bottomClearance: Math.max(0, shadowOutputHeight - panelTopMargin - chassisHeight)
     readonly property int castBottom: Math.min(21, bottomClearance)
-    readonly property int jackHeadHeight: 32
+    readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
     readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
     readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
@@ -1175,8 +1175,23 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
             source: parent.visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
-            sourceSize: Qt.size(60, 64)
+            sourceSize: Qt.size(parent.width * 2, height * 2)
             fillMode: Image.PreserveAspectFit
+            PlasticGrain {
+                objectName: "mediaDeckUnderbodyJackGrain"
+                anchors.fill: parent
+                visible: parent.status === Image.Ready
+                strength: 0.11
+                density: 0.075
+                mottleStrength: 0.040
+                // Restrict grain to the plastic; keep the metal and cord clear.
+                clipPolygons: [
+                    [[4.8, 6.6], [25.2, 6.6], [27, 9.5], [27, 26.8],
+                     [21.8, 32], [8.2, 32], [3, 26.8], [3, 9.5]],
+                    [[10.4, 33], [19.6, 33], [19.95, 36.7],
+                     [18.45, 45.9], [11.55, 45.9], [10.05, 36.7]]
+                ]
+            }
         }
     }
 

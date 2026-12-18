@@ -25,6 +25,45 @@ PanelWindow {
         return true;
     }
 
+    property bool hifiOutputOpen: false
+    property var hifiOutputHighlight: null
+    readonly property var hifiOutputRows: hifiSetup.outputOptions
+    readonly property int hifiOutputIndex: hifiOutputRows.indexOf(hifiOutputHighlight)
+    readonly property bool hifiOutputCanChoose: hifiOutputOpen && hifiSetup.canRequestOutput(hifiOutputHighlight)
+    readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && hifiSetup.outputChoiceAvailable
+    readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible && jackPlug.status === Image.Ready
+    readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
+
+    function highlightHifiOutput(index) {
+        if (!hifiOutputOpen || index < 0 || index >= hifiOutputRows.length) return false;
+        hifiOutputHighlight = hifiOutputRows[index];
+        return true;
+    }
+
+    function toggleHifiOutput() {
+        if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
+        if (!hifiOutputCanOpen) return false;
+        hifiOutputOpen = true;
+        const currentIndex = hifiOutputRows.indexOf(hifiSetup.output);
+        highlightHifiOutput(currentIndex >= 0 ? currentIndex : 0);
+        controlKeys.forceActiveFocus(Qt.OtherFocusReason);
+        return true;
+    }
+
+    function chooseHifiOutput(node) {
+        if (!hifiOutputOpen || !hifiSetup.requestOutput(node)) return false;
+        hifiOutputHighlight = node;
+        return true;
+    }
+
+    function dismissHifiScreenOrMenus() {
+        if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
+        return deckFrame.dismissMenus();
+    }
+
+    onHifiOutputCanOpenChanged: if (!hifiOutputCanOpen) hifiOutputOpen = false
+    onHifiOutputOpenChanged: if (!hifiOutputOpen) hifiOutputHighlight = null
+
     property bool deckQueueOpen: false
     property int deckQueueViewZone: 1
     property string deckQueueSelection: ""
@@ -1129,6 +1168,25 @@ PanelWindow {
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
+        // Only the rendered hardware head joins the shell input region.
+        JackInputBand { inset: 7; start: 2; length: 4 }
+        JackInputBand { inset: 5; start: 6; length: 3 }
+        JackInputBand { inset: 3; start: 9; length: 18 }
+        JackInputBand { inset: 5; start: 27; length: 2 }
+        JackInputBand { inset: 7; start: 29; length: 4 }
+        JackInputBand { inset: 10; start: 33; length: 7 }
+        JackInputBand { inset: 11; start: 40; length: 4 }
+        JackInputBand { inset: 12; start: 44; length: 3 }
+    }
+    component JackInputBand: Region {
+        required property int inset
+        required property int start
+        required property int length
+        x: jackHousing.x + inset
+        y: jackHousing.y + start
+        width: deck.jackOutputUsable ? jackHousing.width - 2 * inset : 0
+        height: deck.jackOutputUsable ? length : 0
+        intersection: Intersection.Combine
     }
     color: "transparent"
     exclusiveZone: 0
@@ -1145,7 +1203,14 @@ PanelWindow {
         sequence: "Esc"
         context: Qt.WindowShortcut
         enabled: deck.menuOpen
-        onActivated: if (!deckFrame.dismissMenus()) deck.closeRequested()
+        onActivated: if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested()
+    }
+
+    Shortcut {
+        sequence: "Alt+O"
+        context: Qt.WindowShortcut
+        enabled: deck.hifiOutputShortcutAvailable
+        onActivated: deck.toggleHifiOutput()
     }
 
     anchors {
@@ -1256,17 +1321,16 @@ PanelWindow {
         }
     }
 
-    // The passive hardware extends only the transparent margin, not the
-    // chassis or its original input region. Short displays get less cable.
+    // The output launcher is the plug, not the decorative dangling cord.
+    // Short displays get less cable; Alt+O opens the menu if the plug won't fit.
     Item {
+        id: jackHousing
         objectName: "mediaDeckUnderbodyJack"
         x: deckFrame.x + housing.cut + 7
         y: deckFrame.y + deckFrame.height - deck.jackOverlap
         width: 30
         height: deck.jackHeadHeight + deck.jackCordLength
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
-        enabled: false
-
         Item {
             objectName: "mediaDeckUnderbodyJackCord"
             anchors.horizontalCenter: parent.horizontalCenter
@@ -1293,6 +1357,7 @@ PanelWindow {
             }
         }
         Image {
+            id: jackPlug
             objectName: "mediaDeckUnderbodyJackPlug"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
@@ -1316,6 +1381,22 @@ PanelWindow {
                      [11.32, 38.5], [10.25, 36.6]]
                 ]
             }
+        }
+        MouseArea {
+            objectName: "mediaDeckJackOutputKey"
+            anchors.fill: jackPlug
+            enabled: deck.jackOutputUsable
+            activeFocusOnTab: enabled
+            acceptedButtons: Qt.LeftButton
+            hoverEnabled: enabled
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Choose dedicated Hi-Fi output"
+            Accessible.onPressAction: if (enabled) deck.toggleHifiOutput()
+            Keys.onReturnPressed: if (enabled) deck.toggleHifiOutput()
+            Keys.onEnterPressed: if (enabled) deck.toggleHifiOutput()
+            Keys.onSpacePressed: if (enabled) deck.toggleHifiOutput()
+            onClicked: deck.toggleHifiOutput()
         }
     }
 
@@ -1437,6 +1518,7 @@ PanelWindow {
                     anchors { left: parent.left; top: parent.top }
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "HI-FI / WEATHER RADIO"
+                            : deck.hifiOutputOpen ? "HI-FI / OUTPUT"
                             : deck.deckQueueOpen ? "HI-FI / MUSIC QUEUE" : "HI-FI / MUSIC BROWSER")
                         : "DISPLAY / EXTERNAL PLAYER"
                     color: Colors.cyan
@@ -1445,10 +1527,11 @@ PanelWindow {
                 HiFiScreenText {
                     objectName: "mediaDeckDisplayTrack"
                     anchors { top: parent.top; topMargin: 27; left: parent.left
-                              right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
+                              right: deck.hifiOutputOpen ? outputBack.left : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: deck.hifiOutputOpen || hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ((deck.weatherBrowserVisible ? "HI-FI NOW: " : "NOW: ") + (deck.playbackController.loaded
+                        ? (deck.hifiOutputOpen ? "SELECTED HI-FI OUTPUT // " + hifiSetup.outputName(hifiSetup.output)
+                           : (deck.weatherBrowserVisible ? "HI-FI NOW: " : "NOW: ") + (deck.playbackController.loaded
                             ? String(deck.playbackController.loaded.item.title || "LOADED")
                             : "NO CASSETTE LOADED"))
                         : (mediaAdapter.connected
@@ -1460,10 +1543,11 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 49; left: parent.left
-                              right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
+                              right: deck.hifiOutputOpen ? outputBack.left : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: deck.hifiOutputOpen || hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? ((deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
+                        ? (deck.hifiOutputOpen ? "THIS DOES NOT CHANGE SYSTEM SOUND"
+                           : (deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
                            + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))
                         : ("MPRIS / " + deck.empressAudioStatus)
                     color: Colors.orange
@@ -1472,10 +1556,11 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     anchors { top: parent.top; topMargin: 71; left: parent.left
-                              right: hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
+                              right: deck.hifiOutputOpen ? outputBack.left : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: deck.hifiOutputOpen || hifiSetup.visible || empressAudioRail.visible ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "LOWER KEYS / WEATHER PLAY · PAUSE · STOP"
+                           : deck.hifiOutputOpen ? "OUTPUTS / " + deck.hifiOutputRows.length
                            : "RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
                         : "CONTROLS THE CHOSEN STREAM"
@@ -1494,6 +1579,7 @@ PanelWindow {
                     owner: deck.dedicatedSetupOwner
                     material: deck.plasticMaterial
                     managedMode: deck.splitHifiPlayers
+                    outputView: deck.hifiOutputOpen
                     onFolderSelected: {
                         // The managed player has a fixed root once started.
                         // Never pretend its old results came from a new folder.
@@ -1505,6 +1591,24 @@ PanelWindow {
                         browserControls.queryText = "";
                         deck.searchLibrary();
                     }
+                }
+
+                ActionButton {
+                    id: outputBack
+                    objectName: "mediaDeckOutputBack"
+                    anchors { top: parent.top; topMargin: 27; right: parent.right }
+                    width: 68
+                    height: 24
+                    visible: deck.hifiOutputOpen
+                    available: visible
+                    label: "BACK"
+                    labelPixelSize: 10
+                    idleFillColor: deck.plasticMaterial.base
+                    idleBorderColor: deck.plasticMaterial.edge
+                    plasticMaterial: deck.plasticMaterial
+                    moldedInkStates: true
+                    Accessible.name: "Close Hi-Fi output menu"
+                    onLeftClicked: deck.hifiOutputOpen = false
                 }
 
                 Column {
@@ -1578,7 +1682,8 @@ PanelWindow {
                     }
                     visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible
                     clip: true
-                    readonly property int activeIndex: deck.deckQueueOpen ? deck.deckQueueIndex : deck.browseIndex
+                    readonly property int activeIndex: deck.hifiOutputOpen ? deck.hifiOutputIndex
+                        : deck.deckQueueOpen ? deck.deckQueueIndex : deck.browseIndex
                     onActiveIndexChanged: scrollToActive()
                     function scrollToActive() {
                         if (!visible || activeIndex < 0) return;
@@ -1595,9 +1700,11 @@ PanelWindow {
                         width: resultViewport.width
                         spacing: 2
                         Repeater {
-                            model: deck.deckQueueOpen ? deck.deckQueueRows : deck.browseItems
+                            model: deck.hifiOutputOpen ? deck.hifiOutputRows
+                                : deck.deckQueueOpen ? deck.deckQueueRows : deck.browseItems
                             Rectangle {
                                 id: resultRow
+                                objectName: (deck.hifiOutputOpen ? "mediaDeckHifiOutputRow_" : "mediaDeckResultRow_") + index
                                 required property int index
                                 required property var modelData
                                 width: resultList.width
@@ -1605,8 +1712,7 @@ PanelWindow {
                                 radius: 2
                                 color: index === resultViewport.activeIndex ? "#34233D" : "transparent"
                                 readonly property bool streamItem: String(modelData.ref?.id || "").includes("://")
-                                objectName: "mediaDeckResultRow_" + index
-                                readonly property bool radioStationRow: !deck.deckQueueOpen
+                                readonly property bool radioStationRow: !deck.hifiOutputOpen && !deck.deckQueueOpen
                                     && modelData.ref?.source === "radio-browser" && modelData.ref?.kind === "station"
                                 readonly property bool savedStation: radioStationRow
                                     && deck.favoriteStationIds.has(modelData.ref.id)
@@ -1635,8 +1741,13 @@ PanelWindow {
                                     font.pixelSize: 11
                                 }
                                 TapHandler {
-                                    enabled: deck.deckQueueOpen
-                                    onTapped: deck.highlightDeckQueue(resultRow.index)
+                                    enabled: deck.deckQueueOpen || deck.hifiOutputOpen
+                                    onTapped: {
+                                        if (deck.hifiOutputOpen) {
+                                            deck.highlightHifiOutput(resultRow.index);
+                                            deck.chooseHifiOutput(resultRow.modelData);
+                                        } else deck.highlightDeckQueue(resultRow.index);
+                                    }
                                 }
                                 HiFiScreenText {
                                     id: resultInk
@@ -1654,10 +1765,14 @@ PanelWindow {
                                     font.pixelSize: 11
                                     text: (resultRow.radioStationRow ? ""
                                         : resultRow.index === resultViewport.activeIndex ? "▶ " : "  ")
-                                        + (deck.deckQueueOpen ? (resultRow.index + 1) + "  " : "")
-                                        + (deck.deckQueueOpen && resultRow.streamItem
-                                            ? "LIVE STREAM" : String(resultRow.modelData.title || "(UNTITLED)"))
-                                        + (resultRow.modelData.artist ? " / " + String(resultRow.modelData.artist) : "")
+                                        + (deck.hifiOutputOpen
+                                            ? hifiSetup.outputName(resultRow.modelData)
+                                              + (resultRow.modelData === hifiSetup.output ? " / SELECTED"
+                                                  : !resultRow.modelData.ready || !resultRow.modelData.audio ? " / UNAVAILABLE" : "")
+                                            : (deck.deckQueueOpen ? (resultRow.index + 1) + "  " : "")
+                                              + (deck.deckQueueOpen && resultRow.streamItem
+                                                  ? "LIVE STREAM" : String(resultRow.modelData.title || "(UNTITLED)"))
+                                              + (resultRow.modelData.artist ? " / " + String(resultRow.modelData.artist) : ""))
                                     color: resultRow.savedStation ? Colors.magenta
                                         : resultRow.index === resultViewport.activeIndex ? Colors.orange : Colors.white
                                     elide: Text.ElideRight
@@ -1680,8 +1795,11 @@ PanelWindow {
                     id: browserFooter
                     objectName: "mediaDeckDeferredBrowserStatus"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    text: deck.transportMode === "mpd"
+                    text: (deck.hifiOutputShortcutAvailable && !deck.hifiOutputOpen ? "ALT+O OUTPUT / " : "")
+                        + (deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
+                           : deck.hifiOutputOpen ? (deck.hifiOutputRows.length
+                               ? "CHOOSE DEDICATED OUTPUT / ESC TO GO BACK" : "NO PHYSICAL OUTPUTS FOUND")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
                                ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
                            : deck.hifiEjectCheckAllowed && deck.hifiEjectStatus
@@ -1696,7 +1814,7 @@ PanelWindow {
                              ? deck.dedicatedSetupOwner.failure
                              : deck.favoritesView && deck.favoriteStoreStatus ? deck.favoriteStoreStatus
                            : deck.browserStatus + " / " + headless.message)
-                        : deck.empressAudioStatus
+                        : deck.empressAudioStatus)
                     color: (headless.errorText || (deck.transportMode === "mpd" && deck.browserRouteUnavailable))
                         ? Colors.orange : Colors.cyan
                     font.pixelSize: 10
@@ -1858,7 +1976,7 @@ PanelWindow {
                         // Esc works in MPD and MPRIS. Only navigation below
                         // remains MPD-specific and search-edit guarded.
                         if (event.key === Qt.Key_Escape) {
-                            if (!deckFrame.dismissMenus()) deck.closeRequested();
+                            if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
                             event.accepted = true;
                             return;
                         }
@@ -1884,6 +2002,17 @@ PanelWindow {
                                 event.accepted = true;
                                 return;
                             }
+                        }
+                        if (deck.hifiOutputOpen) {
+                            if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                deck.highlightHifiOutput(Math.max(0, Math.min(deck.hifiOutputRows.length - 1,
+                                    deck.hifiOutputIndex + (event.key === Qt.Key_Down ? 1 : -1))));
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                deck.chooseHifiOutput(deck.hifiOutputHighlight);
+                                event.accepted = true;
+                            }
+                            return;
                         }
                         if (deck.deckQueueOpen) {
                             if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -2194,7 +2323,7 @@ PanelWindow {
                         insetPlastic: deck.sliderPlastic
                         objectName: "mediaDeckOwnedGain"
                         folderActionVisible: hifiSetup.visible
-                        folderActionAvailable: hifiSetup.canChooseFolder
+                        folderActionAvailable: !deck.hifiOutputOpen && hifiSetup.canChooseFolder
                         onFolderRequested: hifiSetup.chooseFolder()
                         anchors {
                             top: transportGrid.bottom; topMargin: 5

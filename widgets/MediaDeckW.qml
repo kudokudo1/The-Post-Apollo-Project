@@ -842,15 +842,15 @@ PanelWindow {
                             taper.addColorStop(stop[0],opacity(stop[1])))
                     } else if (edge===2) {
                         // Carry the side weight along both shoulders, then
-                        // feather it away toward the center of the upper lip.
+                        // keep a lighter continuous trace through the upper lip.
                         const top=deck.castTop
                         falloff=ctx.createLinearGradient(0,0,0,Math.max(1,h));
-                        [[0,0.06],[Math.min(0.45,(top+1)/h),0.36],[0.63,0.23],[1,0]].forEach(stop =>
+                        [[0,0.06],[Math.min(0.45,(top+1)/h),0.26],[0.63,0.19],[1,0]].forEach(stop =>
                             falloff.addColorStop(stop[0],color(stop[1])))
                         taper=ctx.createLinearGradient(0,0,w,0);
                         const shoulder=Math.min(0.13,(corner+deck.castLeft)/w);
-                        [[0,0],[shoulder,1],[0.22,0.77],[0.39,0.26],[0.50,0],
-                         [0.61,0.26],[0.78,0.77],[1-shoulder,1],[1,0]].forEach(stop =>
+                        [[0,0.68],[shoulder,1],[0.22,0.74],[0.39,0.53],[0.50,0.46],
+                         [0.61,0.53],[0.78,0.74],[1-shoulder,1],[1,0.68]].forEach(stop =>
                             taper.addColorStop(stop[0],opacity(stop[1])))
                     } else {
                         const start=edge<0 ? w : 0

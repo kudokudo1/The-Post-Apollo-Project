@@ -32,7 +32,7 @@ jobs:
           printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
           chmod +x "$work/bin/git"
           cp tests/fixtures/MediaDeckScreenGlowNative.qml "$fixture"
-          printf '%s\n' 'xwayland disable' > "$work/sway.conf"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1280x1080' > "$work/sway.conf"
           chown -R nobody "$work/home" "$work/runtime"
           install -m 755 "$(command -v sway)" "$work/sway-headless"
           runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
@@ -118,6 +118,14 @@ jobs:
                   for x in range(excluded):
                       assert alpha.getpixel((x,y)) == alpha.getpixel((alpha.width-1-x,y)) == 0, (mode,x,y)
               assert alpha.getpixel((int(cut+4),max(1,int(top/3)))) > 0, (mode,"top shoulder lost")
+              assert lower == 21, (mode,"need full lower clearance",lower)
+              upper = [alpha.getpixel((i,4)) for i in range(int(cut+2),alpha.width-int(cut+2))]
+              # The chassis starts at x=18. Compare near-edge cast, not
+              # the outermost left feather 14px away from the chassis.
+              side = alpha.getpixel((15,alpha.height//2))
+              bottom = alpha.getpixel((alpha.width//2,alpha.height-int(lower)+8))
+              assert min(upper) >= 4 and upper[len(upper)//2] < min(side,bottom), (mode,min(upper),side,bottom)
+              print(f"HIFI_CAST_WRAP_PIXEL_PASS {mode} span={len(upper)} min_top={min(upper)} side={side} bottom={bottom}")
               if lower >= 3:
                   assert alpha.getpixel((alpha.width//2,alpha.height-int(lower)+min(8,int(lower)//2))) > 0, (mode,"lower weight lost")
               print(f"HIFI_CAST_CHAMFER_PIXEL_PASS {mode} cut={cut} rise={rise} available_bottom={lower}")

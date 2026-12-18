@@ -69,7 +69,7 @@ ShellRoot {
         width: 550; height: 400; color: "#19151D"
         MediaDeckSeekBar { id: seek; x: 30; y: 45; width: 390; height: 38; exposed: true; externalMode: true; player: player }
         ApolloMixerHifiFader { id: gain; x: 30; y: 130; width: 390; height: 32; monitoring: false; horizontalPresentation: true }
-        MediaDeckBrowserControls { id: browser; searchKeyCenterX: -5.5; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
+        MediaDeckBrowserControls { id: browser; roundFaceCapColor: Colors.shelfPlastic.base; searchKeyCenterX: -5.5; moldedKeys: true; x: 15; y: 185; width: 425; height: 194; deckHost: browserDeck; controller: fakeController }
         ApolloMixerHifiFader { id: legacy; x: 450; y: 30; width: 50; height: 325; monitoring: false; horizontalPresentation: false }
     }
     function clearance(browser) {
@@ -216,8 +216,10 @@ ShellRoot {
                 && Qt.colorEqual(a.idleForegroundColor, Colors.green)
                 && [b,x,y].every(key => Qt.colorEqual(key.idleForegroundColor, key.idleContentGlowColor))
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.omnitrix,Colors.red,Colors.cyan,Colors.yellow][i])
-                    && Qt.colorEqual(key.idleFillColor,browser.plasticMaterial.base)
-                    && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight)),
+                    && Qt.colorEqual(key.idleFillColor, i === 0 ? Colors.shelfPlastic.base
+                        : i === 1 ? Qt.tint(Colors.shelfPlastic.base, Qt.alpha(Colors.red, 0.48)) : browser.plasticMaterial.base)
+                    && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight))
+                && [a,b].every(key => Qt.colorEqual(named(key,"moldedActionKeyFace").color,key.idleFillColor)),
                 "shaped hit masks; per-key idle light only, one plastic palette")) return false;
         // Scan the filled socket from the exterior. Both facing shoulders
         // should cut in more than their opposite shoulders, despite rotation.

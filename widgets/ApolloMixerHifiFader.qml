@@ -10,9 +10,13 @@ Item {
     property color levelLightColor: "transparent"
     property bool facetedGrip: false
     property var volumeActionPlastic: null
-    property bool folderActionVisible: false
-    property bool folderActionAvailable: false
-    signal folderRequested()
+    property bool rightActionVisible: false
+    property bool rightActionAvailable: false
+    property string rightActionLabel: ""
+    property string rightActionObjectName: ""
+    property string rightActionAccessibleName: ""
+    property int rightActionPreferredWidth: 0
+    signal rightActionRequested()
     required property bool monitoring
     property bool horizontalPresentation: false
     property bool dedicatedRouteOnly: false
@@ -178,17 +182,19 @@ Item {
         onValueRequested: value => strip.setGain(value)
     }
     MediaDeckVolumeAction {
-        id: folderButton
-        objectName: "hifi-select-folder"
-        visible: strip.horizontalPresentation && strip.folderActionVisible
+        id: rightButton
+        objectName: strip.rightActionObjectName
+        visible: strip.horizontalPresentation && strip.rightActionVisible
         anchors { right: parent.right; verticalCenter: refreshButton.verticalCenter }
-        width: Math.min(70, Math.max(46, Math.floor(strip.width * 0.20)))
+        width: strip.rightActionPreferredWidth > 0
+            ? Math.min(strip.rightActionPreferredWidth, Math.floor(strip.width * 0.40))
+            : Math.min(70, Math.max(46, Math.floor(strip.width * 0.20)))
         height: refreshButton.height
         moldedVolumePlastic: strip.volumeActionPlastic
-        label: "FOLDER"
-        available: visible && strip.folderActionAvailable
-        Accessible.name: "Choose the Hi-Fi Library folder"
-        onLeftClicked: if (available) strip.folderRequested()
+        label: strip.rightActionLabel
+        available: visible && strip.rightActionAvailable
+        Accessible.name: strip.rightActionAccessibleName
+        onLeftClicked: if (available) strip.rightActionRequested()
     }
     MediaDeckVolumeAction {
         id: refreshButton
@@ -198,8 +204,8 @@ Item {
         anchors.verticalCenter: strip.horizontalPresentation && moldedVolumePlastic ? scale.verticalCenter : undefined
         anchors.horizontalCenter: strip.horizontalPresentation ? undefined : parent.horizontalCenter
         anchors.right: strip.horizontalPresentation
-            ? (folderButton.visible ? folderButton.left : parent.right) : undefined
-        anchors.rightMargin: folderButton.visible ? 4 : 0
+            ? (rightButton.visible ? rightButton.left : parent.right) : undefined
+        anchors.rightMargin: rightButton.visible ? 4 : 0
         width: strip.horizontalPresentation ? moldedVolumeWidth : 86
         height: 25
         label: strip.horizontalPresentation

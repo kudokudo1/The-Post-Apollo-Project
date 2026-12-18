@@ -92,6 +92,12 @@ ShellRoot {
                 if (!verify(magentaLip && magentaLip.width === bevel.width + 2
                       && bezel.border.width === 0 && magentaLip.activeWidth === 1,
                       "magenta is now on separate engraved outside lip")) return;
+                const rails = [ss, gs, picker].map(scale => named(scale, "selectorInsetRailBevel"));
+                if (!verify(rails.every(rail => rail && rail.inside === 3
+                                && Qt.colorEqual(rail.seat, bevel.shade)
+                                && Qt.colorEqual(rail.facet, Qt.alpha(harness.finish.highlight, 0.38))
+                                && Qt.colorEqual(rail.lip, Colors.cyan))
+                            && !named(vs,"selectorInsetRailBevel"), "shared search cut material with cyan lips; mixer unchanged")) return;
                 const joystick = named(browser, "mediaDeckTuningJoystick");
                 const dialPlate = named(browser, "selectorDialFixedBackplate");
                 const joystickPlate = named(joystick, "selectorJoystickSocketBacking");
@@ -134,6 +140,13 @@ ShellRoot {
                 phase++;
             } else {
                 if (!verify(st.width<250 && gt.width<200 && sth.rotation===0 && gh.rotation===0,"compact dimensions")) return;
+                if (!verify(named(ss,"selectorInsetRailBevel").width === ss.width
+                        && named(gs,"selectorInsetRailBevel").width === gs.width,
+                        "engraving follows compact tracks")) return;
+                if (!verify(native.drag(st,1,Math.round(st.width)-1) && player.position===120,
+                        "compact seek x drag")) return;
+                if (!verify(native.drag(gt,1,Math.round(gt.width)-1) && gs.currentValue===100 && volumeRequests===4,
+                        "compact gain x drag")) return;
                 console.info("HIFI_HORIZONTAL_NATIVE_PASS"); Qt.quit();
             }
         }

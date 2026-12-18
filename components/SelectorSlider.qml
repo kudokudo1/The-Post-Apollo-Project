@@ -372,7 +372,7 @@ Rectangle {
     radius: 2
     color: "#09070D"
     border.width: 1
-    border.color: frameColor
+    border.color: insetPlastic ? "transparent" : frameColor
 
     RectangularShadow {
         anchors.fill: parent
@@ -380,6 +380,64 @@ Rectangle {
         z: -2
         opacity: slider.insetPlastic ? 0 : (slider.enabledSlider ? 0.22 : 0.08)
         color: slider.frameGlowColor
+    }
+
+    // Inset deck rails use the same order as the smaller search bezel:
+    // dark seat for the colored outer lip, opposing cut facets, recessed
+    // floor. The rail ink, thumb, travel and hit areas remain above it.
+    Loader {
+        anchors.fill: parent
+        active: slider.insetPlastic !== null && slider.visible
+        sourceComponent: Shapes.Shape {
+            id: railCut
+            objectName: "selectorInsetRailBevel"
+            readonly property color seat: Qt.darker(slider.insetPlastic.recess, 2.35)
+            readonly property color facet: Qt.alpha(slider.insetPlastic.highlight, 0.38)
+            readonly property color lip: slider.frameColor
+            readonly property real edge: 1.5
+            readonly property real inside: Math.min(3, width/2, height/2)
+            readonly property var outline: [
+                Qt.point(0.5, 0.5), Qt.point(width-0.5, 0.5),
+                Qt.point(width-0.5, height-0.5), Qt.point(0.5, height-0.5), Qt.point(0.5, 0.5)
+            ]
+
+            Shapes.ShapePath {
+                strokeWidth: -1
+                fillColor: railCut.seat
+                startX: railCut.edge; startY: railCut.edge
+                PathLine { x: railCut.width-railCut.edge; y: railCut.edge }
+                PathLine { x: railCut.width-railCut.inside; y: railCut.inside }
+                PathLine { x: railCut.inside; y: railCut.inside }
+                PathLine { x: railCut.inside; y: railCut.height-railCut.inside }
+                PathLine { x: railCut.edge; y: railCut.height-railCut.edge }
+                PathLine { x: railCut.edge; y: railCut.edge }
+            }
+            Shapes.ShapePath {
+                strokeWidth: -1
+                fillColor: railCut.facet
+                startX: railCut.width-railCut.edge; startY: railCut.edge
+                PathLine { x: railCut.width-railCut.edge; y: railCut.height-railCut.edge }
+                PathLine { x: railCut.edge; y: railCut.height-railCut.edge }
+                PathLine { x: railCut.inside; y: railCut.height-railCut.inside }
+                PathLine { x: railCut.width-railCut.inside; y: railCut.height-railCut.inside }
+                PathLine { x: railCut.width-railCut.inside; y: railCut.inside }
+                PathLine { x: railCut.width-railCut.edge; y: railCut.edge }
+            }
+            Shapes.ShapePath {
+                strokeWidth: 2.5
+                strokeColor: railCut.seat
+                fillColor: "transparent"
+                joinStyle: Shapes.ShapePath.MiterJoin
+                PathPolyline { path: railCut.outline }
+            }
+            Shapes.ShapePath {
+                strokeWidth: 1
+                strokeColor: railCut.lip
+                fillColor: "transparent"
+                joinStyle: Shapes.ShapePath.MiterJoin
+                PathPolyline { path: railCut.outline }
+            }
+        }
     }
 
     Rectangle {

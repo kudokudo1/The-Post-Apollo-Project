@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 import json
 import os
+import re
 import tempfile
 import unittest
 
@@ -128,18 +129,32 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('managed: true', QML)
         self.assertIn('y: frame.managedBodyHost ? frame.managedBodyHost.y : 0', QML)
         self.assertIn('y: divider.y + divider.height + root.bodyGap', chrome)
-        self.assertIn('height: root.headerPlasticMaterial ? 42 : 34', chrome)
+        # Shared chrome owns the row height. Plastic artwork can opt into the
+        # same compact geometry, so artwork presence alone isn't the metric.
+        self.assertIn('readonly property bool enlargedPlasticKeys: '
+                      '!!headerPlasticMaterial && !headerPlasticKeepsGeometry', chrome)
+        header = chrome.split('id: header', 1)[1].split('id: identitySlot', 1)[0]
+        heights = re.search(r'height: root\.enlargedPlasticKeys \? (\d+) : (\d+)', header)
+        self.assertIsNotNone(heights, 'managed header must use the shared geometry policy')
+        enlarged_height, compact_height = map(int, heights.groups())
+        self.assertEqual((enlarged_height, compact_height), (42, 34))
+        self.assertIn('y: header.y + header.height + root.dividerTopGap', chrome)
         self.assertNotIn('compactZoomDeck', QML)
         # Browser actor may sit 10px beneath Camera's opaque deck, but
         # input still starts at the real button boundary.
-        compact_deck_end = 12 + 34 + 6 + 1 + 10 + 42
+        compact_deck_end = 12 + compact_height + 6 + 1 + 10 + 42
         browser_top = compact_deck_end + 3 - 13
         input_top = max(browser_top, compact_deck_end)
         self.assertEqual((compact_deck_end, browser_top, input_top), (105, 95, 105))
         self.assertEqual((699 - 16) - browser_top - 1 - 0, 587)
         self.assertEqual(587 - (input_top - browser_top), 577)
         self.assertEqual(compact_deck_end, 105)
-        self.assertEqual(12 + 34 + 6 + 1 + 10 + 42 + 3 - 13, 95)
+        # Enlarging the shared header should shift the deck AND the input
+        # boundary together without making any part of the buttons click through.
+        enlarged_deck_end = compact_deck_end + enlarged_height - compact_height
+        enlarged_browser_top = enlarged_deck_end + 3 - 13
+        self.assertEqual(enlarged_browser_top - browser_top, 8)
+        self.assertEqual(max(enlarged_browser_top, enlarged_deck_end), 113)
 
     def test_opaque_zoom_deck_seals_spare_row_pixels_without_moving_browser(self):
         # The matte covers ALL mode-row pixels independently of the raised

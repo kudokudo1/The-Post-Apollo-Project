@@ -11,6 +11,7 @@ import re
 import os
 from pathlib import Path
 import selectors
+import select
 import signal
 import stat
 import subprocess
@@ -49,9 +50,43 @@ def exact_playback(graph, serial):
     return matched[0]["id"]
 
 
-def linked(graph, serial, target, capture_name):
-    if exact_playback(graph, serial) != target:
-        raise ValueError("PLAYBACK STREAM CHANGED")
+def microphone_node(row):
+    p = props(row)
+    return (is_node(row) and p.get("media.class") == "Audio/Source"
+            and p.get("device.class") != "monitor"
+            and str(p.get("stream.monitor", "")).lower() != "true"
+            and not str(p.get("node.name", "")).endswith(".monitor"))
+
+
+def default_microphone():
+    description = subprocess.check_output(
+        ["/usr/bin/wpctl", "inspect", "@DEFAULT_AUDIO_SOURCE@"],
+        timeout=1.2, stderr=subprocess.DEVNULL, text=True)
+    match = re.match(r"\s*id ([0-9]+),", description)
+    if not match:
+        raise ValueError("NO VERIFIED DEFAULT MICROPHONE")
+    target = int(match.group(1))
+    matches = [row for row in nodes() if row.get("id") == target and microphone_node(row)]
+    if len(matches) != 1:
+        raise ValueError("DEFAULT INPUT IS NOT A MICROPHONE")
+    serial = str(props(matches[0]).get("object.serial", ""))
+    if not serial.isascii() or not serial.isdecimal() or not 0 < int(serial) < 1 << 64:
+        raise ValueError("NO VERIFIED DEFAULT MICROPHONE")
+    return serial, target
+
+
+def exact_microphone(graph, serial):
+    matches = [row for row in graph if microphone_node(row)
+               and str(props(row).get("object.serial", "")) == serial]
+    if len(matches) != 1:
+        raise ValueError("SELECTED MICROPHONE UNAVAILABLE")
+    return matches[0]["id"]
+
+
+def linked(graph, serial, target, capture_name, *, memo=False):
+    exact = exact_microphone if memo else exact_playback
+    if exact(graph, serial) != target:
+        raise ValueError("RECORDING SOURCE CHANGED")
     clients = [r for r in graph if is_node(r) and props(r).get("node.name") == capture_name]
     if not clients:
         return False
@@ -76,11 +111,12 @@ def private_folder(path, *, create=True):
     return path
 
 
-def take_name():
-    return datetime.now().strftime("Hi-Fi Take %Y-%m-%d %H%M%S ") + uuid4().hex[:8] + ".wav"
+def take_name(memo=False):
+    prefix = "PX-7 Memo " if memo else "Hi-Fi Take "
+    return prefix + datetime.now().strftime("%Y-%m-%d %H%M%S ") + uuid4().hex[:8] + ".wav"
 
 
-TAKE_NAME = re.compile(r"Hi-Fi Take [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{6} [0-9a-f]{8}[.]wav")
+TAKE_NAME = re.compile(r"(?:Hi-Fi Take|PX-7 Memo) [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{6} [0-9a-f]{8}[.]wav")
 MAX_LISTED_TAKES = 500
 
 
@@ -111,6 +147,7 @@ def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--serial")
+    mode.add_argument("--mic-memo", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
     parser.add_argument("--directory", type=Path, required=True)
     args = parser.parse_args()
@@ -121,7 +158,7 @@ def main():
         except (OSError, ValueError):
             emit(state="takes", takes=[])
             return 1
-    if not (args.serial.isascii() and args.serial.isdecimal() and
+    if not args.mic_memo and not (args.serial.isascii() and args.serial.isdecimal() and
             0 < len(args.serial) <= 20 and 0 < int(args.serial) < 1 << 64):
         return 2
 
@@ -136,11 +173,19 @@ def main():
     partial = None
     try:
         folder = private_folder(args.directory)
-        target = exact_playback(nodes(), args.serial)
+        memo = args.mic_memo
+        if memo:
+            serial, target = default_microphone()
+            # A release queued during source discovery must not arm the mic.
+            if stop or select.select([sys.stdin], [], [], 0)[0]:
+                emit(state="cancelled")
+                return 0
+        else:
+            serial, target = args.serial, exact_playback(nodes(), args.serial)
         capture_name = "post-apollo-hifi-take-" + uuid4().hex
         config = {"node.name": capture_name, "node.dont-fallback": True, "node.dont-reconnect": True,
                   "node.dont-move": True, "node.passive": True,
-                  "stream.capture.sink": False, "stream.monitor": True}
+                  "stream.capture.sink": False, "stream.monitor": not memo}
         parent = os.getpid()
         libc = ctypes.CDLL(None, use_errno=True)
 
@@ -148,7 +193,7 @@ def main():
             if libc.prctl(1, signal.SIGKILL, 0, 0, 0) or os.getppid() != parent:
                 os._exit(126)
 
-        child = subprocess.Popen(["/usr/bin/pw-cat", "--record", "--target", args.serial,
+        child = subprocess.Popen(["/usr/bin/pw-cat", "--record", "--target", serial,
                                   "--properties", json.dumps(config), "--raw", "--format", "s16",
                                   "--rate", str(RATE), "--channels", str(CHANNELS), "-"],
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -170,7 +215,7 @@ def main():
             while not stop and child.poll() is None and (now := time.monotonic()) - started_at < MAX_SECONDS:
                 if now >= next_verify:
                     try:
-                        verified = linked(nodes(), args.serial, target, capture_name)
+                        verified = linked(nodes(), serial, target, capture_name, memo=memo)
                     except ValueError:
                         if approved:
                             break  # finish only frames already read under the pinned link
@@ -178,7 +223,7 @@ def main():
                     if not verified and (approved or now - started_at > 3):
                         if approved:
                             break
-                        raise ValueError("COULD NOT VERIFY PRIVATE PLAYBACK LINK")
+                        raise ValueError("COULD NOT VERIFY PRIVATE RECORDING LINK")
                     if verified and not approved:
                         approved = True
                         chunks = b""
@@ -190,7 +235,7 @@ def main():
                         if not line or line.strip() == "stop":
                             stop = True
                             break
-                        if approved and line.strip() in {"pause", "resume"}:
+                        if approved and not memo and line.strip() in {"pause", "resume"}:
                             paused = line.strip() == "pause"
                             emit(state="paused" if paused else "recording")
                     else:
@@ -205,8 +250,11 @@ def main():
                             frames += used // FRAME_BYTES
                         chunks = chunks[used:]
         if frames == 0:
+            if memo and stop:
+                emit(state="cancelled")
+                return 0
             raise ValueError("NO VERIFIED AUDIO CAPTURED")
-        final = folder / take_name()
+        final = folder / take_name(memo)
         os.replace(partial, final)
         partial = None
         emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2))

@@ -320,7 +320,6 @@ PanelWindow {
         && (ownedMpd.snapshot.session.state === "stop" || ownedMpd.snapshot.session.state === "unloaded")
         && sharedMpd.permittedRoute
 
-    onMenuOpenChanged: if (!menuOpen) sharedRadioRecoveryProbed = false
 
     Timer {
         interval: 150
@@ -680,6 +679,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
+        if (!menuOpen) sharedRadioRecoveryProbed = false;
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
         if (menuOpen && transportMode === "mpd")

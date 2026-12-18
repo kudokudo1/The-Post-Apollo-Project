@@ -114,11 +114,6 @@ FocusScope {
         popup.open();
         return true;
     }
-    function focusVolume() {
-        if (!canSetVolume) return false;
-        slider.forceActiveFocus();
-        return true;
-    }
     function toggleMute() {
         if (!canMute) return false;
         return resolve({kind: "mute", ticket: ticket, wasMuted: muted});

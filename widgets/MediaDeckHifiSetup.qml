@@ -10,6 +10,23 @@ Column {
     required property var material
     property bool active: visible
     property bool managedMode: false
+    property bool outputView: false
+    property bool fallbackOutputLauncher: false
+    readonly property bool outputChoiceAvailable: active && !!owner && !owner.running
+    readonly property var outputOptions: owner?.outputOptions || []
+    signal outputMenuRequested()
+    function outputName(node) {
+        return node ? String(node.nickname || node.description || node.name || "Output device") : "NONE";
+    }
+    function canRequestOutput(node) {
+        return outputChoiceAvailable && !!node && node.ready && !!node.audio
+            && node !== output && outputOptions.indexOf(node) >= 0;
+    }
+    function requestOutput(node) {
+        if (!canRequestOutput(node)) return false;
+        selectedOutput = node;
+        return true;
+    }
     property string folder: ""
     property var selectedOutput: null
     readonly property var output: selectedOutput || (owner?.preference.enabled ? owner.savedOutput : owner?.suggestedOutput)
@@ -119,23 +136,24 @@ Column {
             rail.finishFolderPicker()
         }
     }
-    ApolloMixerOutputPicker {
+    ActionButton {
         objectName: "mediaDeckHifiOutput"
+        visible: rail.fallbackOutputLauncher && !rail.outputView
         width: rail.width
         height: 24
-        active: rail.active && !rail.owner?.running
-        options: rail.owner ? rail.owner.outputOptions : []
-        currentOutput: rail.output
-        alignPopupRight: true
-        outputPurpose: "Dedicated Hi-Fi output"
-        currentTitle: "SELECTED HI-FI OUTPUT"
-        defaultHint: "THIS DOES NOT CHANGE SYSTEM SOUND"
-        activeLabel: "selected for Hi-Fi"
-        onOutputRequested: node => rail.selectedOutput=node
+        label: "OUT"
+        labelPixelSize: 11
+        available: visible && rail.outputChoiceAvailable
+        idleFillColor: rail.material.base
+        idleBorderColor: rail.material.edge
+        plasticMaterial: rail.material
+        moldedInkStates: true
+        Accessible.name: "Choose dedicated Hi-Fi output"
+        onLeftClicked: rail.outputMenuRequested()
     }
     ActionButton {
         objectName: "hifi-start-once"
-        visible: !rail.managedMode
+        visible: !rail.outputView && !rail.managedMode
         width: rail.width
         height: 24
         label: "START ONCE"
@@ -149,7 +167,7 @@ Column {
     }
     ActionButton {
         objectName: "hifi-radio-next-start"
-        visible: !rail.managedMode
+        visible: !rail.outputView && !rail.managedMode
         width: rail.width
         height: 24
         label: rail.owner?.guardedRadioForced ? "RADIO // FORCED"
@@ -165,6 +183,7 @@ Column {
     }
     ActionButton {
         objectName: "hifi-select-folder"
+        visible: !rail.outputView
         width: rail.width
         height: 24
         label: "FOLDER"

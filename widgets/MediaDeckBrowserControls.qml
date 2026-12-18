@@ -39,15 +39,21 @@ Item {
 
     readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
     readonly property bool queueMode: !!deckHost.deckQueueOpen
-    readonly property var browserRows: queueMode ? (deckHost.deckQueueRows || []) : deckHost.browseItems
-    readonly property int browserIndex: queueMode ? (deckHost.deckQueueIndex ?? -1) : deckHost.browseIndex
+    readonly property bool outputMode: !!deckHost.hifiOutputOpen
+    readonly property var browserRows: outputMode ? (deckHost.hifiOutputRows || [])
+        : queueMode ? (deckHost.deckQueueRows || []) : deckHost.browseItems
+    readonly property int browserIndex: outputMode ? (deckHost.hifiOutputIndex ?? -1)
+        : queueMode ? (deckHost.deckQueueIndex ?? -1) : deckHost.browseIndex
     function highlightBrowserRow(index) {
+        if (outputMode) return !!deckHost.highlightHifiOutput?.(index);
         if (queueMode) return !!deckHost.highlightDeckQueue?.(index);
         return deckHost.highlightRow(index);
     }
     readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
         && !deckHost.weatherBrowserVisible && !deckHost.deckQueueOpen
     function canActivateFaceKey(letter) {
+        if (outputMode) return enabled && (letter === "B"
+            || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
         if (queueMode) return enabled && (letter === "B" || letter === "Y"
             || (letter === "A" && browserRows.length > 0 && typeof deckHost.highlightDeckQueue === "function"));
         if (!localBrowser) return false;
@@ -62,6 +68,10 @@ Item {
 
     function activateFaceKey(letter) {
         if (!canActivateFaceKey(letter)) return false;
+        if (outputMode) {
+            if (letter === "B") return deckHost.toggleHifiOutput();
+            return deckHost.chooseHifiOutput(deckHost.hifiOutputHighlight);
+        }
         if (queueMode) {
             if (letter === "B") deckHost.toggleDeckQueue();
             else if (letter === "Y") deckHost.deckQueueViewZone = (deckHost.deckQueueViewZone + 1) % 3;
@@ -162,7 +172,7 @@ Item {
                 ink: sourceKey.semanticHeld ? Colors.dark : Colors.magenta
                 opacity: sourceKey.available ? 1 : 0.38
             }
-            available: !bay.moldedKeys || bay.enabled
+            available: !bay.outputMode && (!bay.moldedKeys || bay.enabled)
             // Ordinary ActionButton: no specialized/latched selection face.
             onTriggered: bay.deckHost.toggleCatalogSource()
         }
@@ -175,7 +185,7 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: bay.hasQueue && bay.enabled && !bay.deckHost.weatherBrowserVisible && !bay.deckHost.splitRadioView
+            available: bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible && !bay.deckHost.splitRadioView
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
             moldedInkStates: bay.moldedKeys
@@ -347,8 +357,9 @@ Item {
                 font.pixelSize: 12
                 clip: true
                 activeFocusOnTab: true
-                readOnly: bay.queueMode || bay.deckHost.catalogSource === "favorites" || !!bay.deckHost.weatherBrowserVisible
-                visible: bay.deckHost.catalogSource !== "favorites"
+                visible: !bay.outputMode && bay.deckHost.catalogSource !== "favorites"
+                readOnly: bay.outputMode || bay.queueMode || bay.deckHost.catalogSource === "favorites"
+                    || !!bay.deckHost.weatherBrowserVisible
                 Keys.priority: Keys.BeforeItem
                 Keys.onPressed: event => {
                     if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
@@ -386,9 +397,10 @@ Item {
 
             GohuText {
                 anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                visible: bay.deckHost.catalogSource === "favorites"
+                visible: bay.outputMode || bay.deckHost.catalogSource === "favorites"
                     || (!searchInput.text.length && !searchInput.activeFocus)
-                text: bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
+                text: bay.outputMode ? "OUTPUT / MOVE TO CHOOSE"
+                    : bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
                     : bay.deckHost.catalogSource === "favorites"
                     ? "FAVORITES / CHOOSE A SAVED STATION"
                     : bay.deckHost.catalogSource === "radio-browser"
@@ -424,7 +436,8 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
-                       && !bay.queueMode && bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.weatherBrowserVisible
+                       && !bay.outputMode && !bay.queueMode && bay.deckHost.catalogSource !== "favorites"
+                       && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
             Image {
                 id: telescopeArt
@@ -669,15 +682,15 @@ Item {
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
                     - socketLayoutRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
-                    && bay.browserRows.length > 0 && (bay.queueMode || !bay.controller.busy)
+                    && bay.browserRows.length > 0 && (bay.outputMode || bay.queueMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {
                     if (!interactive) return
                     if (vertical) bay.highlightBrowserRow(Math.max(0, bay.browserIndex + vertical))
                     if (horizontal && bay.queueMode) bay.deckHost.deckQueueViewZone = Math.max(0, Math.min(2, bay.deckHost.deckQueueViewZone + horizontal))
-                    else if (horizontal) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
+                    else if (horizontal && !bay.outputMode) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
                 }
                 onRotated: function(steps) {
-                    if (interactive && bay.queueMode) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
+                    if (interactive && (bay.outputMode || bay.queueMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
                     else if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
                 }
                 onFlicked: function(x, y) {
@@ -688,7 +701,7 @@ Item {
                     }
                 }
                 onSelectionRequested: {
-                    if (interactive && bay.queueMode) bay.activateFaceKey("A");
+                    if (interactive && (bay.outputMode || bay.queueMode)) bay.activateFaceKey("A");
                     else if (interactive) bay.deckHost.selectHighlighted();
                 }
             }

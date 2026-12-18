@@ -83,6 +83,8 @@ Item {
         height: parent.height - 12
         selectorProfile: "step"
         horizontalLayout: true
+        frameColor: bar.seekable ? Colors.magenta : accentColor
+        horizontalTickColor: bar.seekable ? Colors.white : railInk
         valueFillColor: bar.seekable ? Colors.magenta : Colors.cyan
         horizontalGrooveGlowColor: Colors.magenta
         enabledSlider: bar.seekable

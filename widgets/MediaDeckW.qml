@@ -1386,6 +1386,47 @@ PanelWindow {
         }
     }
 
+    Loader {
+        objectName: "mediaDeckJackMuteEntranceLight"
+        x: jackHousing.x + (jackHousing.width - width) / 2
+        y: jackHousing.y - 3
+        z: 1 // Let the seam's spill touch the chassis rather than hide beneath it.
+        width: 24
+        height: 10
+        // Real mute readback for the current, verified Empress stream only.
+        active: jackHousing.visible && jackPlug.status === Image.Ready
+            && deck.transportMode === "mpris" && deck.empressStream?.muted === true
+        visible: active
+        sourceComponent: Canvas {
+            objectName: "mediaDeckJackMuteEntrancePaint"
+            readonly property color lamp: Colors.red
+            onLampChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                // Join sits two pixels below the jack origin, at the deck's lower lip.
+                const seamY = 5;
+                ctx.save();
+                ctx.translate(width / 2, seamY + 0.35);
+                ctx.scale(1, 0.37);
+                const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 12);
+                halo.addColorStop(0, Qt.alpha(lamp, 0.91));
+                halo.addColorStop(0.55, Qt.alpha(lamp, 0.52));
+                halo.addColorStop(1, Qt.alpha(lamp, 0));
+                ctx.fillStyle = halo;
+                ctx.fillRect(-12, -12, 24, 24);
+                ctx.restore();
+                ctx.strokeStyle = Qt.alpha(lamp, 0.95);
+                ctx.lineWidth = 1.15;
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(5, seamY);
+                ctx.lineTo(width - 5, seamY);
+                ctx.stroke();
+            }
+        }
+    }
+
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"

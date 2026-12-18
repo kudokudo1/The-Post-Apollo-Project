@@ -227,6 +227,15 @@ DeckButton {
                 Item {
                     id: compactArtwork
                     anchors.fill: parent
+                    readonly property real seekBadgeGap: 1.5
+                    readonly property rect seekBadgeInk: badgeMetrics.boundingRect(key.compactSeekBadge)
+                    readonly property real seekArrowScale: Math.min(compactGlyph.width / 32, compactGlyph.height / 24)
+                    // Nearest painted edge of the actual arrow, rather than
+                    // the transparent margins in its 32-unit glyph canvas.
+                    readonly property real seekArrowEdge: compactGlyph.x + (compactGlyph.width - 32 * seekArrowScale) / 2
+                        + (key.compactSeekBadgeLeading ? 3 * seekArrowScale - compactGlyph.engravedLeftDepth
+                                                       : 29 * seekArrowScale + 0.55)
+                    FontMetrics { id: badgeMetrics; font: compactBadge.font }
                     MediaTransportGlyph {
                         id: compactGlyph
                         objectName: "mediaDeckTransportGlyph"
@@ -273,8 +282,8 @@ DeckButton {
                         model: key.recessedUnavailable && key.compactSeekBadge.length > 0 ? 2 : 0
                         delegate: GohuText {
                             required property int index
-                            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                            anchors.horizontalCenterOffset: key.compactBadgeOffset + (index === 0 ? -1 : 0.5)
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: compactBadge.x + (index === 0 ? -1 : 0.5)
                             anchors.verticalCenterOffset: index === 0 ? 2 : 4
                             text: key.compactSeekBadge
                             textFormat: Text.PlainText
@@ -286,8 +295,11 @@ DeckButton {
                     GohuText {
                         id: compactBadge
                         objectName: "mediaDeckTransportSeekBadge"
-                        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                        anchors.horizontalCenterOffset: key.compactBadgeOffset
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: !key.compactSeekAccented ? (parent.width - width) / 2 + key.compactBadgeOffset
+                            : compactArtwork.seekArrowEdge - compactArtwork.seekBadgeInk.x
+                              + (key.compactSeekBadgeLeading ? -compactArtwork.seekBadgeGap - compactArtwork.seekBadgeInk.width
+                                                            : compactArtwork.seekBadgeGap)
                         anchors.verticalCenterOffset: 3
                         text: key.compactSeekBadge
                         visible: text.length > 0

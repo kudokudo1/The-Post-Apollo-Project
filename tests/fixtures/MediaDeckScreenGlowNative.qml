@@ -273,7 +273,11 @@ ShellRoot {
                     skip.available = false;
                     const dark = !halo.requestedVisible;
                     skip.available = true;
-                    if (!h.require(dark && badge && arrow && badge.text === "5s"
+                    const badgeInk = badge.parent.seekBadgeInk;
+                    const edge = badge.parent.seekArrowEdge;
+                    const gap = leading ? edge - (badge.x + badgeInk.x + badgeInk.width)
+                                        : badge.x + badgeInk.x - edge;
+                    if (!h.require(dark && badge && arrow && badge.text === "5s" && Math.abs(gap - 1.5) < 0.01
                             && (badge.x + badge.width/2 < arrow.x + arrow.width/2) === leading
                             && Qt.colorEqual(skip.compactInk, ink)
                             && halo.requestedVisible && Qt.colorEqual(halo.color, glow),

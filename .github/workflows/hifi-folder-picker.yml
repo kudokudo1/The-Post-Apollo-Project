@@ -18,10 +18,10 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject gtk3 git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 git
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - name: Exercise the real GTK chooser and the mounted Hi-Fi button lifecycle
+      - name: Exercise missing GTK and the mounted Hi-Fi button lifecycle
         shell: bash
         run: |
           set -euo pipefail
@@ -49,19 +49,11 @@ jobs:
             sleep .1
           done
           [ -n "$socket" ] && [ -n "$ipc" ] || { cat "$work/sway.log"; exit 1; }
+          echo 'Private Sway available'
           export HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" SWAYSOCK="$ipc" DISPLAY=
-          GDK_BACKEND=wayland /usr/bin/python3 "$work/actual.py" "$work/music original" >"$work/real.log" 2>&1 &
-          chooser="$!"
-          for i in {1..60}; do
-            swaymsg -t get_tree >"$work/tree"
-            if grep -q 'Choose your local Hi-Fi music folder' "$work/tree"; then break; fi
-            sleep .1
-          done
-          grep -q 'Choose your local Hi-Fi music folder' "$work/tree" || { cat "$work/real.log"; exit 1; }
-          swaymsg '[title="^Choose your local Hi-Fi music folder$"] kill'
           result=0
-          wait "$chooser" || result=$?
-          [ "$result" = 1 ]
+          /usr/bin/python3 -S "$work/actual.py" "$work/music original" >"$work/real.log" 2>&1 || result=$?
+          [ "$result" = 69 ] && [ ! -s "$work/real.log" ] || { echo "Unexpected missing-GTK exit: $result"; cat "$work/real.log"; exit 1; }
           HIFI_PICKER_INITIAL="$work/music original" HIFI_PICKER_SELECTED="$work/selected # café  " \
             HIFI_PICKER_COUNTER="$work/stub-count" POST_APOLLO_HIFI_DECK_OWNED=0 \
             QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \

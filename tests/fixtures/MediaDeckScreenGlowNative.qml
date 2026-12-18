@@ -111,10 +111,6 @@ ShellRoot {
                         && w.samples === Components.VisualLanguage.textHashSamples),
                         "both face masks use the shared hash falloff")) return;
                 console.info("HIFI_GLASS_PIXEL_RECTS", mode, h.rect(mainWash,frame), h.rect(cassetteWash,frame));
-                const dialPlate = h.find(deck.contentItem,"selectorDialFixedBackplate");
-                const joystickPlate = h.find(deck.contentItem,"selectorJoystickSocketBacking");
-                if (!h.require(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),
-                               "shared fixed dial/joystick backplate paint")) return;
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
                 if (!h.require(modeRow && searchRow && modeRow.y === 15
@@ -122,6 +118,10 @@ ShellRoot {
                         && !h.find(deck.contentItem,"mediaDeckEngravedControls")
                         && h.rect(cassette,frame) === ("14 297 " + (frame.width-28) + " 168"),
                         "mode and search lifted without moving cassette")) return;
+                const dialPlate = h.find(deck.contentItem,"selectorDialFixedBackplate");
+                const joystickPlate = h.find(deck.contentItem,"selectorJoystickSocketBacking");
+                if (!h.require(dialPlate && joystickPlate && Qt.colorEqual(dialPlate.color, joystickPlate.color),
+                               "shared fixed dial/joystick backplate paint")) return;
                 console.info("HIFI_POCKET_PIXEL_RECTS", mode, h.rect(display,frame), h.rect(cassette,frame));
                 h.baselineGeometry = h.rect(track,frame) + "|" + h.rect(header,frame);
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));

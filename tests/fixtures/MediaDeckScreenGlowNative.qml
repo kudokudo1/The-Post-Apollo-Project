@@ -134,17 +134,17 @@ ShellRoot {
                 console.info("HIFI_SCREEN_PIXEL_RECTS", mode, h.rect(track,frame), h.rect(header,frame));
                 if (h.testedCastMode !== mode) {
                     const cast = h.find(deck.contentItem, "mediaDeckCastShadow").item;
-                    const top = h.find(cast, "mediaDeckCastWeight_2");
-                    const sample = h.find(cast, "mediaDeckSampledShadow");
-                    if (!h.require(top && sample && top.corner > 0 && top.cornerRise > 0,
-                                 "native shadow passes")) return;
+                    if (!h.require(cast && cast.objectName === "mediaDeckContinuousCast"
+                            && cast.corner > 0 && cast.cornerRise > 0, "one native cast field")) return;
                     h.capturing = true;
-                    if (!h.require(deck.castTop === 6 && deck.castLeft === 18 && deck.castRight === 10
-                                 && deck.castBottom === 21, "all cast margins available")) return;
-                    sample.visible = false;
-                    console.info("HIFI_CAST_CUT", mode, top.corner, top.cornerRise, top.height, deck.castBottom);
+                    if (!h.require(deck.castTop === 9 && deck.castLeft === 18 && deck.castRight === 10
+                            && deck.castBottom === 21, "all cast margins available")) return;
+                    if (!h.require(deck.mask.x === frame.x && deck.mask.y === frame.y
+                            && deck.mask.width === frame.width && deck.mask.height === frame.height,
+                            "cast margins are excluded from input")) return;
+                    console.info("HIFI_CAST_CUT", mode, cast.corner, cast.cornerRise, frame.x, frame.y,
+                                 frame.width, frame.height);
                     if (!cast.grabToImage(image => {
-                        sample.visible = true;
                         const saved = image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT")
                                                     + "/" + mode + "-cast-contact.png");
                         h.require(saved, "save rendered contact shadow");

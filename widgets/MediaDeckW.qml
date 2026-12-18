@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Window
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -743,7 +742,7 @@ PanelWindow {
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
     readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
     readonly property int castLeft: Math.max(0, Math.min(18, panelLeftMargin))
-    readonly property int castTop: Math.max(0, Math.min(6, panelTopMargin))
+    readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - panelLeftMargin - panelWidth))
     readonly property int castBottom: Math.max(0, Math.min(21, shadowOutputHeight - panelTopMargin - chassisHeight))
 
@@ -788,168 +787,96 @@ PanelWindow {
         bottom: 0
     }
 
-    // Sample a plain silhouette, never the textured chassis. The physical
-    // hardware stays painted independently of its low, leftward cast shadow.
+    // One distance field around the molded hull. Adjacent faces share the same
+    // weight and feather radius at each vertex, so the top and side cannot split.
     Loader {
         id: castShadow
         objectName: "mediaDeckCastShadow"
         anchors.fill: parent
         active: deck.menuOpen && (deck.castLeft || deck.castTop || deck.castRight || deck.castBottom)
-        sourceComponent: Item {
+        sourceComponent: Canvas {
+            id: cast
+            objectName: "mediaDeckContinuousCast"
             anchors.fill: parent
-            clip: true
-            Shape {
-                id: shadowCaster
-                objectName: "mediaDeckSampledShadow"
-                x: deckFrame.x
-                y: deckFrame.y
-                width: deckFrame.width
-                height: deckFrame.height
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    shadowEnabled: true
-                    blurMax: 20
-                    shadowBlur: 0.80
-                    shadowHorizontalOffset: -1
-                    shadowVerticalOffset: 6
-                    shadowColor: deck.housingMaterial.recess
-                    shadowOpacity: 0.94
+            readonly property color ink: deck.housingMaterial.recess
+            readonly property rect frame: Qt.rect(deckFrame.x, deckFrame.y, deckFrame.width, deckFrame.height)
+            readonly property real corner: housing.cut
+            readonly property real cornerRise: housing.topRise
+            onInkChanged: requestPaint()
+            onFrameChanged: requestPaint()
+            onCornerChanged: requestPaint()
+            onCornerRiseChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const w = width, h = height;
+                const f = frame;
+                if (w <= 0 || h <= 0 || f.width <= 0 || f.height <= 0) return;
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, w, h);
+                const left = f.x, right = left + f.width, top = f.y, bottom = top + f.height;
+                const c = corner, rise = cornerRise;
+                const upperFeather = Math.min(12, Math.max(2, top - 1));
+                // x, y, contact alpha, feather radius. Clockwise from the top
+                // left shoulder; the right side is narrower, the base heavier.
+                const hull = [
+                    [left+c, top, .24, upperFeather], [right-c, top, .24, upperFeather],
+                    [right, top+rise, .39, 9], [right, bottom-c, .55, 9],
+                    [right-c, bottom, .67, 20], [left+c, bottom, .71, 20],
+                    [left, bottom-c, .61, 17], [left, top+rise, .43, 15]
+                ];
+                const edges = hull.map((a, i) => {
+                    const b = hull[(i + 1) % hull.length];
+                    const dx = b[0] - a[0], dy = b[1] - a[1];
+                    return [a, b, dx, dy, 1 / Math.max(1, dx*dx + dy*dy)];
+                });
+                const colors = Array.from({length: 256}, (_, a) => Qt.rgba(ink.r, ink.g, ink.b, a/255));
+                function draw(start, end, row, alpha) {
+                    if (alpha === 0) return;
+                    ctx.fillStyle = colors[alpha];
+                    ctx.fillRect(start, row, end-start, 1);
                 }
-                ShapePath {
-                    id: castOutline
-                    fillColor: deck.housingMaterial.recess
-                    strokeWidth: -1
-                    readonly property real c: housing.cut
-                    readonly property real rise: housing.topRise
-                    readonly property real w: shadowCaster.width
-                    readonly property real h: shadowCaster.height
-                    startX: c
-                    startY: 0
-                    PathPolyline {
-                        path: [
-                            Qt.point(castOutline.c, 0),
-                            Qt.point(castOutline.w - castOutline.c, 0),
-                            Qt.point(castOutline.w, castOutline.rise),
-                            Qt.point(castOutline.w, castOutline.h - castOutline.c),
-                            Qt.point(castOutline.w - castOutline.c, castOutline.h),
-                            Qt.point(castOutline.c, castOutline.h),
-                            Qt.point(0, castOutline.h - castOutline.c),
-                            Qt.point(0, castOutline.rise),
-                            Qt.point(castOutline.c, 0)
-                        ]
+                for (let j = 0; j < h; ++j) {
+                    const y = j + .5;
+                    let inset = -1;
+                    if (y >= top && y < bottom) {
+                        inset = y < top+rise ? c*(1-(y-top)/Math.max(1, rise))
+                              : y > bottom-c ? c-(bottom-y) : 0;
                     }
+                    let start = 0, last = 0;
+                    for (let i = 0; i < w; ++i) {
+                        const x = i + .5;
+                        // The hull paints its own interior. Skip it here.
+                        if (inset >= 0 && x >= left+inset && x <= right-inset) {
+                            draw(start, i, j, last);
+                            i = Math.floor(right-inset-.5);
+                            start = i+1;
+                            last = 0;
+                            continue;
+                        }
+                        let closest = Infinity, alpha = 0, radius = 1;
+                        for (const e of edges) {
+                            const a = e[0], b = e[1];
+                            const vx = x-a[0], vy = y-a[1];
+                            const t = Math.max(0, Math.min(1, (vx*e[2] + vy*e[3])*e[4]));
+                            const dx = vx-t*e[2], dy = vy-t*e[3];
+                            const d2 = dx*dx + dy*dy;
+                            if (d2 >= closest) continue;
+                            closest = d2;
+                            alpha = a[2] + t*(b[2]-a[2]);
+                            radius = a[3] + t*(b[3]-a[3]);
+                        }
+                        const t = Math.max(0, 1 - Math.sqrt(closest)/radius);
+                        const next = Math.round(255 * alpha * t*t*(3-2*t));
+                        if (next !== last) {
+                            draw(start, i, j, last);
+                            start = i;
+                            last = next;
+                        }
+                    }
+                    draw(start, w, j, last);
                 }
-            }
-
-            // A little extra contact weight only where the chassis is lower.
-            // Each texture is a narrow edge strip, not a second deck-sized
-            // blur. The bottom band has smooth tails, no new hard outline.
-            component ShadowWeightStrip: Canvas {
-                id: strip
-                required property int edge // -1 left, 0 bottom, 1 right, 2 top
-                property color ink: deck.housingMaterial.recess
-                property real corner: housing.cut
-                readonly property real cornerRise: housing.topRise
-                readonly property real castWidth: parent.width
-                objectName: "mediaDeckCastWeight_" + edge
-                visible: width > 0 && height > 0
-                onInkChanged: requestPaint()
-                onCornerChanged: requestPaint()
-                onCornerRiseChanged: requestPaint()
-                onCastWidthChanged: requestPaint()
-                onXChanged: requestPaint()
-                onYChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onPaint: {
-                    const w=width, h=height
-                    if (w<=0 || h<=0) return
-                    const ctx=getContext("2d")
-                    ctx.save()
-                    ctx.clearRect(0,0,w,h)
-                    const color=alpha => Qt.rgba(ink.r,ink.g,ink.b,alpha)
-                    const opacity=alpha => Qt.rgba(0,0,0,alpha)
-                    let falloff, taper
-                    if (edge===0) {
-                        // Keep the lobe's depth fixed when the output clips it.
-                        falloff=ctx.createLinearGradient(0,0,0,20);
-                        [[0,0.08],[0.20,0.21],[0.40,0.48],[0.55,0.38],
-                         [0.72,0.12],[0.88,0.03],[1,0]].forEach(stop =>
-                            falloff.addColorStop(stop[0],color(stop[1])))
-                        taper=ctx.createLinearGradient(0,0,w,0);
-                        const shoulder=Math.min(0.44,(corner+38)/w)
-                        const end=Math.min(shoulder,(corner+1)/w);
-                        [[0,0],[end,0.08],[shoulder,1],[1-shoulder,1],
-                         [1-end,0.08],[1,0]].forEach(stop =>
-                            taper.addColorStop(stop[0],opacity(stop[1])))
-                    } else if (edge===2) {
-                        // Carry the side weight along both shoulders, then
-                        // keep a lighter continuous trace through the upper lip.
-                        const top=deck.castTop
-                        falloff=ctx.createLinearGradient(0,0,0,Math.max(1,h));
-                        [[0,0.06],[Math.min(0.45,(top+1)/h),0.26],[0.63,0.19],[1,0]].forEach(stop =>
-                            falloff.addColorStop(stop[0],color(stop[1])))
-                        taper=ctx.createLinearGradient(0,0,w,0);
-                        const shoulder=Math.min(0.13,(corner+deck.castLeft)/w);
-                        [[0,0.68],[shoulder,1],[0.22,0.74],[0.39,0.53],[0.50,0.46],
-                         [0.61,0.53],[0.78,0.74],[1-shoulder,1],[1,0.68]].forEach(stop =>
-                            taper.addColorStop(stop[0],opacity(stop[1])))
-                    } else {
-                        const start=edge<0 ? w : 0
-                        falloff=ctx.createLinearGradient(start,0,start+(edge<0 ? -14 : 14),0);
-                        [[0,0.34],[0.30,0.28],[0.58,0.13],[0.82,0.03],[1,0]].forEach(stop =>
-                            falloff.addColorStop(stop[0],color(stop[1])))
-                        taper=ctx.createLinearGradient(0,0,0,h);
-                        [[0,0.49],[0.27,0.43],[0.56,0.65],[0.82,0.95],
-                         [0.96,1],[1,0.04]].forEach(stop =>
-                            taper.addColorStop(stop[0],opacity(stop[1])))
-                    }
-                    if (edge !== 0) {
-                        // Translate the chassis' straight cut to the cast
-                        // envelope without squaring off its top shoulders.
-                        // The diffuse shadow and lower weight stay as painted.
-                        const cut = Math.min(corner, castWidth / 2)
-                        const left = -strip.x, right = castWidth - strip.x
-                        const top = -strip.y
-                        const bottom = Math.max(h, top + cornerRise)
-                        ctx.beginPath()
-                        ctx.moveTo(left + cut, top)
-                        ctx.lineTo(right - cut, top)
-                        ctx.lineTo(right, top + cornerRise)
-                        ctx.lineTo(right, bottom)
-                        ctx.lineTo(left, bottom)
-                        ctx.lineTo(left, top + cornerRise)
-                        ctx.closePath()
-                        ctx.clip()
-                    }
-                    ctx.fillStyle=falloff
-                    ctx.fillRect(0,0,w,h)
-                    ctx.globalCompositeOperation="destination-in"
-                    ctx.fillStyle=taper
-                    ctx.fillRect(0,0,w,h)
-                    ctx.restore()
-                }
-            }
-            ShadowWeightStrip {
-                edge: -1
-                x: 0; y: deckFrame.y
-                width: deck.castLeft; height: deckFrame.height
-            }
-            ShadowWeightStrip {
-                edge: 1
-                x: deckFrame.x + deckFrame.width; y: deckFrame.y
-                width: deck.castRight; height: deckFrame.height
-            }
-            ShadowWeightStrip {
-                edge: 2
-                x: 0; y: 0
-                width: parent.width
-                height: deck.castTop > 0 ? deck.castTop + housing.topRise + 3 : 0
-            }
-            ShadowWeightStrip {
-                edge: 0
-                x: deckFrame.x; y: deckFrame.y + deckFrame.height
-                width: deckFrame.width; height: deck.castBottom
             }
         }
     }

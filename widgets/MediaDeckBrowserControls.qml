@@ -195,8 +195,8 @@ Item {
             }
         }
 
-        // Track-side A, two curved keys outboard, and the old-size B
-        // low and to the right. The track and thumbstick stay fixed.
+        // A remains track-side. X and Y wrap its top and bottom, with
+        // the old-size B diagonally below-right. Keep the outer instruments fixed.
         Item {
             id: faceControls
             objectName: "mediaDeckBrowserFaceControls"
@@ -211,16 +211,16 @@ Item {
                     leftMargin: Math.min(2, Math.max(0, faceControls.width-width))
                 }
                 readonly property int keySize: Math.max(18, Math.min(36, Math.floor((faceControls.width-8)/3)))
-                // The visible circular cap is seven pixels smaller than the
-                // socket. Grow the cap area by 2.5×, not its diameter.
-                readonly property int selectSize: Math.round((keySize - 7) * Math.sqrt(2.5)) + 7
-                readonly property int beanHeight: Math.round(keySize * 0.72)
-                readonly property int beanWidth: Math.min(keySize + 4, Math.max(18, faceControls.width - selectSize - 3))
-                readonly property int beanX: selectSize + 1
-                readonly property int backX: Math.max(beanX, Math.min(beanX + 6, faceControls.width - keySize))
-                readonly property int backY: 2 * beanHeight + 7
-                width: Math.max(beanX + beanWidth, backX + keySize)
-                height: backY + keySize
+                readonly property int selectSize: Math.round((keySize - 7) * Math.sqrt(2.5)) + 11
+                readonly property int beanHeight: Math.round(keySize * 0.53) + 3
+                readonly property int beanWidth: Math.round(selectSize * 0.93)
+                readonly property int beanX: Math.floor((selectSize - beanWidth)/2)
+                readonly property int selectY: beanHeight + 3
+                readonly property int viewY: selectY + selectSize + 3
+                readonly property int backX: selectSize + 6
+                readonly property int backY: selectY + Math.round(selectSize * 0.71)
+                width: backX + keySize
+                height: Math.max(viewY + beanHeight, backY + keySize)
                 y: Math.round(tuningJoystick.y + tuningJoystick.restCenterY - height/2)
 
                 Repeater {
@@ -240,14 +240,15 @@ Item {
                         readonly property bool backKey: modelData.key === "B"
                         circularMoldedFace: selectKey || backKey
                         beanMoldedFace: !circularMoldedFace
+                        beanFacesUp: modelData.key === "Y"
                         matchMoldedHitShape: true
                         plasticMaterial: bay.moldedKeys ? ({
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
                         }) : null
                         x: selectKey ? 0 : backKey ? faceCluster.backX : faceCluster.beanX
-                        y: selectKey ? Math.round(faceCluster.beanHeight + 1 - height/2)
-                            : backKey ? faceCluster.backY : modelData.key === "X" ? 0 : faceCluster.beanHeight + 3
+                        y: selectKey ? faceCluster.selectY : backKey ? faceCluster.backY
+                            : modelData.key === "X" ? 0 : faceCluster.viewY
                         width: selectKey ? faceCluster.selectSize : backKey ? faceCluster.keySize : faceCluster.beanWidth
                         height: beanMoldedFace ? faceCluster.beanHeight : width
                         label: modelData.key
@@ -255,7 +256,6 @@ Item {
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
                         idleForegroundColor: idleContentGlowColor
                         labelPixelSize: selectKey ? 16 : 13
-                        labelCenterOffsetX: beanMoldedFace ? 2 : 0
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)
                         activeFocusOnTab: available || activeFocus

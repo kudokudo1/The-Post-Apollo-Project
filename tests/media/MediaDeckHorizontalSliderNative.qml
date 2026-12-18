@@ -113,10 +113,10 @@ ShellRoot {
         const now = named(browser, "mediaDeckBrowserView_Now");
         const source = named(browser, "mediaDeckCatalogSourceKey");
         if (!verify(a && b && x && y && a.x === 0 && x.x === y.x
-                && x.y < y.y && b.y > y.y + y.height && b.x > y.x
-                && a.width > b.width && a.width < 1.65 * b.width
-                && Math.abs(Math.pow((a.circularCapDiameter / b.circularCapDiameter), 2) - 2.5) < 0.08,
-                "A sun cap area is 2.5x old B; stacked X/Y and low right B")) return false;
+                && x.y + x.height === a.y - 3 && y.y === a.y + a.height + 3
+                && b.y > a.y + a.height/2 && b.x === a.x + a.width + 6
+                && Math.abs(Math.pow(((a.circularCapDiameter - 4) / b.circularCapDiameter), 2) - 2.5) < 0.08,
+                "X above A, Y below, larger A and old round B diagonally right")) return false;
         const diamond = named(browser,"mediaDeckBrowserFaceDiamond");
         const picker = named(browser,"mediaDeckTrackSelector");
         const joystick = named(browser,"mediaDeckTuningJoystick");
@@ -136,14 +136,16 @@ ShellRoot {
         if (!verify([a,b].every(key => key.circularMoldedFace && key.containmentMask && key.width === key.height)
                 && [x,y].every(key => key.beanMoldedFace && key.containmentMask
                     && key.containmentMask.contains(Qt.point(key.width/2,key.height/2))
-                    && !key.containmentMask.contains(Qt.point(2,key.height/2)))
+                    && key.containmentMask.contains(Qt.point(key.width/2, key.height * (key.beanFacesUp ? 0.26 : 0.74)))
+                    && !key.containmentMask.contains(Qt.point(key.width/2, key.height * (key.beanFacesUp ? 0.08 : 0.92))))
+                && !x.beanFacesUp && y.beanFacesUp
                 && [a,b,x,y].every((key,i) => Qt.colorEqual(key.idleContentGlowColor,[Colors.green,Colors.red,Colors.cyan,Colors.yellow][i])
                     && Qt.colorEqual(key.idleFillColor,browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight)),
                 "shaped hit masks; per-key idle light only, one plastic palette")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
-        if (!verify(native.clickAt(a,1,1) && native.clickAt(x,2,x.height/2)
+        if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)
                 && selects === old[0] && loads === old[1], "empty circle and bean corners do not click")) return false;
         if (!verify(results.lit && native.activate(a,false) && selects === old[0]+1
                 && loads === old[1] && native.activate(x,true) && loads === old[1]+1,

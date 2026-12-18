@@ -247,6 +247,8 @@ ShellRoot {
                     const item = h.find(deck.contentItem, "mediaDeckTransportKey_" + action);
                     if (!item) return false;
                     const face = h.find(item, "mediaDeckTransportInsetCap");
+                    const shadow = face && h.find(face, "mediaDeckTransportInnerBottomShadow");
+                    if (!shadow || shadow.y !== face.height - 4.5 || shadow.height !== 2) return false;
                     const expected = action.endsWith("5") ? item.compactMaterial.base : headerCap.color;
                     const painted = item.recessedUnavailable ? Qt.darker(item.compactCapColor, 1.24) : item.compactCapColor;
                     const left = face && h.find(face, "mediaDeckCapLeftShadow");

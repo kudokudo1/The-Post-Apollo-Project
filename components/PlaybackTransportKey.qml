@@ -193,7 +193,13 @@ DeckButton {
                         : key.pressed ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
                 }
                 Rectangle {
-                    x: 4; y: parent.height - 5; width: parent.width - 8; height: 2
+                    objectName: "mediaDeckTransportInnerBottomShadow"
+                    x: 4
+                    // Give the engraving an extra half-pixel of breathing room.
+                    y: parent.height - (key.compactStateSpill ? 4.5 : 5)
+                    width: parent.width - 8
+                    height: 2
+                    antialiasing: key.compactStateSpill
                     color: key.compactMaterial.recess
                 }
                 Rectangle {

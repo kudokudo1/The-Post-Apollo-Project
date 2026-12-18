@@ -15,7 +15,7 @@ assert "component GitActionButton: Rectangle {" in GIT, (
 )
 assert GIT.count("\n                                GitPrimaryAction {") == 3
 assert GIT.count("\n                            GitPrimaryAction {") == 4
-assert len(re.findall(r"(?m)^\s*GitPrimaryAction\s*\{", GIT)) == 9
+assert len(re.findall(r"(?m)^\s*GitPrimaryAction\s*\{", GIT)) == 7
 assert "default property alias contentData: contentHost.data" in SHARED
 
 start = GIT.index("component GitPrimaryAction:")
@@ -263,5 +263,6 @@ assert re.search(r"id: gitDiagnosticsButton\s+washSafePerimeter: true", GIT)
 
 for direction, delta in (("Previous", -1), ("Next", 1)):
     arrow = GIT.split('objectName: "gitRepositoryArrow' + direction + '"', 1)[1].split("}", 1)[0]
-    for needle in ("width: 28", "height: 28", "compactRepositoryArrow: true", "keyboardNavigable: false", "activeFocusOnTab: false", "enabledAction: gitService.repoCount > 1", f"onLeftClicked: if (enabledAction) gitService.cycleRepo({delta})"):
+    assert re.search(r'GitActionButton\s*\{\s*objectName: "gitRepositoryArrow' + direction + r'"', GIT)
+    for needle in ("width: 28", "height: 28", "keyboardNavigable: false", "activeFocusOnTab: false", "enabledAction: gitService.repoCount > 1", f"onTriggered: if (enabledAction) gitService.cycleRepo({delta})"):
         assert needle in arrow, (direction, needle)

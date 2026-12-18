@@ -187,13 +187,13 @@ jobs:
                       if (verifyColdCache() && !tested.menuOpen && !tested.controlMapDemand && arrows.every(button =>
                           button && button.width === 28 && button.height === 28 &&
                           !button.keyboardNavigable && !button.activeFocusOnTab &&
-                          button.hoverFillColor === Components.Colors.black &&
-                          button.hoverForegroundColor === Components.Colors.cyan &&
-                          button.hoverBorderColor === Components.Colors.orange &&
-                          button.pressedFillColor === Components.Colors.magenta &&
-                          button.pressedForegroundColor === Components.Colors.black &&
+                          button.color === Components.Colors.black &&
+                          button.contentColor === Components.Colors.cyan &&
+                          button.border.color === Components.Colors.cyan &&
+                          button.contentOpacity === 0.34 &&
+                          typeof button.triggered === "function" &&
                           !button.enabledAction)) {
-                          arrows.forEach(button => button.leftClicked(null));
+                          arrows.forEach(button => button.triggered());
                           console.info("GITW_FULL_LOAD_PASS");
                           if (tested.localJournalLoadRequested) { Qt.quit(); return; }
                           const mapLoader = named(tested.contentItem, "gitControlMapViewportLoader");

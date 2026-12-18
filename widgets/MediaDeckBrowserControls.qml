@@ -257,6 +257,7 @@ Item {
                         circularMoldedFace: selectKey || backKey
                         beanMoldedFace: !circularMoldedFace
                         beanFacesLeft: modelData.key === "Y"
+                        beanArcAroundNeighbor: beanMoldedFace
                         matchMoldedHitShape: true
                         plasticMaterial: bay.moldedKeys ? ({
                             base: idleFillColor, edge: idleBorderColor,

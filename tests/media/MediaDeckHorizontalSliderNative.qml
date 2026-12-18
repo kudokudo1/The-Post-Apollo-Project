@@ -157,6 +157,22 @@ ShellRoot {
                     && Qt.colorEqual(key.idleFillColor,browser.plasticMaterial.base)
                     && Qt.colorEqual(key.plasticMaterial.highlight,browser.plasticMaterial.highlight)),
                 "shaped hit masks; per-key idle light only, one plastic palette")) return false;
+        // Scan the filled socket from the exterior. Both facing shoulders
+        // should cut in more than their opposite shoulders, despite rotation.
+        function arcInset(key, along) {
+            for (let slice = 0; slice <= 64; ++slice) {
+                const d = slice / 64;
+                const p = key.beanFacesLeft ? Qt.point(key.width*(1-d), key.height*along)
+                    : Qt.point(key.width*along, key.height*d);
+                if (key.containmentMask.contains(p)) return slice;
+            }
+            return 65;
+        }
+        if (!verify(!a.beanArcAroundNeighbor && !b.beanArcAroundNeighbor
+                && x.beanArcAroundNeighbor && y.beanArcAroundNeighbor
+                && arcInset(x,.86) >= arcInset(x,.14) + 2
+                && arcInset(y,.14) >= arcInset(y,.86) + 2,
+                "facing X and Y shoulders continue the same inward arc")) return false;
         const old = [selects, loads, sources, browserDeck.browseIndex];
         browserDeck.navigationZone = 1;
         if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)

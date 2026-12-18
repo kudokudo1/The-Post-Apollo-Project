@@ -5,6 +5,7 @@ import "../components"
 import "forest/ui2" as PublicPreview
 import "forest/ui2/InteractionTargetLatch.js" as GestureLatch
 import "ForestChassisPolicy.js" as ForestSizing
+import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import "ForestLocalRequestOwner.js" as LocalRequest
 import "forest/ui2/LocalConversationPresentation.js" as LocalPresentation
 import "../services/forest"
@@ -210,6 +211,11 @@ PanelWindow {
     // Read-only reference solely for Git's fullscreen size cap.
     property var gitFullscreenReference: null
     property int chassisLevel: 0
+    property int customSizeTick: -1
+    readonly property var sizeTicks: [0, 33, 67, 100]
+    readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
+        : sizeTicks[Math.max(0, Math.min(sizeTicks.length - 1, chassisLevel))]
+
     property int selectedTreeIndex: 0
     // Two independent local equipment slots per Tree. Assignment is not
     // residency or runtime authorization; AUTO has no resolved model yet.
@@ -557,11 +563,19 @@ PanelWindow {
                       - gitFullscreenReference.panelTopMargin
                       - gitFullscreenReference.topGlowGutter)
         : Math.max(1, (root.screen ? root.screen.height : 768) - 22)
-    readonly property var chassisFrame: ForestSizing.frame(
-        chassisLevel, root.screen ? root.screen.width : 1366,
-        root.screen ? root.screen.height : 768,
-        glowGutter, frameTopInset, bottomScreenGap,
-        gitFullscreenWidthCap, gitFullscreenHeightCap)
+    function chassisForLevel(level) {
+        return ForestSizing.frame(level, root.screen ? root.screen.width : 1366,
+            root.screen ? root.screen.height : 768,
+            glowGutter, frameTopInset, bottomScreenGap,
+            gitFullscreenWidthCap, gitFullscreenHeightCap);
+    }
+    readonly property var sizeStops: ["COMPACT", "TALL", "FULL HEIGHT", "FULL WIDTH"].map((label, index) => {
+        const size = chassisForLevel(index);
+        return {tick: sizeTicks[index], label: label, width: size.width, height: size.height};
+    })
+    readonly property var chassisFrame:
+        (customSizeTick >= 0 ? ResizeCurve.sample(customSizeTick, sizeStops) : null)
+        || chassisForLevel(chassisLevel)
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
     readonly property int sideWidth:
@@ -587,10 +601,27 @@ PanelWindow {
         const index = Number(level);
         if (index >= ForestSizing.stages.length) return false;
         chassisLevel = index;
+        customSizeTick = -1;
         return true;
     }
-    function expandChassis() { chassisLevel = ForestSizing.step(chassisLevel, 1); }
-    function collapseChassis() { chassisLevel = ForestSizing.step(chassisLevel, -1); }
+    function requestSizeTick(tick) {
+        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+            return false;
+        const index = sizeTicks.indexOf(tick);
+        if (index >= 0)
+            return requestHeaderSize(String(index));
+        // Keep the existing shell's dock suppression exclusive to exact
+        // Full Width, never a nearby position on the continuous control.
+        chassisLevel = tick > 67 ? 2 : tick > 33 ? 1 : 0;
+        customSizeTick = tick;
+        return true;
+    }
+    function expandChassis() {
+        return requestSizeTick(sizeTicks.find(tick => tick > sizeTick));
+    }
+    function collapseChassis() {
+        return requestSizeTick(sizeTicks.slice().reverse().find(tick => tick < sizeTick));
+    }
 
     implicitWidth: frameWidth + glowGutter * 2
     implicitHeight: frameHeight + frameTopInset + bottomScreenGap
@@ -667,6 +698,10 @@ PanelWindow {
         prismExplanation: "Forest uses green structural framing and magenta heading text. Model residency is an observation, not generation or access authority."
         onManagedCloseRequested: root.menuOpen = false
         onManagedReloadRequested: root.requestHeaderRescan()
+        tesseractResizeParent: true
+        tesseractResizeProgress: root.sizeTick
+        tesseractResizeStops: root.sizeStops
+        onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
         onManagedSizeRequested: level => root.requestHeaderSize(level)
         Keys.onEscapePressed: function(event) {
             if (forestFrame.dismissMenus()) {

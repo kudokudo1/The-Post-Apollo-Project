@@ -327,7 +327,56 @@ test("catalog navigation cannot change the exact routed transport or dedicated g
     assert.match(deck, /monitoring: deck\.menuOpen && visible && deck\.playbackController === ownedMpd && ownedMpd\.permittedRoute/);
     assert.match(deck, /controller === ownedMpd && ref\.source !== "local-mpd"/);
     assert.match(deck, /current\.state !== "stop" && current\.state !== "unloaded"/);
-    assert.match(deck, /acknowledged\.source === expected\.source && acknowledged\.id === expected\.id/);
+    assert.match(deck, /!exactRoute \|\| !validIdentity \|\| !matchesLoadRef\(acknowledged, expected\)/);
     assert.match(bridge, /result\.commandIssued === true/);
     assert.match(bridge, /request\.generation === routeGeneration && request\.route === routeKey && request\.client === radioClient/);
+});
+
+test("Deck refuses unknown, stale or active routes and only cues a fresh stopped route", () => {
+    const vm = require("node:vm");
+    const source = deck.slice(deck.indexOf("    function matchesLoadRef"),
+        deck.indexOf("    readonly property bool manualDedicated"));
+    const ref = {source:"radio-browser", id:"43222599-a9c3-4cc7-a19b-bb3456aa7890"};
+    const calls = [];
+    const old = {permittedRoute:true, routeKey:"shared", lastRouteObservationAt:-1,
+        refresh() {calls.push("snapshot")}};
+    const owned = {permittedRoute:true,routeKey:"owned:peer",loadMedia() {calls.push("load");return true}};
+    const ctx = vm.createContext({ownedMpd:owned,playbackController:old,verifiedGuardedRadio:true,
+        pendingLoadController:null,pendingLoadRef:null,pendingLoadRouteKey:"",loadedMpdRoute:"",
+        loadGuardStatus:"",lastLoadGuardProbeAt:0,lastLoadGuardProbeKey:"",
+        radioStreamUrl:"https://invalid.example", browserStatus:""});
+    vm.runInContext(source,ctx);
+    assert.equal(ctx.queueFromBrowser(owned,ref), false);
+    assert.match(ctx.loadGuardStatus,/CAN'T VERIFY/);
+    assert.equal(ctx.queueFromBrowser(owned,ref), false);
+    assert.deepEqual(calls,["snapshot"]); // The second gesture cannot spin a second probe.
+    old.snapshot = { session:{observed:true,state:"stop"} };
+    old.lastRouteObservationAt = Date.now()-5000;
+    assert.equal(ctx.queueFromBrowser(owned,ref), false);
+    assert.match(ctx.loadGuardStatus,/CAN'T VERIFY/);
+    old.snapshot.session.state = "pause";
+    old.lastRouteObservationAt = Date.now();
+    assert.equal(ctx.queueFromBrowser(owned,ref), false);
+    assert.match(ctx.loadGuardStatus,/STOP CURRENT/);
+    old.snapshot.session.state = "stop";
+    assert.equal(ctx.queueFromBrowser(owned,ref), true);
+    assert.deepEqual(calls,["snapshot","load"]); // No Play or Stop was issued.
+    owned.loaded = {ref,queueId:null,stageId:"not-a-stage"};
+    ctx.finishBrowserLoad(owned,ref);
+    assert.equal(ctx.loadedMpdRoute,"");
+    assert.match(ctx.browserStatus,/NOT VERIFIED/);
+    assert.equal(ctx.queueFromBrowser(owned,ref), true);
+    owned.loaded={ref,queueId:null,stageId:"a".repeat(32)};
+    ctx.finishBrowserLoad({routeKey:"owned:other"},ref); // Foreign callback cannot clear pending.
+    assert.equal(ctx.pendingLoadController,owned);
+    ctx.finishBrowserLoad(owned,{...ref,id:"43222599-a9c3-4cc7-a19b-bb3456aa7891"});
+    assert.equal(ctx.loadedMpdRoute,"");
+    assert.equal(ctx.queueFromBrowser(owned,ref), true);
+    owned.routeKey="owned:revoked";
+    ctx.finishBrowserLoad(owned,ref);
+    assert.equal(ctx.loadedMpdRoute,"");
+    assert.equal(ctx.queueFromBrowser(owned,ref), true);
+    ctx.finishBrowserLoad(owned,{...ref,id:ref.id.toUpperCase()});
+    assert.equal(ctx.loadedMpdRoute,"owned");
+    assert.equal(ctx.browserStatus,"LOADED / PRESS PLAY");
 });

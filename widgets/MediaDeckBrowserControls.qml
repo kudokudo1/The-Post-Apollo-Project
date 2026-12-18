@@ -62,19 +62,37 @@ Item {
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
-                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess, deepIconCut: true
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: sourceKey
             objectName: "mediaDeckCatalogSourceKey"
-            anchors { right: parent.right; top: parent.top; rightMargin: -searchRow.flankOffset }
-            width: 84
-            height: parent.height
-            label: bay.deckHost.catalogSource === "youtube" ? "YOUTUBE"
-                : bay.deckHost.catalogSource === "radio-browser" ? "RADIO"
-                : bay.deckHost.catalogSource === "direct-stream" ? "PRESET"
-                : bay.deckHost.weatherBrowserVisible ? "WEATHER" : "LIBRARY"
-            labelPixelSize: 10
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: -searchRow.flankOffset }
+            width: searchKey.width
+            height: searchKey.height
+            readonly property string modeName: bay.deckHost.catalogSource === "youtube" ? "YouTube"
+                : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
+                : bay.deckHost.catalogSource === "direct-stream" ? "Preset"
+                : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
+            readonly property url modeIcon: modeName === "YouTube" ? "../assets/notifications/youtube.svg"
+                : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
+            label: modeName.charAt(0)
+            labelPixelSize: 16
+            showLabel: !String(modeIcon).length
+            Accessible.role: Accessible.Button
+            Accessible.name: modeName
+            Accessible.description: "Cycle the Hi-Fi browser source"
+            Image {
+                objectName: "mediaDeckCatalogSourceArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
+                height: width
+                source: sourceKey.modeIcon
+                sourceSize: Qt.size(96,96)
+                fillMode: Image.PreserveAspectFit
+                visible: !sourceKey.showLabel
+                opacity: sourceKey.available ? 1 : 0.38
+            }
             available: !bay.moldedKeys || bay.enabled
             // Ordinary ActionButton: no specialized/latched selection face.
             onTriggered: bay.deckHost.toggleCatalogSource()
@@ -172,7 +190,7 @@ Item {
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
-                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess, deepIconCut: true
                 }) : null
             idleBorderColor: bay.plasticMaterial.edge
             id: searchKey

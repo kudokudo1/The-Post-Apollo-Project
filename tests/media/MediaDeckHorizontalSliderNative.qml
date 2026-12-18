@@ -80,15 +80,32 @@ ShellRoot {
         const outer = named(inset, "plasticInsetOuterFacet");
         const x = outer.mapToItem(button.parent, 0, 0).x;
         return button.parent.x === -6 && button.parent.height === 30
-            && bezel.x === 28.5 && bezel.width === browser.width-119.5 && bezel.height === 30
+            && bezel.x === 28.5 && bezel.width === browser.width-71.5 && bezel.height === 30
             && button.x === -16.5 && button.y === -3
             && button.width === button.height && button.width === 36
             && button.x + button.width/2 + button.parent.x === browser.searchKeyCenterX && button.y + button.height/2 === 15
-            && source.x + source.width === browser.width + 2 && source.width === 84
+            && source.x + source.width === browser.width + 2 && source.width === 36 && source.height === 36 && source.y === -3
             && x - (button.x + button.width) === 2
             && source.x - (x + outer.width) === 2;
     }
+    function verifyModeArtwork() {
+        const key = named(browser,"mediaDeckCatalogSourceKey");
+        const art = named(key,"mediaDeckCatalogSourceArtwork");
+        const prior = browserDeck.catalogSource;
+        for (const [mode,name,icon] of [["local-mpd","Library",""],["radio-browser","Radio",""],
+                ["youtube","YouTube","youtube.svg"],["direct-stream","Preset",""],
+                ["weather-radio","Weather","hifi-weather-sun.svg"]]) {
+            browserDeck.catalogSource = mode;
+            if (!verify(key.modeName===name && key.label===name.charAt(0) && key.showLabel===!icon
+                    && art.visible===!!icon && (!icon || (art.status===Image.Ready
+                    && String(art.source).endsWith("/"+icon))),
+                    "readable square mode face: "+mode)) return false;
+        }
+        browserDeck.catalogSource=prior;
+        return true;
+    }
     function verifySearchArtwork() {
+        if (!verifyModeArtwork()) return false;
         const key = named(browser, "mediaDeckSearchKey");
         const art = named(key, "mediaDeckRemoteSearchArtwork");
         const previous = searches;

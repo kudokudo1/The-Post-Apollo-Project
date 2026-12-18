@@ -198,6 +198,7 @@ Item {
         SelectorSlider {
             id: resultSlider
             objectName: "mediaDeckTrackSelector"
+            verticalHandlePaintScale: 0.5
             insetPlastic: Object.assign({}, bay.plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
             width: 40
             height: 151

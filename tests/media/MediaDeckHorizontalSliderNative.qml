@@ -103,6 +103,16 @@ ShellRoot {
         searches = previous;
         return true;
     }
+    function verifyTrackHandle(rail, mixer) {
+        const thumb = named(rail, "selectorHardwareThumb");
+        const slot = named(rail,"selectorInsetVerticalTrack");
+        const mixerThumb = named(mixer, "selectorHardwareThumb");
+        return verify(thumb && slot && mixerThumb && thumb.scale === 0.5
+                      && thumb.width === 28 && thumb.height === 52
+                      && rail.handleTravel() === Math.max(0, slot.height - 52)
+                      && mixerThumb.scale === 1,
+                      "Track paints a 14x26 grip over the original travel; Mixer keeps its full-size grip");
+    }
     function verifyWritingCaret(query) {
         const caret = named(browser,"mediaDeckSearchWritingCaret");
         if (!verify(caret && !caret.visible && caret.input === query,
@@ -379,6 +389,7 @@ ShellRoot {
                             "pressed orange stroke follows center wash, not outer socket")) return;
                 joystick.dragging = false;
                 if (!verify(verifyWritingCaret(query) && bevel.lipWidth === 2,"search focus, typing and Return")) return;
+                if (!verifyTrackHandle(picker, vs)) return;
                 const pickSlot = named(picker,"selectorInsetVerticalTrack");
                 if (!verify(native.vertical(pickSlot) && browserDeck.browseIndex !== 3 && trackRequests > 0
                             && searches === 1, "track gesture: index=" + browserDeck.browseIndex
@@ -424,7 +435,7 @@ ShellRoot {
                         "compact gain x drag")) return;
                 if (!verify(clearance(browser) && verifySearchArtwork() && verifyWritingCaret(query) && searches === 2,
                             "compact search still focuses, types and submits with two-pixel clearance")) return;
-                if (!verifyFaceKeys()) return;
+                if (!verifyTrackHandle(picker, vs) || !verifyFaceKeys()) return;
                 console.info("HIFI_BROWSER_FACE_NATIVE_PASS", browser.width);
                 console.info("HIFI_HORIZONTAL_NATIVE_PASS"); Qt.quit();
             }

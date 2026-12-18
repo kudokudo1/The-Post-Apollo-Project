@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import time
 
-from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, SOCKET_NAME, MPD,
+from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, WEATHER_OUTPUT_NAME, SOCKET_NAME, MPD,
                                  DedicatedHifiGain, HifiGainError, dedicated_config)
 from headless_mpd import MediaBackendError, MpdBackend
 from direct_stream_source import DirectHttpsStreamSource
@@ -90,14 +90,16 @@ class OwnedLocalController(MediaController):
         return super().dispatch(op, args)
 
 
-def strict_mpd_env(root, serial, base=None):
+def strict_mpd_env(root, serial, base=None, *, output_name=OUTPUT_NAME):
+    if output_name not in (OUTPUT_NAME, WEATHER_OUTPUT_NAME):
+        raise ValueError("Unrecognized independent output identity")
     # For the MPD child only. The native PipeWire stream sees these properties
     # before WirePlumber links it, including on any attempted reopen.
     config_home = root / "pw-config"
     rules = config_home / "pipewire/client.conf.d"
     rules.mkdir(parents=True)
     (rules / "90-hifi-strict.conf").write_text(f"""stream.rules = [
-        {{ matches = [ {{ node.name = "mpd.{OUTPUT_NAME}" }} ]
+        {{ matches = [ {{ node.name = "mpd.{output_name}" }} ]
           actions = {{ update-props = {{
             target.object = "{serial}"
             node.dont-fallback = true

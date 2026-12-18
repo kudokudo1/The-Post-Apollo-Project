@@ -1,0 +1,35 @@
+# Weather Radio: independent backend candidate
+
+There is no shell startup hook, fixed device default, or UI route here. The
+existing Weather controls and shared radio stay unchanged until the user
+explicitly chooses the new route. Do not silently attach to, move, or stop an
+already-playing shared station.
+
+A future UI owner should keep the client alive outside its visual Loader,
+start the Weather-only process only after an explicit choice of the exact
+current output name and serial, and verify the returned PID/birth identity.
+Use only the dedicated `owned-weather-radio.sock` helper and `weather-radio`
+client. Losing that peer makes the UI unavailable; it is not a fallback to
+shared MPD or the system output’s gain. Never persist or automatically replay
+a station while enabling, switching, reopening, or after a restart.
+
+1. Use the existing Radio Browser directory semantics. Search is observational.
+2. Select/Load with current owner epoch and generation. Load stages a station
+   only; it does not add an MPD entry or create/start a stream.
+3. Play is a separate command with the freshly confirmed exact stage and
+   source-qualified station reference (or the exact confirmed queue item for
+   explicit resume). Pause and Stop require current owner state and the
+   backend's verified active track. Storage contains no radio play state.
+4. Request `weather_gain_read`/`weather_gain_set` only through the verified
+   Weather peer, using its separate gain epoch. This is the private daemon's
+   MPD software volume, not a device, default, or shared master volume.
+5. A Deck display may consume the Weather owner's sanitized status and named
+   stream without constructing or opening Weather Station's Radio views.
+
+Native proof uses two private MPD daemons, a hardware-inaccessible virtual
+PipeWire sink, a synthetic directory/relay, and an injected private test
+graph pin. It does not substitute for testing the user’s selected physical
+output or for separate UI activation review.
+
+Run in a disposable namespace:
+`PA_WEATHER_RADIO_TEST=DISPOSABLE_ONLY bash tests/media/run_weather_radio_owned_native.sh`.

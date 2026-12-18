@@ -175,7 +175,7 @@ assert "managed: true" in trash
 assert "ResizeCubeButton {" not in trash
 assert "sizeOptions: trashLauncher.chassisSizes.map" in trash
 assert "onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)" in trash
-assert "chassisSizes.indexOf(level) < 0" in trash
+assert "onManagedResizeProgressRequested: tick => trashLauncher.requestSizeTick(tick)" in trash
 
 git = (ROOT / "widgets/GitW.qml").read_text(encoding="utf-8")
 assert "managed: true" in git

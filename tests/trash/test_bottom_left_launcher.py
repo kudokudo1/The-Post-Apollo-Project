@@ -141,13 +141,13 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
             self.assertNotRegex(trash_button, r"\b" + field + r"\s*:")
 
     def test_four_size_steps_and_appcontrol_family_glow(self):
-        self.assertIn('property string chassisSize: "compact"', TRASH)
+        self.assertIn('property int sizeTick: 0', TRASH)
         self.assertIn('readonly property var chassisSizes: ["compact", "medium", "large", "full"]', TRASH)
-        self.assertIn("function stepChassis(direction)", TRASH)
-        self.assertIn('chassisSize === "medium" ? 620', TRASH)
-        self.assertIn('chassisSize === "large" ? 900', TRASH)
-        self.assertIn('chassisSize === "medium" ? 570', TRASH)
-        self.assertIn('chassisSize === "large" ? 730', TRASH)
+        self.assertIn("function requestSizeTick(tick)", TRASH)
+        self.assertIn("[420, 620, 900, widthBudget]", TRASH)
+        self.assertIn("[450, 570, 730, heightBudget]", TRASH)
+        self.assertIn('[0, 33, 67, 100][index]', TRASH)
+        self.assertIn('sizeTick === 100 ? "full" : sizeTick >= 67 ? "large"', TRASH)
         self.assertIn("usableWidth - 55", TRASH)
         # Full/opening-height window must clear the 70px top widget bar,
         # 10px visual gap and bottom-anchored frame offset (85px).
@@ -161,7 +161,7 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         self.assertIn("onResizeStepRequested: delta => root.stepSize(delta)", chrome)
         self.assertIn("sizeOptions: trashLauncher.chassisSizes.map", TRASH)
         self.assertIn("onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)", TRASH)
-        self.assertIn("chassisSizes.indexOf(level) < 0", TRASH)
+        self.assertIn("onManagedResizeProgressRequested: tick => trashLauncher.requestSizeTick(tick)", TRASH)
         self.assertIn("WindowPanelFrame {", TRASH)
         self.assertIn("readonly property bool burnWarning:", TRASH)
         self.assertIn('confirmMode !== "" || pendingAction === "burn"', TRASH)

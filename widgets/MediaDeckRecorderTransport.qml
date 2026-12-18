@@ -231,6 +231,7 @@ Item {
                             readonly property bool lit: key.hovered
                             readonly property int topCut: sunk ? 8 : 5
                             readonly property int rightCut: 4
+                            readonly property int shadowTailLength: 10
                             readonly property int leftEdgeInset: cutCorner ? 1 : 0
                             readonly property color housingInk: recorder.capColor
                             readonly property real faceHeight: recorder.panelFaceHeight
@@ -262,10 +263,16 @@ Item {
                                 // Dark cut along the top and right of each
                                 // inset key, not a tint on the plastic cap.
                                 face(0, leftEdgeInset, 0);
-                                const well = ctx.createLinearGradient(0, 0, 0, 8);
+                                const falloff = h - shadowTailLength;
+                                const lighterTail = (falloff + 3) / h;
+                                const well = ctx.createLinearGradient(0, 0, 0, h);
                                 well.addColorStop(0, Qt.darker(housingInk, 1.22));
-                                well.addColorStop(0.18, "#09050d");
-                                well.addColorStop(1, "#0e0714");
+                                well.addColorStop(0.018, "#09050d");
+                                well.addColorStop(falloff / h, "#0b0611");
+                                // Open out to the underlying brushed housing,
+                                // leaving a much lighter cast at the key tips.
+                                well.addColorStop(lighterTail, "rgba(10,5,15,0.38)");
+                                well.addColorStop(1, "rgba(10,5,15,0.10)");
                                 ctx.fillStyle = well;
                                 ctx.fill();
 
@@ -286,6 +293,17 @@ Item {
                                 g.addColorStop(1, shine(sunk ? 0.02 : 0.09));
                                 ctx.fillStyle = g;
                                 ctx.fillRect(0, topCut, w, h - topCut);
+                                // Light rolls down into the key rather than
+                                // tracing a flat stroke along the outer cut.
+                                const roll = ctx.createLinearGradient(0, topCut, 0, topCut + 11);
+                                roll.addColorStop(0, "rgba(12,6,17,0.42)");
+                                roll.addColorStop(0.17, Qt.rgba(0.83, 0.74, 0.89, sunk ? 0.16 : lit ? 0.47 : 0.35));
+                                roll.addColorStop(0.40, Qt.rgba(0.74, 0.64, 0.82, sunk ? 0.07 : 0.13));
+                                roll.addColorStop(0.72, "rgba(16,8,21,0.19)");
+                                roll.addColorStop(1, "transparent");
+                                ctx.fillStyle = roll;
+                                ctx.fillRect(0, topCut, w - rightCut, 11);
+
                                 for (let row = topCut + 2; row < h - 1; row += 2) {
                                     ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (row * 17 % 43) / 650);
                                     ctx.fillRect(1, row, w - rightCut - 1, 1);
@@ -295,20 +313,26 @@ Item {
                                     ctx.fillRect(0, topCut, w, h - topCut);
                                 }
                                 ctx.restore();
-                                ctx.strokeStyle = sunk ? "#3e3045" : lit ? "#74647e" : "#53465e";
                                 ctx.lineWidth = 1;
-                                ctx.beginPath();
-                                ctx.moveTo(leftEdgeInset + 0.5, topCut + 0.5);
-                                ctx.lineTo(w - rightCut - 0.5, topCut + 0.5);
-                                ctx.stroke();
                                 // Keep the top lip quiet; cut the right edge
                                 // sharply with a bright chamfer against a dark wall.
-                                ctx.strokeStyle = sunk ? "#544360" : lit ? "#a08cb0" : "#82718e";
+                                const bevelInk = sunk ? "#544360" : lit ? "#a08cb0" : "#82718e";
+                                const bevel = ctx.createLinearGradient(0, 0, 0, h);
+                                bevel.addColorStop(0, bevelInk);
+                                bevel.addColorStop(falloff/h, bevelInk);
+                                bevel.addColorStop(lighterTail, Qt.alpha(bevelInk, 0.49));
+                                bevel.addColorStop(1, Qt.alpha(bevelInk, 0.26));
+                                ctx.strokeStyle = bevel;
                                 ctx.beginPath();
                                 ctx.moveTo(w - rightCut - 0.5, topCut + 0.5);
                                 ctx.lineTo(w - rightCut - 0.5, h - 0.5);
                                 ctx.stroke();
-                                ctx.strokeStyle = "#08040c";
+                                const wall = ctx.createLinearGradient(0, 0, 0, h);
+                                wall.addColorStop(0, "#08040c");
+                                wall.addColorStop(falloff/h, "#08040c");
+                                wall.addColorStop(lighterTail, "rgba(8,4,12,0.43)");
+                                wall.addColorStop(1, "rgba(8,4,12,0.15)");
+                                ctx.strokeStyle = wall;
                                 ctx.beginPath();
                                 ctx.moveTo(w - rightCut + 0.5, topCut + 1);
                                 ctx.lineTo(w - rightCut + 0.5, h - 0.5);

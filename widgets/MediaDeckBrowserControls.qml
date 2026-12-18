@@ -293,6 +293,7 @@ Item {
 
         // Larger tuning encoder at the right end of the control bay.
         Item {
+            id: tuningBay
             width: 150
             height: navigationRig.height
             // Availability turns off the lamps, not the molded hardware.
@@ -301,6 +302,10 @@ Item {
                 objectName: "mediaDeckTuningJoystick"
                 exposedGrabOutline: true
                 anchors.centerIn: parent
+                // The outside rail and socket are mirror points of the row,
+                // even though the visible pieces have different widths.
+                anchors.horizontalCenterOffset: (tuningBay.width + width)/2
+                    - socketPaintRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
                     && bay.deckHost.browseItems.length > 0 && !bay.controller.busy
                 onStepped: function(horizontal, vertical) {

@@ -12,6 +12,7 @@ Shape {
     property bool notchedOuterFacet: false
     readonly property real depth: Math.max(0, Math.min(shallow ? 2.5 : 5, (width-2)/2, (height-2)/2))
     readonly property real edge: 0.5
+    readonly property real outerOverhang: -outer.x
     readonly property color seat: shallow
         ? Qt.alpha(material.recess, 0.56) : Qt.darker(material.recess, 2.35)
     readonly property color reflection: Qt.alpha(material.highlight, 0.44)

@@ -667,6 +667,18 @@ Rectangle {
                             }
                         }
                     }
+                    // The opt-in outer reflection has a separate, quieter cap
+                    // reflection. Keep the unlit socket wall between the two.
+                    Rectangle {
+                        objectName: "moldedActionLeftCapBevel"
+                        visible: !actionButton.circularMoldedFace && actionButton.moldedLeftSocketLip.a > 0
+                        x: 1
+                        y: 2
+                        width: 1
+                        height: Math.max(0, parent.height - y - 1)
+                        color: Qt.tint(moldedCap.color, Qt.alpha(actionButton.moldedLeftSocketLip, actionButton.pressed ? .36 : .48))
+                        z: 1
+                    }
                     Rectangle {
                         objectName: "moldedActionKeyBottomShadow"
                         visible: !actionButton.hideMoldedBottomShadow

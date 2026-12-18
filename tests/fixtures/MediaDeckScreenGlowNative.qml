@@ -7,6 +7,7 @@ import "widgets"
 ShellRoot {
     id: h
     property int step: 0
+    property string renderedFacetMode: ""
     property string testedCastMode: ""
     property bool capturing: false
     property var disabledGlows: []
@@ -130,6 +131,22 @@ ShellRoot {
                         h.testedCastMode = mode;
                         h.capturing = false;
                     })) h.require(false, "grab shadow");
+                    return;
+                }
+                if (h.renderedFacetMode !== mode) {
+                    const facet = h.find(cassette,"mediaDeckCassetteRimFacets");
+                    if (!h.require(facet && !h.find(display,"mediaDeckCassetteRimFacets"),
+                                   "cassette-only facets")) return;
+                    h.capturing = true;
+                    facet.visible = false;
+                    if (!frame.grabToImage(image => {
+                        facet.visible = true;
+                        const saved = image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT")
+                                                    + "/" + mode + "-no-facets.png");
+                        h.require(saved, "save cassette before image");
+                        h.renderedFacetMode = mode;
+                        h.capturing = false;
+                    })) h.require(false, "grab before cassette facets");
                     return;
                 }
                 h.save(frame, mode + "-on");

@@ -80,12 +80,28 @@ jobs:
               pockets = re.search(rf"HIFI_POCKET_PIXEL_RECTS {mode} ((?:\d+ +){{7}}\d+)", log)
               assert pockets, (mode, "missing screen pockets")
               origins = list(map(int, pockets[1].split()))
-              for i in (0,4):
+              for i in (0,):
                   x,y = origins[i:i+2]
                   samples = [sum(on.getpixel((x+d,y+d)))-sum(on.getpixel((x+d+3,y+d)))
                              for d in range(2,7)]
                   assert sum(delta > 9 for delta in samples) >= 2, (mode,i,"no lighter diagonal miter",samples)
                   print(f"HIFI_POCKET_MITRE_PIXEL_PASS {mode} area={i//4} deltas={samples}")
+              before = Image.open(root / f"{mode}-no-facets.png").convert("RGB")
+              x,y,w,h = origins[4:]
+              def gain(xx,yy):
+                  return sum(on.getpixel((xx,yy)))-sum(before.getpixel((xx,yy)))
+              edge = 9
+              top, right, bottom, left = [max(gain(xx,yy) for xx,yy in line) for line in [
+                  [(x+w//2,y+edge+d) for d in (-1,0,1)],
+                  [(x+w-edge+d,y+h//2) for d in (-1,0,1)],
+                  [(x+w//2,y+h-edge+d) for d in (-1,0,1)],
+                  [(x+edge+d,y+h//2) for d in (-1,0,1)] ]]
+              assert min(top,right,left) > bottom >= 5, (mode,top,right,bottom,left)
+              corners = [max(gain(x0+dx*d,y0+dy*d) for d in range(3,8))
+                         for x0,y0,dx,dy in [(x,y,1,1),(x+w-1,y,-1,1),
+                                              (x+w-1,y+h-1,-1,-1),(x,y+h-1,1,-1)]]
+              assert min(corners) >= 5, (mode,corners)
+              print(f"HIFI_CASSETTE_FACET_PASS {mode} sides={top,right,bottom,left} corners={corners}")
               no_wash = Image.open(root / f"{mode}-no-wash.png").convert("RGB")
               faces = re.search(rf"HIFI_GLASS_PIXEL_RECTS {mode} ((?:\d+ +){{7}}\d+)", log)
               assert faces and no_wash.size == on.size, (mode, "missing paired glass render")

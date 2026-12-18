@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Capture only one explicit live playback node and store a local WAV take."""
+from __future__ import annotations
+
+import argparse
+import ctypes
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import selectors
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from uuid import uuid4
+import wave
+
+RATE = 48000
+CHANNELS = 2
+FRAME_BYTES = 4
+MAX_SECONDS = 30 * 60
+
+
+def emit(**payload):
+    print(json.dumps(payload, ensure_ascii=False), flush=True)
+
+
+def nodes():
+    return json.loads(subprocess.check_output(["/usr/bin/pw-dump"], timeout=1.2, stderr=subprocess.DEVNULL))
+
+
+def props(row):
+    return row.get("info", {}).get("props", {})
+
+
+def is_node(row):
+    return row.get("type") == "PipeWire:Interface:Node"
+
+
+def exact_playback(graph, serial):
+    matched = [r for r in graph if is_node(r) and str(props(r).get("object.serial", "")) == serial]
+    if len(matched) != 1 or props(matched[0]).get("media.class") != "Stream/Output/Audio":
+        raise ValueError("SELECTED PLAYBACK STREAM UNAVAILABLE")
+    return matched[0]["id"]
+
+
+def linked(graph, serial, target, capture_name):
+    if exact_playback(graph, serial) != target:
+        raise ValueError("PLAYBACK STREAM CHANGED")
+    clients = [r for r in graph if is_node(r) and props(r).get("node.name") == capture_name]
+    if not clients:
+        return False
+    if len(clients) != 1:
+        raise ValueError("CAPTURE NODE AMBIGUOUS")
+    capture = clients[0]["id"]
+    links = [row["info"] for row in graph if row.get("type") == "PipeWire:Interface:Link"
+             and row.get("info", {}).get("input-node-id") == capture]
+    if any(row.get("output-node-id") != target for row in links):
+        raise ValueError("CAPTURE LINK IS NOT THE CHOSEN STREAM")
+    return bool(links)
+
+
+def private_folder(path):
+    if not path.is_absolute() or path.resolve() != path:
+        raise ValueError("RECORDING LOCATION IS NOT A LOCAL DIRECTORY")
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("RECORDING FOLDER MUST BE PRIVATE")
+    return path
+
+
+def take_name():
+    return datetime.now().strftime("Hi-Fi Take %Y-%m-%d %H%M%S ") + uuid4().hex[:8] + ".wav"
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--directory", type=Path, required=True)
+    args = parser.parse_args()
+    if not (args.serial.isascii() and args.serial.isdecimal() and
+            0 < len(args.serial) <= 20 and 0 < int(args.serial) < 1 << 64):
+        return 2
+
+    stop = False
+    def end(_sig, _frame):
+        nonlocal stop
+        stop = True
+    signal.signal(signal.SIGINT, end)
+    signal.signal(signal.SIGTERM, end)
+
+    child = None
+    partial = None
+    try:
+        folder = private_folder(args.directory)
+        target = exact_playback(nodes(), args.serial)
+        capture_name = "post-apollo-hifi-take-" + uuid4().hex
+        config = {"node.name": capture_name, "node.dont-fallback": True, "node.dont-reconnect": True,
+                  "node.dont-move": True, "node.passive": True,
+                  "stream.capture.sink": False, "stream.monitor": True}
+        parent = os.getpid()
+        libc = ctypes.CDLL(None, use_errno=True)
+
+        def guard_parent():
+            if libc.prctl(1, signal.SIGKILL, 0, 0, 0) or os.getppid() != parent:
+                os._exit(126)
+
+        child = subprocess.Popen(["/usr/bin/pw-cat", "--record", "--target", args.serial,
+                                  "--properties", json.dumps(config), "--raw", "--format", "s16",
+                                  "--rate", str(RATE), "--channels", str(CHANNELS), "-"],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, preexec_fn=guard_parent)
+
+        started_at = time.monotonic()
+        next_verify = 0
+        frames = 0
+        approved = False
+        paused = False
+        chunks = b""
+        fd, partial = tempfile.mkstemp(prefix=".take-", suffix=".wav", dir=folder)
+        with os.fdopen(fd, "wb") as raw, wave.open(raw, "wb") as take, selectors.DefaultSelector() as poll:
+            take.setnchannels(CHANNELS)
+            take.setsampwidth(2)
+            take.setframerate(RATE)
+            poll.register(child.stdout, selectors.EVENT_READ, "audio")
+            poll.register(sys.stdin, selectors.EVENT_READ, "control")
+            while not stop and child.poll() is None and (now := time.monotonic()) - started_at < MAX_SECONDS:
+                if now >= next_verify:
+                    try:
+                        verified = linked(nodes(), args.serial, target, capture_name)
+                    except ValueError:
+                        if approved:
+                            break  # finish only frames already read under the pinned link
+                        raise
+                    if not verified and (approved or now - started_at > 3):
+                        if approved:
+                            break
+                        raise ValueError("COULD NOT VERIFY PRIVATE PLAYBACK LINK")
+                    if verified and not approved:
+                        approved = True
+                        chunks = b""
+                        emit(state="recording")
+                    next_verify = now + .35
+                for key, _ in poll.select(.10):
+                    if key.data == "control":
+                        line = sys.stdin.readline(80)
+                        if not line or line.strip() == "stop":
+                            stop = True
+                            break
+                        if approved and line.strip() in {"pause", "resume"}:
+                            paused = line.strip() == "pause"
+                            emit(state="paused" if paused else "recording")
+                    else:
+                        data = os.read(child.stdout.fileno(), 32768)
+                        if not data:
+                            stop = True
+                            break
+                        chunks += data
+                        used = len(chunks) - len(chunks) % FRAME_BYTES
+                        if approved and not paused:
+                            take.writeframesraw(chunks[:used])
+                            frames += used // FRAME_BYTES
+                        chunks = chunks[used:]
+        if frames == 0:
+            raise ValueError("NO VERIFIED AUDIO CAPTURED")
+        final = folder / take_name()
+        os.replace(partial, final)
+        partial = None
+        emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2))
+        return 0
+    except (OSError, subprocess.SubprocessError, ValueError, wave.Error) as exc:
+        emit(state="error", reason=str(exc) if isinstance(exc, ValueError) else "RECORDING UNAVAILABLE")
+        return 1
+    finally:
+        if child is not None and child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=.4)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        if partial:
+            Path(partial).unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

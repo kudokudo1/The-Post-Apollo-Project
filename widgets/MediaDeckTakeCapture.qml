@@ -1,0 +1,75 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Item {
+    id:capture
+    visible:false
+    property bool panelOpen:false
+    property string sourceSerial:""
+    property string capturedSerial:""
+    property string phase:"idle"
+    property url lastTake:""
+    property string errorText:""
+    readonly property bool recording: phase === "recording" || phase === "paused"
+    readonly property bool paused: phase === "paused"
+    readonly property bool busy: worker.running
+    readonly property bool canPause: recording
+    readonly property bool canRecord: panelOpen && !busy && /^[1-9][0-9]{0,19}$/.test(sourceSerial)
+    readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
+        : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
+
+    function startCapture() {
+        if (!canRecord) return false;
+        capturedSerial = sourceSerial;
+        errorText = "";
+        phase = "starting";
+        worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+                     "--serial", capturedSerial, "--directory", Quickshell.dataDir + "/hi-fi-takes"]);
+        return true;
+    }
+    function pauseCapture() {
+        if (!recording || paused || !busy) return false;
+        worker.write("pause\n");
+        return true;
+    }
+    function resumeCapture() {
+        if (!paused || !busy) return false;
+        worker.write("resume\n");
+        return true;
+    }
+    function stopCapture() {
+        if (!busy || phase === "stopping") return false;
+        phase = "stopping";
+        worker.write("stop\n");
+        return true;
+    }
+    onPanelOpenChanged: if (!panelOpen) stopCapture()
+    onSourceSerialChanged: if (busy && capturedSerial !== sourceSerial) stopCapture()
+
+    Process {
+        id:worker
+        stdinEnabled:true
+        stdout: SplitParser {
+            onRead: line => {
+                let event;
+                try { event = JSON.parse(line); } catch (_) { return; }
+                if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping")
+                    capture.phase = event.state;
+                if (event.state === "saved" && typeof event.take === "string" && event.take.startsWith("file:///")) {
+                    capture.lastTake = event.take;
+                    capture.phase = "idle";
+                } else if (event.state === "error") {
+                    capture.errorText = String(event.reason || "RECORDING UNAVAILABLE").slice(0,90);
+                    capture.phase = "idle";
+                }
+            }
+        }
+        onExited: (code,status) => {
+            if (capture.phase !== "idle" && code !== 0)
+                capture.errorText = "RECORDING NOT SAVED";
+            capture.phase = "idle";
+            capture.capturedSerial = "";
+        }
+    }
+}

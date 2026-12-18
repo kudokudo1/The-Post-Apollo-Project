@@ -12,8 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 WINDOWS = (
     # One Tesseract per window replaces the former shrink/grow pair.
     # Notifications: grow (+1) widens, shrink (-1) narrows.
-    ("widgets/TimeW.qml", "timew", "stepWindowSize", "timeResizeCube",
-     0, (432, 560, 760), (790, 1020, 1345)),
     ("widgets/ApolloHubW.qml", "hub", "stepWindowSize", "hubResizeCube",
      1, (860, 1000, 1200, 99999), (640, 700, 850, 99999)),
     ("widgets/GitW.qml", "root", "stepWindowSize", "gitResizeCube",
@@ -56,14 +54,7 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         for h in heights:
             assert f"{h}" in source, (path, h)
     assert "screen ? screen.width" in source, (path, "screen clamp")
-    if path == "widgets/TimeW.qml":
-        assert "managed: true" in source
-        assert "ResizeCubeButton {" not in source
-        assert "onManagedSizeRequested: level => timew.requestWindowSize(level)" in source
-        assert "managedSizeIds.indexOf(level)" in source
-        assert "index >= resizeSteps.length" in source
-        assert "resizeLevel = index;" in source
-    elif path == "widgets/ApolloHubW.qml":
+    if path == "widgets/ApolloHubW.qml":
         assert "managed: true" in source
         assert "ResizeCubeButton {" not in source
         assert "onManagedSizeRequested: level => hub.requestWindowSize(level)" in source
@@ -101,6 +92,20 @@ for path, owner, func, cube_id, default, widths, heights in WINDOWS:
         assert "mask: Region {" in source, (path, "closed input mask")
     else:
         assert "visible: menuOpen" in source, (path, "CPU original lifecycle")
+
+
+time = (ROOT / "widgets/TimeW.qml").read_text(encoding="utf-8")
+assert time.count("PanelWindow {") == 1
+assert "managed: true" in time and "ResizeCubeButton {" not in time
+assert "property int resizeTick: 0" in time
+assert "CustomSize.frameAt(resizeTick, resizeKnots)" in time
+assert "onManagedSizeRequested: level => timew.requestWindowSize(level)" in time
+assert "onManagedResizeProgressRequested: tick => timew.requestWindowSizeTick(tick)" in time
+sizing = time.split("function requestWindowSizeTick(tick) {",1)[1].split("\n    }",1)[0]
+assert "if (!menuOpen || !CustomSize.validTick(tick)" in sizing
+assert "resizeTick = tick;" in sizing
+assert not any(call in sizing for call in ("save(", "restore(", "reload(", "close(", "selectedMode"))
+assert "visible: true" in time and "mask: Region {" in time
 
 
 notification = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text(encoding="utf-8")

@@ -2730,6 +2730,12 @@ PanelWindow {
                         ? recorderTopJack.objectName : ""});
             }
         }
+        if (hifiSpeakerAux.visible) {
+            rows.push({id: "hifi:speaker-aux", role: "in",
+                point: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
+                    dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height / 2),
+                angle: 0, visible: true, occupant: ""});
+        }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
         return rows;
@@ -2780,21 +2786,23 @@ PanelWindow {
         const original = jackGestureFor(name);
         const inHand = plugDragLayer.grab?.housing.objectName === name;
         const socket = inHand ? plugDragLayer.magnet : patchSockets.fitted(name);
-        return patchSockets.normal(socket?.visible ? socket.angle : original?.homeAngle ?? 0);
+        return patchSockets.normal(inHand ? plugDragLayer.drawAngle
+            : socket?.visible ? socket.angle : original?.homeAngle ?? 0);
     }
     function plugDragOffset(name) {
         const grip = jackGestureFor(name);
         if (!grip) return Qt.point(0, 0);
         const inHand = plugDragLayer.grab?.housing.objectName === name;
         const dock = inHand ? plugDragLayer.magnet : patchSockets.fitted(name);
-        if (dock?.visible) {
+        if (inHand || dock?.visible) {
             // Offsets are used to position the cord end, not the rotating
-            // barrel. Preserve the strain-relief point with any orientation.
+            // barrel. Follow the actual strain-relief during eased rotation.
             const axis = patchSockets.normal(grip.homeAngle);
-            const targetAxis = patchSockets.normal(dock.angle);
+            const targetAxis = patchSockets.normal(inHand ? plugDragLayer.drawAngle : dock.angle);
+            const tip = inHand ? plugDragLayer.aimTip : dock.point;
             const depth = (deck.jackHeadHeight - 1) * grip.paintScale;
-            return Qt.point(dock.point.x - grip.homeSeat.x + (targetAxis.x - axis.x) * depth,
-                            dock.point.y - grip.homeSeat.y + (targetAxis.y - axis.y) * depth);
+            return Qt.point(tip.x - grip.homeSeat.x + (targetAxis.x - axis.x) * depth,
+                            tip.y - grip.homeSeat.y + (targetAxis.y - axis.y) * depth);
         }
         return inHand ? plugDragLayer.offset
             : floatingJacks[name] ? jackParkingOffset(grip.housing) : Qt.point(0, 0);
@@ -2844,6 +2852,9 @@ PanelWindow {
         property real paintScale: 1
         property int cordLength: 0
         property point mountAtPress
+        property point tipAtPress
+        property var motion: null
+        property var guide: null
         property bool canPark: false
         property bool floating: false
         readonly property bool remotePark: !!deck.floatingJacks[housing.objectName]
@@ -2877,6 +2888,12 @@ PanelWindow {
             mountAtPress = Qt.point(housing.x + parking.x, housing.y + parking.y);
             plugDragLayer.offset = Qt.point(0, 0);
             plugDragLayer.magnet = null;
+            const dock = floating && currentDock?.visible ? currentDock : null;
+            tipAtPress = dock?.point ?? Qt.point(homeSeat.x + parking.x, homeSeat.y + parking.y);
+            motion = patchSockets.startingMotion(dock?.angle ?? homeAngle);
+            guide = null;
+            plugDragLayer.aimTip = tipAtPress;
+            plugDragLayer.aimTarget = motion.angle;
             plugDragLayer.owner = jackGesture;
         }
         onPullMoved: delta => {
@@ -2890,9 +2907,15 @@ PanelWindow {
             const atHome = !homeBlocked && housing !== hifiFreePlug
                 && (Math.hypot(dx, dy) <= 12 || nearHome(p));
             const pointer = Qt.point(p.x + deck.margins.left, p.y + deck.dragScreenTop);
-            const tip = Qt.point(homeSeat.x + dx, homeSeat.y + dy);
+            const tip = Qt.point(tipAtPress.x + delta.x, tipAtPress.y + delta.y);
+            motion = patchSockets.followMotion(motion, delta);
+            guide = canPark ? patchSockets.approach(housing.objectName, pointer, tip, homeRow, guide, fittingKind) : null;
             plugDragLayer.magnet = canPark && !atHome
                 ? patchSockets.nearest(housing.objectName, pointer, tip, 14, fittingKind) : null;
+            const seatedSocket = plugDragLayer.magnet ?? (canPark && atHome ? homeRow : null);
+            plugDragLayer.aimTip = seatedSocket?.point ?? tip;
+            plugDragLayer.aimTarget = seatedSocket?.angle
+                ?? patchSockets.guidedAngle(motion.angle, guide, pointer, tip);
             plugDragLayer.offset = canPark && atHome ? Qt.point(0, 0) : Qt.point(dx, dy);
         }
         onPullEnded: (position, dropped) => {
@@ -2934,6 +2957,13 @@ PanelWindow {
         readonly property JackPlugDragArea grab: owner?.pulled ? owner : null
         property point offset: Qt.point(0, 0)
         property var magnet: null
+        property point aimTip: Qt.point(0, 0)
+        property real aimTarget: 0
+        property real drawAngle: aimTarget
+        Behavior on drawAngle {
+            enabled: plugDragLayer.owner !== null
+            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
+        }
         readonly property Item cableInHand: hifiDanglingLead.beingPulled ? hifiDanglingLead
             : recorderPatchLead.beingPulled ? recorderPatchLead
             : deck.receiverProgramCables.find(cable => cable?.beingPulled) ?? null
@@ -3072,6 +3102,7 @@ PanelWindow {
             cordStrandWidth: deck.cordStrandWidth
         }
         Loader {
+            id: movingPlugAssembly
             active: plugDragLayer.grab !== null
             readonly property var grab: plugDragLayer.grab
             readonly property var pose: plugDragLayer.magnet
@@ -3082,55 +3113,59 @@ PanelWindow {
             width: pose?.width ?? (grab?.housing.width ?? 0)
             height: pose?.height ?? (grab?.housing.height ?? 0)
             sourceComponent: Item {
-                MediaDeckJackContactPin {
-                    objectName: "mediaDeckPulledSpeakerContactPin"
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: -7
-                    visible: plugDragLayer.grab?.speaker === true && !parent.parent.pose
-                }
-                SidecarSpeakerHousing {
-                    objectName: "mediaDeckPulledSpeaker"
-                    anchors.centerIn: parent
-                    width: plugDragLayer.grab?.housing.width ?? 0
-                    height: plugDragLayer.grab?.housing.height ?? 0
-                    rotation: parent.parent.pose?.angle ?? 0
-                    visible: plugDragLayer.grab?.speaker === true
-                }
+                readonly property var hand: plugDragLayer.grab
+                readonly property bool speaker: hand?.speaker === true
+                // Rotate around the actual contact tip, not the cap center.
+                // This pivot stays at the held contact and doesn't sweep over
+                // the collar when the preview changes direction.
                 Item {
-                    visible: plugDragLayer.grab?.speaker !== true
-                    width: 30
-                    height: deck.jackHeadHeight + (plugDragLayer.grab?.cordLength ?? 0)
-                    readonly property real sideRotation: parent.parent.pose ? parent.parent.pose.angle : plugDragLayer.grab?.sideRotation ?? 0
-                    x: sideRotation ? (parent.width - width) / 2 : 0
-                    y: sideRotation ? (parent.height - height) / 2 : 0
-                    scale: plugDragLayer.grab?.paintScale ?? 1
-                    rotation: sideRotation
-                    transformOrigin: sideRotation ? Item.Center : Item.TopLeft
-                    Item {
+                    id: paint
+                    width: speaker ? hand.housing.width : 30
+                    height: speaker ? hand.housing.height : deck.jackHeadHeight + (hand?.cordLength ?? 0)
+                    x: plugDragLayer.aimTip.x - movingPlugAssembly.x - width / 2
+                    y: plugDragLayer.aimTip.y - movingPlugAssembly.y
+                    transform: [
+                        Scale {
+                            origin.x: paint.width / 2
+                            origin.y: 0
+                            xScale: paint.parent.speaker ? 1 : paint.parent.hand?.paintScale ?? 1
+                            yScale: xScale
+                        },
+                        Rotation {
+                            origin.x: paint.width / 2
+                            origin.y: 0
+                            angle: plugDragLayer.drawAngle
+                        }
+                    ]
+                    MediaDeckJackContactPin {
+                        objectName: paint.parent.speaker ? "mediaDeckPulledSpeakerContactPin" : "mediaDeckPulledJackContactPin"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: -7
+                        visible: !movingPlugAssembly.pose
+                    }
+                    SidecarSpeakerHousing {
+                        objectName: "mediaDeckPulledSpeaker"
                         anchors.fill: parent
-                        rotation: !parent.parent.parent.pose && plugDragLayer.grab?.flipped ? 180 : 0
-                        MediaDeckJackContactPin {
-                            objectName: "mediaDeckPulledJackContactPin"
-                            visible: !parent.parent.parent.parent.pose
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: -7
-                        }
-                        HiFiJackTwinCord {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: deck.jackHeadHeight - 1
-                            height: (plugDragLayer.grab?.cordLength ?? 0) + 1
-                            visible: height > 1 && !deck.hasContinuousPlugCord(plugDragLayer.grab?.housing.objectName ?? "")
-                        }
-                        HiFiJackPlugFace {
-                            id: movingBarrel
-                            width: parent.width
-                            height: deck.jackHeadHeight
-                        }
-                        MediaDeckJackAccent {
-                            objectName: "mediaDeckPulledJackAccent"
-                            anchors.fill: movingBarrel
-                            pressedPaint: true
-                        }
+                        visible: paint.parent.speaker
+                    }
+                    HiFiJackTwinCord {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: deck.jackHeadHeight - 1
+                        height: (paint.parent.hand?.cordLength ?? 0) + 1
+                        visible: !paint.parent.speaker && height > 1
+                            && !deck.hasContinuousPlugCord(paint.parent.hand?.housing.objectName ?? "")
+                    }
+                    HiFiJackPlugFace {
+                        id: movingBarrel
+                        width: parent.width
+                        height: deck.jackHeadHeight
+                        visible: !paint.parent.speaker
+                    }
+                    MediaDeckJackAccent {
+                        objectName: "mediaDeckPulledJackAccent"
+                        anchors.fill: movingBarrel
+                        pressedPaint: true
+                        visible: movingBarrel.visible
                     }
                 }
             }

@@ -23,7 +23,7 @@ Item {
     readonly property alias transportItem: transport
     readonly property alias doorItem: door
     readonly property alias cassetteItem: cassetteLoader.item
-    readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + 262 * fitScale
+    readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + (rearEdgeY >= 0 ? 245 : 262) * fitScale
     implicitWidth: 280
     implicitHeight: 165
 
@@ -47,7 +47,7 @@ Item {
         // clearance for the perspective expansion of the outward-swinging lid.
         readonly property real spareWidth: Math.max(0, bay.width - width * scale)
         x: bay.insetFromLeft
-            ? Math.min(18, spareWidth / 2) - width * (1 - scale) / 2
+            ? Math.min(10, spareWidth / 2) - width * (1 - scale) / 2
             : (bay.width - width) / 2
         scale: bay.fitScale
 
@@ -110,6 +110,7 @@ Item {
             id: door
             anchors.fill: parent
             angle: bay.lidAngle
+            fittedToCassette: bay.rearEdgeY >= 0
             hingeY: bay.rearEdgeY < 0 || bay.fitScale <= 0 ? 9
                 : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.fitScale) / 2) / bay.fitScale
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink

@@ -2142,11 +2142,22 @@ PanelWindow {
         face: hyperVoiceReader.audioPatchFace
         deckWindow: sharedMediaDock.systemMonitorDeck
     }
+    MediaDeckWidgetPatchBay {
+        id: apolloAudioPatch
+        widgetId: "apollo-mixer"
+        speakerOutput: true
+        usbC: true
+        sourceScreen: sharedVolumeDock.mixerWindow?.screen
+        hostVisible: sharedVolumeDock.mixerWindow?.menuOpen === true
+        face: sharedVolumeDock.mixerWindow?.audioPatchFace ?? Qt.rect(0, 0, 0, 0)
+        topReservation: systemMonitorLead.topReservationFor(sharedVolumeDock.mixerWindow)
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
     Binding {
         target: sharedMediaDock.systemMonitorDeck
         property: "widgetPatchSockets"
         when: !!target
-        value: [socialAudioPatch, cherryAudioPatch, forestAudioPatch, hospitalAudioPatch]
+        value: [socialAudioPatch, cherryAudioPatch, forestAudioPatch, hospitalAudioPatch, apolloAudioPatch]
             .flatMap(bay => bay.socketRows)
     }
 

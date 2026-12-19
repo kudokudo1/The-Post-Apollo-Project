@@ -12,6 +12,8 @@ PanelWindow {
     required property var sourceScreen
     required property bool hostVisible
     required property rect face
+    property bool speakerOutput: false
+    property bool usbC: false
     property var deckWindow: null
     property real topReservation: 0
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
@@ -34,12 +36,15 @@ PanelWindow {
         ? (deckWindow.sharedJackScale ?? JackDimensions.normalScale) : JackDimensions.normalScale
     readonly property real cableLength: JackDimensions.barrelLength * componentScale
     readonly property real cableWidth: JackDimensions.barrelSpan * componentScale
+    readonly property real speakerWidth: deckWindow?.speakerModuleWidth ?? 38
+    readonly property real speakerHeight: deckWindow?.speakerModuleHeight ?? 42
+    readonly property real neededDepth: (speakerOutput ? Math.max(cableLength, speakerHeight) : cableLength)
     readonly property real edgeRoomLeft: chassis.x
     readonly property real edgeRoomRight: (sourceScreen?.width ?? 0) - chassis.x - chassis.width
-    readonly property int side: edgeRoomRight >= cableLength + 30 ? 1 : -1
+    readonly property int side: edgeRoomRight >= neededDepth + 30 ? 1 : -1
     readonly property real edgeRoom: side > 0 ? edgeRoomRight : edgeRoomLeft
     readonly property bool shown: hostVisible && !!sourceScreen && chassis.width > 0
-        && chassis.height >= 118 && edgeRoom >= cableLength + 12
+        && chassis.height >= 118 && edgeRoom >= neededDepth + 12
     readonly property real wall: side > 0 ? chassis.x + chassis.width : chassis.x
     readonly property real micY: chassis.y + Math.round(chassis.height * .63) - 24
     readonly property real outY: micY + 46
@@ -91,6 +96,22 @@ PanelWindow {
     PortCollar { id: micCollar; objectName: bay.widgetId + "PatchMicInCollar"; engraving: "MIC IN"; centerY: bay.micY }
     PortCollar { id: outCollar; objectName: bay.widgetId + "PatchOutCollar"; engraving: "OUT"; centerY: bay.outY }
 
+    // The digital receptacle has no analog registry row or hit region.
+    Image {
+        objectName: bay.widgetId + "PatchUsbCSocket"
+        readonly property real scaleFactor: bay.deckWindow?.baseJackScale ?? JackDimensions.normalScale
+        width: Math.max(15, 33 * scaleFactor)
+        height: Math.max(3.6, 8.1 * scaleFactor)
+        x: bay.wall + bay.side * (height / 2 - 1) - width / 2
+        y: bay.outY + 46 - height / 2
+        rotation: bay.side * 90
+        visible: bay.usbC && bay.shown && y + height / 2 + width / 2 <= bay.chassis.y + bay.chassis.height
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: bay.widgetId + " USB-C receptacle (visual only)"
+    }
+
     function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }
     function lipAt(y) {
         const collar = y === micY ? micCollar : outCollar;
@@ -109,11 +130,11 @@ PanelWindow {
         anchor: bay.anchorAt(bay.outY); paintedLip: bay.lipAt(bay.outY)
         angle: -90 * bay.side; role: "out"; available: bay.shown && !!bay.registry
         homePlug: output.plugId; occupant: output.parked ? "" : homePlug
-        // This compact module bay isn't a mounting bracket for a speaker.
-        speakerClear: false
+        speakerClear: bay.speakerOutput
     }
 
     readonly property var cord: {
+        if (speakerOutput) return null;
         if (!launcherVisible)
             return output.visible && tail.visible ? Cord.solve(output.neck, output.axis, tail.neck, tail.axis) : null;
         if (output.visible && tail.visible)
@@ -147,16 +168,18 @@ PanelWindow {
     PatchHead {
         id: output
         objectName: bay.widgetId + "PatchOutputGrip"
-        plugId: bay.widgetId + ":out-plug"
+        plugId: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
         homeRow: outSocket.row
         fallbackSeat: bay.lipAt(bay.outY)
         fallbackAngle: -90 * bay.side
-        Accessible.name: bay.widgetId + " removable output cord plug"
+        speaker: bay.speakerOutput
+        Accessible.name: bay.widgetId + (speaker ? " detachable speaker, visual only" : " removable output cord plug")
     }
     PatchHead {
         id: tail
         objectName: bay.widgetId + "PatchFreeEndGrip"
         plugId: bay.widgetId + ":loose-end"
+        available: !bay.speakerOutput
         fallbackSeat: bay.looseSeat
         fallbackAngle: 180
         Accessible.name: bay.widgetId + " loose unassigned cord end"
@@ -169,6 +192,9 @@ PanelWindow {
         required property real fallbackAngle
         property var homeRow: null
         property bool microphone: false
+        property bool speaker: false
+        property bool available: true
+        readonly property string fitKind: speaker ? "speaker" : microphone ? "mic" : "cable"
         property bool parked: false
         property point parkedSeat
         property point pulledSeat
@@ -186,25 +212,25 @@ PanelWindow {
         readonly property point neck: Qt.point(tip.x + axis.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
             tip.y + axis.y * (JackDimensions.barrelLength - 5) * bay.componentScale)
         readonly property bool horizontal: Math.abs(angle) === 90
-        readonly property real length: (microphone ? 35 : JackDimensions.barrelLength) * bay.componentScale
-        readonly property real diameter: (microphone ? 24 : JackDimensions.barrelSpan) * bay.componentScale
+        readonly property real length: speaker ? bay.speakerHeight : (microphone ? 35 : JackDimensions.barrelLength) * bay.componentScale
+        readonly property real diameter: speaker ? bay.speakerWidth : (microphone ? 24 : JackDimensions.barrelSpan) * bay.componentScale
         readonly property bool tipVisible: pulled ? !magnet : !seated
         function direction(a) {
             const r = a * Math.PI / 180;
             return Qt.point(-Math.sin(r),Math.cos(r));
         }
         function contact(row) {
-            return bay.registry?.fittedSeat(row,bay.componentScale,false)
-                ?? Qt.point(row.jointPoint.x - direction(row.angle).x * 6 * bay.componentScale,
-                    row.jointPoint.y - direction(row.angle).y * 6 * bay.componentScale);
+            return bay.registry?.fittedSeat(row,bay.componentScale,speaker)
+                ?? Qt.point(row.jointPoint.x - direction(row.angle).x * (speaker ? 0 : 6 * bay.componentScale),
+                    row.jointPoint.y - direction(row.angle).y * (speaker ? 0 : 6 * bay.componentScale));
         }
         readonly property real baseAngle: seated?.angle ?? fallbackAngle
         width: Math.abs(baseAngle) === 90 ? length : diameter
         height: Math.abs(baseAngle) === 90 ? diameter : length
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: bay.shown && (!hasForeignSeat || foreign?.visible || pulled)
-            || bay.launcherVisible && !microphone && !!foreign?.visible
+        visible: available && (bay.shown && (!hasForeignSeat || foreign?.visible || pulled)
+            || bay.launcherVisible && !microphone && !speaker && !!foreign?.visible)
         enabled: bay.shown && visible
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
@@ -217,14 +243,14 @@ PanelWindow {
                 Math.max(5,Math.min(bay.sourceScreen.height - 5,pressSeat.y + delta.y)));
             const away = Math.hypot(pulledSeat.x - pressSeat.x,pulledSeat.y - pressSeat.y) > 11;
             magnet = away ? bay.registry?.nearest(plugId,pulledSeat,pulledSeat,13,
-                microphone ? "mic" : "cable") ?? null : null;
+                fitKind) ?? null : null;
         }
         onPullEnded: (position,dropped) => {
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (!dropped) { magnet = null; return; }
             const back = homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
-            if (!(magnet && bay.registry?.attach(plugId,magnet.id,microphone ? "mic" : "cable")))
+            if (!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind)))
                 bay.registry?.detach(plugId);
             parked = !back;
             parkedSeat = pulledSeat;
@@ -234,12 +260,12 @@ PanelWindow {
         Item {
             id: headArt
             objectName: head.objectName + "Art"
-            width: head.microphone ? 24 : JackDimensions.barrelSpan
-            height: head.microphone ? 35 : JackDimensions.barrelLength
+            width: head.speaker ? bay.speakerWidth : head.microphone ? 24 : JackDimensions.barrelSpan
+            height: head.speaker ? bay.speakerHeight : head.microphone ? 35 : JackDimensions.barrelLength
             x: head.tip.x - head.x - width / 2
             y: head.tip.y - head.y
             transform: [
-                Scale { origin.x: headArt.width / 2; origin.y: 0; xScale: bay.componentScale; yScale: bay.componentScale },
+                Scale { origin.x: headArt.width / 2; origin.y: 0; xScale: head.speaker ? 1 : bay.componentScale; yScale: xScale },
                 Rotation { origin.x: headArt.width / 2; origin.y: 0; angle: head.angle }
             ]
             MediaDeckJackContactPin {
@@ -247,11 +273,16 @@ PanelWindow {
                 y: -7
                 visible: head.tipVisible
             }
-            MediaDeckJackBarrel { anchors.fill: parent; visible: !head.microphone }
+            MediaDeckJackBarrel { anchors.fill: parent; visible: !head.microphone && !head.speaker }
             MediaDeckJackAccent {
                 anchors.fill: parent
-                visible: !head.microphone && head.pressed
+                visible: !head.microphone && !head.speaker && head.pressed
                 pressedPaint: true
+            }
+            MediaDeckDetachableSpeakerHousing {
+                anchors.fill: parent
+                fittedNeck: !head.tipVisible
+                visible: head.speaker
             }
             MediaDeckDetachableMicHousing {
                 anchors.fill: parent

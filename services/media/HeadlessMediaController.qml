@@ -39,6 +39,7 @@ Scope {
     signal loadFinished(var ref)
     signal libraryFolderRequestFinished(bool accepted, string reason)
     signal libraryFavoritePlayFinished(bool accepted, string reason)
+    signal deckQueueAddFinished(bool accepted, string reason)
     // Snapshot polling is read-only observation, not a user-initiated load.
     // Never pulse/disable the cassette or transport keys every 2.4 seconds.
     readonly property bool busy: commandProcess.running && pendingAction !== "snapshot"
@@ -57,6 +58,14 @@ Scope {
 
     function readDeckQueue() {
         return startRequest("queue", [], null, null);
+    }
+
+    function addDeckQueueTrack(ref) {
+        if (!ownedHifiRoute || ownedDeckRadioRoute || !requireOwnedPeer || !ownedHifiPeer
+                || ref?.source !== "local-mpd" || ref?.kind !== "track"
+                || typeof ref.id !== "string" || !ref.id.length || ref.id.length > 4096
+                || ref.id.includes("://")) return false;
+        return startRequest("queue-add", ["--source=local-mpd", "--", ref.id], null, null);
     }
 
     function playDeckQueueRow(item) {
@@ -425,6 +434,8 @@ Scope {
             libraryFolderRequestFinished(fresh, errorText);
         if (request.action === "library-favorite-play")
             libraryFavoritePlayFinished(fresh, errorText);
+        if (request.action === "queue-add")
+            deckQueueAddFinished(fresh, errorText);
         if (request.action === "snapshot") drainDeferred(fresh);
         if (permittedRoute && polling && request.generation !== routeGeneration)
             followup.restart();

@@ -55,6 +55,7 @@ ShellRoot {
             const a=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-alpha");
             const b=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-beta");
             const gain=deck.empressStream;
+            const cord=h.find(deck.contentItem,"mediaDeckHiFiToPx6Cable");
             const choose=h.find(gain,"mpris-explicit-volume-choose");
             const mute=h.find(deck.contentItem,"mediaDeckEmpressAudio_mute");
             const fader=h.find(gain,"mpris-explicit-volume-slider");
@@ -62,7 +63,11 @@ ShellRoot {
                 if (!(a && b && a.ready && b.ready && a.audio && b.audio && a.audio.volume > .1 && b.audio.volume > .1)) return;
                 const button=h.find(deck.contentItem,"mediaDeckModeRow")?.children.find(n=>n.label==="USE MPRIS");
                 const owned=h.find(deck.contentItem,"hifi-owned-refresh");
-                if (!button || !owned) return;
+                if (!button || !owned || !cord) return;
+                if (!h.check(cord.inputSlot===1,"Library still links to LIB")) return;
+                deck.catalogSource="radio-browser";
+                if (!h.check(cord.inputSlot===2,"Radio still links to RAD")) return;
+                deck.catalogSource="local-mpd";
                 if (!h.check(owned.label==="HI-FI UNAVAILABLE" && owned.moldedKeyUnpowered && !owned.available,
                         "MPD readout is a solid unavailable button")) return;
                 const ownedRail=h.find(deck.contentItem,"hifi-owned-volume-fader");
@@ -74,6 +79,7 @@ ShellRoot {
                 h.originalMuteA=a.audio.muted; h.originalMuteB=b.audio.muted;
                 h.phase++;
             } else if (h.phase===1 && gain.canChoose) {
+                if (!h.check(cord.inputSlot===-1 && !cord.run,"unselected Empress has no cord")) return;
                 if (!h.check(!gain.ticket && mute && !mute.available && fader && !fader.enabledSlider,
                         "not auto matched; no writes")) return;
                 const upper = h.find(deck.contentItem,"mediaDeckEmpressAudioRail");
@@ -96,6 +102,13 @@ ShellRoot {
             } else if (h.phase===2 && gain.pick(a)) {
                 h.phase++;
             } else if (h.phase===3 && gain.chosen===a) {
+                deck.sideMixerOpen=true;
+                if (!deck.mixerControlsReady) return;
+                const emp=h.find(deck.contentItem,"mediaDeckPx6TopInputPlug_0");
+                if (!h.check(cord.inputSlot===4 && cord.targetPlugName==="mediaDeckPx6TopInputPlug_0"
+                        && !!cord.run && cord.mixerExposed && emp
+                        && Math.abs(cord.mixerX-(emp.x+emp.width/2))<.1,
+                        "verified Empress stream joins the exposed EMP plug")) return;
                 if (!h.check(a.audio.volume===h.originalA && b.audio.volume===h.originalB
                         && a.audio.muted===h.originalMuteA && b.audio.muted===h.originalMuteB, "writes on selection")) return;
                 h.serial=String(a.properties["object.serial"]);
@@ -126,6 +139,7 @@ ShellRoot {
                                   "/org/mpris/MediaPlayer2","org.postapollo.EmpressFixture","SwitchTrack"]);
                 h.phase++;
             } else if (h.phase===7 && !gain.ticket) {
+                if (!h.check(cord.inputSlot===-1 && !cord.run,"outdated ticket no longer draws a cord")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 input.mouseRelease(track,track.width*0.8,track.height/2);
                 if (!h.check(!gain.setGain(19) && !gain.toggleMute() && a.audio.volume===h.observedA
@@ -139,6 +153,7 @@ ShellRoot {
                 console.info("EMPRESS_UI_WAIT_REMOVE");
                 h.phase++;
             } else if (h.phase===10 && !a && b) {
+                if (!h.check(cord.inputSlot===-1 && !cord.run,"retired stream no longer draws a cord")) return;
                 if (!h.check(!gain.ticket && !gain.setGain(12) && !gain.toggleMute(), "retired stream wrote")) return;
                 console.info("EMPRESS_UI_WAIT_REPLACE");
                 h.phase++;

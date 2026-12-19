@@ -274,7 +274,8 @@ Item {
             plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
             showLabel: false
             Accessible.role: Accessible.Button
-            Accessible.name: "Eject idle Library player"
+            Accessible.name: bay.deckHost.libraryPlayerNeedsUpdate
+                ? "Update idle Library player" : "Eject idle Library player"
             Accessible.description: bay.deckHost.hifiEjectStatus || "Only available for a verified idle older player"
             onTriggered: mouseEvent => {
                 const ticket = mouseEvent ? pressedTicket : bay.deckHost.hifiEjectTicket;

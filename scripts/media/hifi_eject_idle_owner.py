@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit recovery for a detached, empty, legacy Hi-Fi player."""
+"""Explicit recovery for an empty legacy or outdated managed Library player."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,7 @@ import struct
 
 from dedicated_hifi_gain import CONFIG_NAME, SOCKET_NAME, MPD
 from hifi_owner_identity import birth_ticks
+from hifi_persistent_player import inspect as inspect_managed
 from media_controller_cli import send
 from media_controller_server import default_socket
 
@@ -79,7 +80,22 @@ def legacy_sources(command):
     return {"local-mpd"}
 
 
-def candidate(path):
+def verify_managed_identity(expected_peer):
+    player = inspect_managed("library")
+    require(player.get("state") == "ready" and player.get("peer") == expected_peer,
+            "LIBRARY PLAYER CHANGED // CHECK AGAIN")
+
+
+def verify_idle_snapshot(snapshot, *, managed=False):
+    session = snapshot.get("session") or {}
+    if managed:
+        require("libraryFolder" not in snapshot, "LIBRARY PLAYER ALREADY CURRENT")
+        require(session.get("observed") is True, "LIBRARY PLAYBACK NOT VERIFIED")
+    require(not snapshot.get("loaded") and session.get("state") in {"unloaded", "stop"},
+            "PLAYER IS BUSY OR MEDIA IS LOADED")
+
+
+def candidate(path, managed_peer=None):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(1.5)
         connection.connect(str(path))
@@ -91,9 +107,14 @@ def candidate(path):
     require(len(command) > 4 and command[1] == "-B" and command[3] == "--run"
             and Path(command[2]).resolve() == expected_script, "NOT A LEGACY HI-FI PLAYER")
     expected_sources = legacy_sources(command)
-    parent = Path(f"/proc/{pid}/status").read_text().splitlines()
-    require(any(line.split() == ["PPid:", "1"] for line in parent),
-            "PLAYER STILL ATTACHED TO ITS ORIGINAL DECK")
+    if managed_peer:
+        require(identity == managed_peer and expected_sources == {"local-mpd"},
+                "NOT THE EXPECTED MANAGED LIBRARY PLAYER")
+        verify_managed_identity(managed_peer)
+    else:
+        parent = Path(f"/proc/{pid}/status").read_text().splitlines()
+        require(any(line.split() == ["PPid:", "1"] for line in parent),
+                "PLAYER STILL ATTACHED TO ITS ORIGINAL DECK")
     lock = dedicated_lock(path.with_suffix(".lock"))
     descriptors = Path(f"/proc/{pid}/fd")
     def matches_lock(entry):
@@ -108,9 +129,8 @@ def candidate(path):
             "LEGACY HI-FI PROFILE NOT VERIFIED")
     result = send(path, "snapshot", owner_peer=identity)
     snapshot = result.get("result") or {}
-    require(result.get("ok") and not snapshot.get("loaded") and
-            (snapshot.get("session") or {}).get("state") in {"unloaded", "stop"},
-            "PLAYER IS BUSY OR MEDIA IS LOADED")
+    require(result.get("ok") and isinstance(snapshot, dict), "LIBRARY STATUS NOT VERIFIED")
+    verify_idle_snapshot(snapshot, managed=bool(managed_peer))
     children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
     require(len(children) == 1, "DEDICATED MPD CHILD NOT VERIFIED")
     child = int(children[0])
@@ -128,12 +148,13 @@ def candidate(path):
     return pid, f"{identity}:{child}:{child_birth}"
 
 
-def eject(path, ticket):
-    pid, observed = candidate(path)
+def eject(path, ticket, managed_peer=None):
+    check = lambda: candidate(path, managed_peer) if managed_peer else candidate(path)
+    pid, observed = check()
     require(ticket == observed, "PLAYER CHANGED // CHECK AGAIN")
     descriptor = os.pidfd_open(pid)
     try:
-        require(not select.select([descriptor], [], [], 0)[0] and candidate(path) == (pid, ticket),
+        require(not select.select([descriptor], [], [], 0)[0] and check() == (pid, ticket),
                 "PLAYER CHANGED // CHECK AGAIN")
         signal.pidfd_send_signal(descriptor, signal.SIGTERM)
         require(bool(select.select([descriptor], [], [], 5)[0]), "STOP NOT CONFIRMED // NO FORCE STOP")
@@ -149,7 +170,7 @@ def eject(path, ticket):
         os.close(descriptor)
 
 
-def run(ticket=None):
+def run(ticket=None, managed_peer=None):
     shared = default_socket()
     path = shared.with_name("owned-hifi.sock")
     runtime = path.parent.parent
@@ -159,9 +180,10 @@ def run(ticket=None):
                 and not info.st_mode & 0o077 and boundary.resolve() == boundary,
                 "DEDICATED PLAYER RUNTIME NOT VERIFIED")
     if ticket is None:
-        _, observed = candidate(path)
-        return {"ready": True, "ticket": observed, "message": "EJECT IDLE LIBRARY PLAYER"}
-    eject(path, ticket)
+        _, observed = candidate(path, managed_peer)
+        return {"ready": True, "ticket": observed, "message": (
+            "LIBRARY UPDATE READY // PRESS EJECT" if managed_peer else "EJECT IDLE LIBRARY PLAYER")}
+    eject(path, ticket, managed_peer)
     return {"ready": False, "finished": True, "message": "PLAYER EJECTED"}
 
 
@@ -170,9 +192,10 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--probe", action="store_true")
     group.add_argument("--eject", metavar="VERIFIED_IDENTITY")
+    parser.add_argument("--managed-peer", metavar="PID:BIRTH")
     args = parser.parse_args()
     try:
-        result = run(args.eject)
+        result = run(args.eject, args.managed_peer)
     except (FileNotFoundError, ConnectionRefusedError):
         result = {"ready": False, "message": "NO VERIFIED OLDER PLAYER TO EJECT"}
     except (RuntimeError, KeyError, TypeError, ValueError, OSError) as error:

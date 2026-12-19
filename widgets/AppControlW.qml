@@ -12190,6 +12190,28 @@ AppControlPanel {
         z: -20
     }
 
+    // The right wall already has transparent chassis gutter. Mount the
+    // metal outside the detail plate without widening its input surface.
+    readonly property rect empressPatchFace: Qt.rect(margins.left + detailPane.x,
+        margins.top + detailPane.y, detailPane.width, detailPane.height)
+    readonly property point empressPatchPort: empressOutCollar.visible
+        ? Qt.point(margins.left + empressOutCollar.x + empressOutCollar.width / 2,
+            margins.top + empressOutCollar.y + empressOutCollar.height / 2)
+        : Qt.point(-1, -1)
+    readonly property real empressPatchLipX: margins.left + empressOutCollar.x + empressOutCollar.width * 11 / 12
+    MediaDeckJackSocket {
+        id: empressOutCollar
+        objectName: "appControlEmpressOutCollar"
+        width: 6
+        height: 22
+        x: detailPane.x + detailPane.width - 1
+        y: detailPane.y + Math.floor(detailPane.height * .72) - height / 2
+        visible: appControlWindow.menuOpen && x + width <= appControlWindow.width
+        z: 2
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Empress OUT, visual audio patch"
+    }
+
     // ============================================================
     // MODE RAIL
     // ============================================================

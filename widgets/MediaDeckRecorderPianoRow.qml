@@ -196,6 +196,12 @@ Row {
                         width: Math.min(parent.width - 5, 18)
                         height: width
                         symbol: key.action
+                        // Cut a dark wall into the brushed metal and catch
+                        // reflected light on the lower lip, not over the ink.
+                        engravedCut: key.recordInk ? "#351610" : "#09050d"
+                        engravedDepth: 1.95
+                        engravedLeftDepth: 0.90
+                        engravedLip: key.recordInk ? Qt.alpha("#ffdfaa", 0.80) : Qt.alpha("#b3a1bf", 0.65)
                         ink: key.modelData === "record"
                             ? (key.recordInk ? Colors.red : "#ffc085") : "#c1b6ca"
                         opacity: key.available || controls.transport?.recording ? 1 : 0.76

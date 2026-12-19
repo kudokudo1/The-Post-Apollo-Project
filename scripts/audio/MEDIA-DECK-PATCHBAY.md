@@ -81,3 +81,20 @@ virtual capture device for Camera or OBS. Saved Takes and Memo still use
 their independent recorder path. No microphone device is saved as a
 fallback. A PX-6 session already open on an older version must be restarted
 by the operator before its REC identity can be used.
+
+## Empress stream output
+
+In Hi-Fi, open Empress, select the player, then explicitly choose its current
+playback stream. Reopen **Choose Stream → Output Device** (or right-click the
+selected stream key). Pick a target and press **Move Selected Stream**.
+This is an app stream, not a tab, the Hi-Fi Library/Radio output, or the
+computer’s default. It does not mirror a stream into PX-6.
+
+The picker accepts local PipeWire-backed Pulse playback and hardware output
+devices with unique serial identities and one observed current route.
+Only an explicitly chosen move can change the current stream. WirePlumber may
+remember that destination for the same verified app if its existing policy
+allows it; the picker never changes the policy or the desktop default.
+Generic or ambiguous app restore identities are refused rather than affecting
+other apps. A changed stream, original target, or device does not trigger a
+retry or fallback.

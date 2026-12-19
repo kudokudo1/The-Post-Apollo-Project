@@ -17,6 +17,7 @@ FocusScope {
     property var volumeActionPlastic: null
     property var player: null
     property bool playerPickerEnabled: false
+    property bool devicePickerEnabled: false
     property bool muteKeyEnabled: false
     property color muteKeyPlastic: volumeActionPlastic?.base ?? Colors.black
     property var players: []
@@ -289,6 +290,13 @@ FocusScope {
             }
         }
     }
+    MediaDeckEmpressOutput {
+        id: streamOutput
+        parent: gain
+        selectedStream: gain.devicePickerEnabled && gain.chosen ? Exact.serial(gain.ticket?.serial) : ""
+        streamContext: selectedStream ? JSON.stringify([gain.selection, gain.ticket.identity]) : ""
+    }
+
     MediaDeckVolumeAction {
         id: selector
         moldedVolumePlastic: gain.volumeActionPlastic
@@ -305,7 +313,16 @@ FocusScope {
         selected: popup.opened
         available: gain.canChoose
         Accessible.name: "Manually choose a live playback stream; not automatically associated with this player"
+        Accessible.description: gain.devicePickerEnabled
+            ? "Choose a stream, then open Output Device here to move only that stream."
+            : ""
+        onRightClicked: if (streamOutput.available) {
+            popup.close();
+            playerPopup.close();
+            streamOutput.openForStream();
+        }
         onLeftClicked: {
+            streamOutput.close();
             playerPopup.close();
             if (popup.opened) popup.close(); else gain.chooseStream();
         }
@@ -314,7 +331,7 @@ FocusScope {
         id: popup
         objectName: "mpris-explicit-volume-popup"
         width: gain.width
-        height: Math.min(230, Math.max(86, 49 + list.count * 31))
+        height: Math.min(254, Math.max(86, 49 + (gain.devicePickerEnabled ? 26 : 0) + list.count * 31))
         y: -height - 5
         padding: 7
         focus: true
@@ -336,6 +353,19 @@ FocusScope {
                 accentColor: Colors.cyan
                 available: !!gain.ticket
                 onLeftClicked: gain.invalidate()
+            }
+            ActionButton {
+                objectName: "mediaDeckEmpressOpenOutput"
+                visible: gain.devicePickerEnabled
+                width: parent.width
+                height: visible ? 22 : 0
+                label: "OUTPUT DEVICE"
+                accentColor: Colors.cyan
+                available: visible && streamOutput.available
+                onTriggered: {
+                    popup.close();
+                    streamOutput.openForStream();
+                }
             }
             ListView {
                 id: list

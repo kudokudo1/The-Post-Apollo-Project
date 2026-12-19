@@ -8827,6 +8827,7 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                             playerPickerEnabled: true
+                            devicePickerEnabled: deck.menuOpen && deck.transportMode === "mpris"
                             muteKeyEnabled: true
                             muteKeyPlastic: deckFrame.managedHeaderPlasticMaterial.base
                             players: mediaAdapter.availablePlayers

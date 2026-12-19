@@ -51,10 +51,11 @@ PanelWindow {
     readonly property bool paintsFromMouth: (weatherLink || useMouth) && canReach && backingWindowVisible
     readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
         && mixerWindow?.menuOpen === true
-    readonly property int plugHeadLength: 47
-    readonly property int plugHeadWidth: 30
+    readonly property real plugScale: deckWindow?.sharedJackScale ?? 1
+    readonly property real plugHeadLength: 47 * plugScale
+    readonly property real plugHeadWidth: 30 * plugScale
     readonly property bool hasMixerPlug: weatherLink || mixerWindow?.systemMonitorRemovablePlug === true
-    readonly property point dockedMixerMouth: Qt.point(mixerPoint.x - (hasMixerPlug ? plugHeadLength - 1 : 0), mixerPoint.y)
+    readonly property point dockedMixerMouth: Qt.point(mixerPoint.x - (hasMixerPlug ? plugHeadLength - plugScale : 0), mixerPoint.y)
     // When the jack can be approached from the left, retain the actual Mixer endpoint.
     readonly property bool directRoute: sourceVisible && mixerOnSource
         && (weatherLink ? (mixerPlugPulled || deckWindow?.weatherRadioPlugInHand === true
@@ -102,15 +103,15 @@ PanelWindow {
     mask: Region {
         // The cable and its soft bends remain entirely click-through. Only
         // the open Mixer plug's original plastic silhouette is interactive.
-        x: Math.floor(mixerGrip.x + 15)
-        y: Math.floor(mixerGrip.y + 3)
-        width: overlay.mixerPlugVisible ? 26 : 0
-        height: overlay.mixerPlugVisible ? 24 : 0
+        x: Math.floor(mixerGrip.x + 15 * overlay.plugScale)
+        y: Math.floor(mixerGrip.y + 3 * overlay.plugScale)
+        width: overlay.mixerPlugVisible ? Math.ceil(26 * overlay.plugScale) : 0
+        height: overlay.mixerPlugVisible ? Math.ceil(24 * overlay.plugScale) : 0
         Region {
-            x: Math.floor(mixerGrip.x + 1)
-            y: Math.floor(mixerGrip.y + 10)
-            width: overlay.mixerPlugVisible ? 14 : 0
-            height: overlay.mixerPlugVisible ? 10 : 0
+            x: Math.floor(mixerGrip.x + overlay.plugScale)
+            y: Math.floor(mixerGrip.y + 10 * overlay.plugScale)
+            width: overlay.mixerPlugVisible ? Math.ceil(14 * overlay.plugScale) : 0
+            height: overlay.mixerPlugVisible ? Math.ceil(10 * overlay.plugScale) : 0
             intersection: Intersection.Combine
         }
     }
@@ -123,7 +124,7 @@ PanelWindow {
         width: Math.max(0, Math.max(overlay.sourcePoint.x, overlay.destinationPoint.x) - x + 4)
         height: Math.max(0, Math.max(overlay.sourcePoint.y, overlay.destinationPoint.y) - y + 3)
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
-        endScale: 1
+        endScale: overlay.plugScale
         run: {
             if (!overlay.canReach) return "";
             const sx = overlay.sourcePoint.x - x;
@@ -164,9 +165,10 @@ PanelWindow {
         y: overlay.movingMixerSeat.y - height / 2
         visible: overlay.mixerPlugVisible
         Item {
-            width: overlay.plugHeadWidth
-            height: overlay.plugHeadLength
+            width: 30
+            height: 47
             anchors.centerIn: parent
+            scale: overlay.plugScale
             rotation: 90
             MediaDeckJackContactPin {
                 id: mixerPlugPin
@@ -204,7 +206,7 @@ PanelWindow {
             const screen = overlay.sourceScreen;
             if (!screen) return;
             const anchor = overlay.mixerPoint;
-            const tipClearance = Math.max(0, -mixerPlugPin.y);
+            const tipClearance = Math.max(0, -mixerPlugPin.y) * overlay.plugScale;
             offset = Qt.point(Math.min(screen.width - tipClearance - 1,
                 Math.max(width + 1, anchor.x + delta.x)) - anchor.x,
                 Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + delta.y)) - anchor.y);

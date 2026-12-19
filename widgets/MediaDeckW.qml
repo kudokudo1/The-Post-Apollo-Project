@@ -3799,6 +3799,55 @@ PanelWindow {
                     }
                 }
 
+                // Fixed light direction: the cap casts a narrow crescent onto
+                // the metal behind it. The matte face is never shaded over.
+                Canvas {
+                    id: px6DialContact
+                    objectName: "mediaDeckPx6SelectorCapCrescent"
+                    anchors.centerIn: parent
+                    width: px6Dial.centerDiameter + 10
+                    height: width
+                    antialiasing: true
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        const radius = px6Dial.centerDiameter / 2;
+                        if (radius <= 0) return;
+                        const c = width / 2;
+                        const sx = c - 2.3, sy = c + 1.9;
+                        const fade = radius + 1.35;
+                        const shade = ctx.createRadialGradient(sx, sy, 0, sx, sy, fade);
+                        shade.addColorStop(0, "#a4080410");
+                        shade.addColorStop(0.81, "#a4080410");
+                        shade.addColorStop(0.90, "#75080410");
+                        shade.addColorStop(0.97, "#28080410");
+                        shade.addColorStop(1, "#00080410");
+                        ctx.fillStyle = shade;
+                        ctx.fillRect(0, 0, width, height);
+
+                        // A thinner, darker contact line hugs the seat; the wider
+                        // first pass falls away across the surrounding metal.
+                        const tx = c - 0.82, ty = c + 0.66;
+                        const contact = ctx.createRadialGradient(tx, ty, 0, tx, ty, radius + 0.46);
+                        contact.addColorStop(0, "rgba(6,3,10,0.74)");
+                        contact.addColorStop(0.91, "rgba(6,3,10,0.74)");
+                        contact.addColorStop(0.977, "rgba(6,3,10,0.56)");
+                        contact.addColorStop(1, "rgba(6,3,10,0)");
+                        ctx.fillStyle = contact;
+                        ctx.fillRect(0, 0, width, height);
+
+                        ctx.globalCompositeOperation = "destination-out";
+                        ctx.fillStyle = "black";
+                        ctx.beginPath();
+                        ctx.arc(c, c, radius - 0.2, 0, 2 * Math.PI);
+                        ctx.fill();
+                        ctx.globalCompositeOperation = "source-over";
+                    }
+                }
+
                 Rectangle {
                     id: px6DialDish
                     objectName: "mediaDeckPx6SelectorDish"

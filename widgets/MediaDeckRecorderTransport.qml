@@ -23,16 +23,22 @@ Item {
         return true;
     }
     property string requestedOutputId: ""
+    property bool socketOutputRequired: false
+    property string socketOutputId: ""
+    property bool socketPatchAttached: false
     readonly property var playbackOutputs: recorderMediaDevices.audioOutputs
-    readonly property var resolvedOutput: requestedOutputId
-        ? findPlaybackOutput(requestedOutputId) : recorderMediaDevices.defaultAudioOutput
+    readonly property var resolvedOutput: socketOutputRequired
+        ? (socketOutputId ? findPlaybackOutput(socketOutputId) : null)
+        : requestedOutputId ? findPlaybackOutput(requestedOutputId) : recorderMediaDevices.defaultAudioOutput
     readonly property bool outputRouteReady: !!String(resolvedOutput?.id || "")
     readonly property string appliedOutputId: String(takeAudio.device.id || "")
     readonly property var playbackOutputChoices: {
         const rows = [{ deviceId: "", label: "SYSTEM DEFAULT" }];
+        if (socketPatchAttached) rows.unshift({ deviceId: ":receiver-unplug", label: "UNPLUG RECEIVER / PAUSE" });
         for (const output of playbackOutputs) {
             const id = String(output.id || "");
-            if (id) rows.push({ deviceId: id, label: String(output.description || id) });
+            if (id && !id.startsWith("post_apollo_receiver_in_"))
+                rows.push({ deviceId: id, label: String(output.description || id) });
         }
         return rows;
     }
@@ -42,7 +48,14 @@ Item {
         return null;
     }
     function canSelectPlaybackOutput(id) {
-        return panelOpen && typeof id === "string" && (id === "" || !!findPlaybackOutput(id));
+        return panelOpen && typeof id === "string" && !id.startsWith("post_apollo_receiver_in_")
+            && (id === "" || !!findPlaybackOutput(id));
+    }
+    function prepareSocketPatch() {
+        if (!panelOpen || recording || captureBusy || scrubbing) return false;
+        pendingPlayTake = "";
+        if (playing) player.pause();
+        return true;
     }
     onOutputRouteReadyChanged: if (!outputRouteReady && playing) player.pause()
 

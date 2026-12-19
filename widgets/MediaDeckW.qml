@@ -9178,6 +9178,20 @@ PanelWindow {
                         enabled: deck.transportMode === "mpd"
                     }
 
+                    EngravedPlasticDivider {
+                        objectName: "mediaDeckSelectPlaybackDivider"
+                        x: -controlSection.leftInset
+                        y: transportGrid.y - 5
+                        width: parent.width + controlSection.leftInset + controlSection.rightInset
+                        height: 1
+                        visible: deck.moldedTransportControls
+                        enabled: false
+                        Accessible.ignored: true
+                        material: deck.housingMaterial
+                        ink: deck.housingMaterial.highlight
+                        glowActive: false
+                    }
+
                     Item {
                         id: transportGrid
                         objectName: "mediaDeckTransportGrid"

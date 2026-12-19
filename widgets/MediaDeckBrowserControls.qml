@@ -821,6 +821,7 @@ Item {
             TextMetrics { id: resultsU; font: resultsMetric.font; text: "u" }
             TextMetrics { id: resultsL; font: resultsMetric.font; text: "l" }
             ActionButton {
+                id: radioPageKey
                 objectName: "mediaDeckBrowserRadioPageKey"
                 anchors { top: viewMetrics.bottom; topMargin: 3 }
                 // The curvature of X makes a matching rectangle look too far
@@ -893,4 +894,69 @@ Item {
             }
         }
     }
+    // A thin speaker grille sits on the housing without taking any input.
+    // Fit between actual cap bounds and the tuner, not their layout cells.
+    Item {
+        id: speakerGrille
+        objectName: "mediaDeckControlSpeakerGrille"
+        readonly property real leftClear: navigationRig.x + faceControls.x + Math.max(
+            faceCluster.x + faceCluster.childrenRect.x + faceCluster.childrenRect.width,
+            radioPageKey.x + radioPageKey.width) + 8
+        readonly property real rightClear: navigationRig.x + tuningBay.x + tuningJoystick.x - 8
+        readonly property real railWidth: Math.max(0, rightClear - leftClear)
+        x: Math.round(leftClear + (railWidth - width) / 2)
+        y: Math.round(navigationRig.y + tuningJoystick.y + tuningJoystick.restCenterY - height / 2)
+        width: Math.floor(Math.min(144, railWidth))
+        height: 53
+        visible: bay.moldedKeys && width >= 18
+        enabled: false
+        Accessible.ignored: true
+
+        // The raised plate casts down-left under the housing's upper-right light.
+        Rectangle {
+            objectName: "mediaDeckSpeakerGrilleCast"
+            x: -2; y: 2
+            width: parent.width + 3; height: parent.height + 1
+            radius: 6
+            color: Qt.alpha(Qt.darker(bay.plasticMaterial.recess, 1.5), .5)
+        }
+        Rectangle {
+            objectName: "mediaDeckSpeakerGrillePlate"
+            anchors.fill: parent
+            radius: 5
+            border.width: 1
+            border.color: Qt.lighter(bay.plasticMaterial.edge, 1.14)
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.tint(bay.plasticMaterial.base, Qt.alpha(bay.plasticMaterial.highlight, .48)) }
+                GradientStop { position: .17; color: Qt.lighter(bay.plasticMaterial.base, 1.14) }
+                GradientStop { position: 1; color: Qt.darker(bay.plasticMaterial.base, 1.12) }
+            }
+        }
+        Repeater {
+            model: 7
+            delegate: Item {
+                required property int index
+                objectName: "mediaDeckSpeakerGrilleSlot_" + index
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.round((speakerGrille.width - 12) * (index === 0 || index === 6 ? .80
+                    : index === 1 || index === 5 ? .92 : 1))
+                height: 4
+                y: 7 + index * 6
+                Rectangle {
+                    width: parent.width
+                    height: 3
+                    radius: 1.25
+                    color: Qt.darker(bay.plasticMaterial.recess, 1.4)
+                }
+                Rectangle {
+                    x: 1; y: 3
+                    width: Math.max(0, parent.width - 2)
+                    height: .75
+                    radius: .35
+                    color: Qt.alpha(bay.plasticMaterial.highlight, .57)
+                }
+            }
+        }
+    }
+
 }

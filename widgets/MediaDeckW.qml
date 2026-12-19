@@ -1953,6 +1953,15 @@ PanelWindow {
             deck.recorderInputPosition = Math.max(0, Math.min(2, position));
         }
         function pickAt(x) { pick(Math.round((x - firstStop) / stopSpacing)); }
+        // The tab has no in-between position. Require a small extra push
+        // across the midpoint when dragging, so a detent does not chatter.
+        function dragAt(x) {
+            const current = deck.recorderInputPosition;
+            const stop = firstStop + current * stopSpacing;
+            const offset = x - stop;
+            if (Math.abs(offset) >= stopSpacing / 2 + 2)
+                pickAt(x);
+        }
         function cycle() { pick((deck.recorderInputPosition + 1) % 3); }
         Keys.onPressed: event => {
             switch (event.key) {
@@ -1968,24 +1977,26 @@ PanelWindow {
             event.accepted = true;
         }
 
-        Rectangle {
-            x: 1
-            y: parent.height - 3
-            width: parent.width - 2
-            height: 4
-            radius: 1
-            color: "#110818"
-            border.color: recorderTab.activeFocus ? Colors.cyan : "#685a72"
-        }
         Repeater {
             model: 3
-            Rectangle {
+            delegate: Item {
                 required property int index
-                x: recorderTab.firstStop + index * recorderTab.stopSpacing
-                y: recorderTab.height - 3
-                width: 1
-                height: 2
-                color: index === deck.recorderInputPosition ? Colors.orange : "#786983"
+                objectName: "mediaDeckRecorderTabDetent" + index
+                x: recorderTab.firstStop + index * recorderTab.stopSpacing - 2
+                y: recorderTab.height - 1
+                width: 4
+                height: 4
+                Rectangle {
+                    width: parent.width
+                    height: 3
+                    color: "#2c2033"
+                }
+                Rectangle {
+                    y: 3
+                    width: parent.width
+                    height: 1
+                    color: "#766a7d"
+                }
             }
         }
         Rectangle {
@@ -1995,7 +2006,7 @@ PanelWindow {
             width: recorderTab.thumbWidth
             height: parent.height - y
             radius: 1
-            border.color: thumbPointer.containsMouse ? "#b0a4bd" : "#82748d"
+            border.color: thumbPointer.containsMouse || recorderTab.activeFocus ? "#b0a4bd" : "#82748d"
             gradient: Gradient {
                 GradientStop { position: 0; color: "#aaa1b3" }
                 GradientStop { position: 0.31; color: "#71677d" }
@@ -2009,7 +2020,7 @@ PanelWindow {
                 height: parent.height - 5
                 color: "#a08eab"
             }
-            Behavior on x { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+
         }
         MouseArea {
             id: thumbPointer
@@ -2021,7 +2032,7 @@ PanelWindow {
                 recorderTab.pickAt(mouse.x);
             }
             onPositionChanged: mouse => {
-                if (pressed) recorderTab.pickAt(mouse.x);
+                if (pressed) recorderTab.dragAt(mouse.x);
             }
         }
     }
@@ -2174,10 +2185,12 @@ PanelWindow {
                         }
                         // Direction legends sit on the housing; only the rocker is clickable.
                         Canvas {
+                            objectName: "mediaDeckRecorderSeekEngraving_" + takeSeekKey.modelData.action
                             anchors.verticalCenter: parent.verticalCenter
-                            x: recorderRocker.width + 6
-                            width: 9
-                            height: 16
+                            anchors.verticalCenterOffset: downArrow ? 14 : -14
+                            x: recorderRocker.width + 5
+                            width: 14
+                            height: 23
                             readonly property bool downArrow: takeSeekKey.modelData.lower
                             onAvailableChanged: if (available) requestPaint()
                             onDownArrowChanged: requestPaint()
@@ -2186,13 +2199,13 @@ PanelWindow {
                                 ctx.reset();
                                 for (let row = 0; row < 2; ++row) {
                                     for (let pass = 0; pass < 2; ++pass) {
-                                        const y = 1 + row * 7 + (pass === 0 ? 0.8 : 0);
+                                        const y = 2 + row * 9 + (pass === 0 ? 1.0 : 0);
                                         ctx.beginPath();
-                                        ctx.moveTo(4.5, y + (downArrow ? 5 : 0));
-                                        ctx.lineTo(1, y + (downArrow ? 0 : 5));
-                                        ctx.lineTo(8, y + (downArrow ? 0 : 5));
+                                        ctx.moveTo(width / 2, y + (downArrow ? 6.5 : 0));
+                                        ctx.lineTo(1.5, y + (downArrow ? 0 : 6.5));
+                                        ctx.lineTo(width - 1.5, y + (downArrow ? 0 : 6.5));
                                         ctx.closePath();
-                                        ctx.fillStyle = pass === 0 ? "#827486" : "#2e2134";
+                                        ctx.fillStyle = pass === 0 ? "#3d3145" : "#ffffff";
                                         ctx.fill();
                                     }
                                 }
@@ -3018,7 +3031,7 @@ PanelWindow {
             id: recorderGrille
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderSpeakerGrille" : ""
             visible: moduleFace.showsTransport
-            width: Math.max(12, Math.min(23, Math.round(moduleFace.width * 0.078)))
+            width: Math.max(16, Math.min(31, Math.round(moduleFace.width * 0.108)))
             height: width
             x: Math.round(moduleFace.width * 0.12 - width / 2)
             y: Math.round(moduleFace.height * 0.69 - height / 2)
@@ -3062,7 +3075,7 @@ PanelWindow {
             id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                       leftMargin: 0; rightMargin: 0; bottomMargin: 0 }
-            height: 80
+            height: 85
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls

@@ -390,11 +390,65 @@ Item {
                 }
             }
         }
-        // Reserved width only: no extra key, focus target or input area.
+        // The empty fourth strip holds the mic grille, not a fourth key.
         Item {
             objectName: "mediaDeckRecorderReservedKeySpace"
             width: Math.max(0, controls.width - 3 * controls.slotWidth)
             height: controls.height
+            Canvas {
+                objectName: "mediaDeckRecorderMicrophoneGrille"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(28, Math.round(parent.width * 0.62)))
+                height: 46
+                visible: width >= 10
+                onAvailableChanged: if (available) requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    if (width < 10) return;
+                    function roundedWell(inset, radius) {
+                        const l = inset, t = inset, r = width - inset, b = height - inset;
+                        ctx.beginPath();
+                        ctx.moveTo(l + radius, t);
+                        ctx.lineTo(r - radius, t);
+                        ctx.quadraticCurveTo(r, t, r, t + radius);
+                        ctx.lineTo(r, b - radius);
+                        ctx.quadraticCurveTo(r, b, r - radius, b);
+                        ctx.lineTo(l + radius, b);
+                        ctx.quadraticCurveTo(l, b, l, b - radius);
+                        ctx.lineTo(l, t + radius);
+                        ctx.quadraticCurveTo(l, t, l + radius, t);
+                        ctx.closePath();
+                    }
+                    roundedWell(0.5, 5);
+                    const bevel = ctx.createLinearGradient(0, 0, 0, height);
+                    bevel.addColorStop(0, "#100815");
+                    bevel.addColorStop(1, "#62536b");
+                    ctx.fillStyle = bevel;
+                    ctx.fill();
+                    roundedWell(1.6, 4);
+                    const mesh = ctx.createLinearGradient(0, 0, width, height);
+                    mesh.addColorStop(0, "#312638");
+                    mesh.addColorStop(1, "#413448");
+                    ctx.fillStyle = mesh;
+                    ctx.fill();
+                    ctx.clip();
+                    for (let row = 0, y = 4.5; y < height - 3; ++row, y += 2.8) {
+                        for (let x = 4 + ((row + 1) % 2) * 1.4; x < width - 3; x += 2.8) {
+                            ctx.beginPath();
+                            ctx.arc(x, y + 0.4, 0.63, 0, Math.PI * 2);
+                            ctx.fillStyle = "#726078";
+                            ctx.fill();
+                            ctx.beginPath();
+                            ctx.arc(x, y, 0.58, 0, Math.PI * 2);
+                            ctx.fillStyle = "#150b1b";
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
         }
     }
 }

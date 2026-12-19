@@ -27,6 +27,9 @@ Item {
 
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
+    readonly property int listKeyGap: 4
+    readonly property bool showAddQueueKey: typeof deckHost.addHighlightedToQueue === "function"
+
     // The stacked list keys share one molded silhouette, including the well and lighting.
     component RoundListKey: ActionButton {
         width: 22
@@ -288,6 +291,8 @@ Item {
                 left: bay.hasQueue ? spareKey.right : sourceKey.right
                 leftMargin: 3
                 verticalCenter: parent.verticalCenter
+                // Keep the pair's midpoint in line with the search-row controls.
+                verticalCenterOffset: bay.showAddQueueKey ? -(addQueueKey.height + bay.listKeyGap) / 2 : 0
             }
             idleContentGlowColor: Colors.magenta
             idleForegroundColor: Colors.magenta
@@ -327,9 +332,9 @@ Item {
         RoundListKey {
             id: addQueueKey
             objectName: "mediaDeckAddQueueKey"
-            anchors { top: miniStar.bottom; topMargin: 4; horizontalCenter: miniStar.horizontalCenter }
+            anchors { top: miniStar.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
             z: 1
-            visible: typeof bay.deckHost.addHighlightedToQueue === "function"
+            visible: bay.showAddQueueKey
             available: visible && bay.enabled && !bay.outputMode && !bay.queueMode
                 && !!bay.deckHost.queueAddTicket
             idleForegroundColor: Colors.cyan

@@ -3580,7 +3580,11 @@ PanelWindow {
         id: hifiPatchLead
         objectName: "mediaDeckHiFiToPx6Cable"
         visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
-        readonly property int inputSlot: deck.transportMode !== "mpd" ? -1
+        // EMP controls the same revalidated manual stream as the deck.
+        // The cord shows that shared control; it does not create an audio route.
+        readonly property int inputSlot: deck.transportMode === "mpris"
+            ? (deck.empressStream?.ticket && deck.empressStream?.chosen && deck.empressStream?.audio ? 4 : -1)
+            : deck.transportMode !== "mpd" ? -1
             : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
         readonly property string targetPlugName: "mediaDeckPx6TopInputPlug_" + (4 - inputSlot)
         readonly property real mixerX: deck.mixerChassisOrigin + deck.mixerJackFirstCenter

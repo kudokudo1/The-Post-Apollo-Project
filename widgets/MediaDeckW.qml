@@ -3190,13 +3190,16 @@ PanelWindow {
         Item { id: recorderHardwareOrigin }
     }
 
-    // Both speakers share the jack grab and fixed collar. The PX-6
-    // speaker is not an audio route until the mixer has its own mix bus.
+    // Keep the hanging modules on the same moving mounts, but below the
+    // actual chassis paint rather than inside the full-height side clips.
+    // When tucked, the housing hides the covered part and leaves only the
+    // piece below its bottom edge visible. The input mask still waits for
+    // the sidecar to finish opening.
     SidecarSpeakerModule {
         id: recorderHangingSpeaker
         levelLight: deck.px7PlaybackSocketLevel
         objectName: "mediaDeckPx7SpeakerModule"
-        parent: recorderHardwareOrigin
+        z: -0.2
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
         mountY: rightSidePanel.y + rightSidePanel.height - 1
@@ -3215,7 +3218,7 @@ PanelWindow {
         id: mixerHangingSpeaker
         levelLight: deck.px6ChannelSurface?.speakerSocketLevel ?? "idle"
         objectName: "mediaDeckPx6SpeakerModule"
-        parent: mixerHardwareOrigin
+        z: -0.2
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         mountY: sideMixerReveal.y + sideMixerReveal.height - 1
         width: Math.max(30, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))

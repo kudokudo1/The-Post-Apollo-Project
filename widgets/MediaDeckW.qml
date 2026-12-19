@@ -2607,6 +2607,55 @@ PanelWindow {
         }
     }
 
+    component SidecarTopJackShadow: ExternalContactShadow {
+        contourHeight: deck.jackHeadHeight - 5
+        contourWidth: parent.width - 5
+        // Parent is rotated: negative local offsets cast down/right.
+        offsetX: -0.4
+        offsetY: -0.65
+        opacity: 0.64
+        traceContour: (ctx, w, h) => {
+            ctx.beginPath();
+            ctx.moveTo(6, 2); ctx.lineTo(w, 2);
+            ctx.lineTo(w + 2, 7); ctx.lineTo(w + 2, h * 0.63);
+            ctx.lineTo(w * 0.72, h * 0.78); ctx.lineTo(w * 0.72, h);
+            ctx.lineTo(w * 0.47, h); ctx.lineTo(w * 0.43, h * 0.78);
+            ctx.lineTo(4, h * 0.66); ctx.lineTo(4, 8);
+            ctx.closePath();
+        }
+    }
+
+    // Mirrored physical plug. PX-6 gains no routing controls here.
+    Item {
+        id: mixerTopJack
+        objectName: "mediaDeckPx6TopJack35mm"
+        width: 30
+        readonly property real seatY: sideMixerReveal.y + 1
+        readonly property int cordLength: Math.max(0, Math.min(18, seatY - deck.jackHeadHeight))
+        readonly property int rightInset: Math.min(16 + recorderTab.width + 7,
+            Math.floor((sideMixerReveal.width - width) * 0.44))
+        height: deck.jackHeadHeight + cordLength
+        x: sideMixerReveal.x + sideMixerReveal.width - width - rightInset
+        y: seatY - height
+        rotation: 180
+        z: 1
+        visible: deck.mixerControlsReady && sideMixerReveal.status === Loader.Ready
+
+        SidecarTopJackShadow { objectName: "mediaDeckPx6JackContactShadow" }
+        HiFiJackTwinCord {
+            objectName: "mediaDeckPx6TopJackCord"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: deck.jackHeadHeight - 1
+            height: mixerTopJack.cordLength > 0 ? mixerTopJack.cordLength + 1 : 0
+        }
+        HiFiJackPlugFace {
+            objectName: "mediaDeckPx6TopJackPlug"
+            grainObjectName: "mediaDeckPx6TopJackGrain"
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: deck.jackHeadHeight
+        }
+    }
+
     // Same plug art; this jack opens only the saved-take player's output picker.
     Item {
         id: recorderTopJack
@@ -2622,24 +2671,7 @@ PanelWindow {
         z: 1
         visible: recorderTab.visible
 
-        ExternalContactShadow {
-            objectName: "mediaDeckPx7JackContactShadow"
-            contourHeight: deck.jackHeadHeight - 5
-            contourWidth: recorderTopJack.width - 5
-            // Parent is rotated: negative local offsets cast down/right.
-            offsetX: -0.4
-            offsetY: -0.65
-            opacity: 0.64
-            traceContour: (ctx, w, h) => {
-                ctx.beginPath();
-                ctx.moveTo(6, 2); ctx.lineTo(w, 2);
-                ctx.lineTo(w + 2, 7); ctx.lineTo(w + 2, h * 0.63);
-                ctx.lineTo(w * 0.72, h * 0.78); ctx.lineTo(w * 0.72, h);
-                ctx.lineTo(w * 0.47, h); ctx.lineTo(w * 0.43, h * 0.78);
-                ctx.lineTo(4, h * 0.66); ctx.lineTo(4, 8);
-                ctx.closePath();
-            }
-        }
+        SidecarTopJackShadow { objectName: "mediaDeckPx7JackContactShadow" }
         HiFiJackTwinCord {
             objectName: "mediaDeckRecorderTopJackCord"
             anchors.horizontalCenter: parent.horizontalCenter

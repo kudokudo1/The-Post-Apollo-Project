@@ -3112,8 +3112,15 @@ PanelWindow {
 
         ShelfEngravedText {
             id: moduleNameEtch
-            anchors { left: parent.left; top: parent.top; right: moduleFace.showsTransport ? panelReadout.left : parent.right
-                      leftMargin: 12; rightMargin: 4; topMargin: 12 }
+            anchors {
+                left: parent.left
+                top: parent.top
+                right: moduleFace.showsTransport ? panelReadout.left : parent.right
+                leftMargin: moduleFace.showsTransport ? 12 : px6Screen.width + 14
+                rightMargin: moduleFace.showsTransport ? 4 : 12
+                topMargin: 12
+            }
+            alignment: moduleFace.showsTransport ? Text.AlignLeft : Text.AlignRight
             objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
             text: moduleFace.heading
             ink: moduleFace.recorderPanelInk
@@ -3121,7 +3128,8 @@ PanelWindow {
             clip: !moduleFace.recorderPanelLit
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight
-            pixelSize: Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
+            pixelSize: moduleFace.showsTransport ? Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
+                : Math.max(10, Math.min(24, Math.floor(width / 2.6)))
             sharpDeepCut: true
         }
         Repeater {
@@ -3184,42 +3192,48 @@ PanelWindow {
             }
         }
 
-        RecessedScreenPocket {
-            objectName: "mediaDeckSideMixerScreen"
+        Item {
+            id: px6FaceControls
             visible: !moduleFace.showsTransport
-            housingPalette: deck.housingMaterial
             x: 10
-            y: 43
-            width: moduleFace.width - 20
-            height: Math.max(0, moduleFace.height - y - 12)
-            inset: 7
-            fillColor: Colors.dark
-            fillOpacity: 1
-            borderColor: moduleFace.recorderPanelInk
-            borderOpacity: 0.55
-            Flickable {
-                id: px6ChannelsScroll
+            y: 12
+            width: Math.max(0, moduleFace.width - 20)
+            height: Math.max(0, moduleFace.height - y - 13)
+
+            RecessedScreenPocket {
+                id: px6Screen
+                objectName: "mediaDeckSideMixerScreen"
+                housingPalette: deck.housingMaterial
+                anchors.left: parent.left
+                width: Math.min(76, Math.max(52, Math.round(parent.width * 0.43)))
+                height: Math.min(parent.height, width + 16)
+                inset: 7
+                fillColor: Colors.dark
+                fillOpacity: 1
+                borderColor: moduleFace.recorderPanelInk
+                borderOpacity: 0.55
+                Item {
+                    id: px6ScreenContent
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    clip: true
+                }
+            }
+
+            Loader {
                 anchors.fill: parent
-                anchors.margins: 7
-                clip: true
-                contentWidth: width
-                contentHeight: Math.max(height, 55 * (px6ChannelBank.item?.channels.length ?? 0) - 7)
-                flickableDirection: Flickable.VerticalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentHeight > height
-                Loader {
-                    id: px6ChannelBank
-                    width: px6ChannelsScroll.width
-                    height: px6ChannelsScroll.contentHeight
-                    active: !moduleFace.showsTransport && deck.menuOpen && deck.mixerControlsReady
-                    asynchronous: true
-                    sourceComponent: MediaDeckPx6Channels {
-                        monitoring: deck.menuOpen && deck.mixerControlsReady
-                        libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
-                        radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
-                        empressOwner: deck.transportMode === "mpris" ? deck.empressStream : null
-                        insetPlastic: deck.sliderPlastic
-                    }
+                active: px6FaceControls.visible && deck.menuOpen && deck.mixerControlsReady
+                asynchronous: true
+                sourceComponent: MediaDeckPx6Channels {
+                    monitoring: deck.menuOpen && deck.mixerControlsReady
+                    libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
+                    radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
+                    empressOwner: deck.transportMode === "mpris" ? deck.empressStream : null
+                    insetPlastic: deck.sliderPlastic
+                    readoutHost: px6ScreenContent
+                    screenWidth: px6Screen.width
+                    screenHeight: px6Screen.height
+                    besideFaderTop: Math.ceil(moduleNameEtch.height + 11)
                 }
             }
         }

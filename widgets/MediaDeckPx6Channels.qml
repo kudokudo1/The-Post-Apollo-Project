@@ -12,6 +12,12 @@ Item {
     property string radioPeer: ""
     property var empressOwner: null
     property var insetPlastic: null
+    property Item readoutHost: null
+    property real screenWidth: Math.min(76, Math.max(52, Math.round(width * 0.43)))
+    property real screenHeight: Math.min(height, screenWidth + 16)
+    property real besideFaderTop: 28
+    readonly property Item readout: readoutHost || standaloneReadout
+    readonly property bool besideScreen: width - screenWidth - 8 >= 89
     property var backend: Pipewire
     // Production uses the existing ownership-checked MPD gain command; a
     // disposable fixture can provide fake readback without touching audio.
@@ -91,32 +97,50 @@ Item {
         ...(empressNode && audioNodes.includes(empressNode) ? ["empress"] : [])
     ] : []
 
+    Item {
+        id: standaloneReadout
+        width: bank.screenWidth
+        height: bank.screenHeight
+        clip: true
+    }
+
     GohuText {
-        anchors.centerIn: parent
+        parent: bank.readout
+        anchors.verticalCenter: parent.verticalCenter
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         visible: bank.monitoring && bank.channels.length === 0
-        text: "NO HI-FI CHANNELS CONNECTED"
+        text: "NO CHANNELS"
         color: Colors.cyan
-        font.pixelSize: 9
+        font.pixelSize: 8
     }
 
-    Column {
-        anchors.fill: parent
-        spacing: 7
+    Item {
+        id: faderDeck
+        objectName: "mediaDeckPx6ChassisFaders"
+        width: bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
+        x: bank.besideScreen ? bank.screenWidth + 8 : 0
+        y: bank.besideScreen ? bank.besideFaderTop : bank.screenHeight + 8
+        height: Math.max(0, bank.height - y)
         Repeater {
             model: bank.channels
-            delegate: ChannelStrip { width: parent.width }
+            delegate: ChannelStrip {
+                x: Math.round(index * faderDeck.width / bank.channels.length)
+                width: Math.floor(faderDeck.width / bank.channels.length)
+                height: faderDeck.height
+            }
         }
     }
 
     component ChannelStrip: Item {
         id: strip
         required property string modelData
+        required property int index
         readonly property bool empress: modelData === "empress"
         readonly property bool radio: modelData === "radio"
         readonly property string label: empress ? "EMPRESS" : radio ? "RADIO" : "LIBRARY"
+        readonly property string shortLabel: empress ? "EMP" : radio ? "RAD" : "LIB"
         readonly property string peer: radio ? bank.radioPeer : bank.libraryPeer
         readonly property var node: empress ? bank.empressNode
             : bank.ownedNode(radio ? bank.radioNodes : bank.libraryNodes, peer, modelData)
@@ -131,7 +155,6 @@ Item {
         property string heldPeer: ""
         property string heldSerial: ""
         objectName: "mediaDeckPx6Channel_" + modelData
-        height: 48
 
         function requestVolume(value) {
             const next = Math.round(value);
@@ -168,24 +191,22 @@ Item {
         }
 
         GohuText {
-            id: name
-            text: strip.label
+            id: faderLabel
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            text: strip.shortLabel
             color: Colors.cyan
-            font.pixelSize: 10
-        }
-        GohuText {
-            anchors.right: parent.right
-            text: strip.volume >= 0 ? Math.round(strip.volume) + "%" : "—"
-            color: Colors.cyan
-            font.pixelSize: 10
+            font.pixelSize: 8
         }
         SelectorSlider {
             id: fader
             objectName: "mediaDeckPx6Fader_" + strip.modelData
-            anchors { top: name.bottom; left: parent.left; right: parent.right; bottom: bar.top }
+            anchors { top: parent.top; bottom: faderLabel.top; horizontalCenter: parent.horizontalCenter }
+            anchors.bottomMargin: 4
+            width: Math.min(38, Math.max(0, parent.width - 4))
+            visible: height >= 36
             insetPlastic: bank.insetPlastic
             selectorProfile: "step"
-            horizontalLayout: true
+            horizontalLayout: false
             responsiveHardware: true
             minimumValue: 0
             maximumValue: strip.empress ? Math.max(100, Math.ceil(strip.volume)) : 100
@@ -200,26 +221,48 @@ Item {
             }
             onValueRequested: value => strip.requestVolume(value)
         }
-        Row {
-            id: bar
-            objectName: "mediaDeckPx6Peak_" + strip.modelData
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: 5
-            spacing: 2
-            Accessible.role: Accessible.Indicator
-            Accessible.name: strip.label + " live signal peak"
-            readonly property real currentPeak: peak.currentPeak
-            readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(12 *
-                Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
-            Repeater {
-                model: 12
-                Rectangle {
-                    required property int index
-                    width: Math.max(1, (bar.width - 22) / 12)
-                    height: bar.height
-                    radius: 1
-                    color: index >= bar.lit ? "#31213a"
-                        : index === 11 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
+        Item {
+            id: readoutRow
+            parent: bank.readout
+            width: parent.width
+            readonly property real rowHeight: parent.height / (bank.channels.length || 1)
+            y: Math.round(strip.index * rowHeight)
+            height: Math.round(rowHeight * (strip.index + 1)) - y
+            visible: bank.monitoring && height >= 10
+            clip: true
+
+            GohuText {
+                text: strip.shortLabel
+                color: Colors.cyan
+                font.pixelSize: 8
+            }
+            GohuText {
+                anchors.right: parent.right
+                text: strip.volume >= 0 ? Math.round(strip.volume) + "%" : "—"
+                color: Colors.cyan
+                font.pixelSize: 8
+            }
+            Row {
+                id: bar
+                objectName: "mediaDeckPx6Peak_" + strip.modelData
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 5
+                spacing: 1
+                Accessible.role: Accessible.Indicator
+                Accessible.name: strip.label + " live signal peak"
+                readonly property real currentPeak: peak.currentPeak
+                readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(12 *
+                    Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
+                Repeater {
+                    model: 12
+                    Rectangle {
+                        required property int index
+                        width: Math.max(0, (bar.width - 11) / 12)
+                        height: bar.height
+                        radius: 1
+                        color: index >= bar.lit ? "#31213a"
+                            : index === 11 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
+                    }
                 }
             }
         }

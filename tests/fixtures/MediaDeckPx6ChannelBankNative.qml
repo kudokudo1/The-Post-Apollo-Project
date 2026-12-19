@@ -64,6 +64,8 @@ ShellRoot {
             id: pane
             anchors.fill: parent
             monitoring: true
+            insetPlastic: ({base:"#24182f",edge:"#503b60",highlight:"#765c87",recess:"#100916",
+                shallowSliderBevel:true,deeperInnerCornerFacets:true,solidUnpowered:true})
             libraryPeer: "891:1"
             radioPeer: "892:1"
             empressOwner: explicitOwner
@@ -113,6 +115,13 @@ ShellRoot {
             const rad = scene.find(pane,"mediaDeckPx6Fader_radio");
             const emp = scene.find(pane,"mediaDeckPx6Fader_empress");
             if (!scene.check(lib?.enabledSlider && rad?.enabledSlider && emp?.enabledSlider,"sliders")) return;
+            for (const entry of [["library",lib],["radio",rad],["empress",emp]]) {
+                const slider=entry[1];
+                const bar=scene.find(pane,"mediaDeckPx6Peak_"+entry[0]);
+                if (!scene.check(!slider.horizontalLayout && slider.height > slider.width && slider.shallowInset
+                        && bar?.parent?.parent === pane.readout && !pane.readout.contains(slider.mapToItem(pane.readout,
+                            slider.width / 2, slider.height / 2)), "recessed slider outside readout "+entry[0])) return;
+            }
             lib.valueRequested(50);
             if (!scene.check(localGain.volume === .50 && radioGain.volume === .67 && empressGain.volume === .25,"library isolation")) return;
             rad.valueRequested(61);

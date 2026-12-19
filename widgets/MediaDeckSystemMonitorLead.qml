@@ -156,14 +156,11 @@ PanelWindow {
             height: overlay.plugHeadLength
             anchors.centerIn: parent
             rotation: 90
-            Rectangle {
+            MediaDeckJackContactPin {
+                id: mixerPlugPin
                 objectName: "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 4
-                height: 9
-                radius: 1.2
-                color: "#bfb5c7"
-                border.color: "#50465b"
+                y: -7
                 visible: overlay.mixerPlugPulled
             }
             MediaDeckJackBarrel {
@@ -174,7 +171,7 @@ PanelWindow {
         }
     }
 
-    MouseArea {
+    MediaDeckJackPullArea {
         id: mixerGrip
         objectName: "apolloMixerSystemPlugDrag"
         x: overlay.mixerPoint.x - width
@@ -182,33 +179,18 @@ PanelWindow {
         width: overlay.plugHeadLength
         height: overlay.plugHeadWidth
         enabled: overlay.mixerPlugVisible
-        hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton
-        preventStealing: true
-        cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        pointerSpace: overlay.contentItem
         Accessible.name: "Apollo Mixer system-monitor plug"
-        property point pressPoint: Qt.point(0, 0)
         property point offset: Qt.point(0, 0)
-        property bool pulled: false
-        function movePlug(dx, dy) {
-            if (!pulled && dx * dx + dy * dy < 25) return;
+        onPullMoved: delta => {
             const screen = overlay.sourceScreen;
             if (!screen) return;
             const anchor = overlay.mixerPoint;
-            offset = Qt.point(Math.min(screen.width - 1, Math.max(width + 1, anchor.x + dx)) - anchor.x,
-                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + dy)) - anchor.y);
-            pulled = true;
+            const tipClearance = Math.max(0, -mixerPlugPin.y);
+            offset = Qt.point(Math.min(screen.width - tipClearance - 1,
+                Math.max(width + 1, anchor.x + delta.x)) - anchor.x,
+                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + delta.y)) - anchor.y);
         }
-        function reseat() {
-            pulled = false;
-            offset = Qt.point(0, 0);
-        }
-        onPressed: mouse => { pressPoint = Qt.point(mouse.x, mouse.y); }
-        onPositionChanged: mouse => {
-            if (pressed) movePlug(mouse.x - pressPoint.x, mouse.y - pressPoint.y);
-        }
-        onReleased: reseat()
-        onCanceled: reseat()
-        onEnabledChanged: if (!enabled) reseat()
+        onPullEnded: offset = Qt.point(0, 0)
     }
 }

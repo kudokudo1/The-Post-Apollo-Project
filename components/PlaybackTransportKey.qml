@@ -19,7 +19,7 @@ DeckButton {
     readonly property int compactBadgeOffset: compactSeekBadgeLeading ? -11 : 11
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
     property bool compactStateSpill: false
-    readonly property bool recessedUnavailable: compactStateSpill && !available
+    readonly property bool compactUnpowered: compactStateSpill && !available
     readonly property color unavailableInkFloor: Colors.black
     readonly property color unavailableInkWall: "#040207"
     readonly property bool compactSpillActive: compactStateSpill && available && (hovered || pressed)
@@ -33,7 +33,7 @@ DeckButton {
     readonly property color restingAccentInk: symbol === "play" ? Colors.omnitrix
         : symbol === "stop" ? Colors.red : Colors.yellow
     readonly property color restingGlowInk: compactSeekAccented ? compactSeekAccentGlow : restingAccentInk
-    readonly property color compactInk: recessedUnavailable ? unavailableInkFloor
+    readonly property color compactInk: compactUnpowered ? unavailableInkFloor
         : !available || pressed ? Colors.black
         : compactSeekAccented ? compactSeekAccentInk
         : hovered ? Colors.orange : restingAccent ? restingAccentInk : Colors.white
@@ -162,13 +162,13 @@ DeckButton {
                 width: parent.width - 2 * x
                 height: Math.max(0, parent.height - (key.compactStateSpill ? 7 : 4))
                 chamfer: 2
-                color: key.recessedUnavailable ? Qt.darker(key.compactCapColor, 1.24) : key.compactCapColor
+                color: key.compactCapColor
                 edgeWidth: 1
-                edgeInk: key.recessedUnavailable ? Qt.darker(key.compactMaterial.edge, 1.6) : key.compactRim
+                edgeInk: key.compactRim
                 PlasticGrain {
                     anchors.fill: parent
                     anchors.margins: 2
-                    strength: key.compactMaterial.grain.strength * (key.recessedUnavailable ? 0.55 : 1)
+                    strength: key.compactMaterial.grain.strength
                     density: key.compactMaterial.grain.density
                     mottleStrength: key.compactMaterial.grain.mottle
                 }
@@ -185,7 +185,6 @@ DeckButton {
                         y: lightSide ? 4 : Math.ceil(parent.height / 2)
                         width: 1
                         height: Math.max(0, Math.floor(parent.height / 2) - 4)
-                        opacity: key.recessedUnavailable ? 0.45 : 1
                         gradient: Gradient {
                             GradientStop { position: 0.00; color: Qt.alpha(bevelInk, lightSide ? 0.58 : 0) }
                             GradientStop { position: lightSide ? 0.55 : 0.45; color: Qt.alpha(bevelInk, 0.43) }
@@ -196,8 +195,7 @@ DeckButton {
                 Rectangle {
                     x: 4; y: 3; width: parent.width - 8; height: 1
                     color: key.pressed ? Colors.magenta : key.compactMaterial.highlight
-                    opacity: key.recessedUnavailable ? 0.11
-                        : key.pressed ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
+                    opacity: key.pressed ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
                 }
                 Rectangle {
                     objectName: "mediaDeckTransportInnerBottomShadow"
@@ -208,13 +206,6 @@ DeckButton {
                     height: 2
                     antialiasing: key.compactStateSpill
                     color: key.compactMaterial.recess
-                }
-                Rectangle {
-                    visible: key.recessedUnavailable
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom;
-                              leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
-                    height: 1
-                    color: Qt.alpha(key.compactMaterial.highlight, 0.25)
                 }
                 HardKeySurface {
                     objectName: "mediaDeckTransportPressedShade"
@@ -244,11 +235,11 @@ DeckButton {
                         width: 27; height: 23
                         symbol: key.symbol
                         ink: key.compactInk
-                        engravedCut: key.recessedUnavailable ? key.unavailableInkWall : Qt.darker(key.compactMaterial.recess, key.deeperCompactGlyph ? 1.60 : 1.30)
-                        engravedDepth: key.recessedUnavailable ? 2.25 : key.deeperCompactGlyph ? 1.95 : 1.40
-                        engravedLeftDepth: key.recessedUnavailable ? 1.10 : key.deeperCompactGlyph ? 0.90 : 0.55
-                        engravedLip: Qt.alpha(key.compactMaterial.highlight, key.recessedUnavailable ? 0.32 : key.available ? 0.65 : 0.90)
-                        stopColor: key.recessedUnavailable ? key.unavailableInkFloor : key.available ? Colors.red : key.compactMaterial.recess
+                        engravedCut: key.compactUnpowered ? key.unavailableInkWall : Qt.darker(key.compactMaterial.recess, key.deeperCompactGlyph ? 1.60 : 1.30)
+                        engravedDepth: key.compactUnpowered ? 2.25 : key.deeperCompactGlyph ? 1.95 : 1.40
+                        engravedLeftDepth: key.compactUnpowered ? 1.10 : key.deeperCompactGlyph ? 0.90 : 0.55
+                        engravedLip: Qt.alpha(key.compactMaterial.highlight, key.compactUnpowered ? 0.32 : key.available ? 0.65 : 0.90)
+                        stopColor: key.compactUnpowered ? key.unavailableInkFloor : key.available ? Colors.red : key.compactMaterial.recess
                     }
                     // Unaccented keys light the glyph here. Accented keys use
                     // the artwork halo below, so no key stacks two idle blurs.
@@ -280,7 +271,7 @@ DeckButton {
                         }
                     }
                     Repeater {
-                        model: key.recessedUnavailable && key.compactSeekBadge.length > 0 ? 2 : 0
+                        model: key.compactUnpowered && key.compactSeekBadge.length > 0 ? 2 : 0
                         delegate: GohuText {
                             required property int index
                             anchors.verticalCenter: parent.verticalCenter
@@ -313,7 +304,7 @@ DeckButton {
                     objectName: "mediaDeckTransportArtworkHalo"
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
-                    requestedVisible: !key.recessedUnavailable && (key.pressed || key.hovered || key.restingAccent)
+                    requestedVisible: !key.compactUnpowered && (key.pressed || key.hovered || key.restingAccent)
                     color: key.restingAccent ? key.restingGlowInk : key.pressed ? Colors.magenta
                         : key.compactSeekAccented ? key.compactSeekAccentGlow
                         : key.compactStateSpill ? Colors.orange : Colors.yellow

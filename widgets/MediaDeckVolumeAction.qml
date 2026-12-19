@@ -10,6 +10,7 @@ ActionButton {
     accentColor: Colors.cyan
     idleFillColor: moldedVolumePlastic ? moldedVolumePlastic.base : Colors.black
     idleBorderColor: moldedVolumePlastic ? moldedVolumePlastic.edge : accentColor
+    raisedUnavailableMoldedCap: true
     moldedInkStates: moldedVolumePlastic !== null
     plasticMaterial: moldedVolumePlastic
 }

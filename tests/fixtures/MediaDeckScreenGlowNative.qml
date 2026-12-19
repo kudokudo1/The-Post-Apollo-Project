@@ -132,14 +132,15 @@ ShellRoot {
                 const seamGlow = key && h.find(key,"mediaDeckTransportSocketLipGlow");
                 if (!h.require(seek && screenSeek && screenSeek.text === seek.readout
                         && !h.find(seek,"mediaDeckSeekReadout").visible
-                        && key && !key.available && key.recessedUnavailable && cap && socket
+                        && key && !key.available && key.compactUnpowered && cap && socket
                         && cap.x === 3 && cap.y === 2 && cap.width < socket.width
+                        && Qt.colorEqual(cap.color, key.compactCapColor)
                         && !Qt.colorEqual(cap.color, socket.color)
                         && Qt.colorEqual(socket.edgeInk, Qt.darker(key.compactMaterial.recess, 1.7))
                         && glyph && badge && glyph.engravedDepth > 2 && glyph.engravedLip.a <= 0.33
                         && badge.text === "5s" && Qt.colorEqual(badge.color, glyph.ink)
                         && Qt.colorEqual(glyph.ink, Components.Colors.black),
-                        "seek text in screen and solid unavailable key has a deep unlit engraving")) return;
+                        "seek text in screen and raised unavailable key has a deep unlit engraving")) return;
                 const scale = h.find(seek,"mediaDeckSeekScale");
                 const forward = h.find(deck.contentItem,"mediaDeckTransportKey_forward5");
                 const otherCap = h.find(forward,"mediaDeckTransportInsetCap");
@@ -199,7 +200,7 @@ ShellRoot {
                     && Qt.colorEqual(halo.color, Components.Colors.yellow)
                     && Qt.colorEqual(glyph.ink, Components.Colors.yellow)
                     && !rim.active && !seamGlow.visible;
-                const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
+                const appearsEnabled = !key.compactUnpowered && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactCapColor)
                     && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
                 keyInput.mouseMove(key, downX, downY);
@@ -262,7 +263,7 @@ ShellRoot {
                     const shadow = face && h.find(face, "mediaDeckTransportInnerBottomShadow");
                     if (!shadow || shadow.y !== face.height - 4.5 || shadow.height !== 2) return false;
                     const expected = headerCap.color;
-                    const painted = item.recessedUnavailable ? Qt.darker(item.compactCapColor, 1.24) : item.compactCapColor;
+                    const painted = item.compactCapColor;
                     const left = face && h.find(face, "mediaDeckCapLeftShadow");
                     const right = face && h.find(face, "mediaDeckCapRightHighlight");
                     const edgesFit = left && right && left.x === 2 && right.x === face.width - 3

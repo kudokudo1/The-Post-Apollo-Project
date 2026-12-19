@@ -1,6 +1,5 @@
 import QtQuick
 import "TimePunctuation.js" as WidgetTypography
-import Quickshell
 import QtQuick.Effects
 
 Rectangle {
@@ -105,11 +104,12 @@ Rectangle {
     readonly property bool moldedMaterialLocked: plasticFace && (moldedInkStates || moldedStateRimOnly)
     readonly property bool moldedLegendCut: moldedMaterialLocked && showLabel && contentGlowSource === labelText
     readonly property bool moldedRimFeedbackActive: moldedMaterialLocked && available && (pressed || hovered || effectiveSelected)
-    readonly property bool moldedUnavailableInset: moldedMaterialLocked && !available
+    property bool raisedUnavailableMoldedCap: false
+    readonly property bool moldedUnavailableInset: moldedKeyUnpowered && !raisedUnavailableMoldedCap
     readonly property bool moldedFaceInset: pressed || moldedUnavailableInset
     readonly property bool moldedPressedRimActive: moldedMaterialLocked && moldedFaceInset
     readonly property bool moldedInksActive: plasticFace && moldedInkStates
-    readonly property bool moldedKeyUnpowered: moldedUnavailableInset
+    readonly property bool moldedKeyUnpowered: moldedMaterialLocked && !available
 
     function moldedPunctuationLabel(value) {
         const punctuation = moldedKeyUnpowered || pressed ? Colors.black

@@ -1741,13 +1741,18 @@ PanelWindow {
     readonly property int receiverSocketEndClearance: 4
     readonly property int receiverSocketDownshift: 3
     readonly property int receiverSocketMinGap: 2
-    readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
-        + receiverSocketCount * receiverSocketNativeHeight
+    readonly property int receiverInputBankContent: receiverSocketCount * receiverSocketNativeHeight
         + (receiverSocketCount - 1) * receiverSocketMinGap
+    readonly property int receiverSendSpacing: 32
+    readonly property int receiverSendSeparator: 4
+    readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
+        + receiverInputBankContent + receiverSendSeparator + 3 * receiverSendSpacing
     readonly property int receiverInteriorRoom: Math.max(0, Math.floor(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * 0.23))
-    readonly property int receiverPreferredHeight: Math.max(receiverSocketBankHeight, Math.round(
+    readonly property int receiverBasePreferredHeight: Math.max(
+        2 * receiverSocketEndClearance + receiverInputBankContent, Math.round(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * cassetteHeightShare))
+    readonly property int receiverPreferredHeight: Math.max(receiverSocketBankHeight, receiverBasePreferredHeight)
     // Preserve the existing deck and the underbody jack on displays with room.
     // Shorter outputs can use some interior space without extending beyond the output.
     readonly property int receiverGrowthRoom: Math.max(0,
@@ -1758,8 +1763,12 @@ PanelWindow {
         receiverBayOpen = !receiverBayOpen;
         return true;
     }
-    readonly property int receiverBayOpenHeight: Math.min(receiverPreferredHeight,
+    readonly property int receiverBaseOpenHeight: Math.min(receiverBasePreferredHeight,
         Math.max(48, receiverGrowthRoom - sectionSpacing + receiverInteriorRoom))
+    // Grow the new bank only into unused output height. Otherwise fit the
+    // collars to the old bay so transport controls are never pushed out.
+    readonly property int receiverBayOpenHeight: Math.min(receiverPreferredHeight,
+        Math.max(receiverBaseOpenHeight, receiverGrowthRoom - sectionSpacing))
     property real receiverReveal: receiverBayOpen ? 1 : 0
     Behavior on receiverReveal {
         enabled: deck.menuOpen && deck.receiverBayOpenHeight > 0
@@ -1920,11 +1929,14 @@ PanelWindow {
     readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
-    readonly property int receiverSocketEdgeRoom: shadowOutputWidth > 0
-        ? Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth)) : 10
+    readonly property int receiverRightRoom: shadowOutputWidth > 0
+        ? Math.max(0, shadowOutputWidth - chassisLeft - panelWidth) : 52
+    readonly property int receiverSocketEdgeRoom: Math.min(10, receiverRightRoom)
+    readonly property int receiverSendOverhang: receiverSurfaceReserved && receiverBayOpenHeight >= 32
+        ? Math.min(52, receiverRightRoom) : 0
     readonly property int receiverSocketOverhang: receiverSurfaceReserved && receiverBayOpenHeight >= 32
         ? receiverSocketEdgeRoom : 0
-    readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, receiverSocketOverhang, sideMixerCanOpen
+    readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, receiverSocketOverhang, receiverSendOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
@@ -2048,6 +2060,9 @@ PanelWindow {
         }
         MixerUpperKeyMask { key: mixerUpperEdgeKey }
         MixerUpperKeyMask { key: mixerLowerEdgeKey }
+        ReceiverSendMask { slot: 0 }
+        ReceiverSendMask { slot: 1 }
+        ReceiverSendMask { slot: 2 }
         RecorderRockerMask { lower: false }
         RecorderRockerMask { lower: true }
         Region {
@@ -2123,6 +2138,16 @@ PanelWindow {
         height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
         intersection: Intersection.Combine
     }
+    component ReceiverSendMask: Region {
+        required property int slot
+        readonly property Item plug: deck.receiverSendPlugItems[slot] ?? null
+        x: Math.floor((plug?.x ?? 0) + 6 * (plug?.scaleFactor ?? 1))
+        y: Math.floor(plug?.y ?? 0)
+        width: plug?.pullable ? Math.max(0, Math.ceil(plug.width - 6 * plug.scaleFactor)) : 0
+        height: plug?.pullable ? Math.ceil(plug.height) : 0
+        intersection: Intersection.Combine
+    }
+
     component MixerSourceJackMask: Region {
         required property int plugIndex
         property bool relief: false
@@ -2419,7 +2444,8 @@ PanelWindow {
         if (name === weatherRadioJack?.objectName) return weatherRadioLeadDrawn;
         if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
             return !!recorderPatchLead.run;
-        return receiverProgramCables.some(cable => cable?.targetPlugName === name && !!cable.run);
+        return receiverProgramCables.some(cable => (cable?.targetPlugName === name
+            || cable?.sourcePlugName === name) && !!cable.run);
     }
 
     function plugDragOffset(name) {
@@ -2431,12 +2457,13 @@ PanelWindow {
         required property Item housing
         property bool flipped: false
         property bool microphone: false
+        property real sideRotation: 0
         property real paintScale: 1
         property int cordLength: 0
         property point mountAtPress
 
         pointerSpace: plugDragLayer
-        pickupMinY: 6
+        pickupMinY: sideRotation !== 0 ? 0 : 6
         pickupAllowed: plugDragLayer.owner === null
         onPullArmed: {
             // The source owns input; the preview is ready before leaving it.
@@ -2519,8 +2546,12 @@ PanelWindow {
                     visible: plugDragLayer.grab?.microphone !== true
                     width: 30
                     height: deck.jackHeadHeight + (plugDragLayer.grab?.cordLength ?? 0)
+                    readonly property real sideRotation: plugDragLayer.grab?.sideRotation ?? 0
+                    x: sideRotation ? (parent.width - width) / 2 : 0
+                    y: sideRotation ? (parent.height - height) / 2 : 0
                     scale: plugDragLayer.grab?.paintScale ?? 1
-                    transformOrigin: Item.TopLeft
+                    rotation: sideRotation
+                    transformOrigin: sideRotation ? Item.Center : Item.TopLeft
                     Item {
                         anchors.fill: parent
                         rotation: plugDragLayer.grab?.flipped ? 180 : 0
@@ -3708,28 +3739,37 @@ PanelWindow {
             readonly property int inputSlot: modelData.slot
             readonly property string targetPlugName: "mediaDeckPx6TopInputPlug_" + (4 - inputSlot)
             readonly property bool selected: sourceId === deck.activeReceiverProgram
+            readonly property string sourcePlugName: "mediaDeckReceiverSendPlug_" + sourceId
+            readonly property Item receiverJack: deck.receiverSendPlugItems[modelData.seat] ?? null
             readonly property Item mixerJack: deck.mixerSourcePlugItems[4 - inputSlot] ?? null
             readonly property bool mixerExposed: mixerJack?.pullable === true
-            readonly property bool receiverExposed: receiverSendRail.seatExposed(modelData.seat)
-            readonly property bool beingPulled: selected
-                && plugDragLayer.grab?.housing.objectName === targetPlugName
+            readonly property bool receiverExposed: receiverJack?.visible === true
+            readonly property bool beingPulled: !!plugDragLayer.grab
+                && (plugDragLayer.grab.housing.objectName === targetPlugName
+                    || plugDragLayer.grab.housing.objectName === sourcePlugName)
             readonly property point receiverMouth: receiverSendRail.mouth(modelData.seat)
-            // Pixels may tuck away, but neither endpoint follows the selected catalog.
+            // Mode only changes emphasis. All seated connections retain their runs.
             visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
+            opacity: selected || beingPulled ? 1 : 0.68
             z: beingPulled && mixerExposed ? 99 : -0.4
             startScale: receiverExposed ? receiverSendRail.plugScale : mixerTopJack.scaleFactor
             endScale: mixerExposed ? mixerTopJack.scaleFactor : receiverSendRail.plugScale
             run: {
-                if (!selected || (!mixerExposed && !receiverExposed)) return "";
+                if (!mixerExposed && !receiverExposed) return "";
                 const rest = deck.cablePoint((mixerJack?.x ?? 0) + (mixerJack?.width ?? 0) / 2,
                     (mixerJack?.y ?? 0) + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor);
                 const offset = deck.plugDragOffset(targetPlugName);
                 const to = deck.cablePoint(rest.x + offset.x, rest.y + offset.y);
-                const from = receiverMouth;
+                const sendOffset = deck.plugDragOffset(sourcePlugName);
+                const from = deck.cablePoint(receiverMouth.x + sendOffset.x, receiverMouth.y + sendOffset.y);
                 if (!receiverExposed)
                     return deck.leadIntoCase(to, rest, -1, beingPulled);
-                if (!mixerExposed)
-                    return "M " + deck.cablePair(from) + " H " + (from.x + 1.5);
+                if (!mixerExposed) {
+                    const seam = deckFrame.x + deckFrame.width - 1;
+                    return "M " + deck.cablePair(from) + " C " + (from.x + 18) + " " + from.y
+                        + " " + (from.x + 8) + " " + (from.y + 20)
+                        + " " + seam + " " + (receiverMouth.y + 18);
+                }
                 // Out of the horizontal Receiver barrel, then into the
                 // upward-facing mixer plug. The board stays anchored in both modes.
                 const sweep = Math.min(76, Math.max(22, Math.abs(from.y - to.y) * .36));
@@ -6393,88 +6433,96 @@ PanelWindow {
         }
     }
 
-    // Rear-facing sends are a separate recessed rail just inside the right
-    // wall. The seven external rings beside it remain numbered inputs.
+    property var receiverSendPlugItems: []
+    function registerReceiverSendPlug(slot, item) {
+        const next = receiverSendPlugItems.slice();
+        next[slot] = item;
+        receiverSendPlugItems = next;
+    }
+
+    // Three exterior sends below the seven bare input rings. The socket
+    // stays on the case; the plug uses the same grip and preview as the deck.
     Item {
         id: receiverSendRail
         objectName: "mediaDeckReceiverSendRail"
-        x: receiverSocketBank.x - 98
-        y: receiverSocketBank.y
-        width: 98
-        height: receiverSection.height
-        visible: deck.menuOpen && height > 0 && receiverSourcePatches.connections.length > 0
-        clip: true
-        enabled: false
-        z: 3
-        readonly property real pitch: Math.max(12, Math.min(32, (deck.receiverBayOpenHeight - 15) / 3))
-        readonly property real plugScale: Math.min(0.65, (pitch - 1) / 30)
-        readonly property real seatX: width - 47 * plugScale
+        anchors.fill: parent
+        z: 2
+        readonly property real plugScale: Math.min(receiverSocketBank.socketScale,
+            Math.max(0, deck.receiverSendOverhang - 5) / 47)
+        readonly property real socketWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
+        readonly property real plugX: receiverSocketBank.x + socketWidth - 5 * plugScale
         function seatY(seat) {
-            return Math.round(deck.receiverBayOpenHeight / 2 + (seat - 1) * pitch + 3);
+            return receiverSocketBank.y + receiverSocketBank.bankTop + receiverSocketBank.socketScale
+                * (deck.receiverInputBankContent + deck.receiverSendSeparator + (seat + 0.5) * deck.receiverSendSpacing);
         }
-        function seatExposed(seat) { return visible && seatY(seat) + 2 < height; }
+        function seatExposed(seat) {
+            return deck.menuOpen && receiverSocketBank.visible && plugScale >= 0.24
+                && seatY(seat) + 15 * plugScale <= receiverSocketBank.y + receiverSocketBank.height;
+        }
         function mouth(seat) {
-            return Qt.point(x + seatX + 47 * plugScale - 1, y + seatY(seat));
+            return Qt.point(plugX + 46 * plugScale, seatY(seat));
         }
 
-        Rectangle {
-            anchors { left: parent.left; top: parent.top; topMargin: 8 }
-            width: parent.width
-            height: Math.max(0, deck.receiverBayOpenHeight - 16)
-            radius: 6
-            color: "#100719"
-            border.color: "#52435a"
-            Rectangle { x: 3; y: 3; width: parent.width - 7; height: 1; color: "#25182c" }
-        }
-        GohuText {
-            x: 9; y: 14
-            visible: deck.receiverBayOpenHeight >= 114
-            text: "SENDS"
-            color: Colors.cyan
-            font.pixelSize: 9
+        Repeater {
+            model: receiverSourcePatches.connections
+            delegate: MediaDeckJackSocket {
+                required property var modelData
+                objectName: "mediaDeckReceiverSendSocket_" + modelData.source
+                x: receiverSocketBank.x
+                y: receiverSendRail.seatY(modelData.seat) - height / 2
+                width: receiverSendRail.socketWidth
+                height: receiverSocketBank.socketHeight
+                enabled: false
+                visible: receiverSendRail.seatExposed(modelData.seat)
+            }
         }
         Repeater {
             model: receiverSourcePatches.connections
-            Item {
-                id: send
+            onItemAdded: (index, item) => deck.registerReceiverSendPlug(item.socketSeat, item)
+            onItemRemoved: (index, item) => deck.registerReceiverSendPlug(item.socketSeat, null)
+            delegate: Item {
+                id: sendPlug
                 required property var modelData
-                objectName: "mediaDeckReceiverSendJack_" + modelData.source
+                objectName: "mediaDeckReceiverSendPlug_" + modelData.source
+                readonly property int socketSeat: modelData.seat
                 readonly property string socketId: modelData.from
-                readonly property bool selected: deck.activeReceiverProgram === modelData.source
-                y: receiverSendRail.seatY(modelData.seat) - height / 2
-                width: receiverSendRail.width
-                height: Math.min(20, receiverSendRail.pitch)
-                Accessible.name: modelData.label + " / " + modelData.from + " / " + modelData.to
-                GohuText {
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 9 }
-                    text: send.modelData.label + (send.modelData.source === "emp" ? " CTRL" : "")
-                    color: send.selected ? Colors.cyan : "#84798a"
-                    font.pixelSize: 10
-                }
-                MediaDeckJackSocket {
-                    objectName: "mediaDeckReceiverSendSocket_" + send.modelData.source
-                    x: receiverSendRail.seatX - width
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 6
-                    height: Math.min(18, send.height - 2)
-                }
+                readonly property real scaleFactor: receiverSendRail.plugScale
+                readonly property bool pullable: visible && deck.receiverReveal >= 0.995
+                    && sendBarrel.status === Image.Ready
+                x: receiverSendRail.plugX
+                y: receiverSendRail.seatY(socketSeat) - height / 2
+                width: 47 * scaleFactor
+                height: 30 * scaleFactor
+                visible: receiverSendRail.seatExposed(socketSeat)
                 Item {
-                    objectName: "mediaDeckReceiverSendPlug_" + send.modelData.source
-                    // Parked connections keep their seated heads. Only the
-                    // selected program's run leaves the receiver chassis.
-                    opacity: send.selected ? 1 : 0.55
-                    width: 47 * receiverSendRail.plugScale
-                    height: 30 * receiverSendRail.plugScale
-                    x: receiverSendRail.seatX
-                    anchors.verticalCenter: parent.verticalCenter
-                    Item {
-                        anchors.centerIn: parent
-                        width: 30
-                        height: 47
-                        scale: receiverSendRail.plugScale
-                        rotation: -90
-                        MediaDeckJackBarrel { anchors.fill: parent }
+                    anchors.centerIn: parent
+                    width: 30
+                    height: 47
+                    scale: sendPlug.scaleFactor
+                    rotation: -90
+                    // Keep the SVG loaded during pickup so its status does
+                    // not disable the gesture before the release arrives.
+                    opacity: sendGrip.pulled ? 0 : 1
+                    MediaDeckJackBarrel {
+                        id: sendBarrel
+                        anchors.fill: parent
                     }
+                    MediaDeckJackAccent {
+                        anchors.fill: parent
+                        pressedPaint: sendGrip.pressed
+                        visible: sendGrip.pressed || sendGrip.containsMouse
+                    }
+                }
+                JackPlugDragArea {
+                    id: sendGrip
+                    objectName: "mediaDeckReceiverSendDrag_" + sendPlug.modelData.source
+                    anchors.fill: parent
+                    housing: sendPlug
+                    sideRotation: -90
+                    paintScale: sendPlug.scaleFactor
+                    enabled: sendPlug.pullable
+                    Accessible.role: Accessible.Button
+                    Accessible.name: sendPlug.modelData.label + " Receiver send plug"
                 }
             }
         }
@@ -6499,13 +6547,14 @@ PanelWindow {
                 / (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance),
             width / deck.receiverSocketNativeWidth))
         readonly property real socketHeight: deck.receiverSocketNativeHeight * socketScale
-        // Keep all seven in the open bay. Only the reveal clip moves during a slide.
-        readonly property real socketPitch: (deck.receiverBayOpenHeight
-            - 2 * deck.receiverSocketEndClearance - socketHeight) / (sockets - 1)
+        readonly property real bankTop: (deck.receiverBayOpenHeight
+            - (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance) * socketScale) / 2
+            + deck.receiverSocketDownshift
+        // The seven numbered input identities stay independent of the sends.
+        readonly property real socketPitch: (deck.receiverSocketNativeHeight + deck.receiverSocketMinGap) * socketScale
         function socketCenter(index) {
             return Qt.point(x + deck.receiverSocketNativeWidth * socketScale / 2,
-                y + deck.receiverBayOpenHeight / 2 + deck.receiverSocketDownshift
-                    + (index - (sockets - 1) / 2) * socketPitch);
+                y + bankTop + socketHeight / 2 + index * socketPitch);
         }
         function dropIndex(point) {
             if (socketPitch <= 0 || !Number.isFinite(point.x) || !Number.isFinite(point.y)
@@ -6522,8 +6571,7 @@ PanelWindow {
                 objectName: "mediaDeckReceiverFixedSocket_" + index
                 width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
                 height: receiverSocketBank.socketHeight
-                y: (deck.receiverBayOpenHeight - height) / 2 + deck.receiverSocketDownshift
-                   + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
+                y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
                 Rectangle {
                     anchors.fill: parent
                     radius: 2

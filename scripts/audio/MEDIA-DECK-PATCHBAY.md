@@ -5,11 +5,13 @@
 - The seven external Receiver rings are stereo inputs and stay numbered
   `receiver:in-1` to `receiver:in-7`. The private PX-7 trial still uses their
   existing IDs. No default visual send claims, changes, or consumes an input.
-- The recessed Receiver send rail contains three separate parked visual
+- The three exterior sends beneath the seven input rings carry separate parked visual
   patches. Their initial associations are `receiver:send-1` → LIB,
-  `receiver:send-2` → RAD, and `receiver:send-3` → EMP. Only the selected
-  program's run is revealed; all three send heads stay seated. EMP is a
-  control link with an explicitly verified stream, not an audio send.
+  `receiver:send-2` → RAD, and `receiver:send-3` → EMP. The full runs remain
+  visible while both panels are open. Otherwise, the visible end tucks under
+  the deck. Any of the three send plugs can be pulled and reseated without
+  changing the patch. Mode changes only the cable emphasis. EMP indicates
+  a control relationship, not an audio send.
 - No audio is started, copied, or moved by this UI. The hardware-free pilot
   and explicitly enabled PX-7 receiver trial are separate.
 

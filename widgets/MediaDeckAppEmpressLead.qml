@@ -29,10 +29,8 @@ PanelWindow {
     readonly property bool receiverOwnHeadVisible: receiverHomeAvailable || receiverGrip.parked
     readonly property bool appHomeAvailable: !patchRegistry?.reservedBy(appSocketKey)
     readonly property bool appOwnHeadVisible: appHomeAvailable || appGrip.parked
-    readonly property string streamId: deckWindow?.empressPatchSourceId ?? ""
-    readonly property var intent: streamId !== "" ? {
-        source: appSocketKey, destination: receiverSocketKey, empressSerial: streamId
-    } : null
+    // This is physical cable presentation, not Empress selection or audio.
+    // A detached or tucked plug also remains the same object when modes change.
     readonly property real appTop: appWindow?.screen === dockScreen
         && appWindow?.exclusionMode !== ExclusionMode.Ignore ? dockTopReservation : 0
     readonly property point appPoint: appWindow?.empressPatchPort ?? Qt.point(-1,-1)
@@ -54,21 +52,19 @@ PanelWindow {
     // A right-facing App Control port and a left-facing Receiver port must
     // have real air between them. Do not draw across overlapped windows.
     readonly property bool sameOutput: !!sourceScreen && appOpen && appWindow.screen === sourceScreen
-    readonly property bool paired: intent !== null && appHomeAvailable && receiverHomeAvailable
+    readonly property bool paired: appHomeAvailable && receiverHomeAvailable
         && !appGrip.parked && !receiverGrip.parked && !appGrip.pulled && !receiverGrip.pulled
     readonly property bool verifiedSeatedPair: paired && fullPatch
     property string lastPairOutput: ""
-    property string lastPairStream: ""
     function rememberVisiblePair() {
         if (!verifiedSeatedPair) return;
         lastPairOutput = sourceScreen?.name ?? "";
-        lastPairStream = streamId;
     }
     onVerifiedSeatedPairChanged: rememberVisiblePair()
     readonly property bool dockPair: paired && dockOnSource && lastPairOutput !== ""
-        && lastPairOutput === sourceScreen?.name && lastPairStream === streamId
+        && lastPairOutput === sourceScreen?.name
         && (!appWindow?.screen || appWindow.screen === sourceScreen)
-    readonly property bool attachedSource: intent !== null && sameOutput && pointOnOutput(appLip)
+    readonly property bool attachedSource: sameOutput && pointOnOutput(appLip)
         && appOwnHeadVisible
     readonly property bool unobstructed: pointOnOutput(receiverLip)
         && receiverLip.x - appLip.x > 2 * plugLength + 7
@@ -78,11 +74,11 @@ PanelWindow {
     readonly property bool fullPatch: deckOpen && attachedSource && unobstructed && receiverOwnHeadVisible
     readonly property point tuckedAt: Qt.point(appLip.x - 4,
         Math.min(appFace.y + appTop + appFace.height - 8, appLip.y + Math.max(28,plugWidth + 6)))
-    readonly property bool appCanTuck: deckOpen && attachedSource && pointOnOutput(tuckedAt)
+    readonly property bool appCanTuck: attachedSource && pointOnOutput(tuckedAt)
         && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
     // A closed App Control is still logically attached. Keep its mate
     // visible at EMP IN and let the wire turn into the nearby deck edge.
-    readonly property bool receiverCanTuck: deckOpen && intent !== null && receiverHomeAvailable && !receiverGrip.parked
+    readonly property bool receiverCanTuck: deckOpen && receiverHomeAvailable && !receiverGrip.parked
         && (!sameOutput || !appOwnHeadVisible)
         && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
     readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
@@ -95,7 +91,7 @@ PanelWindow {
         paintedLip: lead.appLip
         speakerClear: false
         available: lead.sameOutput && lead.pointOnOutput(lead.appLip)
-        occupant: lead.intent !== null && lead.appHomeAvailable && !appGrip.parked
+        occupant: lead.appHomeAvailable && !appGrip.parked
             && (lead.fullPatch || lead.appCanTuck || lead.deckDockMouth) ? lead.appPlugKey : ""
     }
     Binding {
@@ -108,16 +104,13 @@ PanelWindow {
         target: lead.deckWindow
         property: "receiverEmpressPatchOccupant"
         when: !!target && ("receiverEmpressPatchOccupant" in target)
-        value: lead.intent !== null && lead.receiverHomeAvailable && !receiverGrip.parked
+        value: lead.receiverHomeAvailable && !receiverGrip.parked
             && !receiverGrip.pulled && (lead.fullPatch || lead.receiverCanTuck) ? lead.receiverPlugKey : ""
     }
     function pointOnOutput(p) {
         return !!sourceScreen && p.x >= 4 && p.y >= 4 && p.x < sourceScreen.width - 4 && p.y < sourceScreen.height - 4;
     }
     function range(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
-    function resetHeads() { if (appGrip) appGrip.parked = false; if (receiverGrip) receiverGrip.parked = false; }
-    onStreamIdChanged: { resetHeads(); rememberVisiblePair(); }
-
     readonly property var appDockMouth: dockPair && deckOpen && !appOpen
         ? Cord.launcherMouth(appLauncherFace, receiverGrip.neck, sourceScreen) : null
     readonly property var deckDockMouth: dockPair && !deckOpen && sameOutput

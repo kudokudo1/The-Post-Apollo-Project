@@ -8194,7 +8194,8 @@ PanelWindow {
     readonly property string empressPatchSourceId: transportMode === "mpris"
         && empressStream?.ticket && empressStream?.chosen && empressStream?.audio
         ? String(empressStream.chosen.properties?.["object.serial"] ?? "") : ""
-    readonly property var receiverEmpressPatchRow: receiverLeftSocketBank.patchRow(receiverEmpressInputIndex)
+    // Overlay coordinates must not read the occupant they help determine.
+    readonly property var receiverEmpressPatchRow: receiverLeftSocketBank.patchRow(receiverEmpressInputIndex, false)
     readonly property point receiverEmpressInputPort: receiverEmpressPatchRow.visible
         ? receiverEmpressPatchRow.point : Qt.point(-1, -1)
     readonly property real receiverEmpressInputLipX: receiverEmpressPatchRow.visible
@@ -8216,7 +8217,7 @@ PanelWindow {
         clip: true
         enabled: false
         readonly property real collarWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
-        function patchRow(index) {
+        function patchRow(index, includeOccupant) {
             const emp = index === deck.receiverEmpressInputIndex;
             const left = deck.margins.left + x + width - collarWidth;
             const center = deck.dragScreenTop + receiverSocketBank.socketCenter(index).y;
@@ -8230,7 +8231,7 @@ PanelWindow {
                 jointPoint: Qt.point(left + collarWidth / 12, center),
                 angle: 90, visible: painted && deck.receiverReveal >= .995, painted,
                 role: emp ? "control" : "unassigned", speakerClear: false,
-                occupant: emp ? deck.receiverEmpressPatchOccupant : ""};
+                occupant: emp && includeOccupant !== false ? deck.receiverEmpressPatchOccupant : ""};
         }
 
         Repeater {

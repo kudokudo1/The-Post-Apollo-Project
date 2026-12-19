@@ -2227,7 +2227,10 @@ PanelWindow {
     readonly property int recorderTransportHeight: 104
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderMemoTopStart: sidecarHardwareInset + 46 + 7 + 30 + 4
-    readonly property int recorderMemoTopSpace: rightSidePanelWidth - recorderMemoTopStart - 5
+    // The two rear-right sockets reserve their top edge even when loose.
+    // Memo falls back to its existing compact seat if that is too tight.
+    readonly property real recorderUpperPatchStart: rightSidePanelWidth - 13 - 60 * sharedJackScale
+    readonly property int recorderMemoTopSpace: Math.floor(recorderUpperPatchStart) - recorderMemoTopStart - 4
     readonly property bool recorderMemoTopHasClearance: recorderMemoTopSpace >= 20
     readonly property int recorderRockerOverhang: 24
     readonly property color recorderPlatterLight: "#635b70"
@@ -2886,6 +2889,14 @@ PanelWindow {
                 jointPoint: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
                 angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
+        }
+        for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
+            if (!socket.visible) continue;
+            const center = socket.x + socket.width / 2 + margins.left;
+            rows.push({id: socket.patchId, role: "unassigned", angle: 180,
+                point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
+                jointPoint: Qt.point(center, socket.y + socket.height * .10 + dragScreenTop),
+                visible: recorderControlsReady, occupant: ""});
         }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
@@ -4417,7 +4428,7 @@ PanelWindow {
         width: deck.recorderMemoTopHasClearance ? Math.min(45, deck.recorderMemoTopSpace) : 36
         height: 10
         x: caseLeft + (deck.recorderMemoTopHasClearance
-            ? Math.max(deck.recorderMemoTopStart, Math.min(deck.rightSidePanelWidth - 5 - width, screenCenter - width / 2))
+            ? Math.max(deck.recorderMemoTopStart, Math.min(deck.recorderUpperPatchStart - 4 - width, screenCenter - width / 2))
             : screenCenter - width / 2)
         y: rightSidePanel.y + (deck.recorderMemoTopHasClearance ? -height : 4)
         latched: deck.recorderMemoLatch
@@ -4878,6 +4889,37 @@ PanelWindow {
                 return CordGeometry.svg(CordGeometry.solve(from, fromAxis, to, toAxis));
             }
         }
+    }
+
+    RecorderTopPatchCollar {
+        id: recorderTopPatchOne
+        objectName: "mediaDeckPx7TopPatchOne"
+        patchId: "px7:patch-1"
+        ordinal: 0
+    }
+    RecorderTopPatchCollar {
+        id: recorderTopPatchTwo
+        objectName: "mediaDeckPx7TopPatchTwo"
+        patchId: "px7:patch-2"
+        ordinal: 1
+    }
+
+    component RecorderTopPatchCollar: HiFiJackFixedCollar {
+        required property string patchId
+        required property int ordinal
+        parent: recorderHardwareOrigin
+        width: recorderTopJack.width
+        height: 6 * deck.sharedJackScale
+        // The shared collar faces upward on this mounting plane.
+        rotation: 180
+        x: recorderTopMemoKey.caseLeft + deck.recorderUpperPatchStart + ordinal * (width + 5)
+        y: rightSidePanel.y + deck.sharedJackScale - height
+        z: 1
+        visible: recorderTab.visible && x >= recorderTopJack.x + recorderTopJack.width + 3
+            && x + width / 2 + 11 * deck.sharedJackScale <= deckFrame.x
+            && y + deck.dragScreenTop >= 0
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "PX-7 unassigned patch socket " + (ordinal + 1)
     }
 
     // Same plug art; this jack opens only the saved-take player's output picker.

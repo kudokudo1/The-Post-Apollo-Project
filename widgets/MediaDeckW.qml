@@ -6843,7 +6843,7 @@ PanelWindow {
 
             Item { width: 1; height: deck.sectionSpacing }
 
-            // Permanent chassis space for the receiver. No controls or routes yet.
+            // Permanent chassis space for the receiver and its patch status.
             SectionFrame {
                 id: receiverSection
                 objectName: "mediaDeckReceiverBay"
@@ -6864,6 +6864,17 @@ PanelWindow {
                     highlight: deck.housingMaterial.highlight
                     pixelSize: 16
                     luminousCut: true
+                }
+
+                GohuText {
+                    objectName: "mediaDeckReceiverPatchStatus"
+                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }
+                    visible: receiverReplayPatch.armed && receiverReplayPatch.message !== ""
+                    text: receiverReplayPatch.slot >= 0 && receiverReplayPatch.replay?.outputRouteReady !== true
+                        ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message
+                    color: Colors.cyan
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
                 }
             }
 

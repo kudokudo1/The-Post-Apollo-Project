@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native proof: one patchable replay source, two compatible receiver inputs."""
+"""Native proof: replay and an owned Hi-Fi player patched to Receiver inputs."""
 from __future__ import annotations
 
 import array
@@ -10,9 +10,13 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import wave
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "scripts" / "audio"))
+sys.path.insert(0, str(root / "scripts" / "media"))
+from dedicated_hifi_gain import DedicatedHifiGain, dedicated_config, CONFIG_NAME, SOCKET_NAME
+from dedicated_hifi_owner import OwnedLocalController, OwnedMpdBackend, strict_mpd_env
 from media_deck_patch import (Cable, Endpoint, StereoPatchbay, assert_private_graph,
                               command, graph, links, match, props, read_sockets)
 
@@ -20,6 +24,7 @@ RATE = 48_000
 IN_NAMES = ("pa-patch-fixture-1", "pa-patch-fixture-2")
 CONTROL = "pa-patch-fixture-default"
 REPLAY = "pa-patch-fixture-replay"
+DECK_OUT = "pa-patch-fixture-deck-out"
 UNRELATED = "pa-patch-fixture-unrelated"
 recordings: dict[str, Path] = {}
 
@@ -141,6 +146,45 @@ def refuses(fn):
     raise AssertionError("invalid patch was accepted")
 
 
+def start_library(stack, runtime):
+    directory = runtime / "library"
+    directory.mkdir(mode=0o700)
+    (directory / "music").mkdir()
+    (directory / "playlists").mkdir()
+    pcm = runtime / "library-tone.raw"
+    make_tone(pcm, 440, 660)
+    with wave.open(str(directory / "music" / "library.wav"), "wb") as track:
+        track.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
+        track.writeframes(pcm.read_bytes())
+    config = directory / CONFIG_NAME
+    config.write_text(dedicated_config(directory, target=DECK_OUT))
+    config.chmod(0o600)
+    target = eventually_endpoint(DECK_OUT)
+    child = subprocess.Popen(["/usr/bin/mpd", "--no-daemon", str(config)],
+                             env=strict_mpd_env(directory, target.serial),
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    def stop():
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=2)
+    stack.callback(stop)
+    wait_for((directory / SOCKET_NAME).is_socket)
+    gain = DedicatedHifiGain(directory, child, target=DECK_OUT)
+    backend = OwnedMpdBackend(gain)
+    backend.command("update")
+    wait_for(lambda: "file: library.wav" in backend.command("listall"))
+    controller = OwnedLocalController(backend, gain)
+    def call(op, **args):
+        response = controller.request({"version": 1, "op": op, "args": args})
+        assert response["ok"], response
+        return response["result"]
+    call("load", ref={"source": "local-mpd", "kind": "track", "id": "library.wav"})
+    call("play")
+    wait_for(lambda: backend.observe()["state"] == "play")
+    return backend
+
+
 def main():
     assert_private_graph()
     sockets = read_sockets()
@@ -152,7 +196,7 @@ def main():
 
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     with ExitStack() as stack:
-        for name in (*IN_NAMES, CONTROL):
+        for name in (*IN_NAMES, CONTROL, DECK_OUT):
             command("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink "
                     f"node.name={name} media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }}")
         default = eventually_endpoint(CONTROL)
@@ -210,6 +254,30 @@ def main():
         assert links(graph()) == unchanged
         assert_signals(None)
         print("PORT_AGNOSTIC_STEREO_PATCH_PASS", flush=True)
+
+        player = start_library(stack, runtime)
+        deck_out = eventually_endpoint(DECK_OUT)
+        deck_board = StereoPatchbay({
+            "hifi:deck-out": deck_out,
+            "receiver:in-1": eventually_endpoint(IN_NAMES[0]),
+            "receiver:in-2": eventually_endpoint(IN_NAMES[1]),
+            "receiver:in-7": deck_out,
+        })
+        refuses(lambda: deck_board.attach("loop", "hifi:deck-out", "receiver:in-7"))
+        before = player.observe()
+        old_queue = player.queue()
+        assert_signals(None)
+        deck_board.attach("deck cable", "hifi:deck-out", "receiver:in-1")
+        assert_signals(IN_NAMES[0])
+        deck_board.detach("deck cable")
+        deck_board.attach("deck cable", "receiver:in-2", "hifi:deck-out")
+        assert_signals(IN_NAMES[1])
+        deck_board.detach("deck cable")
+        assert_signals(None)
+        after = player.observe()
+        assert after["state"] == "play" and after["current"]["queueId"] == before["current"]["queueId"]
+        assert player.queue() == old_queue
+        print("OWNED_LIBRARY_STABLE_DECK_OUT_PASS", flush=True)
 
 
 if __name__ == "__main__":

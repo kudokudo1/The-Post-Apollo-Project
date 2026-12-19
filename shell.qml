@@ -2135,6 +2135,7 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: cherryAudioPatch
         widgetId: "cherry"
+        usbCEnabled: true
         launcherScreen: bottomCenterTrayWindow.screen
         launcherFace: shellRoot.widgetLauncherFace(hyperVoiceReader.dockButtonItem, bottomCenterTrayWindow, true)
         sourceScreen: hyperVoiceReader.audioPatchWindow.screen

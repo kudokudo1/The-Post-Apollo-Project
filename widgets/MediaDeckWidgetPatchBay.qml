@@ -14,6 +14,12 @@ PanelWindow {
     required property rect face
     property var deckWindow: null
     property real topReservation: 0
+    property bool usbCEnabled: false
+    readonly property bool usbCVisible: usbCEnabled && hostVisible && !!sourceScreen
+        && chassis.width >= 96 && chassis.y >= usbCReceptacle.height - .15
+    readonly property point usbCAnchor: usbCVisible
+        ? Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2, usbCReceptacle.y)
+        : Qt.point(-1, -1)
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
     property var launcherScreen: null
     readonly property bool launcherVisible: !hostVisible && deckWindow?.menuOpen === true
@@ -54,7 +60,7 @@ PanelWindow {
     property Item capturedHead: null
 
     screen: paintScreen
-    visible: shown || launcherVisible
+    visible: shown || launcherVisible || usbCVisible
     anchors { top:true; left:true; bottom:true; right:true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -65,6 +71,22 @@ PanelWindow {
         HeadInputRegion { head: microphone }
         HeadInputRegion { head: output }
         HeadInputRegion { head: tail }
+    }
+
+    Image {
+        id: usbCReceptacle
+        objectName: bay.widgetId + "PatchUsbCSocket"
+        visible: bay.usbCVisible
+        width: bay.sourceScreen === bay.deckWindow?.screen
+            ? (bay.deckWindow.usbReceptacleWidth ?? 26.4) : 26.4
+        height: bay.sourceScreen === bay.deckWindow?.screen
+            ? (bay.deckWindow.usbReceptacleHeight ?? 6.48) : 6.48
+        x: bay.chassis.x + bay.chassis.width - 35 - width
+        y: bay.chassis.y - height + .15
+        source: visible ? "../assets/icons/hifi-usbc-receptacle.svg" : ""
+        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Cherry USB-C receptacle (visual only)"
     }
 
     component HeadInputRegion: Region {

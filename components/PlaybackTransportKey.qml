@@ -25,6 +25,7 @@ DeckButton {
     property bool compactBrushedMetal: false
     property bool compactFlatMetal: false
     property bool compactCircular: false
+    property var compactSceneLight: null
     property bool compactLatched: false
     property bool compactKeyboardPress: false
     property bool compactSmallGlyph: false
@@ -71,6 +72,17 @@ DeckButton {
         property real chamfer: 2
         property color edgeInk: "transparent"
         property real edgeWidth: 0
+        property var sceneLight: null
+        LinearGradient {
+            id: angledFill
+            x1: hardFace.width * (0.5 + (hardFace.sceneLight?.x ?? 0) * 0.64)
+            y1: hardFace.height * (0.5 + (hardFace.sceneLight?.y ?? 0) * 0.53)
+            x2: hardFace.width - x1
+            y2: hardFace.height - y1
+            GradientStop { position: 0; color: hardFace.sceneLight ? Qt.tint(hardFace.color, Qt.alpha(hardFace.sceneLight.ink, 0.24)) : hardFace.color }
+            GradientStop { position: 0.54; color: hardFace.sceneLight ? Qt.tint(hardFace.color, Qt.alpha(hardFace.sceneLight.ink, 0.08)) : hardFace.color }
+            GradientStop { position: 1; color: Qt.darker(hardFace.color, 1.09) }
+        }
         Rectangle {
             objectName: "mediaDeckTransportCircleFace"
             anchors.fill: parent
@@ -91,6 +103,7 @@ DeckButton {
                 strokeColor: hardFace.edgeInk
                 strokeWidth: hardFace.edgeWidth > 0 ? hardFace.edgeWidth : -1
                 fillColor: hardFace.color
+                fillGradient: hardFace.sceneLight ? angledFill : null
                 joinStyle: ShapePath.MiterJoin
                 readonly property real e: hardFace.edgeWidth / 2
                 readonly property real r: Math.min(hardFace.chamfer, hardFace.width / 2, hardFace.height / 2)
@@ -177,8 +190,33 @@ DeckButton {
                 chamfer: 2
                 color: key.unavailableInkWall
             }
+            Loader {
+                active: !!key.compactSceneLight
+                anchors.fill: parent
+                sourceComponent: Item {
+                    objectName: "mediaDeckPlayContactShadow"
+                    readonly property real projection: key.compactEngaged ? 0.35 : 1
+                    // Shared light vector: cast down-left as the cap lifts away.
+                    HardKeySurface {
+                        x: movingCap.x - (key.compactSceneLight?.x ?? 0) * 3 * parent.projection
+                        y: movingCap.y - (key.compactSceneLight?.y ?? 0) * 3 * parent.projection
+                        width: movingCap.width + 0.8
+                        height: movingCap.height + 0.5
+                        color: Qt.rgba(0.03, 0.013, 0.037, 0.33 * parent.projection)
+                    }
+                    HardKeySurface {
+                        x: movingCap.x - (key.compactSceneLight?.x ?? 0) * 1.6 * parent.projection
+                        y: movingCap.y - (key.compactSceneLight?.y ?? 0) * 1.6 * parent.projection
+                        width: movingCap.width
+                        height: movingCap.height
+                        color: Qt.rgba(0.025, 0.008, 0.03, 0.53)
+                    }
+                }
+            }
             HardKeySurface {
+                id: movingCap
                 objectName: "mediaDeckTransportInsetCap"
+                sceneLight: key.compactSceneLight
                 x: key.compactStateSpill ? key.hiFiCapInset : 2
                 y: key.compactStateSpill ? key.hiFiCapRest + (key.compactEngaged ? key.hiFiCapTravel : 0)
                     : key.compactEngaged ? 3 : 2

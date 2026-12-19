@@ -18,6 +18,7 @@ Rectangle {
     property real straightCornerCut: 0
     // Optional fixed grain texture when only the bottom of the chassis moves.
     property real stableGrainHeight: 0
+    property var sceneLight: null
     // Optional independent vertical rise for the upper 2 cuts, measured
     // from the top of the housing. Lower corners keep the normal 45° cut.
     property real straightTopCornerRise: straightCornerCut
@@ -38,6 +39,8 @@ Rectangle {
         property color ink: "transparent"
         property color edge: "transparent"
         property real edgeWidth: 0
+        property bool reflectScene: false
+        readonly property var field: reflectScene ? deck.sceneLight : null
         readonly property real corner: Math.max(0, deck.cut - (2 - Math.SQRT2) * inset)
         // Parallel ledges: preserve the old rim's perpendicular spacing
         // when the upper x and y intercepts differ.
@@ -51,8 +54,19 @@ Rectangle {
         readonly property real capY: intercept(deck.topRise, deck.cut)
         anchors.fill: parent
         visible: deck.cut > 0
+        LinearGradient {
+            id: sceneSheen
+            x1: outline.width * (0.5 + (outline.field?.x ?? 0) * 0.64)
+            y1: outline.height * (0.5 + (outline.field?.y ?? 0) * 0.53)
+            x2: outline.width - x1
+            y2: outline.height - y1
+            GradientStop { position: 0.00; color: outline.field ? Qt.tint(outline.ink, Qt.alpha(outline.field.ink, 0.17)) : outline.ink }
+            GradientStop { position: 0.43; color: outline.field ? Qt.tint(outline.ink, Qt.alpha(outline.field.ink, 0.08)) : outline.ink }
+            GradientStop { position: 1.00; color: Qt.darker(outline.ink, 1.07) }
+        }
         ShapePath {
             fillColor: outline.ink
+            fillGradient: outline.field ? sceneSheen : null
             strokeColor: outline.edge
             strokeWidth: outline.edgeWidth
             joinStyle: ShapePath.MiterJoin
@@ -71,7 +85,11 @@ Rectangle {
     Loader {
         anchors.fill: parent
         active: deck.cut > 0
-        sourceComponent: ChamferOutline { ink: deck.plastic }
+        sourceComponent: ChamferOutline {
+            objectName: "plasticTopDeckSheenFace"
+            ink: deck.plastic
+            reflectScene: true
+        }
     }
     component MoldedGrain: PlasticGrain {
         strength: 0.11

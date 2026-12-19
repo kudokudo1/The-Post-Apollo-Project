@@ -357,6 +357,68 @@ def signature_for_test(name):
     return next((item["id"], endpoint.serial) for item in graph()
                 if item["type"].endswith(":Node") and props(item).get("object.serial") == endpoint.serial)
 
+def test_px6_voice_free_output_route(runtime):
+    from px6_speaker_mix import SpeakerMix
+    from px6_speaker_session import LIVE_PREFIX, PinnedSources, SpeakerOutput, exact_sink
+
+    class IsolatedSession:
+        fixture = True
+        prefix = LIVE_PREFIX
+        directory = runtime
+        graph = staticmethod(graph)
+        command = staticmethod(command)
+
+    session = IsolatedSession()
+    name = "pa-patch-fixture-selected-speaker"
+    command("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink "
+            f"node.name={name} media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }}")
+    dest = eventually_endpoint(name)
+    default_before = command("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@").splitlines()[0]
+    default_gain = command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+    default = eventually_endpoint(CONTROL)
+    refuses(lambda: exact_sink(graph(), dest.serial, fixture=False))
+    refuses(lambda: exact_sink(graph(), dest.serial + 50000, fixture=True))
+    tone = runtime / "px6-routed-source.raw"
+    make_tone(tone, 700, 852)
+    with ExitStack() as scope:
+        source = "pa-patch-fixture-routing-user-player"
+        start(scope, cat_args("--playback", source), stdin=scope.enter_context(tone.open("rb")))
+        source_id = eventually_endpoint(source).serial
+        for sink in (dest, default):
+            monitor = cat_args("--record", sink.name + "-observer")
+            monitor[monitor.index("--target")+1] = str(sink.serial)
+            monitor[monitor.index("-P")+1] = ("{ node.name=" + sink.name
+                                            + "-observer stream.capture.sink=true }")
+            start(scope, monitor, stdout=scope.enter_context((runtime / (sink.name + "-output.raw")).open("wb")))
+        with SpeakerMix(session=session) as mix, SpeakerOutput(mix, dest.serial) as output:
+            with PinnedSources(mix, [("lib", str(source_id))]) as inputs:
+                mix._publish(output=str(dest.serial))
+                assert output.ready() and inputs.ready()
+                def level(sink):
+                    f = runtime / (sink.name + "-output.raw")
+                    initial = f.stat().st_size
+                    wait_for(lambda: f.stat().st_size - initial > 20500)
+                    with f.open("rb") as signal:
+                        signal.seek(initial - initial % 4)
+                        return measure(signal.read(19200), (700, 852))
+                assert min(level(dest)) > 4000
+                assert max(level(default)) < 350
+                mix.set_strip("lib", muted=True)
+                time.sleep(.25)
+                assert max(level(dest)) < 350
+                assert command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@") == default_gain
+                assert command("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@").splitlines()[0] == default_before
+                assert (runtime / "mix.json").is_file()
+                command("pw-cli", "destroy", str(output.dest[0]))
+                wait_for(lambda: not output.ready())
+            assert not any(p.get("node.name") == output.send_name
+                           and p.get("target.object") == default.serial
+                           for p in (props(i) for i in graph()))
+        assert not (runtime / "mix.json").exists()
+    print("PX6_PINNED_SOURCE_TO_EXACT_SPEAKER_PASS", flush=True)
+
+
 if __name__ == "__main__":
     main()
     test_px6_speaker_mix(Path(os.environ["XDG_RUNTIME_DIR"]))
+    test_px6_voice_free_output_route(Path(os.environ["XDG_RUNTIME_DIR"]))

@@ -2022,6 +2022,11 @@ PanelWindow {
         deckWindow: sharedMediaDock.systemMonitorDeck
         mixerWindow: sharedVolumeDock.mixerWindow
         dockScreen: shellRoot.backingWindowVisible ? shellRoot.screen : null
+        dockTopReservation: shellRoot.backingWindowVisible
+            && shellRoot.anchors.top && !shellRoot.anchors.bottom
+            && shellRoot.exclusionMode !== ExclusionMode.Ignore
+            ? Math.max(0, shellRoot.margins.top + (shellRoot.exclusionMode === ExclusionMode.Auto
+                ? shellRoot.height : shellRoot.exclusiveZone)) : 0
         mixerLauncherFace: sharedVolumeDock.visible
             ? Qt.rect(shellRoot.margins.left + rightModules.x + sharedVolumeDock.x,
                 shellRoot.margins.top + rightModules.y + sharedVolumeDock.y,
@@ -2030,6 +2035,13 @@ PanelWindow {
             ? Qt.rect(shellRoot.margins.left + leftModules.x + tasksHost.x + tasksButton.x,
                 shellRoot.margins.top + leftModules.y + tasksHost.y + tasksButton.y,
                 tasksButton.width, tasksButton.height) : Qt.rect(0, 0, 0, 0)
+    }
+
+    Binding {
+        target: systemMonitorLead.deckWindow
+        property: "desktopTopReservation"
+        when: !!systemMonitorLead.deckWindow && ("desktopTopReservation" in systemMonitorLead.deckWindow)
+        value: systemMonitorLead.topReservationFor(systemMonitorLead.deckWindow)
     }
 
     Binding {

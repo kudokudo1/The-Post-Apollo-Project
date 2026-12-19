@@ -10,15 +10,32 @@ PanelWindow {
     required property var mixerWindow
     // Rectangles describe the real painted faces in source-output coordinates.
     property var dockScreen: null
+    property real dockTopReservation: 0
     property rect mixerLauncherFace: Qt.rect(0, 0, 0, 0)
     property rect alternateLauncherFace: Qt.rect(0, 0, 0, 0)
 
-    readonly property point seatedTipPoint: deckWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
-    // Use the split jack's actual strain-relief mouth when supported. Old
-    // decks retain their short visible cord and connect at its outer tip.
-    readonly property point plugMouthPoint: deckWindow?.systemMonitorLeadMouthPoint ?? Qt.point(-1, -1)
-    readonly property point mixerPoint: mixerWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
     readonly property var sourceScreen: deckWindow?.screen ?? null
+    function topReservationFor(panel) {
+        return panel && dockScreen && panel.screen === dockScreen && panel.exclusionMode !== ExclusionMode.Ignore
+            ? Math.max(0, dockTopReservation) : 0;
+    }
+
+    function fromLayerSpace(point, topReservation) {
+        return point.x >= 0 && point.y >= 0 ? Qt.point(point.x, point.y + topReservation) : point;
+    }
+
+    // These jacks publish margin-relative coordinates. Their compositor
+    // surfaces are below the top dock's reservation; our overlay ignores
+    // that reservation. The deck uses the same offset for its picked-up
+    // barrel so the one cord keeps meeting it in either state.
+    readonly property bool modernDeck: !!deckWindow && ("desktopTopReservation" in deckWindow)
+    readonly property real deckTopReservation: modernDeck ? deckWindow.desktopTopReservation : 0
+    readonly property point seatedTipPoint: fromLayerSpace(
+        deckWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1), deckTopReservation)
+    readonly property point plugMouthPoint: fromLayerSpace(
+        deckWindow?.systemMonitorLeadMouthPoint ?? Qt.point(-1, -1), deckTopReservation)
+    readonly property point mixerPoint: fromLayerSpace(
+        mixerWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1), modernDeck ? topReservationFor(mixerWindow) : 0)
     function pointOnSource(point) {
         return !!sourceScreen && point.x >= 4 && point.y >= 4
             && point.x < sourceScreen.width && point.y < sourceScreen.height;

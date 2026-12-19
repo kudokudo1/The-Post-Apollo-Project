@@ -2081,6 +2081,18 @@ PanelWindow {
         value: weatherRadioLead.paintsFromMouth
     }
 
+    Binding {
+        target: appControlHost.window
+        property: "usbCPatchTopReservation"
+        when: !!target
+        value: systemMonitorLead.topReservationFor(appControlHost.window)
+    }
+    Binding {
+        target: cameraWindow
+        property: "usbCPatchTopReservation"
+        value: systemMonitorLead.topReservationFor(cameraWindow)
+    }
+
     MediaDeckAppEmpressLead {
         deckWindow: sharedMediaDock.systemMonitorDeck
         appWindow: appControlHost.window

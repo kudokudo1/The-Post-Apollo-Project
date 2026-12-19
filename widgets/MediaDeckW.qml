@@ -1335,6 +1335,9 @@ PanelWindow {
     MediaDeckTakeCapture {
         id: sideRecorderCapture
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+        readonly property var replayOwner: rightSidePanel.item?.transport
+        replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
+        replayMeterPosition: replayOwner?.takePosition ?? 0
         memoSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
         sourceSerial: {
             if (deck.transportMode === "mpris") {
@@ -3698,6 +3701,53 @@ PanelWindow {
                         ctx.fill();
                     }
                 }
+            }
+        }
+
+        Item {
+            id: px7LevelMeters
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7StereoMeters" : ""
+            visible: moduleFace.showsTransport && width > 0
+            width: 18
+            height: 26
+            x: parent.width - width - 9
+            y: recorderControls.y - height - 6
+            Accessible.name: "PX-7 left and right audio peaks"
+
+            // The fixed crossing line is a visual reference, not a gain control.
+            function levelHeight(peak) {
+                if (!Number.isFinite(peak) || peak <= 0) return 0;
+                return Math.round(height * Math.max(0, Math.min(1, (42 + 20 * Math.log10(peak)) / 42)));
+            }
+            Repeater {
+                model: 2
+                Rectangle {
+                    required property int index
+                    readonly property real peak: index === 0 ? sideRecorderCapture.meterLeft : sideRecorderCapture.meterRight
+                    x: 4 + index * 7
+                    width: 3
+                    height: parent.height
+                    radius: 1
+                    color: "#120b17"
+                    border.color: "#60536a"
+                    Rectangle {
+                        objectName: parent.index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
+                        anchors.bottom: parent.bottom
+                        x: 1
+                        width: 2
+                        height: px7LevelMeters.levelHeight(parent.peak)
+                        visible: height > 0
+                        color: parent.peak >= 0.985 ? Colors.red : Colors.omnitrix
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "mediaDeckPx7MeterCrossLine"
+                anchors { left: parent.left; right: parent.right }
+                y: 8
+                height: 1
+                color: "#ab9cb6"
+                opacity: 0.72
             }
         }
 

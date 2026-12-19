@@ -14,10 +14,12 @@ import selectors
 import select
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 import wave
 
@@ -25,6 +27,42 @@ RATE = 48000
 CHANNELS = 2
 FRAME_BYTES = 4
 MAX_SECONDS = 30 * 60
+
+
+METER_WINDOW_MS = 85
+
+
+def stereo_peaks(pcm):
+    """Independent normalized peaks of complete interleaved s16 frames."""
+    left = right = 0
+    for l, r in struct.iter_unpack("=hh", pcm):
+        left = max(left, abs(l))
+        right = max(right, abs(r))
+    return left / 32768, right / 32768
+
+
+def meter_saved_take(directory, uri):
+    folder = private_folder(directory, create=False)
+    name = Path(unquote(urlsplit(uri).path)).name
+    if not TAKE_NAME.fullmatch(name) or (folder / name).as_uri() != uri:
+        raise ValueError("NOT A PX-7 TAKE")
+    with os.fdopen(os.open(folder / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as raw:
+        info = os.fstat(raw.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("NOT A PRIVATE PX-7 TAKE")
+        with wave.open(raw, "rb") as take:
+            if (take.getnchannels(), take.getsampwidth(), take.getframerate()) != (CHANNELS, 2, RATE):
+                raise ValueError("UNSUPPORTED PX-7 TAKE")
+            while line := sys.stdin.readline(24):
+                line = line.strip()
+                if not re.fullmatch(r"[0-9]{1,7}", line):
+                    return 2
+                position = int(line)
+                start = min(take.getnframes(), position * RATE // 1000)
+                take.setpos(start)
+                left, right = stereo_peaks(take.readframes(RATE * METER_WINDOW_MS // 1000))
+                emit(state="level", position=position, left=left, right=right)
+    return 0
 
 
 def emit(**payload):
@@ -149,8 +187,14 @@ def main():
     mode.add_argument("--serial")
     mode.add_argument("--mic-memo", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
+    mode.add_argument("--meter-take")
     parser.add_argument("--directory", type=Path, required=True)
     args = parser.parse_args()
+    if args.meter_take is not None:
+        try:
+            return meter_saved_take(args.directory, args.meter_take)
+        except (OSError, ValueError, EOFError, wave.Error):
+            return 1
     if args.list_takes:
         try:
             emit(state="takes", takes=recent_takes(args.directory))
@@ -205,6 +249,8 @@ def main():
         approved = False
         paused = False
         chunks = b""
+        left_peak = right_peak = 0.0
+        next_meter = started_at
         fd, partial = tempfile.mkstemp(prefix=".take-", suffix=".wav", dir=folder)
         with os.fdopen(fd, "wb") as raw, wave.open(raw, "wb") as take, selectors.DefaultSelector() as poll:
             take.setnchannels(CHANNELS)
@@ -237,6 +283,7 @@ def main():
                             break
                         if approved and not memo and line.strip() in {"pause", "resume"}:
                             paused = line.strip() == "pause"
+                            left_peak = right_peak = 0.0
                             emit(state="paused" if paused else "recording")
                     else:
                         data = os.read(child.stdout.fileno(), 32768)
@@ -245,9 +292,16 @@ def main():
                             break
                         chunks += data
                         used = len(chunks) - len(chunks) % FRAME_BYTES
-                        if approved and not paused:
-                            take.writeframesraw(chunks[:used])
+                        if approved and not paused and used:
+                            pcm = chunks[:used]
+                            take.writeframesraw(pcm)
                             frames += used // FRAME_BYTES
+                            left, right = stereo_peaks(pcm)
+                            left_peak, right_peak = max(left_peak, left), max(right_peak, right)
+                            if now >= next_meter:
+                                emit(state="level", left=left_peak, right=right_peak)
+                                left_peak = right_peak = 0.0
+                                next_meter = now + METER_WINDOW_MS / 1000
                         chunks = chunks[used:]
         if frames == 0:
             if memo and stop:

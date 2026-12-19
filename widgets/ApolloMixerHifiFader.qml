@@ -77,7 +77,24 @@ Item {
     property int targetGeneration: 0
     property int requestGeneration: -1
     property string note: "VERIFYING OWNER"
-    readonly property bool available: observesOwner && epoch.length === 32 && gain >= 0 && !command.running
+    property bool steadyGainControl: false
+    readonly property bool gainVerified: observesOwner && epoch.length === 32 && gain >= 0
+    readonly property bool available: gainVerified && (steadyGainControl || !command.running)
+    property bool gainReplySettled: true
+    property var deferredGain: null
+
+    function finishGainCommand() {
+        if (command.running || !gainReplySettled || !observesOwner) return;
+        if (requestPeer !== dedicatedOwnerPeer || requestGeneration !== targetGeneration) {
+            Qt.callLater(refresh);
+            return;
+        }
+        const deferred = deferredGain;
+        deferredGain = null;
+        if (deferred && deferred.peer === dedicatedOwnerPeer && deferred.generation === targetGeneration
+                && deferred.epoch === epoch && gainVerified)
+            setGain(deferred.value);
+    }
 
     function gainCommand(operation) {
         const args = ["/usr/bin/python3", "-B",
@@ -94,26 +111,35 @@ Item {
     }
 
     function refresh() {
-        if (!observesOwner || command.running)
+        if (!observesOwner || command.running || !gainReplySettled)
             return;
         operation = "read";
         requestPeer = dedicatedOwnerPeer;
         requestGeneration = targetGeneration;
+        gainReplySettled = false;
         command.exec(gainCommand("hifi-gain-read"));
     }
     function setGain(value) {
-        if (!available || !Number.isInteger(value) || value < 0 || value > 100 || value === gain
+        if (!available || !Number.isInteger(value) || value < 0 || value > 100
                 || (scale.stepGestureActive && strip.gestureEpoch !== epoch))
             return;
+        if (command.running || !gainReplySettled) {
+            if (steadyGainControl)
+                deferredGain = { value, peer: dedicatedOwnerPeer, generation: targetGeneration, epoch };
+            return;
+        }
+        if (value === gain) return;
         operation = "set";
         requestPeer = dedicatedOwnerPeer;
         requestGeneration = targetGeneration;
+        gainReplySettled = false;
         command.exec(gainCommand("hifi-gain-set").concat([epoch, String(value)]));
     }
     onDedicatedOwnerPeerChanged: invalidateTarget()
     onDedicatedDeckRadioRouteChanged: invalidateTarget()
     function invalidateTarget() {
         ++targetGeneration;
+        deferredGain = null;
         epoch = "";
         gain = -1;
         gestureEpoch = "";
@@ -123,6 +149,7 @@ Item {
     Component.onCompleted: refresh()
     onObservesOwnerChanged: {
         ++targetGeneration;
+        deferredGain = null;
         if (observesOwner) refresh();
         else {
             epoch = "";
@@ -135,13 +162,11 @@ Item {
 
     Process {
         id: command
-        onExited: {
-            if (strip.observesOwner && (strip.requestPeer !== strip.dedicatedOwnerPeer
-                    || strip.requestGeneration !== strip.targetGeneration))
-                Qt.callLater(strip.refresh);
-        }
+        onExited: Qt.callLater(strip.finishGainCommand)
         stdout: StdioCollector {
             onStreamFinished: {
+                strip.gainReplySettled = true;
+                Qt.callLater(strip.finishGainCommand);
                 if (!strip.observesOwner || strip.requestPeer !== strip.dedicatedOwnerPeer
                     || strip.requestGeneration !== strip.targetGeneration) return;
                 try {

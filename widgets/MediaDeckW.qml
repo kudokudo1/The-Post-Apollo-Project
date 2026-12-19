@@ -2473,11 +2473,12 @@ PanelWindow {
         required property int verticalDirection
         readonly property real overhang: Math.min(12, deck.mixerTabOverhang)
         readonly property real screenCenter: sideMixerReveal.item?.screenCenterY ?? 55
-        x: sideMixerReveal.x + sideMixerReveal.width - 3
+        x: sideMixerReveal.x + sideMixerReveal.width
         y: Math.round(sideMixerReveal.y + screenCenter + verticalDirection * 19 - height / 2)
-        width: overhang + 3
+        width: overhang
         height: 24
-        z: 1
+        // Like the PX-7 mode key, let the chassis paint over the buried heel.
+        z: -0.5
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready && overhang >= 6
         enabled: visible && deck.mixerControlsReady
         hoverEnabled: enabled
@@ -2485,16 +2486,16 @@ PanelWindow {
         // Match the right-facing PX-6 opener. These caps have press feedback
         // only; there is deliberately no setting, latch, or panel action yet.
         transform: Scale { origin.x: key.width / 2; xScale: -1 }
-
         Rectangle {
             id: cap
             objectName: "mediaDeckPx6AuxEdgeCap"
-            width: key.width
+            // The cap extends under the shell, but the pointer area does not.
+            width: key.width + 3
             height: key.height
             x: key.pressed ? Math.min(3, key.overhang) : 0
             radius: 3
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: deck.recorderPlatterMid }
@@ -2874,7 +2875,7 @@ PanelWindow {
                     color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
                                                   : recorderLatchKey.capInset ? "#32223a" : "#51415b"
                     readonly property bool hoverAccent: recorderLatchKey.available && recorderLatchKey.hovered && !recorderLatchKey.pressed
-                    border.color: deck.recorderMemoLatch ? Colors.orange : "#776382"
+                    border.color: deck.recorderMemoLatch ? Colors.orange : deck.sideKeyMoldedRim
                     ExternalHoverBleed {
                         objectName: "mediaDeckMemoLatchHoverAccent"
                         corner: 2
@@ -5639,6 +5640,9 @@ PanelWindow {
 
     // The Hi-Fi sidewall casts across the caps from the right. Keep this
     // on the face, separate from the existing shadow cast by each cap.
+    // Molded rim finish shared with the PX-7 mode switch, independent of glow.
+    readonly property color sideKeyMoldedRim: "#776382"
+
     component SidecarOpenerFaceShadow: Canvas {
         anchors.fill: parent
         required property real seamX
@@ -5707,7 +5711,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: sideMixerCap.color }
@@ -5780,7 +5784,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: receiverBayKey.enabled && receiverBayKey.containsMouse && !receiverBayKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: receiverBayKeyCap.color }
@@ -5856,7 +5860,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: rightSidePanelCap.color }

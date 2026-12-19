@@ -876,7 +876,7 @@ PanelWindow {
             parent: pocket.surfaceItem
             anchors.fill: parent
             anchors.margins: pocket.inner
-            active: !pocket.mechanicalPocket && deck.menuOpen && deck.visible && width > 0 && height > 0
+            active: deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
             sourceComponent: HiFiGlassFace {
                 borderInk: pocket.borderColor
@@ -8711,9 +8711,8 @@ PanelWindow {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
                 mechanicalPocket: deck.mechanicalCassetteBay
-                fillVisible: !mechanicalPocket
                 // The open lid is physically in front of the upper screen.
-                z: mechanicalPocket ? 2 : 0
+                z: 2
                 balancedSidewalls: true
                 sceneLight: deck.plasticSceneLight
                 housingPalette: deck.housingMaterial
@@ -8729,17 +8728,6 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
-                HiFiScreenText {
-                    id: cassetteBayLabel
-                    objectName: "mediaDeckCassetteBayLabel"
-                    visible: !deck.mechanicalCassetteBay
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    text: deck.transportMode === "mpd" && deck.cassetteView ? "CASSETTE BAY / MP3" : "CASSETTE BAY"
-                    color: Colors.cyan
-                    font.pixelSize: 16
-                }
-
                 // One top-loading assembly shares the cassette's coordinate plane.
                 // The artwork retires with the widget; no playback owner changes.
                 Loader {
@@ -8747,10 +8735,11 @@ PanelWindow {
                     objectName: "mediaDeckLoadedMp3Cassette"
                     anchors.fill: parent
                     anchors.margins: -12
-                    active: deck.menuOpen && deck.mechanicalCassetteBay
+                    active: deck.menuOpen
                     visible: active
                     sourceComponent: MediaCassetteBay {
                         insetFromLeft: true
+                        rearEdgeY: cassetteSection.inner - cassetteSection.topInset - loadedMp3Cassette.y
                         media: deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge
@@ -8760,65 +8749,39 @@ PanelWindow {
                     }
                 }
 
-                // Independent radio cassette. A station click queues the URL;
-                // it never autoplays, and PLAY is handled by the controller.
                 Column {
-                    id: radioCassette
-                    anchors.left: parent.left
-                    anchors.right: parent.right
+                    id: cassetteStatus
+                    objectName: "mediaDeckCassetteStatus"
                     anchors.top: parent.top
-                    anchors.topMargin: 28
+                    x: Math.min(parent.width, loadedMp3Cassette.x
+                        + (loadedMp3Cassette.item?.mechanismRight ?? parent.width) + 24)
+                    width: Math.max(0, parent.width - x)
                     spacing: 4
-                    visible: deck.transportMode === "mpd" && !deck.mechanicalCassetteBay
-                    readonly property bool localOther: deck.playbackController.loaded?.ref?.source === "local-mpd"
-
+                    clip: true
+                    readonly property string modeLabel: deck.weatherBrowserVisible ? "WEATHER"
+                        : deck.transportMode === "mpris" ? "EMPRESS"
+                        : deck.catalogSource === "youtube" ? "YOUTUBE"
+                        : deck.catalogSource === "radio-browser" || deck.catalogSource === "direct-stream" ? "RADIO"
+                        : deck.libraryFavoritesView ? "FAVORITES" : "LIBRARY"
+                    readonly property var loadedItem: deck.transportMode === "mpd"
+                        && !deck.weatherBrowserVisible && modeLabel !== "YOUTUBE"
+                        ? deck.playbackController.loaded?.item : null
                     HiFiScreenText {
-                        text: radioCassette.localOther ? "LOCAL MUSIC" : "INTERNET RADIO / NO LOCAL LIBRARY REQUIRED"
-                        font.pixelSize: 11
-                        color: Colors.orange
-                    }
-
-                    Rectangle {
-                        id: grooveCassette
-                        width: radioCassette.width
-                        height: 38
-                        radius: 3
-                        color: "#29252E"
-                        border.width: 1
-                        border.color: Colors.cyan
-                        HiFiScreenText {
-                            anchors.centerIn: parent
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: radioCassette.localOther
-                                ? String(deck.playbackController.loaded.item.title || "LOCAL TRACK") + " / INSERTED"
-                                : deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "radio-browser"
-                                ? String(deck.playbackController.loaded.item.title || "RADIO") + " / INSERTED"
-                                : deck.playbackController.loaded && deck.playbackController.loaded.ref.source === "direct-stream"
-                                  ? "GROOVE SALAD / INSERTED" : "CASSETTE BAY / NOT INSERTED"
-                            color: Colors.white
-                            font.pixelSize: 12
-                        }
-                    }
-
-                    HiFiScreenText {
+                        objectName: "mediaDeckCassetteBayLabel"
                         width: parent.width
-                        text: radioCassette.localOther ? "LOCAL MEDIA / QUEUED"
-                              : deck.playbackController.loaded && (deck.playbackController.loaded.ref.source === "direct-stream"
-                                             || deck.playbackController.loaded.ref.source === "radio-browser")
-                              ? "CASSETTE: RADIO / QUEUED"
-                              : "CASSETTE: EMPTY / SELECT STATION"
-                        font.pixelSize: 11
+                        text: parent.width >= 142 ? "CASSETTE BAY / " + cassetteStatus.modeLabel
+                            : cassetteStatus.modeLabel
                         color: Colors.cyan
+                        font.pixelSize: 12
                         elide: Text.ElideRight
                     }
-
                     HiFiScreenText {
-                        text: deck.weatherBrowserVisible ? "HI-FI CASSETTE / CHOOSE HI-FI SOURCE TO PLAY"
-                                                         : "LOAD DOES NOT AUTOPLAY / PRESS PLAY BELOW"
-                        font.pixelSize: 10
+                        width: parent.width
+                        text: deck.cassetteView?.title || cassetteStatus.loadedItem?.title
+                            || (cassetteStatus.modeLabel === "RADIO" ? "SELECT STATION" : "NO CASSETTE")
                         color: Colors.white
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
                     }
                 }
 

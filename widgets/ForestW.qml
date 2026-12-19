@@ -655,6 +655,9 @@ PanelWindow {
         height: root.menuOpen ? root.frameHeight : 0
     }
 
+    readonly property rect audioPatchFace: Qt.rect(margins.left + forestFrame.x,
+        margins.top + forestFrame.y, forestFrame.width, forestFrame.height)
+
     ForestWorkspaceFrame {
         id: forestFrame
         objectName: "forestWorkspaceFrame"

@@ -1147,6 +1147,11 @@ PanelWindow {
         }
     }
 
+    readonly property rect audioPatchFace: socialReady && sharedPositionReady && menuOpen
+        ? Qt.rect(sharedPanelX - socialWindow.contentItem.Screen.virtualX,
+            sharedPanelY - socialWindow.contentItem.Screen.virtualY, socialWindow.width, socialWindow.height)
+        : Qt.rect(0,0,0,0)
+
     // ============================================================
     // GEOMETRY HELPERS
     // ============================================================

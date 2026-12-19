@@ -2792,6 +2792,7 @@ PanelWindow {
 
     // Screen-space parking lets a loose end remain pickable outside the
     // window that owns its socket. Fixed collars still live on their cases.
+    property var widgetPatchSockets: []
     property var apolloPatchSocket: null
     property var weatherPatchSocket: null
     property var appControlPatchSocket: null
@@ -2876,6 +2877,7 @@ PanelWindow {
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
         if (appControlPatchSocket) rows.push(appControlPatchSocket);
+        for (const socket of widgetPatchSockets) rows.push(socket);
         return rows;
     }
     property var unpluggedJacks: ({})

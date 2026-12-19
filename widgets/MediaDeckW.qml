@@ -2117,30 +2117,6 @@ PanelWindow {
         }
     }
 
-    // The mixer slides right from behind the lower bay. It does not create
-    // an audio owner or change the route simply by being opened.
-    Loader {
-        id: sideMixerReveal
-        objectName: "mediaDeckSideMixerPanel"
-        width: deck.mixerRevealWidth
-        height: controlSection.height
-        x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
-        y: Math.max(deckFrame.y, deck.sidecarRestTop - deck.mixerChassisLift)
-        clip: true
-        active: deck.sideMixerCanOpen
-        sourceComponent: Item {
-            anchors.fill: parent
-            DeckSidePanelFace {
-                objectName: "mediaDeckSideMixerChassis"
-                x: parent.width - width
-                width: deck.sideMixerWidth
-                height: parent.height
-                heading: "PX-6"
-                rightFacing: true
-            }
-        }
-    }
-
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
         model: 8
@@ -2192,6 +2168,30 @@ PanelWindow {
                     color: "#231830"
                     opacity: 0.8
                 }
+            }
+        }
+    }
+
+    // The mixer slides right from behind the lower bay. It does not create
+    // an audio owner or change the route simply by being opened.
+    Loader {
+        id: sideMixerReveal
+        objectName: "mediaDeckSideMixerPanel"
+        width: deck.mixerRevealWidth
+        height: controlSection.height
+        x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
+        y: Math.max(deckFrame.y, deck.sidecarRestTop - deck.mixerChassisLift)
+        clip: true
+        active: deck.sideMixerCanOpen
+        sourceComponent: Item {
+            anchors.fill: parent
+            DeckSidePanelFace {
+                objectName: "mediaDeckSideMixerChassis"
+                x: parent.width - width
+                width: deck.sideMixerWidth
+                height: parent.height
+                heading: "PX-6"
+                rightFacing: true
             }
         }
     }

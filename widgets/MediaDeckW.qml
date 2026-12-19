@@ -3461,7 +3461,6 @@ PanelWindow {
             flipped: true
             objectName: "mediaDeckPx7OutputJack"
             anchors.fill: recorderJackPlug
-                && !!rightSidePanel.item?.transport
             activeFocusOnTab: enabled
             Accessible.role: Accessible.Button
             Accessible.name: "Choose PX-7 playback output"

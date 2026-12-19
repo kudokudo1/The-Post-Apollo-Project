@@ -3032,13 +3032,48 @@ PanelWindow {
         readonly property real screenEdge: deck.shadowOutputHeight > 0
             ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop)
             : deck.implicitHeight
-        width: Math.max(0, Math.min(70, 2 * socketInset - 4))
-        x: auxCenter - width / 2
-        y: jackHousing.y - 1
+        readonly property real preferredWidth: Math.min(70, 2 * socketInset - 4)
+        readonly property real centeredX: auxCenter - preferredWidth / 2
+        readonly property real collarMount: jackHousing.y - 1
+        // If the compact transport extends below the case, the right speaker
+        // can step around it without moving the mirrored auxiliary collar.
+        readonly property real controlTop: deckFrame.y + deckSections.y
+            + controlSection.y + controlSection.topInset + controlKeys.y
+        readonly property real transportBottom: controlTop + transportGrid.y + transportGrid.height
+        readonly property real gainTop: controlTop + ownedGain.y
+        readonly property real gainRight: deckFrame.x + deckSections.x + controlSection.x
+            + controlSection.leftInset + controlKeys.x + ownedGain.x + ownedGain.width
+        readonly property bool rightPocket: (ownedGain.visible || externalStreamGain.visible)
+            && y < gainTop + ownedGain.height && y + height > gainTop && centeredX < gainRight
+        readonly property real rightLimit: deck.mixerControlsReady && mixerHangingSpeaker.visible
+            ? mixerHangingSpeaker.x - 2 : deck.width - 2
+
+        width: Math.max(0, rightPocket ? Math.min(preferredWidth, rightLimit - x) : preferredWidth)
+        x: rightPocket ? gainRight + 2 : centeredX
+        y: Math.max(collarMount, transportGrid.visible ? transportBottom + 2 : collarMount)
         height: Math.max(0, Math.min(deck.hifiSpeakerDepth + 3, screenEdge - y - 1))
         visible: deck.menuOpen && width >= 35 && height >= 21
         Accessible.role: Accessible.Graphic
         Accessible.name: "Hi-Fi speaker with unpatched auxiliary socket"
+
+        Rectangle {
+            id: hifiSpeakerMount
+            objectName: "mediaDeckHiFiSpeakerMount"
+            readonly property real run: parent.width / 2 - (hifiSpeaker.auxCenter - hifiSpeaker.x)
+            readonly property real drop: 12 - y
+            z: -1
+            width: hifiSpeaker.rightPocket ? 11 : Math.max(hifiSpeakerAux.width - 2, parent.width * 0.38)
+            x: hifiSpeaker.auxCenter - hifiSpeaker.x - width / 2
+            y: hifiSpeaker.collarMount - hifiSpeaker.y + 3
+            height: Math.hypot(run, drop)
+            transformOrigin: Item.Top
+            rotation: -Math.atan2(run, drop) * 180 / Math.PI
+            visible: hifiSpeaker.y > hifiSpeaker.collarMount + 1 || hifiSpeaker.rightPocket
+            color: "#4d3e52"
+            border.color: "#1d1422"
+            border.width: 1
+            radius: 2
+        }
 
         SidecarSpeakerHousing { anchors.fill: parent }
     }

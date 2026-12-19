@@ -1,9 +1,24 @@
 import QtQuick
+import "../components"
 
 // One collar asset regardless of mounting plane. The piece stays on the case.
 Item {
     id: socket
     property bool horizontal: false
+    property string levelLight: "idle"
+    readonly property color statusLamp: levelLight === "muted" ? Colors.red
+        : levelLight === "live" ? Colors.green : "transparent"
+    Loader {
+        objectName: "mediaDeckSocketSeamStatus"
+        z: 1
+        anchors.centerIn: parent
+        width: Math.max(1, Math.min(24, (socket.horizontal ? socket.width : socket.height) * .90))
+        height: Math.max(4, socket.horizontal ? socket.height + 4 : socket.width + 4)
+        rotation: socket.horizontal ? 0 : -90
+        active: socket.visible && socket.statusLamp.a > 0
+        visible: active
+        sourceComponent: MediaDeckSocketSeamLight { lamp: socket.statusLamp }
+    }
     readonly property alias status: art.status
     readonly property alias source: art.source
 

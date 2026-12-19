@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
+import Quickshell.Services.Pipewire
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
@@ -26,6 +28,77 @@ PanelWindow {
     MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
     readonly property var weatherRadioStatus: ownedWeatherRadio.deckObservation
     readonly property QtObject weatherRadioTransport: ownedWeatherRadio.deckControlPort
+
+    // Verify the Weather-owned playback node against its controller peer.
+    // Watching the graph does not open an audio capture or make a new route.
+    readonly property var weatherPatchCandidate: {
+        if (!weatherRadioPatchSocket.visible || !Pipewire.ready || weatherRadioStatus.state !== "play"
+                || !weatherRadioTransport.playbackPeer)
+            return null;
+        const nodes = Pipewire.nodes.values.filter(node => node.isStream
+            && node.type === PwNodeType.AudioOutStream
+            && (node.properties?.["node.name"] || node.name) === "mpd.post-apollo-weather-radio-owned");
+        return nodes.length === 1 ? nodes[0] : null;
+    }
+    PwObjectTracker { objects: weatherStation.weatherPatchCandidate ? [weatherStation.weatherPatchCandidate] : [] }
+    readonly property string weatherPatchProofRequest: {
+        const candidate = weatherPatchCandidate;
+        const serial = String(candidate?.properties?.["object.serial"] ?? "");
+        return /^[1-9][0-9]{0,19}$/.test(serial)
+            ? JSON.stringify([weatherRadioTransport.playbackPeer, candidate.id, serial]) : "";
+    }
+    property string weatherPatchActiveRequest: ""
+    property string weatherPatchProvenRequest: ""
+    onWeatherPatchProofRequestChanged: {
+        weatherPatchProvenRequest = "";
+        if (weatherPatchProbe.running)
+            weatherPatchProbe.running = false;
+        else
+            Qt.callLater(refreshWeatherPatchProof);
+    }
+    function refreshWeatherPatchProof() {
+        if (!weatherPatchProofRequest || weatherPatchProbe.running)
+            return;
+        weatherPatchActiveRequest = weatherPatchProofRequest;
+        weatherPatchProbe.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/px6_native_meter_bindings.py"),
+            "", "", weatherRadioTransport.playbackPeer]);
+    }
+    Process {
+        id: weatherPatchProbe
+        stdout: StdioCollector { id: weatherPatchReply }
+        onExited: (exitCode, exitStatus) => {
+            const request = weatherStation.weatherPatchProofRequest;
+            if (weatherStation.weatherPatchActiveRequest !== request) {
+                Qt.callLater(weatherStation.refreshWeatherPatchProof);
+                return;
+            }
+            if (!request || exitCode !== 0 || exitStatus !== 0 || weatherPatchReply.text.length > 256)
+                return;
+            try {
+                if (JSON.parse(weatherPatchReply.text).weather === JSON.parse(request)[2])
+                    weatherStation.weatherPatchProvenRequest = request;
+            } catch (_) {}
+        }
+    }
+    PwNodeLinkTracker {
+        id: weatherPatchLinks
+        node: weatherStation.weatherPatchProvenRequest
+            && weatherStation.weatherPatchProvenRequest === weatherStation.weatherPatchProofRequest
+            ? weatherStation.weatherPatchCandidate : null
+    }
+    readonly property string weatherPatchLevelLight: {
+        const source = weatherPatchLinks.node;
+        if (source?.ready !== true || typeof source.audio?.muted !== "boolean")
+            return "idle";
+        const active = weatherPatchLinks.linkGroups.some(link => link.source === source
+            && link.state === PwLinkState.Active && link.target?.type === PwNodeType.AudioSink);
+        if (!active)
+            return "idle";
+        if (source.audio.muted)
+            return "muted";
+        return weatherRadioStatus.level > 0 && source.audio.volume > 0 ? "live" : "idle";
+    }
 
     property var weatherService: null
     property var spaceService: null
@@ -1000,6 +1073,7 @@ PanelWindow {
         DeckHardware.MediaDeckJackSocket {
             id: weatherRadioPatchSocket
             objectName: "weatherStationRadioPatchSocket"
+            levelLight: weatherStation.weatherPatchLevelLight
             readonly property real toolsBottom: subjectNavigator.indexOpen
                 ? subjectRailColumn.toolsBottom : workspaceFamilyRailColumn.toolsBottom
             x: 0

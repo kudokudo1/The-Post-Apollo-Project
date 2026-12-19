@@ -6479,7 +6479,9 @@ PanelWindow {
                     owner: deck.dedicatedSetupOwner
                     material: deck.plasticMaterial
                     managedMode: deck.splitHifiPlayers
+                    indexedFolder: deck.splitLibraryView ? (deck.libraryFolderState?.activeFolder ?? "") : ""
                     outputView: deck.hifiOutputOpen
+                    onFolderPickerFailed: reason => { deck.browserStatus = reason; }
                     onFolderSelected: path => {
                         if (!deck.splitLibraryView) return;
                         if (deck.switchLibraryFolder(path)) return;

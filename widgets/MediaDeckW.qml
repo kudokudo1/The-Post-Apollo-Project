@@ -2277,33 +2277,11 @@ PanelWindow {
         naturalHeadHeight: deck.jackHeadHeight
     }
 
-    component HiFiJackOutputAccent: Canvas {
+    component HiFiJackOutputAccent: MediaDeckJackAccent {
         required property JackPlugDragArea hitTarget
-        anchors.margins: -5
-        readonly property bool pressedPaint: hitTarget.pressed
+        pressedPaint: hitTarget.pressed
+        hoverTint: deck.externalHoverOrange
         visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
-        onPressedPaintChanged: if (visible) requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        onAvailableChanged: if (available) requestPaint()
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            if (!visible) return;
-            ctx.translate(5, 5);
-            for (const outline of [
-                [[5,7],[25,7],[27,10],[27,26.5],[23,31.5],[7,31.5],[3,26.5],[3,10]],
-                [[10.6,33],[19.4,33],[19.4,36.5],[18.5,38.5],[19.4,40],[18.4,42],[19.1,43.7],
-                 [18.8,45.5],[11.2,45.5],[10.9,43.7],[11.6,42],[10.6,40],[11.5,38.5],[10.6,36.5]]
-            ]) {
-                ctx.beginPath();
-                ctx.moveTo(outline[0][0], outline[0][1]);
-                for (let i = 1; i < outline.length; ++i)
-                    ctx.lineTo(outline[i][0], outline[i][1]);
-                ctx.closePath();
-                deck.paintExternalHoverBleed(ctx, pressedPaint ? Colors.magenta : deck.externalHoverOrange,
-                    { top: outline[0][1], bottom: outline[0][1] + (outline[0][1] < 10 ? 25 : 13), pressed: pressedPaint });
-            }
-        }
     }
 
     // One physical assembly, independent of the device that mounts it.
@@ -2492,7 +2470,16 @@ PanelWindow {
                             height: (plugDragLayer.grab?.cordLength ?? 0) + 1
                             visible: height > 1 && !deck.hasContinuousPlugCord(plugDragLayer.grab?.housing.objectName ?? "")
                         }
-                        HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
+                        HiFiJackPlugFace {
+                            id: movingBarrel
+                            width: parent.width
+                            height: deck.jackHeadHeight
+                        }
+                        MediaDeckJackAccent {
+                            objectName: "mediaDeckPulledJackAccent"
+                            anchors.fill: movingBarrel
+                            pressedPaint: true
+                        }
                     }
                 }
             }

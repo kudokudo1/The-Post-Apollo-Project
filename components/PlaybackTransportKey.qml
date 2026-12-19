@@ -27,6 +27,8 @@ DeckButton {
     property bool compactFlatMetal: false
     property bool compactCircular: false
     property var compactSceneLight: null
+    // Gain on the broad face only; keep direction, edge and shadow independent.
+    property real compactSceneFaceLight: 0.54
     property bool compactLatched: false
     property bool compactKeyboardPress: false
     property bool compactSmallGlyph: false
@@ -85,8 +87,8 @@ DeckButton {
             y1: hardFace.height * (0.5 + (hardFace.sceneLight?.y ?? 0) * 0.53)
             x2: hardFace.width - x1
             y2: hardFace.height - y1
-            GradientStop { position: 0; color: hardFace.sceneLight ? Qt.tint(hardFace.color, Qt.alpha(hardFace.sceneLight.ink, 0.24)) : hardFace.color }
-            GradientStop { position: 0.54; color: hardFace.sceneLight ? Qt.tint(hardFace.color, Qt.alpha(hardFace.sceneLight.ink, 0.08)) : hardFace.color }
+            GradientStop { position: 0; color: hardFace.sceneLight ? Qt.tint(hardFace.color, Qt.alpha(hardFace.sceneLight.ink, 0.24 * key.compactSceneFaceLight)) : hardFace.color }
+            GradientStop { position: 0.54; color: hardFace.sceneLight ? Qt.tint(hardFace.color, Qt.alpha(hardFace.sceneLight.ink, 0.08 * (0.55 + 0.45 * key.compactSceneFaceLight))) : hardFace.color }
             GradientStop { position: 1; color: Qt.darker(hardFace.color, 1.09) }
         }
         Rectangle {

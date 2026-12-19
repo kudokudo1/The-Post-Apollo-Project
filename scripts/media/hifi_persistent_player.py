@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import re
+import select
+import signal
 import stat
 import subprocess
 import time
@@ -117,17 +119,71 @@ def ensure(role, sink, serial, folder=None):
     return {"state": "unavailable", "message": "Dedicated player did not become ready"}
 
 
+def restart_radio(expected_peer):
+    """Only explicit recovery of the exact managed Radio owner; no autoplay."""
+    if not re.fullmatch(r"[1-9][0-9]*:[1-9][0-9]*", expected_peer or ""):
+        raise RuntimeError("RADIO PLAYER IDENTITY NOT VERIFIED")
+    pid = int(expected_peer.split(":", 1)[0])
+    unit, filename, script, _ = PROFILES["radio"]
+    endpoint = runtime() / "post-apollo-media" / filename
+
+    def exact_owner():
+        actual = inspect("radio")
+        if actual.get("state") != "ready" or actual.get("peer") != expected_peer:
+            raise RuntimeError("RADIO PLAYER CHANGED // CHECK AGAIN")
+        cmd = process_command(pid)
+        if (len(cmd) != 8 or cmd[:4] != ["/usr/bin/python3", "-B", str(MEDIA / script), "--run"]
+                or cmd[4] != "--sink-node" or cmd[6] != "--sink-serial"
+                or not SINK.fullmatch(cmd[5]) or not cmd[7].isascii() or not cmd[7].isdecimal()):
+            raise RuntimeError("RADIO OUTPUT WAS NOT VERIFIED")
+        return cmd[5], int(cmd[7])
+
+    sink, serial = exact_owner()
+    # Don't interrupt a station unless the same previously chosen destination
+    # still exists. Never infer a replacement from the desktop default.
+    from dedicated_hifi_owner import selected_sink
+    selected_sink({**os.environ, "XDG_RUNTIME_DIR": str(runtime())}, sink, serial)
+    fd = os.pidfd_open(pid)
+    try:
+        if select.select([fd], [], [], 0)[0] or exact_owner() != (sink, serial):
+            raise RuntimeError("RADIO PLAYER CHANGED // CHECK AGAIN")
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        if not select.select([fd], [], [], 5)[0]:
+            raise RuntimeError("RADIO STOP NOT CONFIRMED // NO FORCE STOP")
+    finally:
+        os.close(fd)
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if not os.path.lexists(endpoint) and inspect("radio")["state"] == "idle":
+            break
+        if status_of(unit + ".service").get("MainPID") not in (None, "0", str(pid)):
+            raise RuntimeError("ANOTHER RADIO PLAYER STARTED // LEFT UNTOUCHED")
+        time.sleep(.1)
+    else:
+        raise RuntimeError("OLD RADIO PLAYER DID NOT FULLY RELEASE // NOT RESTARTED")
+    result = ensure("radio", sink, serial)
+    if result.get("state") == "ready" and result.get("peer") != expected_peer:
+        return {**result, "message": "RADIO RESTARTED // SELECT, LOAD, THEN PLAY"}
+    raise RuntimeError("RADIO STOPPED // COULD NOT START AGAIN; TRY SEARCH")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("probe", "ensure"))
+    parser.add_argument("action", choices=("probe", "ensure", "restart"))
     parser.add_argument("role", choices=PROFILES)
     parser.add_argument("--sink")
     parser.add_argument("--serial", type=int)
     parser.add_argument("--folder")
+    parser.add_argument("--expected-peer")
     args = parser.parse_args()
     try:
-        result = (inspect(args.role) if args.action == "probe"
-                  else ensure(args.role, args.sink, args.serial, args.folder))
+        if args.action == "restart":
+            if args.role != "radio" or args.sink or args.serial or args.folder:
+                raise RuntimeError("RESTART ONLY ADMITS THE VERIFIED RADIO PLAYER")
+            result = restart_radio(args.expected_peer)
+        else:
+            result = (inspect(args.role) if args.action == "probe"
+                      else ensure(args.role, args.sink, args.serial, args.folder))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         result = {"state": "unavailable",
                   "message": str(error) if type(error) is RuntimeError else "Dedicated player could not be verified"}

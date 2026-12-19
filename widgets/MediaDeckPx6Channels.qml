@@ -25,6 +25,8 @@ Item {
     property real screenHeight: Math.min(height, Math.max(72, screenWidth + 16))
     property real screenTop: 0
     property real besideFaderTop: 28
+    property real fxTrackTop: -1
+    property real fxTrackBottom: -1
     property real firstJackCenter: -1
     property real outputJackCenter: -1
     property real jackPitch: 0
@@ -180,9 +182,18 @@ Item {
             ? bank.besideFaderTop : bank.screenTop + bank.screenHeight + 8
         width: !bank.jackAligned && bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
         x: !bank.jackAligned && bank.besideScreen ? bank.screenWidth + 8 : 0
-        height: bank.jackAligned ? Math.max(0, Math.min(154, bank.height - topClearance))
+        // Eight 2px LEDs with 1px gaps, plus clearances around the rail.
+        readonly property int meterAllowance: 26
+        // 37px mute + 11px legend + the two gaps below the rail.
+        readonly property int muteAllowance: 54
+        readonly property bool alignFxTracks: bank.jackAligned
+            && bank.fxTrackTop - meterAllowance >= 0
+            && bank.fxTrackBottom - bank.fxTrackTop >= 36
+            && bank.fxTrackBottom + muteAllowance <= bank.height
+        height: alignFxTracks ? bank.fxTrackBottom - bank.fxTrackTop + meterAllowance + muteAllowance
+            : bank.jackAligned ? Math.max(0, Math.min(154, bank.height - topClearance))
             : Math.max(0, bank.height - topClearance)
-        y: bank.jackAligned ? bank.height - height : topClearance
+        y: alignFxTracks ? bank.fxTrackTop - meterAllowance : bank.jackAligned ? bank.height - height : topClearance
         Repeater {
             model: bank.channels
             delegate: ChannelStrip {
@@ -307,9 +318,11 @@ Item {
         SelectorSlider {
             id: fader
             objectName: "mediaDeckPx6Fader_" + strip.modelData
-            anchors { top: bar.bottom; bottom: faderLabel.top; horizontalCenter: parent.horizontalCenter }
-            anchors.topMargin: 1
-            anchors.bottomMargin: 3
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: faderDeck.alignFxTracks ? faderDeck.meterAllowance : bar.y + bar.height + 1
+            height: faderDeck.alignFxTracks ? bank.fxTrackBottom - bank.fxTrackTop
+                : Math.max(0, faderLabel.y - y - 3)
+            compactVerticalRailInset: faderDeck.alignFxTracks ? 0 : 8
             width: Math.min(26, Math.max(0, parent.width - 2))
             visible: height >= 36
             slimVerticalTrack: true
@@ -352,6 +365,7 @@ Item {
             compactStateSpill: true
             compactBrushedMetal: true
             compactSmallGlyph: true
+            compactGlyphVerticalOffset: -2
             compactChannelInk: strip.muted ? Colors.red : Colors.green
             accessibleLabel: (strip.muted ? "Unmute " : "Mute ") + strip.label
             Accessible.description: strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"

@@ -2178,18 +2178,11 @@ PanelWindow {
         }
     }
 
-    component HiFiJackArtwork: Image {
-        source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
-        sourceSize: Qt.size(width * 2, height * 2)
-        fillMode: Image.PreserveAspectFit
-    }
-
-    component HiFiJackFixedCollar: Item {
+    component HiFiJackFixedCollar: MediaDeckJackSocket {
         objectName: "mediaDeckFixedJackCollar"
         width: parent.width
         height: 6
-        clip: true
-        HiFiJackArtwork { width: parent.width; height: deck.jackHeadHeight }
+        horizontal: true
     }
 
     component HiFiJackPlugFace: MediaDeckJackBarrel {
@@ -2302,56 +2295,31 @@ PanelWindow {
         return plugDragLayer.grab?.housing.objectName === name ? plugDragLayer.offset : Qt.point(0, 0);
     }
 
-    component JackPlugDragArea: MouseArea {
+    component JackPlugDragArea: MediaDeckJackPullArea {
         id: jackGesture
         required property Item housing
         property bool flipped: false
         property bool microphone: false
         property real paintScale: 1
         property int cordLength: 0
-        property bool pickerAvailable: false
-        property point pressInLayer
         property point mountAtPress
-        property bool pastThreshold: false
-        readonly property bool pulled: plugDragLayer.grab === jackGesture
-        signal pickOutput()
-        acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
-        hoverEnabled: enabled
-        preventStealing: true
-        cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        function endPull() {
-            if (plugDragLayer.owner === jackGesture) plugDragLayer.owner = null;
-            pastThreshold = false;
-        }
-        onPressed: mouse => {
-            if (mouse.button !== Qt.LeftButton) return;
-            if (mouse.y < 6 || plugDragLayer.owner !== null) {
-                mouse.accepted = false;
-                return;
-            }
-            // The small source hit area retains the compositor grab. Map the
-            // input-empty artwork layer now, not on movement into another app.
-            pressInLayer = mapToItem(plugDragLayer, mouse.x, mouse.y);
+
+        pointerSpace: plugDragLayer
+        pickupMinY: 6
+        pickupAllowed: plugDragLayer.owner === null
+        onPullArmed: {
+            // The source owns input; the preview is ready before leaving it.
             mountAtPress = Qt.point(housing.x, housing.y);
-            pastThreshold = false;
             plugDragLayer.offset = Qt.point(0, 0);
             plugDragLayer.owner = jackGesture;
         }
-        onPositionChanged: mouse => {
-            if (plugDragLayer.owner !== jackGesture) return;
-            const p = mapToItem(plugDragLayer, mouse.x, mouse.y);
-            const dx = p.x - pressInLayer.x, dy = p.y - pressInLayer.y;
-            if (!pastThreshold && dx * dx + dy * dy < 25) return;
-            // The head and both cable strands use the same offset, even if
-            // the deck's original mount shifts under the hand mid-gesture.
-            plugDragLayer.offset = Qt.point(mountAtPress.x + dx - housing.x,
-                mountAtPress.y + dy - housing.y);
-            pastThreshold = true;
+        onPullMoved: delta => {
+            plugDragLayer.offset = Qt.point(mountAtPress.x + delta.x - housing.x,
+                mountAtPress.y + delta.y - housing.y);
         }
-        onReleased: mouse => { if (mouse.button === Qt.LeftButton) endPull(); }
-        onCanceled: endPull()
-        onEnabledChanged: { if (!enabled) endPull(); }
-        onClicked: mouse => { if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput(); }
+        onPullEnded: {
+            if (plugDragLayer.owner === jackGesture) plugDragLayer.owner = null;
+        }
     }
 
     Item {
@@ -2360,7 +2328,7 @@ PanelWindow {
         anchors.fill: parent
         enabled: false
         property JackPlugDragArea owner: null
-        readonly property JackPlugDragArea grab: owner?.pastThreshold ? owner : null
+        readonly property JackPlugDragArea grab: owner?.pulled ? owner : null
         property point offset: Qt.point(0, 0)
         readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead
             : hifiPatchLead.beingPulled ? hifiPatchLead : null
@@ -2402,6 +2370,12 @@ PanelWindow {
             width: grab?.housing.width ?? 0
             height: grab?.housing.height ?? 0
             sourceComponent: Item {
+                MediaDeckJackContactPin {
+                    objectName: "mediaDeckPulledMicContactPin"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: -7
+                    visible: plugDragLayer.grab?.microphone === true
+                }
                 SidecarMicHousing {
                     objectName: "mediaDeckPulledMicrophone"
                     anchors.fill: parent
@@ -2416,12 +2390,10 @@ PanelWindow {
                     Item {
                         anchors.fill: parent
                         rotation: plugDragLayer.grab?.flipped ? 180 : 0
-                        Rectangle {
+                        MediaDeckJackContactPin {
                             objectName: "mediaDeckPulledJackContactPin"
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: 4; height: 9; radius: 1.2
-                            color: "#bfb5c7"
-                            border.color: "#50465b"
+                            y: -7
                         }
                         HiFiJackTwinCord {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -2882,9 +2854,8 @@ PanelWindow {
         parent: recorderHardwareOrigin
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
-        y: rightSidePanel.y + rightSidePanel.height - 1
-        width: Math.max(18, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
-        height: Math.max(0, Math.min(deck.sidecarMicHeight, deck.implicitHeight - y - 2))
+        mountY: rightSidePanel.y + rightSidePanel.height - 1
+        width: Math.max(30, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
         pickerAvailable: (recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing)
@@ -2904,9 +2875,8 @@ PanelWindow {
         objectName: "mediaDeckPx6MicrophoneGrille"
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
-        y: sideMixerReveal.y + sideMixerReveal.height - 1
-        width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
-        height: Math.max(0, Math.min(deck.sidecarMicHeight, deck.implicitHeight - y - 2))
+        mountY: sideMixerReveal.y + sideMixerReveal.height - 1
+        width: Math.max(30, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
         pickerLabel: "PX-6 microphone housing"
@@ -2916,6 +2886,14 @@ PanelWindow {
 
     component SidecarMicModule: Item {
         id: mic
+        required property real mountY
+        readonly property real screenBottom: deck.shadowOutputHeight > 0
+            ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop) : deck.implicitHeight
+        // Keep a complete small silhouette on a crowded output. Only lift
+        // the mount if the screen can't fit that minimum at the normal edge.
+        height: Math.max(0, Math.min(deck.sidecarMicHeight, screenBottom - 2,
+            Math.max(26, screenBottom - mountY - 2)))
+        y: Math.max(0, Math.min(mountY, screenBottom - height - 2))
         property bool dragAvailable: false
         property bool pickerAvailable: false
         property string pickerLabel: ""
@@ -2973,6 +2951,9 @@ PanelWindow {
         objectName: "mediaDeckMicGrilleAndFoot"
         readonly property int footDepth: Math.max(5, Math.min(9, Math.round(height * 0.24)))
         readonly property real footTop: height - footDepth - 1
+        readonly property real neckBottom: Math.min(14, Math.max(10, Math.round(height * 0.39)))
+        readonly property real neckNarrow: Math.min(width - 3, Math.min(width * 0.88, Math.max(23, width * 0.69)))
+        readonly property real neckBroad: Math.min(width - 1, Math.max(neckNarrow + 1, width * 0.89))
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -2993,7 +2974,44 @@ PanelWindow {
                 ctx.quadraticCurveTo(l, t, l + rad, t);
                 ctx.closePath();
             }
-            profile(1, 6.5, width - 1, height - 1, 4);
+            // A truncated pyramid belongs to the mic itself, between the
+            // fixed socket and the wider grille. The whole contour detaches.
+            const mid = width / 2, near = neckNarrow / 2, far = neckBroad / 2;
+            const top = 5.8, bottom = neckBottom + 0.7;
+            ctx.beginPath();
+            ctx.moveTo(mid - near, top);
+            ctx.lineTo(mid + near, top);
+            ctx.lineTo(mid + far, bottom);
+            ctx.lineTo(mid - far, bottom);
+            ctx.closePath();
+            const neck = ctx.createLinearGradient(mid - far, top, mid + far, bottom);
+            neck.addColorStop(0, "#423747");
+            neck.addColorStop(0.56, "#65576d");
+            neck.addColorStop(1, "#9b88a2");
+            ctx.fillStyle = neck;
+            ctx.fill();
+            ctx.strokeStyle = "#2e2234";
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+            // Side facets catch different amounts of light without a halo.
+            ctx.beginPath();
+            ctx.moveTo(mid + near - 2.8, top + 0.7);
+            ctx.lineTo(mid + near - 0.5, top + 0.7);
+            ctx.lineTo(mid + far - 0.6, bottom);
+            ctx.lineTo(mid + far - 4.4, bottom);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(182,164,193,0.60)";
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(mid - near + 0.5, top + 0.6);
+            ctx.lineTo(mid - near + 3, top + 0.6);
+            ctx.lineTo(mid - far + 3.4, bottom);
+            ctx.lineTo(mid - far + 0.5, bottom);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(22,14,29,0.48)";
+            ctx.fill();
+
+            profile(1, neckBottom, width - 1, height - 1, 4);
             const steel = ctx.createLinearGradient(0, 0, width, 0);
             steel.addColorStop(0, "#28202c");
             steel.addColorStop(0.21, "#514656");
@@ -3006,7 +3024,7 @@ PanelWindow {
             ctx.stroke();
             ctx.save();
             ctx.clip();
-            for (let row = 0, y = 9; y < footTop - 1; ++row, y += 2.8) {
+            for (let row = 0, y = neckBottom + 2.5; y < footTop - 1; ++row, y += 2.8) {
                 for (let x = 2.6 + (row % 2) * 1.4; x < width - 2; x += 2.8) {
                     ctx.beginPath();
                     ctx.arc(x, y + 0.4, 0.65, 0, Math.PI * 2);
@@ -3018,13 +3036,13 @@ PanelWindow {
                     ctx.fill();
                 }
             }
-            const seat = ctx.createLinearGradient(0, 6.5, 0, 17);
+            const seat = ctx.createLinearGradient(0, neckBottom, 0, neckBottom + 10.5);
             seat.addColorStop(0, "rgba(15,8,20,0.51)");
             seat.addColorStop(0.40, "rgba(15,8,20,0.22)");
             seat.addColorStop(0.76, "rgba(15,8,20,0.06)");
             seat.addColorStop(1, "rgba(15,8,20,0)");
             ctx.fillStyle = seat;
-            ctx.fillRect(1, 6.5, width - 2, Math.max(0, Math.min(10.5, footTop - 6.5)));
+            ctx.fillRect(1, neckBottom, width - 2, Math.max(0, Math.min(10.5, footTop - neckBottom)));
 
             // Distinct lower end cap. Keep this solid rather than letting the
             // perforations run to the bottom lip, and carry it with the mic.
@@ -3042,7 +3060,7 @@ PanelWindow {
             ctx.restore();
             // Deep edge, then a slim reverse reflection inside the rolled lip.
             ctx.beginPath();
-            ctx.moveTo(width - 1.6, 9);
+            ctx.moveTo(width - 1.6, neckBottom + 2.5);
             ctx.lineTo(width - 1.6, height - 5);
             ctx.quadraticCurveTo(width - 1.6, height - 1.6, width - 5.2, height - 1.6);
             ctx.lineTo(width * 0.32, height - 1.6);
@@ -6182,17 +6200,13 @@ PanelWindow {
 
         Repeater {
             model: receiverSocketBank.sockets
-            Image {
+            MediaDeckJackSocket {
                 required property int index
                 objectName: "mediaDeckReceiverFixedSocket_" + index
                 width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
                 height: receiverSocketBank.socketHeight
                 y: (deck.receiverBayOpenHeight - height) / 2 + deck.receiverSocketDownshift
                    + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
-                source: "../assets/icons/hifi-fixed-jack-socket.svg"
-                fillMode: Image.PreserveAspectFit
-                sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
-                smooth: true
             }
         }
     }

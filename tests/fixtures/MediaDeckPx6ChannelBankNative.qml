@@ -83,6 +83,8 @@ ShellRoot {
         property var audio: chosen?.audio
         property var ticket: ({tag:"selected"})
         property bool canSetVolume: !!audio
+        property bool canMute: !!audio
+        function toggleMute() { if (!canMute) return false; audio.muted = !audio.muted; return true; }
         function setGain(next) { audio.volume = next / 100; }
     }
     FloatingWindow {
@@ -93,8 +95,9 @@ ShellRoot {
             id: pane
             anchors.fill: parent
             monitoring: true
-            jackPitch: 22
-            firstJackCenter: 10
+            screenWidth: 38
+            jackPitch: 19
+            firstJackCenter: 60
             outputJackCenter: 136
             insetPlastic: ({base:"#24182f",edge:"#503b60",highlight:"#765c87",recess:"#100916",
                 shallowSliderBevel:true,deeperInnerCornerFacets:true,solidUnpowered:true})
@@ -153,8 +156,7 @@ ShellRoot {
                 const bar=scene.find(pane,"mediaDeckPx6Peak_"+entry[0]);
                 if (!scene.check(!slider.horizontalLayout && slider.height > slider.width && slider.shallowInset
                         && bar?.parent === slider.parent && bar.y + bar.height < slider.y
-                        && bar.height > bar.width && !pane.readout.contains(slider.mapToItem(pane.readout,
-                            slider.width / 2, slider.height / 2)), "recessed slider outside readout "+entry[0])) return;
+                        && bar.height > bar.width && slider.mapToItem(pane, 0, 0).x > pane.screenWidth, "recessed slider outside readout "+entry[0])) return;
             }
             lib.valueRequested(50);
             if (!scene.check(localGain.volume === .50 && radioGain.volume === .67 && empressGain.volume === .25,"library isolation")) return;
@@ -170,14 +172,36 @@ ShellRoot {
                     && empressGain.volume===.39,"weather isolation")) return;
             const sys = scene.find(pane,"mediaDeckPx6Fader_system");
             if (!scene.check(sys?.enabledSlider && sys.mapToItem(pane,sys.width/2,0).x===136
-                    && lib.mapToItem(pane,lib.width/2,0).x===10
-                    && rad.mapToItem(pane,rad.width/2,0).x===32
-                    && emp.mapToItem(pane,emp.width/2,0).x===76
-                    && wx.mapToItem(pane,wx.width/2,0).x===54,"fixed jack centers")) return;
+                    && lib.mapToItem(pane,lib.width/2,0).x===60
+                    && rad.mapToItem(pane,rad.width/2,0).x===79
+                    && emp.mapToItem(pane,emp.width/2,0).x===117
+                    && wx.mapToItem(pane,wx.width/2,0).x===98,"fixed jack centers")) return;
             sys.valueRequested(44);
             if (!scene.check(systemGain.volume===.44 && systemGain.muted && localGain.volume===.50
                     && radioGain.volume===.61 && weatherAudio.volume===.56 && empressGain.volume===.39,
                     "default output only; preserve mute")) return;
+            for (const entry of [["library",localGain],["radio",radioGain],["weather",weatherAudio],
+                        ["empress",empressGain],["system",systemGain]]) {
+                const [name, gain] = entry;
+                const key = scene.find(pane,"mediaDeckPx6Mute_"+name);
+                const meter = scene.find(pane,"mediaDeckPx6Peak_"+name);
+                const fader = scene.find(pane,"mediaDeckPx6Fader_"+name);
+                if (!scene.check(key?.interactive && meter?.visible && fader?.slimVerticalTrack
+                        && Math.abs(key.x + key.width/2 - fader.x - fader.width/2) <= 0.5
+                        && key.y > fader.y + fader.height, "strip meter, fader and mute "+name)) return;
+                const volumes = [localGain,radioGain,weatherAudio,empressGain,systemGain].map(g => g.volume).join(",");
+                const before = gain.muted;
+                const stale = key.target;
+                key.toggleRequested(key.target, before);
+                if (!scene.check(gain.muted !== before, "channel mute "+name)) return;
+                key.toggleRequested(stale, before);
+                if (!scene.check(gain.muted !== before, "stale press ignored "+name)) return;
+                key.toggleRequested(key.target, !before);
+                if (!scene.check(gain.muted === before
+                        && [localGain,radioGain,weatherAudio,empressGain,systemGain].map(g => g.volume).join(",") === volumes
+                        && !localGain.muted && !radioGain.muted && !weatherAudio.muted && !empressGain.muted && systemGain.muted,
+                        "unmute preserves all gains and other mutes "+name)) return;
+            }
             weatherPort.gainTicket=null;
             if (!scene.check(!pane.channels.includes("weather"),"weather disconnect")) return;
             fakeBackend.defaultAudioSink=null;

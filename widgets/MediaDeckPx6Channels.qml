@@ -139,11 +139,11 @@ Item {
     Item {
         id: faderDeck
         objectName: "mediaDeckPx6ChassisFaders"
-        readonly property real topClearance: !bank.jackAligned && bank.besideScreen
+        readonly property real topClearance: bank.jackAligned || bank.besideScreen
             ? bank.besideFaderTop : bank.screenTop + bank.screenHeight + 8
         width: !bank.jackAligned && bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
         x: !bank.jackAligned && bank.besideScreen ? bank.screenWidth + 8 : 0
-        height: bank.jackAligned ? Math.max(0, Math.min(134, bank.height - topClearance))
+        height: bank.jackAligned ? Math.max(0, Math.min(154, bank.height - topClearance))
             : Math.max(0, bank.height - topClearance)
         y: bank.jackAligned ? bank.height - height : topClearance
         Repeater {
@@ -180,6 +180,23 @@ Item {
         readonly property bool canSet: bank.monitoring && (system ? bank.systemReady && !!serial : empress
             ? !!ticket && !!serial && owner?.canSetVolume === true
             : weather ? !!ticket && volume >= 0 : owner?.available === true)
+        readonly property var muteTarget: bank.monitoring && !!serial && typeof audio?.muted === "boolean"
+            && (system ? node === bank.systemNode && node.properties?.["media.class"] === "Audio/Sink"
+                : empress ? !!ticket && owner?.audio === audio && bank.audioNodes.includes(node)
+                : !!peer)
+            ? {node, audio, serial, ticket} : null
+        readonly property bool muted: muteTarget?.audio.muted === true
+        readonly property bool canToggleMute: !!muteTarget && (!empress || owner?.canMute === true)
+        function toggleMute(target, previousMuted) {
+            if (!canToggleMute || target !== muteTarget || target.node !== node
+                    || !node.ready || node.audio !== target.audio || target.audio.muted !== previousMuted
+                    || Exact.serial(node.properties?.["object.serial"]) !== target.serial)
+                return false;
+            // Empress keeps its existing bus-owner revalidation for external apps.
+            if (empress) return owner.toggleMute();
+            target.audio.muted = !previousMuted;
+            return true;
+        }
         property var heldTicket: null
         property string heldPeer: ""
         property string heldSerial: ""
@@ -223,14 +240,15 @@ Item {
 
         LivePeak {
             id: peak
-            desiredSerial: !strip.system && bank.backend === Pipewire && bank.monitoring && strip.audio?.muted === false
-                ? strip.serial : ""
+            sinkMonitor: strip.system
+            desiredSerial: bank.backend === Pipewire && bank.monitoring && strip.audio?.muted === false
+                && (!strip.system || strip.node?.properties?.["media.class"] === "Audio/Sink") ? strip.serial : ""
             desiredNode: strip.node
         }
 
         GohuText {
             id: faderLabel
-            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            anchors { bottom: muteKey.top; bottomMargin: 3; horizontalCenter: parent.horizontalCenter }
             text: strip.shortLabel
             color: Colors.cyan
             font.pixelSize: Math.max(6, Math.min(8, Math.floor(strip.width / 2.1)))
@@ -239,10 +257,12 @@ Item {
             id: fader
             objectName: "mediaDeckPx6Fader_" + strip.modelData
             anchors { top: bar.bottom; bottom: faderLabel.top; horizontalCenter: parent.horizontalCenter }
-            anchors.topMargin: 6
-            anchors.bottomMargin: 8
-            width: Math.min(38, Math.max(0, parent.width - 4))
+            anchors.topMargin: 1
+            anchors.bottomMargin: 3
+            width: Math.min(26, Math.max(0, parent.width - 2))
             visible: height >= 36
+            slimVerticalTrack: true
+            compactVerticalStep: true
             insetPlastic: bank.insetPlastic
             selectorProfile: "step"
             horizontalLayout: false
@@ -260,10 +280,27 @@ Item {
             }
             onValueRequested: value => strip.requestVolume(value)
         }
+        MediaDeckHushMuteKey {
+            id: muteKey
+            objectName: "mediaDeckPx6Mute_" + strip.modelData
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: Math.min(22, Math.max(0, strip.width - 1))
+            height: 14
+            visible: strip.height >= 65
+            circularMoldedFace: false
+            available: !!strip.muteTarget
+            interactive: visible && canMute
+            volumeActionPlastic: bank.insetPlastic
+            target: strip.muteTarget
+            muted: strip.muted
+            canMute: strip.canToggleMute
+            targetLabel: strip.label
+            Accessible.description: strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
+            onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)
+        }
         Column {
             id: bar
             objectName: "mediaDeckPx6Peak_" + strip.modelData
-            visible: !strip.system
             anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
             width: 3
             spacing: 1
@@ -297,15 +334,15 @@ Item {
             clip: true
 
             GohuText {
-                text: strip.shortLabel
+                text: parent.width < 30 ? strip.shortLabel.substring(0, 1) : strip.shortLabel
                 color: Colors.cyan
-                font.pixelSize: 8
+                font.pixelSize: parent.width < 30 ? 6 : 8
             }
             GohuText {
                 anchors.right: parent.right
                 text: strip.volume >= 0 ? Math.round(strip.volume) + "%" : "—"
                 color: Colors.cyan
-                font.pixelSize: 8
+                font.pixelSize: parent.width < 30 ? 6 : 8
             }
 
         }
@@ -315,6 +352,7 @@ Item {
         id: meter
         required property string desiredSerial
         required property var desiredNode
+        property bool sinkMonitor: false
         property string activeSerial: ""
         property var activeNode: null
         property bool stopping: false
@@ -340,7 +378,8 @@ Item {
             activeSerial = desiredSerial;
             activeNode = desiredNode;
             process.command = ["/usr/bin/python3", "-B", "-I",
-                Quickshell.shellPath("scripts/audio/apollo_mixer_mic_peak.py"), "--playback", activeSerial];
+                Quickshell.shellPath("scripts/audio/apollo_mixer_mic_peak.py"),
+                sinkMonitor ? "--sink" : "--playback", activeSerial];
             process.running = true;
         }
         Timer { id: stale; interval: 500; onTriggered: meter.sample = -1 }

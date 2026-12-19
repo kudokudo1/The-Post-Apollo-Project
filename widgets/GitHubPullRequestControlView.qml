@@ -121,7 +121,7 @@ Rectangle {
         if (!queueReadCurrent)
             return "QUEUE NOT READ // REFRESH TO READ THE TARGET BRANCH";
         if (!queueProvider.queueAvailable)
-            return "NO MERGE QUEUE CONFIGURED // GitHub has no native merge queue for this branch. Ordinary PR merge remains in CONTROL.";
+            return "NO MERGE QUEUE CONFIGURED // GitHub has no native merge queue for this branch. Ordinary PR merge is available in OVERVIEW and CONTROL.";
         if (queueProvider.totalCount === 0)
             return "QUEUE EMPTY // No pull requests are waiting to merge.";
         return "QUEUE ENTRIES NOT RETURNED // Refresh to inspect the available entries.";
@@ -226,6 +226,7 @@ Rectangle {
         completedLifecycleAction = "";
     }
 
+    onModeChanged: clearArm()
     onPullRequestHeadShaChanged: clearArm()
     onPullRequestStateChanged: clearArm()
     onPullRequestDraftChanged: clearArm()
@@ -724,10 +725,7 @@ Rectangle {
                             : modelData === "queue"
                             ? Colors.blue
                             : Colors.magenta
-                        onTriggered: {
-                            root.mode = modelData;
-                            root.clearArm();
-                        }
+                        onTriggered: root.mode = modelData
                     }
                 }
 
@@ -793,7 +791,7 @@ Rectangle {
                     : root.pullRequestDraft
                     ? "DRAFT // MARK READY BEFORE MERGING"
                     : root.isOpen
-                    ? "OPEN // CONTROL FOR ACTIONS; OVERVIEW FOR FACTS"
+                    ? "OPEN // REVIEW DETAILS AND MERGE OPTIONS"
                     : "PR STATE UNKNOWN // REFRESH BEFORE ACTIONS"
                   )
             accent:
@@ -819,6 +817,105 @@ Rectangle {
                 : root.mode === "overview"
                 ? overviewPane
                 : controlPane
+        }
+    }
+
+    component PullMergeActions: Column {
+        spacing: 7
+        visible: root.isOpen
+
+        GohuText {
+            width: parent.width
+            text: root.pullRequestDraft
+                ? "MERGE // Mark ready first."
+                : "MERGE // Merge preserves commits; squash combines them; rebase replays them. Press again to confirm."
+            font.pixelSize: 10
+            color: Colors.cyan
+            wrapMode: Text.Wrap
+        }
+        ActionButton {
+            visible: root.pullRequestDraft
+            width: Math.min(110, parent.width)
+            height: 28
+            actionToken: "draft-toggle"
+            label: "MARK READY"
+            accent: Colors.omnitrix
+            glowLabel: true
+            enabledAction: root.hasTarget && root.isOpen && !root.lifecycleService.busy
+            onTriggered: root.markDraftReady()
+        }
+        SectionFrame {
+            width: parent.width
+            height: mergeContents.implicitHeight + topInset + bottomInset
+            fillColor: Colors.black
+            borderWidth: 1
+            borderColor: Colors.orange
+            inset: 8
+
+            Column {
+                id: mergeContents
+                width: parent.width
+                spacing: 7
+
+                GohuText {
+                    width: parent.width
+                    text: "MERGE // PINNED TO "
+                        + (root.pullRequestHeadSha ? root.pullRequestHeadSha.slice(0, 12) : "UNKNOWN HEAD")
+                    font.pixelSize: 10
+                    color: Colors.orange
+                    elide: Text.ElideRight
+                }
+                Flow {
+                    id: mergeButtons
+                    width: parent.width
+                    spacing: 7
+
+                    Repeater {
+                        model: ["merge", "squash", "rebase"]
+
+                        delegate: ActionButton {
+                            required property string modelData
+                            actionToken: "merge-" + modelData
+
+                            width: Math.min(120, mergeButtons.width)
+                            label:
+                                root.armedAction
+                                    === "merge-" + modelData
+                                ? "CONFIRM "
+                                    + modelData.toUpperCase()
+                                : modelData.toUpperCase()
+                            selectedAction:
+                                root.armedAction
+                                    === "merge-" + modelData
+                            accent: Colors.orange
+                            enabledAction:
+                                root.hasTarget
+                                && root.isOpen
+                                && !root.pullRequestDraft
+                                && /^[0-9a-fA-F]{40}$/.test(
+                                    root.pullRequestHeadSha
+                                   )
+                                && !root.lifecycleService.busy
+                            onTriggered: root.armOrRun(
+                                "merge-" + modelData,
+                                function() {
+                                    root.startLifecycleAction("merge-" + modelData, function() {
+                                        return root.lifecycleService.mergePullRequest(
+                                            root.repositorySlug,
+                                            root.pullRequestNumber,
+                                            modelData,
+                                            root.pullRequestHeadSha,
+                                            true,
+                                            "",
+                                            ""
+                                        );
+                                    });
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -854,8 +951,8 @@ Rectangle {
                         : root.isClosed
                         ? "Reopen from CONTROL if work should continue. Closing is not merging."
                         : root.pullRequestDraft
-                        ? "Mark ready in CONTROL before merging. Update Branch brings the base branch into this PR; it does not merge the PR."
-                        : "CONTROL contains branch updates, reviews and merge actions. GitHub still enforces permissions and branch rules."
+                        ? "Mark this pull request ready below before merging."
+                        : "Merge options are below. Branch updates and reviews are in CONTROL. GitHub still enforces permissions and branch rules."
                     font.pixelSize: 10
                     color: Colors.white
                     wrapMode: Text.Wrap
@@ -889,6 +986,11 @@ Rectangle {
                     font.family: "GohuFont 11 Nerd Font Mono"
                     font.pixelSize: 11
                     color: Colors.white
+                }
+
+                PullMergeActions {
+                    objectName: "pullOverviewActions"
+                    width: parent.width
                 }
             }
             NeonScrollBar {
@@ -1459,102 +1561,8 @@ Rectangle {
                     }
                 }
 
-                GohuText {
+                PullMergeActions {
                     width: parent.width
-                    visible: root.isOpen
-                    height: visible ? implicitHeight : 0
-                    text: root.pullRequestDraft
-                        ? "MERGE // Mark ready first."
-                        : "MERGE // Merge preserves commits; squash combines them; rebase replays them. Press again to confirm."
-                    font.pixelSize: 10
-                    color: Colors.cyan
-                    wrapMode: Text.Wrap
-                }
-                ActionButton {
-                    visible: root.isOpen && root.pullRequestDraft
-                    width: 110
-                    height: visible ? 28 : 0
-                    actionToken: "draft-toggle"
-                    label: "MARK READY"
-                    accent: Colors.omnitrix
-                    glowLabel: true
-                    enabledAction: root.hasTarget && !root.lifecycleService.busy
-                    onTriggered: root.markDraftReady()
-                }
-                SectionFrame {
-                    width: parent.width
-                    visible: root.isOpen
-                    height: visible ? 78 : 0
-                    fillColor: Colors.black
-                    borderWidth: 1
-                    borderColor: Colors.orange
-                    inset: 8
-
-                    Row {
-                        anchors.fill: parent
-                        spacing: 7
-
-                        GohuText {
-                            width: parent.width - 390
-                            anchors.verticalCenter: parent.verticalCenter
-                            text:
-                                "MERGE // PINNED TO "
-                                + (
-                                    root.pullRequestHeadSha
-                                    ? root.pullRequestHeadSha.slice(0, 12)
-                                    : "UNKNOWN HEAD"
-                                  )
-                            font.pixelSize: 10
-                            color: Colors.orange
-                            elide: Text.ElideRight
-                        }
-
-                        Repeater {
-                            model: ["merge", "squash", "rebase"]
-
-                            delegate: ActionButton {
-                                required property string modelData
-                                actionToken: "merge-" + modelData
-
-                                width: 120
-                                anchors.verticalCenter: parent.verticalCenter
-                                label:
-                                    root.armedAction
-                                        === "merge-" + modelData
-                                    ? "CONFIRM "
-                                        + modelData.toUpperCase()
-                                    : modelData.toUpperCase()
-                                selectedAction:
-                                    root.armedAction
-                                        === "merge-" + modelData
-                                accent: Colors.orange
-                                enabledAction:
-                                    root.hasTarget
-                                    && root.isOpen
-                                    && !root.pullRequestDraft
-                                    && /^[0-9a-fA-F]{40}$/.test(
-                                        root.pullRequestHeadSha
-                                       )
-                                    && !root.lifecycleService.busy
-                                onTriggered: root.armOrRun(
-                                    "merge-" + modelData,
-                                    function() {
-                                        root.startLifecycleAction("merge-" + modelData, function() {
-                                    return root.lifecycleService.mergePullRequest(
-                                            root.repositorySlug,
-                                            root.pullRequestNumber,
-                                            modelData,
-                                            root.pullRequestHeadSha,
-                                            true,
-                                            "",
-                                            ""
-                                        );
-                                });
-                                    }
-                                )
-                            }
-                        }
-                    }
                 }
             }
             NeonScrollBar {

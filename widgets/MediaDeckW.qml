@@ -2185,6 +2185,7 @@ PanelWindow {
         return true;
     }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
+        Math.min(chassisLeft, receiverSocketOverhang),
         rightSidePanelCanOpen ? Math.min(chassisLeft,
             recorderSurfaceReserved ? rightSidePanelWidth + recorderPad
                 : recorderTuckedEdge + recorderRockerOverhang + sideMixerShadowLeft) : 0)
@@ -7685,6 +7686,35 @@ PanelWindow {
                     opacity: receiverReplayPatch.replay?.outputRouteReady ? 0.8 : 0.3
                     visible: receiverReplayPatch.slot === index && receiverReplayPatch.requiresSocket
                 }
+            }
+        }
+    }
+
+    // The other Receiver wall gets the same metal bank, reflected across
+    // the case. It has no assigned signals, jack gestures, or drop targets.
+    Item {
+        id: receiverLeftSocketBank
+        objectName: "mediaDeckReceiverLeftSocketBank"
+        width: Math.min(receiverSocketBank.width, deckFrame.x + 1)
+        x: deckFrame.x + 1 - width
+        y: receiverSocketBank.y
+        height: receiverSocketBank.height
+        visible: receiverSocketBank.visible && width >= 3
+        clip: true
+        enabled: false
+
+        Repeater {
+            model: receiverSocketBank.sockets
+            MediaDeckJackSocket {
+                required property int index
+                objectName: "mediaDeckReceiverLeftFixedSocket_" + index
+                width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
+                height: receiverSocketBank.socketHeight
+                x: receiverLeftSocketBank.width - width
+                y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
+                // Reflect the artwork as well as its placement: the
+                // chamfered opening still points away from the chassis.
+                transform: Scale { origin.x: width / 2; xScale: -1 }
             }
         }
     }

@@ -26,7 +26,7 @@ Item {
     readonly property var systemNode: monitoring && backend?.ready === true ? backend.defaultAudioSink ?? null : null
     readonly property bool systemReady: systemNode?.ready === true && !!systemNode.audio
         && Number.isFinite(systemNode.audio.volume) && systemNode.audio.volume >= 0
-    readonly property var jackSlots: ({library: 1, radio: 2, weather: 3, empress: 4})
+    readonly property var jackSlots: ({library: 0, radio: 1, weather: 2, empress: 3})
     function jackCenter(channel) {
         return channel === "system" ? outputJackCenter : firstJackCenter + jackSlots[channel] * jackPitch;
     }

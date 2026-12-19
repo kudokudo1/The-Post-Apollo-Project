@@ -1878,8 +1878,11 @@ PanelWindow {
     }
 
     // Both decks use the same plug asset, surface grain and twin cable molding.
+    readonly property color cordRubberEdge: "#16051F"
+    readonly property color cordRubberLight: "#432354"
+    readonly property real cordStrandWidth: 3
     component HiFiJackTwinCord: Item {
-        width: 6
+        width: 2 * deck.cordStrandWidth
         visible: height > 0
 
         Repeater {
@@ -1887,14 +1890,14 @@ PanelWindow {
             Rectangle {
                 required property int index
                 x: index * width
-                width: 3
+                width: deck.cordStrandWidth
                 height: parent.height
                 radius: 0.8
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#16051F" }
-                    GradientStop { position: 0.38; color: "#432354" }
-                    GradientStop { position: 1; color: "#16051F" }
+                    GradientStop { position: 0; color: deck.cordRubberEdge }
+                    GradientStop { position: 0.5; color: deck.cordRubberLight }
+                    GradientStop { position: 1; color: deck.cordRubberEdge }
                 }
             }
         }
@@ -2808,32 +2811,96 @@ PanelWindow {
     // The cord artwork connects the same hardware endpoints as the labels.
     // Draw behind the cases, so the lead can pass underneath a chassis on
     // tight layouts without adding surface/input space or touching routing.
-    component SidecarCable: Shape {
+    component SidecarCable: Canvas {
         id: cable
         required property string run
+        property real endScale: 1
         anchors.fill: parent
         z: -0.4
         visible: !!run
-        ShapePath {
-            strokeWidth: 4.5
-            strokeColor: "#130c1a"
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
+
+        Path {
+            id: route
             PathSvg { path: cable.run }
         }
-        ShapePath {
-            strokeWidth: 2
-            strokeColor: "#513c5b"
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathSvg { path: cable.run }
+
+        onRunChanged: requestPaint()
+        onEndScaleChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+
+        function rubberShade(profile) {
+            const t = 1 - Math.abs(2 * profile - 1);
+            const edge = deck.cordRubberEdge, light = deck.cordRubberLight;
+            return Qt.rgba(edge.r + (light.r - edge.r) * t, edge.g + (light.g - edge.g) * t,
+                edge.b + (light.b - edge.b) * t, 1);
+        }
+
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            if (!visible || width <= 0 || height <= 0) return;
+
+            // Carry the plug's rubber cross-section along the path normal,
+            // including at the folds, rather than painting a screen-space gradient.
+            const steps = Math.max(96, Math.min(720, Math.ceil((width + height) / 4)));
+            const samples = [];
+            let total = 0;
+            for (let n = 0; n <= steps; ++n) {
+                const p = route.pointAtPercent(n / steps);
+                if (samples.length) {
+                    const prev = samples[samples.length - 1];
+                    const distance = Math.hypot(p.x - prev.x, p.y - prev.y);
+                    if (distance < 0.001) continue;
+                    total += distance;
+                }
+                samples.push({ x: p.x, y: p.y, distance: total });
+            }
+            const last = samples.length - 1;
+            if (last < 1) return;
+            for (let n = 0; n <= last; ++n) {
+                const p = samples[n];
+                const a = samples[Math.max(0, n - 1)], b = samples[Math.min(last, n + 1)];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const length = Math.hypot(dx, dy) || 1;
+                const t = 1 - Math.min(1, (total - p.distance) / 30);
+                const strand = deck.cordStrandWidth * (1 + (endScale - 1) * t * t * (3 - 2 * t));
+                p.nx = -dy / length * strand;
+                p.ny = dx / length * strand;
+            }
+
+            function follow(offset, reverse, move) {
+                for (let n = 0; n <= last; ++n) {
+                    const p = samples[reverse ? last - n : n];
+                    const x = p.x + offset * p.nx, y = p.y + offset * p.ny;
+                    if (move && n === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+            }
+            function ribbon(low, high, pigment) {
+                ctx.beginPath();
+                follow(low, false, true);
+                follow(high, true, false);
+                ctx.closePath();
+                ctx.fillStyle = pigment;
+                ctx.fill();
+            }
+            ribbon(-1, 1, deck.cordRubberEdge);
+            for (let strand = -1; strand < 1; ++strand) {
+                for (let band = 0; band < 6; ++band) {
+                    const low = band / 6, high = (band + 1) / 6;
+                    ribbon(strand + Math.max(0, low - 0.04), strand + high,
+                        rubberShade((low + high) / 2));
+                }
+            }
         }
     }
 
     SidecarCable {
         objectName: "mediaDeckPx7ToPx6Cable"
+        endScale: mixerTopJack.scaleFactor
         run: {
             if (!recorderTopJack.visible || !mixerTopJack.visible) return "";
             const sx = recorderTopJack.x + recorderTopJack.width / 2;
@@ -2852,6 +2919,7 @@ PanelWindow {
 
     SidecarCable {
         objectName: "mediaDeckHiFiToPx6Cable"
+        endScale: mixerTopJack.scaleFactor
         readonly property int inputSlot: deck.transportMode !== "mpd" ? -1
             : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
         run: {

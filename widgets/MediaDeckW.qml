@@ -5229,6 +5229,7 @@ PanelWindow {
     }
 
     MediaDeckUsbCReceptacle {
+        id: mixerUsbC
         objectName: "mediaDeckPx6UsbCSocket"
         deviceLabel: "PX-6"
         parent: mixerHardwareOrigin
@@ -5253,6 +5254,17 @@ PanelWindow {
         y: rightSidePanel.y - height + .15
         visible: recorderTopPatchTwo.visible && x >= minLeft - .01
             && y + deck.dragScreenTop >= 0
+    }
+
+    MediaDeckUsbCLead {
+        sourceScreen: deck.screen
+        hardwareScale: deck.baseJackScale
+        ports: [digitalPort(recorderUsbC, "px7"), digitalPort(mixerUsbC, "px6")]
+        function digitalPort(socket, key) {
+            return {key, visible: deck.menuOpen && socket.visible,
+                seat: Qt.point(deck.margins.left + socket.x + socket.width / 2,
+                    deck.dragScreenTop + socket.y + .7)};
+        }
     }
 
     RecorderTopPatchCollar {

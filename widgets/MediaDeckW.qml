@@ -2675,7 +2675,7 @@ PanelWindow {
                     objectName: topMark.modelData ? "mediaDeckPx7TopStarPaint" : ""
                     anchors.fill: parent
                     readonly property color ink: !topMark.modelData ? "#63566a"
-                        : moduleFace.recorderPanelLit ? moduleFace.recorderPanelInk : "#140b19"
+                        : moduleFace.recorderPanelInk
                     onInkChanged: requestPaint()
                     onAvailableChanged: if (available) requestPaint()
                     onPaint: {
@@ -2706,9 +2706,9 @@ PanelWindow {
                 }
                 TextHashGlow {
                     objectName: "mediaDeckPx7TopStarHash"
-                    safeSource: topMark.modelData && moduleFace.recorderPanelLit ? markPaint : null
+                    safeSource: topMark.modelData && topMark.visible ? markPaint : null
                     foregroundColor: markPaint.ink
-                    opacity: 0.62
+                    opacity: moduleFace.recorderPanelLit ? 0.62 : 0.34
                 }
             }
         }

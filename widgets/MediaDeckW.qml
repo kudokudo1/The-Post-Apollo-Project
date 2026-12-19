@@ -518,8 +518,13 @@ PanelWindow {
     readonly property int restingChassisLeft: shadowOutputWidth > 0
         ? Math.max(0, Math.min(panelLeftMargin, shadowOutputWidth - panelWidth - 8))
         : panelLeftMargin
-    readonly property int chassisLeft: Math.round(restingChassisLeft
-        + (recorderChassisLeft - restingChassisLeft) * recorderSlide)
+    // Reserve the full surface once at the start of opening. The deck can
+    // still shift visually, but the compositor need not resize each frame.
+    readonly property int chassisLeft: recorderSurfaceReserved ? recorderChassisLeft : restingChassisLeft
+    readonly property int visualChassisLeft: recorderSurfaceReserved
+        ? Math.round(restingChassisLeft + (recorderChassisLeft - restingChassisLeft) * recorderSlide)
+        : restingChassisLeft
+    readonly property int framePaintLeft: surfaceLeft + visualChassisLeft - chassisLeft
     readonly property bool resizeWidthAvailable: maximumPanelWidth > sizeStops[0].width
     function validSizeTick(tick) {
         return Number.isInteger(tick) && tick >= 0 && tick <= 100;
@@ -1470,6 +1475,8 @@ PanelWindow {
         enabled: deck.menuOpen && deck.rightSidePanelCanOpen
         NumberAnimation { duration: 190; easing.type: Easing.InOutCubic }
     }
+    readonly property bool recorderSurfaceReserved: rightSidePanelCanOpen
+        && (rightSidePanelOpen || recorderSlide > 0)
     readonly property bool recorderControlsReady: rightSidePanelOpen && recorderSlide >= 1
     readonly property int recorderTuckedEdge: Math.min(10, Math.max(0, restingChassisLeft - 2))
     readonly property int recorderRevealWidth: rightSidePanelCanOpen
@@ -1540,7 +1547,8 @@ PanelWindow {
     }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
         rightSidePanelCanOpen ? Math.min(chassisLeft,
-            recorderRevealWidth + recorderRevealGap + recorderRockerOverhang + sideMixerShadowLeft) : 0)
+            recorderSurfaceReserved ? rightSidePanelWidth + recorderPad
+                : recorderTuckedEdge + recorderRockerOverhang + sideMixerShadowLeft) : 0)
 
     onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
 
@@ -1554,7 +1562,7 @@ PanelWindow {
     implicitWidth: panelWidth + surfaceLeft + surfaceRight
     implicitHeight: chassisHeight + castTop + surfaceBottom
     mask: Region {
-        x: deck.surfaceLeft
+        x: deck.framePaintLeft
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
@@ -1725,7 +1733,7 @@ PanelWindow {
     Loader {
         id: castShadow
         objectName: "mediaDeckCastShadow"
-        x: deck.surfaceLeft - deck.castLeft
+        x: deck.framePaintLeft - deck.castLeft
         width: deck.panelWidth + deck.castLeft + deck.castRight
         height: parent.height
         active: deck.menuOpen && (deck.castLeft || deck.castTop || deck.castRight || deck.castBottom)
@@ -4433,7 +4441,7 @@ PanelWindow {
             blocking: false
         }
         anchors { left: parent.left; top: parent.top }
-        anchors.leftMargin: deck.surfaceLeft
+        anchors.leftMargin: deck.framePaintLeft
         anchors.topMargin: deck.castTop
         width: deck.panelWidth
         height: deck.chassisHeight

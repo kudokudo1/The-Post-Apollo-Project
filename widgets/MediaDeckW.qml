@@ -261,6 +261,11 @@ PanelWindow {
         ? Colors.shelfPlastic : plasticMaterial
     readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
     readonly property color externalHoverOrange: Colors.orange
+    // A broad front fill keeps the controls readable. The back-right vector
+    // adds restrained depth; projections go in the opposite direction.
+    property bool plasticLightingPrototype: true
+    readonly property var plasticSceneLight: plasticLightingPrototype
+        ? ({ x: 0.57, y: -0.82, ink: Qt.lighter(housingMaterial.highlight, 1.40) }) : null
 
     // Translucent bands share the same contour. Wide bands fade away from
     // the edge in both directions, preserving the hardware's surface.
@@ -423,6 +428,7 @@ PanelWindow {
         id: pocket
         required property var housingPalette
         property bool balancedSidewalls: false
+        property var sceneLight: null
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
         readonly property real outerLipOffset: 2
@@ -445,7 +451,7 @@ PanelWindow {
             visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
 
-            // Preserve the vertical lighting; the cassette opts into matching sidewalls.
+            // The inset lighting lives on the wall polygons, not on the glass.
             ShapePath {
                 strokeWidth: -1
                 startX: 0; startY: 0
@@ -490,7 +496,8 @@ PanelWindow {
                 startX: 0; startY: pocket.height
                 fillGradient: LinearGradient {
                     x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.inner
-                    GradientStop { position: 0; color: pocket.reflection }
+                    GradientStop { position: 0; color: pocket.sceneLight
+                        ? Qt.tint(pocket.reflection, Qt.alpha(pocket.sceneLight.ink, 0.27)) : pocket.reflection }
                     GradientStop { position: 0.13; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
@@ -539,6 +546,34 @@ PanelWindow {
                     fillColor: "transparent"
                     startX: facets.width - 0.75; startY: 0.75
                     PathLine { x: facets.width - facets.edgeInset; y: facets.edgeInset }
+                }
+            }
+        }
+
+        Loader {
+            parent: pocket.surfaceItem
+            anchors.fill: parent
+            active: !!pocket.sceneLight && pocket.inner > 2
+            z: 0.56
+            sourceComponent: Shape {
+                objectName: "mediaDeckCassetteInnerReflection"
+                // The rear light strikes the opposite wall of a recess.
+                // Limit the reflection to the bottom bevel; the glass starts inside it.
+                ShapePath {
+                    strokeWidth: -1
+                    startX: 0; startY: pocket.height
+                    fillGradient: LinearGradient {
+                        x1: pocket.width * 0.22
+                        y1: pocket.height
+                        x2: x1 + pocket.width * 0.37 * (pocket.sceneLight?.x ?? 0)
+                        y2: y1 + pocket.inner * (pocket.sceneLight?.y ?? 0)
+                        GradientStop { position: 0; color: Qt.alpha(pocket.sceneLight?.ink ?? "transparent", 0.23) }
+                        GradientStop { position: 0.58; color: Qt.alpha(pocket.sceneLight?.ink ?? "transparent", 0.06) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                    PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
+                    PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                    PathLine { x: pocket.width; y: pocket.height }
                 }
             }
         }
@@ -5787,6 +5822,7 @@ PanelWindow {
             parent: deckFrame.contentItem
             anchors.fill: parent
             stableGrainHeight: deck.fullyOpenReceiverChassisHeight
+            sceneLight: deck.plasticSceneLight
             straightCornerCut: deck.housingCornerCut
             straightTopCornerRise: deckFrame.managedChrome.item?.closeCapTop ?? deckFrame.managedHeaderTop
             plastic: deck.housingMaterial.base
@@ -6173,6 +6209,7 @@ PanelWindow {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
                 balancedSidewalls: true
+                sceneLight: deck.plasticSceneLight
                 housingPalette: deck.housingMaterial
                 width: parent.width
                 height: Math.round(
@@ -6667,6 +6704,7 @@ PanelWindow {
                                 objectName: "mediaDeckTransportKey_" + modelData.action
                                 compactMaterial: deck.plasticMaterial
                                 compactCapColor: deckFrame.managedHeaderPlasticMaterial.base
+                                compactSceneLight: modelData.action === "play" ? deck.plasticSceneLight : null
                                 compactInnerEdgeHighlight: deckFrame.managedHeaderPlasticMaterial.highlight
                                 deeperCompactGlyph: deck.moldedTransportControls
                                 compactSeekBadge: modelData.badge || ""

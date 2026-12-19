@@ -3971,10 +3971,13 @@ PanelWindow {
             // clear column instead of hiding them when the space above folds.
             readonly property real keysRight: 3 * (Math.floor(recorderControls.width / 4) + 2)
             width: Math.min(29, Math.max(1, parent.width - keysRight - 8))
-            height: 46
+            readonly property real meterBottom: recorderControls.y + recorderControls.height - 13
+            readonly property real minusClearance: Math.max(takeSkipSeat.y + takeSkipSeat.height,
+                takeSkipSeat.lowerCenter.y + takeSkipSeat.keyDiameter / 2)
+            height: Math.max(0, meterBottom - y)
             x: Math.round((keysRight + parent.width - width) / 2)
-            y: recorderControls.y + Math.round((recorderControls.height - height) / 2)
-            readonly property int segmentCount: 9
+            y: Math.ceil(minusClearance) + 4
+            readonly property int segmentCount: Math.max(9, Math.min(32, Math.round(height / 5)))
             readonly property real pitch: height / segmentCount
             Accessible.name: "PX-7 left and right audio peaks"
 
@@ -4034,7 +4037,7 @@ PanelWindow {
             Rectangle {
                 objectName: "mediaDeckPx7MeterCrossLine"
                 anchors { left: parent.left; right: parent.right }
-                y: Math.round(px7LevelMeters.pitch * 2)
+                y: Math.round(px7LevelMeters.height * 2 / 9)
                 height: 1
                 color: "#ab9cb6"
                 opacity: 0.72

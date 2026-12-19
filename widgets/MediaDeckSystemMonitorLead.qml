@@ -8,18 +8,50 @@ PanelWindow {
     objectName: "mediaDeckSystemMonitorLead"
     required property var deckWindow
     required property var mixerWindow
+    // Rectangles describe the real painted faces in source-output coordinates.
+    property var dockScreen: null
+    property rect mixerLauncherFace: Qt.rect(0, 0, 0, 0)
+    property rect alternateLauncherFace: Qt.rect(0, 0, 0, 0)
+
     readonly property point sourcePoint: deckWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
-    readonly property point destinationPoint: mixerWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
+    readonly property point mixerPoint: mixerWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
     readonly property var sourceScreen: deckWindow?.screen ?? null
-    readonly property bool sameOutput: !!sourceScreen && mixerWindow?.screen === sourceScreen
-    // Don't draw over a chassis when the windows overlap, or across displays.
-    readonly property bool canReach: sameOutput && deckWindow?.menuOpen === true && mixerWindow?.menuOpen === true
+    readonly property bool sourceVisible: !!sourceScreen && deckWindow?.menuOpen === true
         && sourcePoint.x >= 4 && sourcePoint.y >= 4
-        && destinationPoint.x >= sourcePoint.x + 22 && destinationPoint.y >= 4
-        && sourcePoint.y >= destinationPoint.y + 12
-        && sourcePoint.x < sourceScreen.width && destinationPoint.x < sourceScreen.width
-        && sourcePoint.y < sourceScreen.height && destinationPoint.y < sourceScreen.height
-    screen: sameOutput ? sourceScreen : null
+        && sourcePoint.x < sourceScreen.width && sourcePoint.y < sourceScreen.height
+    readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
+        && mixerWindow?.menuOpen === true
+    // When the jack can be approached from the left, retain the actual Mixer endpoint.
+    readonly property bool directRoute: sourceVisible && mixerOnSource
+        && mixerPoint.x >= sourcePoint.x + 22 && mixerPoint.y >= 4
+        && sourcePoint.y >= mixerPoint.y + 12
+        && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
+
+    function underside(face) {
+        if (!sourceVisible || dockScreen !== sourceScreen || face.width < 16 || face.height <= 0)
+            return Qt.point(-1, -1);
+        const bottom = face.y + face.height;
+        if (bottom < 4 || bottom >= sourceScreen.height || sourcePoint.y < bottom + 4)
+            return Qt.point(-1, -1);
+        // Pick the nearest point on the flat underside, clear of the curved corners.
+        const left = Math.max(4, face.x + 8);
+        const right = Math.min(sourceScreen.width - 4, face.x + face.width - 8);
+        if (right < left) return Qt.point(-1, -1);
+        return Qt.point(Math.max(left, Math.min(right, sourcePoint.x)), bottom);
+    }
+
+    readonly property point fallbackPoint: {
+        const launcher = underside(mixerLauncherFace);
+        // If the open Mixer is sitting in front of its volume launcher, use
+        // the alternate face rather than running the cable over the panel.
+        if (launcher.x >= 0 && (!mixerOnSource || mixerPoint.x < 0 || launcher.x < mixerPoint.x))
+            return launcher;
+        return underside(alternateLauncherFace);
+    }
+    readonly property point destinationPoint: directRoute ? mixerPoint : fallbackPoint
+    readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
+
+    screen: sourceScreen
     visible: canReach
     anchors { top: true; left: true; bottom: true; right: true }
     color: "transparent"
@@ -31,18 +63,27 @@ PanelWindow {
 
     MediaDeckRubberLead {
         objectName: "mediaDeckSystemMonitorCablePaint"
-        x: overlay.sourcePoint.x - 4
+        x: Math.min(overlay.sourcePoint.x, overlay.destinationPoint.x) - 4
         y: overlay.destinationPoint.y - 4
-        width: Math.max(0, overlay.destinationPoint.x - x + 4)
+        width: Math.max(0, Math.max(overlay.sourcePoint.x, overlay.destinationPoint.x) - x + 4)
         height: Math.max(0, overlay.sourcePoint.y - y + 3)
         startScale: overlay.deckWindow?.systemMonitorJackScale ?? 1
         endScale: 1
         run: {
             if (!overlay.canReach) return "";
+            const sx = overlay.sourcePoint.x - x;
             const sy = overlay.sourcePoint.y - y;
-            const bend = Math.min(16, sy - 6, width - 12);
-            return "M 4 " + sy + " V " + (4 + bend) + " Q 4 4 " + (4 + bend)
-                + " 4 H " + (overlay.destinationPoint.x - x);
+            const dx = overlay.destinationPoint.x - x;
+            if (overlay.directRoute) {
+                const bend = Math.min(16, sy - 6, width - 12);
+                return "M " + sx + " " + sy + " V " + (4 + bend)
+                    + " Q " + sx + " 4 " + (sx + bend) + " 4 H " + dx;
+            }
+            // Approach the underside vertically so the rubber lead disappears
+            // flush at the dock face without covering any of the launcher.
+            const bend = Math.min(85, (sy - 4) * 0.42);
+            return "M " + sx + " " + sy + " C " + sx + " " + (sy - bend)
+                + " " + dx + " " + (4 + bend) + " " + dx + " 4";
         }
     }
 }

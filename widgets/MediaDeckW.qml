@@ -2882,9 +2882,8 @@ PanelWindow {
         parent: recorderHardwareOrigin
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
-        y: rightSidePanel.y + rightSidePanel.height - 1
+        mountY: rightSidePanel.y + rightSidePanel.height - 1
         width: Math.max(18, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
-        height: Math.max(0, Math.min(deck.sidecarMicHeight, deck.implicitHeight - y - 2))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
         pickerAvailable: (recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing)
@@ -2904,9 +2903,8 @@ PanelWindow {
         objectName: "mediaDeckPx6MicrophoneGrille"
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
-        y: sideMixerReveal.y + sideMixerReveal.height - 1
+        mountY: sideMixerReveal.y + sideMixerReveal.height - 1
         width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
-        height: Math.max(0, Math.min(deck.sidecarMicHeight, deck.implicitHeight - y - 2))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
         pickerLabel: "PX-6 microphone housing"
@@ -2916,6 +2914,14 @@ PanelWindow {
 
     component SidecarMicModule: Item {
         id: mic
+        required property real mountY
+        readonly property real screenBottom: deck.shadowOutputHeight > 0
+            ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop) : deck.implicitHeight
+        // Keep a complete small silhouette on a crowded output. Only lift
+        // the mount if the screen can't fit that minimum at the normal edge.
+        height: Math.max(0, Math.min(deck.sidecarMicHeight, screenBottom - 2,
+            Math.max(26, screenBottom - mountY - 2)))
+        y: Math.max(0, Math.min(mountY, screenBottom - height - 2))
         property bool dragAvailable: false
         property bool pickerAvailable: false
         property string pickerLabel: ""
@@ -2973,6 +2979,8 @@ PanelWindow {
         objectName: "mediaDeckMicGrilleAndFoot"
         readonly property int footDepth: Math.max(5, Math.min(9, Math.round(height * 0.24)))
         readonly property real footTop: height - footDepth - 1
+        readonly property real grilleBottom: footTop + 1.5
+        readonly property real footInset: width * 0.16
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -2993,7 +3001,12 @@ PanelWindow {
                 ctx.quadraticCurveTo(l, t, l + rad, t);
                 ctx.closePath();
             }
-            profile(1, 6.5, width - 1, height - 1, 4);
+            // The neck is on the mic, below the fixed collar.
+            profile(width * 0.20, 4.8, width * 0.80, 10, 1.6);
+            ctx.fillStyle = "#52465b";
+            ctx.fill();
+
+            profile(1, 6.5, width - 1, grilleBottom, 4);
             const steel = ctx.createLinearGradient(0, 0, width, 0);
             steel.addColorStop(0, "#28202c");
             steel.addColorStop(0.21, "#514656");
@@ -3026,35 +3039,38 @@ PanelWindow {
             ctx.fillStyle = seat;
             ctx.fillRect(1, 6.5, width - 2, Math.max(0, Math.min(10.5, footTop - 6.5)));
 
-            // Distinct lower end cap. Keep this solid rather than letting the
-            // perforations run to the bottom lip, and carry it with the mic.
-            const foot = ctx.createLinearGradient(0, footTop, width * 0.6, height);
+            ctx.restore();
+
+            // The separate lower shell narrows below the grille, so it reads
+            // as part of the same detachable module, not a stripe on its face.
+            profile(footInset, footTop, width - footInset, height - 1, 2.2);
+            const foot = ctx.createLinearGradient(footInset, footTop, width * 0.6, height);
             foot.addColorStop(0, "#33283a");
             foot.addColorStop(0.50, "#4e4054");
             foot.addColorStop(0.82, "#615466");
             foot.addColorStop(1, "#2b2231");
             ctx.fillStyle = foot;
-            ctx.fillRect(1, footTop, width - 2, footDepth);
-            ctx.fillStyle = "#241a2b";
-            ctx.fillRect(2, footTop, width - 4, 1);
+            ctx.fill();
+            ctx.strokeStyle = "#241a2b";
+            ctx.lineWidth = 1;
+            ctx.stroke();
             ctx.fillStyle = "rgba(158,140,166,0.52)";
-            ctx.fillRect(width * 0.18, footTop + 1.15, width * 0.63, 0.7);
-            ctx.restore();
+            ctx.fillRect(footInset + 2, footTop + 1.15, width - footInset * 2 - 4, 0.7);
             // Deep edge, then a slim reverse reflection inside the rolled lip.
             ctx.beginPath();
             ctx.moveTo(width - 1.6, 9);
-            ctx.lineTo(width - 1.6, height - 5);
-            ctx.quadraticCurveTo(width - 1.6, height - 1.6, width - 5.2, height - 1.6);
-            ctx.lineTo(width * 0.32, height - 1.6);
+            ctx.lineTo(width - 1.6, grilleBottom - 4);
+            ctx.quadraticCurveTo(width - 1.6, grilleBottom - 0.6, width - 5.2, grilleBottom - 0.6);
+            ctx.lineTo(width * 0.30, grilleBottom - 0.6);
             ctx.lineWidth = 1.55;
             ctx.strokeStyle = "rgba(25,16,32,0.76)";
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(width - 3.2, height * 0.58);
-            ctx.lineTo(width - 3.2, height - 5.4);
-            ctx.quadraticCurveTo(width - 3.2, height - 3.1, width - 5.7, height - 3.1);
-            ctx.lineTo(width * 0.38, height - 3.1);
-            const reflection = ctx.createLinearGradient(width * 0.35, height, width, height * 0.52);
+            ctx.moveTo(width - 3.2, grilleBottom * 0.58);
+            ctx.lineTo(width - 3.2, grilleBottom - 4.4);
+            ctx.quadraticCurveTo(width - 3.2, grilleBottom - 2.1, width - 5.7, grilleBottom - 2.1);
+            ctx.lineTo(width * 0.38, grilleBottom - 2.1);
+            const reflection = ctx.createLinearGradient(width * 0.35, grilleBottom, width, grilleBottom * 0.52);
             reflection.addColorStop(0, "rgba(136,120,146,0)");
             reflection.addColorStop(0.55, "#93829d");
             reflection.addColorStop(1, "rgba(136,120,146,0.1)");

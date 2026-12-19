@@ -508,6 +508,7 @@ Item {
         SelectorSlider {
             id: resultSlider
             objectName: "mediaDeckTrackSelector"
+            interactionHoverColor: Colors.orange
             handleGlowColor: Colors.cyan
             handlePressedGlowColor: Colors.magenta
             verticalGrooveGlowColor: Colors.cyan
@@ -702,6 +703,7 @@ Item {
             SelectorJoystick {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
+                interactionHoverColor: Colors.orange
                 keyDirection: bay.arrowKeyDirection
                 focusedKeyFeedback: true
                 exposedGrabOutline: true

@@ -82,6 +82,7 @@ Item {
         handleColor: bar.gripColor
         facetedJoystickGrip: bar.facetedGrip
         handleGlowColor: Colors.magenta
+        horizontalHandleHoverGlowColor: bar.facetedGrip ? Colors.orange : "transparent"
         handlePressedGlowColor: bar.facetedGrip ? Colors.magenta : "transparent"
         id: scale
         objectName: "mediaDeckSeekScale"

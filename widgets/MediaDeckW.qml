@@ -171,10 +171,19 @@ PanelWindow {
 
     // Translucent bands share the same contour. Wide bands fade away from
     // the edge in both directions, preserving the hardware's surface.
-    function paintExternalHoverBleed(ctx, ink) {
+    function paintExternalHoverBleed(ctx, ink, face) {
         const tint = ink || deck.externalHoverOrange;
         ctx.save();
         ctx.lineJoin = "round";
+        if (face) {
+            const wash = ctx.createLinearGradient(0, face.top, 0, face.bottom);
+            const strength = face.pressed ? 1.25 : 1.0;
+            wash.addColorStop(0, Qt.alpha(tint, .28 * strength));
+            wash.addColorStop(.43, Qt.alpha(tint, .17 * strength));
+            wash.addColorStop(1, Qt.alpha(tint, .24 * strength));
+            ctx.fillStyle = wash;
+            ctx.fill();
+        }
         for (const [width, alpha] of [[9, .035], [7, .055], [5, .09], [3.2, .14], [1.5, .22]]) {
             ctx.lineWidth = width;
             ctx.strokeStyle = Qt.alpha(tint, alpha);
@@ -184,6 +193,9 @@ PanelWindow {
     }
 
     component ExternalHoverBleed: Canvas {
+        property bool pressedPaint: false
+        readonly property color interactionTint: pressedPaint ? Colors.magenta : deck.externalHoverOrange
+        onInteractionTintChanged: if (visible) requestPaint()
         property real corner: 3
         property bool topRightChamfer: false
         readonly property real falloff: 5
@@ -213,7 +225,7 @@ PanelWindow {
             ctx.lineTo(l, t+c);
             ctx.quadraticCurveTo(l, t, l+c, t);
             ctx.closePath();
-            deck.paintExternalHoverBleed(ctx);
+            deck.paintExternalHoverBleed(ctx, interactionTint, { top: t, bottom: b, pressed: pressedPaint });
         }
     }
     // One face texture, shared by the two screen pockets and the search glass.
@@ -1767,7 +1779,9 @@ PanelWindow {
             objectName: "mediaDeckJackOutputHoverAccent"
             anchors.fill: jackPlug
             anchors.margins: -5
-            visible: jackOutputHit.enabled && jackOutputHit.containsMouse && !jackOutputHit.pressed
+            readonly property bool pressedPaint: jackOutputHit.pressed
+            visible: jackOutputHit.enabled && (jackOutputHit.containsMouse || pressedPaint)
+            onPressedPaintChanged: if (visible) requestPaint()
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -1785,7 +1799,8 @@ PanelWindow {
                     for (let i = 1; i < outline.length; ++i)
                         ctx.lineTo(outline[i][0], outline[i][1]);
                     ctx.closePath();
-                    deck.paintExternalHoverBleed(ctx);
+                    deck.paintExternalHoverBleed(ctx, pressedPaint ? Colors.magenta : deck.externalHoverOrange,
+                        { top: outline[0][1], bottom: outline[0][1] + (outline[0][1] < 10 ? 25 : 13), pressed: pressedPaint });
                 }
             }
         }
@@ -1993,7 +2008,8 @@ PanelWindow {
             anchors.leftMargin: 1 - falloff
             anchors.rightMargin: 1 - falloff
             corner: 4
-            visible: recorderHangingMic.hoverAccent
+            pressedPaint: micPickHit.pressed
+            visible: micPickHit.enabled && (recorderHangingMic.hoverAccent || pressedPaint)
         }
         function openOrClosePicker() {
             if (deck.recorderInputPickerOpen || canToggleInputPicker)
@@ -2151,7 +2167,8 @@ PanelWindow {
                     ExternalHoverBleed {
                         objectName: "mediaDeckMemoLatchHoverAccent"
                         corner: 2
-                        visible: parent.hoverAccent
+                        pressedPaint: recorderLatchKey.pressed
+                        visible: recorderLatchKey.available && (parent.hoverAccent || pressedPaint)
                     }
                     Rectangle {
                         x: 2
@@ -2255,7 +2272,8 @@ PanelWindow {
                 objectName: "mediaDeckRecorderTabHoverBleed"
                 corner: recorderTabThumb.rightChamfer
                 topRightChamfer: true
-                visible: recorderTabThumb.hoverAccent
+                pressedPaint: thumbPointer.pressed
+                visible: recorderTab.enabled && (recorderTabThumb.hoverAccent || pressedPaint)
             }
             ShapePath {
                 strokeWidth: 0.7
@@ -2442,14 +2460,20 @@ PanelWindow {
                         anchors.fill: parent
                         Rectangle {
                             objectName: "mediaDeckRecorderRockerHover_" + takeSeekKey.modelData.action
-                            anchors.fill: parent
-                            anchors.margins: 1
+                            // Paint in the moving lever's coordinates; the input key
+                            // and the chassis legends keep their original hit geometry.
+                            parent: rockerMetal
+                            x: takeSeekKey.x + 1
+                            y: takeSeekKey.y + 1
+                            width: Math.max(0, takeSeekKey.width - 2)
+                            height: Math.max(0, takeSeekKey.height - 2)
                             radius: 6
                             readonly property bool hoverAccent: takeSeekKey.available && takeSeekKey.hovered && !takeSeekKey.pressed
                             color: takeSeekKey.pressed ? "#550c0510" : "transparent"
                             ExternalHoverBleed {
                                 corner: parent.radius
-                                visible: parent.hoverAccent
+                                pressedPaint: takeSeekKey.pressed
+                                visible: takeSeekKey.available && (parent.hoverAccent || pressedPaint)
                             }
                         }
                         // Direction legends sit on the housing; only the rocker is clickable.
@@ -2499,6 +2523,22 @@ PanelWindow {
         required property string heading
         property bool rightFacing: false
         property bool showsTransport: false
+        readonly property bool recorderPanelPressed: showsTransport
+            && (rightSidePanelKey.pressed || micPickHit.pressed || thumbPointer.pressed
+                || recorderLatchKey.pressed || recorderRocker.directionPressed !== 0
+                || reelPointer.pressed || reelPointer.coasting || memoBadge.memoPointerHeld
+                || memoBadge.physicalKeyHeld || recorderControls.item?.transportKeyPressed === true)
+        readonly property bool recorderPanelHovered: showsTransport
+            && (recorderChassisHover.hovered || rightSidePanelKey.containsMouse
+                || micPickHit.containsMouse || thumbPointer.containsMouse || recorderLatchKey.hovered)
+        readonly property bool recorderPanelLit: recorderPanelPressed || recorderPanelHovered
+        readonly property color recorderPanelInk: recorderPanelPressed ? Colors.magenta
+            : recorderPanelHovered ? deck.externalHoverOrange : Colors.cyan
+        HoverHandler {
+            id: recorderChassisHover
+            enabled: moduleFace.showsTransport && deck.rightSidePanelOpen
+            blocking: false
+        }
 
         Canvas {
             id: mixerFace
@@ -2562,6 +2602,37 @@ PanelWindow {
             }
         }
 
+        Loader {
+            anchors.fill: parent
+            active: moduleFace.recorderPanelLit
+            sourceComponent: Item {
+                Canvas {
+                    id: recorderRimInk
+                    objectName: "mediaDeckPx7HashRimSource"
+                    anchors.fill: parent
+                    readonly property color ink: moduleFace.recorderPanelInk
+                    onInkChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        if (width <= 20 || height <= 20) return;
+                        mixerFace.outline(ctx, width, height, 1.25);
+                        ctx.lineWidth = 1.35;
+                        ctx.strokeStyle = Qt.alpha(ink, 0.86);
+                        ctx.stroke();
+                    }
+                }
+                TextHashGlow {
+                    objectName: "mediaDeckPx7ChassisHashGlow"
+                    safeSource: recorderRimInk
+                    foregroundColor: recorderRimInk.ink
+                }
+            }
+        }
+
         NumberAnimation on x {
             from: moduleFace.rightFacing ? -34 : 34; to: 0
             duration: 170
@@ -2574,7 +2645,9 @@ PanelWindow {
                       leftMargin: 12; rightMargin: 4; topMargin: 12 }
             objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
             text: moduleFace.heading
-            ink: Colors.cyan
+            ink: moduleFace.recorderPanelInk
+            outerStrength: moduleFace.recorderPanelLit ? 0.74 : 0.24
+            clip: !moduleFace.recorderPanelLit
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight
             pixelSize: Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
@@ -3316,6 +3389,7 @@ PanelWindow {
             x: moduleFace.width - width - 4
             y: Math.round(moduleFace.height * 0.21 - height / 2)
             property bool memoHeld: false
+            property bool memoPointerHeld: false
             property bool physicalKeyHeld: false
             readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
             readonly property bool latched: deck.recorderMemoLatch
@@ -3339,7 +3413,8 @@ PanelWindow {
                 parent: memoBadge
                 objectName: "mediaDeckMemoBadgeHoverBleed"
                 corner: 2
-                visible: memoBadge.available && memoBadge.hovered && !memoBadge.pressed
+                pressedPaint: memoBadge.memoPointerHeld || memoBadge.physicalKeyHeld
+                visible: memoBadge.available && (memoBadge.hovered || pressedPaint)
             }
             idleContentGlowColor: Colors.orange
             hoverContentGlowColor: deck.externalHoverOrange
@@ -3370,7 +3445,10 @@ PanelWindow {
                 if (latched) recorderControls.item?.endMemo();
                 else recorderControls.item?.beginMemo();
             }
-            onPressStateChanged: down => handlePhysical(down)
+            onPressStateChanged: down => {
+                memoPointerHeld = down;
+                handlePhysical(down);
+            }
             onLeftClicked: toggleLatched()
             Accessible.onPressAction: toggleLatched()
             onActiveFocusChanged: if (!activeFocus && physicalKeyHeld) {
@@ -3629,7 +3707,8 @@ PanelWindow {
             ExternalHoverBleed {
                 objectName: "mediaDeckPx6SideKeyHoverBleed"
                 corner: parent.radius
-                visible: parent.hoverAccent
+                pressedPaint: sideMixerKey.pressed
+                visible: sideMixerKey.enabled && (parent.hoverAccent || pressedPaint)
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3689,7 +3768,8 @@ PanelWindow {
             ExternalHoverBleed {
                 objectName: "mediaDeckPx7SideKeyHoverBleed"
                 corner: parent.radius
-                visible: parent.hoverAccent
+                pressedPaint: rightSidePanelKey.pressed
+                visible: rightSidePanelKey.enabled && (parent.hoverAccent || pressedPaint)
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {

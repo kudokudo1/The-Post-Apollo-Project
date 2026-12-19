@@ -12,6 +12,11 @@ Item {
     readonly property bool recording: recordPort?.recording === true
     readonly property bool capturePaused: recordPort?.paused === true
     readonly property bool captureBusy: recordPort?.busy === true
+    readonly property bool transportKeyPressed: {
+        for (let i = 0; i < transportKeys.count; ++i)
+            if (transportKeys.itemAt(i)?.pressed) return true;
+        return false;
+    }
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool replayPaused: player.playbackState === MediaPlayer.PausedState
     readonly property var savedTakes: recordPort?.savedTakes || []
@@ -231,6 +236,7 @@ Item {
         spacing: 0
         readonly property int slotWidth: Math.floor(width / 4) + 2
         Repeater {
+            id: transportKeys
             model: ["record", "play", "stop"]
             DeckButton {
                 id: key

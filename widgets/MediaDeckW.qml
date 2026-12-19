@@ -1871,14 +1871,14 @@ PanelWindow {
         Region {
             x: recorderHangingMic.x + 2
             y: recorderHangingMic.y + 7
-            width: micPickHit.enabled && recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
+            width: recorderHangingMic.hitArea.enabled && recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
             height: Math.max(0, recorderHangingMic.height - 9)
             intersection: Intersection.Combine
         }
         Region {
             x: recorderHangingMic.x + Math.ceil(recorderHangingMic.width * 0.17)
             y: recorderHangingMic.y
-            width: micPickHit.enabled && recorderHangingMic.visible ? Math.floor(recorderHangingMic.width * 0.66) : 0
+            width: recorderHangingMic.hitArea.enabled && recorderHangingMic.visible ? Math.floor(recorderHangingMic.width * 0.66) : 0
             height: 7
             intersection: Intersection.Combine
         }
@@ -2314,6 +2314,7 @@ PanelWindow {
         id: jackGesture
         required property Item housing
         property bool flipped: false
+        property bool microphone: false
         property real paintScale: 1
         property int cordLength: 0
         property bool pickerAvailable: false
@@ -2367,7 +2368,13 @@ PanelWindow {
             width: grab?.housing.width ?? 0
             height: grab?.housing.height ?? 0
             sourceComponent: Item {
+                SidecarMicHousing {
+                    objectName: "mediaDeckPulledMicrophone"
+                    anchors.fill: parent
+                    visible: plugDragLayer.grab?.microphone === true
+                }
                 Item {
+                    visible: plugDragLayer.grab?.microphone !== true
                     width: 30
                     height: deck.jackHeadHeight + (plugDragLayer.grab?.cordLength ?? 0)
                     scale: plugDragLayer.grab?.paintScale ?? 1
@@ -2833,9 +2840,9 @@ PanelWindow {
         Item { id: recorderHardwareOrigin }
     }
 
-    // A separate stepped mic housing. It draws outside the chassis and
-    // opens the source picker without directly arming or routing audio.
-    SidecarMicHousing {
+    // Both microphone modules share the jack's grab and its fixed collar,
+    // but are standalone hardware: no cable or route is implied.
+    SidecarMicModule {
         id: recorderHangingMic
         objectName: "mediaDeckRecorderMicrophoneGrille"
         parent: recorderHardwareOrigin
@@ -2845,52 +2852,20 @@ PanelWindow {
         width: Math.max(18, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
-        ExternalContactShadow {
-            objectName: "mediaDeckPx7MicContactShadow"
-            corner: 4
-            offsetX: 0.8
-            offsetY: 1.65
-            opacity: 0.58
-        }
-        readonly property bool canToggleInputPicker: recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing
-        readonly property bool hoverAccent: micPickHit.enabled && micPickHit.containsMouse && !micPickHit.pressed
-        ExternalHoverBleed {
-            objectName: "mediaDeckRecorderMicHoverBleed"
-            anchors.topMargin: 6.5 - falloff
-            anchors.bottomMargin: 1 - falloff
-            anchors.leftMargin: 1 - falloff
-            anchors.rightMargin: 1 - falloff
-            corner: 4
-            pressedPaint: micPickHit.pressed
-            visible: micPickHit.enabled && (recorderHangingMic.hoverAccent || pressedPaint)
-        }
-        function openOrClosePicker() {
-            if (deck.recorderInputPickerOpen || canToggleInputPicker) {
-                deck.recorderOutputPickerOpen = false;
-                deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
-            }
-        }
-        activeFocusOnTab: visible && canToggleInputPicker
-        Accessible.role: Accessible.Button
-        Accessible.name: "Choose the PX-7 Record source"
-        Accessible.onPressAction: openOrClosePicker()
-        Keys.onReturnPressed: openOrClosePicker()
-        Keys.onEnterPressed: openOrClosePicker()
-        Keys.onSpacePressed: openOrClosePicker()
-        MouseArea {
-            id: micPickHit
-            objectName: "mediaDeckRecorderMicPickerButton"
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            enabled: recorderHangingMic.canToggleInputPicker || deck.recorderInputPickerOpen
-            hoverEnabled: enabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: recorderHangingMic.openOrClosePicker()
+        dragAvailable: deck.recorderControlsReady
+        pickerAvailable: (recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing)
+            || deck.recorderInputPickerOpen
+        pickerLabel: "Choose the PX-7 Record source"
+        hitName: "mediaDeckRecorderMicPickerButton"
+        glowName: "mediaDeckRecorderMicHoverBleed"
+        shadowName: "mediaDeckPx7MicContactShadow"
+        onPickInput: {
+            deck.recorderOutputPickerOpen = false;
+            deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
         }
     }
 
-    // Physical housing only; the mixer does not acquire a recorder input.
-    SidecarMicHousing {
+    SidecarMicModule {
         id: mixerHangingMic
         objectName: "mediaDeckPx6MicrophoneGrille"
         parent: mixerHardwareOrigin
@@ -2899,23 +2874,64 @@ PanelWindow {
         width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
-        ExternalContactShadow {
-            corner: 4
-            offsetX: 0.8
-            offsetY: 1.65
-            opacity: 0.58
+        dragAvailable: deck.mixerControlsReady
+        pickerLabel: "PX-6 microphone housing"
+        hitName: "mediaDeckPx6MicrophoneDrag"
+        glowName: "mediaDeckPx6MicHoverBleed"
+    }
+
+    component SidecarMicModule: Item {
+        id: mic
+        property bool dragAvailable: false
+        property bool pickerAvailable: false
+        property string pickerLabel: ""
+        property string hitName: ""
+        property string glowName: ""
+        property string shadowName: ""
+        readonly property alias hitArea: micHit
+        signal pickInput()
+
+        SidecarMicHousing {
+            anchors.fill: parent
+            opacity: micHit.pulled ? 0 : 1
+            ExternalContactShadow {
+                objectName: mic.shadowName
+                corner: 4
+                offsetX: 0.8
+                offsetY: 1.65
+                opacity: 0.58
+            }
         }
-        HoverHandler { id: mixerMicHover; enabled: deck.mixerControlsReady; blocking: false }
-        PointHandler { id: mixerMicPress; enabled: deck.mixerControlsReady; acceptedButtons: Qt.LeftButton }
+        HiFiJackFixedCollar {
+            width: 30
+            anchors.horizontalCenter: parent.horizontalCenter
+        }
         ExternalHoverBleed {
-            objectName: "mediaDeckPx6MicHoverBleed"
+            objectName: mic.glowName
             anchors.topMargin: 6.5 - falloff
             anchors.bottomMargin: 1 - falloff
             anchors.leftMargin: 1 - falloff
             anchors.rightMargin: 1 - falloff
             corner: 4
-            pressedPaint: mixerMicPress.active
-            visible: mixerMicHover.hovered || pressedPaint
+            pressedPaint: micHit.pressed
+            visible: micHit.enabled && !micHit.pulled && (micHit.containsMouse || pressedPaint)
+        }
+        JackPlugDragArea {
+            id: micHit
+            objectName: mic.hitName
+            anchors.fill: parent
+            housing: mic
+            microphone: true
+            enabled: mic.visible && mic.dragAvailable
+            pickerAvailable: mic.pickerAvailable
+            activeFocusOnTab: enabled && pickerAvailable
+            Accessible.role: Accessible.Button
+            Accessible.name: mic.pickerLabel
+            Accessible.onPressAction: if (enabled && pickerAvailable) mic.pickInput()
+            Keys.onReturnPressed: if (enabled && pickerAvailable) mic.pickInput()
+            Keys.onEnterPressed: if (enabled && pickerAvailable) mic.pickInput()
+            Keys.onSpacePressed: if (enabled && pickerAvailable) mic.pickInput()
+            onPickOutput: mic.pickInput()
         }
     }
 
@@ -2940,27 +2956,6 @@ PanelWindow {
                 ctx.quadraticCurveTo(l, t, l + rad, t);
                 ctx.closePath();
             }
-            const jointShadow = ctx.createLinearGradient(0, 0, 0, 13);
-            jointShadow.addColorStop(0, "rgba(11,5,15,0.66)");
-            jointShadow.addColorStop(0.34, "rgba(11,5,15,0.38)");
-            jointShadow.addColorStop(0.72, "rgba(11,5,15,0.10)");
-            jointShadow.addColorStop(1, "rgba(11,5,15,0)");
-            profile(width * 0.09, 0, width * 0.91, 13, 3);
-            ctx.fillStyle = jointShadow;
-            ctx.fill();
-            const collar = ctx.createLinearGradient(0, 0, width, 0);
-            collar.addColorStop(0, "#17121b");
-            collar.addColorStop(0.43, "#574e5d");
-            collar.addColorStop(1, "#211926");
-            profile(width * 0.16, 0.5, width * 0.84, 9, 2);
-            ctx.fillStyle = collar;
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(width * 0.21, 1.5);
-            ctx.lineTo(width * 0.79, 1.5);
-            ctx.strokeStyle = "#100916";
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
             profile(1, 6.5, width - 1, height - 1, 4);
             const steel = ctx.createLinearGradient(0, 0, width, 0);
             steel.addColorStop(0, "#28202c");
@@ -3761,15 +3756,15 @@ PanelWindow {
         property bool rightFacing: false
         property bool showsTransport: false
         readonly property bool recorderPanelPressed: showsTransport
-            ? (rightSidePanelKey.pressed || micPickHit.pressed || thumbPointer.pressed
+            ? (rightSidePanelKey.pressed || recorderHangingMic.hitArea.pressed || thumbPointer.pressed
                 || recorderLatchKey.pressed || recorderRocker.directionPressed !== 0
                 || reelPointer.pressed || reelPointer.coasting || memoBadge.memoPointerHeld
                 || memoBadge.physicalKeyHeld || recorderControls.item?.transportKeyPressed === true)
-            : sideMixerKey.pressed || mixerFacePress.active || mixerMicPress.active
+            : sideMixerKey.pressed || mixerFacePress.active || mixerHangingMic.hitArea.pressed
         readonly property bool recorderPanelHovered: showsTransport
             ? (recorderChassisHover.hovered || rightSidePanelKey.containsMouse
-                || micPickHit.containsMouse || thumbPointer.containsMouse || recorderLatchKey.hovered)
-            : recorderChassisHover.hovered || sideMixerKey.containsMouse || mixerMicHover.hovered
+                || recorderHangingMic.hitArea.containsMouse || thumbPointer.containsMouse || recorderLatchKey.hovered)
+            : recorderChassisHover.hovered || sideMixerKey.containsMouse || mixerHangingMic.hitArea.containsMouse
         readonly property bool recorderPanelLit: recorderPanelPressed || recorderPanelHovered
         readonly property color recorderPanelInk: recorderPanelPressed ? Colors.magenta
             : recorderPanelHovered ? deck.externalHoverOrange : Colors.cyan

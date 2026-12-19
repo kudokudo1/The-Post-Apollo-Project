@@ -2655,46 +2655,61 @@ PanelWindow {
         }
         Repeater {
             model: moduleFace.showsTransport ? [true, false] : []
-            delegate: Canvas {
+            delegate: Item {
+                id: topMark
                 required property bool modelData
                 objectName: modelData ? "mediaDeckPx7DarkTopStar" : "mediaDeckPx7LightTopDot"
-                width: modelData ? 7 : 5
+                width: modelData ? 14 : 5
                 height: width
                 readonly property real centerX: modelData
                     ? Math.max(moduleFace.width * 0.338,
                         Math.min(moduleFace.width * 0.5 - 11, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65))
                     : moduleFace.width * 0.5
-                readonly property color recessInk: modelData ? "#140b19" : "#63566a"
                 x: Math.round(centerX - width / 2)
-                y: Math.round(moduleFace.height * 0.061 - height / 2)
-                onAvailableChanged: if (available) requestPaint()
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.reset();
-                    const c = width / 2;
-                    const r = c - 0.5;
-                    const arm = r * 0.28;
-                    ctx.beginPath();
-                    if (!modelData) {
-                        ctx.arc(c, c, r, 0, Math.PI * 2);
-                        ctx.fillStyle = recessInk;
+                y: Math.max(0, Math.round(moduleFace.height * 0.061 - height / 2))
+                Canvas {
+                    id: markPaint
+                    objectName: topMark.modelData ? "mediaDeckPx7TopStarPaint" : ""
+                    anchors.fill: parent
+                    readonly property color ink: !topMark.modelData ? "#63566a"
+                        : moduleFace.recorderPanelLit ? moduleFace.recorderPanelInk : "#140b19"
+                    onInkChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        const c = width / 2;
+                        const r = c - 0.5;
+                        const arm = r * 0.28;
+                        ctx.beginPath();
+                        if (!topMark.modelData) {
+                            ctx.arc(c, c, r, 0, Math.PI * 2);
+                            ctx.fillStyle = markPaint.ink;
+                            ctx.fill();
+                            return;
+                        }
+                        ctx.moveTo(c, c - r);
+                        ctx.lineTo(c + arm, c - arm);
+                        ctx.lineTo(c + r, c);
+                        ctx.lineTo(c + arm, c + arm);
+                        ctx.lineTo(c, c + r);
+                        ctx.lineTo(c - arm, c + arm);
+                        ctx.lineTo(c - r, c);
+                        ctx.lineTo(c - arm, c - arm);
+                        ctx.closePath();
+                        ctx.fillStyle = markPaint.ink;
                         ctx.fill();
-                        return;
                     }
-                    ctx.moveTo(c, c - r);
-                    ctx.lineTo(c + arm, c - arm);
-                    ctx.lineTo(c + r, c);
-                    ctx.lineTo(c + arm, c + arm);
-                    ctx.lineTo(c, c + r);
-                    ctx.lineTo(c - arm, c + arm);
-                    ctx.lineTo(c - r, c);
-                    ctx.lineTo(c - arm, c - arm);
-                    ctx.closePath();
-                    ctx.fillStyle = recessInk;
-                    ctx.fill();
+                }
+                TextHashGlow {
+                    objectName: "mediaDeckPx7TopStarHash"
+                    safeSource: topMark.modelData && moduleFace.recorderPanelLit ? markPaint : null
+                    foregroundColor: markPaint.ink
+                    opacity: 0.62
                 }
             }
         }
+
         RecessedScreenPocket {
             objectName: "mediaDeckSideMixerScreen"
             visible: !moduleFace.showsTransport

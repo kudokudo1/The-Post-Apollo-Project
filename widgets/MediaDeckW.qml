@@ -1933,9 +1933,9 @@ PanelWindow {
     }
     component MixerUpperKeyMask: Region {
         required property Item key
-        x: Math.ceil(key.x + key.width - key.overhang)
+        x: Math.floor(key.x)
         y: Math.floor(key.y)
-        width: key.visible && key.enabled ? Math.floor(key.overhang) : 0
+        width: key.visible && key.enabled ? Math.ceil(key.width) : 0
         height: key.visible && key.enabled ? Math.ceil(key.height) : 0
         intersection: Intersection.Combine
     }
@@ -2473,9 +2473,9 @@ PanelWindow {
         required property int verticalDirection
         readonly property real overhang: Math.min(12, deck.mixerTabOverhang)
         readonly property real screenCenter: sideMixerReveal.item?.screenCenterY ?? 55
-        x: sideMixerReveal.x + sideMixerReveal.width - 3
+        x: sideMixerReveal.x + sideMixerReveal.width
         y: Math.round(sideMixerReveal.y + screenCenter + verticalDirection * 19 - height / 2)
-        width: overhang + 3
+        width: overhang
         height: 24
         // Like the PX-7 mode key, let the chassis paint over the buried heel.
         z: -0.5
@@ -2486,21 +2486,11 @@ PanelWindow {
         // Match the right-facing PX-6 opener. These caps have press feedback
         // only; there is deliberately no setting, latch, or panel action yet.
         transform: Scale { origin.x: key.width / 2; xScale: -1 }
-        containmentMask: exposedEnd
-
-        Item {
-            id: exposedEnd
-            // The cap is mirrored; its local left is the visible right tip.
-            function contains(point) {
-                return point.x >= 0 && point.x < key.overhang
-                    && point.y >= 0 && point.y < key.height;
-            }
-        }
-
         Rectangle {
             id: cap
             objectName: "mediaDeckPx6AuxEdgeCap"
-            width: key.width
+            // The cap extends under the shell, but the pointer area does not.
+            width: key.width + 3
             height: key.height
             x: key.pressed ? Math.min(3, key.overhang) : 0
             radius: 3

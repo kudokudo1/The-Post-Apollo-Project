@@ -2419,7 +2419,7 @@ PanelWindow {
         if (name === weatherRadioJack?.objectName) return weatherRadioLeadDrawn;
         if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
             return !!recorderPatchLead.run;
-        return (name === jackHousing.objectName || name === hifiPatchLead.targetPlugName) && !!hifiPatchLead.run;
+        return receiverProgramCables.some(cable => cable?.targetPlugName === name && !!cable.run);
     }
 
     function plugDragOffset(name) {
@@ -2465,7 +2465,7 @@ PanelWindow {
         readonly property JackPlugDragArea grab: owner?.pulled ? owner : null
         property point offset: Qt.point(0, 0)
         readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead
-            : hifiPatchLead.beingPulled ? hifiPatchLead : null
+            : deck.receiverProgramCables.find(cable => cable?.beingPulled) ?? null
         readonly property var preview: fullScreenPlugPreview
     }
 
@@ -3684,46 +3684,59 @@ PanelWindow {
         }
     }
 
-    SidecarCable {
-        id: hifiPatchLead
-        objectName: "mediaDeckHiFiToPx6Cable"
-        visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
-        // EMP controls the same revalidated manual stream as the deck.
-        // The cord shows that shared control; it does not create an audio route.
-        readonly property int inputSlot: deck.transportMode === "mpris"
-            ? (deck.empressStream?.ticket && deck.empressStream?.chosen && deck.empressStream?.audio ? 4 : -1)
-            : deck.transportMode !== "mpd" ? -1
-            : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
-        readonly property string targetPlugName: "mediaDeckPx6TopInputPlug_" + (4 - inputSlot)
-        readonly property real mixerX: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
-            + inputSlot * deck.mixerJackPitch
-        readonly property bool mixerExposed: mixerTopJack.visible && mixerX >= deckFrame.x + deckFrame.width + 12
-        readonly property bool beingPulled: plugDragLayer.grab?.housing.objectName === jackHousing.objectName
-            || plugDragLayer.grab?.housing.objectName === targetPlugName
-        z: beingPulled && mixerExposed ? 99 : -0.4
-        endScale: mixerExposed ? mixerTopJack.scaleFactor : 1
-        run: {
-            if (inputSlot < 0 || !jackHousing.visible || !deck.sideMixerCanOpen) return "";
-            const start = deck.plugDragOffset(jackHousing.objectName);
-            const end = deck.plugDragOffset(targetPlugName);
-            const restX = jackHousing.x + jackHousing.width / 2;
-            const restY = jackHousing.y + deck.jackHeadHeight - 1;
-            const from = deck.cablePoint(restX + start.x, restY + start.y);
-            const to = deck.cablePoint(mixerX + end.x,
-                mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor + end.y);
-            if (!mixerExposed)
-                return deck.leadIntoCase(from, deck.cablePoint(restX + 26, restY), 1, beingPulled);
-
-            // Two tangent-continuous bends: out of the plug, around the right
-            // side of the deck, then down to the mixer end.
-            const wall = deckFrame.x + deckFrame.width + deck.sideMixerGap / 2
-                + (start.x + end.x) * 0.38;
-            const midY = (from.y + to.y) / 2;
-            const lower = Math.min(height - 3, from.y + 14);
-            const upper = to.y - 22;
-            return "M " + deck.cablePair(from)
-                + " C " + from.x + " " + lower + " " + wall + " " + lower + " " + wall + " " + midY
-                + " C " + wall + " " + upper + " " + to.x + " " + upper + " " + deck.cablePair(to);
+    MediaDeckReceiverSourcePatches { id: receiverSourcePatches }
+    readonly property string activeReceiverProgram: transportMode === "mpris"
+        ? (empressStream?.ticket && empressStream?.chosen && empressStream?.audio ? "emp" : "")
+        : transportMode !== "mpd" ? "" : splitLibraryView ? "lib" : splitRadioView ? "rad" : ""
+    property var receiverProgramCables: []
+    function registerReceiverProgramCable(index, item) {
+        const next = receiverProgramCables.slice();
+        next[index] = item;
+        receiverProgramCables = next;
+    }
+    Repeater {
+        model: receiverSourcePatches.connections
+        onItemAdded: (index, item) => deck.registerReceiverProgramCable(index, item)
+        onItemRemoved: (index, item) => deck.registerReceiverProgramCable(index, null)
+        delegate: SidecarCable {
+            id: receiverProgramCable
+            required property var modelData
+            objectName: "mediaDeckReceiverProgramCable_" + modelData.source
+            readonly property string sourceId: modelData.source
+            readonly property string socketId: modelData.from
+            readonly property string targetSocketId: modelData.to
+            readonly property int inputSlot: modelData.slot
+            readonly property string targetPlugName: "mediaDeckPx6TopInputPlug_" + (4 - inputSlot)
+            readonly property bool selected: sourceId === deck.activeReceiverProgram
+            readonly property Item mixerJack: deck.mixerSourcePlugItems[4 - inputSlot] ?? null
+            readonly property bool mixerExposed: mixerJack?.pullable === true
+            readonly property bool receiverExposed: receiverSendRail.seatExposed(modelData.seat)
+            readonly property bool beingPulled: selected
+                && plugDragLayer.grab?.housing.objectName === targetPlugName
+            readonly property point receiverMouth: receiverSendRail.mouth(modelData.seat)
+            // Pixels may tuck away, but neither endpoint follows the selected catalog.
+            visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
+            z: beingPulled && mixerExposed ? 99 : -0.4
+            startScale: receiverExposed ? receiverSendRail.plugScale : mixerTopJack.scaleFactor
+            endScale: mixerExposed ? mixerTopJack.scaleFactor : receiverSendRail.plugScale
+            run: {
+                if (!selected || (!mixerExposed && !receiverExposed)) return "";
+                const rest = deck.cablePoint((mixerJack?.x ?? 0) + (mixerJack?.width ?? 0) / 2,
+                    (mixerJack?.y ?? 0) + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor);
+                const offset = deck.plugDragOffset(targetPlugName);
+                const to = deck.cablePoint(rest.x + offset.x, rest.y + offset.y);
+                const from = receiverMouth;
+                if (!receiverExposed)
+                    return deck.leadIntoCase(to, rest, -1, beingPulled);
+                if (!mixerExposed)
+                    return "M " + deck.cablePair(from) + " H " + (from.x + 1.5);
+                // Out of the horizontal Receiver barrel, then into the
+                // upward-facing mixer plug. The board stays anchored in both modes.
+                const sweep = Math.min(76, Math.max(22, Math.abs(from.y - to.y) * .36));
+                const lift = Math.min(55, Math.max(18, Math.abs(from.x - to.x) * .26));
+                return "M " + deck.cablePair(from) + " C " + (from.x + sweep) + " " + from.y
+                    + " " + to.x + " " + (to.y - lift) + " " + deck.cablePair(to);
+            }
         }
     }
 
@@ -6376,6 +6389,93 @@ PanelWindow {
                     : rightSidePanelKey.capInset ? Colors.magenta
                     : rightSidePanelKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
                 opacity: !rightSidePanelKey.enabled ? 0.4 : rightSidePanelKey.capInset && !rightSidePanelKey.pressed ? 0.82 : 0.95
+            }
+        }
+    }
+
+    // Rear-facing sends are a separate recessed rail just inside the right
+    // wall. The seven external rings beside it remain numbered inputs.
+    Item {
+        id: receiverSendRail
+        objectName: "mediaDeckReceiverSendRail"
+        x: receiverSocketBank.x - 98
+        y: receiverSocketBank.y
+        width: 98
+        height: receiverSection.height
+        visible: deck.menuOpen && height > 0 && receiverSourcePatches.connections.length > 0
+        clip: true
+        enabled: false
+        z: 3
+        readonly property real pitch: Math.max(12, Math.min(32, (deck.receiverBayOpenHeight - 15) / 3))
+        readonly property real plugScale: Math.min(0.65, (pitch - 1) / 30)
+        readonly property real seatX: width - 47 * plugScale
+        function seatY(seat) {
+            return Math.round(deck.receiverBayOpenHeight / 2 + (seat - 1) * pitch + 3);
+        }
+        function seatExposed(seat) { return visible && seatY(seat) + 2 < height; }
+        function mouth(seat) {
+            return Qt.point(x + seatX + 47 * plugScale - 1, y + seatY(seat));
+        }
+
+        Rectangle {
+            anchors { left: parent.left; top: parent.top; topMargin: 8 }
+            width: parent.width
+            height: Math.max(0, deck.receiverBayOpenHeight - 16)
+            radius: 6
+            color: "#100719"
+            border.color: "#52435a"
+            Rectangle { x: 3; y: 3; width: parent.width - 7; height: 1; color: "#25182c" }
+        }
+        GohuText {
+            x: 9; y: 14
+            visible: deck.receiverBayOpenHeight >= 114
+            text: "SENDS"
+            color: Colors.cyan
+            font.pixelSize: 9
+        }
+        Repeater {
+            model: receiverSourcePatches.connections
+            Item {
+                id: send
+                required property var modelData
+                objectName: "mediaDeckReceiverSendJack_" + modelData.source
+                readonly property string socketId: modelData.from
+                readonly property bool selected: deck.activeReceiverProgram === modelData.source
+                y: receiverSendRail.seatY(modelData.seat) - height / 2
+                width: receiverSendRail.width
+                height: Math.min(20, receiverSendRail.pitch)
+                Accessible.name: modelData.label + " / " + modelData.from + " / " + modelData.to
+                GohuText {
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 9 }
+                    text: send.modelData.label + (send.modelData.source === "emp" ? " CTRL" : "")
+                    color: send.selected ? Colors.cyan : "#84798a"
+                    font.pixelSize: 10
+                }
+                MediaDeckJackSocket {
+                    objectName: "mediaDeckReceiverSendSocket_" + send.modelData.source
+                    x: receiverSendRail.seatX - width
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 6
+                    height: Math.min(18, send.height - 2)
+                }
+                Item {
+                    objectName: "mediaDeckReceiverSendPlug_" + send.modelData.source
+                    // Parked connections keep their seated heads. Only the
+                    // selected program's run leaves the receiver chassis.
+                    opacity: send.selected ? 1 : 0.55
+                    width: 47 * receiverSendRail.plugScale
+                    height: 30 * receiverSendRail.plugScale
+                    x: receiverSendRail.seatX
+                    anchors.verticalCenter: parent.verticalCenter
+                    Item {
+                        anchors.centerIn: parent
+                        width: 30
+                        height: 47
+                        scale: receiverSendRail.plugScale
+                        rotation: -90
+                        MediaDeckJackBarrel { anchors.fill: parent }
+                    }
+                }
             }
         }
     }

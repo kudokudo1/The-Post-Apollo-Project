@@ -67,6 +67,59 @@
       "direction": "control",
       "signal": "monitor-control",
       "label": "System output control (not a patch input)"
+    },
+    {
+      "id": "receiver:send-1",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "Receiver send 1"
+    },
+    {
+      "id": "receiver:send-2",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "Receiver send 2"
+    },
+    {
+      "id": "receiver:send-3",
+      "direction": "control",
+      "signal": "stream-control",
+      "label": "Receiver send 3 (Empress control only)"
+    },
+    {
+      "id": "px6:lib-in",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "PX-6 Library"
+    },
+    {
+      "id": "px6:rad-in",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "PX-6 Radio"
+    },
+    {
+      "id": "px6:emp-control",
+      "direction": "control",
+      "signal": "stream-control",
+      "label": "PX-6 Empress control"
+    }
+  ],
+  "visualPatches": [
+    {
+      "source": "lib",
+      "from": "receiver:send-1",
+      "to": "px6:lib-in"
+    },
+    {
+      "source": "rad",
+      "from": "receiver:send-2",
+      "to": "px6:rad-in"
+    },
+    {
+      "source": "emp",
+      "from": "receiver:send-3",
+      "to": "px6:emp-control"
     }
   ]
 }

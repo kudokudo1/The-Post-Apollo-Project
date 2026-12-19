@@ -1555,6 +1555,7 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: forestWindow
                     widgetId: "forest"
+        usbCEnabled: true
                     displayName: "FOREST"
                 }
                 screen: shellRoot.screen
@@ -1913,6 +1914,7 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: messagingWindow
                     widgetId: "social"
+        usbCEnabled: true
                     displayName: "SOCIAL"
                     geometryMode: "social"
                 }
@@ -2079,6 +2081,18 @@ PanelWindow {
         value: weatherRadioLead.paintsFromMouth
     }
 
+    Binding {
+        target: appControlHost.window
+        property: "usbCPatchTopReservation"
+        when: !!target
+        value: systemMonitorLead.topReservationFor(appControlHost.window)
+    }
+    Binding {
+        target: cameraWindow
+        property: "usbCPatchTopReservation"
+        value: systemMonitorLead.topReservationFor(cameraWindow)
+    }
+
     MediaDeckAppEmpressLead {
         deckWindow: sharedMediaDock.systemMonitorDeck
         appWindow: appControlHost.window
@@ -2094,10 +2108,19 @@ PanelWindow {
     function widgetLauncherFace(item, panel, bottomAnchored) {
         if (!item?.visible || !panel?.visible || !panel.screen || !panel.contentItem)
             return Qt.rect(0, 0, 0, 0);
-        const p = item.mapToItem(panel.contentItem, 0, 0);
+        // mapToItem does not track movements of ancestor Row/Item objects
+        // for QML bindings. Read each layout offset from the real button to
+        // its own panel so reordered or compressed rows invalidate the face.
+        let x = 0, y = 0, owner = item;
+        while (owner && owner !== panel.contentItem) {
+            x += owner.x;
+            y += owner.y;
+            owner = owner.parent;
+        }
+        if (owner !== panel.contentItem) return Qt.rect(0, 0, 0, 0);
         const offset = bottomAnchored ? panel.screen.height - panel.height - panel.margins.bottom
             : panel.margins.top;
-        return Qt.rect(panel.margins.left + p.x, offset + p.y, item.width, item.height);
+        return Qt.rect(panel.margins.left + x, offset + y, item.width, item.height);
     }
 
     MediaDeckWidgetPatchBay {
@@ -2135,6 +2158,7 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: cherryAudioPatch
         widgetId: "cherry"
+        usbCEnabled: true
         launcherScreen: bottomCenterTrayWindow.screen
         launcherFace: shellRoot.widgetLauncherFace(hyperVoiceReader.dockButtonItem, bottomCenterTrayWindow, true)
         sourceScreen: hyperVoiceReader.audioPatchWindow.screen
@@ -2146,7 +2170,8 @@ PanelWindow {
         id: apolloAudioPatch
         widgetId: "apollo-mixer"
         speakerOutput: true
-        usbC: true
+        usbCEnabled: true
+        usbCSideMount: true
         sourceScreen: sharedVolumeDock.mixerWindow?.screen
         hostVisible: sharedVolumeDock.mixerWindow?.menuOpen === true
         face: sharedVolumeDock.mixerWindow?.audioPatchFace ?? Qt.rect(0, 0, 0, 0)
@@ -2157,8 +2182,8 @@ PanelWindow {
         target: sharedMediaDock.systemMonitorDeck
         property: "widgetPatchSockets"
         when: !!target
-        value: [socialAudioPatch, cherryAudioPatch, forestAudioPatch, hospitalAudioPatch, apolloAudioPatch]
-            .flatMap(bay => bay.socketRows)
+        value: socialAudioPatch.socketRows.concat(cherryAudioPatch.socketRows,
+            forestAudioPatch.socketRows, hospitalAudioPatch.socketRows, apolloAudioPatch.socketRows)
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

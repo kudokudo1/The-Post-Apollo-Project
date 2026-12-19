@@ -13,9 +13,21 @@ PanelWindow {
     required property bool hostVisible
     required property rect face
     property bool speakerOutput: false
-    property bool usbC: false
+    property bool usbCSideMount: false
     property var deckWindow: null
     property real topReservation: 0
+    property bool usbCEnabled: false
+    readonly property bool usbCTop: chassis.y >= usbCReceptacle.height - .15
+    readonly property bool usbCVisible: usbCEnabled && hostVisible && !!sourceScreen
+        && chassis.width >= 96 && (usbCSideMount
+            ? shown && outY + 46 + usbCReceptacle.width / 2 <= chassis.y + chassis.height
+            : usbCTop || chassis.y + chassis.height + usbCReceptacle.height <= sourceScreen.height)
+    readonly property int usbCAngle: usbCSideMount ? -90 * side : usbCTop ? 180 : 0
+    readonly property point usbCAnchor: !usbCVisible ? Qt.point(-1, -1) : usbCSideMount
+        ? Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2 + side * usbCReceptacle.height / 2,
+                   usbCReceptacle.y + usbCReceptacle.height / 2)
+        : Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2,
+                   usbCReceptacle.y + (usbCTop ? 0 : usbCReceptacle.height))
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
     property var launcherScreen: null
     readonly property bool launcherVisible: !hostVisible && deckWindow?.menuOpen === true
@@ -59,7 +71,7 @@ PanelWindow {
     property Item capturedHead: null
 
     screen: paintScreen
-    visible: shown || launcherVisible
+    visible: shown || launcherVisible || usbCVisible
     anchors { top:true; left:true; bottom:true; right:true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -70,6 +82,25 @@ PanelWindow {
         HeadInputRegion { head: microphone }
         HeadInputRegion { head: output }
         HeadInputRegion { head: tail }
+    }
+
+    Image {
+        id: usbCReceptacle
+        objectName: bay.widgetId + "PatchUsbCSocket"
+        visible: bay.usbCVisible
+        width: bay.sourceScreen === bay.deckWindow?.screen
+            ? (bay.deckWindow.usbReceptacleWidth ?? 26.4) : 26.4
+        height: bay.sourceScreen === bay.deckWindow?.screen
+            ? (bay.deckWindow.usbReceptacleHeight ?? 6.48) : 6.48
+        x: bay.usbCSideMount ? bay.wall + bay.side * (height / 2 - 1) - width / 2
+            : bay.chassis.x + bay.chassis.width - 35 - width
+        y: bay.usbCSideMount ? bay.outY + 46 - height / 2
+            : bay.usbCTop ? bay.chassis.y - height + .15 : bay.chassis.y + bay.chassis.height - .15
+        rotation: bay.usbCSideMount ? bay.side * 90 : bay.usbCTop ? 0 : 180
+        source: visible ? "../assets/icons/hifi-usbc-receptacle.svg" : ""
+        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: bay.widgetId + " USB-C receptacle (visual only)"
     }
 
     component HeadInputRegion: Region {
@@ -96,22 +127,6 @@ PanelWindow {
     PortCollar { id: micCollar; objectName: bay.widgetId + "PatchMicInCollar"; engraving: "MIC IN"; centerY: bay.micY }
     PortCollar { id: outCollar; objectName: bay.widgetId + "PatchOutCollar"; engraving: "OUT"; centerY: bay.outY }
 
-    // The digital receptacle has no analog registry row or hit region.
-    Image {
-        objectName: bay.widgetId + "PatchUsbCSocket"
-        readonly property real scaleFactor: bay.deckWindow?.baseJackScale ?? JackDimensions.normalScale
-        width: Math.max(15, 33 * scaleFactor)
-        height: Math.max(3.6, 8.1 * scaleFactor)
-        x: bay.wall + bay.side * (height / 2 - 1) - width / 2
-        y: bay.outY + 46 - height / 2
-        rotation: bay.side * 90
-        visible: bay.usbC && bay.shown && y + height / 2 + width / 2 <= bay.chassis.y + bay.chassis.height
-        source: "../assets/icons/hifi-usbc-receptacle.svg"
-        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
-        Accessible.role: Accessible.Graphic
-        Accessible.name: bay.widgetId + " USB-C receptacle (visual only)"
-    }
-
     function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }
     function lipAt(y) {
         const collar = y === micY ? micCollar : outCollar;
@@ -133,6 +148,8 @@ PanelWindow {
         speakerClear: bay.speakerOutput
     }
 
+    readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen) : null
+    readonly property bool launcherFreeHead: !!launcherTail && !output.hasForeignSeat && !tail.hasForeignSeat
     readonly property var cord: {
         if (speakerOutput) return null;
         if (!launcherVisible)
@@ -140,8 +157,15 @@ PanelWindow {
         if (output.visible && tail.visible)
             return Cord.solve(output.neck, output.axis, tail.neck, tail.axis);
         const seated = output.visible ? output : tail.visible ? tail : null;
-        if (!seated) return Cord.launcherTail(launcherFace, launcherScreen);
-        const mouth = Cord.launcherMouth(launcherFace, seated.neck, launcherScreen);
+        if (!seated) return launcherTail;
+        if (seated === tail && launcherFreeHead) {
+            const start = launcherTail.a;
+            const axis = Qt.point(launcherTail.c0.x - start.x, launcherTail.c0.y - start.y);
+            return Cord.solve(start, axis, tail.neck, tail.axis);
+        }
+        const mouth = Cord.launcherMouth(launcherFace, {x: launcherFace.x + launcherFace.width / 2,
+            y: launcherFace.y + launcherFace.height}, launcherScreen, true)
+            ?? Cord.launcherMouth(launcherFace, seated.neck, launcherScreen);
         return mouth ? Cord.solve(mouth.point, mouth.outward, seated.neck, seated.axis) : null;
     }
     MediaDeckRubberLead {
@@ -182,6 +206,7 @@ PanelWindow {
         available: !bay.speakerOutput
         fallbackSeat: bay.looseSeat
         fallbackAngle: 180
+        launcherHandle: true
         Accessible.name: bay.widgetId + " loose unassigned cord end"
     }
 
@@ -195,6 +220,22 @@ PanelWindow {
         property bool speaker: false
         property bool available: true
         readonly property string fitKind: speaker ? "speaker" : microphone ? "mic" : "cable"
+        property bool launcherHandle: false
+        readonly property bool onLauncher: launcherHandle && bay.launcherFreeHead
+        property bool movedAtLauncher: false
+        property point launcherParkedSeat
+        onOnLauncherChanged: if (!onLauncher) movedAtLauncher = false
+        readonly property real launcherAngle: bay.launcherTail
+            ? Math.atan2(bay.launcherTail.b.x - bay.launcherTail.c3.x,
+                         bay.launcherTail.c3.y - bay.launcherTail.b.y) * 180 / Math.PI : 180
+        readonly property point launcherSeat: {
+            if (movedAtLauncher) return launcherParkedSeat;
+            if (!bay.launcherTail) return fallbackSeat;
+            const d = direction(launcherAngle);
+            const neck = bay.launcherTail.b;
+            const depth = (JackDimensions.barrelLength - 5) * bay.componentScale;
+            return Qt.point(neck.x - d.x * depth, neck.y - d.y * depth);
+        }
         property bool parked: false
         property point parkedSeat
         property point pulledSeat
@@ -205,8 +246,9 @@ PanelWindow {
         readonly property var foreign: bay.registry?.liveFit?.(plugId) ?? bay.registry?.fitted(plugId)
         readonly property bool attached: !parked && !!homeRow
         readonly property var seated: foreign?.visible ? foreign : attached ? homeRow : null
-        readonly property point base: seated ? contact(seated) : parked ? parkedSeat : fallbackSeat
-        readonly property real angle: pulled ? magnet?.angle ?? fallbackAngle : seated?.angle ?? fallbackAngle
+        readonly property point base: seated ? contact(seated) : onLauncher ? launcherSeat
+            : parked ? parkedSeat : fallbackSeat
+        readonly property real angle: pulled ? magnet?.angle ?? baseAngle : baseAngle
         readonly property point tip: pulled ? magnet ? contact(magnet) : pulledSeat : base
         readonly property point axis: direction(angle)
         readonly property point neck: Qt.point(tip.x + axis.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
@@ -224,14 +266,14 @@ PanelWindow {
                 ?? Qt.point(row.jointPoint.x - direction(row.angle).x * (speaker ? 0 : 6 * bay.componentScale),
                     row.jointPoint.y - direction(row.angle).y * (speaker ? 0 : 6 * bay.componentScale));
         }
-        readonly property real baseAngle: seated?.angle ?? fallbackAngle
+        readonly property real baseAngle: seated?.angle ?? (onLauncher ? launcherAngle : fallbackAngle)
         width: Math.abs(baseAngle) === 90 ? length : diameter
         height: Math.abs(baseAngle) === 90 ? diameter : length
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
         visible: available && (bay.shown && (!hasForeignSeat || foreign?.visible || pulled)
-            || bay.launcherVisible && !microphone && !speaker && !!foreign?.visible)
-        enabled: bay.shown && visible
+            || bay.launcherVisible && !microphone && !speaker && (!!foreign?.visible || onLauncher))
+        enabled: visible && (bay.shown || launcherHandle && bay.launcherVisible)
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {
@@ -239,8 +281,8 @@ PanelWindow {
             pressSeat = base; pulledSeat = base; magnet = null;
         }
         onPullMoved: delta => {
-            pulledSeat = Qt.point(Math.max(5,Math.min(bay.sourceScreen.width - 5,pressSeat.x + delta.x)),
-                Math.max(5,Math.min(bay.sourceScreen.height - 5,pressSeat.y + delta.y)));
+            pulledSeat = Qt.point(Math.max(5,Math.min(bay.paintScreen.width - 5,pressSeat.x + delta.x)),
+                Math.max(5,Math.min(bay.paintScreen.height - 5,pressSeat.y + delta.y)));
             const away = Math.hypot(pulledSeat.x - pressSeat.x,pulledSeat.y - pressSeat.y) > 11;
             magnet = away ? bay.registry?.nearest(plugId,pulledSeat,pulledSeat,13,
                 fitKind) ?? null : null;
@@ -250,8 +292,18 @@ PanelWindow {
             if (!dropped) { magnet = null; return; }
             const back = homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
-            if (!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind)))
-                bay.registry?.detach(plugId);
+            const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind));
+            if (!fitted) bay.registry?.detach(plugId);
+            if (launcherHandle && bay.launcherVisible && !fitted) {
+                const origin = bay.launcherFace;
+                const clearOfTopRail = origin.y > bay.paintScreen.height / 2
+                    || pulledSeat.y > origin.y + origin.height + 12;
+                movedAtLauncher = clearOfTopRail && !(pulledSeat.x >= origin.x - 12 && pulledSeat.x <= origin.x + origin.width + 12
+                    && pulledSeat.y >= origin.y - 12 && pulledSeat.y <= origin.y + origin.height + 12);
+                launcherParkedSeat = pulledSeat;
+                magnet = null;
+                return;
+            }
             parked = !back;
             parkedSeat = pulledSeat;
             magnet = null;

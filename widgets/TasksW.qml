@@ -14,6 +14,17 @@ import qs.services.hub
 PanelWindow {
     id: root
 
+    // Presentation only: a USB-C target is never an audio plug or a file action.
+    readonly property var usbCPatchPort: ({
+        id: "notes:usb-c",
+        connector: "usb-c",
+        point: Qt.point(root.margins.left + tasksFrame.x + notesUsbC.x + notesUsbC.width / 2,
+            root.margins.top + tasksFrame.y + notesUsbC.y + notesUsbC.height * 0.51),
+        outward: Qt.point(0, -1),
+        visible: !!root.screen && notesUsbC.visible,
+        screen: root.screen
+    })
+
     property var knowledgeReferenceOpener: null
     property bool menuOpen: false
     property real dockCenterX: 0
@@ -222,6 +233,23 @@ PanelWindow {
 
     // The focused frame alone handles keys. Do not use WindowShortcut:
     // TASKS editors retain Qt's native Tab/Enter/arrow ownership.
+
+    Image {
+        id: notesUsbC
+        objectName: "notesUsbCSocket"
+        parent: tasksFrame
+        width: 28
+        height: width * 8 / 34
+        x: (tasksFrame.width - width) / 2
+        y: -height + 0.15
+        z: 12
+        visible: root.menuOpen && root.activeMode.id === "notes"
+        enabled: false
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(56, 14)
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Notes USB-C receptacle (visual only)"
+    }
 
     WindowPanelFrame {
         id: tasksFrame

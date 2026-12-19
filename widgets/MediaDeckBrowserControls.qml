@@ -908,7 +908,7 @@ Item {
         x: Math.round(leftClear + (railWidth - width) / 2)
         y: Math.round(navigationRig.y + tuningJoystick.y + tuningJoystick.restCenterY - height / 2)
         width: Math.floor(Math.min(144, railWidth))
-        height: 53
+        height: 76
         visible: bay.moldedKeys && width >= 18
         enabled: false
         Accessible.ignored: true
@@ -946,24 +946,67 @@ Item {
                 color: "#17121a"
             }
         }
-        // Panasonic-style rails, not cut marks: each light ridge sits
-        // above a dark opening and almost reaches the rounded frame.
+        Canvas {
+            objectName: "mediaDeckSpeakerGrilleRecessedHash"
+            anchors.fill: parent
+            anchors.margins: 4
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                ctx.lineWidth = 1.05;
+                ctx.lineCap = "round";
+                // Staggered etched dashes form a second field underneath
+                // the horizontal front ribs, never a duplicate top stripe.
+                for (let row = 0; row * 5.8 < height; ++row) {
+                    const y = row * 5.8 + 3.85;
+                    for (let x = (row % 2 ? -1 : 3); x < width; x += 8) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = "#503b5b";
+                        ctx.moveTo(x, y + 2);
+                        ctx.lineTo(x + 3.5, y);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.strokeStyle = "#271d30";
+                        ctx.moveTo(x, y + 2.9);
+                        ctx.lineTo(x + 3.5, y + .9);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+        // An elevated rib casts onto the hashed bed before the next
+        // recessed dash comes into view. The light stays in our case palette.
         Repeater {
-            model: 13
-            delegate: Rectangle {
+            model: 12
+            delegate: Item {
                 required property int index
                 objectName: "mediaDeckSpeakerGrilleRib_" + index
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: speakerGrille.width - (index === 0 || index === 12 ? 10 : 7)
-                height: 2.25
-                y: 5 + index * 3.42
-                radius: .8
-                antialiasing: true
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "#948b99" }
-                    GradientStop { position: .3; color: "#c2bbc6" }
-                    GradientStop { position: .58; color: "#a49ba9" }
-                    GradientStop { position: 1; color: "#5a5261" }
+                width: speakerGrille.width - (index === 0 || index === 11 ? 10 : 7)
+                height: 2.65
+                y: 5 + index * 5.8
+                Rectangle {
+                    objectName: "mediaDeckSpeakerGrilleRibShadow"
+                    x: -1; y: 2.25
+                    width: parent.width + 1; height: 2.55
+                    radius: 1.1
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#d5100916" }
+                        GradientStop { position: 1; color: "#00100916" }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: .9
+                    antialiasing: true
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#877b92" }
+                        GradientStop { position: .32; color: "#a398ae" }
+                        GradientStop { position: .63; color: "#756880" }
+                        GradientStop { position: 1; color: "#493b55" }
+                    }
                 }
             }
         }

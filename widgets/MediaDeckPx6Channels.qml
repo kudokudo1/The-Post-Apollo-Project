@@ -13,6 +13,10 @@ Item {
     property var weatherPort: null
     readonly property string weatherPeer: weatherPort?.playbackPeer ?? ""
     property var empressOwner: null
+    property bool hasRecorderChannel: false
+    property var recorderPort: null
+    // Post-gain sample from the exact playing take. Never a sink or mic monitor.
+    property real recorderPlaybackPeak: 0
     property var insetPlastic: null
     property Item readoutHost: null
     property real screenWidth: Math.min(76, Math.max(52, Math.round(width * 0.43)))
@@ -26,7 +30,8 @@ Item {
     readonly property var systemNode: monitoring && backend?.ready === true ? backend.defaultAudioSink ?? null : null
     readonly property bool systemReady: systemNode?.ready === true && !!systemNode.audio
         && Number.isFinite(systemNode.audio.volume) && systemNode.audio.volume >= 0
-    readonly property var jackSlots: ({library: 0, radio: 1, weather: 2, empress: 3})
+    readonly property var jackSlots: ({recorder: 0, library: hasRecorderChannel ? 1 : 0, radio: hasRecorderChannel ? 2 : 1,
+        weather: hasRecorderChannel ? 3 : 2, empress: hasRecorderChannel ? 4 : 3})
     function jackCenter(channel) {
         return channel === "system" ? outputJackCenter : firstJackCenter + jackSlots[channel] * jackPitch;
     }
@@ -110,6 +115,7 @@ Item {
     }
 
     readonly property var channels: monitoring ? [
+        ...(hasRecorderChannel ? ["recorder"] : []),
         ...(libraryPeer ? ["library"] : []),
         ...(radioPeer ? ["radio"] : []),
         ...(weatherPort?.gainTicket && (weatherPort?.gainPercent ?? -1) >= 0 ? ["weather"] : []),
@@ -163,31 +169,35 @@ Item {
         required property string modelData
         required property int index
         readonly property bool system: modelData === "system"
+        readonly property bool recorder: modelData === "recorder"
         readonly property bool empress: modelData === "empress"
         readonly property bool radio: modelData === "radio"
         readonly property bool weather: modelData === "weather"
-        readonly property string label: system ? "SYSTEM OUTPUT" : empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
-        readonly property string shortLabel: system ? "SYS" : empress ? "EMP" : weather ? "WX" : radio ? "RAD" : "LIB"
-        readonly property string peer: system ? "" : weather ? bank.weatherPeer : radio ? bank.radioPeer : bank.libraryPeer
-        readonly property var node: system ? bank.systemNode : empress ? bank.empressNode
+        readonly property string label: system ? "SYSTEM OUTPUT" : recorder ? "PX-7 RECORDER" : empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
+        readonly property string shortLabel: system ? "SYS" : recorder ? "REC" : empress ? "EMP" : weather ? "WX" : radio ? "RAD" : "LIB"
+        readonly property string peer: system || recorder ? "" : weather ? bank.weatherPeer : radio ? bank.radioPeer : bank.libraryPeer
+        readonly property var node: recorder ? null : system ? bank.systemNode : empress ? bank.empressNode
             : bank.ownedNode(weather ? bank.weatherNodes : radio ? bank.radioNodes : bank.libraryNodes, peer, modelData)
         readonly property var audio: node?.ready ? node.audio : null
         readonly property string serial: Exact.serial(node?.properties?.["object.serial"])
-        readonly property var owner: system ? node : empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
-        readonly property var ticket: system ? node : empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
-        readonly property real volume: system ? (bank.systemReady ? node.audio.volume * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
+        readonly property var owner: recorder ? bank.recorderPort : system ? node : empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
+        readonly property var ticket: recorder ? owner?.mixerTicket : system ? node : empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
+        readonly property real volume: recorder ? owner?.mixerGainPercent ?? -1 : system ? (bank.systemReady ? node.audio.volume * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
             : weather ? owner?.gainPercent ?? -1 : owner?.gain ?? -1
-        readonly property bool canSet: bank.monitoring && (system ? bank.systemReady && !!serial : empress
+        readonly property bool canSet: bank.monitoring && (recorder ? !!ticket : system ? bank.systemReady && !!serial : empress
             ? !!ticket && !!serial && owner?.canSetVolume === true
             : weather ? !!ticket && volume >= 0 : owner?.available === true)
-        readonly property var muteTarget: bank.monitoring && !!serial && typeof audio?.muted === "boolean"
+        readonly property var muteTarget: recorder ? (canSet ? ticket : null)
+            : bank.monitoring && !!serial && typeof audio?.muted === "boolean"
             && (system ? node === bank.systemNode && node.properties?.["media.class"] === "Audio/Sink"
                 : empress ? !!ticket && owner?.audio === audio && bank.audioNodes.includes(node)
                 : !!peer)
             ? {node, audio, serial, ticket} : null
-        readonly property bool muted: muteTarget?.audio.muted === true
+        readonly property bool muted: recorder ? owner?.mixerMuted === true : muteTarget?.audio.muted === true
         readonly property bool canToggleMute: !!muteTarget && (!empress || owner?.canMute === true)
         function toggleMute(target, previousMuted) {
+            if (recorder)
+                return canToggleMute && target === ticket && owner.requestMixerMute(target, previousMuted);
             if (!canToggleMute || target !== muteTarget || target.node !== node
                     || !node.ready || node.audio !== target.audio || target.audio.muted !== previousMuted
                     || Exact.serial(node.properties?.["object.serial"]) !== target.serial)
@@ -216,13 +226,14 @@ Item {
                     node.audio.volume = next / 100;
                 return;
             }
-            if (weather) owner.requestGain(next, ticket);
+            if (recorder) owner.requestMixerGain(next, ticket);
+            else if (weather) owner.requestGain(next, ticket);
             else owner.setGain(next);
         }
 
         Loader {
             id: ownedGain
-            active: bank.monitoring && !strip.system && !strip.empress && !strip.weather
+            active: bank.monitoring && !strip.system && !strip.empress && !strip.weather && !strip.recorder
             sourceComponent: bank.ownedGainFactory
         }
         Binding { target: ownedGain.item; property: "dedicatedOwnerPeer"; value: strip.peer; when: !!ownedGain.item }
@@ -307,7 +318,7 @@ Item {
             Accessible.role: Accessible.Indicator
             Accessible.name: strip.label + " live signal peak"
             readonly property int segments: 8
-            readonly property real currentPeak: peak.currentPeak
+            readonly property real currentPeak: strip.recorder ? bank.recorderPlaybackPeak : peak.currentPeak
             readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(segments *
                 Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
             Repeater {

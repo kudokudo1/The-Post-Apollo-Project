@@ -11,7 +11,7 @@ set -euo pipefail
 runtime="$1" root="$2"
 test ! -e /dev/snd && test ! -e /run/user
 export HOME="$runtime" XDG_RUNTIME_DIR="$runtime" PIPEWIRE_RUNTIME_DIR="$runtime"
-export XDG_CONFIG_HOME="$runtime/conf" XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache"
+export XDG_CONFIG_HOME="$runtime/conf" XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_STATE_HOME="$runtime/state"
 export PIPEWIRE_REMOTE=pipewire-0 PA_PATCHBAY_PRIVATE=1
 unset PULSE_SERVER DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS
 mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d"
@@ -27,7 +27,7 @@ test -S "$runtime/pipewire-0"
 wireplumber > "$runtime/wireplumber.log" 2>&1 &
 sleep .7
 timeout 20s python3 -B "$root/tests/media/test_socket_defined_audio_patch.py" || {
-  tail -20 "$runtime/pipewire.log" "$runtime/wireplumber.log" >&2
+  tail -n 20 "$runtime/pipewire.log" "$runtime/wireplumber.log" >&2
   exit 1
 }
 PRIVATE_BUS

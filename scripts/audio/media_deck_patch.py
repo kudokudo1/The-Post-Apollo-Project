@@ -98,10 +98,11 @@ def graph() -> list[dict]:
     return entries
 
 
-def resolve_node(entries: list[dict], endpoint: Endpoint, direction: str) -> int:
+def resolve_node(entries: list[dict], endpoint: Endpoint, socket: Socket) -> int:
     if not endpoint.name.startswith(PREFIX):
         raise ValueError("only fixture-owned endpoints may be patched")
-    expected = "Stream/Output/Audio" if direction == "out" else "Audio/Sink"
+    expected = ("Audio/Sink" if socket.direction == "in" or socket.id == "hifi:deck-out"
+                else "Stream/Output/Audio")
     exact = [x for x in entries if x["type"] == "PipeWire:Interface:Node"
              and props(x).get("node.name") == endpoint.name
              and props(x).get("object.serial") == endpoint.serial
@@ -111,7 +112,7 @@ def resolve_node(entries: list[dict], endpoint: Endpoint, direction: str) -> int
     return exact[0]["id"]
 
 
-def ports(entries: list[dict], node: int, direction: str) -> dict[str, int]:
+def ports(entries: list[dict], node: int, direction: str, *, monitor=False) -> dict[str, int]:
     found = {}
     for item in entries:
         if item["type"] != "PipeWire:Interface:Port":
@@ -119,6 +120,8 @@ def ports(entries: list[dict], node: int, direction: str) -> dict[str, int]:
         p = props(item)
         chan = p.get("audio.channel")
         if p.get("node.id") == node and p.get("port.direction") == direction and chan in CHANNELS:
+            if monitor and p.get("port.monitor") is not True:
+                continue
             if chan in found:
                 raise ValueError("ambiguous stereo port")
             found[chan] = item["id"]
@@ -150,9 +153,14 @@ class StereoPatchbay:
         if not output or not input_:
             raise ValueError("socket is declared but has no live fixture binding")
         snapshot = graph()
-        out_node = resolve_node(snapshot, output, "out")
-        in_node = resolve_node(snapshot, input_, "in")
-        out_ports, in_ports = ports(snapshot, out_node, "out"), ports(snapshot, in_node, "in")
+        out_node = resolve_node(snapshot, output, cable.output)
+        in_node = resolve_node(snapshot, input_, cable.input)
+        if out_node == in_node:
+            raise ValueError("a socket cannot feed its own bus")
+        # Deck Out is a stable stereo bus, not the current MPD stream.
+        # Repatching its monitor ports leaves the owned player and its queue alone.
+        out_ports = ports(snapshot, out_node, "out", monitor=cable.output.id == "hifi:deck-out")
+        in_ports = ports(snapshot, in_node, "in")
         pairs = {(out_ports[ch], in_ports[ch]) for ch in CHANNELS}
         before = links(snapshot)
         if any(x in out_ports.values() or y in in_ports.values() for x, y in before.values()):

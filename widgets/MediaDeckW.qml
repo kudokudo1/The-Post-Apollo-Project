@@ -2223,9 +2223,9 @@ PanelWindow {
                     GradientStop { position: 1; color: "#2a1f32" }
                 }
                 PathSvg {
-                    path: "M 1 .5 H " + (mixerTabMolding.width - 3)
+                    path: "M 3 .5 H " + (mixerTabMolding.width - 3)
                         + " L " + (mixerTabMolding.width - .5) + " 3 V " + (mixerTabMolding.height - .5)
-                        + " H .5 V 1 Z"
+                        + " H .5 V 3 Z"
                 }
             }
             Rectangle {
@@ -3364,18 +3364,56 @@ PanelWindow {
             width: Math.max(0, moduleFace.width - 20)
             height: Math.max(0, moduleFace.height - y - 13)
 
-            RecessedScreenPocket {
+            Item {
                 id: px6Screen
                 objectName: "mediaDeckSideMixerScreen"
-                housingPalette: deck.housingMaterial
                 anchors.left: parent.left
+                y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: Math.min(76, Math.max(52, Math.round(parent.width * 0.43)))
-                height: Math.min(parent.height, width + 16)
-                inset: 7
-                fillColor: Colors.dark
-                fillOpacity: 1
-                borderColor: moduleFace.recorderPanelInk
-                borderOpacity: 0.55
+                height: Math.max(0, Math.min(parent.height - y, width + 16))
+
+                Canvas {
+                    anchors.fill: parent
+                    readonly property color rimInk: Colors.cyan
+                    readonly property color recess: deck.housingMaterial.recess
+                    readonly property color lipLight: deck.housingMaterial.highlight
+                    onRimInkChanged: requestPaint()
+                    onRecessChanged: requestPaint()
+                    onLipLightChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+
+                    function outline(ctx, inset, cut) {
+                        const farX = width - inset, farY = height - inset;
+                        ctx.beginPath();
+                        ctx.moveTo(inset + cut, inset);
+                        ctx.lineTo(farX - cut, inset); ctx.lineTo(farX, inset + cut);
+                        ctx.lineTo(farX, farY - cut); ctx.lineTo(farX - cut, farY);
+                        ctx.lineTo(inset + cut, farY); ctx.lineTo(inset, farY - cut);
+                        ctx.lineTo(inset, inset + cut); ctx.closePath();
+                    }
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        if (width < 18 || height < 18) return;
+                        outline(ctx, 0.75, 6);
+                        const lip = ctx.createLinearGradient(0, 0, 0, height);
+                        lip.addColorStop(0, Qt.darker(recess, 1.7));
+                        lip.addColorStop(0.65, recess);
+                        lip.addColorStop(1, Qt.darker(lipLight, 1.4));
+                        ctx.fillStyle = lip; ctx.fill();
+                        ctx.lineWidth = 1;
+                        ctx.strokeStyle = Qt.alpha(rimInk, 0.47); ctx.stroke();
+                        outline(ctx, 4, 3);
+                        const glass = ctx.createLinearGradient(0, 0, 0, height);
+                        glass.addColorStop(0, "#21162b");
+                        glass.addColorStop(1, Colors.dark);
+                        ctx.fillStyle = glass; ctx.fill();
+                        ctx.strokeStyle = Qt.alpha(recess, 0.74); ctx.stroke();
+                    }
+                }
+
                 Item {
                     id: px6ScreenContent
                     anchors.fill: parent
@@ -3397,6 +3435,7 @@ PanelWindow {
                     readoutHost: px6ScreenContent
                     screenWidth: px6Screen.width
                     screenHeight: px6Screen.height
+                    screenTop: px6Screen.y
                     besideFaderTop: Math.ceil(moduleNameEtch.height + 11)
                 }
             }

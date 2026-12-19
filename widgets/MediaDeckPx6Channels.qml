@@ -15,6 +15,7 @@ Item {
     property Item readoutHost: null
     property real screenWidth: Math.min(76, Math.max(52, Math.round(width * 0.43)))
     property real screenHeight: Math.min(height, screenWidth + 16)
+    property real screenTop: 0
     property real besideFaderTop: 28
     readonly property Item readout: readoutHost || standaloneReadout
     readonly property bool besideScreen: width - screenWidth - 8 >= 89
@@ -121,7 +122,7 @@ Item {
         objectName: "mediaDeckPx6ChassisFaders"
         width: bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
         x: bank.besideScreen ? bank.screenWidth + 8 : 0
-        y: bank.besideScreen ? bank.besideFaderTop : bank.screenHeight + 8
+        y: bank.besideScreen ? bank.besideFaderTop : bank.screenTop + bank.screenHeight + 8
         height: Math.max(0, bank.height - y)
         Repeater {
             model: bank.channels

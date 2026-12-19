@@ -35,7 +35,8 @@ PanelWindow {
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
     signal systemMixerOpenRequested()
-    readonly property point systemMonitorJackPoint: mixerTopJack.visible && systemMixerAvailable
+    readonly property point systemMonitorJackPoint: mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width
+        && systemMixerAvailable
         ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2,
             margins.top + mixerTopJack.y + mixerTopJack.scaleFactor) : Qt.point(-1, -1)
     readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
@@ -1641,14 +1642,14 @@ PanelWindow {
         Region {
             x: recorderTab.x + recorderTab.thumbLeft - 1
             y: recorderTab.y
-            width: recorderTab.visible ? recorderTab.thumbWidth + 2 : 0
+            width: recorderTab.enabled ? recorderTab.thumbWidth + 2 : 0
             height: recorderTab.height
             intersection: Intersection.Combine
         }
         Region {
             x: recorderTab.x
             y: recorderTab.y + recorderTab.height - 7
-            width: recorderTab.visible ? recorderTab.width : 0
+            width: recorderTab.enabled ? recorderTab.width : 0
             height: 10
             intersection: Intersection.Combine
         }
@@ -1671,28 +1672,28 @@ PanelWindow {
         Region {
             x: mixerHangingMic.x + 2
             y: mixerHangingMic.y + 7
-            width: mixerHangingMic.visible ? Math.max(0, mixerHangingMic.width - 4) : 0
+            width: deck.mixerControlsReady && mixerHangingMic.visible ? Math.max(0, mixerHangingMic.width - 4) : 0
             height: Math.max(0, mixerHangingMic.height - 9)
             intersection: Intersection.Combine
         }
         Region {
             x: mixerHangingMic.x + Math.ceil(mixerHangingMic.width * 0.17)
             y: mixerHangingMic.y
-            width: mixerHangingMic.visible ? Math.floor(mixerHangingMic.width * 0.66) : 0
+            width: deck.mixerControlsReady && mixerHangingMic.visible ? Math.floor(mixerHangingMic.width * 0.66) : 0
             height: 7
             intersection: Intersection.Combine
         }
         Region {
             x: recorderHangingMic.x + 2
             y: recorderHangingMic.y + 7
-            width: recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
+            width: micPickHit.enabled && recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
             height: Math.max(0, recorderHangingMic.height - 9)
             intersection: Intersection.Combine
         }
         Region {
             x: recorderHangingMic.x + Math.ceil(recorderHangingMic.width * 0.17)
             y: recorderHangingMic.y
-            width: recorderHangingMic.visible ? Math.floor(recorderHangingMic.width * 0.66) : 0
+            width: micPickHit.enabled && recorderHangingMic.visible ? Math.floor(recorderHangingMic.width * 0.66) : 0
             height: 7
             intersection: Intersection.Combine
         }
@@ -2329,17 +2330,35 @@ PanelWindow {
         }
     }
 
+    // Hardware stays at chassis coordinates; the layer edges reveal it.
+    Item {
+        x: deckFrame.x + deckFrame.width
+        width: Math.max(0, deck.width - x)
+        height: deck.height
+        clip: true
+        z: 1
+        Item { id: mixerHardwareOrigin; x: -parent.x }
+    }
+    Item {
+        width: Math.max(0, deckFrame.x)
+        height: deck.height
+        clip: true
+        z: 1
+        Item { id: recorderHardwareOrigin }
+    }
+
     // A separate stepped mic housing. It draws outside the chassis and
     // opens the source picker without directly arming or routing audio.
     SidecarMicHousing {
         id: recorderHangingMic
         objectName: "mediaDeckRecorderMicrophoneGrille"
+        parent: recorderHardwareOrigin
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
-            + rightSidePanel.width - width - Math.round(rightSidePanel.width * 0.075)
+            + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
         y: rightSidePanel.y + rightSidePanel.height - 1
-        width: Math.max(18, Math.min(38, Math.round(rightSidePanel.width * 0.13)))
+        width: Math.max(18, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
-        visible: deck.recorderControlsReady && rightSidePanel.status === Loader.Ready && height >= 13
+        visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         ExternalContactShadow {
             objectName: "mediaDeckPx7MicContactShadow"
             corner: 4
@@ -2388,19 +2407,20 @@ PanelWindow {
     SidecarMicHousing {
         id: mixerHangingMic
         objectName: "mediaDeckPx6MicrophoneGrille"
-        x: sideMixerReveal.x + Math.round(deck.sideMixerWidth * 0.075)
+        parent: mixerHardwareOrigin
+        x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         y: sideMixerReveal.y + sideMixerReveal.height - 1
         width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
-        visible: deck.mixerControlsReady && sideMixerReveal.status === Loader.Ready && height >= 13
+        visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         ExternalContactShadow {
             corner: 4
             offsetX: 0.8
             offsetY: 1.65
             opacity: 0.58
         }
-        HoverHandler { id: mixerMicHover; blocking: false }
-        PointHandler { id: mixerMicPress; acceptedButtons: Qt.LeftButton }
+        HoverHandler { id: mixerMicHover; enabled: deck.mixerControlsReady; blocking: false }
+        PointHandler { id: mixerMicPress; enabled: deck.mixerControlsReady; acceptedButtons: Qt.LeftButton }
         ExternalHoverBleed {
             objectName: "mediaDeckPx6MicHoverBleed"
             anchors.topMargin: 6.5 - falloff
@@ -2577,18 +2597,19 @@ PanelWindow {
     Item {
         id: recorderTab
         objectName: "mediaDeckRecorderPositionTab"
+        parent: recorderHardwareOrigin
         width: 46
         height: 26
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) + deck.sidecarHardwareInset
         y: rightSidePanel.y - height + 1
-        visible: deck.recorderControlsReady && rightSidePanel.status === Loader.Ready
-        enabled: visible && !sideRecorderCapture.busy && sideRecorderCapture.phase === "idle"
+        visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready
+        enabled: visible && deck.recorderControlsReady && !sideRecorderCapture.busy && sideRecorderCapture.phase === "idle"
         z: 1
         readonly property int thumbWidth: 9
         readonly property int firstStop: 8
         readonly property int stopSpacing: 15
         readonly property int thumbLeft: firstStop + stopSpacing * deck.recorderInputPosition - Math.floor(thumbWidth / 2)
-        activeFocusOnTab: visible
+        activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: "PX-7 Record source: " + ["Microphone","Hi-Fi playback","PX-6 unavailable"][deck.recorderInputPosition]
         Accessible.onPressAction: cycle()
@@ -2733,13 +2754,14 @@ PanelWindow {
         }
     }
 
+    readonly property real mixerChassisOrigin: sideMixerReveal.x + sideMixerReveal.width - sideMixerWidth
     // Mirror the PX-7 selector's edge inset without crowding the screen at minimum width.
     readonly property int mixerJackRightInset: Math.min(sidecarHardwareInset,
-        Math.max(10, Math.floor((sideMixerReveal.width - 116) / 4) + 10))
-    readonly property real mixerJackOutCenter: sideMixerReveal.width - mixerJackRightInset - mixerJackPaintWidth / 2
-    readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerReveal.width * 0.28)))
+        Math.max(10, Math.floor((sideMixerWidth - 116) / 4) + 10))
+    readonly property real mixerJackOutCenter: sideMixerWidth - mixerJackRightInset - mixerJackPaintWidth / 2
+    readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerWidth * 0.28)))
     readonly property real mixerJackPitch: Math.max(0, Math.min(30,
-        (sideMixerReveal.width - (10 + mixerScreenWidth + 3) - mixerJackRightInset + 2) / 6))
+        (sideMixerWidth - (10 + mixerScreenWidth + 3) - mixerJackRightInset + 2) / 6))
     readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
     readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth, Math.floor(mixerJackPitch - 2)))
 
@@ -2747,6 +2769,7 @@ PanelWindow {
     Item {
         id: mixerTopJack
         objectName: "mediaDeckPx6TopJack35mm"
+        parent: mixerHardwareOrigin
         readonly property int naturalWidth: 30
         readonly property real scaleFactor: width / naturalWidth
         readonly property real seatY: sideMixerReveal.y + 1
@@ -2754,10 +2777,10 @@ PanelWindow {
         readonly property real naturalHeight: deck.jackHeadHeight + cordLength
         width: deck.mixerJackPaintWidth
         height: naturalHeight * scaleFactor
-        x: sideMixerReveal.x + deck.mixerJackOutCenter - width / 2
+        x: deck.mixerChassisOrigin + deck.mixerJackOutCenter - width / 2
         y: sideMixerReveal.y + scaleFactor - height
         z: 1
-        visible: width >= 5 && deck.mixerControlsReady && sideMixerReveal.status === Loader.Ready
+        visible: width >= 5 && sideMixerReveal.active && sideMixerReveal.status === Loader.Ready
 
         Item {
             width: mixerTopJack.naturalWidth
@@ -2791,7 +2814,7 @@ PanelWindow {
                     id: mixerTopJackOutputHit
                     objectName: "mediaDeckPx6OutputJack"
                     anchors.fill: mixerJackPlug
-                    enabled: mixerTopJack.visible && mixerJackPlug.status === Image.Ready && (deck.systemMixerAvailable || deck.hifiOutputCanOpen)
+                    enabled: deck.mixerControlsReady && mixerTopJack.visible && mixerJackPlug.status === Image.Ready && (deck.systemMixerAvailable || deck.hifiOutputCanOpen)
                     activeFocusOnTab: enabled || activeFocus
                     onEnabledChanged: if (!enabled && activeFocus) focus = false
                     hoverEnabled: enabled
@@ -2811,6 +2834,7 @@ PanelWindow {
 
     // Five source plugs sit to the left of PX-6 OUT.
     Repeater {
+        parent: mixerHardwareOrigin
         model: 5
         delegate: Item {
             id: mixerInputPlug
@@ -2819,7 +2843,7 @@ PanelWindow {
             readonly property real scaleFactor: mixerTopJack.scaleFactor
             width: deck.mixerJackPaintWidth
             height: mixerTopJack.height
-            x: sideMixerReveal.x + deck.mixerJackFirstCenter + (4 - index) * deck.mixerJackPitch - width / 2
+            x: deck.mixerChassisOrigin + deck.mixerJackFirstCenter + (4 - index) * deck.mixerJackPitch - width / 2
             y: sideMixerReveal.y + scaleFactor - height
             z: mixerTopJack.z
             visible: mixerTopJack.visible && width >= 5
@@ -2865,7 +2889,8 @@ PanelWindow {
             if (!recorderTopJack.visible || !mixerTopJack.visible) return "";
             const sx = recorderTopJack.x + recorderTopJack.width / 2;
             const sy = recorderTopJack.y + 1;
-            const ex = sideMixerReveal.x + deck.mixerJackFirstCenter;
+            const ex = deck.mixerChassisOrigin + deck.mixerJackFirstCenter;
+            if (sx >= deckFrame.x || ex < deckFrame.x + deckFrame.width) return "";
             const ey = mixerTopJack.y + 1;
             // Loop upward from each strain relief; they are inverted plugs.
             const top = Math.max(3, Math.min(sy, ey) - 14);
@@ -2886,7 +2911,8 @@ PanelWindow {
             if (inputSlot < 0 || !jackHousing.visible || !mixerTopJack.visible) return "";
             const sx = jackHousing.x + jackHousing.width / 2;
             const sy = Math.min(height - 4, jackHousing.y + jackHousing.height - 2);
-            const ex = sideMixerReveal.x + deck.mixerJackFirstCenter + inputSlot * deck.mixerJackPitch;
+            const ex = deck.mixerChassisOrigin + deck.mixerJackFirstCenter + inputSlot * deck.mixerJackPitch;
+            if (ex < deckFrame.x + deckFrame.width) return "";
             const ey = mixerTopJack.y + 1;
             const bottom = Math.min(height - 3, sy + 9);
             const top = Math.max(3, ey - 9);
@@ -2903,6 +2929,7 @@ PanelWindow {
     Item {
         id: recorderTopJack
         objectName: "mediaDeckRecorderTopJack35mm"
+        parent: recorderHardwareOrigin
         width: 30
         // The SVG has a transparent first pixel above its metal collar.
         readonly property real seatY: rightSidePanel.y + 1
@@ -2937,7 +2964,7 @@ PanelWindow {
             id: recorderTopJackOutputHit
             objectName: "mediaDeckPx7OutputJack"
             anchors.fill: recorderJackPlug
-            enabled: recorderTopJack.visible && recorderJackPlug.status === Image.Ready
+            enabled: deck.recorderControlsReady && recorderTopJack.visible && recorderJackPlug.status === Image.Ready
                 && !!rightSidePanel.item?.transport
             hoverEnabled: enabled
             activeFocusOnTab: enabled
@@ -3243,7 +3270,7 @@ PanelWindow {
             : recorderPanelHovered ? deck.externalHoverOrange : Colors.cyan
         HoverHandler {
             id: recorderChassisHover
-            enabled: moduleFace.showsTransport ? deck.rightSidePanelOpen : deck.mixerControlsReady
+            enabled: moduleFace.showsTransport ? deck.recorderControlsReady : deck.mixerControlsReady
             blocking: false
         }
         PointHandler {
@@ -3535,9 +3562,10 @@ PanelWindow {
 
             Loader {
                 anchors.fill: parent
-                active: px6FaceControls.visible && deck.menuOpen && deck.mixerControlsReady
+                active: px6FaceControls.visible && deck.menuOpen
                 asynchronous: true
                 sourceComponent: MediaDeckPx6Channels {
+                    keepHardwareVisible: true
                     monitoring: deck.menuOpen && deck.mixerControlsReady
                     libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
                     radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
@@ -4834,10 +4862,20 @@ PanelWindow {
         }
 
         Loader {
-            id: recorderControls
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                      leftMargin: 0; rightMargin: 0; bottomMargin: 2 }
+            id: recorderPiano
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
             height: deck.recorderTransportHeight
+            active: moduleFace.showsTransport
+            sourceComponent: MediaDeckRecorderPianoRow {
+                transport: recorderControls.item
+                capColor: mixerFace.anodizedBlack
+                panelFaceHeight: moduleFace.height
+            }
+        }
+
+        Loader {
+            id: recorderControls
+            anchors.fill: recorderPiano
             // First reveal the hardware, then incubate the transport off the
             // click path. Closing still releases it without keeping audio warm.
             active: moduleFace.showsTransport && deck.rightSidePanelOpen && deck.recorderSlide >= 0.35
@@ -4846,6 +4884,7 @@ PanelWindow {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"
                 panelOpen: deck.menuOpen && deck.recorderControlsReady
+                pianoOwner: recorderPiano.item
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 requestedOutputId: deck.recorderOutputDeviceId
                 mixerGainPercent: deck.recorderMixerGain

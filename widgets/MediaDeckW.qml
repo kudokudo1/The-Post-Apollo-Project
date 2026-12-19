@@ -3817,24 +3817,30 @@ PanelWindow {
                     }
                 }
 
-                // Score one notch across the metal only; the circular insert stays unbroken.
+                // One scribed line with a break where it crosses the matte insert.
                 Item {
+                    id: px6DialIndex
                     anchors.fill: parent
                     rotation: px6Dial.angle
-                    Rectangle {
-                        objectName: "mediaDeckPx6SelectorMetalNotch"
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        anchors.rightMargin: 2
-                        width: Math.max(1, (parent.width - px6DialDish.width) / 2 - 2.5)
-                        height: 1.4
-                        radius: 0.5
-                        color: "#24172b"
+                    Repeater {
+                        model: 2
                         Rectangle {
-                            x: 0.4
-                            y: parent.height
-                            width: Math.max(0, parent.width - 0.8)
-                            height: 0.55
-                            color: deck.recorderPlatterLip
+                            required property int index
+                            objectName: index === 0 ? "mediaDeckPx6SelectorMetalNotch"
+                                : "mediaDeckPx6SelectorOppositeNotch"
+                            x: index === 0 ? px6DialIndex.width - width - 2 : 2
+                            y: (px6DialIndex.height - height) / 2
+                            width: Math.max(1, (px6DialIndex.width - px6DialDish.width) / 2 - 2.5)
+                            height: 1.4
+                            radius: 0.5
+                            color: "#24172b"
+                            Rectangle {
+                                x: 0.4
+                                y: parent.height
+                                width: Math.max(0, parent.width - 0.8)
+                                height: 0.55
+                                color: deck.recorderPlatterLip
+                            }
                         }
                     }
                 }
@@ -3899,8 +3905,8 @@ PanelWindow {
                 x: Math.max(0, Math.round(deck.sideMixerWidth * 0.075)
                     + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
                 y: px6FaceControls.height - height
-                width: Math.min(50, deck.mixerScreenWidth)
-                height: 30
+                width: Math.min(54, deck.mixerScreenWidth)
+                height: Math.min(42, Math.floor(width * 0.80))
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available

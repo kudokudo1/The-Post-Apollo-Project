@@ -335,9 +335,9 @@ Item {
             id: muteKey
             objectName: "mediaDeckPx6Mute_" + strip.modelData
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            // Keep the existing portrait footprint and scoped mute ticket.
-            height: Math.max(18, Math.min(27, Math.floor(strip.height - 72)))
-            width: Math.min(22, height - 4, Math.max(0, strip.width - 1))
+            // Grow mostly vertically without taking travel from a compact fader.
+            height: Math.max(19, Math.min(37, Math.floor(strip.height - 72)))
+            width: Math.min(25, height - 6, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
             available: !!target
             enabled: interactive

@@ -1718,6 +1718,19 @@ PanelWindow {
     property bool recorderInputPickerOpen: false
     property bool recorderOutputPickerOpen: false
     property string recorderOutputDeviceId: ""
+    readonly property bool receiverReplayPatchArmed: Quickshell.env("POST_APOLLO_RECEIVER_PATCH") === "1"
+    MediaDeckReceiverReplayPatch {
+        id: receiverReplayPatch
+        objectName: "mediaDeckReceiverReplayPatch"
+        armed: deck.receiverReplayPatchArmed
+        replay: rightSidePanel.item?.transport ?? null
+    }
+    function dropRecorderReplayOnReceiver(point) {
+        if (!receiverReplayPatch.armed || receiverReveal < 0.995 || !receiverSocketBank.visible)
+            return false;
+        const index = receiverSocketBank.dropIndex(point);
+        return index >= 0 && receiverReplayPatch.attach(index);
+    }
     // Keep these choices while the recorder face incubates or closes.
     property int recorderMixerGain: 100
     property bool recorderMixerMuted: false
@@ -1730,7 +1743,13 @@ PanelWindow {
     }
     function chooseRecorderOutput(id) {
         const owner = rightSidePanel.item?.transport;
-        if (!recorderOutputPickerOpen || owner?.canSelectPlaybackOutput(id) !== true) return false;
+        if (!recorderOutputPickerOpen || !owner) return false;
+        if (id === receiverReplayPatch.unplugChoice) {
+            if (!receiverReplayPatch.unplug()) return false;
+            recorderOutputPickerOpen = false;
+            return true;
+        }
+        if (owner.canSelectPlaybackOutput(id) !== true || !receiverReplayPatch.useNormalOutput()) return false;
         recorderOutputDeviceId = id;
         recorderOutputPickerOpen = false;
         return true;
@@ -2317,8 +2336,11 @@ PanelWindow {
             plugDragLayer.offset = Qt.point(mountAtPress.x + delta.x - housing.x,
                 mountAtPress.y + delta.y - housing.y);
         }
-        onPullEnded: {
-            if (plugDragLayer.owner === jackGesture) plugDragLayer.owner = null;
+        onPullEnded: (position, dropped) => {
+            if (plugDragLayer.owner !== jackGesture) return;
+            if (dropped && housing === recorderTopJack)
+                deck.dropRecorderReplayOnReceiver(position);
+            plugDragLayer.owner = null;
         }
     }
 
@@ -3468,6 +3490,7 @@ PanelWindow {
         startScale: recorderExposed ? 1 : mixerTopJack.scaleFactor
         endScale: mixerExposed ? mixerTopJack.scaleFactor : 1
         run: {
+            if (receiverReplayPatch.requiresSocket && !recorderExposed) return "";
             if (!recorderExposed && !mixerExposed) return "";
             const start = deck.plugDragOffset(recorderTopJack.objectName);
             const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
@@ -3475,6 +3498,14 @@ PanelWindow {
             const mixerY = mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor;
             const from = deck.cablePoint(recorderX + start.x, recorderY + start.y);
             const to = deck.cablePoint(mixerX + end.x, mixerY + end.y);
+            if (receiverReplayPatch.requiresSocket) {
+                if (receiverReplayPatch.slot < 0) return "";
+                if (!receiverSocketBank.visible || deck.receiverReveal < 0.95)
+                    return deck.leadIntoCase(from, deck.cablePoint(recorderX, recorderY), -1, beingPulled);
+                const receiver = receiverSocketBank.socketCenter(receiverReplayPatch.slot);
+                return "M " + deck.cablePair(from) + " C " + from.x + " " + (from.y - 28)
+                    + " " + (receiver.x + 42) + " " + receiver.y + " " + deck.cablePair(receiver);
+            }
             if (!mixerExposed)
                 return deck.leadIntoCase(from, deck.cablePoint(recorderX, recorderY), -1, beingPulled);
             if (!recorderExposed)
@@ -5908,6 +5939,9 @@ PanelWindow {
                 pianoOwner: recorderPiano.item
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 requestedOutputId: deck.recorderOutputDeviceId
+                socketOutputRequired: receiverReplayPatch.requiresSocket
+                socketOutputId: receiverReplayPatch.deviceId
+                socketPatchAttached: receiverReplayPatch.slot >= 0
                 mixerGainPercent: deck.recorderMixerGain
                 mixerMuted: deck.recorderMixerMuted
                 onMixerGainRequested: percent => deck.recorderMixerGain = percent
@@ -6197,6 +6231,18 @@ PanelWindow {
         // Keep all seven in the open bay. Only the reveal clip moves during a slide.
         readonly property real socketPitch: (deck.receiverBayOpenHeight
             - 2 * deck.receiverSocketEndClearance - socketHeight) / (sockets - 1)
+        function socketCenter(index) {
+            return Qt.point(x + deck.receiverSocketNativeWidth * socketScale / 2,
+                y + deck.receiverBayOpenHeight / 2 + deck.receiverSocketDownshift
+                    + (index - (sockets - 1) / 2) * socketPitch);
+        }
+        function dropIndex(point) {
+            if (socketPitch <= 0 || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+                    || Math.abs(point.x - socketCenter(0).x) > 14) return -1;
+            const index = Math.round((point.y - socketCenter(0).y) / socketPitch);
+            if (index < 0 || index >= sockets) return -1;
+            return Math.abs(point.y - socketCenter(index).y) <= Math.min(16, socketPitch * 0.46) ? index : -1;
+        }
 
         Repeater {
             model: receiverSocketBank.sockets
@@ -6207,6 +6253,15 @@ PanelWindow {
                 height: receiverSocketBank.socketHeight
                 y: (deck.receiverBayOpenHeight - height) / 2 + deck.receiverSocketDownshift
                    + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Colors.cyan
+                    opacity: receiverReplayPatch.replay?.outputRouteReady ? 0.8 : 0.3
+                    visible: receiverReplayPatch.slot === index && receiverReplayPatch.requiresSocket
+                }
             }
         }
     }

@@ -2,10 +2,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// Artwork only. Both controls already refer to the desktop's current default sink.
+// Artwork only. SYS and Weather use the same cross-window plug and lead.
 PanelWindow {
     id: overlay
-    objectName: "mediaDeckSystemMonitorLead"
+    objectName: weatherLink ? "mediaDeckWeatherRadioLead" : "mediaDeckSystemMonitorLead"
+    property bool weatherLink: false
     required property var deckWindow
     required property var mixerWindow
     // Rectangles describe the real painted faces in source-output coordinates.
@@ -31,11 +32,14 @@ PanelWindow {
     readonly property bool modernDeck: !!deckWindow && ("desktopTopReservation" in deckWindow)
     readonly property real deckTopReservation: modernDeck ? deckWindow.desktopTopReservation : 0
     readonly property point seatedTipPoint: fromLayerSpace(
-        deckWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1), deckTopReservation)
+        (weatherLink ? deckWindow?.weatherRadioLeadMouthPoint : deckWindow?.systemMonitorJackPoint)
+            ?? Qt.point(-1, -1), deckTopReservation)
     readonly property point plugMouthPoint: fromLayerSpace(
-        deckWindow?.systemMonitorLeadMouthPoint ?? Qt.point(-1, -1), deckTopReservation)
+        (weatherLink ? deckWindow?.weatherRadioLeadMouthPoint : deckWindow?.systemMonitorLeadMouthPoint)
+            ?? Qt.point(-1, -1), deckTopReservation)
     readonly property point mixerPoint: fromLayerSpace(
-        mixerWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1), modernDeck ? topReservationFor(mixerWindow) : 0)
+        (weatherLink ? mixerWindow?.weatherRadioPatchJackPoint : mixerWindow?.systemMonitorJackPoint)
+            ?? Qt.point(-1, -1), modernDeck ? topReservationFor(mixerWindow) : 0)
     function pointOnSource(point) {
         return !!sourceScreen && point.x >= 4 && point.y >= 4
             && point.x < sourceScreen.width && point.y < sourceScreen.height;
@@ -44,17 +48,19 @@ PanelWindow {
     readonly property point sourcePoint: useMouth ? plugMouthPoint : seatedTipPoint
     readonly property bool sourceVisible: deckWindow?.menuOpen === true && pointOnSource(sourcePoint)
     // Do not retire the local stub until the seamless replacement is mapped.
-    readonly property bool paintsFromMouth: useMouth && canReach && backingWindowVisible
+    readonly property bool paintsFromMouth: (weatherLink || useMouth) && canReach && backingWindowVisible
     readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
         && mixerWindow?.menuOpen === true
     readonly property int plugHeadLength: 47
     readonly property int plugHeadWidth: 30
-    readonly property bool hasMixerPlug: mixerWindow?.systemMonitorRemovablePlug === true
+    readonly property bool hasMixerPlug: weatherLink || mixerWindow?.systemMonitorRemovablePlug === true
     readonly property point dockedMixerMouth: Qt.point(mixerPoint.x - (hasMixerPlug ? plugHeadLength - 1 : 0), mixerPoint.y)
     // When the jack can be approached from the left, retain the actual Mixer endpoint.
     readonly property bool directRoute: sourceVisible && mixerOnSource
-        && dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22) && mixerPoint.y >= 4
-        && sourcePoint.y >= mixerPoint.y + 12
+        && (weatherLink ? (mixerPlugPulled || deckWindow?.weatherRadioPlugInHand === true
+                || dockedMixerMouth.x >= sourcePoint.x + 12)
+            : dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)) && mixerPoint.y >= 4
+        && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)
         && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
@@ -110,13 +116,13 @@ PanelWindow {
     }
 
     MediaDeckRubberLead {
-        objectName: "mediaDeckSystemMonitorCablePaint"
-        readonly property real pullMargin: overlay.mixerPlugPulled ? 68 : 0
+        objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
+        readonly property real pullMargin: overlay.mixerPlugPulled || overlay.weatherLink ? 68 : 0
         x: Math.min(overlay.sourcePoint.x, overlay.destinationPoint.x) - 4 - pullMargin
         y: Math.min(overlay.sourcePoint.y, overlay.destinationPoint.y) - 4 - pullMargin
         width: Math.max(0, Math.max(overlay.sourcePoint.x, overlay.destinationPoint.x) - x + 4)
         height: Math.max(0, Math.max(overlay.sourcePoint.y, overlay.destinationPoint.y) - y + 3)
-        startScale: overlay.deckWindow?.systemMonitorJackScale ?? 1
+        startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: 1
         run: {
             if (!overlay.canReach) return "";
@@ -124,6 +130,12 @@ PanelWindow {
             const sy = overlay.sourcePoint.y - y;
             const dx = overlay.destinationPoint.x - x;
             const dy = overlay.destinationPoint.y - y;
+            if (overlay.weatherLink && overlay.directRoute) {
+                const lift = Math.max(18, Math.min(60, sy - 6, Math.hypot(dx - sx, dy - sy) * .35));
+                const approach = Math.max(18, Math.min(60, Math.abs(dx - sx) * .45));
+                return "M " + sx + " " + sy + " C " + sx + " " + (sy - lift)
+                    + " " + (dx - approach) + " " + dy + " " + dx + " " + dy;
+            }
             if (overlay.mixerPlugPulled) {
                 // The cable leaves SYS upward, and enters the back of the
                 // horizontal Mixer barrel even when carried past the source.
@@ -139,13 +151,13 @@ PanelWindow {
             // flush at the dock face without covering any of the launcher.
             const bend = Math.min(85, (sy - 4) * 0.42);
             return "M " + sx + " " + sy + " C " + sx + " " + (sy - bend)
-                + " " + dx + " " + (4 + bend) + " " + dx + " 4";
+                + " " + dx + " " + (dy + bend) + " " + dx + " " + dy;
         }
     }
 
     Item {
         id: mixerPlug
-        objectName: "apolloMixerRemovableSystemPlug"
+        objectName: overlay.weatherLink ? "weatherStationRemovableRadioPlug" : "apolloMixerRemovableSystemPlug"
         width: overlay.plugHeadLength
         height: overlay.plugHeadWidth
         x: overlay.movingMixerSeat.x - width
@@ -158,14 +170,14 @@ PanelWindow {
             rotation: 90
             MediaDeckJackContactPin {
                 id: mixerPlugPin
-                objectName: "apolloMixerPulledSystemPlugContactPin"
+                objectName: overlay.weatherLink ? "weatherStationPulledRadioPlugContactPin" : "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
                 visible: overlay.mixerPlugPulled
             }
             MediaDeckJackBarrel {
-                objectName: "apolloMixerSystemPlugBarrel"
-                grainObjectName: "apolloMixerSystemPlugGrain"
+                objectName: overlay.weatherLink ? "weatherStationRadioPlugBarrel" : "apolloMixerSystemPlugBarrel"
+                grainObjectName: overlay.weatherLink ? "weatherStationRadioPlugGrain" : "apolloMixerSystemPlugGrain"
                 anchors.fill: parent
             }
         }
@@ -173,14 +185,14 @@ PanelWindow {
 
     MediaDeckJackPullArea {
         id: mixerGrip
-        objectName: "apolloMixerSystemPlugDrag"
+        objectName: overlay.weatherLink ? "weatherStationRadioPlugDrag" : "apolloMixerSystemPlugDrag"
         x: overlay.mixerPoint.x - width
         y: overlay.mixerPoint.y - height / 2
         width: overlay.plugHeadLength
         height: overlay.plugHeadWidth
         enabled: overlay.mixerPlugVisible
         pointerSpace: overlay.contentItem
-        Accessible.name: "Apollo Mixer system-monitor plug"
+        Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
         property point offset: Qt.point(0, 0)
         onPullMoved: delta => {
             const screen = overlay.sourceScreen;

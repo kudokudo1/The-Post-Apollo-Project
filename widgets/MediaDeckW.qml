@@ -44,6 +44,21 @@ PanelWindow {
         ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
             systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
     property bool systemMonitorLeadDrawn: false
+    property bool weatherRadioLeadDrawn: false
+    // The five input delegates are indexed right-to-left. WX is strip 3
+    // in the fixed REC, LIB, RAD, WX, EMP, SYS bank.
+    readonly property int weatherJackDelegate: 4 - 3
+    readonly property Item weatherRadioJack: mixerSourcePlugItems[weatherJackDelegate] ?? null
+    readonly property real weatherRadioJackScale: weatherRadioJack?.scaleFactor ?? 1
+    readonly property point weatherRadioLeadMouthPoint: {
+        const jack = weatherRadioJack;
+        if (!jack?.pullable) return Qt.point(-1, -1);
+        const offset = plugDragOffset(jack.objectName);
+        return Qt.point(margins.left + jack.x + jack.width / 2 + offset.x,
+            margins.top + jack.y + (mixerTopJack.cordLength + 1) * weatherRadioJackScale + offset.y);
+    }
+    readonly property bool weatherRadioPlugInHand:
+        !!weatherRadioJack && plugDragLayer.grab?.housing === weatherRadioJack
     // Supplied by the desktop for this output only. The deck itself is
     // placed inside the bar's exclusive zone; its drag preview ignores it.
     property real desktopTopReservation: 0
@@ -2342,6 +2357,7 @@ PanelWindow {
 
     function hasContinuousPlugCord(name) {
         if (name === mixerTopJack.objectName) return systemMonitorLeadDrawn;
+        if (name === weatherRadioJack?.objectName) return weatherRadioLeadDrawn;
         if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
             return !!recorderPatchLead.run;
         return (name === jackHousing.objectName || name === hifiPatchLead.targetPlugName) && !!hifiPatchLead.run;

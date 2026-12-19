@@ -8,11 +8,15 @@ Column {
     id: familyRail
     property var navigator: null
     spacing: 6
+    property Item toolsButton: null
+    readonly property real toolsBottom: toolsButton ? y + toolsButton.y + toolsButton.height : -1
 
     Repeater {
         model: Workspace.FAMILIES
         delegate: ModeButton {
+            id: familyButton
             required property var modelData
+            Component.onCompleted: if (modelData.id === "tools") familyRail.toolsButton = familyButton
             width: familyRail.width
             height: 48
             textOnly: true

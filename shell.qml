@@ -1848,6 +1848,7 @@ PanelWindow {
         // Weather
 
         Item {
+            id: weatherDockHost
             width: weatherButton.implicitWidth
             height: weatherButton.implicitHeight
 
@@ -2050,6 +2051,26 @@ PanelWindow {
         // Both changes can be landed separately without hiding an old stub.
         when: !!systemMonitorLead.deckWindow && ("systemMonitorLeadDrawn" in systemMonitorLead.deckWindow)
         value: systemMonitorLead.paintsFromMouth
+    }
+
+    MediaDeckSystemMonitorLead {
+        id: weatherRadioLead
+        weatherLink: true
+        deckWindow: sharedMediaDock.systemMonitorDeck
+        mixerWindow: weatherStationWindow
+        dockScreen: systemMonitorLead.dockScreen
+        dockTopReservation: systemMonitorLead.dockTopReservation
+        mixerLauncherFace: weatherButton.visible
+            ? Qt.rect(shellRoot.margins.left + rightModules.x + weatherDockHost.x + weatherButton.x,
+                shellRoot.margins.top + rightModules.y + weatherDockHost.y + weatherButton.y,
+                weatherButton.width, weatherButton.height) : Qt.rect(0, 0, 0, 0)
+    }
+
+    Binding {
+        target: weatherRadioLead.deckWindow
+        property: "weatherRadioLeadDrawn"
+        when: !!weatherRadioLead.deckWindow
+        value: weatherRadioLead.paintsFromMouth
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

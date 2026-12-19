@@ -181,6 +181,13 @@ jobs:
                       if (fixture.step === 1) {
                           const chooser = fixture.find(root, "objectName", "mpris-choose-player");
                           if (!chooser || !chooser.visible || !chooser.available) return;
+                          const corner = chooser.mapToItem(root, 0, 0);
+                          const bottom = corner.y + chooser.height;
+                          if (corner.y < 0 || bottom > root.height || bottom + deck.dragScreenTop > deck.screen.height) {
+                              console.error("HIFI_PLAYER_PICKER_CLIPPED", corner.y, bottom, root.height, deck.screen.height);
+                              Qt.exit(1);
+                              return;
+                          }
                           pointer.mouseClick(chooser, chooser.width / 2, chooser.height / 2);
                           fixture.step++;
                           return;

@@ -230,6 +230,60 @@ PanelWindow {
                 fillFace ? { top: t, bottom: b, pressed: pressedPaint } : null);
         }
     }
+    // Local low-contrast contact shadows. Move the paint with its cap rather
+    // than stacking a second case cast or sampling the whole shell.
+    component ExternalContactShadow: Canvas {
+        property real offsetX: 1.0
+        property real offsetY: 2.0
+        property real contourWidth: parent.width
+        property real contourHeight: parent.height
+        property real corner: 3
+        property var traceContour: null
+        readonly property int overscan: 5
+        x: offsetX - overscan
+        y: offsetY - overscan
+        width: contourWidth + 2 * overscan
+        height: contourHeight + 2 * overscan
+        z: -1
+        opacity: 0.72
+        onVisibleChanged: if (visible) requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            const w = contourWidth, h = contourHeight;
+            if (w <= 0 || h <= 0) return;
+            ctx.translate(overscan, overscan);
+            if (traceContour) {
+                traceContour(ctx, w, h);
+            } else {
+                const l = 0.6, t = 0.6, r = w - l, b = h - t;
+                const c = Math.max(0, Math.min(corner, (r - l) / 2, (b - t) / 2));
+                ctx.beginPath();
+                ctx.moveTo(l+c, t);
+                ctx.lineTo(r-c, t);
+                ctx.quadraticCurveTo(r, t, r, t+c);
+                ctx.lineTo(r, b-c);
+                ctx.quadraticCurveTo(r, b, r-c, b);
+                ctx.lineTo(l+c, b);
+                ctx.quadraticCurveTo(l, b, l, b-c);
+                ctx.lineTo(l, t+c);
+                ctx.quadraticCurveTo(l, t, l+c, t);
+                ctx.closePath();
+            }
+            ctx.lineJoin = "round";
+            for (const [size, alpha] of [[8, .035], [6, .05], [4, .075], [2, .10]]) {
+                ctx.lineWidth = size;
+                ctx.strokeStyle = Qt.rgba(.04, .024, .06, alpha);
+                ctx.stroke();
+            }
+            ctx.fillStyle = Qt.rgba(.04, .024, .06, .27);
+            ctx.fill();
+        }
+    }
+
     // One face texture, shared by the two screen pockets and the search glass.
     component HiFiGlassFace: Item {
         id: glass
@@ -2039,6 +2093,13 @@ PanelWindow {
         width: Math.max(18, Math.min(38, Math.round(rightSidePanel.width * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready && height >= 13
+        ExternalContactShadow {
+            objectName: "mediaDeckPx7MicContactShadow"
+            corner: 4
+            offsetX: 0.8
+            offsetY: 1.65
+            opacity: 0.58
+        }
         readonly property bool canToggleInputPicker: recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing
         readonly property bool hoverAccent: micPickHit.enabled && micPickHit.containsMouse && !micPickHit.pressed
         ExternalHoverBleed {
@@ -2197,6 +2258,13 @@ PanelWindow {
                 anchors.fill: parent
                 Rectangle {
                     objectName: "mediaDeckRecorderMemoLatchCap"
+                    ExternalContactShadow {
+                        objectName: "mediaDeckPx7MemoLatchContactShadow"
+                        corner: 2
+                        offsetX: 0.65
+                        offsetY: 1.25
+                        opacity: 0.55
+                    }
                     x: recorderLatchKey.capInset ? 4 : 1
                     y: 2
                     width: parent.width - x
@@ -2301,6 +2369,13 @@ PanelWindow {
         Shape {
             id: recorderTabThumb
             objectName: "mediaDeckRecorderPositionTabThumb"
+            ExternalContactShadow {
+                objectName: "mediaDeckPx7SelectorContactShadow"
+                corner: 2.5
+                offsetX: 0.85
+                offsetY: 1.55
+                opacity: 0.56
+            }
             x: recorderTab.thumbLeft
             y: thumbPointer.pressed ? 2 : 0
             width: recorderTab.thumbWidth
@@ -2376,6 +2451,24 @@ PanelWindow {
         z: 1
         visible: recorderTab.visible
 
+        ExternalContactShadow {
+            objectName: "mediaDeckPx7JackContactShadow"
+            contourHeight: deck.jackHeadHeight - 5
+            contourWidth: recorderTopJack.width - 5
+            // Parent is rotated: negative local offsets cast down/right.
+            offsetX: -0.4
+            offsetY: -0.65
+            opacity: 0.64
+            traceContour: (ctx, w, h) => {
+                ctx.beginPath();
+                ctx.moveTo(6, 2); ctx.lineTo(w, 2);
+                ctx.lineTo(w + 2, 7); ctx.lineTo(w + 2, h * 0.63);
+                ctx.lineTo(w * 0.72, h * 0.78); ctx.lineTo(w * 0.72, h);
+                ctx.lineTo(w * 0.47, h); ctx.lineTo(w * 0.43, h * 0.78);
+                ctx.lineTo(4, h * 0.66); ctx.lineTo(4, 8);
+                ctx.closePath();
+            }
+        }
         HiFiJackTwinCord {
             objectName: "mediaDeckRecorderTopJackCord"
             anchors.horizontalCenter: parent.horizontalCenter
@@ -2447,6 +2540,30 @@ PanelWindow {
             id: rockerMetal
             objectName: "mediaDeckRecorderRockerFace"
             anchors.fill: parent
+            function traceLever(ctx, w, h) {
+                const mid = h / 2;
+                const rail = w - 12;
+                ctx.beginPath();
+                ctx.moveTo(1, 8);
+                ctx.quadraticCurveTo(1, 1, 6, 1);
+                ctx.quadraticCurveTo(rail, 1, rail, 8);
+                ctx.lineTo(rail, mid - 21);
+                ctx.quadraticCurveTo(rail, mid - 10, w - 8, mid - 10);
+                ctx.quadraticCurveTo(w - 5, mid - 8, w - 5, mid);
+                ctx.quadraticCurveTo(w - 5, mid + 8, w - 8, mid + 10);
+                ctx.quadraticCurveTo(rail, mid + 10, rail, mid + 21);
+                ctx.lineTo(rail, h - 8);
+                ctx.quadraticCurveTo(rail, h - 1, 6, h - 1);
+                ctx.quadraticCurveTo(1, h - 1, 1, h - 8);
+                ctx.closePath();
+            }
+            ExternalContactShadow {
+                objectName: "mediaDeckPx7RockerContactShadow"
+                traceContour: rockerMetal.traceLever
+                offsetX: 0.9
+                offsetY: 2.1
+                opacity: 0.7
+            }
             transform: Rotation {
                 origin.x: recorderRocker.pivotX
                 origin.y: recorderRocker.pivotY
@@ -2463,19 +2580,7 @@ PanelWindow {
                 ctx.reset();
                 const mid = height / 2;
                 const rail = width - 12;
-                ctx.beginPath();
-                ctx.moveTo(1, 8);
-                ctx.quadraticCurveTo(1, 1, 6, 1);
-                ctx.quadraticCurveTo(rail, 1, rail, 8);
-                ctx.lineTo(rail, mid - 21);
-                ctx.quadraticCurveTo(rail, mid - 10, width - 8, mid - 10);
-                ctx.quadraticCurveTo(width - 5, mid - 8, width - 5, mid);
-                ctx.quadraticCurveTo(width - 5, mid + 8, width - 8, mid + 10);
-                ctx.quadraticCurveTo(rail, mid + 10, rail, mid + 21);
-                ctx.lineTo(rail, height - 8);
-                ctx.quadraticCurveTo(rail, height - 1, 6, height - 1);
-                ctx.quadraticCurveTo(1, height - 1, 1, height - 8);
-                ctx.closePath();
+                traceLever(ctx, width, height);
                 const metal = ctx.createLinearGradient(1, 0, width, 0);
                 metal.addColorStop(0, "#352939");
                 metal.addColorStop(0.14, "#6d6072");
@@ -4102,6 +4207,13 @@ PanelWindow {
         Rectangle {
             id: sideMixerCap
             objectName: "mediaDeckSideMixerKeyCap"
+            ExternalContactShadow {
+                objectName: "mediaDeckPx6SideKeyContactShadow"
+                corner: 3
+                offsetX: 0.65
+                offsetY: 1.6
+                opacity: 0.58
+            }
             width: parent.width
             height: parent.height
             x: sideMixerKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
@@ -4166,6 +4278,13 @@ PanelWindow {
         Rectangle {
             id: rightSidePanelCap
             objectName: "mediaDeckRightPanelKeyCap"
+            ExternalContactShadow {
+                objectName: "mediaDeckPx7SideKeyContactShadow"
+                corner: 3
+                offsetX: 0.65
+                offsetY: 1.6
+                opacity: 0.58
+            }
             width: parent.width
             height: parent.height
             x: rightSidePanelKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0

@@ -26,6 +26,8 @@ Item {
         return false;
     }
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
+    readonly property real takePlaybackRate: player.mediaStatus === MediaPlayer.StalledMedia
+        || player.mediaStatus === MediaPlayer.LoadingMedia ? 0 : player.playbackRate
     readonly property bool replayPaused: player.playbackState === MediaPlayer.PausedState
     readonly property var savedTakes: recordPort?.savedTakes || []
     property string selectedTake: ""

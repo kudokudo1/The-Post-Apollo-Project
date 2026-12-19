@@ -2970,7 +2970,7 @@ PanelWindow {
         return {point: Qt.point(lip.x + margins.left + lip.nx * 6, lip.y + dragScreenTop + lip.ny * 6),
             axis: Qt.point(-lip.nx, -lip.ny)};
     }
-    function paintedSpeakerLip(collar) {
+    function paintedJackLip(collar) {
         if (!collar) return null;
         const point = collar.mapToItem(deck.contentItem, collar.width / 2, collar.paintedBottomLip);
         return Qt.point(point.x + margins.left, point.y + dragScreenTop);
@@ -2983,7 +2983,10 @@ PanelWindow {
                 const home = grip.housing.objectName;
                 const visible = deck.patchSocketExposed(grip);
                 const axis = patchSockets.normal(grip.homeAngle);
-                const lip = receiverSendPlugItems.includes(grip.housing)
+                const isSidecarCollar = home === mixerTopJack.objectName || home === recorderTopJack.objectName
+                    || mixerSourcePlugItems.includes(grip.housing);
+                const lip = isSidecarCollar && grip.fixedCollar ? deck.paintedJackLip(grip.fixedCollar)
+                    : receiverSendPlugItems.includes(grip.housing)
                     ? Qt.point(receiverSendRail.socketSeatX + deck.margins.left, grip.homeSeat.y)
                     // Horizontal collar art ends about six scaled pixels
                     // along its outward axis; overlap its antialiased edge.
@@ -2991,7 +2994,7 @@ PanelWindow {
                                grip.homeSeat.y + axis.y * 5.4 * grip.paintScale);
                 const retreat = deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
-                    jointPoint: lip, speakerLip: paintedSpeakerLip(grip.fixedCollar),
+                    jointPoint: lip, speakerLip: paintedJackLip(grip.fixedCollar),
                     angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
                     retreatPoint: retreat.point, retreatAxis: retreat.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
@@ -3023,14 +3026,14 @@ PanelWindow {
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height / 2),
                 jointPoint: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
-                speakerLip: paintedSpeakerLip(hifiSpeakerAux), angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
+                speakerLip: paintedJackLip(hifiSpeakerAux), angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
             if (!socket.visible) continue;
             const center = socket.x + socket.width / 2 + margins.left;
             rows.push({id: socket.patchId, role: "unassigned", angle: 180,
                 point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
-                jointPoint: Qt.point(center, socket.y + socket.height * .10 + dragScreenTop),
+                jointPoint: paintedJackLip(socket),
                 visible: recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut]) {
@@ -3038,8 +3041,8 @@ PanelWindow {
             const center = socket.x + socket.width / 2 + margins.left;
             rows.push({id: socket.patchId, role: "out", angle: 0,
                 point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
-                jointPoint: Qt.point(center, socket.y + socket.height * .9 + dragScreenTop),
-                speakerLip: paintedSpeakerLip(socket), visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
+                jointPoint: paintedJackLip(socket),
+                speakerLip: paintedJackLip(socket), visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
         }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
@@ -3215,6 +3218,10 @@ PanelWindow {
         function deckPosition(p) {
             return floating ? Qt.point(p.x - deck.margins.left, p.y - deck.dragScreenTop) : p;
         }
+        function platedSidecarHome(socket) {
+            return socket && fixedCollar && !speaker && (housing === mixerTopJack
+                || housing === recorderTopJack || deck.mixerSourcePlugItems.includes(housing)) ? visualHomeTip : null;
+        }
         function nearHome(p) {
             if (housing === hifiFreePlug) return false;
             const x = housing.x + (sideRotation ? 5 * paintScale : housing.width / 2);
@@ -3270,9 +3277,12 @@ PanelWindow {
             plugDragLayer.handPointer = pointer;
             plugDragLayer.freeTip = rigidTip;
             plugDragLayer.neckGuideActive = !speaker;
+            // Home magnets use the same painted seat as the foreign fit;
+            // the larger guide point is for proximity only.
+            const physicalHome = platedSidecarHome(seatedSocket);
             plugDragLayer.seatTip = plugDragLayer.magnet
                 ? patchSockets.fittedSeat(plugDragLayer.magnet, paintScale, speaker)
-                : seatedSocket ? (speaker && housing === hifiSpeaker ? homeSeat : seatedSocket.point) : null;
+                : seatedSocket ? (physicalHome || (speaker && housing === hifiSpeaker ? homeSeat : seatedSocket.point)) : null;
             plugDragLayer.aimTarget = seatedSocket?.angle ?? approachAngle;
             plugDragLayer.offset = canPark && atHome ? Qt.point(0, 0) : Qt.point(dx, dy);
         }

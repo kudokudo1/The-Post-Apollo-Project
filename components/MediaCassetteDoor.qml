@@ -11,7 +11,7 @@ Item {
     property color ink: "#55CFCA"
     implicitWidth: 280
     implicitHeight: 165
-    readonly property real hingeY: 9
+    property real hingeY: 9
     readonly property alias lidFace: face
 
     Item {

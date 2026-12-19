@@ -22,22 +22,31 @@ DeckButton {
     readonly property bool compactUnpowered: compactStateSpill && !available
     readonly property color unavailableInkFloor: Colors.black
     readonly property color unavailableInkWall: "#040207"
-    readonly property bool compactSpillActive: compactStateSpill && available && (hovered || pressed)
+    property bool compactBrushedMetal: false
+    property bool compactLatched: false
+    property bool compactKeyboardPress: false
+    property bool compactSmallGlyph: false
+    property color compactChannelInk: "transparent"
+    readonly property bool compactHeld: pressed || compactKeyboardPress
+    readonly property bool compactEngaged: compactHeld || compactLatched
+    readonly property bool compactSpillActive: compactStateSpill && available && (hovered || compactEngaged)
     // Match ActionButton’s molded geometry only on the Hi-Fi transport.
     readonly property int hiFiCapInset: 3
     readonly property int hiFiCapRest: 2
     readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
-    readonly property bool restingAccent: compactStateSpill && available && !hovered && !pressed
+    readonly property bool restingAccent: compactStateSpill && available && !hovered && !compactEngaged
         && (symbol === "play" || symbol === "pause" || symbol === "stop" || compactSeekAccented)
     readonly property color restingAccentInk: symbol === "play" ? Colors.omnitrix
         : symbol === "stop" ? Colors.red : Colors.yellow
     readonly property color restingGlowInk: compactSeekAccented ? compactSeekAccentGlow : restingAccentInk
     readonly property color compactInk: compactUnpowered ? unavailableInkFloor
-        : !available || pressed ? Colors.black
+        : !available || compactHeld ? Colors.black
+        : compactLatched ? Colors.magenta
+        : compactChannelInk.a > 0 ? compactChannelInk
         : compactSeekAccented ? compactSeekAccentInk
         : hovered ? Colors.orange : restingAccent ? restingAccentInk : Colors.white
-    readonly property color compactRim: pressed ? Colors.magenta
+    readonly property color compactRim: compactEngaged ? Colors.magenta
         : hovered ? (compactStateSpill ? Colors.yellow : Colors.cyan)
         : compactTransport ? compactMaterial.edge : "transparent"
 
@@ -110,9 +119,9 @@ DeckButton {
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         blurMax: 12
-                        shadowBlur: key.pressed ? 0.52 : 0.47
+                        shadowBlur: key.compactEngaged ? 0.52 : 0.47
                         shadowColor: key.compactRim
-                        shadowOpacity: key.pressed ? 0.57 : 0.52
+                        shadowOpacity: key.compactEngaged ? 0.57 : 0.52
                         shadowHorizontalOffset: 0
                         shadowVerticalOffset: 0
                     }
@@ -124,7 +133,7 @@ DeckButton {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
-                color: key.pressed || key.hovered ? key.compactRim : key.compactMaterial.highlight
+                color: key.compactEngaged || key.hovered ? key.compactRim : key.compactMaterial.highlight
                 opacity: key.compactStateSpill && !key.compactSpillActive ? 0.28 : 0.58
             }
             // A soft reflection below the existing seam. Only the seam's
@@ -138,7 +147,7 @@ DeckButton {
                 radius: 2
                 visible: key.compactSpillActive && key.visible
                 readonly property color ink: socketLip.color
-                readonly property real strength: key.pressed ? 0.24 : 0.21
+                readonly property real strength: key.compactEngaged ? 0.24 : 0.21
                 gradient: Gradient {
                     GradientStop { position: 0; color: Qt.alpha(seamGlow.ink, seamGlow.strength) }
                     GradientStop { position: 0.45; color: Qt.alpha(seamGlow.ink, seamGlow.strength * 0.42) }
@@ -157,20 +166,59 @@ DeckButton {
             HardKeySurface {
                 objectName: "mediaDeckTransportInsetCap"
                 x: key.compactStateSpill ? key.hiFiCapInset : 2
-                y: key.compactStateSpill ? key.hiFiCapRest + (key.pressed ? key.hiFiCapTravel : 0)
-                    : key.pressed ? 3 : 2
+                y: key.compactStateSpill ? key.hiFiCapRest + (key.compactEngaged ? key.hiFiCapTravel : 0)
+                    : key.compactEngaged ? 3 : 2
                 width: parent.width - 2 * x
                 height: Math.max(0, parent.height - (key.compactStateSpill ? 7 : 4))
                 chamfer: 2
                 color: key.compactCapColor
                 edgeWidth: 1
                 edgeInk: key.compactRim
-                PlasticGrain {
+                Loader {
                     anchors.fill: parent
                     anchors.margins: 2
-                    strength: key.compactMaterial.grain.strength
-                    density: key.compactMaterial.grain.density
-                    mottleStrength: key.compactMaterial.grain.mottle
+                    active: !key.compactBrushedMetal
+                    sourceComponent: PlasticGrain {
+                        strength: key.compactMaterial.grain.strength
+                        density: key.compactMaterial.grain.density
+                        mottleStrength: key.compactMaterial.grain.mottle
+                    }
+                }
+                Loader {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    active: key.compactBrushedMetal
+                    sourceComponent: Canvas {
+                        objectName: "mediaDeckTransportBrushedCap"
+                        readonly property color metal: key.compactCapColor
+                        readonly property bool engaged: key.compactEngaged
+                        readonly property bool hovered: key.hovered
+                        onMetalChanged: requestPaint()
+                        onEngagedChanged: requestPaint()
+                        onHoveredChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        onAvailableChanged: if (available) requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.reset();
+                            if (width < 2 || height < 2) return;
+                            function shine(amount) {
+                                return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
+                            }
+                            const sheen = ctx.createLinearGradient(0, 0, width * 0.30, height);
+                            sheen.addColorStop(0, shine(engaged ? 0.05 : hovered ? 0.18 : 0.13));
+                            sheen.addColorStop(0.15, shine(engaged ? 0.02 : 0.07));
+                            sheen.addColorStop(0.82, shine(engaged ? 0 : 0.03));
+                            sheen.addColorStop(1, shine(engaged ? 0.02 : 0.09));
+                            ctx.fillStyle = sheen;
+                            ctx.fillRect(0, 0, width, height);
+                            for (let y = 2; y < height - 1; y += 2) {
+                                ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (y * 17 % 43) / 650);
+                                ctx.fillRect(1, y, width - 2, 1);
+                            }
+                        }
+                    }
                 }
                 // Partial inside bevel, painted onto the traveling cap.
                 // Neither edge wraps the cap or belongs to the state lights.
@@ -194,8 +242,8 @@ DeckButton {
                 }
                 Rectangle {
                     x: 4; y: 3; width: parent.width - 8; height: 1
-                    color: key.pressed ? Colors.magenta : key.compactMaterial.highlight
-                    opacity: key.pressed ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
+                    color: key.compactEngaged ? Colors.magenta : key.compactMaterial.highlight
+                    opacity: key.compactEngaged ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
                 }
                 Rectangle {
                     objectName: "mediaDeckTransportInnerBottomShadow"
@@ -211,7 +259,7 @@ DeckButton {
                     objectName: "mediaDeckTransportPressedShade"
                     anchors.fill: parent
                     chamfer: parent.chamfer
-                    visible: key.pressed
+                    visible: key.compactEngaged
                     color: Colors.black
                     opacity: 0.34
                 }
@@ -232,7 +280,8 @@ DeckButton {
                         objectName: "mediaDeckTransportGlyph"
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: key.compactSeekBadge ? (key.compactSeekBadgeLeading ? 5 : -5) : 0
-                        width: 27; height: 23
+                        width: key.compactSmallGlyph ? Math.max(0, Math.min(14, parent.width - 2)) : 27
+                        height: key.compactSmallGlyph ? width : 23
                         symbol: key.symbol
                         ink: key.compactInk
                         engravedCut: key.compactUnpowered ? key.unavailableInkWall : Qt.darker(key.compactMaterial.recess, key.deeperCompactGlyph ? 1.60 : 1.30)
@@ -257,7 +306,7 @@ DeckButton {
                             x: compactGlyph.x - parent.x; y: compactGlyph.y
                             width: compactGlyph.width; height: compactGlyph.height
                             active: key.compactStateSpill && key.available && key.visible
-                                && !key.hovered && !key.pressed && !key.restingAccent
+                                && !key.hovered && !key.compactEngaged && !key.restingAccent
                             sourceComponent: SafeDropShadow {
                                 safeSource: compactGlyph
                                 color: compactGlyph.ink
@@ -304,8 +353,8 @@ DeckButton {
                     objectName: "mediaDeckTransportArtworkHalo"
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
-                    requestedVisible: !key.compactUnpowered && (key.pressed || key.hovered || key.restingAccent)
-                    color: key.restingAccent ? key.restingGlowInk : key.pressed ? Colors.magenta
+                    requestedVisible: !key.compactUnpowered && (key.compactEngaged || key.hovered || key.restingAccent)
+                    color: key.restingAccent ? key.restingGlowInk : key.compactEngaged ? Colors.magenta
                         : key.compactSeekAccented ? key.compactSeekAccentGlow
                         : key.compactStateSpill ? Colors.orange : Colors.yellow
                     radius: key.compactStateSpill ? VisualLanguage.actionContentGlowRadius : 5
@@ -314,7 +363,7 @@ DeckButton {
                     verticalOffset: 0
                     transparentBorder: key.compactStateSpill
                     opacity: !key.compactStateSpill ? 0.65
-                        : key.pressed ? VisualLanguage.actionContentPressedOpacity
+                        : key.compactEngaged ? VisualLanguage.actionContentPressedOpacity
                         : key.hovered ? VisualLanguage.actionContentHoverOpacity
                         : VisualLanguage.actionContentIdleOpacity
                 }

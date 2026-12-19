@@ -3250,6 +3250,20 @@ PanelWindow {
         }
     }
 
+    function heldOpenerYellow(material, strength) {
+        return Qt.tint(material, Qt.alpha(Colors.yellow, strength));
+    }
+
+    // Short magenta spill across the cut, without washing over the cap face.
+    component HeldOpenerNotchGlow: ExternalHoverBleed {
+        anchors.leftMargin: -falloff - 1
+        anchors.rightMargin: -falloff - 1
+        corner: 0.5
+        fillFace: false
+        pressedPaint: true
+        opacity: .48
+    }
+
     component RecorderModeKey: DeckButton {
         id: key
         property bool latched: false
@@ -3258,6 +3272,7 @@ PanelWindow {
         property string glowName: ""
         property string shadowName: ""
         readonly property bool capInset: pressed || latched
+        readonly property bool heldInk: available && capInset
         visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
         enabled: available
         alternateFace: Component {
@@ -3282,14 +3297,16 @@ PanelWindow {
                         width: parent.width - x
                         height: parent.height - 4
                         radius: 2
-                        color: key.latched ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
+                        color: key.heldInk ? deck.heldOpenerYellow("#32223a", .88)
                                            : key.capInset ? "#32223a" : "#51415b"
                         readonly property bool hoverAccent: key.available && key.hovered && !key.pressed
-                        border.color: key.latched ? Colors.orange : deck.sideKeyMoldedRim
+                        border.color: key.heldInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
                         ExternalHoverBleed {
                             objectName: key.glowName
                             corner: 2
-                            pressedPaint: key.pressed
+                            pressedPaint: key.heldInk
+                            fillFace: !key.heldInk
+                            opacity: key.heldInk ? .42 : 1
                             visible: key.available && (parent.hoverAccent || pressedPaint)
                         }
                         Rectangle {
@@ -3298,7 +3315,11 @@ PanelWindow {
                             width: 2
                             height: Math.min(14, parent.height - 2)
                             radius: 1
-                            color: key.latched ? Colors.orange : "#312438"
+                            objectName: key.capName + "Notch"
+                            color: key.heldInk ? Colors.magenta : "#312438"
+                            HeldOpenerNotchGlow {
+                                visible: key.heldInk
+                            }
                         }
                     }
                 }
@@ -6339,24 +6360,24 @@ PanelWindow {
         required property string faceId
         required property real overhang
         required property bool latched
-        readonly property bool openInk: opener.enabled && latched
+        readonly property bool openInk: opener.enabled && (opener.pressed || latched)
         readonly property bool hoverAccent: opener.enabled && opener.containsMouse && !opener.pressed
         width: opener.width
         height: opener.height
         x: opener.capInset ? Math.min(5, overhang) : 0
         radius: 3
-        color: openInk ? Qt.tint(deck.recorderPlatterMid, Qt.alpha(Colors.yellow, .68)) : deck.recorderPlatterMid
-        border.color: openInk ? Colors.magenta : deck.sideKeyMoldedRim
+        color: openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
+        border.color: openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: cap.openInk ? Qt.tint(deck.recorderPlatterLight, Qt.alpha(Colors.yellow, .65))
+                color: cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterLight, .85)
                                    : deck.recorderPlatterLight
             }
             GradientStop { position: .55; color: cap.color }
             GradientStop {
                 position: 1
-                color: cap.openInk ? Qt.tint(deck.recorderPlatterShade, Qt.alpha(Colors.yellow, .47))
+                color: cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterShade, .70)
                                    : deck.recorderPlatterShade
             }
         }
@@ -6372,6 +6393,7 @@ PanelWindow {
             corner: cap.radius
             pressedPaint: cap.openInk || cap.opener.pressed
             fillFace: !cap.openInk
+            opacity: cap.openInk ? .42 : 1
             visible: cap.opener.enabled && (cap.hoverAccent || pressedPaint)
         }
         SidecarOpenerFaceShadow {
@@ -6392,13 +6414,8 @@ PanelWindow {
                 : cap.opener.capInset ? Colors.magenta
                 : cap.opener.containsMouse ? deck.externalHoverOrange : Colors.cyan
             opacity: !cap.opener.enabled ? .4 : cap.openInk ? 1 : .95
-            ExternalHoverBleed {
+            HeldOpenerNotchGlow {
                 objectName: cap.faceId + "NotchGlow"
-                anchors.leftMargin: -falloff - 1
-                anchors.rightMargin: -falloff - 1
-                corner: notch.radius
-                fillFace: false
-                pressedPaint: true
                 visible: cap.openInk
             }
         }

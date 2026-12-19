@@ -37,8 +37,8 @@ PanelWindow {
     signal systemMixerOpenRequested()
     readonly property point systemMonitorJackPoint: mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width
         && systemMixerAvailable
-        ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2,
-            margins.top + mixerTopJack.y + mixerTopJack.scaleFactor) : Qt.point(-1, -1)
+        ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
+            margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
     readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
     function activatePx6OutputJack() {
         if (systemMixerAvailable) { systemMixerOpenRequested(); return; }
@@ -1849,6 +1849,11 @@ PanelWindow {
         JackInputBand { flipped: true; mixer: true; inset: 10; start: 33; length: 7 }
         JackInputBand { flipped: true; mixer: true; inset: 11; start: 40; length: 4 }
         JackInputBand { flipped: true; mixer: true; inset: 12; start: 44; length: 3 }
+        MixerSourceJackMask { plugIndex: 0 }
+        MixerSourceJackMask { plugIndex: 1 }
+        MixerSourceJackMask { plugIndex: 2 }
+        MixerSourceJackMask { plugIndex: 3 }
+        MixerSourceJackMask { plugIndex: 4 }
         Region {
             x: mixerHangingMic.x + 2
             y: mixerHangingMic.y + 7
@@ -1947,6 +1952,25 @@ PanelWindow {
         height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
         intersection: Intersection.Combine
     }
+    component MixerSourceJackMask: Region {
+        id: jackMask
+        required property int plugIndex
+        readonly property Item plug: mixerInputPlugs.itemAt(plugIndex)
+        readonly property real factor: plug?.scaleFactor ?? 1
+        readonly property bool usable: deck.mixerControlsReady && plug?.visible === true
+        x: Math.floor((plug?.x ?? 0) + 5 * factor)
+        y: Math.floor((plug?.y ?? 0) + (plug?.height ?? 0) - 32 * factor)
+        width: usable ? Math.ceil(20 * factor) : 0
+        height: usable ? Math.ceil(25 * factor) : 0
+        intersection: Intersection.Combine
+        Region {
+            x: Math.floor((jackMask.plug?.x ?? 0) + 10 * jackMask.factor)
+            y: Math.floor((jackMask.plug?.y ?? 0) + (jackMask.plug?.height ?? 0) - 46 * jackMask.factor)
+            width: jackMask.usable ? Math.ceil(10 * jackMask.factor) : 0
+            height: jackMask.usable ? Math.ceil(14 * jackMask.factor) : 0
+            intersection: Intersection.Combine
+        }
+    }
     component JackInputBand: Region {
         required property int inset
         required property int start
@@ -1955,7 +1979,7 @@ PanelWindow {
         property bool mixer: false
         readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
         readonly property bool usable: mixer ? mixerTopJackOutputHit.enabled
-            : flipped ? recorderTopJackOutputHit.enabled : deck.jackOutputUsable
+            : flipped ? recorderTopJackOutputHit.enabled : jackOutputHit.enabled
         readonly property real paintScale: mixer ? mixerTopJack.scaleFactor : 1
         x: housingItem.x + Math.floor(inset * paintScale)
         y: housingItem.y + (flipped ? Math.floor(housingItem.height - (start + length) * paintScale) : start)
@@ -2138,11 +2162,35 @@ PanelWindow {
         }
     }
 
-    component HiFiJackPlugFace: Image {
-        property string grainObjectName: ""
+    component HiFiJackArtwork: Image {
         source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
         sourceSize: Qt.size(width * 2, height * 2)
         fillMode: Image.PreserveAspectFit
+    }
+
+    component HiFiJackFixedCollar: Item {
+        objectName: "mediaDeckFixedJackCollar"
+        width: parent.width
+        height: 6
+        clip: true
+        HiFiJackArtwork { width: parent.width; height: deck.jackHeadHeight }
+    }
+
+    component HiFiJackPlugFace: Item {
+        property string grainObjectName: ""
+        readonly property int status: plugArtwork.status
+        Item {
+            y: 6
+            width: parent.width
+            height: Math.max(0, parent.height - y)
+            clip: true
+            HiFiJackArtwork {
+                id: plugArtwork
+                y: -parent.y
+                width: parent.width
+                height: deck.jackHeadHeight
+            }
+        }
         PlasticGrain {
             objectName: grainObjectName
             anchors.fill: parent
@@ -2164,10 +2212,10 @@ PanelWindow {
     }
 
     component HiFiJackOutputAccent: Canvas {
-        required property MouseArea hitTarget
+        required property JackPlugDragArea hitTarget
         anchors.margins: -5
         readonly property bool pressedPaint: hitTarget.pressed
-        visible: hitTarget.enabled && (hitTarget.containsMouse || pressedPaint)
+        visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
         onPressedPaintChanged: if (visible) requestPaint()
         onVisibleChanged: if (visible) requestPaint()
         onAvailableChanged: if (available) requestPaint()
@@ -2192,6 +2240,91 @@ PanelWindow {
         }
     }
 
+    function plugDragOffset(name) {
+        return plugDragLayer.grab?.housing.objectName === name ? plugDragLayer.offset : Qt.point(0, 0);
+    }
+
+    component JackPlugDragArea: MouseArea {
+        id: jackGesture
+        required property Item housing
+        property bool flipped: false
+        property real paintScale: 1
+        property int cordLength: 0
+        property bool pickerAvailable: false
+        property point pressInLayer
+        property bool leftHeld: false
+        readonly property bool pulled: plugDragLayer.grab === jackGesture
+        signal pickOutput()
+        acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
+        hoverEnabled: enabled
+        preventStealing: true
+        cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        function endPull() {
+            leftHeld = false;
+            if (pulled) plugDragLayer.grab = null;
+        }
+        onPressed: mouse => {
+            leftHeld = mouse.button === Qt.LeftButton;
+            if (leftHeld) pressInLayer = mapToItem(plugDragLayer, mouse.x, mouse.y);
+        }
+        onPositionChanged: mouse => {
+            if (!leftHeld || !(pressedButtons & Qt.LeftButton)) return;
+            const p = mapToItem(plugDragLayer, mouse.x, mouse.y);
+            const dx = p.x - pressInLayer.x, dy = p.y - pressInLayer.y;
+            if (!pulled && dx * dx + dy * dy < 25) return;
+            plugDragLayer.offset = Qt.point(dx, dy);
+            plugDragLayer.grab = jackGesture;
+        }
+        onReleased: mouse => { if (mouse.button === Qt.LeftButton) endPull(); }
+        onCanceled: endPull()
+        onEnabledChanged: { if (!enabled) endPull(); }
+        onClicked: mouse => { if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput(); }
+    }
+
+    Item {
+        id: plugDragLayer
+        objectName: "mediaDeckJackPullPreview"
+        anchors.fill: parent
+        z: 100
+        enabled: false
+        property JackPlugDragArea grab: null
+        property point offset: Qt.point(0, 0)
+        Loader {
+            active: plugDragLayer.grab !== null
+            readonly property var grab: plugDragLayer.grab
+            x: (grab?.housing.x ?? 0) + plugDragLayer.offset.x
+            y: (grab?.housing.y ?? 0) + plugDragLayer.offset.y
+            width: grab?.housing.width ?? 0
+            height: grab?.housing.height ?? 0
+            sourceComponent: Item {
+                Item {
+                    width: 30
+                    height: deck.jackHeadHeight + (plugDragLayer.grab?.cordLength ?? 0)
+                    scale: plugDragLayer.grab?.paintScale ?? 1
+                    transformOrigin: Item.TopLeft
+                    Item {
+                        anchors.fill: parent
+                        rotation: plugDragLayer.grab?.flipped ? 180 : 0
+                        Rectangle {
+                            objectName: "mediaDeckPulledJackContactPin"
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 4; height: 9; radius: 1.2
+                            color: "#bfb5c7"
+                            border.color: "#50465b"
+                        }
+                        HiFiJackTwinCord {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: deck.jackHeadHeight - 1
+                            height: (plugDragLayer.grab?.cordLength ?? 0) + 1
+                            visible: height > 1
+                        }
+                        HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
+                    }
+                }
+            }
+        }
+    }
+
     // The output launcher is the plug, not the decorative dangling cord.
     // Short displays get less cable; Alt+O opens the menu if the plug won't fit.
     Item {
@@ -2202,7 +2335,9 @@ PanelWindow {
         width: 30
         height: deck.jackHeadHeight + deck.jackCordLength
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
+        HiFiJackFixedCollar {}
         HiFiJackTwinCord {
+            visible: height > 0 && !jackOutputHit.pulled
             objectName: "mediaDeckUnderbodyJackCord"
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
@@ -2211,6 +2346,7 @@ PanelWindow {
         HiFiJackPlugFace {
             id: jackPlug
             objectName: "mediaDeckUnderbodyJackPlug"
+            opacity: jackOutputHit.pulled ? 0 : 1
             grainObjectName: "mediaDeckUnderbodyJackGrain"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
@@ -2220,22 +2356,22 @@ PanelWindow {
             anchors.fill: jackPlug
             hitTarget: jackOutputHit
         }
-        MouseArea {
+        JackPlugDragArea {
             id: jackOutputHit
+            housing: jackHousing
+            cordLength: deck.jackCordLength
+            pickerAvailable: deck.jackOutputUsable
+            enabled: jackHousing.visible && jackPlug.status === Image.Ready
             objectName: "mediaDeckJackOutputKey"
             anchors.fill: jackPlug
-            enabled: deck.jackOutputUsable
             activeFocusOnTab: enabled
-            acceptedButtons: Qt.LeftButton
-            hoverEnabled: enabled
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             Accessible.role: Accessible.Button
             Accessible.name: "Choose dedicated Hi-Fi output"
-            Accessible.onPressAction: if (enabled) deck.toggleHifiOutput()
-            Keys.onReturnPressed: if (enabled) deck.toggleHifiOutput()
-            Keys.onEnterPressed: if (enabled) deck.toggleHifiOutput()
-            Keys.onSpacePressed: if (enabled) deck.toggleHifiOutput()
-            onClicked: deck.toggleHifiOutput()
+            Accessible.onPressAction: if (enabled && pickerAvailable) deck.toggleHifiOutput()
+            Keys.onReturnPressed: if (enabled && pickerAvailable) deck.toggleHifiOutput()
+            Keys.onEnterPressed: if (enabled && pickerAvailable) deck.toggleHifiOutput()
+            Keys.onSpacePressed: if (enabled && pickerAvailable) deck.toggleHifiOutput()
+            onPickOutput: deck.toggleHifiOutput()
         }
     }
 
@@ -3097,8 +3233,10 @@ PanelWindow {
             Item {
                 anchors.fill: parent
                 rotation: 180
-                SidecarTopJackShadow { objectName: "mediaDeckPx6JackContactShadow" }
+                HiFiJackFixedCollar {}
+                SidecarTopJackShadow { objectName: "mediaDeckPx6JackContactShadow"; visible: !mixerTopJackOutputHit.pulled }
                 HiFiJackTwinCord {
+                    visible: height > 0 && !mixerTopJackOutputHit.pulled
                     objectName: "mediaDeckPx6TopJackCord"
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: deck.jackHeadHeight - 1
@@ -3107,6 +3245,7 @@ PanelWindow {
                 HiFiJackPlugFace {
                     id: mixerJackPlug
                     objectName: "mediaDeckPx6TopJackPlug"
+                    opacity: mixerTopJackOutputHit.pulled ? 0 : 1
                     grainObjectName: "mediaDeckPx6TopJackGrain"
                     anchors { left: parent.left; right: parent.right; top: parent.top }
                     height: deck.jackHeadHeight
@@ -3116,23 +3255,25 @@ PanelWindow {
                     anchors.fill: mixerJackPlug
                     hitTarget: mixerTopJackOutputHit
                 }
-                MouseArea {
+                JackPlugDragArea {
                     id: mixerTopJackOutputHit
+                    housing: mixerTopJack
+                    cordLength: mixerTopJack.cordLength
+                    pickerAvailable: deck.systemMixerAvailable || deck.hifiOutputCanOpen
+                    enabled: deck.mixerControlsReady && mixerTopJack.visible && mixerJackPlug.status === Image.Ready
+                    flipped: true
+                    paintScale: mixerTopJack.scaleFactor
                     objectName: "mediaDeckPx6OutputJack"
                     anchors.fill: mixerJackPlug
-                    enabled: deck.mixerControlsReady && mixerTopJack.visible && mixerJackPlug.status === Image.Ready && (deck.systemMixerAvailable || deck.hifiOutputCanOpen)
                     activeFocusOnTab: enabled || activeFocus
                     onEnabledChanged: if (!enabled && activeFocus) focus = false
-                    hoverEnabled: enabled
-                    acceptedButtons: Qt.LeftButton
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     Accessible.role: Accessible.Button
                     Accessible.name: deck.systemMixerAvailable ? "Open Apollo Mixer system output" : "Choose dedicated Hi-Fi output from PX-6"
-                    Accessible.onPressAction: if (enabled) deck.activatePx6OutputJack()
-                    Keys.onReturnPressed: if (enabled) deck.activatePx6OutputJack()
-                    Keys.onEnterPressed: if (enabled) deck.activatePx6OutputJack()
-                    Keys.onSpacePressed: if (enabled) deck.activatePx6OutputJack()
-                    onClicked: deck.activatePx6OutputJack()
+                    Accessible.onPressAction: if (enabled && pickerAvailable) deck.activatePx6OutputJack()
+                    Keys.onReturnPressed: if (enabled && pickerAvailable) deck.activatePx6OutputJack()
+                    Keys.onEnterPressed: if (enabled && pickerAvailable) deck.activatePx6OutputJack()
+                    Keys.onSpacePressed: if (enabled && pickerAvailable) deck.activatePx6OutputJack()
+                    onPickOutput: deck.activatePx6OutputJack()
                 }
             }
         }
@@ -3140,6 +3281,7 @@ PanelWindow {
 
     // Five source plugs sit to the left of PX-6 OUT.
     Repeater {
+        id: mixerInputPlugs
         parent: mixerHardwareOrigin
         model: 5
         delegate: Item {
@@ -3162,15 +3304,29 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     rotation: 180
-                    SidecarTopJackShadow {}
+                    HiFiJackFixedCollar {}
+                    SidecarTopJackShadow { visible: !inputDrag.pulled }
                     HiFiJackTwinCord {
+                        visible: height > 0 && !inputDrag.pulled
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: deck.jackHeadHeight - 1
                         height: mixerTopJack.cordLength > 0 ? mixerTopJack.cordLength + 1 : 0
                     }
                     HiFiJackPlugFace {
+                        id: inputBarrel
+                        opacity: inputDrag.pulled ? 0 : 1
                         anchors { left: parent.left; right: parent.right; top: parent.top }
                         height: deck.jackHeadHeight
+                    }
+                    JackPlugDragArea {
+                        id: inputDrag
+                        objectName: "mediaDeckPx6SourceJackDrag_" + mixerInputPlug.index
+                        anchors.fill: inputBarrel
+                        housing: mixerInputPlug
+                        flipped: true
+                        cordLength: mixerTopJack.cordLength
+                        paintScale: mixerInputPlug.scaleFactor
+                        enabled: deck.mixerControlsReady && mixerInputPlug.visible && inputBarrel.status === Image.Ready
                     }
                 }
             }
@@ -3190,14 +3346,25 @@ PanelWindow {
 
     SidecarCable {
         objectName: "mediaDeckPx7ToPx6Cable"
+        z: plugDragLayer.grab?.housing.objectName === recorderTopJack.objectName
+            || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_4" ? 99 : -0.4
         endScale: mixerTopJack.scaleFactor
         run: {
-            const sx = recorderTopJack.x + recorderTopJack.width / 2;
-            const sy = recorderTopJack.y + 1;
-            const ex = deck.mixerChassisOrigin + deck.mixerJackFirstCenter;
-            const ey = mixerTopJack.y + 1;
-            const recorderExposed = recorderTopJack.visible && sx < deckFrame.x;
-            const mixerExposed = mixerTopJack.visible && ex >= deckFrame.x + deckFrame.width;
+            const start = deck.plugDragOffset(recorderTopJack.objectName);
+            const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
+            const baseX = recorderTopJack.x + recorderTopJack.width / 2;
+            const baseEnd = deck.mixerChassisOrigin + deck.mixerJackFirstCenter;
+            const sx = baseX + start.x;
+            const sy = recorderTopJack.y + 1 + start.y;
+            const ex = baseEnd + end.x;
+            const ey = mixerTopJack.y + 1 + end.y;
+            const recorderExposed = recorderTopJack.visible && baseX < deckFrame.x;
+            const mixerExposed = mixerTopJack.visible && baseEnd >= deckFrame.x + deckFrame.width;
+            if (recorderExposed && mixerExposed && (start.x || start.y || end.x || end.y)) {
+                const crown = Math.min(sy, ey) - 20;
+                return "M " + sx + " " + sy + " C " + sx + " " + crown
+                    + " " + ex + " " + crown + " " + ex + " " + ey;
+            }
             if (!recorderExposed && !mixerExposed) return "";
             // A hidden end continues beyond the drawing edge rather than drawing a loose tip.
             const top = Math.max(3, Math.min(sy, ey) - 14);
@@ -3215,16 +3382,26 @@ PanelWindow {
 
     SidecarCable {
         objectName: "mediaDeckHiFiToPx6Cable"
+        z: plugDragLayer.grab?.housing.objectName === jackHousing.objectName
+            || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_" + (4 - inputSlot) ? 99 : -0.4
         endScale: mixerTopJack.scaleFactor
         readonly property int inputSlot: deck.transportMode !== "mpd" ? -1
             : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
         run: {
             if (inputSlot < 0 || !jackHousing.visible || !deck.sideMixerCanOpen) return "";
-            const sx = jackHousing.x + jackHousing.width / 2;
-            const sy = Math.min(height - 4, jackHousing.y + jackHousing.height - 2);
-            const ex = deck.mixerChassisOrigin + deck.mixerJackFirstCenter + inputSlot * deck.mixerJackPitch;
-            const mixerExposed = mixerTopJack.visible && ex >= deckFrame.x + deckFrame.width + 12;
-            const ey = mixerTopJack.y + 1;
+            const start = deck.plugDragOffset(jackHousing.objectName);
+            const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_" + (4 - inputSlot));
+            const sx = jackHousing.x + jackHousing.width / 2 + start.x;
+            const sy = Math.min(height - 4, jackHousing.y + jackHousing.height - 2) + start.y;
+            const baseEnd = deck.mixerChassisOrigin + deck.mixerJackFirstCenter + inputSlot * deck.mixerJackPitch;
+            const ex = baseEnd + end.x;
+            const mixerExposed = mixerTopJack.visible && baseEnd >= deckFrame.x + deckFrame.width + 12;
+            const ey = mixerTopJack.y + 1 + end.y;
+            if (mixerExposed && (start.x || start.y || end.x || end.y)) {
+                const bend = Math.max(25, Math.abs(ex - sx) / 3);
+                return "M " + sx + " " + sy + " C " + (sx + bend) + " " + (sy + 20)
+                    + " " + ex + " " + (ey - 30) + " " + ex + " " + ey;
+            }
             const bottom = Math.min(height - 3, sy + 9);
             const top = Math.max(3, ey - 9);
             const side = deckFrame.x + deckFrame.width + deck.sideMixerGap / 2;
@@ -3253,8 +3430,10 @@ PanelWindow {
         z: 1
         visible: recorderTab.visible
 
-        SidecarTopJackShadow { objectName: "mediaDeckPx7JackContactShadow" }
+        HiFiJackFixedCollar {}
+        SidecarTopJackShadow { objectName: "mediaDeckPx7JackContactShadow"; visible: !recorderTopJackOutputHit.pulled }
         HiFiJackTwinCord {
+            visible: height > 0 && !recorderTopJackOutputHit.pulled
             objectName: "mediaDeckRecorderTopJackCord"
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
@@ -3263,6 +3442,7 @@ PanelWindow {
         HiFiJackPlugFace {
             id: recorderJackPlug
             objectName: "mediaDeckRecorderTopJackPlug"
+            opacity: recorderTopJackOutputHit.pulled ? 0 : 1
             grainObjectName: "mediaDeckRecorderTopJackGrain"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
@@ -3272,22 +3452,23 @@ PanelWindow {
             anchors.fill: recorderJackPlug
             hitTarget: recorderTopJackOutputHit
         }
-        MouseArea {
+        JackPlugDragArea {
             id: recorderTopJackOutputHit
+            housing: recorderTopJack
+            cordLength: recorderTopJack.cordLength
+            pickerAvailable: !!rightSidePanel.item?.transport
+            enabled: deck.recorderControlsReady && recorderTopJack.visible && recorderJackPlug.status === Image.Ready
+            flipped: true
             objectName: "mediaDeckPx7OutputJack"
             anchors.fill: recorderJackPlug
-            enabled: deck.recorderControlsReady && recorderTopJack.visible && recorderJackPlug.status === Image.Ready
                 && !!rightSidePanel.item?.transport
-            hoverEnabled: enabled
             activeFocusOnTab: enabled
-            acceptedButtons: Qt.LeftButton
-            cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button
             Accessible.name: "Choose PX-7 playback output"
-            Accessible.onPressAction: if (enabled) deck.toggleRecorderOutputPicker()
-            Keys.onReturnPressed: if (enabled) deck.toggleRecorderOutputPicker()
-            Keys.onSpacePressed: if (enabled) deck.toggleRecorderOutputPicker()
-            onClicked: deck.toggleRecorderOutputPicker()
+            Accessible.onPressAction: if (enabled && pickerAvailable) deck.toggleRecorderOutputPicker()
+            Keys.onReturnPressed: if (enabled && pickerAvailable) deck.toggleRecorderOutputPicker()
+            Keys.onSpacePressed: if (enabled && pickerAvailable) deck.toggleRecorderOutputPicker()
+            onPickOutput: deck.toggleRecorderOutputPicker()
         }
     }
 

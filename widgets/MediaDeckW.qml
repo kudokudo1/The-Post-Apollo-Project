@@ -4293,6 +4293,34 @@ PanelWindow {
         }
     }
 
+    // The Hi-Fi sidewall casts across the caps from the right. Keep this
+    // on the face, separate from the existing shadow cast by each cap.
+    component SidecarOpenerFaceShadow: Canvas {
+        anchors.fill: parent
+        required property real seamX
+        required property real corner
+        onSeamXChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            if (width < 2 || height < 2) return;
+            const edge = Math.max(2, Math.min(width, seamX + 1));
+            const shade = ctx.createLinearGradient(edge - 8, 0, edge, 0);
+            shade.addColorStop(0, "transparent");
+            shade.addColorStop(0.45, Qt.rgba(0.045, 0.023, 0.063, 0.13));
+            shade.addColorStop(0.78, Qt.rgba(0.037, 0.019, 0.055, 0.45));
+            shade.addColorStop(1, Qt.rgba(0.027, 0.012, 0.041, 0.74));
+            ctx.beginPath();
+            ctx.roundedRect(0.5, 0.5, width - 1, height - 1, corner, corner);
+            ctx.fillStyle = shade;
+            ctx.fill();
+        }
+    }
+
     MouseArea {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
@@ -4344,6 +4372,11 @@ PanelWindow {
                 corner: parent.radius
                 pressedPaint: sideMixerKey.pressed
                 visible: sideMixerKey.enabled && (parent.hoverAccent || pressedPaint)
+            }
+            SidecarOpenerFaceShadow {
+                objectName: "mediaDeckPx6SideKeyFaceShadow"
+                seamX: deck.sideKeyOverhang - parent.x
+                corner: parent.radius
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -4415,6 +4448,11 @@ PanelWindow {
                 corner: parent.radius
                 pressedPaint: rightSidePanelKey.pressed
                 visible: rightSidePanelKey.enabled && (parent.hoverAccent || pressedPaint)
+            }
+            SidecarOpenerFaceShadow {
+                objectName: "mediaDeckPx7SideKeyFaceShadow"
+                seamX: deck.sideKeyOverhang - parent.x
+                corner: parent.radius
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {

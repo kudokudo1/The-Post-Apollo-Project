@@ -2842,8 +2842,12 @@ PanelWindow {
             const targetAxis = patchSockets.normal(inHand ? plugDragLayer.drawAngle : dock.angle);
             const tip = inHand ? plugDragLayer.aimTip : patchSockets.fittedSeat(dock, grip.paintScale, grip.speaker);
             const depth = (deck.jackHeadHeight - 1) * grip.paintScale;
-            return Qt.point(tip.x - grip.homeSeat.x + (targetAxis.x - axis.x) * depth,
-                            tip.y - grip.homeSeat.y + (targetAxis.y - axis.y) * depth);
+            // A Receiver send's drop point is inset into its plug rectangle.
+            // The wire was measured from the rectangle's physical tip, not
+            // that magnet point. Keep the two references separate.
+            const home = grip.visualHomeTip;
+            return Qt.point(tip.x - home.x + (targetAxis.x - axis.x) * depth,
+                            tip.y - home.y + (targetAxis.y - axis.y) * depth);
         }
         return inHand ? plugDragLayer.offset
             : floatingJacks[name] ? jackParkingOffset(grip.housing) : Qt.point(0, 0);
@@ -2903,6 +2907,9 @@ PanelWindow {
         readonly property bool remotePark: !!deck.floatingJacks[housing.objectName]
         readonly property point parking: floating ? deck.jackParkingOffset(housing) : Qt.point(0, 0)
         readonly property int homeAngle: sideRotation || (flipped ? 180 : 0)
+        readonly property point visualHomeTip: patchSockets.tipAt(
+            Qt.point(deck.margins.left + housing.x, deck.dragScreenTop + housing.y),
+            housing.width, housing.height, homeAngle)
         readonly property point homeSeat: Qt.point(deck.margins.left + housing.x
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
@@ -3416,11 +3423,13 @@ PanelWindow {
             const toX = hifiFreePlug.x + hifiFreePlug.width/2 + free.x;
             const toY = hifiFreePlug.y + hifiFreePlug.factor + free.y;
             const begin = "M " + fromX + " " + fromY;
-            if (Math.abs(fromX - toX) < .01 && toY >= fromY)
+            const fromAxis = deck.plugExitVector(jackHousing.objectName);
+            const toAxis = deck.plugExitVector(hifiFreePlug.objectName);
+            if (Math.abs(fromX - toX) < .01 && toY >= fromY && fromAxis.y > .99 && toAxis.y < -.99)
                 return begin + " V " + toY;
             const sag = Math.max(12, Math.min(65, Math.hypot(toX-fromX, toY-fromY) * .36));
-            return begin + " C " + fromX + " " + (fromY+sag)
-                + " " + toX + " " + (toY-sag) + " " + toX + " " + toY;
+            return begin + " C " + (fromX + fromAxis.x * sag) + " " + (fromY + fromAxis.y * sag)
+                + " " + (toX + toAxis.x * sag) + " " + (toY + toAxis.y * sag) + " " + toX + " " + toY;
         }
     }
     Item {
@@ -4582,8 +4591,13 @@ PanelWindow {
             // end never swaps out the rest of the cable.
             const lift = Math.max(19, Math.min(46, Math.abs(to.x - from.x) * 0.12));
             const crown = Math.min(from.y, to.y) - lift;
+            const fromAxis = deck.plugExitVector(recorderTopJack.objectName);
+            const toAxis = deck.plugExitVector("mediaDeckPx6TopInputPlug_4");
             return "M " + deck.cablePair(from)
-                + " C " + from.x + " " + crown + " " + to.x + " " + crown + " " + deck.cablePair(to);
+                + " C " + (from.x + fromAxis.x * (from.y - crown))
+                + " " + (from.y + fromAxis.y * (from.y - crown))
+                + " " + (to.x + toAxis.x * (to.y - crown))
+                + " " + (to.y + toAxis.y * (to.y - crown)) + " " + deck.cablePair(to);
         }
     }
 
@@ -4646,17 +4660,20 @@ PanelWindow {
                 const to = deck.cablePoint(rest.x + offset.x, rest.y + offset.y);
                 const sendOffset = deck.plugDragOffset(sourcePlugName);
                 const from = deck.cablePoint(receiverMouth.x + sendOffset.x, receiverMouth.y + sendOffset.y);
+                const fromAxis = deck.plugExitVector(sourcePlugName);
+                const toAxis = deck.plugExitVector(targetPlugName);
                 if (tuckedAtMixerCrease) {
                     const span = Math.max(0, rest.x - creaseRight);
                     const lift = Math.min(27, 12 + span * 0.10);
                     return "M " + deck.cablePair(to) + " C "
-                        + to.x + " " + (to.y - lift) + " "
+                        + (to.x + toAxis.x * lift) + " " + (to.y + toAxis.y * lift) + " "
                         + (creaseRight + Math.min(28, span * 0.3)) + " " + (creaseSeat.y - 4)
                         + " " + deck.cablePair(creaseSeat);
                 }
                 if (!mixerExposed) {
                     const seam = deckFrame.x + deckFrame.width - 1;
-                    return "M " + deck.cablePair(from) + " C " + (from.x + 18) + " " + from.y
+                    return "M " + deck.cablePair(from) + " C " + (from.x + fromAxis.x * 18)
+                        + " " + (from.y + fromAxis.y * 18)
                         + " " + (from.x + 8) + " " + (from.y + 20)
                         + " " + seam + " " + (receiverMouth.y + 18);
                 }
@@ -4664,8 +4681,9 @@ PanelWindow {
                 // upward-facing mixer plug. The board stays anchored in both modes.
                 const sweep = Math.min(76, Math.max(22, Math.abs(from.y - to.y) * .36));
                 const lift = Math.min(55, Math.max(18, Math.abs(from.x - to.x) * .26));
-                return "M " + deck.cablePair(from) + " C " + (from.x + sweep) + " " + from.y
-                    + " " + to.x + " " + (to.y - lift) + " " + deck.cablePair(to);
+                return "M " + deck.cablePair(from)
+                    + " C " + (from.x + fromAxis.x * sweep) + " " + (from.y + fromAxis.y * sweep)
+                    + " " + (to.x + toAxis.x * lift) + " " + (to.y + toAxis.y * lift) + " " + deck.cablePair(to);
             }
         }
     }

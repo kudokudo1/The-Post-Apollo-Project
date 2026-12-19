@@ -18,12 +18,19 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     property Item captured: null
+    property string channelMode: unit.channelMode ?? "stereo"
     readonly property bool hasCord: unit.length === 2
     readonly property bool digital: unit.head === "digital"
     readonly property var route: hasCord ? Cord.solve(first.tail, Qt.point(0,1), second.tail, Qt.point(0,1)) : null
     mask: Region {
         HitRegion { head: first }
         HitRegion { head: second }
+        Region {
+            readonly property rect hit: modeSwitch.pointerBounds
+            x: Math.floor(hit.x); y: Math.floor(hit.y)
+            width: Math.ceil(hit.width); height: Math.ceil(hit.height)
+            intersection: Intersection.Combine
+        }
     }
     component HitRegion: Region {
         required property Item head
@@ -39,6 +46,15 @@ PanelWindow {
         run: Cord.svg(gear.route,x,y)
         startScale: .8; endScale: .8
         heldEnd: first.pulled ? 1 : second.pulled ? -1 : 0
+    }
+    MediaDeckInlineMode {
+        id: modeSwitch
+        objectName: gear.unit.id + "-mode"
+        route: gear.route
+        exposed: gear.unit.type === "analog" && !gear.captured
+        outputSize: Qt.size(gear.width, gear.height)
+        channelMode: gear.channelMode
+        onSwitchRequested: mode => gear.channelMode = mode
     }
     Head { id: first; objectName: gear.unit.id + "-a"; startingX: gear.unit.position.x }
     Head {

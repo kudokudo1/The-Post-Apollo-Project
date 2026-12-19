@@ -2028,10 +2028,10 @@ PanelWindow {
     // resize the molded hardware or its original rectangular input region.
     readonly property int baseChassisHeight: {
         const preferred = panelHeight + managedHeaderHeight;
-        if (desktopTopReservation <= 0 || deckUsableHeight <= 0) return preferred;
+        if (deckUsableHeight <= 0) return preferred;
         const singleHeadBudget = Math.ceil(jackHeadHeight * .8 - jackOverlap);
         // Preserve the requested proportions on large outputs. Compact
-        // outputs with a dock borrow only the missing jack clearance.
+        // outputs borrow only the clearance they need below the case.
         return Math.min(preferred, Math.max(480, deckUsableHeight - panelTopMargin - singleHeadBudget));
     }
     // One original collar viewBox, rotated onto the side wall at its native size.
@@ -2046,8 +2046,12 @@ PanelWindow {
         + (receiverSocketCount - 1) * receiverSocketMinGap
     readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
         + receiverSocketBankContent
-    readonly property int receiverInteriorRoom: Math.max(0, Math.floor(
-        (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * 0.23))
+    readonly property int receiverInteriorRoom: Math.max(0, Math.floor(Math.min(
+        (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * 0.23,
+        // The Receiver may fold into the existing chassis, but not over the
+        // transport/gain rows or the compact display and cassette faces.
+        baseChassisHeight - managedHeaderHeight - 2 * contentInset - 3 * sectionSpacing
+            - extraScreenGap - controlSection.minimumControlHeight - 140)))
     readonly property int receiverBasePreferredHeight: Math.max(
         2 * receiverSocketEndClearance + receiverSocketBankContent, Math.round(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * cassetteHeightShare))
@@ -2237,13 +2241,18 @@ PanelWindow {
     readonly property color recorderSkipCapLight: "#9c8da5"
     readonly property color recorderSkipCapShade: "#5b4e65"
     readonly property int sideMixerGap: 6
+    // Reflowing the internal controls must not resize the two external
+    // instruments or move them over neighboring patch mouths.
+    readonly property real sidecarChassisHeight: Math.max(0, deckSections.sectionHeightBudget
+        - Math.round(deckSections.sectionHeightBudget * displayHeightShare)
+        - Math.round(deckSections.sectionHeightBudget * cassetteHeightShare))
     readonly property real sidecarRestTop: deckFrame.y + deckFrame.height
-        - deck.contentInset - controlSection.height
+        - deck.contentInset - sidecarChassisHeight
     readonly property int sidecarHardwareInset: 16
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
     readonly property int recorderPad: sidecarPad + Math.max(recorderModeKeyOverhang, recorderRockerOverhang)
-    readonly property int preferredSidecarWidth: Math.round(controlSection.height * 420 / 605)
+    readonly property int preferredSidecarWidth: Math.round(sidecarChassisHeight * 420 / 605)
     readonly property int pairedSideWidth: Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
         Math.floor((shadowOutputWidth - panelWidth - recorderRockerOverhang) / 2) - sidecarPad,
         shadowOutputWidth - restingChassisLeft - panelWidth - sidecarPad))
@@ -4047,7 +4056,7 @@ PanelWindow {
         id: sideMixerReveal
         objectName: "mediaDeckSideMixerPanel"
         width: deck.mixerRevealWidth
-        height: controlSection.height
+        height: deck.sidecarChassisHeight
         x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
         y: deck.sidecarRestTop
         clip: true
@@ -4074,7 +4083,7 @@ PanelWindow {
         x: deckFrame.x - width - deck.recorderRevealGap
         y: deck.sidecarRestTop
         width: deck.recorderRevealWidth
-        height: controlSection.height
+        height: deck.sidecarChassisHeight
         clip: true
         active: deck.rightSidePanelCanOpen
         sourceComponent: Item {
@@ -8217,6 +8226,13 @@ PanelWindow {
             // Keep the classic display, cassette and controls in their own budget.
             readonly property real sectionHeightBudget: Math.max(0, height - 2 * deck.sectionSpacing
                 - deck.extraScreenGap - deck.receiverBayHeight - deck.receiverBayGap)
+            // Only shorten the display and cassette if the fixed-size controls
+            // physically need that space. Never let the footer overlap gain or
+            // leave the right-side picker outside the input surface.
+            readonly property real naturalMediaHeight: sectionHeightBudget
+                * (deck.displayHeightShare + deck.cassetteHeightShare)
+            readonly property real mediaHeightScale: naturalMediaHeight > 0 ? Math.min(1,
+                Math.max(0, sectionHeightBudget - controlSection.minimumControlHeight) / naturalMediaHeight) : 1
 
             // Status stays on the left; MPRIS stream experiments get their own right rail.
             RecessedScreenPocket {
@@ -8226,7 +8242,7 @@ PanelWindow {
                 width: parent.width
                 height: Math.round(
                     deckSections.sectionHeightBudget
-                    * deck.displayHeightShare
+                    * deck.displayHeightShare * deckSections.mediaHeightScale
                 )
                 inset: 14
                 fillColor: Colors.dark
@@ -8555,7 +8571,7 @@ PanelWindow {
                 width: parent.width
                 height: Math.round(
                     deckSections.sectionHeightBudget
-                    * deck.cassetteHeightShare
+                    * deck.cassetteHeightShare * deckSections.mediaHeightScale
                 )
                 inset: 14
                 fillColor: Colors.dark
@@ -8704,6 +8720,10 @@ PanelWindow {
                 id: controlSection
                 width: parent.width
                 height: deckSections.sectionHeightBudget - displaySection.height - cassetteSection.height
+                // The gain control is top-anchored through the fixed transport
+                // rows, so this floor is independent of the section's height.
+                readonly property real minimumControlHeight: Math.ceil(topInset + bottomInset
+                    + ownedGain.y + ownedGain.height + streamFooter.implicitHeight + 1)
                 inset: 14
                 // The control layout is inset for clearance, not a separate
                 // panel. The continuous housing is visible through this slot.

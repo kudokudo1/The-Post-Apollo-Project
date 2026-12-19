@@ -367,7 +367,9 @@ Item {
             compactBrushedMetal: true
             compactSmallGlyph: true
             compactGlyphVerticalOffset: -2
-            compactChannelInk: strip.muted ? Colors.red : Colors.green
+            compactChannelInk: muteFeedback.stateInk
+            compactChannelPreviewInk: muteFeedback.previewInk
+            MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
             accessibleLabel: (strip.muted ? "Unmute " : "Mute ") + strip.label
             Accessible.description: strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 

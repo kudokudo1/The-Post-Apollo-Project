@@ -13,12 +13,21 @@ PanelWindow {
     property rect mixerLauncherFace: Qt.rect(0, 0, 0, 0)
     property rect alternateLauncherFace: Qt.rect(0, 0, 0, 0)
 
-    readonly property point sourcePoint: deckWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
+    readonly property point seatedTipPoint: deckWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
+    // Use the split jack's actual strain-relief mouth when supported. Old
+    // decks retain their short visible cord and connect at its outer tip.
+    readonly property point plugMouthPoint: deckWindow?.systemMonitorLeadMouthPoint ?? Qt.point(-1, -1)
     readonly property point mixerPoint: mixerWindow?.systemMonitorJackPoint ?? Qt.point(-1, -1)
     readonly property var sourceScreen: deckWindow?.screen ?? null
-    readonly property bool sourceVisible: !!sourceScreen && deckWindow?.menuOpen === true
-        && sourcePoint.x >= 4 && sourcePoint.y >= 4
-        && sourcePoint.x < sourceScreen.width && sourcePoint.y < sourceScreen.height
+    function pointOnSource(point) {
+        return !!sourceScreen && point.x >= 4 && point.y >= 4
+            && point.x < sourceScreen.width && point.y < sourceScreen.height;
+    }
+    readonly property bool useMouth: pointOnSource(plugMouthPoint)
+    readonly property point sourcePoint: useMouth ? plugMouthPoint : seatedTipPoint
+    readonly property bool sourceVisible: deckWindow?.menuOpen === true && pointOnSource(sourcePoint)
+    // Do not retire the local stub until the seamless replacement is mapped.
+    readonly property bool paintsFromMouth: useMouth && canReach && backingWindowVisible
     readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
         && mixerWindow?.menuOpen === true
     // When the jack can be approached from the left, retain the actual Mixer endpoint.

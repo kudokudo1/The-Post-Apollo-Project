@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -7,12 +8,15 @@ import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "weather/StationChassisSizePolicy.js" as ChassisSize
 import "ApolloMixerSizePolicy.js" as CustomSize
+import "ApolloSongGearCatalog.js" as Gear
 
 // The pane observes existing PipeWire audio objects; the chassis owns layout.
 PanelWindow {
     id: mixer
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
+    property bool gearDrawerOpen: false
+    signal gearRequested(string gearType)
     readonly property rect audioPatchFace: Qt.rect(viewportWidth - width + frame.x,
         frame.y, frame.width, frame.height)
     readonly property bool systemMonitorRemovablePlug: true
@@ -247,10 +251,41 @@ PanelWindow {
             }
 
             managedBody: Component {
-                ApolloMixerVolumePane {
-                    objectName: "apolloMixerVolumePane"
-                    anchors.fill: parent
-                    monitoring: mixer.menuOpen
+                Item {
+                    Row {
+                        id: gearDrawer
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 8
+                        height: 28
+                        spacing: 5
+                        Controls.Button {
+                            text: mixer.gearDrawerOpen ? "GEAR −" : "GEAR +"
+                            width: 67; height: parent.height
+                            onClicked: mixer.gearDrawerOpen = !mixer.gearDrawerOpen
+                        }
+                        Repeater {
+                            model: mixer.gearDrawerOpen ? Gear.entries : []
+                            Controls.Button {
+                                required property var modelData
+                                width: Math.max(45, Math.min(91, (gearDrawer.width - 87) / 4))
+                                height: gearDrawer.height
+                                text: modelData.label
+                                Accessible.name: "Spawn loose " + modelData.label + " (visual only)"
+                                onClicked: mixer.gearRequested(modelData.type)
+                            }
+                        }
+                    }
+                    ApolloMixerVolumePane {
+                        objectName: "apolloMixerVolumePane"
+                        anchors.top: gearDrawer.bottom
+                        anchors.topMargin: 5
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        monitoring: mixer.menuOpen
+                    }
                 }
             }
         }

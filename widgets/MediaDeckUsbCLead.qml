@@ -99,37 +99,12 @@ PanelWindow {
             }
             magnet=null;
         }
-        Rectangle {
-            width: parent.width*.53; height: parent.height*.39
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 0; radius: 2
-            color: "#382744"; border.color: "#716279"
-            Repeater {
-                model: 4
-                Rectangle {
-                    required property int index
-                    x: 2; width: parent.width-4; height: 1
-                    y: 3+index*3*lead.scaleFactor; color: "#21172b"
-                }
-            }
-        }
-        Rectangle {
-            width: parent.width; height: parent.height*.64
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height*.30; radius: 2.8 * lead.scaleFactor
-            border.color: plug.pressed ? Colors.magenta : plug.containsMouse ? Colors.orange : "#746580"
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#4d3957" }
-                GradientStop { position: 1; color: "#201627" }
-            }
-        }
-        Rectangle {
-            width: parent.width*.61; height: parent.height*.11
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            visible: !plug.contacting
-            radius: height*.35
-            color: "#b3a8ba"; border.color: "#625a6e"
+        MediaDeckUsbCPlugHousing {
+            anchors.fill: parent
+            scaleFactor: lead.scaleFactor
+            pressed: plug.pressed
+            hovered: plug.containsMouse
+            contacting: plug.contacting
         }
     }
 }

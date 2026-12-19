@@ -111,6 +111,7 @@ Item {
     property string pendingTrash: ""
     property string trashStatus: ""
     readonly property bool trashBusy: pendingTrash !== ""
+    signal takeTrashed(string uri, string neighbor)
     function canTrashTake(uri) {
         return panelOpen && phase === "idle" && !busy && !trashBusy
             && savedTakes.includes(uri) && typeof savedTakeIdentities[uri] === "string"
@@ -124,6 +125,21 @@ Item {
             "--trash-take", uri, "--take-identity", savedTakeIdentities[uri], "--directory", takesDirectory]);
         return true;
     }
+    function confirmTakeTrashed(uri) {
+        const index = savedTakes.indexOf(uri);
+        if (!pendingTrash || uri !== pendingTrash || index < 0) return false;
+        // The browser shows newest first: prefer the next visible row, or
+        // the previous one when the row removed was at the bottom.
+        const neighbor = savedTakes[index - 1] || savedTakes[index + 1] || "";
+        if (lastTake === uri) lastTake = "";
+        savedTakes = savedTakes.filter(take => take !== uri);
+        const identities = Object.assign({}, savedTakeIdentities);
+        delete identities[uri];
+        savedTakeIdentities = identities;
+        trashStatus = "MOVED TO TRASH";
+        takeTrashed(uri, neighbor);
+        return true;
+    }
     Process {
         id: trashWorker
         stdout: SplitParser {
@@ -131,14 +147,8 @@ Item {
                 if (!capture.pendingTrash) return;
                 let event;
                 try { event = JSON.parse(line); } catch (_) { return; }
-                if (event.state === "trashed" && event.take === capture.pendingTrash) {
-                    const uri = event.take;
-                    if (capture.lastTake === uri) capture.lastTake = "";
-                    capture.savedTakes = capture.savedTakes.filter(take => take !== uri);
-                    const identities = Object.assign({}, capture.savedTakeIdentities);
-                    delete identities[uri];
-                    capture.savedTakeIdentities = identities;
-                    capture.trashStatus = "MOVED TO TRASH";
+                if (event.state === "trashed") {
+                    capture.confirmTakeTrashed(event.take);
                 } else if (event.state === "trash-error") {
                     capture.trashStatus = String(event.reason || "TRASH UNAVAILABLE").slice(0, 80);
                 }

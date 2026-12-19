@@ -197,3 +197,11 @@ buffered samples aren't drained into a speaker. This fixture does not change
 or hot-switch the production link. Production attach would need an owned
 processor lease with the same teardown on the real unplug, mode change or
 endpoint loss, verified before exposing the route to the control.
+
+The witness also exercises a break-before-make mode flip under the same
+upstream lease and a private watchdog that retires the exact downstream
+process before releasing the app when the source or explicitly selected
+speaker disappears. It checks closed-route silence after the cut, not a
+sample-level silence guarantee between loss and watchdog detection. An
+unrelated output remains silent and the replaced playback source does not
+reconnect without a new explicit lease.

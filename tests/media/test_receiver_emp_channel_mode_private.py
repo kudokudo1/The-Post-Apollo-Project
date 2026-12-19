@@ -3,6 +3,8 @@ from contextlib import ExitStack
 import sys
 import math
 import struct
+import subprocess
+import threading
 import os
 from pathlib import Path
 import time
@@ -37,7 +39,9 @@ def main():
                 f"node.name={name} media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }}")
         source = runtime / "app.raw"
         witness.make_tone(source, 440, 660)
-        witness.start(stack, witness.cat_args("-p", app), stdin=stack.enter_context(source.open("rb")))
+        def play_app():
+            return witness.start(stack, witness.cat_args("-p", app), stdin=stack.enter_context(source.open("rb")))
+        source_process = play_app()
         recordings = {}
 
         def wire(source, target, channel):
@@ -81,22 +85,101 @@ def main():
                 return f.read()
 
         script = Path(__file__).resolve().parents[2] / "scripts/audio/patch_channel_mode.py"
-        with SpeakerMix(session=PrivateMix()) as mix, SpeakerOutput(mix, speaker.serial):
+        class OwnedStage:
+            def __init__(self, mix):
+                self.mix = mix
+                self.lease = None
+                self.emitter = None
+
+            def close(self):
+                if self.lease is not None:
+                    # Cut the unique owned output process first, never flush it.
+                    SpeakerMix._stop(self.emitter)
+                    self.lease.close()
+                    self.emitter = self.lease = None
+
+            def start(self, mode):
+                self.close()
+                capture = "pa-patch-fixture-dsp-in"
+                playback = "pa-patch-fixture-dsp-out"
+                lease = self.lease = ExitStack()
+                reader = witness.start(lease, witness.cat_args("-r", capture), stdout=-1)
+                dsp = witness.start(lease, [sys.executable, "-B", str(script), mode],
+                                    stdin=reader.stdout, stdout=-1)
+                reader.stdout.close()
+                self.emitter = witness.start(lease, witness.cat_args("-p", playback), stdin=dsp.stdout)
+                dsp.stdout.close()
+                starts, ends = set(), set()
+                for ch in ("FL", "FR"):
+                    wire((RECEIVER, "monitor_" + ch), (capture, "input_" + ch), ch)
+                    wire((playback, "output_" + ch), (self.mix.input_name("emp"), "playback_" + ch), ch)
+                    mapped = witness.key_to_ports()
+                    starts.add((mapped[(RECEIVER, "monitor_" + ch)], mapped[(capture, "input_" + ch)]))
+                    ends.add((mapped[(playback, "output_" + ch)], mapped[(self.mix.input_name("emp"), "playback_" + ch)]))
+                self.pairs = starts | ends
+
+            def verified(self):
+                if not self.emitter or self.emitter.poll() is not None:
+                    return False
+                from media_deck_patch import links
+                pairs = set(links(graph.snapshot()).values())
+                return {p for p in pairs if p[0] in {a for a, _ in self.pairs}
+                        or p[1] in {b for _, b in self.pairs}} == self.pairs
+
+        def upstream_path():
+            ident = witness.eventually_endpoint(app)
+            ids = [x["id"] for x in graph.snapshot() if witness.props(x).get("object.serial") == ident.serial]
+            assert len(ids) == 1
+            return EmpSeat(graph, ident.serial, ids[0])
+
+        def with_unexpected_loss(stage, upstream, output, lose):
+            done = threading.Event()
+            abort = threading.Event()
+            failures = []
+            def supervise():
+                while not abort.wait(.015):
+                    try:
+                        good = upstream.ready() and output.ready() and stage.verified()
+                    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError):
+                        good = False
+                    if not good:
+                        try:
+                            stage.close()
+                            upstream.__exit__()
+                        except BaseException as exc:
+                            failures.append(exc)
+                        finally:
+                            done.set()
+                        return
+            worker = threading.Thread(target=supervise, daemon=True)
+            worker.start()
+            try:
+                assert stage.verified()
+                since = time.monotonic()
+                lose()
+                assert done.wait(.55), "unexpected endpoint loss left the DSP route unretired"
+                assert not failures, failures
+                assert time.monotonic() - since < .55
+                assert not stage.verified() and upstream.handle.poll() is not None
+                quiet(control)
+                return time.monotonic() - since - .35
+            finally:
+                abort.set()
+                worker.join(timeout=1)
+
+        with SpeakerMix(session=PrivateMix()) as mix, SpeakerOutput(mix, speaker.serial) as output:
+            stage = OwnedStage(mix)
+            stack.callback(stage.close)
             quiet(selected)
-            for mode in ("stereo", "mono"):
-                with EmpSeat(graph, identifier.serial, node_id) as upstream, ExitStack() as lease:
-                    assert upstream.ready()
-                    capture = "pa-patch-fixture-dsp-in"
-                    playback = "pa-patch-fixture-dsp-out"
-                    reader = witness.start(lease, witness.cat_args("-r", capture), stdout=-1)
-                    dsp = witness.start(lease, [sys.executable, "-B", str(script), mode],
-                                        stdin=reader.stdout, stdout=-1)
-                    reader.stdout.close()
-                    emitter = witness.start(lease, witness.cat_args("-p", playback), stdin=dsp.stdout)
-                    dsp.stdout.close()
-                    for ch in ("FL", "FR"):
-                        wire((RECEIVER, "monitor_" + ch), (capture, "input_" + ch), ch)
-                        wire((playback, "output_" + ch), (mix.input_name("emp"), "playback_" + ch), ch)
+            with upstream_path() as upstream:
+                original = upstream.handle
+                for mode in ("stereo", "mono"):
+                    # Break before make; keep the same permitted app lease.
+                    stage.close()
+                    quiet(selected)
+                    assert upstream.handle is original and upstream.ready()
+                    stage.start(mode)
+                    assert stage.verified()
                     data = sample()
                     levels = [[round(spectrum(data, c, f)) for f in (440, 660)] for c in (0, 1)]
                     if mode == "stereo":
@@ -106,18 +189,27 @@ def main():
                     else:
                         assert all(0.40 < levels[c][f] / reference[f][f] < 0.60
                                    for c in (0, 1) for f in (0, 1)), (reference, levels)
-                        assert tuple(struct.iter_unpack("<hh", data)) and all(
-                            abs(l - r) < 8 for l, r in struct.iter_unpack("<hh", data)), levels
+                        assert all(abs(l - r) < 8 for l, r in struct.iter_unpack("<hh", data)), levels
                     quiet(control)
                     mix.set_strip("emp", muted=True)
                     quiet(selected)
                     mix.set_strip("emp", muted=False)
-                    # Cut the downstream owned stream first: do not drain buffered PCM after unplug.
-                    SpeakerMix._stop(emitter)
-                    upstream.__exit__()
-                    quiet(selected)
-                    quiet(control)
                     print("RECEIVER_EMP_CHANNEL_MODE_PASS", mode, levels, flush=True)
+                latency = with_unexpected_loss(stage, upstream, output,
+                                               lambda: SpeakerMix._stop(source_process))
+                quiet(selected)
+                print("RECEIVER_EMP_SOURCE_LOSS_PASS", round(latency*1000), flush=True)
+
+            # A replacement source gets no route until separately armed.
+            source_process = play_app()
+            quiet(selected)
+            with upstream_path() as upstream:
+                stage.start("mono")
+                assert min(measure(selected)) > 3000
+                dest_id = output.dest[0]
+                latency = with_unexpected_loss(stage, upstream, output,
+                                               lambda: witness.command("pw-cli", "destroy", str(dest_id)))
+                print("RECEIVER_EMP_SPEAKER_LOSS_PASS", round(latency*1000), flush=True)
 
 
 if __name__ == "__main__":

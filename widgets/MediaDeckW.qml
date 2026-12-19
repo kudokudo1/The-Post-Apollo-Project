@@ -81,15 +81,96 @@ PanelWindow {
     property bool deckQueueOpen: false
     property int deckQueueViewZone: 1
     property string deckQueueSelection: ""
-    readonly property var deckQueueRows: playbackController?.deckQueue?.items || []
+    MediaDeckRadioQueue { id: radioStationQueue }
+    readonly property bool stationQueueMode: deckQueueOpen && splitRadioView
+    property var pendingStationQueuePlay: null
+    readonly property var deckQueueRows: stationQueueMode ? radioStationQueue.items : playbackController?.deckQueue?.items || []
     readonly property int deckQueueIndex: deckQueueRows.findIndex(row => queueIdentity(row) === deckQueueSelection)
     readonly property var deckQueueSelected: deckQueueIndex >= 0 ? deckQueueRows[deckQueueIndex] : null
-    readonly property bool deckQueueCanPlay: deckQueueOpen && !!deckQueueSelected
-        && deckQueueSelected.ref?.source === "local-mpd" && typeof deckQueueSelected.ref.id === "string"
-        && !deckQueueSelected.ref.id.includes("://") && !playbackController.activeRequest
+    readonly property bool deckQueueCanPlay: deckQueueOpen && !!deckQueueSelected && (stationQueueMode
+        ? !pendingStationQueuePlay && (managedRadio.ready || managedRadio.canStart || managedRadio.starting)
+        : deckQueueSelected.ref?.source === "local-mpd" && typeof deckQueueSelected.ref.id === "string"
+            && !deckQueueSelected.ref.id.includes("://") && !playbackController.activeRequest)
+    readonly property bool canRemoveQueuedStation: stationQueueMode && !!deckQueueSelected && !pendingStationQueuePlay
     readonly property string deckQueuePlayTicket: deckQueueCanPlay
-        ? JSON.stringify([playbackController.routeKey, playbackController.deckQueue.stamp,
+        ? JSON.stringify([playbackController.routeKey, stationQueueMode ? null : playbackController.deckQueue.stamp,
             deckQueueSelection]) : ""
+    readonly property var queueAddCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen
+        || weatherBrowserVisible || transportMode !== "mpd" ? null
+        : splitRadioView ? (highlightedItem?.ref?.source === "radio-browser"
+            && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id) ? highlightedItem : null)
+        : splitLibraryView && ownedMpd.permittedRoute && !ownedMpd.activeRequest
+            && (!libraryFavoritesView || highlightedItem?.folder === libraryFolderState?.activeFolder)
+            && highlightedItem?.ref?.source === "local-mpd" && highlightedItem.ref.kind === "track"
+            ? highlightedItem : null
+    readonly property string queueAddTicket: queueAddCandidate
+        ? JSON.stringify([catalogSource, queueAddCandidate.ref.source, queueAddCandidate.ref.id,
+            splitRadioView ? "" : ownedMpd.routeKey]) : ""
+    function addHighlightedToQueue(ticket) {
+        const item = queueAddCandidate;
+        if (!item || !ticket || ticket !== queueAddTicket) return false;
+        if (splitRadioView) {
+            const added = radioStationQueue.append(item);
+            browserStatus = added ? "STATION ADDED TO QUEUE" : "STATION ALREADY QUEUED OR QUEUE FULL";
+            return added;
+        }
+        const added = ownedMpd.addDeckQueueTrack(item.ref);
+        if (added) browserStatus = "ADDING TO MUSIC QUEUE";
+        return added;
+    }
+    function removeQueuedStation() {
+        if (!canRemoveQueuedStation) return false;
+        if (!radioStationQueue.remove(deckQueueSelected.queueId)) return false;
+        deckQueueSelection = "";
+        browserStatus = "STATION REMOVED FROM QUEUE";
+        return true;
+    }
+    function playQueuedStation() {
+        if (!stationQueueMode || !deckQueueCanPlay) return false;
+        pendingStationQueuePlay = {selection: deckQueueSelection, ref: deckQueueSelected.ref,
+            started: managedRadio.starting, phase: "waiting", deadline: Date.now() + 15000};
+        browserStatus = "STARTING SELECTED STATION";
+        return true;
+    }
+    Timer {
+        running: !!deck.pendingStationQueuePlay
+        interval: 65
+        repeat: true
+        onTriggered: {
+            const attempt = deck.pendingStationQueuePlay;
+            if (!attempt) return;
+            if (!deck.menuOpen || !deck.stationQueueMode || attempt.selection !== deck.deckQueueSelection
+                    || !deck.deckQueueSelected || Date.now() >= attempt.deadline) {
+                deck.pendingStationQueuePlay = null;
+                deck.browserStatus = "STATION PLAY CANCELED";
+                return;
+            }
+            if (attempt.phase === "waiting") {
+                if (!managedRadio.ready && managedRadio.canStart && !managedRadio.starting && !attempt.started) {
+                    deck.pendingStationQueuePlay = Object.assign({}, attempt, {started: true});
+                    if (!managedRadio.run(true)) {
+                        deck.pendingStationQueuePlay = null;
+                        deck.browserStatus = "RADIO COULD NOT START";
+                    }
+                } else if (managedRadio.ready && !splitRadioMpd.activeRequest && !deck.pendingLoadController
+                           && splitRadioMpd.ownerStamp(splitRadioMpd.snapshot)) {
+                    deck.pendingStationQueuePlay = Object.assign({}, attempt, {
+                        phase: "loading", route: splitRadioMpd.routeKey});
+                    if (!deck.queueFromBrowser(splitRadioMpd, attempt.ref, true)) {
+                        deck.pendingStationQueuePlay = null;
+                        deck.browserStatus = "STATION COULD NOT LOAD";
+                    }
+                }
+            } else if (attempt.phase === "loaded" && !splitRadioMpd.activeRequest) {
+                deck.pendingStationQueuePlay = null;
+                const loaded = splitRadioMpd.loaded;
+                if (attempt.route === splitRadioMpd.routeKey && attempt.stageId === loaded?.stageId
+                        && deck.matchesLoadRef(loaded?.ref, attempt.ref) && splitRadioMpd.transport("play"))
+                    deck.browserStatus = "STATION PLAY REQUESTED";
+                else deck.browserStatus = "STATION CHANGED / PRESS PLAY AGAIN";
+            }
+        }
+    }
     function queueIdentity(row) {
         return row && row.ref ? JSON.stringify([row.queueId, row.ref.source, row.ref.id]) : "";
     }
@@ -102,16 +183,17 @@ PanelWindow {
     onDeckQueueOpenChanged: {
         deckQueueSelection = "";
         deckQueueViewZone = 1;
+        pendingStationQueuePlay = null;
     }
     Timer {
         interval: 1800
-        running: deck.menuOpen && deck.deckQueueOpen
+        running: deck.menuOpen && deck.deckQueueOpen && !deck.stationQueueMode
         repeat: true
         triggeredOnStart: true
         onTriggered: deck.playbackController.readDeckQueue()
     }
     function toggleDeckQueue() {
-        if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible || splitRadioView) return;
+        if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible) return;
         deckQueueOpen = !deckQueueOpen;
     }
     onTransportModeChanged: deckQueueOpen = false
@@ -846,7 +928,16 @@ PanelWindow {
         pendingLoadController = null;
         pendingLoadRef = null;
         pendingLoadRouteKey = "";
-        if (!acknowledged) return; // The bridge reports the failed command.
+        const queuedStation = pendingStationQueuePlay;
+        const matchingStation = controller === splitRadioMpd && queuedStation?.phase === "loading"
+            && matchesLoadRef(queuedStation.ref, expected);
+        if (!acknowledged) {
+            if (matchingStation) {
+                pendingStationQueuePlay = null;
+                browserStatus = "STATION COULD NOT LOAD";
+            }
+            return; // The bridge reports the failed command.
+        }
         const accepted = controller.loaded; // Published by the verified bridge before its receipt signal.
         const stage = (controller === splitRadioMpd || controller === ownedMpd) && expected?.source === "radio-browser";
         const validIdentity = stage
@@ -854,11 +945,16 @@ PanelWindow {
             : /^[0-9]+$/.test(String(accepted?.queueId ?? "")) && !accepted?.stageId;
         if (!exactRoute || !validIdentity || !matchesLoadRef(acknowledged, expected)
                 || !matchesLoadRef(accepted?.ref, expected)) {
+            if (matchingStation) pendingStationQueuePlay = null;
             browserStatus = "LOAD RECEIPT NOT VERIFIED / RESELECT AND LOAD";
             return;
         }
         if (controller !== splitRadioMpd && !splitLibraryView)
             loadedMpdRoute = controller === ownedMpd ? "owned" : "shared";
+        if (matchingStation && stationQueueMode && queuedStation.selection === deckQueueSelection) {
+            pendingStationQueuePlay = Object.assign({}, queuedStation, {phase: "loaded", stageId: accepted.stageId});
+            return;
+        }
         browserStatus = "LOADED / PRESS PLAY";
     }
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
@@ -1363,6 +1459,9 @@ PanelWindow {
             : deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
         onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
+        onDeckQueueAddFinished: (accepted, reason) => {
+            deck.browserStatus = accepted ? "TRACK ADDED TO QUEUE" : "QUEUE ADD FAILED / " + reason;
+        }
     }
 
     HeadlessMediaController {
@@ -1434,9 +1533,11 @@ PanelWindow {
 
     function runTransport(action) {
         if (deckQueueOpen && action === "play") {
-            if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
+            if (stationQueueMode) playQueuedStation();
+            else if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
             return;
         }
+        if (pendingStationQueuePlay && action === "stop") pendingStationQueuePlay = null;
         if (libraryFavoritesView && action === "play") {
             playHighlightedLibraryFavorite();
             return;
@@ -5419,7 +5520,7 @@ PanelWindow {
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "HI-FI / WEATHER RADIO"
                             : deck.hifiOutputOpen ? "HI-FI / OUTPUT"
-                            : deck.deckQueueOpen ? "HI-FI / MUSIC QUEUE" : "HI-FI / MUSIC BROWSER")
+                            : deck.deckQueueOpen ? (deck.stationQueueMode ? "HI-FI / STATION QUEUE" : "HI-FI / MUSIC QUEUE") : "HI-FI / MUSIC BROWSER")
                         : "DISPLAY / EXTERNAL PLAYER"
                     color: Colors.cyan
                     font.pixelSize: 16
@@ -5643,6 +5744,8 @@ PanelWindow {
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
                            : deck.hifiOutputOpen ? (deck.hifiOutputRows.length
                                ? "B BACK / CHOOSE HI-FI OUTPUT" : "B BACK / NO PHYSICAL OUTPUTS FOUND")
+                           : deck.stationQueueMode ? (deck.pendingStationQueuePlay ? deck.browserStatus
+                               : deck.deckQueueRows.length ? "PLAY STATION / X REMOVE" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
                                ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
                            : deck.hifiEjectCheckAllowed && deck.hifiEjectStatus

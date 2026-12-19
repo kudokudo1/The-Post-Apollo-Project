@@ -26,6 +26,7 @@ class Socket:
     direction: str
     signal: str
     label: str
+    qt_device_id: str = ""
 
 
 @dataclass(frozen=True)

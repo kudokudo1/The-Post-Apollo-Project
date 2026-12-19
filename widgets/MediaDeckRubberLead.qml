@@ -1,8 +1,13 @@
 import QtQuick
+import "../components"
 
 Canvas {
     id: cable
     required property string run
+    property color startGlow: "transparent"
+    property color endGlow: "transparent"
+    onStartGlowChanged: if (visible) requestPaint()
+    onEndGlowChanged: if (visible) requestPaint()
     property real endScale: 1
     property real startScale: 1
     property point pathShift: Qt.point(0, 0)
@@ -104,5 +109,57 @@ Canvas {
                     rubberShade((low + high) / 2));
             }
         }
+
+        // Reuse the rubber cross-section and arc-length samples. At most
+        // four small gradient ribbons per end; there is no idle animation.
+        function spill(tint, scale, atStart) {
+            if (tint.a <= 0 || Qt.colorEqual(tint, Colors.red) || Qt.colorEqual(tint, "red"))
+                return;
+            const reach = Math.min(total * .37, 34, 30 * scale);
+            if (reach <= .1) return;
+            function at(distance) {
+                let lo = 0, hi = last;
+                while (hi - lo > 1) {
+                    const mid = (lo + hi) >> 1;
+                    if (samples[mid].distance <= distance) lo = mid; else hi = mid;
+                }
+                const a = samples[lo], b = samples[hi];
+                const f = Math.max(0, Math.min(1, (distance - a.distance) / (b.distance - a.distance)));
+                return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f,
+                    nx: a.nx + (b.nx - a.nx) * f, ny: a.ny + (b.ny - a.ny) * f, i: lo };
+            }
+            function edge(p, spread, move) {
+                const x = p.x + p.nx * spread, y = p.y + p.ny * spread;
+                if (move) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            function segment(a, b, spread, pigment) {
+                ctx.beginPath();
+                edge(a, -spread, true);
+                for (let n = a.i + 1; n <= b.i; ++n) edge(samples[n], -spread, false);
+                edge(b, -spread, false);
+                edge(b, spread, false);
+                for (let n = b.i; n > a.i; --n) edge(samples[n], spread, false);
+                edge(a, spread, false);
+                ctx.closePath();
+                ctx.fillStyle = pigment;
+                ctx.fill();
+            }
+            function strength(t) { return tint.a * (1 - t) * (1 - t); }
+            for (let band = 0; band < 4; ++band) {
+                const u = band / 4, v = (band + 1) / 4;
+                const near = at(atStart ? reach * u : total - reach * u);
+                const far = at(atStart ? reach * v : total - reach * v);
+                if (Math.hypot(near.x - far.x, near.y - far.y) < .001) continue;
+                const a = atStart ? near : far, b = atStart ? far : near;
+                for (const [spread, alpha] of [[1.27, .13], [.90, .58]]) {
+                    const wash = ctx.createLinearGradient(near.x, near.y, far.x, far.y);
+                    wash.addColorStop(0, Qt.alpha(tint, alpha * strength(u)));
+                    wash.addColorStop(1, Qt.alpha(tint, alpha * strength(v)));
+                    segment(a, b, spread, wash);
+                }
+            }
+        }
+        spill(startGlow, startScale, true);
+        spill(endGlow, endScale, false);
     }
 }

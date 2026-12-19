@@ -59,6 +59,8 @@ PanelWindow {
     // in the fixed REC, LIB, RAD, WX, EMP, SYS bank.
     readonly property int weatherJackDelegate: 4 - 3
     readonly property Item weatherRadioJack: mixerSourcePlugItems[weatherJackDelegate] ?? null
+    readonly property color weatherRadioCordGlow: plugCordGlow(weatherRadioJack?.objectName ?? "")
+    readonly property color systemMonitorCordGlow: plugCordGlow(mixerTopJack.objectName)
     readonly property real weatherRadioJackScale: weatherRadioJack?.scaleFactor ?? 1
     readonly property point weatherRadioLeadMouthPoint: {
         const jack = weatherRadioJack;
@@ -2573,6 +2575,8 @@ PanelWindow {
     readonly property color cordRubberLight: "#432354"
     readonly property real cordStrandWidth: 3
     component HiFiJackTwinCord: Item {
+        id: stub
+        property color glow: "transparent"
         width: 2 * deck.cordStrandWidth
         visible: height > 0
 
@@ -2590,6 +2594,16 @@ PanelWindow {
                     GradientStop { position: 0.5; color: deck.cordRubberLight }
                     GradientStop { position: 1; color: deck.cordRubberEdge }
                 }
+            }
+        }
+        Rectangle {
+            width: parent.width
+            height: parent.height * .37
+            visible: stub.glow.a > 0
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(stub.glow, .56) }
+                GradientStop { position: .45; color: Qt.alpha(stub.glow, .18) }
+                GradientStop { position: 1; color: Qt.alpha(stub.glow, 0) }
             }
         }
     }
@@ -2618,6 +2632,7 @@ PanelWindow {
         required property Item housing
         property bool flipped: false
         property string levelLight: "idle"
+        property string cordLevelLight: levelLight
         property real paintScale: 1
         property int cordLength: 0
         property bool dragAvailable: false
@@ -2643,6 +2658,7 @@ PanelWindow {
         }
         HiFiJackTwinCord {
             objectName: assembly.cordName
+            glow: gesture.cordGlow
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
             height: assembly.cordLength > 0 ? assembly.cordLength + 1 : 0
@@ -2670,6 +2686,7 @@ PanelWindow {
             flipped: assembly.flipped
             paintScale: assembly.paintScale
             cordLength: assembly.cordLength
+            cordLevelLight: assembly.cordLevelLight
             enabled: assembly.dragAvailable && barrel.status === Image.Ready && !remotePark
             pickerAvailable: assembly.pickerAvailable
             activeFocusOnTab: enabled && pickerAvailable
@@ -2681,6 +2698,14 @@ PanelWindow {
             Keys.onSpacePressed: if (enabled && pickerAvailable) assembly.pickOutput()
             onPickOutput: assembly.pickOutput()
         }
+    }
+
+    function plugCordGlow(name) {
+        if (!name) return "transparent";
+        if (plugDragLayer.grab?.housing.objectName === name
+                || plugDragLayer.owner?.housing.objectName === name)
+            return Colors.magenta;
+        return jackGestureFor(name)?.cordGlow ?? "transparent";
     }
 
     function hasContinuousPlugCord(name) {
@@ -2901,6 +2926,12 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
+        property string cordLevelLight: "idle"
+        readonly property color cordGlow: speaker ? "transparent"
+            : (enabled && (pressed || pulled)) ? Colors.magenta
+            : (enabled && containsMouse) ? deck.externalHoverOrange
+            : (housing.visible && !parked && !remotePark && cordLevelLight === "live") ? Colors.green
+            : "transparent"
         readonly property real neckDepth: (deck.jackHeadHeight - 1) * paintScale
         readonly property bool parked: canPark && deck.unpluggedJacks[housing.objectName] === true
         readonly property var currentDock: patchSockets.fitted(housing.objectName)
@@ -3168,6 +3199,8 @@ PanelWindow {
                 pathShift: Qt.point(deck.margins.left, deck.dragScreenTop)
                 startScale: modelData.startScale
                 endScale: modelData.endScale
+                startGlow: modelData.startGlow
+                endGlow: modelData.endGlow
                 cordRubberEdge: deck.cordRubberEdge
                 cordRubberLight: deck.cordRubberLight
                 cordStrandWidth: deck.cordStrandWidth
@@ -3181,6 +3214,8 @@ PanelWindow {
             pathShift: Qt.point(deck.margins.left, deck.dragScreenTop)
             startScale: localLead?.startScale ?? 1
             endScale: localLead?.endScale ?? 1
+            startGlow: localLead?.startGlow ?? "transparent"
+            endGlow: localLead?.endGlow ?? "transparent"
             cordRubberEdge: deck.cordRubberEdge
             cordRubberLight: deck.cordRubberLight
             cordStrandWidth: deck.cordStrandWidth
@@ -3237,6 +3272,7 @@ PanelWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: deck.jackHeadHeight - 1
                         height: (paint.parent.hand?.cordLength ?? 0) + 1
+                        glow: Colors.magenta
                         visible: !paint.parent.speaker && height > 1
                             && !deck.hasContinuousPlugCord(paint.parent.hand?.housing.objectName ?? "")
                     }
@@ -3275,6 +3311,7 @@ PanelWindow {
             paintScale: deck.sharedJackScale
             id: hifiJackAssembly
             housing: jackHousing
+            cordLevelLight: jackEntranceLight.active && jackEntranceLight.streamLamp === Colors.green ? "live" : "idle"
             cordLength: deck.jackCordLength
             dragAvailable: jackHousing.visible
             pickerAvailable: deck.jackOutputUsable
@@ -3350,6 +3387,8 @@ PanelWindow {
     MediaDeckRubberLead {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
+        startGlow: deck.plugCordGlow(jackHousing.objectName)
+        endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
         anchors.fill: parent
         z: 1
         readonly property bool beingPulled: !!run && (plugDragLayer.grab?.housing === hifiFreePlug
@@ -4492,6 +4531,10 @@ PanelWindow {
     SidecarCable {
         id: recorderPatchLead
         objectName: "mediaDeckPx7ToPx6Cable"
+        startGlow: deck.plugCordGlow(recorderExposed ? recorderTopJack.objectName
+            : mixerExposed && !receiverReplayPatch.requiresSocket ? "mediaDeckPx6TopInputPlug_4" : "")
+        endGlow: recorderExposed && mixerExposed && !receiverReplayPatch.requiresSocket
+            ? deck.plugCordGlow("mediaDeckPx6TopInputPlug_4") : "transparent"
         readonly property bool desktopPaint: !!deck.floatingJacks[recorderTopJack.objectName]
             || !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
         visible: !!run && !desktopPaint && !(beingPulled && fullScreenPlugPreview.visible)
@@ -4562,6 +4605,8 @@ PanelWindow {
             readonly property string targetPlugName: "mediaDeckPx6TopInputPlug_" + (4 - inputSlot)
             readonly property bool selected: sourceId === deck.activeReceiverProgram
             readonly property string sourcePlugName: "mediaDeckReceiverSendPlug_" + sourceId
+            startGlow: deck.plugCordGlow(receiverExposed ? sourcePlugName : mixerExposed ? targetPlugName : "")
+            endGlow: receiverExposed && mixerExposed ? deck.plugCordGlow(targetPlugName) : "transparent"
             readonly property Item receiverJack: deck.receiverSendPlugItems[modelData.seat] ?? null
             readonly property Item mixerJack: deck.mixerSourcePlugItems[4 - inputSlot] ?? null
             readonly property bool desktopPaint: !!deck.floatingJacks[targetPlugName] || !!deck.floatingJacks[sourcePlugName]

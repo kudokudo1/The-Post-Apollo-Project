@@ -51,14 +51,14 @@ PanelWindow {
     readonly property var fittedSocket: patchRegistry?.fitted(plugKey) ?? null
     readonly property bool fitted: fittedSocket?.visible === true
     readonly property bool homeAvailable: !(patchRegistry?.reservedBy(socketKey) ?? "")
-    readonly property int currentAngle: (mixerPlugPulled ? mixerGrip.magnet?.angle : fittedSocket?.angle) ?? 90
+    readonly property real currentAngle: mixerPlugPulled ? mixerGrip.drawAngle : fitted ? fittedSocket.angle : 90
     readonly property point plugAxis: patchRegistry?.normal(currentAngle) ?? Qt.point(-1, 0)
     readonly property point sourceAxis: (weatherLink ? deckWindow?.weatherRadioPlugAxis
         : deckWindow?.systemMonitorPlugAxis) ?? Qt.point(0, -1)
     readonly property var restingPose: patchRegistry?.pose({point: restingMixerSeat,
         angle: fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
     readonly property var movingPose: patchRegistry?.pose({point: movingMixerSeat,
-        angle: currentAngle}, plugHeadWidth, plugHeadLength) ?? null
+        angle: mixerPlugPulled ? mixerGrip.magnet?.angle ?? 90 : fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
     Binding {
         target: overlay.deckWindow
         property: overlay.weatherLink ? "weatherPatchSocket" : "apolloPatchSocket"
@@ -230,9 +230,12 @@ PanelWindow {
         Item {
             width: 30
             height: 47
-            anchors.centerIn: parent
-            scale: overlay.plugScale
-            rotation: overlay.currentAngle
+            x: overlay.movingMixerSeat.x - mixerPlug.x - width / 2
+            y: overlay.movingMixerSeat.y - mixerPlug.y
+            transform: [
+                Scale { origin.x: 15; origin.y: 0; xScale: overlay.plugScale; yScale: xScale },
+                Rotation { origin.x: 15; origin.y: 0; angle: overlay.currentAngle }
+            ]
             MediaDeckJackContactPin {
                 id: mixerPlugPin
                 objectName: overlay.weatherLink ? "weatherStationPulledRadioPlugContactPin" : "apolloMixerPulledSystemPlugContactPin"
@@ -270,6 +273,14 @@ PanelWindow {
         property point pressSeat
         property point dragSeat
         property var magnet: null
+        property var motion: null
+        property var guide: null
+        property real aimTarget: 90
+        property real drawAngle: aimTarget
+        Behavior on drawAngle {
+            enabled: mixerGrip.pressed && mixerGrip.motion !== null
+            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
+        }
         function confined(x,y) {
             const screen = overlay.sourceScreen;
             const tipClearance = Math.max(0, -mixerPlugPin.y) * overlay.plugScale;
@@ -280,6 +291,10 @@ PanelWindow {
             pressSeat = overlay.restingMixerSeat;
             dragSeat = pressSeat;
             magnet = null;
+            guide = null;
+            motion = null;
+            aimTarget = overlay.fitted ? overlay.fittedSocket.angle : 90;
+            motion = overlay.patchRegistry?.startingMotion(aimTarget) ?? null;
         }
         onPullMoved: delta => {
             const next = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
@@ -288,9 +303,16 @@ PanelWindow {
             const atHome = overlay.mixerOnSource && overlay.homeAvailable
                 && (Math.hypot(next.x - socket.x, next.y - socket.y) <= 9
                     || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9);
-            magnet = atHome ? null
-                : overlay.patchRegistry?.nearest(overlay.plugKey, pointer, next, 14, "cable") ?? null;
+            const patch = overlay.patchRegistry;
+            if (patch && motion) {
+                motion = patch.followMotion(motion, delta);
+                guide = patch.approach(overlay.plugKey, pointer, next, patch.current(overlay.socketKey),
+                    guide, "cable");
+            }
+            magnet = atHome ? null : patch?.nearest(overlay.plugKey, pointer, next, 14, "cable") ?? null;
             dragSeat = magnet?.point ?? (atHome ? socket : next);
+            aimTarget = magnet?.angle ?? (atHome ? 90 : patch && motion
+                ? patch.guidedAngle(motion.angle, guide, pointer, next) : 90);
         }
         onPullEnded: (position, dropped) => {
             if (!dropped) { magnet = null; return; }

@@ -62,7 +62,52 @@ QtObject {
         return {x: socket.point.x - local.x, y: socket.point.y - local.y, width, height, angle};
     }
     function normal(angle) {
-        return angle === 180 ? Qt.point(0,-1) : angle === -90 ? Qt.point(1,0)
-            : angle === 90 ? Qt.point(-1,0) : Qt.point(0,1);
+        if (angle === 0) return Qt.point(0, 1);
+        if (angle === 180 || angle === -180) return Qt.point(0, -1);
+        if (angle === 90) return Qt.point(-1, 0);
+        if (angle === -90) return Qt.point(1, 0);
+        const radians = angle * Math.PI / 180;
+        return Qt.point(-Math.sin(radians), Math.cos(radians));
+    }
+    function startingMotion(angle) {
+        return {x: 0, y: 0, vx: 0, vy: 0, angle};
+    }
+    function followMotion(previous, delta) {
+        const dx = delta.x - previous.x, dy = delta.y - previous.y;
+        if (Math.hypot(dx, dy) < 3) return previous;
+        const oldLength = Math.hypot(previous.vx, previous.vy);
+        const length = Math.hypot(dx, dy);
+        // Directional smoothing, not distance smoothing. A fast pixel jump
+        // cannot outweigh several recent samples just because it was large.
+        const weight = oldLength && (previous.vx * dx + previous.vy * dy) / (oldLength * length) > -.7 ? .62 : 0;
+        const vx = previous.vx * weight + dx / length * (1 - weight);
+        const vy = previous.vy * weight + dy / length * (1 - weight);
+        return {x: delta.x, y: delta.y, vx, vy,
+            angle: Math.hypot(vx, vy) > .15 ? Math.atan2(vx, -vy) * 180 / Math.PI : previous.angle};
+    }
+    function proximity(socket, pointer, tip) {
+        return Math.min(Math.hypot(pointer.x - socket.point.x, pointer.y - socket.point.y),
+            Math.hypot(tip.x - socket.point.x, tip.y - socket.point.y));
+    }
+    function approach(plug, pointer, tip, home, previous, kind) {
+        const range = 58;
+        let next = nearest(plug, pointer, tip, range, kind);
+        if (home?.visible && (!reservedBy(home.id) || reservedBy(home.id) === plug)
+                && proximity(home, pointer, tip) < (next ? proximity(next, pointer, tip) : range))
+            next = home;
+        const old = current(previous?.id);
+        const oldEligible = old && (old.home === plug && old.visible && !reservedBy(old.id)
+            || available(old, plug, kind));
+        if (oldEligible && proximity(old, pointer, tip) < range + 5
+                && (!next || proximity(old, pointer, tip) <= proximity(next, pointer, tip) + 6))
+            return old;
+        return next;
+    }
+    function guidedAngle(motionAngle, guide, pointer, tip) {
+        if (!guide) return motionAngle;
+        const fraction = Math.max(0, Math.min(1, (58 - proximity(guide, pointer, tip)) / 44));
+        const ease = fraction * fraction * (3 - 2 * fraction);
+        const shortArc = ((guide.angle - motionAngle + 540) % 360) - 180;
+        return motionAngle + ease * shortArc;
     }
 }

@@ -36,8 +36,8 @@ PanelWindow {
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
     signal systemMixerOpenRequested()
-    readonly property point systemMonitorJackPoint: (systemMonitorPlugLoose
-        || (mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width))
+    readonly property point systemMonitorJackPoint: plugEndpointVisible(mixerTopJack.objectName,
+        mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width)
         && systemMixerAvailable
         ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
             margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
@@ -75,7 +75,7 @@ PanelWindow {
     readonly property real weatherRadioJackScale: weatherRadioJack?.scaleFactor ?? 1
     readonly property point weatherRadioLeadMouthPoint: {
         const jack = weatherRadioJack;
-        if (!jack || (!jack.pullable && !weatherRadioPlugLoose)) return Qt.point(-1, -1);
+        if (!jack || !plugEndpointVisible(jack.objectName, jack.pullable)) return Qt.point(-1, -1);
         const offset = plugDragOffset(jack.objectName);
         return Qt.point(margins.left + jack.x + jack.width / 2 + offset.x,
             margins.top + jack.y + (mixerTopJack.cordLength + 1) * weatherRadioJackScale + offset.y);
@@ -1947,8 +1947,8 @@ PanelWindow {
             if (!text || lead.beingPulled) return null;
             const keys = lead.stowHeads ?? [];
             const aGrip = jackGestureFor(keys[0] ?? ""), bGrip = jackGestureFor(keys[1] ?? "");
-            const loose = name => name === hifiFreePlug.objectName
-                || (!!floatingJacks[name] && !patchSockets.fitted(name)?.visible);
+            const loose = name => (name === hifiFreePlug.objectName || !!floatingJacks[name])
+                && !patchSockets.hasFit(name);
             function head(grip, name) {
                 return grip && loose(name) ? {name, angle: grip.homeAngle, scale: grip.paintScale,
                     depth: grip.neckDepth, home: grip.visualHomeTip} : null;
@@ -2844,6 +2844,20 @@ PanelWindow {
             return deck.receiverReveal >= .995;
         return grip.enabled || grip.remotePark;
     }
+    function patchSocketPainted(grip) {
+        const mount = grip.housing;
+        if (!mount.visible) return false;
+        if (mount === mixerTopJack || mount === mixerHangingSpeaker || mixerSourcePlugItems.includes(mount))
+            return mount.x + mount.width / 2 > deckFrame.x + deckFrame.width;
+        if (mount === recorderTopJack || mount === recorderHangingSpeaker)
+            return mount.x + mount.width / 2 < deckFrame.x;
+        return true;
+    }
+    function localRetreatPoint(point) {
+        const lip = nearestCableSeam(Qt.point(point.x - margins.left, point.y - dragScreenTop));
+        return {point: Qt.point(lip.x + margins.left + lip.nx * 6, lip.y + dragScreenTop + lip.ny * 6),
+            axis: Qt.point(-lip.nx, -lip.ny)};
+    }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiFreePlug
@@ -2858,20 +2872,25 @@ PanelWindow {
                     // along its outward axis; overlap its antialiased edge.
                     : Qt.point(grip.homeSeat.x + axis.x * 5.4 * grip.paintScale,
                                grip.homeSeat.y + axis.y * 5.4 * grip.paintScale);
+                const retreat = deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
-                    jointPoint: lip, angle: grip.homeAngle, visible,
+                    jointPoint: lip, angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
+                    retreatPoint: retreat.point, retreatAxis: retreat.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
-        if (receiverReveal >= .995 && receiverSocketBank.visible) {
-            for (let i = 0; i < receiverInputSocketCount; ++i) {
-                const p = receiverSocketBank.socketCenter(i);
-                rows.push({id: "receiver:in-" + (i + 1),
-                    point: Qt.point(p.x + margins.left, p.y + dragScreenTop),
-                    jointPoint: Qt.point(receiverSendRail.socketSeatX + margins.left, p.y + dragScreenTop),
-                    angle: -90, visible: true, role: "in", occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
-                        ? recorderTopJack.objectName : ""});
-            }
+        for (let i = 0; i < receiverInputSocketCount; ++i) {
+            const p = receiverSocketBank.socketCenter(i);
+            const point = Qt.point(p.x + margins.left, p.y + dragScreenTop);
+            const painted = receiverSocketBank.visible && p.y - receiverSocketBank.socketHeight / 2 >= receiverSocketBank.y
+                && p.y + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height;
+            const retreat = deck.localRetreatPoint(point);
+            rows.push({id: "receiver:in-" + (i + 1), point,
+                jointPoint: Qt.point(receiverSendRail.socketSeatX + margins.left, p.y + dragScreenTop),
+                angle: -90, visible: receiverReveal >= .995 && painted, painted, role: "in",
+                retreatPoint: retreat.point, retreatAxis: retreat.axis,
+                occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
+                    ? recorderTopJack.objectName : ""});
         }
         for (let i = 0; i < receiverSocketCount; ++i)
             rows.push(receiverLeftSocketBank.patchRow(i));
@@ -2921,7 +2940,7 @@ PanelWindow {
     }
     function plugFittedPose(grip, candidate) {
         if (!grip) return null;
-        const dock = candidate ?? patchSockets.fitted(grip.housing.objectName);
+        const dock = candidate ?? patchSockets.liveFit(grip.housing.objectName);
         if (!dock?.visible) return null;
         return patchSockets.fittingPose(dock, grip.speaker ? grip.housing.width : 30 * grip.paintScale,
             grip.speaker ? grip.housing.height : (deck.jackHeadHeight + grip.cordLength) * grip.paintScale,
@@ -2929,7 +2948,19 @@ PanelWindow {
     }
     function plugRestingPosition(name) {
         const pose = plugFittedPose(jackGestureFor(name));
-        return pose ? Qt.point(pose.x, pose.y) : (internalCordAction.position(name) ?? floatingJacks[name]);
+        if (pose) return Qt.point(pose.x, pose.y);
+        // A temporary absence of geometry is not an invitation to return
+        // to the last free parking spot.
+        return patchSockets.hasFit(name) ? null : (internalCordAction.position(name) ?? floatingJacks[name]);
+    }
+    function plugEndpointVisible(name, originalVisible) {
+        return plugDragLayer.grab?.housing.objectName === name
+            || (patchSockets.hasFit(name) ? !!patchSockets.liveFit(name)
+                : originalVisible || !!floatingJacks[name]);
+    }
+    function parkedPlugCanReceiveInput(name) {
+        return patchSockets.hasFit(name) ? patchSockets.fitted(name)?.visible === true
+            : !!floatingJacks[name];
     }
     function jackParkingOffset(housing) {
         const point = housing ? plugRestingPosition(housing.objectName) : null;
@@ -3230,11 +3261,12 @@ PanelWindow {
         readonly property var original: name ? deck.jackGestureFor(name) : null
         readonly property point position: deck.plugRestingPosition(name) ?? Qt.point(0, 0)
         readonly property var pose: deck.plugFittedPose(original)
+        readonly property bool exposed: !!original && deck.parkedPlugCanReceiveInput(name)
         x: Math.floor(position.x)
         y: Math.floor(position.y)
-        width: !deck.looseCordInputHot ? 0
-            : pose ? Math.ceil(pose.width) : original ? Math.ceil(original.sideRotation || original.speaker ? original.housing.width : 30 * original.paintScale) : 0
-        height: !deck.looseCordInputHot ? 0 : pose ? Math.ceil(pose.height) : original ? Math.ceil(original.housing.height) : 0
+        width: (!deck.looseCordInputHot || !exposed) ? 0 : pose ? Math.ceil(pose.width)
+            : Math.ceil(original.sideRotation || original.speaker ? original.housing.width : 30 * original.paintScale)
+        height: (!deck.looseCordInputHot || !exposed) ? 0 : pose ? Math.ceil(pose.height) : Math.ceil(original.housing.height)
         intersection: Intersection.Combine
     }
 
@@ -3291,7 +3323,8 @@ PanelWindow {
                 paintScale: original?.paintScale ?? 1
                 cordLength: original?.cordLength ?? 0
                 visible: deck.menuOpen && !deck.cordStowMasksHead(modelData)
-                enabled: !!original && deck.looseCordInputHot
+                    && deck.plugEndpointVisible(modelData, false)
+                enabled: !!original && visible && deck.looseCordInputHot && deck.parkedPlugCanReceiveInput(modelData)
                 pickerAvailable: original?.pickerAvailable ?? false
                 onPickOutput: original?.pickOutput()
                 Accessible.name: (pose ? "Patched " : "Loose ") + modelData
@@ -3629,9 +3662,15 @@ PanelWindow {
             const fromY = jackHousing.y + (deck.jackHeadHeight - 1) * deck.sharedJackScale + source.y;
             const toX = hifiFreePlug.x + hifiFreePlug.width/2 + free.x;
             const toY = hifiFreePlug.y + hifiFreePlug.factor + free.y;
-            return CordGeometry.svg(CordGeometry.solve(
-                Qt.point(fromX, fromY), deck.plugExitVector(jackHousing.objectName),
-                Qt.point(toX, toY), deck.plugExitVector(hifiFreePlug.objectName)));
+            const a = Qt.point(fromX, fromY), b = Qt.point(toX, toY);
+            const aAxis = deck.plugExitVector(jackHousing.objectName);
+            const bAxis = deck.plugExitVector(hifiFreePlug.objectName);
+            const aVisible = deck.plugEndpointVisible(jackHousing.objectName, true);
+            const bVisible = deck.plugEndpointVisible(hifiFreePlug.objectName, true);
+            if (!aVisible && !bVisible) return "";
+            if (!aVisible) return deck.leadIntoMissingFit(jackHousing.objectName, b, bAxis);
+            if (!bVisible) return deck.leadIntoMissingFit(hifiFreePlug.objectName, a, aAxis);
+            return CordGeometry.svg(CordGeometry.solve(a, aAxis, b, bAxis));
         }
     }
     Item {
@@ -4744,6 +4783,15 @@ PanelWindow {
         return best;
     }
 
+    function leadIntoMissingFit(name, from, axis) {
+        const retreat = patchSockets.retreatFor(name);
+        if (retreat) {
+            const mouth = Qt.point(retreat.point.x - margins.left, retreat.point.y - dragScreenTop);
+            return CordGeometry.svg(CordGeometry.solve(from, axis, mouth, retreat.axis));
+        }
+        return leadIntoCase(from, axis, from, false);
+    }
+
     function leadIntoCase(from, fromAxis, rest, inHand) {
         const lip = nearestCableSeam(rest);
         const depth = inHand ? 0 : 9;
@@ -4769,10 +4817,10 @@ PanelWindow {
             && !(beingPulled && fullScreenPlugPreview.visible)
         readonly property real recorderX: recorderTopJack.x + recorderTopJack.width / 2
         readonly property real mixerX: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
-        readonly property bool recorderExposed: !!deck.floatingJacks[recorderTopJack.objectName]
-            || (recorderTopJack.visible && recorderX < deckFrame.x)
-        readonly property bool mixerExposed: !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
-            || (mixerTopJack.visible && mixerX >= deckFrame.x + deckFrame.width)
+        readonly property bool recorderExposed: deck.plugEndpointVisible(recorderTopJack.objectName,
+            recorderTopJack.visible && recorderX < deckFrame.x)
+        readonly property bool mixerExposed: deck.plugEndpointVisible("mediaDeckPx6TopInputPlug_4",
+            mixerTopJack.visible && mixerX >= deckFrame.x + deckFrame.width)
         readonly property bool beingPulled: plugDragLayer.grab?.housing.objectName === recorderTopJack.objectName
             || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_4"
         z: beingPulled && recorderExposed && mixerExposed ? 99 : -0.4
@@ -4798,8 +4846,12 @@ PanelWindow {
                 const receiver = receiverSocketBank.socketCenter(receiverReplayPatch.slot);
                 return CordGeometry.svg(CordGeometry.solve(from, fromAxis, receiver, Qt.point(1, 0)));
             }
+            if (!mixerExposed && patchSockets.hasFit("mediaDeckPx6TopInputPlug_4"))
+                return deck.leadIntoMissingFit("mediaDeckPx6TopInputPlug_4", from, fromAxis);
             if (!recorderExposed)
-                return deck.leadIntoCase(to, toAxis, Qt.point(mixerX, mixerY), beingPulled);
+                return patchSockets.hasFit(recorderTopJack.objectName)
+                    ? deck.leadIntoMissingFit(recorderTopJack.objectName, to, toAxis)
+                    : deck.leadIntoCase(to, toAxis, Qt.point(mixerX, mixerY), beingPulled);
             return CordGeometry.svg(CordGeometry.solve(from, fromAxis, to, toAxis));
         }
     }
@@ -4834,8 +4886,8 @@ PanelWindow {
             readonly property Item receiverJack: deck.receiverSendPlugItems[modelData.seat] ?? null
             readonly property Item mixerJack: deck.mixerSourcePlugItems[4 - inputSlot] ?? null
             readonly property bool desktopPaint: !!deck.floatingJacks[targetPlugName] || !!deck.floatingJacks[sourcePlugName]
-            readonly property bool mixerExposed: mixerJack?.pullable === true || !!deck.floatingJacks[targetPlugName]
-            readonly property bool receiverExposed: receiverJack?.visible === true || !!deck.floatingJacks[sourcePlugName]
+            readonly property bool mixerExposed: deck.plugEndpointVisible(targetPlugName, mixerJack?.pullable === true)
+            readonly property bool receiverExposed: deck.plugEndpointVisible(sourcePlugName, receiverJack?.visible === true)
             readonly property bool beingPulled: !!plugDragLayer.grab
                 && (plugDragLayer.grab.housing.objectName === targetPlugName
                     || plugDragLayer.grab.housing.objectName === sourcePlugName)
@@ -4870,6 +4922,10 @@ PanelWindow {
                 const from = deck.cablePoint(receiverMouth.x + sendOffset.x, receiverMouth.y + sendOffset.y);
                 const fromAxis = deck.plugExitVector(sourcePlugName);
                 const toAxis = deck.plugExitVector(targetPlugName);
+                if (!receiverExposed && patchSockets.hasFit(sourcePlugName))
+                    return deck.leadIntoMissingFit(sourcePlugName, to, toAxis);
+                if (!mixerExposed && patchSockets.hasFit(targetPlugName))
+                    return deck.leadIntoMissingFit(targetPlugName, from, fromAxis);
                 if (tuckedAtMixerCrease) {
                     // A fixed mouth under the case lip, not a path to the
                     // collapsed jack's coordinates.

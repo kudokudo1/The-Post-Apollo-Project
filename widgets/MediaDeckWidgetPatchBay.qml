@@ -62,21 +62,25 @@ PanelWindow {
     }
 
     component PortCollar: MediaDeckJackSocket {
+        id: wallPort
         required property string engraving
         required property real centerY
         portScale: bay.componentScale
         x: bay.side > 0 ? bay.wall - 1 : bay.wall + 1 - width
         y: centerY - height / 2
         visible: bay.shown
-        transform: Scale { origin.x: width / 2; xScale: bay.side }
+        transform: Scale { origin.x: wallPort.width / 2; xScale: bay.side }
         Accessible.role: Accessible.Graphic
         Accessible.name: bay.widgetId + " " + engraving + ", visual only"
     }
-    PortCollar { objectName: bay.widgetId + "PatchMicInCollar"; engraving: "MIC IN"; centerY: bay.micY }
-    PortCollar { objectName: bay.widgetId + "PatchOutCollar"; engraving: "OUT"; centerY: bay.outY }
+    PortCollar { id: micCollar; objectName: bay.widgetId + "PatchMicInCollar"; engraving: "MIC IN"; centerY: bay.micY }
+    PortCollar { id: outCollar; objectName: bay.widgetId + "PatchOutCollar"; engraving: "OUT"; centerY: bay.outY }
 
     function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }
-    function lipAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale * 11 / 12 - 1),y); }
+    function lipAt(y) {
+        const collar = y === micY ? micCollar : outCollar;
+        return Qt.point(wall + side * (collar.width - collar.paintedLeftLip - 1), y);
+    }
     MediaDeckExternalPatchSocket {
         id: micSocket
         socketId: bay.widgetId + ":mic-in"
@@ -156,8 +160,8 @@ PanelWindow {
         readonly property real angle: pulled ? magnet?.angle ?? fallbackAngle : seated?.angle ?? fallbackAngle
         readonly property point tip: pulled ? magnet ? contact(magnet) : pulledSeat : base
         readonly property point axis: direction(angle)
-        readonly property point neck: Qt.point(tip.x + axis.x * 42 * bay.componentScale,
-            tip.y + axis.y * 42 * bay.componentScale)
+        readonly property point neck: Qt.point(tip.x + axis.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
+            tip.y + axis.y * (JackDimensions.barrelLength - 5) * bay.componentScale)
         readonly property bool horizontal: Math.abs(angle) === 90
         readonly property real length: (microphone ? 35 : JackDimensions.barrelLength) * bay.componentScale
         readonly property real diameter: (microphone ? 24 : JackDimensions.barrelSpan) * bay.componentScale
@@ -204,13 +208,15 @@ PanelWindow {
         }
 
         Item {
+            id: headArt
+            objectName: head.objectName + "Art"
             width: head.microphone ? 24 : JackDimensions.barrelSpan
             height: head.microphone ? 35 : JackDimensions.barrelLength
             x: head.tip.x - head.x - width / 2
             y: head.tip.y - head.y
             transform: [
-                Scale { origin.x: width / 2; origin.y: 0; xScale: bay.componentScale; yScale: xScale },
-                Rotation { origin.x: width / 2; origin.y: 0; angle: head.angle }
+                Scale { origin.x: headArt.width / 2; origin.y: 0; xScale: bay.componentScale; yScale: bay.componentScale },
+                Rotation { origin.x: headArt.width / 2; origin.y: 0; angle: head.angle }
             ]
             MediaDeckJackContactPin {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -223,26 +229,11 @@ PanelWindow {
                 visible: !head.microphone && head.pressed
                 pressedPaint: true
             }
-            Rectangle {
+            MediaDeckDetachableMicHousing {
+                anchors.fill: parent
                 visible: head.microphone
-                width: 16; height: 12; radius: 2
-                x: (parent.width - width) / 2; y: 6
-                color: "#68596f"; border.color: "#2c2132"
-            }
-            Rectangle {
-                visible: head.microphone
+                held: head.pressed
                 objectName: bay.widgetId + "PatchMicrophoneGrille"
-                width: 24; height: 21; radius: 4
-                y: 13
-                color: head.pulled ? "#3b2740" : "#44384b"
-                border.color: head.pulled ? Colors.magenta : "#6f5c79"
-                Grid {
-                    anchors.centerIn: parent
-                    columns: 3; spacing: 2
-                    Repeater { model: 9; Rectangle {
-                        width: 2; height: 2; radius: 1; color: "#17121d"
-                    }}
-                }
             }
         }
     }

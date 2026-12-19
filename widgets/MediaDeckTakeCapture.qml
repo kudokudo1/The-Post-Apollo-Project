@@ -14,6 +14,97 @@ Item {
     readonly property bool memoActive: (captureKind === "memo" || captureKind === "memo-hi-fi") && phase !== "idle"
     readonly property bool canMemo: panelOpen && !busy && phase === "idle"
         && (memoSource === "mic" || (memoSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
+    property string replayMeterTake: ""
+    property int replayMeterPosition: 0
+    readonly property string desiredReplay: panelOpen && phase === "idle" ? replayMeterTake : ""
+    property string activeReplay: ""
+    property string completedReplay: ""
+    property bool retiringReplay: false
+    property int lastMeterPosition: -1
+    property real captureLeft: 0
+    property real captureRight: 0
+    property real replayLeft: 0
+    property real replayRight: 0
+    readonly property real meterLeft: !panelOpen ? 0 : phase === "recording" ? captureLeft
+        : !retiringReplay && desiredReplay && desiredReplay === activeReplay ? replayLeft : 0
+    readonly property real meterRight: !panelOpen ? 0 : phase === "recording" ? captureRight
+        : !retiringReplay && desiredReplay && desiredReplay === activeReplay ? replayRight : 0
+    onDesiredReplayChanged: {
+        completedReplay = "";
+        replayLeft = replayRight = 0;
+        lastMeterPosition = -1;
+        syncReplayMeter();
+    }
+
+    function readLevel(event) {
+        return Number.isFinite(event.left) && Number.isFinite(event.right)
+            && event.left >= 0 && event.left <= 1 && event.right >= 0 && event.right <= 1;
+    }
+    function syncReplayMeter() {
+        if (activeReplay) {
+            if (activeReplay !== desiredReplay && !retiringReplay) {
+                retiringReplay = true;
+                playbackMeter.running = false;
+            }
+            return;
+        }
+        if (!desiredReplay || desiredReplay === completedReplay) return;
+        activeReplay = desiredReplay;
+        playbackMeter.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+            "--meter-take", activeReplay, "--directory", takesDirectory]);
+    }
+    Timer {
+        interval: 85
+        repeat: true
+        running: !capture.retiringReplay && playbackMeter.running && !!capture.activeReplay && capture.activeReplay === capture.desiredReplay
+        onTriggered: {
+            const position = Math.max(0, capture.replayMeterPosition);
+            if (position !== capture.lastMeterPosition) {
+                capture.lastMeterPosition = position;
+                playbackMeter.write(position + "\n");
+            }
+        }
+    }
+    Timer {
+        id: captureMeterExpiry
+        interval: 420
+        onTriggered: capture.captureLeft = capture.captureRight = 0
+    }
+    Timer {
+        id: replayMeterExpiry
+        interval: 420
+        onTriggered: capture.replayLeft = capture.replayRight = 0
+    }
+    Process {
+        id: playbackMeter
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (capture.retiringReplay || !capture.activeReplay || capture.activeReplay !== capture.desiredReplay) return;
+                let event;
+                try { event = JSON.parse(line); } catch (_) { return; }
+                if (event.state !== "level" || !capture.readLevel(event)
+                        || !Number.isInteger(event.position)
+                        || Math.abs(event.position - capture.replayMeterPosition) > 450) return;
+                capture.replayLeft = event.left;
+                capture.replayRight = event.right;
+                replayMeterExpiry.restart();
+            }
+        }
+        onExited: {
+            capture.completedReplay = capture.retiringReplay ? "" : capture.activeReplay;
+            capture.retiringReplay = false;
+            capture.activeReplay = "";
+            capture.replayLeft = capture.replayRight = 0;
+            replayMeterExpiry.stop();
+            if (capture.desiredReplay !== capture.completedReplay)
+                Qt.callLater(capture.syncReplayMeter);
+        }
+    }
+    onPhaseChanged: {
+        captureLeft = captureRight = 0;
+        captureMeterExpiry.stop();
+    }
     property string lastTake:""
     readonly property string takesDirectory: Quickshell.dataDir + "/hi-fi-takes"
     property var savedTakes: []
@@ -110,6 +201,11 @@ Item {
             onRead: line => {
                 let event;
                 try { event = JSON.parse(line); } catch (_) { return; }
+                if (event.state === "level" && capture.panelOpen && capture.phase === "recording" && capture.readLevel(event)) {
+                    capture.captureLeft = event.left;
+                    capture.captureRight = event.right;
+                    captureMeterExpiry.restart();
+                }
                 if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping")
                     capture.phase = event.state;
                 if (event.state === "saved" && typeof event.take === "string" && event.take.startsWith("file:///")) {

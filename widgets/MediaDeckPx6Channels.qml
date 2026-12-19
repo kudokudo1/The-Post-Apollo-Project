@@ -189,6 +189,13 @@ Item {
     function socketLevel(role) {
         return monitoring ? mountedStrips[role]?.socketLevel ?? "idle" : "idle";
     }
+    // The external SYS control link may share only this exact default-sink
+    // witness; once PX-6 controls its private mix, SYS is a different input.
+    readonly property var systemMonitorSocketNode: !mixing && systemReady
+        && systemNode.type === PwNodeType.AudioSink && !systemNode.isStream
+        && systemNode.properties?.["media.class"] === "Audio/Sink"
+        && typeof systemNode.audio?.muted === "boolean"
+        && !!Exact.serial(systemNode.properties?.["object.serial"]) ? systemNode : null
     readonly property string speakerSocketLevel: mixing && monitoring && channels.some(role => socketLevel(role) === "live")
         ? "live" : "idle"
 
@@ -266,7 +273,7 @@ Item {
         // Peak from the exact source witness; a drawn patch isn't a signal.
         readonly property string socketLevel: !bank.monitoring ? "idle"
             : canToggleMute && muted ? "muted"
-            : canSet && bar.currentPeak > 0.0001 ? "live" : "idle"
+            : canSet && (!system || volume > 0) && bar.currentPeak > 0.0001 ? "live" : "idle"
         readonly property bool muted: recorder && !bank.mixing ? owner?.mixerMuted === true : muteTarget?.audio.muted === true
         readonly property bool canToggleMute: canSet && !!muteTarget && (bank.mixing || !empress || owner?.canMute === true)
         function toggleMute(target, previousMuted) {

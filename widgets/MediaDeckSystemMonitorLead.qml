@@ -172,6 +172,14 @@ PanelWindow {
     }
     Binding {
         target: overlay.mixerWindow
+        property: "systemMonitorSharedStrip"
+        when: !overlay.weatherLink && !!target && ("systemMonitorSharedStrip" in target)
+        value: overlay.mixerOnSource && overlay.sourceVisible && !overlay.sourcePlugLoose
+            && !overlay.sourcePlugInHand && !mixerGrip.parked && !mixerGrip.pulled && !overlay.fitted
+            ? overlay.deckWindow?.px6ChannelSurface ?? null : null
+    }
+    Binding {
+        target: overlay.mixerWindow
         property: "patchPlugUnseated"
         when: !!target && ("patchPlugUnseated" in target)
         value: mixerGrip.parked || mixerGrip.pulled

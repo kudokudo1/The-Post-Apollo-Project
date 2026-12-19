@@ -9,7 +9,7 @@ QtObject {
     readonly property int limit: 128
     property var _rows: []
 
-    function append(item) {
+    function canAppend(item) {
         if (!item || !item.ref || item.ref.source !== "radio-browser"
                 || item.ref.kind !== "station" || _rows.length >= limit)
             return false;
@@ -20,6 +20,12 @@ QtObject {
             if (_rows[n].queueId === uuid)
                 return false;
         }
+        return true;
+    }
+
+    function append(item) {
+        if (!canAppend(item)) return false;
+        const uuid = String(item.ref.id).trim().toLowerCase();
         const title = typeof item.title === "string"
                 ? item.title.trim().slice(0, 256) : "";
         const label = title && !/\b(?:https?|icy|rtsp):\/\//i.test(title)

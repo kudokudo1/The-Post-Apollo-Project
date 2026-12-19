@@ -40,6 +40,7 @@ Scope {
     signal libraryFolderRequestFinished(bool accepted, string reason)
     signal libraryFavoritePlayFinished(bool accepted, string reason)
     signal deckQueueAddFinished(bool accepted, string reason)
+    signal deckQueueRemoveFinished(bool accepted, string reason)
     // Snapshot polling is read-only observation, not a user-initiated load.
     // Never pulse/disable the cassette or transport keys every 2.4 seconds.
     readonly property bool busy: commandProcess.running && pendingAction !== "snapshot"
@@ -66,6 +67,23 @@ Scope {
                 || typeof ref.id !== "string" || !ref.id.length || ref.id.length > 4096
                 || ref.id.includes("://")) return false;
         return startRequest("queue-add", ["--source=local-mpd", "--", ref.id], null, null);
+    }
+
+    function canRemoveDeckQueueTrack(item) {
+        const session = snapshot?.session;
+        return !!(ownedHifiRoute && !ownedDeckRadioRoute && requireOwnedPeer && ownedHifiPeer
+            && permittedRoute && !activeRequest && deckQueue && item?.ref?.source === "local-mpd"
+            && item.ref.kind === "track" && typeof item.ref.id === "string" && !item.ref.id.includes("://")
+            && /^[0-9]+$/.test(item.queueId || "") && session?.observed === true
+            && String(session.current?.queueId ?? "") !== String(item.queueId)
+            && sameOwner(deckQueue.stamp, ownerStamp(snapshot))
+            && deckQueue.items.some(row => row.queueId === item.queueId && row.ref?.id === item.ref.id));
+    }
+
+    function removeDeckQueueTrack(item) {
+        if (!canRemoveDeckQueueTrack(item)) return false;
+        // Its exact managed controller peer pins the MPD process that minted this queue ID.
+        return startRequest("queue-remove", ["--", item.queueId], null, null);
     }
 
     function playDeckQueueRow(item) {
@@ -378,6 +396,13 @@ Scope {
         } else {
             // Search and staged selection update local view data immediately.
             // The next snapshot reconciles this with the persistent controller.
+            if (pendingAction === "queue-remove") {
+                const stamp = ownerStamp(payload);
+                if (!deckQueue || !stamp || !/^[0-9]+$/.test(payload.result.removed || "")
+                        || payload.result.commandIssued !== true)
+                    return commandFailed("QUEUE REMOVAL NOT VERIFIED");
+                deckQueue = {stamp, items: deckQueue.items.filter(row => row.queueId !== payload.result.removed)};
+            }
             if (pendingAction === "library-folder-set" && payload.result.libraryFolder) {
                 snapshot = Object.assign({}, snapshot || {}, {libraryFolder: payload.result.libraryFolder});
             } else if (pendingAction === "search" && payload.result.browse) {
@@ -436,6 +461,8 @@ Scope {
             libraryFavoritePlayFinished(fresh, errorText);
         if (request.action === "queue-add")
             deckQueueAddFinished(fresh, errorText);
+        if (request.action === "queue-remove")
+            deckQueueRemoveFinished(fresh, errorText);
         if (request.action === "snapshot") drainDeferred(fresh);
         if (permittedRoute && polling && request.generation !== routeGeneration)
             followup.restart();

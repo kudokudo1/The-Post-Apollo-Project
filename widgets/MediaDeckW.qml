@@ -125,7 +125,8 @@ PanelWindow {
     readonly property var queueAddCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen || libraryFoldersOpen
         || weatherBrowserVisible || transportMode !== "mpd" || (libraryUpdateRunning && splitLibraryView) ? null
         : splitRadioView ? (highlightedItem?.ref?.source === "radio-browser"
-            && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id) ? highlightedItem : null)
+            && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id)
+            && radioStationQueue.canAppend(highlightedItem) ? highlightedItem : null)
         : splitLibraryView && ownedMpd.permittedRoute && !ownedMpd.activeRequest
             && (!libraryFavoritesView || highlightedItem?.folder === libraryFolderState?.activeFolder)
             && highlightedItem?.ref?.source === "local-mpd" && highlightedItem.ref.kind === "track"
@@ -133,6 +134,36 @@ PanelWindow {
     readonly property string queueAddTicket: queueAddCandidate
         ? JSON.stringify([catalogSource, queueAddCandidate.ref.source, queueAddCandidate.ref.id,
             splitRadioView ? "" : ownedMpd.routeKey]) : ""
+    readonly property bool canRemoveQueuedSong: deckQueueOpen && !stationQueueMode
+        && playbackController === ownedMpd && !!deckQueueSelected && ownedMpd.canRemoveDeckQueueTrack(deckQueueSelected)
+    readonly property string listRemoveTicket: {
+        if (!menuOpen || transportMode !== "mpd" || hifiOutputOpen || libraryFoldersOpen) return "";
+        if (deckQueueOpen) {
+            if (libraryUpdateRunning && playbackController === ownedMpd) return "";
+            if (canRemoveQueuedStation) return JSON.stringify(["stations", deckQueueSelection]);
+            if (canRemoveQueuedSong) return JSON.stringify(["songs", ownedMpd.routeKey,
+                ownedMpd.deckQueue.stamp, deckQueueSelection]);
+            return "";
+        }
+        if (favoritesView && canToggleRadioFavorite && favoriteCandidateSaved)
+            return JSON.stringify(["radio-favorites", favoriteCandidateId]);
+        if (libraryFavoritesView && canToggleLibraryFavorite && libraryFavoriteSaved)
+            return JSON.stringify(["library-favorites", libraryFavoriteCandidate.path]);
+        return "";
+    }
+    function removeHighlightedFromList(ticket) {
+        if (!ticket || ticket !== listRemoveTicket) return false;
+        if (deckQueueOpen) {
+            if (stationQueueMode) return removeQueuedStation();
+            if (!canRemoveQueuedSong || !ownedMpd.removeDeckQueueTrack(deckQueueSelected)) return false;
+            browserStatus = "REMOVING FROM MUSIC QUEUE";
+            return true;
+        }
+        if (favoritesView && favoriteCandidateSaved) return toggleRadioFavorite(favoriteCandidateId);
+        if (libraryFavoritesView && libraryFavoriteSaved) return toggleLibraryFavorite(libraryFavoriteCandidate.path);
+        return false;
+    }
+
     function addHighlightedToQueue(ticket) {
         const item = queueAddCandidate;
         if (!item || !ticket || ticket !== queueAddTicket) return false;
@@ -147,8 +178,10 @@ PanelWindow {
     }
     function removeQueuedStation() {
         if (!canRemoveQueuedStation) return false;
+        const index = deckQueueIndex;
         if (!radioStationQueue.remove(deckQueueSelected.queueId)) return false;
         deckQueueSelection = "";
+        highlightDeckQueue(Math.min(index, deckQueueRows.length - 1));
         browserStatus = "STATION REMOVED FROM QUEUE";
         return true;
     }
@@ -1097,7 +1130,7 @@ PanelWindow {
     property var pendingFavoriteWrite: null
     property string pendingFavoriteStatus: ""
     readonly property string favoriteCandidateId: {
-        if (transportMode !== "mpd" || deckQueueOpen
+        if (transportMode !== "mpd" || deckQueueOpen || hifiOutputOpen || libraryFoldersOpen
                 || (!favoritesView && catalogSource !== "radio-browser")) return "";
         const ref = highlightedItem?.ref;
         return ref?.source === "radio-browser" && ref?.kind === "station" && validFavoriteId(ref.id)
@@ -1195,7 +1228,7 @@ PanelWindow {
         onFailure: reason => deck.browserStatus = reason
     }
     readonly property bool libraryFavoriteContext: transportMode === "mpd" && splitLibraryView
-        && !deckQueueOpen && !hifiOutputOpen
+        && !deckQueueOpen && !hifiOutputOpen && !libraryFoldersOpen
     readonly property var libraryFavoriteCandidate: !libraryFavoriteContext ? null
         : libraryFavoritesView ? highlightedItem
         : libraryFavoriteStore.fromHighlight(highlightedItem, libraryFolderState?.activeFolder)
@@ -1594,6 +1627,9 @@ PanelWindow {
         onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
         onDeckQueueAddFinished: (accepted, reason) => {
             deck.browserStatus = accepted ? "TRACK ADDED TO QUEUE" : "QUEUE ADD FAILED / " + reason;
+        }
+        onDeckQueueRemoveFinished: (accepted, reason) => {
+            deck.browserStatus = accepted ? "TRACK REMOVED FROM QUEUE" : "QUEUE REMOVE FAILED / " + reason;
         }
     }
 
@@ -6790,9 +6826,9 @@ PanelWindow {
                                ? "B BACK / CHOOSE HI-FI OUTPUT" : "B BACK / NO PHYSICAL OUTPUTS FOUND")
                            : deck.libraryFoldersOpen ? libraryFolders.status
                            : deck.stationQueueMode ? (deck.pendingStationQueuePlay ? deck.browserStatus
-                               : deck.deckQueueRows.length ? "PLAY STATION / X REMOVE" : "NO STATIONS / ADD FROM BROWSER")
+                               : deck.deckQueueRows.length ? "PLAY STATION / X OR MINUS REMOVES" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
-                               ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
+                               ? deck.deckQueueRows.length + " IN QUEUE / MINUS REMOVES" : "EMPTY QUEUE"))
                            : deck.libraryUpdateRunning ? "UPDATING IDLE LIBRARY PLAYER"
                            : deck.libraryPlayerNeedsUpdate
                              ? (deck.hifiEjectTicket ? "LIBRARY UPDATE READY / PRESS EJECT"

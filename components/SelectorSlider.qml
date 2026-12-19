@@ -20,10 +20,11 @@ Rectangle {
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
     property bool standardInteractionInk: true
+    property color interactionHoverColor: Colors.yellow
     function gripInk(hovered, pressed, resting, oldPress) {
         if (!standardInteractionInk) return pressed ? oldPress : resting;
         if (!enabledSlider) return resting;
-        return pressed ? Colors.magenta : hovered ? Colors.yellow : resting;
+        return pressed ? Colors.magenta : hovered ? interactionHoverColor : resting;
     }
     // The joystick's face tones on a vertical plane, not a round highlight.
     component GripFaceGradient: Gradient {
@@ -828,7 +829,7 @@ Rectangle {
                     : (dragArea.pressed ? 0.42 : 0.62)
                 color: illuminatedTrack
                     ? (dragArea.pressed ? slider.handlePressedGlowColor
-                        : dragArea.containsMouse ? Colors.yellow : slider.handleGlowColor)
+                        : dragArea.containsMouse ? slider.interactionHoverColor : slider.handleGlowColor)
                     : slider.handlePressedGlowColor.a > 0
                         ? (dragArea.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor)
                         : slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)

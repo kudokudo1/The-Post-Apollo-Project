@@ -6,9 +6,10 @@ Item {
     id: stick
     property bool exposedGrabOutline: false
     property bool standardInteractionInk: true
+    property color interactionHoverColor: Colors.yellow
     readonly property bool interactionHeld: interactive && (dragging || alternate || keyDeflected)
     readonly property color interactionInk: !standardInteractionInk ? hoverColor
-        : interactionHeld ? selectionColor : mouse.containsMouse && interactive ? Colors.yellow : hoverColor
+        : interactionHeld ? selectionColor : mouse.containsMouse && interactive ? interactionHoverColor : hoverColor
     // Paint only; keep the thumb cap, travel, real pointer area and layout
     // registration the same for hosts that use a narrower socket.
     property int socketDiameterReduction: 0

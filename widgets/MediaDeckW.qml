@@ -725,7 +725,7 @@ PanelWindow {
         Shape {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            visible: !pocket.mechanicalPocket && pocket.inner > 2
+            visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
 
             // The inset lighting lives on the wall polygons, not on the glass.
@@ -787,7 +787,7 @@ PanelWindow {
         Loader {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            active: !pocket.mechanicalPocket && pocket.inner > 2
+            active: pocket.inner > 2
             z: 0.55
             sourceComponent: Shape {
                 id: facets
@@ -830,7 +830,7 @@ PanelWindow {
         Loader {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            active: !pocket.mechanicalPocket && !!pocket.sceneLight && pocket.inner > 2
+            active: !!pocket.sceneLight && pocket.inner > 2
             z: 0.56
             sourceComponent: Shape {
                 objectName: "mediaDeckCassetteInnerReflection"
@@ -891,7 +891,7 @@ PanelWindow {
                 material: pocket.housingPalette
                 ink: pocket.cyan(modelData.strength)
                 glowActive: deck.menuOpen
-                visible: !pocket.mechanicalPocket && pocket.inner > 2
+                visible: pocket.inner > 2
                 z: 0.75
             }
         }
@@ -8581,10 +8581,11 @@ PanelWindow {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
                     anchors.fill: parent
-                    anchors.margins: -9
+                    anchors.margins: -12
                     active: deck.menuOpen && deck.mechanicalCassetteBay
                     visible: active
                     sourceComponent: MediaCassetteBay {
+                        insetFromLeft: true
                         media: deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge

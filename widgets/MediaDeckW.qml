@@ -8784,6 +8784,10 @@ PanelWindow {
                     objectName: "mediaDeckLoadedMp3Cassette"
                     anchors.fill: parent
                     anchors.margins: -12
+                    // Give the seated mechanism four more vertical pixels
+                    // without changing the recess, hinge anchor, or content lane.
+                    anchors.topMargin: -14
+                    anchors.bottomMargin: -14
                     active: deck.menuOpen
                     visible: active
                     sourceComponent: MediaCassetteBay {

@@ -2847,13 +2847,15 @@ PanelWindow {
         if (name === weatherRadioJack?.objectName) return weatherCableOtherSeat;
         return Qt.point(-1, -1);
     }
-    function parkPlug(gesture, position, offset) {
+    function parkPlug(gesture, position, offset, tip) {
         const mount = gesture.housing;
         const origin = Qt.point(deck.margins.left + mount.x, deck.dragScreenTop + mount.y);
         const dock = plugRetractionDock(gesture);
         const canRetract = dock.x >= 0 && Math.hypot(position.x + deck.margins.left - dock.x,
             position.y + deck.dragScreenTop - dock.y) <= 31;
-        let x = origin.x + offset.x, y = origin.y + offset.y;
+        const pose = tip && !gesture.speaker ? patchSockets.pose({point: tip, angle: gesture.homeAngle},
+            30 * gesture.paintScale, (deck.jackHeadHeight + gesture.cordLength) * gesture.paintScale) : null;
+        let x = pose?.x ?? (origin.x + offset.x), y = pose?.y ?? (origin.y + offset.y);
         if (canRetract) {
             // Leave adjacent ends separately grabbable instead of stacking their hit areas.
             x = dock.x + mount.width * .55 + 5;
@@ -2885,6 +2887,7 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
+        readonly property real neckDepth: (deck.jackHeadHeight - 1) * paintScale
         readonly property bool parked: canPark && deck.unpluggedJacks[housing.objectName] === true
         readonly property var currentDock: patchSockets.fitted(housing.objectName)
 
@@ -2914,7 +2917,9 @@ PanelWindow {
                 : Qt.point(homeSeat.x + parking.x, homeSeat.y + parking.y);
             motion = patchSockets.startingMotion(dock?.angle ?? homeAngle);
             guide = null;
-            plugDragLayer.aimTip = tipAtPress;
+            plugDragLayer.freeTip = tipAtPress;
+            plugDragLayer.neckGuideActive = false;
+            plugDragLayer.seatTip = null;
             plugDragLayer.aimTarget = motion.angle;
             plugDragLayer.owner = jackGesture;
         }
@@ -2926,26 +2931,33 @@ PanelWindow {
             const homeRow = patchSockets.current(deck.patchSocketId(housing));
             const homeBlocked = !!homeRow && !!patchSockets.reservedBy(homeRow.id)
                 && patchSockets.reservedBy(homeRow.id) !== housing.objectName;
-            const atHome = !homeBlocked && housing !== hifiFreePlug
-                && (Math.hypot(dx, dy) <= 12 || nearHome(p));
             const pointer = Qt.point(p.x + deck.margins.left, p.y + deck.dragScreenTop);
-            const tip = Qt.point(tipAtPress.x + delta.x, tipAtPress.y + delta.y);
+            const rigidTip = Qt.point(tipAtPress.x + delta.x, tipAtPress.y + delta.y);
             motion = patchSockets.followMotion(motion, delta);
-            guide = canPark ? patchSockets.approach(housing.objectName, pointer, tip, homeRow, guide, fittingKind) : null;
+            const freeTip = speaker ? rigidTip : patchSockets.tipForNeck(pointer, motion.angle, neckDepth);
+            guide = canPark ? patchSockets.approach(housing.objectName, pointer, freeTip, homeRow, guide, fittingKind) : null;
+            const approachAngle = patchSockets.guidedAngle(motion.angle, guide, pointer, freeTip);
+            const contact = speaker ? rigidTip : patchSockets.tipForNeck(pointer, approachAngle, neckDepth);
+            const atHome = !homeBlocked && housing !== hifiFreePlug
+                && (Math.hypot(dx, dy) <= 12 || nearHome(p) || (homeRow?.visible
+                    && patchSockets.proximity(homeRow, contact, contact) <= 12));
             plugDragLayer.magnet = canPark && !atHome
-                ? patchSockets.nearest(housing.objectName, pointer, tip, 14, fittingKind) : null;
+                ? patchSockets.nearest(housing.objectName, contact, contact, 14, fittingKind) : null;
             const seatedSocket = plugDragLayer.magnet ?? (canPark && atHome ? homeRow : null);
-            plugDragLayer.aimTip = plugDragLayer.magnet
+            plugDragLayer.handPointer = pointer;
+            plugDragLayer.freeTip = rigidTip;
+            plugDragLayer.neckGuideActive = !speaker;
+            plugDragLayer.seatTip = plugDragLayer.magnet
                 ? patchSockets.fittedSeat(plugDragLayer.magnet, paintScale, speaker)
-                : seatedSocket?.point ?? tip;
-            plugDragLayer.aimTarget = seatedSocket?.angle
-                ?? patchSockets.guidedAngle(motion.angle, guide, pointer, tip);
+                : seatedSocket?.point ?? null;
+            plugDragLayer.aimTarget = seatedSocket?.angle ?? approachAngle;
             plugDragLayer.offset = canPark && atHome ? Qt.point(0, 0) : Qt.point(dx, dy);
         }
         onPullEnded: (position, dropped) => {
             if (plugDragLayer.owner !== jackGesture) return;
             const offset = plugDragLayer.offset;
             const target = plugDragLayer.magnet;
+            const tip = plugDragLayer.aimTip;
             plugDragLayer.magnet = null;
             plugDragLayer.owner = null;
             if (dropped && canPark) {
@@ -2966,7 +2978,7 @@ PanelWindow {
                 } else if (!recorder || receiverReplayPatch.slot < 0 || (!seated && receiverReplayPatch.unplug())) {
                     if (!(target && patchSockets.attach(name, target.id, fittingKind))) patchSockets.detach(name);
                     deck.setJackUnplugged(name, !seated,
-                        seated ? null : deck.parkPlug(jackGesture, local, offset));
+                        seated ? null : deck.parkPlug(jackGesture, local, offset, tip));
                 }
             }
         }
@@ -2981,7 +2993,13 @@ PanelWindow {
         readonly property JackPlugDragArea grab: owner?.pulled ? owner : null
         property point offset: Qt.point(0, 0)
         property var magnet: null
-        property point aimTip: Qt.point(0, 0)
+        property point handPointer: Qt.point(0, 0)
+        property point freeTip: Qt.point(0, 0)
+        property bool neckGuideActive: false
+        property var seatTip: null
+        readonly property point aimTip: seatTip ?? (neckGuideActive
+            ? patchSockets.tipForNeck(handPointer, drawAngle, grab?.neckDepth ?? owner?.neckDepth ?? 0)
+            : freeTip)
         property real aimTarget: 0
         property real drawAngle: aimTarget
         Behavior on drawAngle {

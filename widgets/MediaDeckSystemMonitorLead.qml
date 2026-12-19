@@ -278,7 +278,14 @@ PanelWindow {
         property bool parked: false
         property point parkedSeat
         property point pressSeat
-        property point dragSeat
+        property point handPointer
+        property point nativeSeat
+        property bool neckGuideActive: false
+        property var seatTip: null
+        readonly property real neckDepth: overlay.plugHeadLength - overlay.plugScale
+        readonly property point dragSeat: seatTip ?? (neckGuideActive && overlay.patchRegistry
+            ? overlay.patchRegistry.tipForNeck(handPointer, drawAngle, neckDepth)
+            : nativeSeat)
         property var magnet: null
         property var motion: null
         property var guide: null
@@ -296,7 +303,9 @@ PanelWindow {
         }
         onPullArmed: {
             pressSeat = overlay.restingMixerSeat;
-            dragSeat = pressSeat;
+            nativeSeat = pressSeat;
+            neckGuideActive = false;
+            seatTip = null;
             magnet = null;
             guide = null;
             motion = null;
@@ -307,19 +316,26 @@ PanelWindow {
             const next = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
             const socket = overlay.mixerPoint;
             const pointer = Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
-            const atHome = overlay.mixerOnSource && overlay.homeAvailable
-                && (Math.hypot(next.x - socket.x, next.y - socket.y) <= 9
-                    || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9);
             const patch = overlay.patchRegistry;
+            let contact = next, angle = 90;
             if (patch && motion) {
                 motion = patch.followMotion(motion, delta);
-                guide = patch.approach(overlay.plugKey, pointer, next, patch.current(overlay.socketKey),
+                const freeTip = patch.tipForNeck(pointer, motion.angle, neckDepth);
+                guide = patch.approach(overlay.plugKey, pointer, freeTip, patch.current(overlay.socketKey),
                     guide, "cable");
+                angle = patch.guidedAngle(motion.angle, guide, pointer, freeTip);
+                contact = patch.tipForNeck(pointer, angle, neckDepth);
             }
-            magnet = atHome ? null : patch?.nearest(overlay.plugKey, pointer, next, 14, "cable") ?? null;
-            dragSeat = magnet?.point ?? (atHome ? socket : next);
-            aimTarget = magnet?.angle ?? (atHome ? 90 : patch && motion
-                ? patch.guidedAngle(motion.angle, guide, pointer, next) : 90);
+            const atHome = overlay.mixerOnSource && overlay.homeAvailable
+                && (Math.hypot(contact.x - socket.x, contact.y - socket.y) <= 9
+                    || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9
+                    || Math.hypot(next.x - socket.x, next.y - socket.y) <= 9);
+            magnet = atHome ? null : patch?.nearest(overlay.plugKey, contact, contact, 14, "cable") ?? null;
+            nativeSeat = next;
+            handPointer = pointer;
+            neckGuideActive = !!patch;
+            seatTip = magnet?.point ?? (atHome ? socket : null);
+            aimTarget = magnet?.angle ?? (atHome ? 90 : angle);
         }
         onPullEnded: (position, dropped) => {
             if (!dropped) { magnet = null; return; }
@@ -331,7 +347,8 @@ PanelWindow {
             // with the removable head left alongside its mate, not under it.
             const retracts = !overlay.sourcePlugLoose && !overlay.sourcePlugInHand
                 && Math.hypot(position.x - source.x, position.y - source.y) <= 31;
-            parkedSeat = retracts ? confined(source.x + width + 18, source.y + height * .75) : dragSeat;
+            parkedSeat = retracts ? confined(source.x + width + 18, source.y + height * .75)
+                : confined(dragSeat.x, dragSeat.y);
             if (!(magnet && overlay.patchRegistry?.attach(overlay.plugKey, magnet.id, "cable")))
                 overlay.patchRegistry?.detach(overlay.plugKey);
             parked = !snapsHome;

@@ -85,6 +85,12 @@ QtObject {
         const radians = angle * Math.PI / 180;
         return Qt.point(-Math.sin(radians), Math.cos(radians));
     }
+    // Drag contact is the back of the barrel: rotating a free plug about
+    // this hand point leaves the cord exactly where the cursor holds it.
+    function tipForNeck(neck, angle, depth) {
+        const axis = normal(angle);
+        return Qt.point(neck.x - axis.x * depth, neck.y - axis.y * depth);
+    }
     function startingMotion(angle) {
         return {x: 0, y: 0, vx: 0, vy: 0, angle};
     }

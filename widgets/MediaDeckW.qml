@@ -7018,6 +7018,12 @@ PanelWindow {
                     width: Math.min(5, Math.max(3, Math.floor(px7LevelMeters.width / 5)))
                     height: parent.height
 
+                    function segmentBox(index) {
+                        const bottom = Math.round(height - index * px7LevelMeters.pitch);
+                        const top = Math.round(height - (index + 1) * px7LevelMeters.pitch) + 1;
+                        return Qt.rect(0, top, width, Math.max(1, bottom - top - 1));
+                    }
+
                     // Each channel is a separate cut into the chassis.
                     Rectangle {
                         objectName: meterChannel.index === 0
@@ -7045,21 +7051,31 @@ PanelWindow {
                             color: "#0e0513"
                         }
                     }
+                    MediaDeckMeterHash {
+                        id: segmentHash
+                        objectName: "mediaDeckPx7PeakHashLayer"
+                        anchors.fill: meterChannel
+                        z: 1
+                        segmentCount: px7LevelMeters.segmentCount
+                        litCount: meterChannel.lit
+                        signalVisible: sideRecorderCapture.panelOpen
+                        segmentBox: index => meterChannel.segmentBox(index)
+                    }
+
                     Repeater {
                         model: px7LevelMeters.segmentCount
                         Rectangle {
                             required property int index
                             objectName: "mediaDeckPx7MeterSegment_" + index
                             readonly property bool lit: index < meterChannel.lit
-                            x: 0
-                            readonly property real slotBottom: Math.round(meterChannel.height - index * px7LevelMeters.pitch)
-                            y: Math.round(meterChannel.height - (index + 1) * px7LevelMeters.pitch) + 1
-                            width: meterChannel.width
-                            height: Math.max(1, slotBottom - y - 1)
+                            readonly property rect box: meterChannel.segmentBox(index)
+                            z: 2
+                            x: box.x
+                            y: box.y
+                            width: box.width
+                            height: box.height
                             radius: 0.5
-                            color: !lit ? "#302239"
-                                : index === px7LevelMeters.segmentCount - 1 && meterChannel.peak >= 0.985
-                                    ? Colors.red : Colors.omnitrix
+                            color: !lit ? "#302239" : segmentHash.inkFor(index)
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; top: parent.top }
                                 height: 1

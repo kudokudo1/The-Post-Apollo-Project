@@ -120,6 +120,13 @@ PanelWindow {
     readonly property bool remoteHasClaim: hasFit
     readonly property bool remoteLoose: mixerGrip.parked && !remoteHasClaim
     readonly property bool sourceHasClaim: patchRegistry?.hasFit(sourceHeadName) === true
+    // Only a visible seated endpoint gets the opposite-head accent.
+    readonly property bool lightsSourceMate: mixerPlugPulled && directRoute && !sourcePlugInHand
+        && (!sourcePlugLoose || (sourceHasClaim && !!patchRegistry?.liveFit(sourceHeadName)))
+    readonly property bool remoteSocketLive: mixerPlugVisible && !mixerGrip.parked && !fitted
+        && (weatherLink ? mixerWindow?.weatherPatchLevelLight : mixerWindow?.systemMonitorLevelLight) === "live"
+    readonly property bool lightsRemoteMate: sourcePlugInHand && mixerPlugVisible && !mixerPlugPulled
+        && (!mixerGrip.parked || fitted) && (fitted || (mixerOnSource && homeAvailable))
     readonly property bool sourceLooseForAction: sourcePlugLoose && !sourceHasClaim
     readonly property string sourceHeadName: weatherLink ? deckWindow?.weatherRadioJack?.objectName ?? ""
         : deckWindow?.systemMonitorJackName ?? ""
@@ -308,8 +315,7 @@ PanelWindow {
             : overlay.deckWindow?.systemMonitorCordGlow) ?? "transparent"
         endGlow: !overlay.mixerPlugVisible ? "transparent"
             : mixerGrip.pressed || mixerGrip.pulled ? Colors.magenta
-            : !mixerGrip.parked && !overlay.fitted && (overlay.weatherLink ? overlay.mixerWindow?.weatherPatchLevelLight
-                : overlay.mixerWindow?.systemMonitorLevelLight) === "live" ? Colors.green : "transparent"
+            : overlay.remoteSocketLive ? Colors.green : "transparent"
         // Join beneath a few units of opaque strain relief, not at the last
         // antialiased pixel of the SVG. This leaves the sockets, bends and
         // launcher fallbacks alone, and stays joined with either plug in hand.
@@ -372,11 +378,13 @@ PanelWindow {
                 objectName: overlay.weatherLink ? "weatherStationRadioPlugBarrel" : "apolloMixerSystemPlugBarrel"
                 grainObjectName: overlay.weatherLink ? "weatherStationRadioPlugGrain" : "apolloMixerSystemPlugGrain"
                 anchors.fill: parent
+                liveExit: overlay.remoteSocketLive && !mixerGrip.pressed && !overlay.mixerPlugPulled
+                    && !overlay.lightsRemoteMate && !overlay.traceActive
             }
             MediaDeckJackAccent {
                 objectName: "apolloMixerPulledSystemPlugAccent"
                 anchors.fill: parent
-                visible: mixerGrip.pressed || overlay.mixerPlugPulled || overlay.traceActive
+                visible: mixerGrip.pressed || overlay.mixerPlugPulled || overlay.traceActive || overlay.lightsRemoteMate
                 pressedPaint: true
             }
         }

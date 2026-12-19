@@ -260,8 +260,11 @@ PanelWindow {
             }
             MediaDeckJackAccent {
                 anchors.fill: parent
-                pressedPaint: plug.pulled
-                visible: plug.pressed || plug.pulled
+                readonly property bool attachedMateHeld: lead.fullPatch && !plug.parked && !plug.pulled
+                    && (plug.outwardSign === 1 ? (lead.appHomeAvailable && receiverGrip.pulled)
+                                              : (lead.receiverHomeAvailable && appGrip.pulled))
+                pressedPaint: plug.pulled || attachedMateHeld
+                visible: plug.pressed || pressedPaint
             }
         }
     }

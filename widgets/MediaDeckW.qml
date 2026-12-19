@@ -2192,10 +2192,10 @@ PanelWindow {
         id: mixerModeTab
         objectName: "mediaDeckPx6LowerSideTab"
         x: sideMixerReveal.x + sideMixerReveal.width - 2
-        y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight
-            + 10 + (45 - height) / 2)
+        // Hold the original top edge; the taller face grows downward.
+        y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight + 26.5)
         width: deck.mixerTabOverhang + 2
-        height: 12
+        height: 36
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready
             && deck.mixerTabOverhang >= 6
 

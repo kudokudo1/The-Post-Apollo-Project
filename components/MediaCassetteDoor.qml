@@ -21,7 +21,8 @@ Item {
         transform: Rotation {
             origin.x: face.width / 2; origin.y: 0
             axis.x: 1; axis.y: 0; axis.z: 0
-            angle: -door.angle
+            // Positive X rotation brings the free edge toward the viewer first.
+            angle: door.angle
         }
 
         // Smoked clear lid: no opaque screen or duplicate artwork underneath.

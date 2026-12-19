@@ -38,11 +38,34 @@ Item {
             verify(bay.toggleLid())
             tryCompare(bay, "lidClosed", true)
         }
+        function test_outward_lid_at_two_sizes() {
+            for (const dimensions of [[280,165], [232,122]]) {
+                bay.width = dimensions[0]
+                bay.height = dimensions[1]
+                const face = bay.doorItem.lidFace
+                function freeEdgeWidth() {
+                    return face.mapToItem(bay, face.width, face.height).x
+                         - face.mapToItem(bay, 0, face.height).x
+                }
+                const closedWidth = freeEdgeWidth()
+                verify(bay.toggleLid())
+                tryVerify(function() { return bay.lidAngle > 15 && bay.lidAngle < 95 })
+                verify(freeEdgeWidth() > closedWidth + 0.5, "Free edge expands toward the viewer during opening")
+                tryCompare(bay, "lidAngle", 112)
+                verify(face.mapToItem(bay, face.width/2, face.height).y
+                    < face.mapToItem(bay, face.width/2, 0).y)
+                verify(bay.toggleLid())
+                tryCompare(bay, "lidClosed", true)
+            }
+            bay.width = 280
+            bay.height = 165
+        }
         function test_load_play_pause_and_release() {
             verify(bay.toggleLid())
             tryCompare(bay, "lidAngle", 112)
             bay.media = {identity:"test",title:"Song",positionSeconds:25,durationSeconds:100,playing:false}
             tryVerify(function() { return bay.cassetteItem !== null })
+            verify(bay.cassetteItem.frontOn)
             compare(bay.cassetteItem.progress, 0.25)
             verify(!bay.engaged)
             bay.media = Object.assign({}, bay.media, {playing:true})

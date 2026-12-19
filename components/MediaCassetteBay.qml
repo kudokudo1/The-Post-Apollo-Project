@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // UI-only top-loading transport. The loaded media and playback state belong
 // to Hi-Fi's existing controller; this component never sends an audio command.
@@ -51,26 +52,53 @@ Item {
             : (bay.width - width) / 2
         scale: bay.fitScale
 
-        // Stationary clear-plastic side seats let the moving lid keep the
-        // tape's proportions while the left edge reaches the glass recess.
-        Repeater {
-            model: bay.rearEdgeY >= 0 ? 2 : 0
-            delegate: Rectangle {
-                required property int index
-                objectName: index === 0 ? "mediaCassetteGlassFlangeLeft" : "mediaCassetteGlassFlangeRight"
-                x: index === 0 ? 6 : 244
-                y: door.hingeY
-                width: 10
-                height: Math.max(0, 151 - y)
-                radius: 2
-                border.width: 0.7
-                border.color: Qt.alpha(bay.highlight, 0.48)
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.alpha(bay.highlight, index === 0 ? 0.24 : 0.10) }
-                    GradientStop { position: 0.48; color: Qt.alpha(bay.ink, 0.07) }
-                    GradientStop { position: 1; color: Qt.alpha(bay.highlight, index === 0 ? 0.10 : 0.24) }
+        // Opaque molded shoulder around an open center. The smoked moving
+        // window, tape, and spindles are still separate pieces inside it.
+        Shape {
+            id: moldedSurround
+            objectName: "mediaCassetteMoldedSurround"
+            anchors.fill: parent
+            visible: bay.rearEdgeY >= 0
+            readonly property real leftEdge: 6
+            readonly property real rightEdge: 254
+            readonly property real topEdge: door.hingeY - 3
+            readonly property real bottomEdge: 155
+
+            function chamfer(x1, y1, x2, y2, c) {
+                return "M " + (x1 + c) + " " + y1
+                    + " L " + (x2 - c) + " " + y1
+                    + " L " + x2 + " " + (y1 + c)
+                    + " L " + x2 + " " + (y2 - c)
+                    + " L " + (x2 - c) + " " + y2
+                    + " L " + (x1 + c) + " " + y2
+                    + " L " + x1 + " " + (y2 - c)
+                    + " L " + x1 + " " + (y1 + c) + " Z ";
+            }
+            readonly property string outerContour: chamfer(leftEdge, topEdge, rightEdge, bottomEdge, 7)
+            readonly property string windowContour: chamfer(15, door.hingeY, 245, 151, 4)
+
+            ShapePath {
+                fillRule: ShapePath.OddEvenFill
+                strokeWidth: 0.8
+                strokeColor: Qt.darker(bay.edge, 1.45)
+                fillGradient: LinearGradient {
+                    x1: 12; y1: moldedSurround.topEdge
+                    x2: 26; y2: moldedSurround.bottomEdge
+                    GradientStop { position: 0; color: Qt.lighter(bay.plastic, 1.48) }
+                    GradientStop { position: 0.09; color: Qt.lighter(bay.plastic, 1.20) }
+                    GradientStop { position: 0.72; color: bay.plastic }
+                    GradientStop { position: 1; color: Qt.darker(bay.plastic, 1.18) }
                 }
+                PathSvg { path: moldedSurround.outerContour + moldedSurround.windowContour }
+            }
+            // Fine bevel glint, weaker than the moving window's reflection.
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: 0.8
+                strokeColor: Qt.alpha(bay.highlight, 0.66)
+                startX: 14; startY: moldedSurround.topEdge + 1.2
+                PathLine { x: 246; y: moldedSurround.topEdge + 1.2 }
+                PathLine { x: 252.7; y: moldedSurround.topEdge + 8 }
             }
         }
 

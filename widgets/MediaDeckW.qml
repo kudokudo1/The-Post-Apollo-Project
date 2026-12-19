@@ -108,7 +108,7 @@ PanelWindow {
         ? JSON.stringify([playbackController.routeKey, stationQueueMode ? null : playbackController.deckQueue.stamp,
             deckQueueSelection]) : ""
     readonly property var queueAddCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen || libraryFoldersOpen
-        || weatherBrowserVisible || transportMode !== "mpd" ? null
+        || weatherBrowserVisible || transportMode !== "mpd" || (libraryUpdateRunning && splitLibraryView) ? null
         : splitRadioView ? (highlightedItem?.ref?.source === "radio-browser"
             && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id) ? highlightedItem : null)
         : splitLibraryView && ownedMpd.permittedRoute && !ownedMpd.activeRequest
@@ -212,19 +212,31 @@ PanelWindow {
     onTransportModeChanged: { deckQueueOpen = false; libraryFolders.opened = false; }
     onPlaybackControllerChanged: deckQueueOpen = false
 
+    readonly property bool libraryPlayerNeedsUpdate: managedLibrary.ready
+        && ownedMpd.ownedHifiPeer === managedLibrary.peer
+        && ownedMpd.snapshot?.session?.observed === true && !libraryFolderState
+    readonly property bool libraryUpdateRunning: hifiEjectProcess.running
+        && hifiEjectProcess.requestKind === "update"
+    property string libraryUpgradeFolder: ""
     readonly property bool hifiEjectCheckAllowed: menuOpen && transportMode === "mpd"
         && catalogSource === "local-mpd" && !deckQueueOpen && !!dedicatedSetupOwner
-        && (splitLibraryView ? !managedLibrary.ready : !dedicatedSetupOwner.running && !dedicatedSetupOwner.ready)
+        && (splitLibraryView ? !managedLibrary.ready || libraryPlayerNeedsUpdate
+            : !dedicatedSetupOwner.running && !dedicatedSetupOwner.ready)
     property string hifiEjectVerified: ""
     property string hifiEjectStatus: ""
     readonly property string hifiEjectTicket: hifiEjectCheckAllowed && !hifiEjectProcess.running
         ? hifiEjectVerified : ""
     function requestHifiEject(ticket) {
         if (!ticket || ticket !== hifiEjectTicket) return false;
+        const update = libraryPlayerNeedsUpdate;
+        if (update && (ownedMpd.activeRequest || !ticket.startsWith(managedLibrary.peer + ":")))
+            return false;
         hifiEjectVerified = "";
-        hifiEjectProcess.requestKind = "eject";
+        if (update) pendingManagedSearch = null;
+        hifiEjectProcess.requestKind = update ? "update" : "eject";
         hifiEjectProcess.exec(["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--eject",ticket]);
+            Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--eject",ticket]
+            .concat(update ? ["--managed-peer", managedLibrary.peer] : []));
         return true;
     }
     onHifiEjectCheckAllowedChanged: if (!hifiEjectCheckAllowed) {
@@ -240,7 +252,8 @@ PanelWindow {
             if (hifiEjectProcess.running) return;
             hifiEjectProcess.requestKind = "probe";
             hifiEjectProcess.exec(["/usr/bin/python3","-B",
-                Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--probe"]);
+                Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--probe"]
+                .concat(deck.libraryPlayerNeedsUpdate ? ["--managed-peer", managedLibrary.peer] : []));
         }
     }
     Process {
@@ -248,7 +261,8 @@ PanelWindow {
         property string requestKind: ""
         stdout: StdioCollector { id: hifiEjectResponse }
         onExited: (exitCode, exitStatus) => {
-            if (!deck.hifiEjectCheckAllowed) return;
+            const updating = requestKind === "update";
+            if (!deck.hifiEjectCheckAllowed && !updating) return;
             const seenOwner = !!deck.hifiEjectVerified;
             deck.hifiEjectVerified = "";
             let data = null;
@@ -257,9 +271,15 @@ PanelWindow {
                 deck.hifiEjectVerified = data.ticket;
             const blockedStart = /already running|resource temporarily unavailable/i.test(deck.dedicatedSetupOwner?.failure || "");
             if (data?.finished) {
-                deck.dedicatedSetupOwner.failure = "";
+                if (deck.dedicatedSetupOwner) deck.dedicatedSetupOwner.failure = "";
+                if (updating) {
+                    if (deck.libraryUpgradeFolder) hifiSetup.folder = deck.libraryUpgradeFolder;
+                    deck.libraryUpgradeFolder = "";
+                    managedLibrary.run(false);
+                    deck.browserStatus = "LIBRARY PLAYER UPDATE // PRESS SEARCH";
+                }
                 deck.hifiEjectStatus = deck.splitLibraryView ? "PLAYER EJECTED // SEARCH LIBRARY" : "PLAYER EJECTED // START ONCE";
-            } else if (requestKind === "eject" || seenOwner || deck.hifiEjectVerified || blockedStart
+            } else if (updating || deck.libraryPlayerNeedsUpdate || requestKind === "eject" || seenOwner || deck.hifiEjectVerified || blockedStart
                        || (deck.splitLibraryView && managedLibrary.state === "existing-unverified")) {
                 deck.hifiEjectStatus = data?.message || "PLAYER RECOVERY COULD NOT BE VERIFIED";
             }
@@ -793,6 +813,11 @@ PanelWindow {
 
     function switchLibraryFolder(folder) {
         if (!splitLibraryView || !menuOpen || !managedLibrary.ready) return false;
+        if (libraryPlayerNeedsUpdate) {
+            libraryUpgradeFolder = folder;
+            browserStatus = "LIBRARY UPDATE NEEDED // EJECT WHEN IDLE";
+            return true;
+        }
         queuedLibraryFolder = folder;
         requestedLibraryFolder = folder;
         libraryFolderRequestDeadline = Date.now() + 7000;
@@ -818,11 +843,15 @@ PanelWindow {
         target: ownedMpd
         function onLibraryFolderRequestFinished(accepted, reason) {
             if (accepted || !deck.requestedLibraryFolder || deck.queuedLibraryFolder) return;
+            const folder = deck.requestedLibraryFolder;
             deck.requestedLibraryFolder = "";
-            if (deck.splitLibraryView)
-                deck.browserStatus = reason === "UNKNOWN_OPERATION" || reason === "UNSUPPORTED"
-                    ? "LIBRARY FOLDER SWITCH NOT AVAILABLE IN THIS PLAYER"
-                    : "FOLDER NOT SWITCHED / " + (reason || "TRY AGAIN");
+            if (!deck.splitLibraryView) return;
+            if (reason === "UNKNOWN_OPERATION" || reason === "UNSUPPORTED") {
+                deck.libraryUpgradeFolder = folder;
+                deck.browserStatus = "LIBRARY UPDATE NEEDED // EJECT WHEN IDLE";
+            } else {
+                deck.browserStatus = "FOLDER NOT SWITCHED / " + (reason || "TRY AGAIN");
+            }
         }
     }
 
@@ -1425,7 +1454,8 @@ PanelWindow {
 
     function enterHighlighted() {
         const ref = browserLoadCandidate;
-        if (!ref || !menuOpen || transportMode !== "mpd" || headless.busy || pendingLoadController)
+        if (!ref || !menuOpen || transportMode !== "mpd" || headless.busy || pendingLoadController
+                || (libraryUpdateRunning && headless === ownedMpd))
             return false;
         if (favoritesView && splitRadioView
                 && (!managedRadio.ready || !headless.ownerStamp(headless.snapshot))) {
@@ -1509,7 +1539,8 @@ PanelWindow {
     // route. SEARCH can intentionally move the highlight; the bridge pins
     // the separate selection key only for item/transport actions.
     function deferredGestureContext(controller) {
-        if (!menuOpen || !visible || transportMode !== "mpd" || !controller.permittedRoute)
+        if (!menuOpen || !visible || transportMode !== "mpd" || !controller.permittedRoute
+                || (libraryUpdateRunning && controller === ownedMpd))
             return "";
         const browsing = headless === controller;
         const playingOwner = playbackController === controller;
@@ -1619,6 +1650,7 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (libraryUpdateRunning && playbackController === ownedMpd) return;
         if (deckQueueOpen && action === "play") {
             if (stationQueueMode) playQueuedStation();
             else if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
@@ -6754,6 +6786,12 @@ PanelWindow {
                                : deck.deckQueueRows.length ? "PLAY STATION / X REMOVE" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
                                ? deck.deckQueueRows.length + " IN QUEUE / SELECT THEN PLAY" : "EMPTY QUEUE"))
+                           : deck.libraryUpdateRunning ? "UPDATING IDLE LIBRARY PLAYER"
+                           : deck.libraryPlayerNeedsUpdate
+                             ? (deck.hifiEjectTicket ? "LIBRARY UPDATE READY / PRESS EJECT"
+                                 : ["play", "pause"].includes(ownedMpd.playbackState)
+                                   ? "LIBRARY UPDATE WAITING / PLAYBACK PROTECTED"
+                                   : deck.hifiEjectStatus || "LIBRARY UPDATE / CHECKING FOR EMPTY QUEUE")
                            : deck.hifiEjectCheckAllowed && deck.hifiEjectStatus
                            ? deck.hifiEjectStatus
                            : deck.browserRouteUnavailable

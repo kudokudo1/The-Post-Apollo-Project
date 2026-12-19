@@ -39,6 +39,41 @@ class Recovery(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "QUEUE IS NOT EMPTY"):
             self.verify_fixture("stop", 1)
 
+    def test_managed_update_requires_exact_running_managed_peer(self):
+        with patch.object(recovery, "inspect_managed", return_value={"state": "ready", "peer": "10:1"}) as inspect:
+            recovery.verify_managed_identity("10:1")
+            inspect.assert_called_once_with("library")
+            with self.assertRaisesRegex(RuntimeError, "PLAYER CHANGED"):
+                recovery.verify_managed_identity("11:1")
+        with patch.object(recovery, "inspect_managed", return_value={"state": "existing-unverified", "peer": "10:1"}):
+            with self.assertRaisesRegex(RuntimeError, "PLAYER CHANGED"):
+                recovery.verify_managed_identity("10:1")
+
+    def test_managed_update_requires_observed_idle_and_missing_folder_support(self):
+        idle = {"loaded": None, "session": {"observed": True, "state": "unloaded"}}
+        recovery.verify_idle_snapshot(idle, managed=True)
+        for state in ("play", "pause", "unavailable"):
+            with self.assertRaisesRegex(RuntimeError, "BUSY OR MEDIA IS LOADED"):
+                recovery.verify_idle_snapshot({"session": {"observed": True, "state": state}}, managed=True)
+        with self.assertRaisesRegex(RuntimeError, "BUSY OR MEDIA IS LOADED"):
+            recovery.verify_idle_snapshot(dict(idle, loaded={"ref": {}}), managed=True)
+        with self.assertRaisesRegex(RuntimeError, "NOT VERIFIED"):
+            recovery.verify_idle_snapshot({"session": {"observed": False, "state": "stop"}}, managed=True)
+        with self.assertRaisesRegex(RuntimeError, "ALREADY CURRENT"):
+            recovery.verify_idle_snapshot(dict(idle, libraryFolder={"state": "ready"}), managed=True)
+
+    def test_managed_player_that_starts_after_probe_receives_no_signal(self):
+        path = Path("unused")
+        with patch.object(recovery, "candidate", side_effect=[(10, "10:1:25:2"), RuntimeError("PLAYER IS NOT STOPPED")]) as observe, \
+             patch.object(recovery.os, "pidfd_open", return_value=90), \
+             patch.object(recovery.os, "close"), \
+             patch.object(recovery.select, "select", return_value=([], [], [])), \
+             patch.object(recovery.signal, "pidfd_send_signal") as signal:
+            with self.assertRaisesRegex(RuntimeError, "NOT STOPPED"):
+                recovery.eject(path, "10:1:25:2", "10:1")
+            self.assertEqual([record.args for record in observe.call_args_list], [(path,"10:1"), (path,"10:1")])
+            signal.assert_not_called()
+
     def test_old_or_replaced_receipt_sends_no_signal(self):
         path = Path("unused")
         with patch.object(recovery, "candidate", return_value=(10, "10:1:25:2")), \

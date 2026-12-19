@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 
+from headless_mpd import MediaBackendError
 from native_pipewire_evidence import pipewire_objects
 
 _NAMES = {
@@ -75,7 +76,7 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         objects = pipewire_objects()
-    except (ValueError, RuntimeError, OSError):
+    except (MediaBackendError, ValueError, RuntimeError, OSError):
         return 1
     result = {}
     for role, peer in roles.items():

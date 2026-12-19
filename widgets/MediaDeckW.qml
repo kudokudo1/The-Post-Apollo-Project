@@ -2906,6 +2906,14 @@ PanelWindow {
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
                 angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
+        for (const socket of [mixerAuxOut, mixerCueOut]) {
+            if (!socket.visible) continue;
+            const center = socket.x + socket.width / 2 + margins.left;
+            rows.push({id: socket.patchId, role: "out", angle: 0,
+                point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
+                jointPoint: Qt.point(center, socket.y + socket.height * .9 + dragScreenTop),
+                visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
+        }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
         if (appControlPatchSocket) rows.push(appControlPatchSocket);
@@ -4139,6 +4147,43 @@ PanelWindow {
             ? "PX-6 speaker module (assigned mixer output)" : "PX-6 speaker module (mixer output not connected)"
         hitName: "mediaDeckPx6SpeakerDrag"
         glowName: "mediaDeckPx6SpeakerHoverBleed"
+    }
+
+    // These are empty mechanical patch points, not playback device
+    // selectors. The existing top REC/LIB input and bottom speaker remain.
+    MixerBottomOutputCollar {
+        id: mixerAuxOut
+        patchId: "px6:aux-out"
+        objectName: "mediaDeckPx6AuxOutSocket"
+        accessibleLabel: "PX-6 AUX OUT"
+        channelIndex: 0 // REC
+    }
+    MixerBottomOutputCollar {
+        id: mixerCueOut
+        patchId: "px6:cue-out"
+        objectName: "mediaDeckPx6CueOutSocket"
+        accessibleLabel: "PX-6 CUE OUT"
+        channelIndex: 1 // LIB
+    }
+
+    component MixerBottomOutputCollar: HiFiJackFixedCollar {
+        required property string patchId
+        required property string accessibleLabel
+        required property int channelIndex
+        readonly property bool speakerClear: x + (width - deck.speakerModuleWidth) / 2
+                >= mixerHangingSpeaker.x + mixerHangingSpeaker.width
+            && y + height * .9 + deck.speakerModuleHeight + 1 <= deck.speakerScreenBottom
+        width: deck.mixerJackPaintWidth
+        height: 6 * mixerTopJack.scaleFactor
+        x: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
+            + channelIndex * deck.mixerJackPitch - width / 2
+        y: mixerHangingSpeaker.mountY
+        z: -.2
+        visible: mixerTopJack.visible
+            && x + width / 2 - 11 * mixerTopJack.scaleFactor >= deckFrame.x + deckFrame.width
+            && y + height <= deck.speakerScreenBottom
+        Accessible.role: Accessible.Graphic
+        Accessible.name: accessibleLabel
     }
 
     component SidecarSpeakerModule: Item {

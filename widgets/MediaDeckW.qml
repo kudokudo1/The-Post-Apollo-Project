@@ -2717,7 +2717,15 @@ PanelWindow {
             .map(grip => {
                 const home = grip.housing.objectName;
                 const visible = deck.patchSocketExposed(grip);
-                return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat, angle: grip.homeAngle, visible,
+                const axis = patchSockets.normal(grip.homeAngle);
+                const lip = receiverSendPlugItems.includes(grip.housing)
+                    ? Qt.point(receiverSendRail.socketSeatX + deck.margins.left, grip.homeSeat.y)
+                    // Horizontal collar art ends about six scaled pixels
+                    // along its outward axis; overlap its antialiased edge.
+                    : Qt.point(grip.homeSeat.x + axis.x * 5.4 * grip.paintScale,
+                               grip.homeSeat.y + axis.y * 5.4 * grip.paintScale);
+                return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
+                    jointPoint: lip, angle: grip.homeAngle, visible,
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
@@ -2726,6 +2734,7 @@ PanelWindow {
                 const p = receiverSocketBank.socketCenter(i);
                 rows.push({id: "receiver:in-" + (i + 1),
                     point: Qt.point(p.x + margins.left, p.y + dragScreenTop),
+                    jointPoint: Qt.point(receiverSendRail.socketSeatX + margins.left, p.y + dragScreenTop),
                     angle: -90, visible: true, role: "in", occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
                         ? recorderTopJack.objectName : ""});
             }
@@ -2734,6 +2743,8 @@ PanelWindow {
             rows.push({id: "hifi:speaker-aux", role: "in",
                 point: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height / 2),
+                jointPoint: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
+                    dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
                 angle: 0, visible: true, occupant: ""});
         }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
@@ -2770,8 +2781,9 @@ PanelWindow {
         if (!grip) return null;
         const dock = candidate ?? patchSockets.fitted(grip.housing.objectName);
         if (!dock?.visible) return null;
-        return patchSockets.pose(dock, grip.speaker ? grip.housing.width : 30 * grip.paintScale,
-            grip.speaker ? grip.housing.height : (deck.jackHeadHeight + grip.cordLength) * grip.paintScale);
+        return patchSockets.fittingPose(dock, grip.speaker ? grip.housing.width : 30 * grip.paintScale,
+            grip.speaker ? grip.housing.height : (deck.jackHeadHeight + grip.cordLength) * grip.paintScale,
+            grip.paintScale, grip.speaker);
     }
     function plugRestingPosition(name) {
         const pose = plugFittedPose(jackGestureFor(name));
@@ -2799,7 +2811,7 @@ PanelWindow {
             // barrel. Follow the actual strain-relief during eased rotation.
             const axis = patchSockets.normal(grip.homeAngle);
             const targetAxis = patchSockets.normal(inHand ? plugDragLayer.drawAngle : dock.angle);
-            const tip = inHand ? plugDragLayer.aimTip : dock.point;
+            const tip = inHand ? plugDragLayer.aimTip : patchSockets.fittedSeat(dock, grip.paintScale, grip.speaker);
             const depth = (deck.jackHeadHeight - 1) * grip.paintScale;
             return Qt.point(tip.x - grip.homeSeat.x + (targetAxis.x - axis.x) * depth,
                             tip.y - grip.homeSeat.y + (targetAxis.y - axis.y) * depth);
@@ -2889,7 +2901,8 @@ PanelWindow {
             plugDragLayer.offset = Qt.point(0, 0);
             plugDragLayer.magnet = null;
             const dock = floating && currentDock?.visible ? currentDock : null;
-            tipAtPress = dock?.point ?? Qt.point(homeSeat.x + parking.x, homeSeat.y + parking.y);
+            tipAtPress = dock ? patchSockets.fittedSeat(dock, paintScale, speaker)
+                : Qt.point(homeSeat.x + parking.x, homeSeat.y + parking.y);
             motion = patchSockets.startingMotion(dock?.angle ?? homeAngle);
             guide = null;
             plugDragLayer.aimTip = tipAtPress;
@@ -2913,7 +2926,9 @@ PanelWindow {
             plugDragLayer.magnet = canPark && !atHome
                 ? patchSockets.nearest(housing.objectName, pointer, tip, 14, fittingKind) : null;
             const seatedSocket = plugDragLayer.magnet ?? (canPark && atHome ? homeRow : null);
-            plugDragLayer.aimTip = seatedSocket?.point ?? tip;
+            plugDragLayer.aimTip = plugDragLayer.magnet
+                ? patchSockets.fittedSeat(plugDragLayer.magnet, paintScale, speaker)
+                : seatedSocket?.point ?? tip;
             plugDragLayer.aimTarget = seatedSocket?.angle
                 ?? patchSockets.guidedAngle(motion.angle, guide, pointer, tip);
             plugDragLayer.offset = canPark && atHome ? Qt.point(0, 0) : Qt.point(dx, dy);
@@ -2968,6 +2983,29 @@ PanelWindow {
             : recorderPatchLead.beingPulled ? recorderPatchLead
             : deck.receiverProgramCables.find(cable => cable?.beingPulled) ?? null
         readonly property var preview: fullScreenPlugPreview
+    }
+
+    // The speaker’s own connector stop sits against the painted metal lip.
+    // Its housing begins farther out; the 3.5 mm tip disappears into the port.
+    component FittedSpeakerShoulder: Rectangle {
+        objectName: "mediaDeckFittedSpeakerShoulder"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: -0.5
+        z: -1
+        width: Math.min(11, parent.width * 0.37)
+        height: 7.2
+        radius: 1.1
+        color: "#827889"
+        border.color: "#3b3242"
+        border.width: 0.7
+        Rectangle {
+            x: 2
+            width: 1
+            y: 1
+            height: parent.height - 2
+            color: "#b8adbf"
+            opacity: 0.8
+        }
     }
 
     component FloatingPlugInputRegion: Region {
@@ -3043,6 +3081,7 @@ PanelWindow {
                     height: parent.housing.height
                     rotation: parent.pose?.angle ?? 0
                     visible: parent.speaker && !parent.pulled
+                    FittedSpeakerShoulder { visible: !!parent.parent.pose }
                     MediaDeckJackContactPin {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: -7
@@ -3147,6 +3186,7 @@ PanelWindow {
                         objectName: "mediaDeckPulledSpeaker"
                         anchors.fill: parent
                         visible: paint.parent.speaker
+                        FittedSpeakerShoulder { visible: !!movingPlugAssembly.pose }
                     }
                     HiFiJackTwinCord {
                         anchors.horizontalCenter: parent.horizontalCenter

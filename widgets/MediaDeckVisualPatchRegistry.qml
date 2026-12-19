@@ -61,6 +61,22 @@ QtObject {
         const local = tipAt(Qt.point(0, 0), width, height, angle);
         return {x: socket.point.x - local.x, y: socket.point.y - local.y, width, height, angle};
     }
+    // The nominal plug box includes six clear units ahead of the molded
+    // shoulder. Align that painted shoulder to the collar's painted lip,
+    // independently of the broader center point used by the drop magnet.
+    function fittedSeat(socket, barrelScale, speaker) {
+        const axis = normal(socket.angle);
+        // The speaker's own male stop is at the zero edge; none of its
+        // housing inserts. A cable instead has a clipped six-unit shoulder.
+        const shoulder = speaker ? 0 : 6 * barrelScale;
+        const lip = socket.jointPoint ?? Qt.point(socket.point.x + axis.x * shoulder,
+            socket.point.y + axis.y * shoulder);
+        return Qt.point(lip.x - axis.x * shoulder, lip.y - axis.y * shoulder);
+    }
+    function fittingPose(socket, diameter, length, barrelScale, speaker) {
+        return pose({point: fittedSeat(socket, barrelScale, speaker), angle: socket.angle},
+            diameter, length);
+    }
     function normal(angle) {
         if (angle === 0) return Qt.point(0, 1);
         if (angle === 180 || angle === -180) return Qt.point(0, -1);

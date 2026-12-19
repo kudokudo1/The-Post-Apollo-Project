@@ -65,7 +65,11 @@ PanelWindow {
         when: !!target && ("patchRegistry" in target)
         value: ({
             id: overlay.socketKey, home: overlay.plugKey,
-            point: overlay.mixerPoint, angle: 90, role: overlay.weatherLink ? "out" : "control",
+            point: overlay.mixerPoint,
+            // The owner's reported point is 6.5px in from the left collar
+            // bounds; its outward metal face ends near x=.5 in the SVG.
+            jointPoint: Qt.point(overlay.mixerPoint.x - 5.4, overlay.mixerPoint.y),
+            angle: 90, role: overlay.weatherLink ? "out" : "control",
             visible: overlay.mixerOnSource && overlay.hasMixerPlug && overlay.pointOnSource(overlay.mixerPoint),
             occupant: mixerGrip.parked ? "" : overlay.plugKey
         })
@@ -94,8 +98,11 @@ PanelWindow {
                 && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)))))
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
-    readonly property point restingMixerSeat: fitted ? fittedSocket.point : mixerGrip.parked ? mixerGrip.parkedSeat : mixerPoint
-    readonly property point movingMixerSeat: mixerPlugPulled ? mixerGrip.dragSeat : restingMixerSeat
+    readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
+        : mixerGrip.parked ? mixerGrip.parkedSeat : mixerPoint
+    readonly property point movingMixerSeat: mixerPlugPulled
+        ? (mixerGrip.magnet ? patchRegistry.fittedSeat(mixerGrip.magnet, plugScale, false) : mixerGrip.dragSeat)
+        : restingMixerSeat
     readonly property point movingMixerMouth: Qt.point(movingMixerSeat.x + plugAxis.x * (hasMixerPlug ? plugHeadLength - plugScale : 0),
         movingMixerSeat.y + plugAxis.y * (hasMixerPlug ? plugHeadLength - plugScale : 0))
     Binding {

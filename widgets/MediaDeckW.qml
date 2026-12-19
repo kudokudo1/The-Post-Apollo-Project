@@ -1986,6 +1986,7 @@ PanelWindow {
     readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
     readonly property int sidecarSpeakerHeight: 42
+    readonly property int hifiSpeakerDepth: 30
     readonly property int straightTailGap: 8
     readonly property real spaceBelowBase: shadowOutputHeight - panelTopMargin - baseChassisHeight
     readonly property real tailHeightLimit: (spaceBelowBase + jackOverlap - straightTailGap - 1)
@@ -2004,10 +2005,10 @@ PanelWindow {
         (bottomClearance - jackBelowChassis) / sharedJackScale)))
     function receiverSurfaceBottomFor(chassis) {
         const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
-        const micOverhang = Math.max(0, sidecarSpeakerHeight - contentInset + 1);
-        // Leave room for the whole speaker body even when the Hi-Fi headphone
-        // jack doesn't fit. Reserve only space the output actually has.
-        return Math.max(Math.min(Math.max(21, micOverhang), clearance), clearance >= tailBelowChassis
+        const sidecarSpeakerOverhang = Math.max(0, sidecarSpeakerHeight - contentInset + 1);
+        // Keep speakers visible without reserving space outside the display.
+        return Math.max(Math.min(Math.max(21, sidecarSpeakerOverhang, hifiSpeakerDepth), clearance),
+            clearance >= tailBelowChassis
             ? tailBelowChassis : clearance < jackBelowChassis ? 0
             : jackBelowChassis + Math.min(Math.ceil(24 * sharedJackScale), clearance - jackBelowChassis));
     }
@@ -3017,6 +3018,49 @@ PanelWindow {
             hitName: "mediaDeckJackOutputKey"
             pickerLabel: "Choose dedicated Hi-Fi output"
             onPickOutput: deck.toggleHifiOutput()
+        }
+    }
+
+    // The separate, empty auxiliary collar is reflected across the
+    // chassis from Deck Out. The speaker hangs beneath that collar.
+    Item {
+        id: hifiSpeaker
+        objectName: "mediaDeckHiFiSpeaker"
+        z: -0.2
+        readonly property real socketInset: jackHousing.x - deckFrame.x + jackHousing.width / 2
+        readonly property real auxCenter: deckFrame.x + deckFrame.width - socketInset
+        readonly property real screenEdge: deck.shadowOutputHeight > 0
+            ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop)
+            : deck.implicitHeight
+        width: Math.max(0, Math.min(70, 2 * socketInset - 4))
+        x: auxCenter - width / 2
+        y: jackHousing.y - 1
+        height: Math.max(0, Math.min(deck.hifiSpeakerDepth + 3, screenEdge - y - 1))
+        visible: deck.menuOpen && width >= 35 && height >= 21
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Hi-Fi speaker with unpatched auxiliary socket"
+
+        SidecarSpeakerHousing { anchors.fill: parent }
+    }
+
+    MediaDeckJackSocket {
+        id: hifiSpeakerAux
+        objectName: "mediaDeckHiFiSpeakerAux"
+        z: 1
+        horizontal: true
+        visible: hifiSpeaker.visible
+        width: jackHousing.width
+        height: 6 * deck.sharedJackScale
+        x: hifiSpeaker.auxCenter - width / 2
+        y: jackHousing.y
+
+        // The dark recess makes this read as an empty port, not a plug.
+        Rectangle {
+            width: parent.width * 0.29
+            height: parent.height * 0.43
+            radius: height / 2
+            anchors.centerIn: parent
+            color: "#100913"
         }
     }
 

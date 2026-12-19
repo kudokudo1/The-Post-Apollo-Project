@@ -119,18 +119,25 @@ PanelWindow {
     MediaDeckRubberLead {
         objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
         readonly property real pullMargin: overlay.mixerPlugPulled || overlay.weatherLink ? 68 : 0
-        x: Math.min(overlay.sourcePoint.x, overlay.destinationPoint.x) - 4 - pullMargin
-        y: Math.min(overlay.sourcePoint.y, overlay.destinationPoint.y) - 4 - pullMargin
-        width: Math.max(0, Math.max(overlay.sourcePoint.x, overlay.destinationPoint.x) - x + 4)
-        height: Math.max(0, Math.max(overlay.sourcePoint.y, overlay.destinationPoint.y) - y + 3)
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
+        // Join beneath a few units of opaque strain relief, not at the last
+        // antialiased pixel of the SVG. This leaves the sockets, bends and
+        // launcher fallbacks alone, and stays joined with either plug in hand.
+        readonly property point sourceJoin: overlay.useMouth
+            ? Qt.point(overlay.sourcePoint.x, overlay.sourcePoint.y + 4 * startScale) : overlay.sourcePoint
+        readonly property point destinationJoin: overlay.directRoute && overlay.hasMixerPlug
+            ? Qt.point(overlay.destinationPoint.x + 4 * endScale, overlay.destinationPoint.y) : overlay.destinationPoint
+        x: Math.min(sourceJoin.x, destinationJoin.x) - 4 - pullMargin
+        y: Math.min(sourceJoin.y, destinationJoin.y) - 4 - pullMargin
+        width: Math.max(0, Math.max(sourceJoin.x, destinationJoin.x) - x + 4)
+        height: Math.max(0, Math.max(sourceJoin.y, destinationJoin.y) - y + 4)
         run: {
             if (!overlay.canReach) return "";
-            const sx = overlay.sourcePoint.x - x;
-            const sy = overlay.sourcePoint.y - y;
-            const dx = overlay.destinationPoint.x - x;
-            const dy = overlay.destinationPoint.y - y;
+            const sx = sourceJoin.x - x;
+            const sy = sourceJoin.y - y;
+            const dx = destinationJoin.x - x;
+            const dy = destinationJoin.y - y;
             if (overlay.weatherLink && overlay.directRoute) {
                 const lift = Math.max(18, Math.min(60, sy - 6, Math.hypot(dx - sx, dy - sy) * .35));
                 const approach = Math.max(18, Math.min(60, Math.abs(dx - sx) * .45));

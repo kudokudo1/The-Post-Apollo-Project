@@ -2607,14 +2607,16 @@ PanelWindow {
 
         Loader {
             anchors.fill: parent
-            active: moduleFace.recorderPanelLit
+            active: moduleFace.showsTransport && moduleFace.visible && deck.rightSidePanelOpen
             sourceComponent: Item {
                 Canvas {
                     id: recorderRimInk
                     objectName: "mediaDeckPx7HashRimSource"
                     anchors.fill: parent
                     readonly property color ink: moduleFace.recorderPanelInk
+                    readonly property real inkStrength: moduleFace.recorderPanelLit ? 0.86 : 0.58
                     onInkChanged: requestPaint()
+                    onInkStrengthChanged: requestPaint()
                     onAvailableChanged: if (available) requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
@@ -2624,7 +2626,7 @@ PanelWindow {
                         if (width <= 20 || height <= 20) return;
                         mixerFace.outline(ctx, width, height, 1.25);
                         ctx.lineWidth = 1.35;
-                        ctx.strokeStyle = Qt.alpha(ink, 0.86);
+                        ctx.strokeStyle = Qt.alpha(ink, inkStrength);
                         ctx.stroke();
                     }
                 }
@@ -2632,6 +2634,7 @@ PanelWindow {
                     objectName: "mediaDeckPx7ChassisHashGlow"
                     safeSource: recorderRimInk
                     foregroundColor: recorderRimInk.ink
+                    opacity: moduleFace.recorderPanelLit ? VisualLanguage.textHashOpacity : 0.42
                 }
             }
         }
@@ -2649,7 +2652,7 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
             text: moduleFace.heading
             ink: moduleFace.recorderPanelInk
-            outerStrength: moduleFace.recorderPanelLit ? 0.74 : 0.24
+            outerStrength: !moduleFace.showsTransport ? 0.24 : moduleFace.recorderPanelLit ? 0.74 : 0.38
             clip: !moduleFace.recorderPanelLit
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight
@@ -2678,7 +2681,7 @@ PanelWindow {
                     objectName: topMark.modelData ? "mediaDeckPx7TopStarPaint" : ""
                     anchors.fill: parent
                     readonly property color ink: !topMark.modelData ? "#63566a"
-                        : moduleFace.recorderPanelLit ? moduleFace.recorderPanelInk : "#140b19"
+                        : moduleFace.recorderPanelInk
                     onInkChanged: requestPaint()
                     onAvailableChanged: if (available) requestPaint()
                     onPaint: {
@@ -2709,9 +2712,9 @@ PanelWindow {
                 }
                 TextHashGlow {
                     objectName: "mediaDeckPx7TopStarHash"
-                    safeSource: topMark.modelData && moduleFace.recorderPanelLit ? markPaint : null
+                    safeSource: topMark.modelData && topMark.visible ? markPaint : null
                     foregroundColor: markPaint.ink
-                    opacity: 0.62
+                    opacity: moduleFace.recorderPanelLit ? 0.62 : 0.34
                 }
             }
         }

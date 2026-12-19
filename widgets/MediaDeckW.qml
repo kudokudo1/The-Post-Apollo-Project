@@ -40,6 +40,10 @@ PanelWindow {
         ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
             margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
     readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
+    readonly property point systemMonitorLeadMouthPoint: systemMonitorJackPoint.x < 0
+        ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
+            systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
+    property bool systemMonitorLeadDrawn: false
     function activatePx6OutputJack() {
         if (systemMixerAvailable) { systemMixerOpenRequested(); return; }
         toggleHifiOutput();
@@ -1850,10 +1854,15 @@ PanelWindow {
         JackInputBand { flipped: true; mixer: true; inset: 11; start: 40; length: 4 }
         JackInputBand { flipped: true; mixer: true; inset: 12; start: 44; length: 3 }
         MixerSourceJackMask { plugIndex: 0 }
+        MixerSourceJackMask { plugIndex: 0; relief: true }
         MixerSourceJackMask { plugIndex: 1 }
+        MixerSourceJackMask { plugIndex: 1; relief: true }
         MixerSourceJackMask { plugIndex: 2 }
+        MixerSourceJackMask { plugIndex: 2; relief: true }
         MixerSourceJackMask { plugIndex: 3 }
+        MixerSourceJackMask { plugIndex: 3; relief: true }
         MixerSourceJackMask { plugIndex: 4 }
+        MixerSourceJackMask { plugIndex: 4; relief: true }
         Region {
             x: mixerHangingMic.x + 2
             y: mixerHangingMic.y + 7
@@ -1953,23 +1962,20 @@ PanelWindow {
         intersection: Intersection.Combine
     }
     component MixerSourceJackMask: Region {
-        id: jackMask
         required property int plugIndex
-        readonly property Item plug: mixerInputPlugs.itemAt(plugIndex)
+        property bool relief: false
+        // itemAt() alone isn't an observable binding. The registry is updated
+        // at creation/removal, so the compositor gets the real input regions.
+        readonly property Item plug: deck.mixerSourcePlugItems[plugIndex] ?? null
         readonly property real factor: plug?.scaleFactor ?? 1
-        readonly property bool usable: deck.mixerControlsReady && plug?.visible === true
-        x: Math.floor((plug?.x ?? 0) + 5 * factor)
-        y: Math.floor((plug?.y ?? 0) + (plug?.height ?? 0) - 32 * factor)
-        width: usable ? Math.ceil(20 * factor) : 0
-        height: usable ? Math.ceil(25 * factor) : 0
+        readonly property real left: (plug?.x ?? 0) + (relief ? 10 : 4) * factor
+        readonly property int exposedLeft: Math.ceil(Math.max(left, deckFrame.x + deckFrame.width))
+        objectName: "mediaDeckPx6SourceJackRegion_" + plugIndex + (relief ? "_relief" : "_body")
+        x: exposedLeft
+        y: Math.floor((plug?.y ?? 0) + (plug?.height ?? 0) - (relief ? 46 : 33) * factor)
+        width: plug?.pullable ? Math.max(0, Math.ceil(left + (relief ? 10 : 22) * factor) - x) : 0
+        height: plug?.pullable ? Math.ceil((relief ? 14 : 27) * factor) : 0
         intersection: Intersection.Combine
-        Region {
-            x: Math.floor((jackMask.plug?.x ?? 0) + 10 * jackMask.factor)
-            y: Math.floor((jackMask.plug?.y ?? 0) + (jackMask.plug?.height ?? 0) - 46 * jackMask.factor)
-            width: jackMask.usable ? Math.ceil(10 * jackMask.factor) : 0
-            height: jackMask.usable ? Math.ceil(14 * jackMask.factor) : 0
-            intersection: Intersection.Combine
-        }
     }
     component JackInputBand: Region {
         required property int inset
@@ -2270,7 +2276,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
             height: assembly.cordLength > 0 ? assembly.cordLength + 1 : 0
-            visible: height > 0 && !gesture.pulled
+            visible: height > 0 && !gesture.pulled && !deck.hasContinuousPlugCord(assembly.housing.objectName)
         }
         HiFiJackPlugFace {
             id: barrel
@@ -2304,6 +2310,13 @@ PanelWindow {
             Keys.onSpacePressed: if (enabled && pickerAvailable) assembly.pickOutput()
             onPickOutput: assembly.pickOutput()
         }
+    }
+
+    function hasContinuousPlugCord(name) {
+        if (name === mixerTopJack.objectName) return systemMonitorLeadDrawn;
+        if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
+            return !!recorderPatchLead.run;
+        return (name === jackHousing.objectName || name === hifiPatchLead.targetPlugName) && !!hifiPatchLead.run;
     }
 
     function plugDragOffset(name) {
@@ -2356,15 +2369,45 @@ PanelWindow {
         id: plugDragLayer
         objectName: "mediaDeckJackPullPreview"
         anchors.fill: parent
-        z: 100
         enabled: false
         property JackPlugDragArea grab: null
         property point offset: Qt.point(0, 0)
+        readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead
+            : hifiPatchLead.beingPulled ? hifiPatchLead : null
+        readonly property var preview: fullScreenPlugPreview
+    }
+
+    // The initiating deck owns the pointer grab. This surface only paints
+    // the preview; its empty input region never blocks the rest of the UI.
+    PanelWindow {
+        id: fullScreenPlugPreview
+        objectName: "mediaDeckFullScreenPlugPreview"
+        screen: deck.screen
+        visible: !!deck.screen && deck.menuOpen && plugDragLayer.grab !== null
+        anchors { top: true; left: true; bottom: true; right: true }
+        color: "transparent"
+        focusable: false
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        MediaDeckRubberLead {
+            objectName: "mediaDeckFullScreenDraggedCord"
+            anchors.fill: parent
+            readonly property var localLead: plugDragLayer.cableInHand
+            run: localLead?.run ?? ""
+            pathShift: Qt.point(deck.margins.left, deck.margins.top)
+            startScale: localLead?.startScale ?? 1
+            endScale: localLead?.endScale ?? 1
+            cordRubberEdge: deck.cordRubberEdge
+            cordRubberLight: deck.cordRubberLight
+            cordStrandWidth: deck.cordStrandWidth
+        }
         Loader {
             active: plugDragLayer.grab !== null
             readonly property var grab: plugDragLayer.grab
-            x: (grab?.housing.x ?? 0) + plugDragLayer.offset.x
-            y: (grab?.housing.y ?? 0) + plugDragLayer.offset.y
+            x: deck.margins.left + (grab?.housing.x ?? 0) + plugDragLayer.offset.x
+            y: deck.margins.top + (grab?.housing.y ?? 0) + plugDragLayer.offset.y
             width: grab?.housing.width ?? 0
             height: grab?.housing.height ?? 0
             sourceComponent: Item {
@@ -2393,7 +2436,7 @@ PanelWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: deck.jackHeadHeight - 1
                             height: (plugDragLayer.grab?.cordLength ?? 0) + 1
-                            visible: height > 1
+                            visible: height > 1 && !deck.hasContinuousPlugCord(plugDragLayer.grab?.housing.objectName ?? "")
                         }
                         HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
                     }
@@ -3280,8 +3323,9 @@ PanelWindow {
                 flipped: true
                 paintScale: mixerTopJack.scaleFactor
                 cordLength: mixerTopJack.cordLength
-                dragAvailable: deck.mixerControlsReady && mixerTopJack.visible
-                pickerAvailable: deck.systemMixerAvailable || deck.hifiOutputCanOpen
+                dragAvailable: mixerTopJack.visible
+                    && mixerTopJack.x + mixerTopJack.width * 0.83 > deckFrame.x + deckFrame.width
+                pickerAvailable: deck.mixerControlsReady && (deck.systemMixerAvailable || deck.hifiOutputCanOpen)
                 barrelName: "mediaDeckPx6TopJackPlug"
                 grainName: "mediaDeckPx6TopJackGrain"
                 cordName: "mediaDeckPx6TopJackCord"
@@ -3295,10 +3339,18 @@ PanelWindow {
     }
 
     // Five source plugs sit to the left of PX-6 OUT.
+    property var mixerSourcePlugItems: []
+    function registerMixerJack(index, item) {
+        const items = mixerSourcePlugItems.slice();
+        items[index] = item;
+        mixerSourcePlugItems = items;
+    }
     Repeater {
         id: mixerInputPlugs
         parent: mixerHardwareOrigin
         model: 5
+        onItemAdded: (index, item) => deck.registerMixerJack(index, item)
+        onItemRemoved: (index, item) => deck.registerMixerJack(index, null)
         delegate: Item {
             id: mixerInputPlug
             required property int index
@@ -3310,6 +3362,8 @@ PanelWindow {
             y: sideMixerReveal.y + scaleFactor - height
             z: mixerTopJack.z
             visible: mixerTopJack.visible && width >= 5
+            readonly property bool pullable: visible
+                && x + width * 0.83 > deckFrame.x + deckFrame.width
 
             Item {
                 width: mixerTopJack.naturalWidth
@@ -3323,7 +3377,7 @@ PanelWindow {
                     flipped: true
                     paintScale: mixerInputPlug.scaleFactor
                     cordLength: mixerTopJack.cordLength
-                    dragAvailable: deck.mixerControlsReady && mixerInputPlug.visible
+                    dragAvailable: mixerInputPlug.pullable
                     hitName: "mediaDeckPx6SourceJackDrag_" + mixerInputPlug.index
                     pickerLabel: "PX-6 input " + (5 - mixerInputPlug.index)
                 }
@@ -3364,9 +3418,9 @@ PanelWindow {
         return best;
     }
 
-    function leadIntoCase(from, rest, direction) {
+    function leadIntoCase(from, rest, direction, inHand) {
         const lip = nearestCableSeam(rest);
-        const depth = 9;
+        const depth = inHand ? 0 : 9;
         const tension = Math.max(16, Math.min(40, Math.hypot(lip.x - from.x, lip.y - from.y) * 0.45));
         return "M " + cablePair(from)
             + " C " + cablePair(cablePoint(from.x, from.y + direction * tension))
@@ -3375,7 +3429,9 @@ PanelWindow {
     }
 
     SidecarCable {
+        id: recorderPatchLead
         objectName: "mediaDeckPx7ToPx6Cable"
+        visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
         readonly property real recorderX: recorderTopJack.x + recorderTopJack.width / 2
         readonly property real mixerX: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
         readonly property bool recorderExposed: recorderTopJack.visible && recorderX < deckFrame.x
@@ -3389,14 +3445,14 @@ PanelWindow {
             if (!recorderExposed && !mixerExposed) return "";
             const start = deck.plugDragOffset(recorderTopJack.objectName);
             const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
-            const recorderY = recorderTopJack.y + 1;
-            const mixerY = mixerTopJack.y + 1;
+            const recorderY = recorderTopJack.y + recorderTopJack.cordLength + 1;
+            const mixerY = mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor;
             const from = deck.cablePoint(recorderX + start.x, recorderY + start.y);
             const to = deck.cablePoint(mixerX + end.x, mixerY + end.y);
             if (!mixerExposed)
-                return deck.leadIntoCase(from, deck.cablePoint(recorderX, recorderY), -1);
+                return deck.leadIntoCase(from, deck.cablePoint(recorderX, recorderY), -1, beingPulled);
             if (!recorderExposed)
-                return deck.leadIntoCase(to, deck.cablePoint(mixerX, mixerY), -1);
+                return deck.leadIntoCase(to, deck.cablePoint(mixerX, mixerY), -1, beingPulled);
 
             // The same curve is used parked and in-hand, so picking up an
             // end never swaps out the rest of the cable.
@@ -3408,7 +3464,9 @@ PanelWindow {
     }
 
     SidecarCable {
+        id: hifiPatchLead
         objectName: "mediaDeckHiFiToPx6Cable"
+        visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
         readonly property int inputSlot: deck.transportMode !== "mpd" ? -1
             : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
         readonly property string targetPlugName: "mediaDeckPx6TopInputPlug_" + (4 - inputSlot)
@@ -3424,11 +3482,12 @@ PanelWindow {
             const start = deck.plugDragOffset(jackHousing.objectName);
             const end = deck.plugDragOffset(targetPlugName);
             const restX = jackHousing.x + jackHousing.width / 2;
-            const restY = Math.min(height - 4, jackHousing.y + jackHousing.height - 2);
+            const restY = jackHousing.y + deck.jackHeadHeight - 1;
             const from = deck.cablePoint(restX + start.x, restY + start.y);
-            const to = deck.cablePoint(mixerX + end.x, mixerTopJack.y + 1 + end.y);
+            const to = deck.cablePoint(mixerX + end.x,
+                mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor + end.y);
             if (!mixerExposed)
-                return deck.leadIntoCase(from, deck.cablePoint(restX + 26, restY), 1);
+                return deck.leadIntoCase(from, deck.cablePoint(restX + 26, restY), 1, beingPulled);
 
             // Two tangent-continuous bends: out of the plug, around the right
             // side of the deck, then down to the mixer end.

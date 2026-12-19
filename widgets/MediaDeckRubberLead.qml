@@ -5,6 +5,8 @@ Canvas {
     required property string run
     property real endScale: 1
     property real startScale: 1
+    property point pathShift: Qt.point(0, 0)
+    onPathShiftChanged: requestPaint()
     property color cordRubberEdge: "#16051F"
     property color cordRubberLight: "#432354"
     property real cordStrandWidth: 3
@@ -34,6 +36,7 @@ Canvas {
         const ctx = getContext("2d");
         ctx.reset();
         if (!visible || width <= 0 || height <= 0) return;
+        ctx.translate(pathShift.x, pathShift.y);
 
         // Carry the plug's rubber cross-section along the path normal,
         // including at the folds, rather than painting a screen-space gradient.

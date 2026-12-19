@@ -27,6 +27,7 @@ class Socket:
     signal: str
     label: str
     qt_device_id: str = ""
+    mixer_strip: str = ""
 
 
 @dataclass(frozen=True)

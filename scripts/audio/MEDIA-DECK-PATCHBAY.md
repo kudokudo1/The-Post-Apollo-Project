@@ -108,3 +108,21 @@ output-device control; it clears the old transport target. Play, pause, and
 skip still require an explicitly chosen transport player. Changing or
 losing the audio node drops the audio-only selection rather than guessing
 which replacement stream belongs to it.
+
+## PX-7 saved take → PX-6 REC → assigned speaker
+
+With the explicit PX-6 speaker session running, open PX-7 and PX-6.
+Pull and reseat either end of the cable between PX-7's saved-take output
+and the PX-6 REC jack. Both cable ends and the PX-6 speaker module must
+be seated. The physical drop verifies the REC input, its mixer strip and
+the session's selected speaker; it never starts playback. Select a saved
+take and press Play. REC gain and mute affect that playback through the
+mix, not other strips or the desktop output.
+
+Picking up a connected end interrupts that route. Parking a plug,
+removing the speaker, or losing the verified session blocks playback
+rather than using System Default. Choose an ordinary output explicitly
+to leave patch mode. Ports other than the existing PX-7/REC pair do not
+gain audio routes from visual fitting. Speaker selection still uses the
+explicit mixer session helper above; merely moving a speaker never
+changes the desktop default.

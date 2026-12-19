@@ -44,6 +44,7 @@ Item {
     readonly property Item readout: readoutHost || standaloneReadout
     readonly property bool besideScreen: width - screenWidth - 8 >= Math.max(57, 27 * channels.length + 8)
     MediaDeckPx6PrivateSpeakerMix { id: speakerMix; monitoring: bank.monitoring }
+    readonly property var exactRecorderInput: speakerMix.exactRecorderInput
     readonly property bool mixing: backend === Pipewire && speakerMix.requested
     property var backend: Pipewire
     // Production uses the existing ownership-checked MPD gain command; a

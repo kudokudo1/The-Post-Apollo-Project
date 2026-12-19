@@ -2788,6 +2788,7 @@ PanelWindow {
     // window that owns its socket. Fixed collars still live on their cases.
     property var apolloPatchSocket: null
     property var weatherPatchSocket: null
+    property var appControlPatchSocket: null
     readonly property alias patchRegistry: patchSockets
     // Collar home positions and seated plugs are independent. Only exposed
     // holes can accept a drop; closing one does not discard a parked end.
@@ -2868,6 +2869,7 @@ PanelWindow {
         }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
+        if (appControlPatchSocket) rows.push(appControlPatchSocket);
         return rows;
     }
     property var unpluggedJacks: ({})

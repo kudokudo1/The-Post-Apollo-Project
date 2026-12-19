@@ -30,6 +30,7 @@ PanelWindow {
     readonly property bool receiverOwnHeadVisible: receiverHomeAvailable || receiverGrip.parked
     readonly property bool appHomeAvailable: !patchRegistry?.reservedBy(appSocketKey)
     readonly property bool appOwnHeadVisible: appHomeAvailable || appGrip.parked
+    readonly property string streamId: deckWindow?.empressPatchSourceId ?? ""
     readonly property var liveStream: deckWindow?.empressCableStream ?? null
     property var leasedStream: null
     property bool audioVerified: false

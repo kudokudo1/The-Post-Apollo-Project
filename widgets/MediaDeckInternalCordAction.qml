@@ -57,6 +57,21 @@ QtObject {
         tracedCord = "";
         tracedHeads = [];
     }
+    function retractLooseTo(name, where) {
+        if (!owner.looseCordInputHot || !owner.screen || !isLoose(name)) return false;
+        const grip = owner.jackGestureFor(name);
+        if (!grip || grip.speaker || grip.pulled) return false;
+        finish();
+        clearTrace();
+        const from = owner.plugRestingPosition(name) ?? Qt.point(owner.margins.left + grip.housing.x,
+            owner.dragScreenTop + grip.housing.y);
+        const to = Qt.point(Math.max(8, Math.min(owner.screen.width - grip.housing.width - 8, where.x)),
+            Math.max(8, Math.min(owner.screen.height - grip.housing.height - 8, where.y)));
+        progress = 0;
+        trip = {name, from, to};
+        animation.restart();
+        return true;
+    }
     function trigger(name) {
         const ends = pair(name);
         if (!ends) return;

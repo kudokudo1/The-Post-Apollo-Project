@@ -2,10 +2,10 @@
 
 - The bottom Hi-Fi jack is Deck Out. Its normal output picker stays
   independent from the Receiver's source display.
-- The seven external Receiver rings are stereo inputs and stay numbered
-  `receiver:in-1` to `receiver:in-7`. The private PX-7 trial still uses their
-  existing IDs. No default visual send claims, changes, or consumes an input.
-- The three exterior sends beneath the seven input rings carry separate parked visual
+- The Receiver has seven exterior rings total. The top four remain stereo
+  inputs with the existing IDs receiver:in-1 through receiver:in-4.
+  The private PX-7 trial cannot use positions 5–7 as destinations.
+- The bottom three rings hold the exterior sends for separate visual
   patches. Their initial associations are `receiver:send-1` → LIB,
   `receiver:send-2` → RAD, and `receiver:send-3` → EMP. The full runs remain
   visible while both panels are open. Otherwise, the visible end tucks under

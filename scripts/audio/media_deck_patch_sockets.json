@@ -42,27 +42,6 @@
       "qt_device_id": "post_apollo_receiver_in_4"
     },
     {
-      "id": "receiver:in-5",
-      "direction": "in",
-      "signal": "stereo",
-      "label": "Receiver input 5",
-      "qt_device_id": "post_apollo_receiver_in_5"
-    },
-    {
-      "id": "receiver:in-6",
-      "direction": "in",
-      "signal": "stereo",
-      "label": "Receiver input 6",
-      "qt_device_id": "post_apollo_receiver_in_6"
-    },
-    {
-      "id": "receiver:in-7",
-      "direction": "in",
-      "signal": "stereo",
-      "label": "Receiver input 7",
-      "qt_device_id": "post_apollo_receiver_in_7"
-    },
-    {
       "id": "px6:system-monitor",
       "direction": "control",
       "signal": "monitor-control",

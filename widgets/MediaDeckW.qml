@@ -1736,21 +1736,20 @@ PanelWindow {
     readonly property int baseChassisHeight: panelHeight + managedHeaderHeight
     // One original collar viewBox, rotated onto the side wall at its native size.
     readonly property int receiverSocketCount: 7
+    readonly property int receiverInputSocketCount: receiverSocketCount - 3
     readonly property int receiverSocketNativeWidth: 6
     readonly property int receiverSocketNativeHeight: 22
     readonly property int receiverSocketEndClearance: 4
     readonly property int receiverSocketDownshift: 3
     readonly property int receiverSocketMinGap: 2
-    readonly property int receiverInputBankContent: receiverSocketCount * receiverSocketNativeHeight
+    readonly property int receiverSocketBankContent: receiverSocketCount * receiverSocketNativeHeight
         + (receiverSocketCount - 1) * receiverSocketMinGap
-    readonly property int receiverSendSpacing: 32
-    readonly property int receiverSendSeparator: 4
     readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
-        + receiverInputBankContent + receiverSendSeparator + 3 * receiverSendSpacing
+        + receiverSocketBankContent
     readonly property int receiverInteriorRoom: Math.max(0, Math.floor(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * 0.23))
     readonly property int receiverBasePreferredHeight: Math.max(
-        2 * receiverSocketEndClearance + receiverInputBankContent, Math.round(
+        2 * receiverSocketEndClearance + receiverSocketBankContent, Math.round(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * cassetteHeightShare))
     readonly property int receiverPreferredHeight: Math.max(receiverSocketBankHeight, receiverBasePreferredHeight)
     // Preserve the existing deck and the underbody jack on displays with room.
@@ -6469,42 +6468,28 @@ PanelWindow {
         receiverSendPlugItems = next;
     }
 
-    // Three exterior sends below the seven bare input rings. The socket
-    // stays on the case; the plug uses the same grip and preview as the deck.
+    // The bottom three positions of the same seven-ring bank hold sends.
+    // Their plugs detach independently; all seven collars stay on the case.
     Item {
         id: receiverSendRail
         objectName: "mediaDeckReceiverSendRail"
         anchors.fill: parent
         z: 2
-        readonly property real plugScale: Math.min(receiverSocketBank.socketScale,
+        readonly property real plugScale: Math.min(receiverSocketBank.socketScale, receiverSocketBank.socketPitch / 30,
             Math.max(0, deck.receiverSendOverhang - 5) / 47)
         readonly property real socketWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
         readonly property real plugX: receiverSocketBank.x + socketWidth - 5 * plugScale
         function seatY(seat) {
-            return receiverSocketBank.y + receiverSocketBank.bankTop + receiverSocketBank.socketScale
-                * (deck.receiverInputBankContent + deck.receiverSendSeparator + (seat + 0.5) * deck.receiverSendSpacing);
+            return receiverSocketBank.socketCenter(deck.receiverInputSocketCount + seat).y;
         }
         function seatExposed(seat) {
             return deck.menuOpen && receiverSocketBank.visible && plugScale >= 0.24
-                && seatY(seat) + 15 * plugScale <= receiverSocketBank.y + receiverSocketBank.height;
+                && seatY(seat) + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height + 0.01;
         }
         function mouth(seat) {
             return Qt.point(plugX + 46 * plugScale, seatY(seat));
         }
 
-        Repeater {
-            model: receiverSourcePatches.connections
-            delegate: MediaDeckJackSocket {
-                required property var modelData
-                objectName: "mediaDeckReceiverSendSocket_" + modelData.source
-                x: receiverSocketBank.x
-                y: receiverSendRail.seatY(modelData.seat) - height / 2
-                width: receiverSendRail.socketWidth
-                height: receiverSocketBank.socketHeight
-                enabled: false
-                visible: receiverSendRail.seatExposed(modelData.seat)
-            }
-        }
         Repeater {
             model: receiverSourcePatches.connections
             onItemAdded: (index, item) => deck.registerReceiverSendPlug(item.socketSeat, item)
@@ -6579,7 +6564,7 @@ PanelWindow {
         readonly property real bankTop: (deck.receiverBayOpenHeight
             - (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance) * socketScale) / 2
             + deck.receiverSocketDownshift
-        // The seven numbered input identities stay independent of the sends.
+        // The first four positions accept replay drops; the remaining three are sends.
         readonly property real socketPitch: (deck.receiverSocketNativeHeight + deck.receiverSocketMinGap) * socketScale
         function socketCenter(index) {
             return Qt.point(x + deck.receiverSocketNativeWidth * socketScale / 2,
@@ -6589,7 +6574,7 @@ PanelWindow {
             if (socketPitch <= 0 || !Number.isFinite(point.x) || !Number.isFinite(point.y)
                     || Math.abs(point.x - socketCenter(0).x) > 14) return -1;
             const index = Math.round((point.y - socketCenter(0).y) / socketPitch);
-            if (index < 0 || index >= sockets) return -1;
+            if (index < 0 || index >= deck.receiverInputSocketCount) return -1;
             return Math.abs(point.y - socketCenter(index).y) <= Math.min(16, socketPitch * 0.46) ? index : -1;
         }
 

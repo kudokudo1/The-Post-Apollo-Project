@@ -66,6 +66,15 @@ ShellRoot {
                 const button=h.find(deck.contentItem,"mediaDeckModeRow")?.children.find(n=>n.label==="USE MPRIS");
                 const owned=h.find(deck.contentItem,"hifi-owned-refresh");
                 if (!button || !owned || !cord || !lib || !rad || deck.receiverReveal < 0.995) return;
+                const bank=h.find(deck.contentItem,"mediaDeckReceiverSocketBank");
+                if (!h.check(bank && bank.sockets===7 && bank.dropIndex(bank.socketCenter(3))===3,
+                        "exactly seven physical positions, top four accept drops")) return;
+                for (const [i, lead] of [lib,rad,cord].entries()) {
+                    if (!h.check(bank.dropIndex(bank.socketCenter(i+4))===-1
+                            && Math.abs(lead.receiverMouth.y-bank.socketCenter(i+4).y)<0.01
+                            && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_"+lead.sourceId)?.visible,
+                            "bottom positions hold visible sends, not replay drop targets")) return;
+                }
                 const libSeat=lib.receiverMouth;
                 const radSeat=rad.receiverMouth;
                 if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1),

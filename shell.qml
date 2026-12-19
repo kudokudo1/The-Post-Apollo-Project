@@ -2018,6 +2018,7 @@ PanelWindow {
     }
 
     MediaDeckSystemMonitorLead {
+        id: systemMonitorLead
         deckWindow: sharedMediaDock.systemMonitorDeck
         mixerWindow: sharedVolumeDock.mixerWindow
         dockScreen: shellRoot.backingWindowVisible ? shellRoot.screen : null
@@ -2029,6 +2030,14 @@ PanelWindow {
             ? Qt.rect(shellRoot.margins.left + leftModules.x + tasksHost.x + tasksButton.x,
                 shellRoot.margins.top + leftModules.y + tasksHost.y + tasksButton.y,
                 tasksButton.width, tasksButton.height) : Qt.rect(0, 0, 0, 0)
+    }
+
+    Binding {
+        target: systemMonitorLead.deckWindow
+        property: "systemMonitorLeadDrawn"
+        // Both changes can be landed separately without hiding an old stub.
+        when: !!systemMonitorLead.deckWindow && ("systemMonitorLeadDrawn" in systemMonitorLead.deckWindow)
+        value: systemMonitorLead.paintsFromMouth
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

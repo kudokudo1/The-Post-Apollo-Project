@@ -5,6 +5,7 @@ import QtQuick
 Item {
     id: door
     property real angle: 0
+    property bool fittedToCassette: false
     property color plastic: "#211B29"
     property color edge: "#584363"
     property color highlight: "#907B9D"
@@ -17,7 +18,10 @@ Item {
     Item {
         id: face
         objectName: "mediaCassetteClearLid"
-        x: 8; y: door.hingeY; width: 254; height: 148
+        x: door.fittedToCassette ? 15 : 8
+        y: door.hingeY
+        width: door.fittedToCassette ? 230 : 254
+        height: door.fittedToCassette ? 151 - door.hingeY : 148
         transform: Rotation {
             origin.x: face.width / 2; origin.y: 0
             axis.x: 1; axis.y: 0; axis.z: 0

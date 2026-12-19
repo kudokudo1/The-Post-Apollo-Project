@@ -26,6 +26,7 @@ DeckButton {
     property bool compactBrushedMetal: false
     property bool compactFlatMetal: false
     property bool compactCircular: false
+    property int compactCircularCapInset: 3
     property var compactSceneLight: null
     // Gain on the broad face only; keep direction, edge and shadow independent.
     property real compactSceneFaceLight: 0.54
@@ -40,8 +41,8 @@ DeckButton {
     readonly property bool compactSpillActive: compactStateSpill && available
         && (hovered || compactEngaged || compactChannelFeedback)
     // Match ActionButton’s molded geometry only on the Hi-Fi transport.
-    readonly property int hiFiCapInset: 3
-    readonly property int hiFiCapRest: 2
+    readonly property int hiFiCapInset: compactCircular ? compactCircularCapInset : 3
+    readonly property int hiFiCapRest: Math.min(2, hiFiCapInset)
     readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
     readonly property bool restingAccent: compactStateSpill && available && !hovered && !compactEngaged

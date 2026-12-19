@@ -1574,13 +1574,14 @@ PanelWindow {
             height: 10
             intersection: Intersection.Combine
         }
-        Region {
-            x: recorderTopJack.x + 5
-            y: recorderTopJack.y + recorderTopJack.height - 32
-            width: recorderTopJackOutputHit.enabled ? recorderTopJack.width - 10 : 0
-            height: 31
-            intersection: Intersection.Combine
-        }
+        JackInputBand { flipped: true; inset: 7; start: 2; length: 4 }
+        JackInputBand { flipped: true; inset: 5; start: 6; length: 3 }
+        JackInputBand { flipped: true; inset: 3; start: 9; length: 18 }
+        JackInputBand { flipped: true; inset: 5; start: 27; length: 2 }
+        JackInputBand { flipped: true; inset: 7; start: 29; length: 4 }
+        JackInputBand { flipped: true; inset: 10; start: 33; length: 7 }
+        JackInputBand { flipped: true; inset: 11; start: 40; length: 4 }
+        JackInputBand { flipped: true; inset: 12; start: 44; length: 3 }
         Region {
             x: recorderHangingMic.x + 2
             y: recorderHangingMic.y + 7
@@ -1652,10 +1653,13 @@ PanelWindow {
         required property int inset
         required property int start
         required property int length
-        x: jackHousing.x + inset
-        y: jackHousing.y + start
-        width: deck.jackOutputUsable ? jackHousing.width - 2 * inset : 0
-        height: deck.jackOutputUsable ? length : 0
+        property bool flipped: false
+        readonly property Item housingItem: flipped ? recorderTopJack : jackHousing
+        readonly property bool usable: flipped ? recorderTopJackOutputHit.enabled : deck.jackOutputUsable
+        x: housingItem.x + inset
+        y: housingItem.y + (flipped ? housingItem.height - start - length : start)
+        width: usable ? housingItem.width - 2 * inset : 0
+        height: usable ? length : 0
         intersection: Intersection.Combine
     }
     color: "transparent"
@@ -1846,6 +1850,35 @@ PanelWindow {
 
     }
 
+    component HiFiJackOutputAccent: Canvas {
+        required property MouseArea hitTarget
+        anchors.margins: -5
+        readonly property bool pressedPaint: hitTarget.pressed
+        visible: hitTarget.enabled && (hitTarget.containsMouse || pressedPaint)
+        onPressedPaintChanged: if (visible) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            if (!visible) return;
+            ctx.translate(5, 5);
+            for (const outline of [
+                [[5,7],[25,7],[27,10],[27,26.5],[23,31.5],[7,31.5],[3,26.5],[3,10]],
+                [[10.6,33],[19.4,33],[19.4,36.5],[18.5,38.5],[19.4,40],[18.4,42],[19.1,43.7],
+                 [18.8,45.5],[11.2,45.5],[10.9,43.7],[11.6,42],[10.6,40],[11.5,38.5],[10.6,36.5]]
+            ]) {
+                ctx.beginPath();
+                ctx.moveTo(outline[0][0], outline[0][1]);
+                for (let i = 1; i < outline.length; ++i)
+                    ctx.lineTo(outline[i][0], outline[i][1]);
+                ctx.closePath();
+                deck.paintExternalHoverBleed(ctx, pressedPaint ? Colors.magenta : deck.externalHoverOrange,
+                    { top: outline[0][1], bottom: outline[0][1] + (outline[0][1] < 10 ? 25 : 13), pressed: pressedPaint });
+            }
+        }
+    }
+
     // The output launcher is the plug, not the decorative dangling cord.
     // Short displays get less cable; Alt+O opens the menu if the plug won't fit.
     Item {
@@ -1869,34 +1902,10 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
         }
-        Canvas {
+        HiFiJackOutputAccent {
             objectName: "mediaDeckJackOutputHoverAccent"
             anchors.fill: jackPlug
-            anchors.margins: -5
-            readonly property bool pressedPaint: jackOutputHit.pressed
-            visible: jackOutputHit.enabled && (jackOutputHit.containsMouse || pressedPaint)
-            onPressedPaintChanged: if (visible) requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
-            onAvailableChanged: if (available) requestPaint()
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                if (!visible) return;
-                ctx.translate(5, 5);
-                for (const outline of [
-                    [[5,7],[25,7],[27,10],[27,26.5],[23,31.5],[7,31.5],[3,26.5],[3,10]],
-                    [[10.6,33],[19.4,33],[19.4,36.5],[18.5,38.5],[19.4,40],[18.4,42],[19.1,43.7],
-                     [18.8,45.5],[11.2,45.5],[10.9,43.7],[11.6,42],[10.6,40],[11.5,38.5],[10.6,36.5]]
-                ]) {
-                    ctx.beginPath();
-                    ctx.moveTo(outline[0][0], outline[0][1]);
-                    for (let i = 1; i < outline.length; ++i)
-                        ctx.lineTo(outline[i][0], outline[i][1]);
-                    ctx.closePath();
-                    deck.paintExternalHoverBleed(ctx, pressedPaint ? Colors.magenta : deck.externalHoverOrange,
-                        { top: outline[0][1], bottom: outline[0][1] + (outline[0][1] < 10 ? 25 : 13), pressed: pressedPaint });
-                }
-            }
+            hitTarget: jackOutputHit
         }
         MouseArea {
             id: jackOutputHit
@@ -2476,24 +2485,23 @@ PanelWindow {
             height: recorderTopJack.cordLength > 0 ? recorderTopJack.cordLength + 1 : 0
         }
         HiFiJackPlugFace {
+            id: recorderJackPlug
             objectName: "mediaDeckRecorderTopJackPlug"
             grainObjectName: "mediaDeckRecorderTopJackGrain"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
         }
-        ExternalHoverBleed {
-            anchors.fill: recorderTopJackOutputHit
-            corner: 4
-            pressedPaint: recorderTopJackOutputHit.pressed
-            visible: recorderTopJackOutputHit.enabled && (recorderTopJackOutputHit.containsMouse || pressedPaint)
+        HiFiJackOutputAccent {
+            objectName: "mediaDeckPx7JackOutputHoverAccent"
+            anchors.fill: recorderJackPlug
+            hitTarget: recorderTopJackOutputHit
         }
         MouseArea {
             id: recorderTopJackOutputHit
             objectName: "mediaDeckPx7OutputJack"
-            x: 5; y: 1
-            width: parent.width - 10
-            height: 31
-            enabled: recorderTopJack.visible && !!rightSidePanel.item?.transport
+            anchors.fill: recorderJackPlug
+            enabled: recorderTopJack.visible && recorderJackPlug.status === Image.Ready
+                && !!rightSidePanel.item?.transport
             hoverEnabled: enabled
             activeFocusOnTab: enabled
             acceptedButtons: Qt.LeftButton

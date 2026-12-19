@@ -17,6 +17,10 @@ PanelWindow {
         ? Qt.point(viewportWidth - width + frame.x + systemMonitorJack.x + 6.5,
             frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
         : Qt.point(-1, -1)
+    readonly property point systemMonitorJackLipPoint: menuOpen
+        ? Qt.point(systemMonitorJackPoint.x - 6.5 + systemMonitorJack.paintedLeftLip,
+            systemMonitorJackPoint.y)
+        : Qt.point(-1, -1)
     // Observe the monitor's actual sink and running playback links, not the
     // decorative SYS cable. No meter capture or routing is started here.
     readonly property var systemMonitorNode: {
@@ -58,11 +62,14 @@ PanelWindow {
     readonly property int chassisBottomGap: viewportHeight - visualBottomY
     readonly property int viewportWidth: screen ? screen.width : 2560
     readonly property int viewportHeight: screen ? screen.height : 1440
+    // Reuse the existing resize bleed for the socket, including at Full.
+    readonly property int socketLeftGutter: 8
     readonly property var sizeKnots: ChassisSize.levels.map((level, index) => {
         const right = index === ChassisSize.levels.length - 1 ? 0 : 20;
         const frame = ChassisSize.frame(level, viewportWidth, viewportHeight,
             chassisTopInset, chassisBottomGap, right);
-        return { width: frame.width, height: frame.height, right: right };
+        return { width: Math.max(1, Math.min(frame.width, viewportWidth - right - socketLeftGutter)),
+            height: frame.height, right: right };
     })
     readonly property var chassisFrame: CustomSize.frameAt(sizeTick, sizeKnots)
     property var sizeBeforeDrag: null
@@ -216,10 +223,12 @@ PanelWindow {
             MediaDeckJackSocket {
                 id: systemMonitorJack
                 objectName: "apolloMixerSystemMonitorSocket"
+                visible: mixer.menuOpen
                 levelLight: mixer.patchPlugUnseated ? "idle" : mixer.systemMonitorLevelLight
                 // Same 6×22 collar and orientation as a horizontal plug
                 // entering this chassis from the left.
-                x: Math.max(-3, -frame.x)
+                x: leftMountX
+                z: 101
                 y: Math.max(0, Math.min(frame.height - height,
                     mixer.managedSocketOffset + 5 - height / 2))
                 width: 6

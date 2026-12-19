@@ -1933,9 +1933,9 @@ PanelWindow {
     }
     component MixerUpperKeyMask: Region {
         required property Item key
-        x: Math.floor(key.x)
+        x: Math.ceil(key.x + key.width - key.overhang)
         y: Math.floor(key.y)
-        width: key.visible && key.enabled ? Math.ceil(key.width) : 0
+        width: key.visible && key.enabled ? Math.floor(key.overhang) : 0
         height: key.visible && key.enabled ? Math.ceil(key.height) : 0
         intersection: Intersection.Combine
     }
@@ -2477,7 +2477,8 @@ PanelWindow {
         y: Math.round(sideMixerReveal.y + screenCenter + verticalDirection * 19 - height / 2)
         width: overhang + 3
         height: 24
-        z: 1
+        // Like the PX-7 mode key, let the chassis paint over the buried heel.
+        z: -0.5
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready && overhang >= 6
         enabled: visible && deck.mixerControlsReady
         hoverEnabled: enabled

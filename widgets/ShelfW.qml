@@ -54,6 +54,42 @@ PanelWindow {
         height: root.menuOpen ? panel.height : 0
     }
 
+    // Digital visual endpoint only. It is not in the analog registry and
+    // exposes no file actions or pointer region. Desktop coordinates here
+    // are local to this output, like the other deck cable surfaces.
+    readonly property var usbCPatchPort: {
+        const local = usbCSocket.paintedMouth;
+        const shown = !!root.screen && root.visible && root.menuOpen
+            && usbCSocket.visible && usbCSocket.status === Image.Ready;
+        return {
+            id: "shelf:usb-c", connector: "usb-c", screen: root.screen,
+            point: shown ? Qt.point(viewportWidth - margins.right - width + local.x,
+                viewportHeight - margins.bottom - height + local.y) : Qt.point(-1, -1),
+            outward: Qt.point(-1, 0), visible: shown
+        };
+    }
+
+    // The rotated art mounts over the chassis edge, in the transparent
+    // gutter. It does not occupy the Explorer or widen Shelf's hit region.
+    Image {
+        id: usbCSocket
+        objectName: "shelfUsbCPatchSocket"
+        width: 33
+        height: width * 8 / 34
+        x: panel.x - (width + height) / 2 + 1
+        y: panel.y + panel.height - Math.max(43, bottomHousing.height / 2) - height / 2
+        readonly property point paintedMouth: Qt.point(x + width / 2 - (7.85 / 8 - .5) * height,
+            y + height / 2)
+        rotation: 90
+        z: 1
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        visible: root.menuOpen && panel.height >= width + 58 && panel.x >= height
+        enabled: false
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Shelf USB-C receptacle (visual only)"
+    }
+
     WindowPanelFrame {
         id: panel
         objectName: "shelfPanel"

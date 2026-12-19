@@ -1849,7 +1849,7 @@ PanelWindow {
     // Preserve the existing deck and the underbody jack on displays with room.
     // Shorter outputs can use some interior space without extending beyond the output.
     readonly property int receiverGrowthRoom: Math.max(0,
-        shadowOutputHeight - panelTopMargin - baseChassisHeight - jackBelowChassis)
+        shadowOutputHeight - panelTopMargin - baseChassisHeight - reservedJackDepth)
     property bool receiverBayOpen: true
     function toggleReceiverBay() {
         if (!menuOpen || receiverPreferredHeight <= 0) return false;
@@ -1890,16 +1890,30 @@ PanelWindow {
     readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
     readonly property int sidecarSpeakerHeight: 42
-    readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
-    readonly property bool hifiTailFits: jackHousing.visible && bottomClearance >= jackBelowChassis + 6
-    readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
+    readonly property int straightTailGap: 8
+    readonly property real spaceBelowBase: shadowOutputHeight - panelTopMargin - baseChassisHeight
+    readonly property real tailHeightLimit: (spaceBelowBase + jackOverlap - straightTailGap - 1)
+        / (2 * jackHeadHeight + 7)
+    // One head scale, shared with the outboard ends and drag previews.
+    readonly property real sharedJackScale: Math.max(.24, Math.min(.8,
+        sideMixerCanOpen ? Math.max(.24, (mixerJackPitch - 2) / 30) : .8,
+        tailHeightLimit >= .34 ? tailHeightLimit : .8))
+    readonly property real paintedJackHeight: jackHeadHeight * sharedJackScale
+    readonly property int jackBelowChassis: Math.ceil(paintedJackHeight - jackOverlap)
+    readonly property int tailBelowChassis: Math.ceil(2 * paintedJackHeight + straightTailGap
+        + 7 * sharedJackScale - jackOverlap)
+    readonly property int reservedJackDepth: spaceBelowBase >= tailBelowChassis ? tailBelowChassis : jackBelowChassis
+    readonly property bool hifiTailFits: jackHousing.visible && bottomClearance >= tailBelowChassis
+    readonly property int jackCordLength: Math.floor(Math.max(0, Math.min(24,
+        (bottomClearance - jackBelowChassis) / sharedJackScale)))
     function receiverSurfaceBottomFor(chassis) {
         const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
         const micOverhang = Math.max(0, sidecarSpeakerHeight - contentInset + 1);
         // Leave room for the whole speaker body even when the Hi-Fi headphone
         // jack doesn't fit. Reserve only space the output actually has.
-        return Math.max(Math.min(Math.max(21, micOverhang), clearance), clearance < jackBelowChassis
-            ? 0 : jackBelowChassis + Math.min(24, clearance - jackBelowChassis));
+        return Math.max(Math.min(Math.max(21, micOverhang), clearance), clearance >= tailBelowChassis
+            ? tailBelowChassis : clearance < jackBelowChassis ? 0
+            : jackBelowChassis + Math.min(Math.ceil(24 * sharedJackScale), clearance - jackBelowChassis));
     }
 
     // Both sidecars use the same chassis when there is space for the pair.
@@ -2072,7 +2086,7 @@ PanelWindow {
             x: Math.floor(hifiFreePlug.x)
             y: Math.floor(hifiFreePlug.y)
             width: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.width) : 0
-            height: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.height + 5) : 0
+            height: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.height + 7 * deck.sharedJackScale) : 0
             intersection: Intersection.Combine
         }
         // Only the rendered hardware head joins the shell input region.
@@ -2274,7 +2288,7 @@ PanelWindow {
         readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
         readonly property bool usable: mixer ? mixerJackAssembly.hitArea.enabled
             : flipped ? recorderJackAssembly.hitArea.enabled : hifiJackAssembly.hitArea.enabled
-        readonly property real paintScale: mixer ? mixerTopJack.scaleFactor : 1
+        readonly property real paintScale: deck.sharedJackScale
         x: housingItem.x + Math.floor(inset * paintScale)
         y: housingItem.y + (flipped ? Math.floor(housingItem.height - (start + length) * paintScale) : start)
         width: usable ? housingItem.width - 2 * Math.floor(inset * paintScale) : 0
@@ -2694,11 +2708,15 @@ PanelWindow {
         objectName: "mediaDeckUnderbodyJack"
         x: deckFrame.x + housing.cut + 7
         y: deckFrame.y + deckFrame.height - deck.jackOverlap
-        width: 30
-        height: deck.jackHeadHeight + deck.jackCordLength
+        width: 30 * deck.sharedJackScale
+        height: (deck.jackHeadHeight + deck.jackCordLength) * deck.sharedJackScale
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
         HiFiJackAssembly {
-            anchors.fill: parent
+            width: 30
+            height: deck.jackHeadHeight + deck.jackCordLength
+            transformOrigin: Item.TopLeft
+            scale: deck.sharedJackScale
+            paintScale: deck.sharedJackScale
             id: hifiJackAssembly
             housing: jackHousing
             cordLength: deck.jackCordLength
@@ -2726,28 +2744,32 @@ PanelWindow {
         cordRubberEdge: deck.cordRubberEdge
         cordRubberLight: deck.cordRubberLight
         cordStrandWidth: deck.cordStrandWidth
-        endScale: hifiFreePlug.factor
+        startScale: deck.sharedJackScale
+        endScale: deck.sharedJackScale
         run: {
             if (!deck.hifiTailFits) return "";
             const source = deck.plugDragOffset(jackHousing.objectName);
             const free = deck.plugDragOffset(hifiFreePlug.objectName);
             const fromX = jackHousing.x + jackHousing.width/2 + source.x;
-            const fromY = jackHousing.y + deck.jackHeadHeight - 1 + source.y;
+            const fromY = jackHousing.y + (deck.jackHeadHeight - 1) * deck.sharedJackScale + source.y;
             const toX = hifiFreePlug.x + hifiFreePlug.width/2 + free.x;
             const toY = hifiFreePlug.y + hifiFreePlug.factor + free.y;
-            const sag = Math.min(8, deck.jackCordLength - 2);
-            return "M " + fromX + " " + fromY + " C " + fromX + " " + (fromY+sag)
-                + " " + (toX+10) + " " + (toY-17) + " " + toX + " " + toY;
+            const begin = "M " + fromX + " " + fromY;
+            if (Math.abs(fromX - toX) < .01 && toY >= fromY)
+                return begin + " V " + toY;
+            const sag = Math.max(12, Math.min(65, Math.hypot(toX-fromX, toY-fromY) * .36));
+            return begin + " C " + fromX + " " + (fromY+sag)
+                + " " + toX + " " + (toY-sag) + " " + toX + " " + toY;
         }
     }
     Item {
         id: hifiFreePlug
         objectName: "mediaDeckUnderbodyFreePlug"
-        readonly property real factor: 0.68
+        readonly property real factor: deck.sharedJackScale
         width: 30 * factor
         height: deck.jackHeadHeight * factor
-        x: jackHousing.x + 58
-        y: jackHousing.y + 12
+        x: jackHousing.x + (jackHousing.width - width) / 2
+        y: jackHousing.y + deck.paintedJackHeight + deck.straightTailGap
         z: 2
         visible: deck.hifiTailFits
         opacity: hifiFreeGrip.pulled ? 0 : 1
@@ -2770,7 +2792,7 @@ PanelWindow {
             id: hifiFreeGrip
             objectName: "mediaDeckUnderbodyFreeGrip"
             anchors.fill: parent
-            anchors.bottomMargin: -5
+            anchors.bottomMargin: -7 * deck.sharedJackScale
             housing: hifiFreePlug
             flipped: true
             paintScale: hifiFreePlug.factor
@@ -3700,7 +3722,7 @@ PanelWindow {
     readonly property real mixerJackPitch: Math.max(mixerCompactJackPitch, Math.min(sideMixerWidth * 0.118,
         (sideMixerWidth - mixerJackRightInset - 14 - (10 + mixerScreenWidth + 15)) / 5))
     readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
-    readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth - 2, Math.floor(mixerJackPitch - 2)))
+    readonly property real mixerJackPaintWidth: 30 * deck.sharedJackScale
 
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
     Item {
@@ -3851,14 +3873,14 @@ PanelWindow {
         readonly property bool beingPulled: plugDragLayer.grab?.housing.objectName === recorderTopJack.objectName
             || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_4"
         z: beingPulled && recorderExposed && mixerExposed ? 99 : -0.4
-        startScale: recorderExposed ? 1 : mixerTopJack.scaleFactor
-        endScale: mixerExposed ? mixerTopJack.scaleFactor : 1
+        startScale: deck.sharedJackScale
+        endScale: deck.sharedJackScale
         run: {
             if (receiverReplayPatch.requiresSocket && !recorderExposed) return "";
             if (!recorderExposed && !mixerExposed) return "";
             const start = deck.plugDragOffset(recorderTopJack.objectName);
             const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
-            const recorderY = recorderTopJack.y + recorderTopJack.cordLength + 1;
+            const recorderY = recorderTopJack.y + (recorderTopJack.cordLength + 1) * deck.sharedJackScale;
             const mixerY = mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor;
             const from = deck.cablePoint(recorderX + start.x, recorderY + start.y);
             const to = deck.cablePoint(mixerX + end.x, mixerY + end.y);
@@ -3953,11 +3975,11 @@ PanelWindow {
         id: recorderTopJack
         objectName: "mediaDeckRecorderTopJack35mm"
         parent: recorderHardwareOrigin
-        width: 30
+        width: 30 * deck.sharedJackScale
         // The SVG has a transparent first pixel above its metal collar.
         readonly property real seatY: rightSidePanel.y + 1
         readonly property int cordLength: Math.max(0, Math.min(18, seatY - deck.jackHeadHeight))
-        height: deck.jackHeadHeight + cordLength
+        height: (deck.jackHeadHeight + cordLength) * deck.sharedJackScale
         x: recorderTab.x + recorderTab.width + 7
         y: seatY - height
         rotation: 180
@@ -3965,7 +3987,11 @@ PanelWindow {
         visible: recorderTab.visible
 
         HiFiJackAssembly {
-            anchors.fill: parent
+            width: 30
+            height: deck.jackHeadHeight + recorderTopJack.cordLength
+            transformOrigin: Item.TopLeft
+            scale: deck.sharedJackScale
+            paintScale: deck.sharedJackScale
             id: recorderJackAssembly
             levelLight: deck.px7PlaybackSocketLevel
             housing: recorderTopJack
@@ -6705,8 +6731,7 @@ PanelWindow {
         objectName: "mediaDeckReceiverSendRail"
         anchors.fill: parent
         z: 2
-        readonly property real plugScale: Math.min(receiverSocketBank.socketScale, receiverSocketBank.socketPitch / 30,
-            Math.max(0, deck.receiverSendOverhang - 5) / 47)
+        readonly property real plugScale: deck.sharedJackScale
         // The socket SVG has transparent padding past its painted lip. Seat
         // the start of the clipped barrel inside that lip, not beyond its box.
         // 4.7 is in the collar's 6-unit viewBox; the molded barrel starts at 6.
@@ -6716,7 +6741,7 @@ PanelWindow {
             return receiverSocketBank.socketCenter(deck.receiverInputSocketCount + seat).y;
         }
         function seatExposed(seat) {
-            return deck.menuOpen && receiverSocketBank.visible && plugScale >= 0.24
+            return deck.menuOpen && receiverSocketBank.visible && deck.receiverSendOverhang >= 6 + 40 * plugScale
                 && seatY(seat) + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height + 0.01;
         }
         function mouth(seat) {

@@ -18,6 +18,9 @@ Item {
     implicitHeight: mediaDock.implicitHeight
 
     property var deckOutput: null
+    property bool systemMixerAvailable: false
+    readonly property var systemMonitorDeck: deckPanel
+    signal systemMixerOpenRequested()
     property var weatherRadioStatus: null
     property var weatherRadioTransport: null
     signal weatherRadioOpenRequested()
@@ -767,6 +770,8 @@ Item {
         weatherRadioTransport: mediaRoot.weatherRadioTransport
         onWeatherRadioOpenRequested: mediaRoot.weatherRadioOpenRequested()
         selectedOutput: mediaRoot.deckOutput
+        systemMixerAvailable: mediaRoot.systemMixerAvailable
+        onSystemMixerOpenRequested: mediaRoot.systemMixerOpenRequested()
         // Keep the dock button and panel synchronized through this single
         // owner. Escape must not write into the bound child menuOpen property.
         menuOpen: mediaRoot.deckOpen

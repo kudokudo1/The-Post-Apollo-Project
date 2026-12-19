@@ -119,7 +119,8 @@ ShellRoot {
                 const slider=entry[1];
                 const bar=scene.find(pane,"mediaDeckPx6Peak_"+entry[0]);
                 if (!scene.check(!slider.horizontalLayout && slider.height > slider.width && slider.shallowInset
-                        && bar?.parent?.parent === pane.readout && !pane.readout.contains(slider.mapToItem(pane.readout,
+                        && bar?.parent === slider.parent && bar.y + bar.height < slider.y
+                        && bar.height > bar.width && !pane.readout.contains(slider.mapToItem(pane.readout,
                             slider.width / 2, slider.height / 2)), "recessed slider outside readout "+entry[0])) return;
             }
             lib.valueRequested(50);

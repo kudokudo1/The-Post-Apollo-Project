@@ -21,6 +21,7 @@ Item {
     property bool searchEnterDown: false
     property string searchEnterMode: ""
 
+    readonly property real searchControlsBottom: searchRow.y + searchRow.height
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
     readonly property bool searchEditing: searchInput.activeFocus
@@ -912,51 +913,61 @@ Item {
         enabled: false
         Accessible.ignored: true
 
-        // The raised plate casts down-left under the housing's upper-right light.
+        // Two restrained contact bands keep the grille physically proud
+        // without producing a single hard floating outline.
+        Rectangle {
+            x: -2; y: 1
+            width: parent.width + 3; height: parent.height + 2
+            radius: 7
+            color: Qt.alpha(Qt.darker(bay.plasticMaterial.recess, 1.5), .24)
+        }
         Rectangle {
             objectName: "mediaDeckSpeakerGrilleCast"
-            x: -2; y: 2
-            width: parent.width + 3; height: parent.height + 1
+            x: -1; y: 2
+            width: parent.width + 1; height: parent.height
             radius: 6
-            color: Qt.alpha(Qt.darker(bay.plasticMaterial.recess, 1.5), .5)
+            color: Qt.alpha(Qt.darker(bay.plasticMaterial.recess, 1.5), .54)
         }
         Rectangle {
             objectName: "mediaDeckSpeakerGrillePlate"
             anchors.fill: parent
-            radius: 5
+            radius: 6
             border.width: 1
-            border.color: Qt.lighter(bay.plasticMaterial.edge, 1.14)
+            border.color: Qt.tint(bay.plasticMaterial.edge, Qt.alpha("#918996", .48))
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.tint(bay.plasticMaterial.base, Qt.alpha(bay.plasticMaterial.highlight, .48)) }
-                GradientStop { position: .17; color: Qt.lighter(bay.plasticMaterial.base, 1.14) }
-                GradientStop { position: 1; color: Qt.darker(bay.plasticMaterial.base, 1.12) }
+                GradientStop { position: 0; color: "#514958" }
+                GradientStop { position: .32; color: "#37313e" }
+                GradientStop { position: 1; color: "#2c2532" }
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: 4
+                color: "#17121a"
             }
         }
+        // Panasonic-style rails, not cut marks: each light ridge sits
+        // above a dark opening and almost reaches the rounded frame.
         Repeater {
-            model: 7
-            delegate: Item {
+            model: 13
+            delegate: Rectangle {
                 required property int index
-                objectName: "mediaDeckSpeakerGrilleSlot_" + index
+                objectName: "mediaDeckSpeakerGrilleRib_" + index
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.round((speakerGrille.width - 12) * (index === 0 || index === 6 ? .80
-                    : index === 1 || index === 5 ? .92 : 1))
-                height: 4
-                y: 7 + index * 6
-                Rectangle {
-                    width: parent.width
-                    height: 3
-                    radius: 1.25
-                    color: Qt.darker(bay.plasticMaterial.recess, 1.4)
-                }
-                Rectangle {
-                    x: 1; y: 3
-                    width: Math.max(0, parent.width - 2)
-                    height: .75
-                    radius: .35
-                    color: Qt.alpha(bay.plasticMaterial.highlight, .57)
+                width: speakerGrille.width - (index === 0 || index === 12 ? 10 : 7)
+                height: 2.25
+                y: 5 + index * 3.42
+                radius: .8
+                antialiasing: true
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#948b99" }
+                    GradientStop { position: .3; color: "#c2bbc6" }
+                    GradientStop { position: .58; color: "#a49ba9" }
+                    GradientStop { position: 1; color: "#5a5261" }
                 }
             }
         }
+
     }
 
 }

@@ -66,7 +66,18 @@ assert ': mode === "medium" ? 850 : 700' in weather_size
 assert "readonly property int chassisTopInset: 9" in weather
 assert "        top: chassisTopInset" in weather
 assert "        right: chassisRightMargin" in weather
-assert "implicitWidth: menuOpen ? frameWidth : 0" in weather
+# The external collar adds only a left gutter to the transparent window.
+# The visible frame is still right-aligned, and the input mask starts at it
+# rather than occupying the reserved gutter.
+assert "implicitWidth: menuOpen ? frameWidth + socketLeftGutter : 0" in weather
+assert "viewportWidth - chassisRightMargin - socketLeftGutter" in weather
+frame = weather.split("id: stationBackground", 1)[1].split("// Full chassis fill", 1)[0]
+assert "width: weatherStation.frameWidth" in frame
+assert "height: weatherStation.frameHeight" in frame
+assert "anchors.right: parent.right" in frame
+assert "anchors.bottom: parent.bottom" in frame
+assert "visible: weatherStation.menuOpen" in frame
+assert "mask: Region {\n        x: stationBackground.x" in weather
 assert "implicitHeight: menuOpen ? frameHeight : 0" in weather
 assert "width: weatherStation.menuOpen ? weatherStation.frameWidth : 0" in weather
 assert "height: weatherStation.menuOpen ? weatherStation.frameHeight : 0" in weather

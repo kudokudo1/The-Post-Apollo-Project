@@ -144,7 +144,12 @@ test("search is in the control bay and display results remain read-only", () => 
     assert.match(deck, /resultViewport/);
     assert.match(deck, /function tuneToGroup\(index\)/);
     assert.match(deck, /function highlightRow\(index\)/);
-    assert.match(deck, /function enterHighlighted\(\)/);
+    const load = deck.slice(deck.indexOf("function enterHighlighted("), deck.indexOf("readonly property string radioStreamUrl:"));
+    assert.match(load, /function enterHighlighted\(exactRef\)\s*\{\s*const ref = exactRef === undefined \? browserLoadCandidate : exactRef/);
+    assert.match(load, /if \(!ref \|\| !menuOpen \|\| transportMode !== "mpd" \|\| headless\.busy \|\| pendingLoadController/);
+    assert.match(load, /queueFromBrowser\(headless, ref, favoritesView\)/);
+    assert.match(load, /LOAD REQUESTED \/ PLAY SEPARATELY/);
+    assert.doesNotMatch(load, /\b(runTransport|playLoaded|setGain)\s*\(|issue\("play"/);
     assert.match(bridge, /function loadMedia\(ref, favorite\)/);
     assert.match(bridge, /issue\("load", \["--uri", ref\.id, "--source", ref\.source\]\)/);
     assert.doesNotMatch(deck, /WlrKeyboardFocus\.Exclusive/);
@@ -298,8 +303,11 @@ test("Weather RADIO opts into shared Hi-Fi client scope without new playback own
 test("DW6r shared Media Deck chrome keeps dock authority and all section heights", () => {
     assert.match(deck, /WindowPanelFrame\s*\{\s*id: deckFrame/);
     assert.match(deck, /managed: true/);
-    assert.match(deck, /chassisHeight: panelHeight \+ managedHeaderHeight/);
-    assert.match(deck, /implicitHeight: chassisHeight \+ castTop \+ surfaceBottom/);
+    assert.match(deck, /receiverGrowthRoom: Math\.max\(0,\s*deckUsableHeight - panelTopMargin - baseChassisHeight - reservedJackDepth\)/);
+    assert.match(deck, /chassisHeight: baseChassisHeight\s*\+ Math\.min\(receiverBayHeight \+ receiverBayGap, receiverGrowthRoom\)/);
+    assert.match(deck, /fullyOpenReceiverChassisHeight: baseChassisHeight\s*\+ \(receiverBayOpenHeight > 0 \? Math\.min\(receiverBayOpenHeight \+ sectionSpacing, receiverGrowthRoom\) : 0\)/);
+    assert.match(deck, /reservedReceiverChassisHeight: receiverSurfaceReserved\s*\? fullyOpenReceiverChassisHeight : baseChassisHeight/);
+    assert.match(deck, /implicitHeight: reservedReceiverChassisHeight \+ castTop \+ receiverSurfaceBottomFor\(reservedReceiverChassisHeight\)/);
     assert.match(deck, /anchors.topMargin: deck.contentInset \+ deck.managedHeaderHeight/);
     assert.match(deck, /onManagedCloseRequested: deck.closeRequested\(\)/);
     assert.match(deck, /sizeOptions: \[\{ id: "fixed", label: "STANDARD" \}\]/);
@@ -375,7 +383,7 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
         refresh() {calls.push("snapshot")}};
     const owned = {permittedRoute:true,routeKey:"owned:peer",loadMedia() {calls.push("load");return true}};
     const ctx = vm.createContext({ownedMpd:owned,playbackController:old,verifiedGuardedRadio:true,
-        splitRadioMpd:{}, splitLibraryView:false,
+        splitRadioMpd:{}, splitLibraryView:false, pendingStationQueuePlay:null,
         requestedGuardedRadio:true,requestedGuardedPreset:false,
         pendingLoadController:null,pendingLoadRef:null,pendingLoadRouteKey:"",loadedMpdRoute:"",
         loadGuardStatus:"",lastLoadGuardProbeAt:0,lastLoadGuardProbeKey:"",
@@ -416,6 +424,8 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
     ctx.finishBrowserLoad(owned,{...ref,id:ref.id.toUpperCase()});
     assert.equal(ctx.loadedMpdRoute,"owned");
     assert.equal(ctx.browserStatus,"LOADED / PRESS PLAY");
+    assert.equal(ctx.pendingStationQueuePlay, null); // Browsing never arms explicit queue playback.
+    assert.deepEqual(calls,["snapshot","load","load","load","load"]);
 });
 
 test("Unopened dedicated preference cannot block the first shared source; established custody stays pinned", () => {
@@ -444,7 +454,7 @@ test("Weather browser only observes its separate owner and opens the original We
     assert.doesNotMatch(observation, /\b(peer|queueId|stageId|ref|transport|start|setGain)\b/);
     const mountedWeather = deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"), deck.indexOf("component HiFiScreenText"));
     assert.doesNotMatch(mountedWeather, /OPEN WEATHER RADIO|openRequested\(/);
-    assert.match(deck, /rightActionLabel: deck\.weatherBrowserVisible \? "OPEN WEATHER RADIO" : "FOLDER"/);
+    assert.match(deck, /rightActionLabel: deck\.weatherBrowserVisible \? "OPEN WEATHER RADIO" : deck\.libraryFoldersOpen \? "TRACKS" : "FOLDER"/);
     assert.match(deck, /onRightActionRequested: \{\s*if \(deck\.weatherBrowserVisible\) deck\.openWeatherRadio\(\)/);
     assert.match(deck, /function openWeatherRadio\(\) \{\s*if \(!menuOpen \|\| !weatherBrowserVisible\) return false;\s*weatherRadioOpenRequested\(\)/);
     assert.match(shell, /onWeatherRadioOpenRequested: weatherStationWindow\.openNotificationView\("radio"\)/);
@@ -461,7 +471,7 @@ test("Weather scope opts the same lower keys into exact held transport, with no 
     const key=fs.readFileSync(path.join(base,"components/DeckButton.qml"), "utf8");
     const widget=deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"),deck.indexOf("component HiFiScreenText"));
     assert.doesNotMatch(widget,/WeatherTransport_|PLAY WEATHER|PAUSE WEATHER|STOP WEATHER|controller\.request/);
-    assert.match(deck,/rightActionLabel: deck\.weatherBrowserVisible \? "OPEN WEATHER RADIO" : "FOLDER"/);
+    assert.match(deck,/rightActionLabel: deck\.weatherBrowserVisible \? "OPEN WEATHER RADIO" : deck\.libraryFoldersOpen \? "TRACKS" : "FOLDER"/);
     assert.match(deck,/weatherBrowserVisible && \["play", "pause", "stop"\]\.includes\(modelData\.action\)/);
     assert.match(deck,/canControl: deck\.weatherBrowserVisible \? !!weatherTicket/);
     assert.match(deck,/if \(context\.weather\) \{[\s\S]*?context\.target\.request\(modelData\.action, context\.ticket\);\s*\} else deck\.runTransport/);

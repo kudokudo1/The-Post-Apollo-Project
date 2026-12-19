@@ -5148,10 +5148,13 @@ PanelWindow {
         objectName: "mediaDeckPx7UsbCSocket"
         deviceLabel: "PX-7"
         parent: recorderHardwareOrigin
-        x: recorderTopPatchTwo.x + recorderTopPatchTwo.width + deck.recorderTopPatchGap
+        readonly property real minLeft: recorderTopPatchTwo.x + recorderTopPatchTwo.width
+            + deck.recorderTopPatchGap
+        x: Math.max(minLeft, Math.min(Math.min(deck.recorderTopPatchLimit, deckFrame.x) - width,
+            recorderTopMemoKey.caseLeft + recorderTopMemoKey.screenCenter - width / 2))
         y: rightSidePanel.y - height + .15
-        visible: recorderTopPatchTwo.visible && x + width <= deck.recorderTopPatchLimit + .01
-            && x + width <= deckFrame.x && y + deck.dragScreenTop >= 0
+        visible: recorderTopPatchTwo.visible && x >= minLeft - .01
+            && y + deck.dragScreenTop >= 0
     }
 
     RecorderTopPatchCollar {

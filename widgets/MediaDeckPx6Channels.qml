@@ -20,7 +20,7 @@ Item {
     property var insetPlastic: null
     property Item readoutHost: null
     property real screenWidth: Math.min(76, Math.max(52, Math.round(width * 0.43)))
-    property real screenHeight: Math.min(height, screenWidth + 16)
+    property real screenHeight: Math.min(height, Math.max(72, screenWidth + 16))
     property real screenTop: 0
     property real besideFaderTop: 28
     property real firstJackCenter: -1
@@ -49,9 +49,26 @@ Item {
     readonly property var libraryNodes: libraryPeer ? namedNodes("mpd.post-apollo-hifi-owned") : []
     readonly property var radioNodes: radioPeer ? namedNodes("mpd.post-apollo-hifi-radio-owned") : []
     readonly property var weatherNodes: weatherPeer ? namedNodes("mpd.post-apollo-weather-radio-owned") : []
-    readonly property var empressNode: empressOwner?.chosen ?? null
+    readonly property var empressCandidate: empressOwner?.chosen ?? null
+    readonly property var empressNode: empressCandidate && audioNodes.includes(empressCandidate)
+        ? empressCandidate : null
+
+    // Status only: observing the current input never creates an audio capture or route.
+    readonly property var microphoneNode: {
+        const node = monitoring && backend?.ready === true ? backend.defaultAudioSource ?? null : null;
+        const props = node?.properties ?? {};
+        const name = String(props["node.name"] || node?.name || "");
+        return node && !node.isStream && props["media.class"] === "Audio/Source"
+            && /^(alsa_input|bluez_input)\./.test(name)
+            && !/(?:^|[._-])(?:monitor|loopback)(?:$|[._-])/i.test(name)
+            && props["device.class"] !== "monitor" ? node : null;
+    }
+    readonly property string microphoneStatus: microphoneNode?.ready !== true
+        || typeof microphoneNode.audio?.muted !== "boolean" ? "unavailable"
+        : microphoneNode.audio.muted ? "muted" : "ready"
     readonly property var trackedNodes: backend === Pipewire
-        ? [...new Set([...libraryNodes, ...radioNodes, ...weatherNodes, ...(systemNode ? [systemNode] : [])])] : []
+        ? [...new Set([...libraryNodes, ...radioNodes, ...weatherNodes,
+            ...(systemNode ? [systemNode] : []), ...(microphoneNode ? [microphoneNode] : [])])] : []
     PwObjectTracker { objects: bank.trackedNodes }
 
     function namedNodes(name) {
@@ -114,14 +131,11 @@ Item {
         return serial && proof[role] === serial ? node : null;
     }
 
-    readonly property var channels: monitoring ? [
-        ...(hasRecorderChannel ? ["recorder"] : []),
-        ...(libraryPeer ? ["library"] : []),
-        ...(radioPeer ? ["radio"] : []),
-        ...(weatherPort?.gainTicket && (weatherPort?.gainPercent ?? -1) >= 0 ? ["weather"] : []),
-        ...(empressNode && audioNodes.includes(empressNode) ? ["empress"] : []),
-        ...(systemNode ? ["system"] : [])
-    ] : []
+    // Strip identities follow the hardware positions, not the currently available sources.
+    readonly property var channels: monitoring
+        ? (hasRecorderChannel ? ["recorder", "library", "radio", "weather", "empress", "system"]
+            : ["library", "radio", "weather", "empress", "system"]) : []
+    readonly property real screenRowHeight: readout.height / (channels.length + 1)
 
     Item {
         id: standaloneReadout
@@ -130,16 +144,31 @@ Item {
         clip: true
     }
 
-    GohuText {
+    Item {
         parent: bank.readout
-        anchors.verticalCenter: parent.verticalCenter
+        objectName: "mediaDeckPx6MicrophoneStatus"
+        y: Math.round(bank.channels.length * bank.screenRowHeight)
         width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        visible: bank.monitoring && bank.channels.length === 0
-        text: "NO CHANNELS"
-        color: Colors.cyan
-        font.pixelSize: 8
+        height: parent.height - y
+        visible: bank.monitoring && height >= 8
+        clip: true
+        Accessible.role: Accessible.Indicator
+        Accessible.name: "Microphone input: " + bank.microphoneStatus
+        Accessible.description: "Status only. No microphone capture or monitoring."
+        GohuText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "MIC"
+            color: Colors.cyan
+            font.pixelSize: parent.width < 34 ? 6 : 8
+        }
+        GohuText {
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: parent.width < 34 ? (bank.microphoneStatus === "ready" ? "+" : bank.microphoneStatus === "muted" ? "×" : "—")
+                : bank.microphoneStatus === "ready" ? "RDY" : bank.microphoneStatus === "muted" ? "MUTE" : "—"
+            color: Colors.cyan
+            opacity: bank.microphoneStatus === "ready" ? 1 : 0.58
+            font.pixelSize: parent.width < 34 ? 6 : 8
+        }
     }
 
     Item {
@@ -182,19 +211,19 @@ Item {
         readonly property string serial: Exact.serial(node?.properties?.["object.serial"])
         readonly property var owner: recorder ? bank.recorderPort : system ? node : empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
         readonly property var ticket: recorder ? owner?.mixerTicket : system ? node : empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
-        readonly property real volume: recorder ? owner?.mixerGainPercent ?? -1 : system ? (bank.systemReady ? node.audio.volume * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
+        readonly property real volume: recorder ? owner?.mixerGainPercent ?? -1 : system ? (bank.systemReady ? (audio?.volume ?? -0.01) * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
             : weather ? owner?.gainPercent ?? -1 : owner?.gain ?? -1
         readonly property bool canSet: bank.monitoring && (recorder ? !!ticket : system ? bank.systemReady && !!serial : empress
-            ? !!ticket && !!serial && owner?.canSetVolume === true
+            ? !!node && !!ticket && !!serial && owner?.canSetVolume === true
             : weather ? !!ticket && volume >= 0 : owner?.available === true)
         readonly property var muteTarget: recorder ? (canSet ? ticket : null)
-            : bank.monitoring && !!serial && typeof audio?.muted === "boolean"
+            : canSet && !!serial && typeof audio?.muted === "boolean"
             && (system ? node === bank.systemNode && node.properties?.["media.class"] === "Audio/Sink"
                 : empress ? !!ticket && owner?.audio === audio && bank.audioNodes.includes(node)
                 : !!peer)
             ? {node, audio, serial, ticket} : null
         readonly property bool muted: recorder ? owner?.mixerMuted === true : muteTarget?.audio.muted === true
-        readonly property bool canToggleMute: !!muteTarget && (!empress || owner?.canMute === true)
+        readonly property bool canToggleMute: canSet && !!muteTarget && (!empress || owner?.canMute === true)
         function toggleMute(target, previousMuted) {
             if (recorder)
                 return canToggleMute && target === ticket && owner.requestMixerMute(target, previousMuted);
@@ -233,7 +262,7 @@ Item {
 
         Loader {
             id: ownedGain
-            active: bank.monitoring && !strip.system && !strip.empress && !strip.weather && !strip.recorder
+            active: bank.monitoring && !!strip.peer && !strip.weather
             sourceComponent: bank.ownedGainFactory
         }
         Binding { target: ownedGain.item; property: "dedicatedOwnerPeer"; value: strip.peer; when: !!ownedGain.item }
@@ -252,7 +281,7 @@ Item {
         LivePeak {
             id: peak
             sinkMonitor: strip.system
-            desiredSerial: bank.backend === Pipewire && bank.monitoring && strip.audio?.muted === false
+            desiredSerial: bank.backend === Pipewire && bank.monitoring && strip.canSet && strip.audio?.muted === false
                 && (!strip.system || strip.node?.properties?.["media.class"] === "Audio/Sink") ? strip.serial : ""
             desiredNode: strip.node
         }
@@ -338,21 +367,23 @@ Item {
             id: readoutRow
             parent: bank.readout
             width: parent.width
-            readonly property real rowHeight: parent.height / (bank.channels.length || 1)
+            readonly property real rowHeight: bank.screenRowHeight
             y: Math.round(strip.index * rowHeight)
             height: Math.round(rowHeight * (strip.index + 1)) - y
-            visible: bank.monitoring && height >= 10
+            visible: bank.monitoring && height >= 8
             clip: true
 
             GohuText {
-                text: parent.width < 30 ? strip.shortLabel.substring(0, 1) : strip.shortLabel
+                text: strip.shortLabel
+                opacity: strip.canSet ? 1 : 0.64
                 color: Colors.cyan
                 font.pixelSize: parent.width < 30 ? 6 : 8
             }
             GohuText {
                 anchors.right: parent.right
-                text: strip.volume >= 0 ? Math.round(strip.volume) + "%" : "—"
+                text: strip.canSet && strip.volume >= 0 ? Math.round(strip.volume) + (parent.width >= 28 ? "%" : "") : "—"
                 color: Colors.cyan
+                opacity: strip.canSet ? 1 : 0.58
                 font.pixelSize: parent.width < 30 ? 6 : 8
             }
 

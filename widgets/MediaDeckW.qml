@@ -1451,7 +1451,18 @@ PanelWindow {
     // Budget only room actually available around the chassis, in output
     // logical coordinates. Changing the surface's extent does not move or
     // resize the molded hardware or its original rectangular input region.
-    readonly property int chassisHeight: panelHeight + managedHeaderHeight
+    readonly property int baseChassisHeight: panelHeight + managedHeaderHeight
+    readonly property int receiverPreferredHeight: Math.max(0, Math.round(
+        (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * cassetteHeightShare))
+    // Preserve the existing deck and the underbody jack on displays with room.
+    // On shorter outputs, borrow only enough interior space for a shallow receiver.
+    readonly property int receiverGrowthRoom: Math.max(0,
+        shadowOutputHeight - panelTopMargin - baseChassisHeight - jackBelowChassis)
+    readonly property int receiverBayHeight: Math.min(receiverPreferredHeight,
+        Math.max(48, receiverGrowthRoom - sectionSpacing))
+    readonly property int receiverBayGap: receiverBayHeight > 0 ? sectionSpacing : 0
+    readonly property int chassisHeight: baseChassisHeight
+        + Math.min(receiverBayHeight + receiverBayGap, receiverGrowthRoom)
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
     readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
@@ -5114,8 +5125,8 @@ PanelWindow {
             protectedItems: [browserControls.searchFocusRegion]
         }
 
-        // One continuous molded housing: header, side rails, lower bay and
-        // bottom edge are the same surface, with no seams between them.
+        // One continuous molded housing. The engraved seams separate the
+        // cassette bay, receiver bay and controls without breaking the side rails.
         PlasticTopDeck {
             id: housing
             objectName: "mediaDeckPlasticHousing"
@@ -5129,11 +5140,8 @@ PanelWindow {
             recessShadow: deck.housingMaterial.recess
             z: -1
 
-            // This engraved seam crosses the molded side rails as well as
-            // the content gap. Keep it on the hull's straight-sided band.
-            Rectangle {
-                objectName: "mediaDeckCassetteCrease"
-                y: deckSections.y + cassetteSection.y + cassetteSection.height + 10
+            // Both engraved seams cross the rails, not just the content area.
+            component BayCrease: Rectangle {
                 width: housing.width
                 height: 4
                 visible: y >= housing.topRise && y + height <= housing.height - housing.cut
@@ -5144,6 +5152,14 @@ PanelWindow {
                     GradientStop { position: 1; color: Qt.alpha(deck.housingMaterial.highlight, 0.46) }
                 }
             }
+            BayCrease {
+                objectName: "mediaDeckCassetteCrease"
+                y: deckSections.y + cassetteSection.y + cassetteSection.height + deck.sectionSpacing
+            }
+            BayCrease {
+                objectName: "mediaDeckReceiverCrease"
+                y: deckSections.y + receiverSection.y + receiverSection.height + deck.receiverBayGap
+            }
         }
 
         Column {
@@ -5152,8 +5168,9 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: deck.contentInset
             anchors.topMargin: deck.contentInset + deck.managedHeaderHeight
-            // Keep the original section height budget; only the first gap grows.
-            readonly property real sectionHeightBudget: height - 2 * deck.sectionSpacing - deck.extraScreenGap
+            // Keep the classic display, cassette and controls in their own budget.
+            readonly property real sectionHeightBudget: Math.max(0, height - 2 * deck.sectionSpacing
+                - deck.extraScreenGap - deck.receiverBayHeight - deck.receiverBayGap)
 
             // Status stays on the left; MPRIS stream experiments get their own right rail.
             RecessedScreenPocket {
@@ -5539,6 +5556,31 @@ PanelWindow {
             }
 
             Item { width: 1; height: deck.sectionSpacing }
+
+            // Permanent chassis space for the receiver. No controls or routes yet.
+            SectionFrame {
+                id: receiverSection
+                objectName: "mediaDeckReceiverBay"
+                width: parent.width
+                height: deck.receiverBayHeight
+                inset: 14
+                fillVisible: false
+                borderVisible: false
+                clip: true
+
+                ShelfEngravedText {
+                    objectName: "mediaDeckReceiverBayLabel"
+                    anchors { left: parent.left; top: parent.top }
+                    text: "RECEIVER"
+                    ink: Colors.cyan
+                    recess: deck.housingMaterial.recess
+                    highlight: deck.housingMaterial.highlight
+                    pixelSize: 16
+                    luminousCut: true
+                }
+            }
+
+            Item { width: 1; height: deck.receiverBayGap }
 
             // Main player transport lives in the molded control bay.
             SectionFrame {

@@ -13,10 +13,12 @@ Item {
     property color highlight: "#907B9D"
     property color recess: "#0B0610"
     property bool engaged: false
+    property bool showsStandaloneTray: true
     implicitWidth: 280
     implicitHeight: 165
 
     Rectangle {
+        visible: transport.showsStandaloneTray
         anchors.fill: parent
         radius: 5
         color: transport.recess
@@ -26,6 +28,7 @@ Item {
     // Outer retaining wall and inset tray, sized to the cassette case
     // (x18..253, y17..148), leaving actual clearance around its outline.
     Rectangle {
+        visible: transport.showsStandaloneTray
         x: 10; y: 9; width: 250; height: 149; radius: 7
         color: transport.plastic
         border.color: transport.highlight
@@ -39,6 +42,7 @@ Item {
         }
     }
     Rectangle {
+        visible: transport.showsStandaloneTray
         x: 15; y: 14; width: 241; height: 137; radius: 6
         gradient: Gradient {
             GradientStop { position: 0; color: Qt.darker(transport.plastic, 1.65) }

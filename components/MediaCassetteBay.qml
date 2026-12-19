@@ -13,6 +13,8 @@ Item {
     readonly property bool loaded: !!media
     readonly property bool playbackActive: media?.playing === true
     property bool insetFromLeft: false
+    // Local Y of the host recess’s rear edge, or -1 for the standalone tray.
+    property real rearEdgeY: -1
     property bool lidOpen: false
     property real lidAngle: lidOpen ? 112 : 0
     readonly property bool lidClosed: lidAngle < 0.5
@@ -21,6 +23,7 @@ Item {
     readonly property alias transportItem: transport
     readonly property alias doorItem: door
     readonly property alias cassetteItem: cassetteLoader.item
+    readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + 262 * fitScale
     implicitWidth: 280
     implicitHeight: 165
 
@@ -52,6 +55,7 @@ Item {
             id: transport
             anchors.fill: parent
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; recess: bay.recess
+            showsStandaloneTray: bay.rearEdgeY < 0
             engaged: bay.engaged
         }
 
@@ -106,6 +110,8 @@ Item {
             id: door
             anchors.fill: parent
             angle: bay.lidAngle
+            hingeY: bay.rearEdgeY < 0 || bay.fitScale <= 0 ? 9
+                : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.fitScale) / 2) / bay.fitScale
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink
         }
 

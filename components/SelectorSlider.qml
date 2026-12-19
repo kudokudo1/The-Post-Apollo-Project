@@ -11,6 +11,7 @@ Rectangle {
     // Outer time/unit chassis can differ from the semantic scale and handle.
     property color frameColor: accentColor
     property color frameGlowColor: frameColor
+    property color insetFrameGlowColor: "transparent"
     // Optional numeric fill ink; existing controls inherit their original accent.
     property color valueFillColor: accentColor
     property color horizontalGrooveGlowColor: "transparent"
@@ -67,6 +68,7 @@ Rectangle {
     property bool handleGradientTopRight: false
     property color handleGlowColor: Colors.magenta
     property color handlePressedGlowColor: "transparent"
+    property color horizontalHandleHoverGlowColor: "transparent"
     property color activityGlowColor: Colors.magenta
     property var activityPoints: []
     // Opt-in for owners that render their own gradient/labeled readout.
@@ -432,6 +434,21 @@ Rectangle {
         z: -2
         opacity: slider.insetPlastic ? 0 : (slider.enabledSlider ? 0.22 : 0.08)
         color: slider.frameGlowColor
+    }
+
+    Loader {
+        anchors.fill: parent
+        z: -2
+        active: slider.visible && slider.enabledSlider && slider.insetPlastic !== null
+            && slider.insetFrameGlowColor.a > 0
+        sourceComponent: RectangularShadow {
+            objectName: "selectorInsetFrameGlow"
+            radius: 3
+            spread: 3
+            blur: 7
+            opacity: 0.62
+            color: slider.insetFrameGlowColor
+        }
     }
 
     // Inset deck rails use the same order as the smaller search bezel:
@@ -1297,7 +1314,9 @@ Rectangle {
             sourceComponent: RectangularShadow {
                 objectName: "selectorHorizontalHandleGlow"
                 anchors.fill: parent
-                color: pointer.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor
+                color: pointer.pressed ? slider.handlePressedGlowColor
+                    : horizontalThumb.gripHovered && slider.horizontalHandleHoverGlowColor.a > 0
+                        ? slider.horizontalHandleHoverGlowColor : slider.handleGlowColor
                 spread: pointer.pressed ? 4 : 3
                 opacity: pointer.pressed ? 0.64 : 0.44
             }
@@ -1310,9 +1329,16 @@ Rectangle {
             y: 1
             x: horizontalTrack.logicalX
             radius: 2
-            color: slider.gripInk(pointer.containsMouse, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.yellow)
+            readonly property bool gripHovered: pointer.containsMouse
+                && (slider.horizontalHandleHoverGlowColor.a === 0
+                    || (pointer.mouseX >= x && pointer.mouseX <= x + width
+                        && pointer.mouseY >= y && pointer.mouseY <= y + height))
+            readonly property bool hasHoverInk: gripHovered && !pointer.pressed && slider.horizontalHandleHoverGlowColor.a > 0
+            color: hasHoverInk ? slider.horizontalHandleHoverGlowColor
+                : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.yellow)
             border.width: 1
-            border.color: slider.gripInk(pointer.containsMouse, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.orange)
+            border.color: hasHoverInk ? slider.horizontalHandleHoverGlowColor
+                : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.orange)
             opacity: slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
             gradient: slider.facetedJoystickGrip ? horizontalFinish : null
             GripFaceGradient { id: horizontalFinish; pigment: horizontalThumb.color; powered: slider.enabledSlider }

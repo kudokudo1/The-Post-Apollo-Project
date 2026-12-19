@@ -167,6 +167,7 @@ PanelWindow {
     readonly property var housingMaterial: plasticPreset === "post-apollo-black"
         ? Colors.shelfPlastic : plasticMaterial
     readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
+    readonly property color externalHoverOrange: Colors.orange
     // One face texture, shared by the two screen pockets and the search glass.
     component HiFiGlassFace: Item {
         id: glass
@@ -1734,10 +1735,10 @@ PanelWindow {
                     for (let i = 1; i < outline.length; ++i)
                         ctx.lineTo(outline[i][0], outline[i][1]);
                     ctx.closePath();
-                    ctx.strokeStyle = Qt.alpha(Colors.orange, 0.27);
+                    ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.27);
                     ctx.lineWidth = 3;
                     ctx.stroke();
-                    ctx.strokeStyle = Qt.alpha(Colors.orange, 0.87);
+                    ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.87);
                     ctx.lineWidth = 0.85;
                     ctx.stroke();
                 }
@@ -2015,10 +2016,10 @@ PanelWindow {
             ctx.stroke();
             if (hoverAccent) {
                 ctx.save();
-                ctx.strokeStyle = Qt.alpha(Colors.orange, 0.24);
+                ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.24);
                 ctx.lineWidth = 3.0;
                 ctx.stroke();
-                ctx.strokeStyle = Qt.alpha(Colors.orange, 0.84);
+                ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.84);
                 ctx.lineWidth = 0.85;
                 ctx.stroke();
                 ctx.restore();
@@ -2100,7 +2101,7 @@ PanelWindow {
                     color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
                                                   : recorderLatchKey.capInset ? "#32223a" : "#51415b"
                     readonly property bool hoverAccent: recorderLatchKey.available && recorderLatchKey.hovered && !recorderLatchKey.pressed
-                    border.color: hoverAccent || deck.recorderMemoLatch ? Colors.orange : "#776382"
+                    border.color: hoverAccent ? deck.externalHoverOrange : deck.recorderMemoLatch ? Colors.orange : "#776382"
                     Rectangle {
                         objectName: "mediaDeckMemoLatchHoverAccent"
                         anchors.fill: parent
@@ -2109,7 +2110,7 @@ PanelWindow {
                         visible: parent.hoverAccent
                         color: "transparent"
                         border.width: 1
-                        border.color: Qt.alpha(Colors.orange, 0.32)
+                        border.color: Qt.alpha(deck.externalHoverOrange, 0.32)
                     }
                     Rectangle {
                         x: 2
@@ -2212,12 +2213,12 @@ PanelWindow {
             ShapePath {
                 fillColor: "transparent"
                 strokeWidth: 3.2
-                strokeColor: recorderTabThumb.hoverAccent ? Qt.alpha(Colors.orange, 0.26) : "transparent"
+                strokeColor: recorderTabThumb.hoverAccent ? Qt.alpha(deck.externalHoverOrange, 0.26) : "transparent"
                 PathSvg { path: recorderTabThumb.frontShapePath }
             }
             ShapePath {
                 strokeWidth: 0.7
-                strokeColor: recorderTabThumb.hoverAccent ? Colors.orange
+                strokeColor: recorderTabThumb.hoverAccent ? deck.externalHoverOrange
                     : recorderTab.activeFocus ? "#b0a4bd" : "#82748d"
                 fillGradient: LinearGradient {
                     x1: 0; y1: 0; x2: 0; y2: recorderTabThumb.height
@@ -2407,7 +2408,7 @@ PanelWindow {
                             readonly property bool hoverAccent: takeSeekKey.available && takeSeekKey.hovered && !takeSeekKey.pressed
                             color: takeSeekKey.pressed ? "#550c0510" : "transparent"
                             border.width: hoverAccent ? 1 : 0
-                            border.color: Colors.orange
+                            border.color: deck.externalHoverOrange
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -1
@@ -2415,7 +2416,7 @@ PanelWindow {
                                 visible: parent.hoverAccent
                                 color: "transparent"
                                 border.width: 1
-                                border.color: Qt.alpha(Colors.orange, 0.28)
+                                border.color: Qt.alpha(deck.externalHoverOrange, 0.28)
                             }
                         }
                         // Direction legends sit on the housing; only the rocker is clickable.
@@ -3270,9 +3271,11 @@ PanelWindow {
             pressedForegroundColor: Colors.black
             selectedForegroundColor: Colors.yellow
             keyboardSelectedForegroundColor: Colors.yellow
-            contentGlowEnabled: false
+            hoverBorderColor: deck.externalHoverOrange
+            contentGlowEnabled: hovered && !pressed
+            moldedStateGlowUsesConfiguredColors: true
             idleContentGlowColor: Colors.orange
-            hoverContentGlowColor: Colors.orange
+            hoverContentGlowColor: deck.externalHoverOrange
             pressedContentGlowColor: Colors.orange
             idleFillColor: orangeCap
             keyboardPressPaint: physicalKeyHeld || latched
@@ -3547,7 +3550,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
-            border.color: hoverAccent ? Colors.orange : deck.recorderPlatterShade
+            border.color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterShade
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: sideMixerCap.color }
@@ -3563,7 +3566,7 @@ PanelWindow {
                     radius: parent.radius + index + 1
                     color: "transparent"
                     border.width: 1
-                    border.color: Colors.orange
+                    border.color: deck.externalHoverOrange
                     opacity: modelData
                 }
             }
@@ -3574,7 +3577,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: hoverAccent ? Colors.orange : deck.recorderPlatterLip
+                color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterLip
                 opacity: sideMixerKey.pressed ? 0.22 : 0.8
             }
         }
@@ -3613,7 +3616,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
             color: deck.recorderPlatterMid
-            border.color: hoverAccent ? Colors.orange : deck.recorderPlatterShade
+            border.color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterShade
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: rightSidePanelCap.color }
@@ -3629,7 +3632,7 @@ PanelWindow {
                     radius: parent.radius + index + 1
                     color: "transparent"
                     border.width: 1
-                    border.color: Colors.orange
+                    border.color: deck.externalHoverOrange
                     opacity: modelData
                 }
             }
@@ -3640,7 +3643,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: hoverAccent ? Colors.orange : deck.recorderPlatterLip
+                color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterLip
                 opacity: rightSidePanelKey.pressed ? 0.22 : 0.8
             }
         }
@@ -3649,6 +3652,11 @@ PanelWindow {
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"
+        HoverHandler {
+            id: deckChassisHover
+            enabled: deck.menuOpen
+            blocking: false
+        }
         anchors { left: parent.left; top: parent.top }
         anchors.leftMargin: deck.surfaceLeft
         anchors.topMargin: deck.castTop
@@ -4510,6 +4518,8 @@ PanelWindow {
                     }
 
                     ApolloMixerHifiFader {
+                        deckVolumeLighting: true
+                        deckPointerInside: deckChassisHover.hovered
                         levelLightColor: Colors.omnitrix
                         gripColor: Colors.joystickFaceGray
                         facetedGrip: true
@@ -4569,6 +4579,8 @@ PanelWindow {
                         anchors.fill: ownedGain
                         active: deck.menuOpen && deck.transportMode === "mpris"
                         sourceComponent: MediaDeckMprisStreamGain {
+                            deckVolumeLighting: true
+                            deckPointerInside: deckChassisHover.hovered
                             levelLightColor: Colors.omnitrix
                             gripColor: Colors.joystickFaceGray
                             facetedGrip: true

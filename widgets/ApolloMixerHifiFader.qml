@@ -48,6 +48,8 @@ Item {
     }
     property color gripColor: Colors.white
     property color levelLightColor: "transparent"
+    property bool deckVolumeLighting: false
+    property bool deckPointerInside: false
     property bool facetedGrip: false
     property var volumeActionPlastic: null
     property bool rightActionVisible: false
@@ -207,6 +209,9 @@ Item {
         valueFillColor: strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor
         frameColor: strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor
         horizontalGrooveGlowColor: strip.levelLightColor
+        insetFrameGlowColor: strip.deckVolumeLighting && strip.deckPointerInside ? Colors.omnitrix : "transparent"
+        horizontalHandleHoverGlowColor: strip.deckVolumeLighting ? Colors.orange : "transparent"
+        focusBorderColor: strip.deckVolumeLighting && strip.deckPointerInside ? Colors.omnitrix : Colors.cyan
         facetedJoystickGrip: strip.facetedGrip
         handleGlowColor: strip.facetedGrip
             ? (strip.levelLightColor.a > 0 ? strip.levelLightColor : accentColor) : Colors.magenta

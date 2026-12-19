@@ -11,6 +11,8 @@ FocusScope {
     property var insetPlastic: null
     property color gripColor: Colors.white
     property color levelLightColor: "transparent"
+    property bool deckVolumeLighting: false
+    property bool deckPointerInside: false
     property bool facetedGrip: false
     property var volumeActionPlastic: null
     property var player: null
@@ -204,6 +206,9 @@ FocusScope {
         valueFillColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
         frameColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
         horizontalGrooveGlowColor: gain.levelLightColor
+        insetFrameGlowColor: gain.deckVolumeLighting && gain.deckPointerInside ? Colors.omnitrix : "transparent"
+        horizontalHandleHoverGlowColor: gain.deckVolumeLighting ? Colors.orange : "transparent"
+        focusBorderColor: gain.deckVolumeLighting && gain.deckPointerInside ? Colors.omnitrix : Colors.cyan
         facetedJoystickGrip: gain.facetedGrip
         handleGlowColor: gain.levelLightColor.a > 0 ? gain.levelLightColor : accentColor
         handlePressedGlowColor: gain.facetedGrip ? Colors.magenta : "transparent"

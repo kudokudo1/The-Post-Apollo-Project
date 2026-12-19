@@ -11,7 +11,7 @@ Item {
     required property var segmentBox
     property bool signalVisible: false
 
-    readonly property var inks: [Colors.omnitrix, Colors.yellow, Colors.red]
+    readonly property var inks: [Colors.green, Colors.yellow, Colors.red]
     readonly property var thresholds: [0, Math.ceil(segmentCount * 3 / 7), Math.ceil(segmentCount * 5 / 7)]
     readonly property real hashRadius: VisualLanguage.textHashRadius * 0.36
     readonly property var boxes: Array.from({length: segmentCount}, (_, index) => segmentBox(index))
@@ -20,7 +20,13 @@ Item {
     function zoneFor(indexFromBottom) {
         return indexFromBottom >= thresholds[2] ? 2 : indexFromBottom >= thresholds[1] ? 1 : 0;
     }
-    function inkFor(indexFromBottom) { return inks[zoneFor(indexFromBottom)]; }
+    function inkFor(indexFromBottom) {
+        if (indexFromBottom === 0) return Colors.omnitrix;
+        // Only the warm step nearest red changes; leave a real yellow step.
+        if (indexFromBottom === thresholds[2] - 1 && indexFromBottom > thresholds[1])
+            return Colors.orange;
+        return inks[zoneFor(indexFromBottom)];
+    }
     function spillGain(indexFromBottom) {
         // Raise the reflected intensity, not its radius, as the level climbs.
         return 0.24 + 0.55 * indexFromBottom / Math.max(1, segmentCount - 1);

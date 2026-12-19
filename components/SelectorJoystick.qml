@@ -7,6 +7,9 @@ Item {
     property bool exposedGrabOutline: false
     property bool standardInteractionInk: true
     property color interactionHoverColor: Colors.yellow
+    property bool litAtRest: false
+    property real idleWashOpacity: 0.26
+    property real heldWashOpacity: 0.80
     readonly property bool interactionHeld: interactive && (dragging || alternate || keyDeflected)
     readonly property color interactionInk: !standardInteractionInk ? hoverColor
         : interactionHeld ? selectionColor : mouse.containsMouse && interactive ? interactionHoverColor : hoverColor
@@ -60,7 +63,7 @@ Item {
     readonly property real visibleMagnitude: Math.hypot(visibleX,visibleY)
     readonly property real visibleDirection: Math.atan2(visibleY,visibleX)
 
-    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging || keyDeflected || (standardInteractionInk && alternate))
+    readonly property bool socketLit: interactive && (mouse.containsMouse || dragging || keyDeflected || (standardInteractionInk && (alternate || litAtRest)))
     signal moved(real x, real y)
     signal stepped(int horizontal, int vertical)
     signal rotated(int steps)
@@ -392,7 +395,8 @@ Item {
                 anchors.margins: 1
                 radius: width/2
                 color: Qt.alpha(stick.standardInteractionInk ? stick.interactionInk : Colors.yellow,
-                                stick.standardInteractionInk && !stick.interactionHeld ? 0.26 : 0.80)
+                                !stick.standardInteractionInk || stick.interactionHeld ? stick.heldWashOpacity
+                                : mouse.containsMouse ? 0.26 : stick.idleWashOpacity)
                 border.color: stick.standardInteractionInk ? stick.interactionInk : Colors.orange
                 border.width: stick.exposedGrabOutline ? 0 : 1
                 visible: stick.standardInteractionInk ? stick.socketLit : stick.dragging

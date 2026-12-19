@@ -10,7 +10,7 @@
   `receiver:send-2` → RAD, and `receiver:send-3` → EMP. The full runs remain
   visible while both panels are open. Otherwise, the visible end tucks under
   the deck. Any of the three send plugs can be pulled and reseated without
-  changing the patch. Mode changes only the cable emphasis. EMP indicates
+  changing the patch. Mode changes never fade or move the runs. EMP indicates
   a control relationship, not an audio send.
 - No audio is started, copied, or moved by this UI. The hardware-free pilot
   and explicitly enabled PX-7 receiver trial are separate.

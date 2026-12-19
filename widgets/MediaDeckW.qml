@@ -3742,9 +3742,8 @@ PanelWindow {
                 && (plugDragLayer.grab.housing.objectName === targetPlugName
                     || plugDragLayer.grab.housing.objectName === sourcePlugName)
             readonly property point receiverMouth: receiverSendRail.mouth(modelData.seat)
-            // Mode only changes emphasis. All seated connections retain their runs.
+            // All runs are opaque; overlap uses the existing paint order.
             visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
-            opacity: selected || beingPulled ? 1 : 0.68
             z: beingPulled && mixerExposed ? 99 : -0.4
             startScale: receiverExposed ? receiverSendRail.plugScale : mixerTopJack.scaleFactor
             endScale: mixerExposed ? mixerTopJack.scaleFactor : receiverSendRail.plugScale

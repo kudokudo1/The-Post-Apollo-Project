@@ -5,6 +5,13 @@ import "widgets"
 
 ShellRoot {
     id: scene
+    QtObject { id: systemGain; property real volume: .25; property bool muted: true }
+    QtObject {
+        id: systemSink
+        readonly property bool ready: true
+        readonly property var properties: ({"object.serial":"199","media.class":"Audio/Sink"})
+        readonly property var audio: systemGain
+    }
     QtObject { id: localGain; property real volume: .45; property bool muted: false }
     QtObject { id: radioGain; property real volume: .67; property bool muted: false }
     QtObject { id: empressGain; property real volume: .25; property bool muted: false }
@@ -67,6 +74,7 @@ ShellRoot {
     QtObject {
         id: fakeBackend
         property bool ready: true
+        property var defaultAudioSink: systemSink
         property var nodes: ({values:[libraryNode,radioNode,selectedNode,unrelatedNode,weatherNode]})
     }
     QtObject {
@@ -85,6 +93,9 @@ ShellRoot {
             id: pane
             anchors.fill: parent
             monitoring: true
+            jackPitch: 22
+            firstJackCenter: 10
+            outputJackCenter: 136
             insetPlastic: ({base:"#24182f",edge:"#503b60",highlight:"#765c87",recess:"#100916",
                 shallowSliderBevel:true,deeperInnerCornerFacets:true,solidUnpowered:true})
             libraryPeer: "891:1"
@@ -129,7 +140,7 @@ ShellRoot {
         running: true
         interval: 350
         onTriggered: {
-            if (!scene.check(pane.channels.join(",") === "library,radio,weather,empress","inventory")) return;
+            if (!scene.check(pane.channels.join(",") === "library,radio,weather,empress,system","inventory")) return;
             if (!scene.check(pane.ownedNode(pane.libraryNodes,pane.libraryPeer) === libraryNode
                     && pane.ownedNode(pane.libraryNodes,pane.radioPeer) === null
                     && pane.ownedNode([libraryNode,libraryNode],pane.libraryPeer) === null,"exact PID and ambiguity")) return;
@@ -157,8 +168,20 @@ ShellRoot {
             wx.valueRequested(56);
             if (!scene.check(weatherAudio.volume===.56 && localGain.volume===.50 && radioGain.volume===.61
                     && empressGain.volume===.39,"weather isolation")) return;
+            const sys = scene.find(pane,"mediaDeckPx6Fader_system");
+            if (!scene.check(sys?.enabledSlider && sys.mapToItem(pane,sys.width/2,0).x===136
+                    && lib.mapToItem(pane,lib.width/2,0).x===10
+                    && rad.mapToItem(pane,rad.width/2,0).x===32
+                    && emp.mapToItem(pane,emp.width/2,0).x===76
+                    && wx.mapToItem(pane,wx.width/2,0).x===54,"fixed jack centers")) return;
+            sys.valueRequested(44);
+            if (!scene.check(systemGain.volume===.44 && systemGain.muted && localGain.volume===.50
+                    && radioGain.volume===.61 && weatherAudio.volume===.56 && empressGain.volume===.39,
+                    "default output only; preserve mute")) return;
             weatherPort.gainTicket=null;
             if (!scene.check(!pane.channels.includes("weather"),"weather disconnect")) return;
+            fakeBackend.defaultAudioSink=null;
+            if (!scene.check(!pane.channels.includes("system"),"missing default output")) return;
             pane.monitoring=false;
             if (!scene.check(pane.channels.length===0 && pane.audioNodes.length===0,"closed cleanup")) return;
             console.info("PX6_CHANNEL_VOLUME_AND_SCOPE_PASS");

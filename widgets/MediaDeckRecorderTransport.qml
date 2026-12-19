@@ -5,6 +5,43 @@ import "../components"
 Item {
     id: recorder
     property bool panelOpen: false
+    property string requestedOutputId: ""
+    readonly property var playbackOutputs: recorderMediaDevices.audioOutputs
+    readonly property var resolvedOutput: requestedOutputId
+        ? findPlaybackOutput(requestedOutputId) : recorderMediaDevices.defaultAudioOutput
+    readonly property bool outputRouteReady: !!String(resolvedOutput?.id || "")
+    readonly property string appliedOutputId: String(takeAudio.device.id || "")
+    readonly property var playbackOutputChoices: {
+        const rows = [{ deviceId: "", label: "SYSTEM DEFAULT" }];
+        for (const output of playbackOutputs) {
+            const id = String(output.id || "");
+            if (id) rows.push({ deviceId: id, label: String(output.description || id) });
+        }
+        return rows;
+    }
+    function findPlaybackOutput(id) {
+        for (const output of playbackOutputs)
+            if (String(output.id || "") === id) return output;
+        return null;
+    }
+    function canSelectPlaybackOutput(id) {
+        return panelOpen && typeof id === "string" && (id === "" || !!findPlaybackOutput(id));
+    }
+    onOutputRouteReadyChanged: if (!outputRouteReady && playing) player.pause()
+
+    MediaDevices { id: recorderMediaDevices }
+    AudioOutput {
+        id: takeAudio
+        objectName: "mediaDeckPx7TakeAudioOutput"
+        muted: !recorder.outputRouteReady
+    }
+    Binding {
+        target: takeAudio
+        property: "device"
+        value: recorder.resolvedOutput
+        when: recorder.outputRouteReady
+        restoreMode: Binding.RestoreNone
+    }
     property bool takeBrowserOpen: false
     property string browserSelection: ""
     readonly property bool trashBusy: recordPort?.trashBusy === true
@@ -54,6 +91,7 @@ Item {
         : recordPort?.memoActive ? (recordPort.captureKind === "memo-hi-fi"
             ? (recording ? "HI-FI MEMO" : "HI-FI / WAIT") : (recording ? "MIC MEMO" : "MIC / WAIT"))
         : recording ? (capturePaused ? "TAKE PAUSED" : "RECORDING")
+        : hasTake && !outputRouteReady ? "OUTPUT UNAVAILABLE"
         : playing ? "PLAYING " + takeNumber
         : replayPaused ? takeNumber + " PAUSED"
         : recordPort?.memoSource === "px6" ? "PX-6 NO AUDIO"
@@ -114,7 +152,7 @@ Item {
         scrubTick.stop();
         if (apply) {
             player.position = Math.round(time);
-            if (resume) player.play();
+            if (resume && outputRouteReady) player.play();
         }
         return apply;
     }
@@ -185,7 +223,7 @@ Item {
             if (recorder.panelOpen && !recorder.recording && !recorder.captureBusy
                     && recorder.pendingPlayTake === target && String(recorder.take) === target) {
                 recorder.pendingPlayTake = "";
-                player.play();
+                if (recorder.outputRouteReady) player.play();
             }
         });
         return true;
@@ -197,7 +235,7 @@ Item {
         id: player
         objectName: "mediaDeckRecorderTakePlayer"
         source: recorder.hasTake ? recorder.take : ""
-        audioOutput: AudioOutput {}
+        audioOutput: recorder.outputRouteReady ? takeAudio : null
     }
 
     onPanelOpenChanged: if (!panelOpen) {
@@ -211,7 +249,7 @@ Item {
         if (scrubbing) return action === "stop";
         switch (action) {
         case "record": return !recording && !captureBusy && recordPort?.canRecord === true;
-        case "play": return recording ? capturePaused : !captureBusy && hasTake && !playing;
+        case "play": return recording ? capturePaused : !captureBusy && outputRouteReady && hasTake && !playing;
         case "pause": return recording ? !capturePaused && recordPort?.canPause === true : playing;
         case "stop": return recording || captureBusy || playing || replayPaused || pendingPlayTake !== ""
             || canTrashBrowserSelection;

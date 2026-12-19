@@ -1568,10 +1568,21 @@ PanelWindow {
     // logical coordinates. Changing the surface's extent does not move or
     // resize the molded hardware or its original rectangular input region.
     readonly property int baseChassisHeight: panelHeight + managedHeaderHeight
-    readonly property int receiverPreferredHeight: Math.max(0, Math.round(
+    // One original collar viewBox, rotated onto the side wall at its native size.
+    readonly property int receiverSocketCount: 7
+    readonly property int receiverSocketNativeWidth: 6
+    readonly property int receiverSocketNativeHeight: 22
+    readonly property int receiverSocketEndClearance: 4
+    readonly property int receiverSocketMinGap: 2
+    readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
+        + receiverSocketCount * receiverSocketNativeHeight
+        + (receiverSocketCount - 1) * receiverSocketMinGap
+    readonly property int receiverInteriorRoom: Math.max(0, Math.floor(
+        (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * 0.23))
+    readonly property int receiverPreferredHeight: Math.max(receiverSocketBankHeight, Math.round(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * cassetteHeightShare))
     // Preserve the existing deck and the underbody jack on displays with room.
-    // On shorter outputs, borrow only enough interior space for a shallow receiver.
+    // Shorter outputs can use some interior space without extending beyond the output.
     readonly property int receiverGrowthRoom: Math.max(0,
         shadowOutputHeight - panelTopMargin - baseChassisHeight - jackBelowChassis)
     property bool receiverBayOpen: true
@@ -1581,7 +1592,7 @@ PanelWindow {
         return true;
     }
     readonly property int receiverBayOpenHeight: Math.min(receiverPreferredHeight,
-        Math.max(48, receiverGrowthRoom - sectionSpacing))
+        Math.max(48, receiverGrowthRoom - sectionSpacing + receiverInteriorRoom))
     property real receiverReveal: receiverBayOpen ? 1 : 0
     Behavior on receiverReveal {
         enabled: deck.menuOpen && deck.receiverBayOpenHeight > 0
@@ -1713,10 +1724,10 @@ PanelWindow {
     readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
-    readonly property int receiverSocketOverhang: !receiverSurfaceReserved || receiverBayOpenHeight < 32 ? 0
-        : shadowOutputWidth > 0
-            ? Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
-            : 10
+    readonly property int receiverSocketEdgeRoom: shadowOutputWidth > 0
+        ? Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth)) : 10
+    readonly property int receiverSocketOverhang: receiverSurfaceReserved && receiverBayOpenHeight >= 32
+        ? receiverSocketEdgeRoom : 0
     readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, receiverSocketOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
             + mixerTabOverhang : 0)
@@ -3024,19 +3035,24 @@ PanelWindow {
         objectName: "mediaDeckPx7ToPx6Cable"
         endScale: mixerTopJack.scaleFactor
         run: {
-            if (!recorderTopJack.visible || !mixerTopJack.visible) return "";
             const sx = recorderTopJack.x + recorderTopJack.width / 2;
             const sy = recorderTopJack.y + 1;
             const ex = deck.mixerChassisOrigin + deck.mixerJackFirstCenter;
-            if (sx >= deckFrame.x || ex < deckFrame.x + deckFrame.width) return "";
             const ey = mixerTopJack.y + 1;
-            // Loop upward from each strain relief; they are inverted plugs.
+            const recorderExposed = recorderTopJack.visible && sx < deckFrame.x;
+            const mixerExposed = mixerTopJack.visible && ex >= deckFrame.x + deckFrame.width;
+            if (!recorderExposed && !mixerExposed) return "";
+            // A hidden end continues beyond the drawing edge rather than drawing a loose tip.
             const top = Math.max(3, Math.min(sy, ey) - 14);
             const bend = Math.max(4, Math.min(22, (ex - sx) * .14));
-            return "M " + sx + " " + sy + " C " + sx + " " + top
-                + " " + (sx + bend / 2) + " " + top + " " + (sx + bend) + " " + top
-                + " H " + (ex - bend) + " C " + (ex - bend / 2) + " " + top
-                + " " + ex + " " + top + " " + ex + " " + ey;
+            const left = recorderExposed
+                ? "M " + sx + " " + sy + " C " + sx + " " + top
+                  + " " + (sx + bend / 2) + " " + top + " " + (sx + bend) + " " + top
+                : "M -8 " + top;
+            return left + (mixerExposed
+                ? " H " + (ex - bend) + " C " + (ex - bend / 2) + " " + top
+                  + " " + ex + " " + top + " " + ex + " " + ey
+                : " H " + (width + 8));
         }
     }
 
@@ -3046,11 +3062,11 @@ PanelWindow {
         readonly property int inputSlot: deck.transportMode !== "mpd" ? -1
             : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
         run: {
-            if (inputSlot < 0 || !jackHousing.visible || !mixerTopJack.visible) return "";
+            if (inputSlot < 0 || !jackHousing.visible || !deck.sideMixerCanOpen) return "";
             const sx = jackHousing.x + jackHousing.width / 2;
             const sy = Math.min(height - 4, jackHousing.y + jackHousing.height - 2);
             const ex = deck.mixerChassisOrigin + deck.mixerJackFirstCenter + inputSlot * deck.mixerJackPitch;
-            if (ex < deckFrame.x + deckFrame.width) return "";
+            const mixerExposed = mixerTopJack.visible && ex >= deckFrame.x + deckFrame.width + 12;
             const ey = mixerTopJack.y + 1;
             const bottom = Math.min(height - 3, sy + 9);
             const top = Math.max(3, ey - 9);
@@ -3059,7 +3075,8 @@ PanelWindow {
                 + " " + (sx + 10) + " " + bottom + " " + (sx + 18) + " " + bottom
                 + " H " + (side - 14) + " Q " + side + " " + bottom + " " + side + " " + (bottom - 14)
                 + " V " + (top + 12) + " Q " + side + " " + top + " " + (side + 12) + " " + top
-                + " H " + (ex - 8) + " Q " + ex + " " + top + " " + ex + " " + ey;
+                + (mixerExposed ? " H " + (ex - 8) + " Q " + ex + " " + top + " " + ex + " " + ey
+                                : " H " + (width + 8));
         }
     }
 
@@ -5477,28 +5494,34 @@ PanelWindow {
         objectName: "mediaDeckReceiverSocketBank"
         x: deckFrame.x + deckFrame.width - 1
         y: deckFrame.y + deckSections.y + receiverSection.y
-        width: deck.receiverSocketOverhang + 1
+        width: deck.receiverSocketEdgeRoom + 1
         height: receiverSection.height
         visible: deck.menuOpen && height > 0 && deck.receiverSocketOverhang >= 3
         clip: true
         enabled: false
-        readonly property int sockets: 7
-        // Keep the fourth collar at the bay midpoint; animate the clip, not the socket anchors.
-        readonly property real socketPitch: (deck.receiverBayOpenHeight - 8) / sockets
-        readonly property int socketHeight: Math.min(17, Math.max(1, Math.floor(socketPitch) - 2))
+        readonly property int sockets: deck.receiverSocketCount
+        // Use one proportional fit only if the full-size bank genuinely cannot fit.
+        readonly property real socketScale: Math.max(0, Math.min(1,
+            (deck.receiverBayOpenHeight - 2 * deck.receiverSocketEndClearance)
+                / (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance),
+            width / deck.receiverSocketNativeWidth))
+        readonly property real socketHeight: deck.receiverSocketNativeHeight * socketScale
+        // Keep all seven in the open bay. Only the reveal clip moves during a slide.
+        readonly property real socketPitch: (deck.receiverBayOpenHeight
+            - 2 * deck.receiverSocketEndClearance - socketHeight) / (sockets - 1)
 
         Repeater {
             model: receiverSocketBank.sockets
             Image {
                 required property int index
                 objectName: "mediaDeckReceiverFixedSocket_" + index
-                width: Math.min(receiverSocketBank.width, Math.max(2, Math.round(height * 6 / 22)))
+                width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
                 height: receiverSocketBank.socketHeight
                 y: (deck.receiverBayOpenHeight - height) / 2
                    + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
                 source: "../assets/icons/hifi-fixed-jack-socket.svg"
-                fillMode: Image.Stretch
-                sourceSize: Qt.size(width * 2, height * 2)
+                fillMode: Image.PreserveAspectFit
+                sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
                 smooth: true
             }
         }

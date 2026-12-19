@@ -2,8 +2,8 @@
 
 Each input is a distinct stereo PipeWire sink. One explicitly targeted
 loopback per strip feeds the named speaker bus. Strip gain never writes the
-default sink, the source player, or another strip. The pilot does not install
-a graph or move any playback stream in a normal desktop session.
+default sink, the source player, or another strip. Normal desktop operation
+requires a separate foreground session with an explicitly selected sink.
 """
 from __future__ import annotations
 
@@ -44,21 +44,35 @@ def signature(item):
 class SpeakerMix:
     """Own a disposable six-input bus, not the desktop's default speaker."""
 
-    def __init__(self):
-        assert_private_graph()
+    def __init__(self, *, session=None):
+        if session is None:
+            assert_private_graph()
+        self.session = session
+        self.prefix = session.prefix if session else PREFIX
+        self.speaker_name = self.prefix + "speaker"
         self.stack = ExitStack()
         self.capture = {}
         self.playback = {}
         self.processes = {}
         self.speaker = None
 
+    def input_name(self, strip):
+        strip_sink(strip)  # validate the declared strip
+        return self.prefix + strip
+
+    def graph(self):
+        return self.session.graph() if self.session else graph()
+
+    def command(self, *args):
+        return self.session.command(*args) if self.session else command(*args)
+
     def __enter__(self):
         try:
-            if any(str(props(item).get("node.name", "")).startswith(PREFIX) for item in graph()):
+            if any(str(props(item).get("node.name", "")).startswith(self.prefix) for item in self.graph()):
                 raise RuntimeError("PX-6 fixture nodes already exist")
-            self.speaker = self._create_sink(SPEAKER)
+            self.speaker = self._create_sink(self.speaker_name)
             for strip in STRIPS:
-                name = strip_sink(strip)
+                name = self.input_name(strip)
                 self.capture[strip] = self._create_sink(name)
                 process = subprocess.Popen([
                     "pw-loopback", "-n", name + "-send", "-m", "[ FL FR ]", "-l", "20",
@@ -73,13 +87,14 @@ class SpeakerMix:
             deadline = time.monotonic() + 4
             while time.monotonic() < deadline:
                 try:
-                    entries = graph()
+                    entries = self.graph()
                     self.playback = {
-                        strip: signature(node(entries, strip_sink(strip) + "-playback", "Stream/Output/Audio"))
+                        strip: signature(node(entries, self.input_name(strip) + "-playback", "Stream/Output/Audio"))
                         for strip in STRIPS
                     }
                     if all(self._wired(entries, strip) for strip in STRIPS):
-                        self._publish()
+                        if self.session is None:
+                            self._publish()
                         return self
                 except RuntimeError:
                     pass
@@ -92,30 +107,38 @@ class SpeakerMix:
     def __exit__(self, *_):
         self.stack.close()
 
-    def _publish(self):
-        manifest = Path(os.environ["XDG_RUNTIME_DIR"]) / "px6-speaker-mix.json"
-        fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        self.stack.callback(manifest.unlink, missing_ok=True)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump({"version": 1, "strips": {key: {"id": ref[0], "serial": str(ref[1])}
-                                                for key, ref in self.playback.items()}}, stream)
+    def _publish(self, *, output=None):
+        manifest = (self.session.directory / "mix.json" if self.session else
+                    Path(os.environ["XDG_RUNTIME_DIR"]) / "px6-speaker-mix.json")
+        tmp = manifest.with_name("." + manifest.name + "." + str(os.getpid()))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump({"version": 1, "prefix": self.prefix, "output": output,
+                           "strips": {key: {"id": ref[0], "serial": str(ref[1])}
+                                      for key, ref in self.playback.items()}}, stream)
+            # Publish complete content without replacing another session.
+            os.link(tmp, manifest)
+            self.stack.callback(manifest.unlink, missing_ok=True)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def _create_sink(self, name):
-        command("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink "
-                f"node.name={name} media.class=Audio/Sink object.linger=true "
+        label = "PX-6 " + name.removeprefix(self.prefix).upper()
+        self.command("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink "
+                f'node.name={name} node.description="{label}" media.class=Audio/Sink object.linger=true '
                 "node.virtual=true priority.session=0 audio.position=[ FL FR ] }")
-        created = signature(node(graph(), name, "Audio/Sink"))
+        created = signature(node(self.graph(), name, "Audio/Sink"))
         self.stack.callback(self._destroy, name, created)
         return created
 
-    @staticmethod
-    def _destroy(name, expected):
+    def _destroy(self, name, expected):
         try:
-            still = node(graph(), name, "Audio/Sink")
+            still = node(self.graph(), name, "Audio/Sink")
         except RuntimeError:
             return
         if signature(still) == expected:
-            command("pw-cli", "destroy", str(expected[0]))
+            self.command("pw-cli", "destroy", str(expected[0]))
 
     @staticmethod
     def _stop(process):
@@ -128,10 +151,10 @@ class SpeakerMix:
                 process.wait(timeout=1)
 
     def _wired(self, entries, strip):
-        cap = signature(node(entries, strip_sink(strip), "Audio/Sink"))
-        speaker = signature(node(entries, SPEAKER, "Audio/Sink"))
-        recv = node(entries, strip_sink(strip) + "-capture", "Stream/Input/Audio")
-        send = node(entries, strip_sink(strip) + "-playback", "Stream/Output/Audio")
+        cap = signature(node(entries, self.input_name(strip), "Audio/Sink"))
+        speaker = signature(node(entries, self.speaker_name, "Audio/Sink"))
+        recv = node(entries, self.input_name(strip) + "-capture", "Stream/Input/Audio")
+        send = node(entries, self.input_name(strip) + "-playback", "Stream/Output/Audio")
         if (cap != self.capture[strip] or speaker != self.speaker
                 or signature(send) != self.playback[strip] or self.processes[strip].poll() is not None):
             return False
@@ -150,13 +173,13 @@ class SpeakerMix:
             raise ValueError("gain must be normalized")
         if muted is not None and type(muted) is not bool:
             raise ValueError("mute must be a boolean")
-        if not self._wired(graph(), strip):
+        if not self._wired(self.graph(), strip):
             raise RuntimeError("strip no longer reaches the exact speaker bus")
         # target.object is pinned by serial; retain the loopback process as
         # its owner and never target the source player's node or a default ID.
         ident = str(self.playback[strip][0])
         if gain is not None:
-            command("wpctl", "set-volume", ident, str(gain))
+            self.command("wpctl", "set-volume", ident, str(gain))
         if muted is not None:
-            command("wpctl", "set-mute", ident, str(int(muted)))
+            self.command("wpctl", "set-mute", ident, str(int(muted)))
 

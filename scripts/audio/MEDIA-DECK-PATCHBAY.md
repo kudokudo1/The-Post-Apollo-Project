@@ -34,10 +34,30 @@ Change visibility independently of assignments.
   When the mix is enabled, SYS should contain desktop playback not already
   assigned to another strip; don't tap the default sink monitor, which could
   count those streams twice or feed the mixer output back into itself.
-- The ordinary SYS control still adjusts the desktop sink. The private PX-6
-  pilot instead provisions six independent stereo returns into one speaker bus
-  and binds the faders to exact loopback IDs published by its disposable host.
-  Its native tests witness a mixed REC/LIB/SYS output, lower SYS alone, mute SYS
-  while REC/LIB remain, and play SYS alone; the desktop default is unchanged.
-  No production capture, source assignment, mix monitor, or hardware output
-  activation is enabled by this pilot.
+- With no mix session, SYS still adjusts the ordinary desktop sink. With a
+  session running, the faders bind to six separate mixer returns; SYS only
+  contains sources explicitly sent to its input. No master-output monitor is
+  brought in, so other strips do not enter SYS accidentally.
+
+## Explicit PX-6 speaker session
+
+Use the session helper as a normal desktop user. It never starts automatically
+and never sets the desktop default. Open the PX-6 sidecar for the faders.
+
+1. Run python3 scripts/audio/px6_speaker_session.py --list to see the eligible
+   hardware outputs and their current PipeWire serials.
+2. Run python3 scripts/audio/px6_speaker_session.py --enable --output-serial
+   SERIAL, using the actual listed serial. Leave the command running while
+   using the mixer. The sole stereo monitor is pinned to that device.
+3. In a player's output picker or the desktop per-app audio router choose one
+   input, such as PX-6 LIB for Library or PX-6 SYS for an app you want on SYS.
+   Assign only one strip per source. App audio not assigned to PX-6 remains
+   separate. Optional --source STRIP:SERIAL pins are for exact stereo streams
+   that are not already playing somewhere else.
+4. Ctrl+C stops the session, withdraws the fader binding and removes its
+   endpoints. If you selected a PX-6 input in another app, reselect that app's
+   usual output after stopping. That app's own fallback policy still applies.
+
+The isolated audio check covers an explicit stereo source, measured speaker
+signal, strip mute, no signal at the default output, and removal of the
+selected output without reusing the default as the mixer destination.

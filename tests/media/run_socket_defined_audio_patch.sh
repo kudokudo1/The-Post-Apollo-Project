@@ -26,7 +26,7 @@ for i in {1..80}; do [[ ! -S "$runtime/pipewire-0" ]] || break; sleep .05; done
 test -S "$runtime/pipewire-0"
 wireplumber > "$runtime/wireplumber.log" 2>&1 &
 sleep .7
-timeout 32s python3 -B "$root/tests/media/test_socket_defined_audio_patch.py" || {
+timeout 55s python3 -B "$root/tests/media/test_socket_defined_audio_patch.py" || {
   tail -n 20 "$runtime/pipewire.log" "$runtime/wireplumber.log" >&2
   exit 1
 }

@@ -44,8 +44,9 @@ ShellRoot {
         if (!ok) { console.error("HIFI_FOLDER_FAIL",stage,message); Qt.exit(1) }
         return ok
     }
-    Timer { interval: 11000; running: true; onTriggered: root.check(false,"timed out") }
+    Timer { id: deadline; interval: 11000; running: true; onTriggered: root.check(false,"timed out") }
     Timer {
+        id: probe
         interval: 80; running: true; repeat: true
         onTriggered: {
             const rail=root.find(deck.contentItem,"mediaDeckHifiSetup")
@@ -116,6 +117,10 @@ ShellRoot {
                     "Show tracks hands off the exact nested directory without issuing Play")) return
                 deck.splitHifiPlayers=false
                 if (!root.check(!rail.canChooseFolder, "the playing legacy owner remains protected")) return
+                // Qt.quit() is asynchronous. Do not replay the accepted action
+                // after its first invocation already closed the browser.
+                probe.stop()
+                deadline.stop()
                 console.info("HIFI_FOLDER_PICKER_MOUNTED_PASS")
                 Qt.quit()
             }

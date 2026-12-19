@@ -66,6 +66,19 @@
       "label": "Receiver send 3 (Empress control only)"
     },
     {
+      "id": "px6:rec-in",
+      "direction": "in",
+      "signal": "stereo",
+      "mixer_strip": "rec",
+      "label": "PX-6 Recorder"
+    },
+    {
+      "id": "px6:speaker-out",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "PX-6 Speaker Mix"
+    },
+    {
       "id": "px6:lib-in",
       "direction": "in",
       "signal": "stereo",

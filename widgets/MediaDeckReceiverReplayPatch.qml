@@ -13,10 +13,57 @@ Item {
     property bool requiresSocket: false
     property string deviceId: ""
     property string message: ""
+    property var recorderInput: null
+    property bool recorderCableClosed: false
+    property bool recorderRoute: false
+    property string recorderRouteKey: ""
+    readonly property bool recorderRouteReady: !!recorderRouteKey && recorderCableClosed
+        && recorderInput?.key === recorderRouteKey
+    readonly property string resolvedDeviceId: recorderRoute
+        ? (recorderRouteReady ? recorderInput.deviceId : "") : deviceId
+    readonly property bool attached: slot >= 0 || !!recorderRouteKey
+
+    function attachRecorderInput() {
+        const source = ports["px7:replay-out"], input = ports["px6:rec-in"];
+        if (source?.direction !== "out" || input?.direction !== "in"
+                || source?.signal !== "stereo" || input?.signal !== source?.signal
+                || input?.mixer_strip !== "rec" || !recorderCableClosed || !recorderInput?.key
+                || !replay?.findPlaybackOutput(recorderInput.deviceId)) {
+            message = "PX-6 REC / CHOOSE A SPEAKER AND ENABLE MIX";
+            return false;
+        }
+        if (recorderRouteKey === recorderInput.key) return true;
+        if (replay?.prepareSocketPatch() !== true) {
+            message = "STOP RECORDING OR SCRUBBING BEFORE PATCHING";
+            return false;
+        }
+        slot = -1;
+        deviceId = "";
+        recorderRoute = true;
+        recorderRouteKey = recorderInput.key;
+        requiresSocket = true;
+        message = "PX-7 PATCHED TO PX-6 REC";
+        return true;
+    }
+
+    onRecorderInputChanged: {
+        // Reappearance of a similarly named or newly selected sink is not a new cable drop.
+        if (recorderRouteKey && recorderInput?.key !== recorderRouteKey)
+            unplugRecorderInput();
+    }
+
+    function unplugRecorderInput() {
+        if (!recorderRouteKey) return false;
+        replay?.prepareSocketPatch();
+        recorderRouteKey = "";
+        deviceId = "";
+        message = "PX-6 REC UNPLUGGED / PLAYBACK PAUSED";
+        return true;
+    }
     readonly property string unplugChoice: ":receiver-unplug"
 
     FileView {
-        path: patch.armed ? Quickshell.shellPath("scripts/audio/media_deck_patch_sockets.json") : ""
+        path: patch.armed || patch.recorderInput ? Quickshell.shellPath("scripts/audio/media_deck_patch_sockets.json") : ""
         onLoaded: patch.readCatalogue(text())
     }
 
@@ -56,6 +103,8 @@ Item {
             message = "STOP RECORDING OR SCRUBBING BEFORE PATCHING";
             return false;
         }
+        recorderRoute = false;
+        recorderRouteKey = "";
         deviceId = String(destination.id);
         slot = index;
         requiresSocket = true;
@@ -64,6 +113,7 @@ Item {
     }
 
     function unplug() {
+        if (recorderRouteKey) return unplugRecorderInput();
         if (!requiresSocket || slot < 0 || replay?.prepareSocketPatch() !== true) return false;
         // Keep receiver mode armed but with no destination. No fallback playback.
         deviceId = "";
@@ -75,6 +125,8 @@ Item {
     function useNormalOutput() {
         if (!requiresSocket) return true;
         if (replay?.prepareSocketPatch() !== true) return false;
+        recorderRoute = false;
+        recorderRouteKey = "";
         requiresSocket = false;
         slot = -1;
         deviceId = "";

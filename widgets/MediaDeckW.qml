@@ -2089,6 +2089,13 @@ PanelWindow {
         objectName: "mediaDeckReceiverReplayPatch"
         armed: deck.receiverReplayPatchArmed
         replay: rightSidePanel.item?.transport ?? null
+        recorderInput: deck.px6ChannelSurface?.exactRecorderInput ?? null
+        recorderCableClosed: !deck.recorderLiveMode && !deck.unpluggedJacks[recorderTopJack.objectName]
+            && !deck.unpluggedJacks["mediaDeckPx6TopInputPlug_4"]
+            && !deck.unpluggedJacks[mixerHangingSpeaker.objectName]
+            && (!plugDragLayer.grab || ![recorderTopJack, mixerHangingSpeaker,
+                  deck.jackGestureFor("mediaDeckPx6TopInputPlug_4")?.housing]
+                    .includes(plugDragLayer.grab.housing))
     }
     function dropRecorderReplayOnReceiver(point) {
         if (!receiverReplayPatch.armed || receiverReveal < 0.995 || !receiverSocketBank.visible)
@@ -2858,8 +2865,8 @@ PanelWindow {
         const name = gesture.housing.objectName;
         let mate = "";
         if (name === hifiFreePlug.objectName) mate = jackHousing.objectName;
-        else if (name === recorderTopJack.objectName && !receiverReplayPatch.requiresSocket) mate = "mediaDeckPx6TopInputPlug_4";
-        else if (name === "mediaDeckPx6TopInputPlug_4" && !receiverReplayPatch.requiresSocket) mate = recorderTopJack.objectName;
+        else if (name === recorderTopJack.objectName && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = "mediaDeckPx6TopInputPlug_4";
+        else if (name === "mediaDeckPx6TopInputPlug_4" && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = recorderTopJack.objectName;
         else {
             const cable = receiverProgramCables.find(item => item?.sourcePlugName === name || item?.targetPlugName === name);
             if (cable) mate = cable.sourcePlugName === name ? cable.targetPlugName : cable.sourcePlugName;
@@ -2999,6 +3006,8 @@ PanelWindow {
                 const local = deckPosition(position);
                 const recorder = housing === recorderTopJack;
                 const name = housing.objectName;
+                const recorderMate = name === "mediaDeckPx6TopInputPlug_4";
+                const recorderSpeaker = housing === mixerHangingSpeaker;
                 const homeOccupant = patchSockets.reservedBy(deck.patchSocketId(housing));
                 const seated = !target && (!homeOccupant || homeOccupant === name) && housing !== hifiFreePlug
                     && (Math.hypot(offset.x, offset.y) <= 12 || nearHome(local));
@@ -3014,6 +3023,12 @@ PanelWindow {
                     if (!(target && patchSockets.attach(name, target.id, fittingKind))) patchSockets.detach(name);
                     deck.setJackUnplugged(name, !seated,
                         seated ? null : deck.parkPlug(jackGesture, local, offset, tip));
+                    if (recorder || recorderMate || recorderSpeaker) {
+                        if (!seated) receiverReplayPatch.unplugRecorderInput();
+                        else if ((recorder || recorderMate) && receiverReplayPatch.slot < 0
+                                && receiverReplayPatch.recorderInput)
+                            receiverReplayPatch.attachRecorderInput();
+                    }
                 }
             }
         }
@@ -3904,7 +3919,8 @@ PanelWindow {
         mountY: sideMixerReveal.y + sideMixerReveal.height - 1
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
-        pickerLabel: "PX-6 speaker module (mixer output not connected)"
+        pickerLabel: deck.px6ChannelSurface?.exactRecorderInput
+            ? "PX-6 speaker module (assigned mixer output)" : "PX-6 speaker module (mixer output not connected)"
         hitName: "mediaDeckPx6SpeakerDrag"
         glowName: "mediaDeckPx6SpeakerHoverBleed"
     }
@@ -4558,7 +4574,7 @@ PanelWindow {
         objectName: "mediaDeckPx7ToPx6Cable"
         startGlow: deck.plugCordGlow(recorderExposed ? recorderTopJack.objectName
             : mixerExposed && !receiverReplayPatch.requiresSocket ? "mediaDeckPx6TopInputPlug_4" : "")
-        endGlow: recorderExposed && mixerExposed && !receiverReplayPatch.requiresSocket
+        endGlow: recorderExposed && mixerExposed && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRouteReady)
             ? deck.plugCordGlow("mediaDeckPx6TopInputPlug_4") : "transparent"
         readonly property bool desktopPaint: !!deck.floatingJacks[recorderTopJack.objectName]
             || !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
@@ -4575,7 +4591,7 @@ PanelWindow {
         startScale: deck.sharedJackScale
         endScale: deck.sharedJackScale
         run: {
-            if (receiverReplayPatch.requiresSocket && !recorderExposed) return "";
+            if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute && !recorderExposed) return "";
             if (!recorderExposed && !mixerExposed) return "";
             const start = deck.plugDragOffset(recorderTopJack.objectName);
             const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
@@ -4585,7 +4601,7 @@ PanelWindow {
             const to = deck.cablePoint(mixerX + end.x, mixerY + end.y);
             const fromAxis = deck.plugExitVector(recorderTopJack.objectName);
             const toAxis = deck.plugExitVector("mediaDeckPx6TopInputPlug_4");
-            if (receiverReplayPatch.requiresSocket) {
+            if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute) {
                 if (receiverReplayPatch.slot < 0) return "";
                 if (!receiverSocketBank.visible || deck.receiverReveal < 0.95)
                     return deck.leadIntoCase(from, fromAxis, Qt.point(recorderX, recorderY), beingPulled);
@@ -7299,8 +7315,8 @@ PanelWindow {
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 requestedOutputId: deck.recorderOutputDeviceId
                 socketOutputRequired: receiverReplayPatch.requiresSocket
-                socketOutputId: receiverReplayPatch.deviceId
-                socketPatchAttached: receiverReplayPatch.slot >= 0
+                socketOutputId: receiverReplayPatch.resolvedDeviceId
+                socketPatchAttached: receiverReplayPatch.attached
                 mixerGainPercent: deck.recorderMixerGain
                 mixerMuted: deck.recorderMixerMuted
                 onMixerGainRequested: percent => deck.recorderMixerGain = percent
@@ -8343,7 +8359,8 @@ PanelWindow {
                 GohuText {
                     objectName: "mediaDeckReceiverPatchStatus"
                     anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }
-                    visible: receiverReplayPatch.armed && receiverReplayPatch.message !== ""
+                    visible: (receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
+                        || deck.px6ChannelSurface?.exactRecorderInput) && receiverReplayPatch.message !== ""
                     text: receiverReplayPatch.slot >= 0 && receiverReplayPatch.replay?.outputRouteReady !== true
                         ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message
                     color: Colors.cyan

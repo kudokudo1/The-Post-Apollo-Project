@@ -23,6 +23,8 @@ Item {
     readonly property var shortNames: ({recorder: "rec", library: "lib", radio: "rad",
                                         weather: "wx", empress: "emp", system: "sys"})
     property var manifest: ({})
+    property var recInputTicket: null
+    property string outputSerial: ""
     FileView {
         id: manifestFile
         path: mix.privateFixture ? mix.runtime + "/px6-speaker-mix.json"
@@ -35,9 +37,11 @@ Item {
                 const own = entry.version === 1 && entry.prefix === mix.prefix && !!entry.strips;
                 mix.liveManifest = own && !mix.privateFixture && !!Exact.serial(entry.output);
                 mix.manifest = own ? entry.strips : {};
-            } catch (_) { mix.manifest = {}; mix.liveManifest = false; }
+                mix.recInputTicket = own ? entry.inputs?.rec ?? null : null;
+                mix.outputSerial = own ? Exact.serial(entry.output) : "";
+            } catch (_) { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.outputSerial = ""; }
         }
-        onLoadFailed: { mix.manifest = {}; mix.liveManifest = false; }
+        onLoadFailed: { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.outputSerial = ""; }
     }
     // Some file watchers only begin watching after a nonexistent parent
     // is created. Retry only while the sidecar is actually being used.
@@ -59,7 +63,24 @@ Item {
         }
         return out;
     }
-    PwObjectTracker { objects: Object.values(mix.candidates) }
+    readonly property var routeSinks: requested && outputSerial && Pipewire.ready
+        ? Pipewire.nodes.values.filter(n => n && !n.isStream && n.type === PwNodeType.AudioSink) : []
+    PwObjectTracker { objects: Object.values(mix.candidates).concat(mix.routeSinks) }
+    readonly property var exactRecorderInput: {
+        const ticket = recInputTicket;
+        const serial = Exact.serial(ticket?.serial);
+        const output = routeSinks.filter(n => n.ready
+            && Exact.serial(n.properties?.["object.serial"]) === outputSerial);
+        if (!serial || !Number.isInteger(ticket?.id) || !nodeFor("recorder") || output.length !== 1)
+            return null;
+        const name = prefix + "rec";
+        const inputs = routeSinks.filter(n => n.ready && n.id === ticket.id
+            && n.properties?.["media.class"] === "Audio/Sink"
+            && n.properties?.["node.name"] === name
+            && Exact.serial(n.properties?.["object.serial"]) === serial);
+        if (inputs.length !== 1 || inputs[0] === output[0]) return null;
+        return {deviceId:name, key:JSON.stringify([serial, ticket.id, outputSerial, output[0].id])};
+    }
     readonly property var liveNodes: {
         const out = {};
         for (const channel of Object.keys(candidates)) {

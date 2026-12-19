@@ -34,10 +34,10 @@ Item {
     readonly property string appliedOutputId: String(takeAudio.device.id || "")
     readonly property var playbackOutputChoices: {
         const rows = [{ deviceId: "", label: "SYSTEM DEFAULT" }];
-        if (socketPatchAttached) rows.unshift({ deviceId: ":receiver-unplug", label: "UNPLUG RECEIVER / PAUSE" });
+        if (socketPatchAttached) rows.unshift({ deviceId: ":receiver-unplug", label: "UNPLUG PATCH / PAUSE" });
         for (const output of playbackOutputs) {
             const id = String(output.id || "");
-            if (id && !id.startsWith("post_apollo_receiver_in_"))
+            if (id && !internalPatchOutput(id))
                 rows.push({ deviceId: id, label: String(output.description || id) });
         }
         return rows;
@@ -47,8 +47,12 @@ Item {
             if (String(output.id || "") === id) return output;
         return null;
     }
+    function internalPatchOutput(id) {
+        return id.startsWith("post_apollo_receiver_in_") || id === "post-apollo-px6-rec"
+            || id === "pa-patch-fixture-px6-rec";
+    }
     function canSelectPlaybackOutput(id) {
-        return panelOpen && typeof id === "string" && !id.startsWith("post_apollo_receiver_in_")
+        return panelOpen && typeof id === "string" && !internalPatchOutput(id)
             && (id === "" || !!findPlaybackOutput(id));
     }
     function prepareSocketPatch() {

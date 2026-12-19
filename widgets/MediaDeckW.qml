@@ -2669,7 +2669,10 @@ PanelWindow {
                         Math.min(moduleFace.width * 0.5 - 11, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65))
                     : moduleFace.width * 0.5
                 x: Math.round(centerX - width / 2)
-                y: Math.max(0, Math.round(moduleFace.height * 0.061 - height / 2))
+                readonly property real centerY: modelData
+                    ? moduleNameEtch.y + moduleNameEtch.height / 2 + 2
+                    : moduleFace.height * 0.061
+                y: Math.max(0, Math.round(centerY - height / 2))
                 Canvas {
                     id: markPaint
                     objectName: topMark.modelData ? "mediaDeckPx7TopStarPaint" : ""

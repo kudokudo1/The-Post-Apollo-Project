@@ -206,7 +206,8 @@ ShellRoot {
                 const fader = scene.find(pane,"mediaDeckPx6Fader_"+name);
                 if (!scene.check(key?.interactive && meter?.visible && fader?.slimVerticalTrack
                         && Math.abs(key.x + key.width/2 - fader.x - fader.width/2) <= 0.5
-                        && key.y > fader.y + fader.height, "strip meter, fader and mute "+name)) return;
+                        && key.y > fader.y + fader.height && key.height >= 18 && key.height > key.width,
+                        "strip meter, fader and portrait mute "+name)) return;
                 const volumes = [localGain,radioGain,weatherAudio,empressGain,systemGain].map(g => g.volume).join(",");
                 const before = gain.muted;
                 const stale = key.target;

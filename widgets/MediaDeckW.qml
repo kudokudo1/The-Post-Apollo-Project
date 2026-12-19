@@ -4220,14 +4220,20 @@ PanelWindow {
             }
             Rectangle {
                 objectName: "mediaDeckPx7MeterCrossLine"
-                anchors { left: parent.left; right: parent.right }
-                y: Math.round(px7LevelMeters.height * 2 / 9)
-                // An engraved groove behind the channels, not a line on the lenses.
+                // Register the groove's lower highlight to both meter cuts'
+                // bottom lips, then extend it over the bare chassis.
+                readonly property real leftEnd: Math.max(px7LevelMeters.keysRight + 1,
+                    px7LevelMeters.x - 6)
+                readonly property real rightEnd: Math.min(moduleFace.width - 4,
+                    px7LevelMeters.x + px7LevelMeters.width + 6)
+                x: leftEnd - px7LevelMeters.x
+                y: px7LevelMeters.height
+                width: Math.max(0, rightEnd - leftEnd)
                 z: -1
                 height: 2
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#180d20" }
-                    GradientStop { position: 1; color: "#82708c" }
+                    GradientStop { position: 1; color: "#695772" }
                 }
             }
         }

@@ -268,11 +268,18 @@ PanelWindow {
         property point parkedSeat
         property point pressSeat
         property point movingSeat
+        property point movingPointer
+        readonly property bool homeSnap: pulled && lead.fullPatch && !homeBlocked && nearHome(movingPointer)
+        readonly property bool homeBlocked: outwardSign > 0 ? !lead.appHomeAvailable : !lead.receiverHomeAvailable
+        function nearHome(pointer) {
+            return Math.min(Math.hypot(pointer.x - lip.x, pointer.y - lip.y),
+                Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) <= 12;
+        }
         readonly property point outward: Qt.point(outwardSign,0)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
         readonly property point neutral: parked ? parkedSeat : mountSeat
         readonly property point paintedSeat: {
-            if (pulled) return movingSeat;
+            if (pulled) return homeSnap ? mountSeat : movingSeat;
             if (!parked || outwardSign < 0 || lead.appReturnProgress <= 0) return neutral;
             const targetX = lip.x + lead.plugWidth * .45;
             const targetY = lead.tuckedAt.y;
@@ -292,6 +299,7 @@ PanelWindow {
         pointerSpace: lead.contentItem
         onPullArmed: { pressSeat = neutral; movingSeat = neutral; }
         onPullMoved: delta => {
+            movingPointer = Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
             if (lead.leasedStream) lead.stopAudio();
             movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
@@ -301,9 +309,7 @@ PanelWindow {
             if (!dropped || !lead.fullPatch) return;
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
-            const homeBlocked = outwardSign > 0 ? !lead.appHomeAvailable : !lead.receiverHomeAvailable;
-            const returnsHome = Math.min(Math.hypot(position.x - lip.x, position.y - lip.y),
-                Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) <= 12;
+            const returnsHome = nearHome(position);
             parked = homeBlocked || !returnsHome;
             parkedSeat = homeBlocked && returnsHome
                 ? Qt.point(lead.range(lip.x + outwardSign * (width + 14), width + 8,
@@ -325,7 +331,7 @@ PanelWindow {
             MediaDeckJackContactPin {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
-                visible: plug.parked || plug.pulled
+                visible: (plug.parked || plug.pulled) && !plug.homeSnap
             }
             MediaDeckJackAccent {
                 anchors.fill: parent

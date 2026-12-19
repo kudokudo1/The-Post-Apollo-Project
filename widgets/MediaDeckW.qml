@@ -1453,7 +1453,7 @@ PanelWindow {
             : libraryFavoritesView ? (libraryFavoriteStore.tracks.length
                 ? "LIBRARY FAVORITES / PRESS PLAY" : "STAR A SONG IN LIBRARY TO SAVE IT")
             : catalogSource === "radio-browser"
-              ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
+              ? "RADIO / A LOADS / PLAY SEPARATELY"
               : favoritesView
                 ? (favoriteStations.length ? "FAVORITES / LOAD THEN PLAY" : "STAR A STATION IN RADIO TO SAVE IT")
                 : weatherBrowserVisible ? "WEATHER RADIO / SEPARATE PLAYER" : "LOCAL MPD LIBRARY";
@@ -1510,7 +1510,7 @@ PanelWindow {
             browseIndex = 0;
             navigationZone = 1;
             browserStatus = catalogSource === "radio-browser"
-                ? "RADIO DIRECTORY / SELECT THEN LOAD THEN PLAY"
+                ? "RADIO / A LOADS / PLAY SEPARATELY"
                 : catalogSource === "local-mpd" && !query.trim()
                   ? "LIBRARY / BROWSE INDEXED TRACKS" : "SEARCH REQUESTED / " + catalogSource.toUpperCase();
         } else {
@@ -1554,7 +1554,7 @@ PanelWindow {
         }
         if (headless.selectMedia(item.ref))
             browserStatus = item.ref.source === "radio-browser"
-                ? "STATION SELECTED / PRESS LOAD THEN PLAY"
+                ? "STATION SELECTED / A LOADS HIGHLIGHT"
                 : "SELECT REQUESTED / NOT LOADED";
         else
             browserStatus = "SELECT UNAVAILABLE";
@@ -1575,8 +1575,18 @@ PanelWindow {
         : !favoritesView && isLoadableBrowserRef(headless.selection) ? headless.selection
         : isLoadableBrowserRef(highlightedItem?.ref) ? highlightedItem.ref : null
 
-    function enterHighlighted() {
-        const ref = browserLoadCandidate;
+    // A chooses the row the user can see, not the previous X selection.
+    // An exact LOAD already carries that selection in one ticketed request;
+    // issuing a separate SELECT first could race the browser or owner.
+    readonly property var highlightedLoadCandidate: navigationZone === 1
+        && isLoadableBrowserRef(highlightedItem?.ref) ? highlightedItem.ref : null
+
+    function selectAndLoadHighlighted() {
+        return enterHighlighted(highlightedLoadCandidate);
+    }
+
+    function enterHighlighted(exactRef) {
+        const ref = exactRef === undefined ? browserLoadCandidate : exactRef;
         if (!ref || !menuOpen || transportMode !== "mpd" || headless.busy || pendingLoadController
                 || (libraryUpdateRunning && headless === ownedMpd))
             return false;
@@ -7570,7 +7580,7 @@ PanelWindow {
                                 deck.navigationZone + (event.key === Qt.Key_Right ? 1 : -1)));
                             event.accepted = true;
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            browserControls.activateFaceKey("X");
+                            browserControls.activateFaceKey(browserControls.combinedBrowserKeys ? "A" : "X");
                             event.accepted = true;
                         }
                     }
@@ -7942,10 +7952,12 @@ PanelWindow {
                     ShelfEngravedText {
                         objectName: "mediaDeckEngravedLoadReminder"
                         anchors { bottom: parent.bottom; bottomMargin: -3; left: parent.left; right: parent.right }
-                        visible: deck.transportMode === "mpd"
+                        visible: deck.transportMode === "mpd" && !deck.deckQueueOpen
+                            && !deck.hifiOutputOpen && !deck.libraryFoldersOpen
                         height: streamFooter.implicitHeight
                         text: deck.weatherBrowserVisible ? "WEATHER RADIO // LOAD A STATION IN WEATHER"
-                                                         : "SELECT ≠ LOAD ≠ PLAY"
+                                                         : browserControls.combinedBrowserKeys ? "A SELECT + LOAD  /  X SELECT"
+                                                                                         : "SELECT ≠ LOAD ≠ PLAY"
                         pixelSize: 10
                         ink: Colors.orange
                         recess: deck.housingMaterial.recess

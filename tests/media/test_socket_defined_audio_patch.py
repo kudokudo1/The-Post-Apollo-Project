@@ -283,5 +283,80 @@ def main():
         print("OWNED_LIBRARY_STABLE_DECK_OUT_PASS", flush=True)
 
 
+def test_px6_speaker_mix(runtime):
+    from px6_speaker_mix import SPEAKER, STRIPS, SpeakerMix, strip_sink
+
+    with SpeakerMix() as mixer, ExitStack() as lifetime:
+        witness = runtime / "px6-speaker.raw"
+        tones = {"lib": (420, 640), "rec": (530, 751), "sys": (941, 1151)}
+        for strip, (left, right) in tones.items():
+            fixture = runtime / f"px6-{strip}.raw"
+            make_tone(fixture, left, right)
+            capture_serial = mixer.capture[strip][1]
+            stream = cat_args("--playback", f"pa-patch-fixture-px6-test-{strip}")
+            stream[stream.index("--target") + 1] = str(capture_serial)
+            start(lifetime, stream, stdin=lifetime.enter_context(fixture.open("rb")))
+        recorder = cat_args("--record", "pa-patch-fixture-mix-witness")
+        recorder[recorder.index("--target") + 1] = str(mixer.speaker[1])
+        recorder[recorder.index("-P")+1] = "{ node.name=pa-patch-fixture-mix-witness stream.capture.sink=true }"
+        start(lifetime, recorder, stdout=lifetime.enter_context(witness.open("wb")))
+        default_before = command("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@").splitlines()[0]
+
+        def frequencies():
+            time.sleep(.22)
+            start_at = witness.stat().st_size
+            wait_for(lambda: witness.stat().st_size - start_at >= 22400)
+            with witness.open("rb") as capture:
+                capture.seek(start_at - start_at % 4)
+                frame = capture.read(21600)
+            return {strip: measure(frame, pair) for strip, pair in tones.items()}
+
+        initial = frequencies()
+        assert all(min(level) > 4000 for level in initial.values()), initial
+        mixer.set_strip("sys", gain=.35)
+        lower_sys = frequencies()
+        assert 200 < min(lower_sys["sys"]) and max(lower_sys["sys"]) < 5000, lower_sys
+        for strip in ("rec", "lib"):
+            assert min(lower_sys[strip]) > 4000, lower_sys
+        mixer.set_strip("sys", muted=True)
+        cut_sys = frequencies()
+        assert max(cut_sys["sys"]) < 350 and all(min(cut_sys[s]) > 4000 for s in ("lib", "rec")), cut_sys
+        mixer.set_strip("lib", muted=True)
+        mixer.set_strip("rec", muted=True)
+        mixer.set_strip("sys", gain=1, muted=False)
+        solo_sys = frequencies()
+        assert min(solo_sys["sys"]) > 4000 and all(max(solo_sys[s]) < 350 for s in ("lib", "rec")), solo_sys
+        assert command("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@").splitlines()[0] == default_before
+        assert mixer.speaker == signature_for_test(SPEAKER)
+        mixer.set_strip("lib", muted=False)
+        mixer.set_strip("rec", muted=False)
+        ui = runtime / "px6-ui"
+        ui.mkdir()
+        for sibling in ("widgets", "components", "services", "assets", "scripts", "modules", "data"):
+            (ui / sibling).symlink_to(root / sibling, target_is_directory=True)
+        (ui / "shell.qml").write_text((root / "tests/media/fixtures/Px6SpeakerMixNative.qml").read_text())
+        desktop = subprocess.run(["quickshell", "--no-color", "-p", str(ui)], check=False,
+                                 timeout=8, capture_output=True, text=True, env={
+            **os.environ, "POST_APOLLO_PX6_SPEAKER_MIX": "1", "QT_QPA_PLATFORM": "offscreen",
+            "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": "qt.qml.binding.removal.info=false",
+        })
+        ui_log = desktop.stdout + desktop.stderr
+        assert desktop.returncode == 0 and "PX6_SPEAKER_MIX_NATIVE_CONTROLS_PASS" in ui_log, ui_log
+        after_ui = frequencies()
+        assert all(min(level) > 4000 for level in after_ui.values()), after_ui
+        assert command("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@").splitlines()[0] == default_before
+        print("PX6_SPEAKER_MIX_NATIVE_CONTROLS_PASS", flush=True)
+
+    assert not any(props(item).get("node.name") in {SPEAKER, *(strip_sink(s) for s in STRIPS)}
+                   for item in graph())
+    print("PX6_SPEAKER_MIX_AND_SYS_ISOLATION_PASS", initial, cut_sys, solo_sys, flush=True)
+
+
+def signature_for_test(name):
+    endpoint = exact_endpoint(name)
+    return next((item["id"], endpoint.serial) for item in graph()
+                if item["type"].endswith(":Node") and props(item).get("object.serial") == endpoint.serial)
+
 if __name__ == "__main__":
     main()
+    test_px6_speaker_mix(Path(os.environ["XDG_RUNTIME_DIR"]))

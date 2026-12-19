@@ -171,12 +171,13 @@ PanelWindow {
 
     // Translucent bands share the same contour. Wide bands fade away from
     // the edge in both directions, preserving the hardware's surface.
-    function paintExternalHoverBleed(ctx) {
+    function paintExternalHoverBleed(ctx, ink) {
+        const tint = ink || deck.externalHoverOrange;
         ctx.save();
         ctx.lineJoin = "round";
         for (const [width, alpha] of [[9, .035], [7, .055], [5, .09], [3.2, .14], [1.5, .22]]) {
             ctx.lineWidth = width;
-            ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, alpha);
+            ctx.strokeStyle = Qt.alpha(tint, alpha);
             ctx.stroke();
         }
         ctx.restore();
@@ -2865,6 +2866,32 @@ PanelWindow {
         }
 
         Canvas {
+            id: reelRimFeedback
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderReelRimFeedback" : ""
+            anchors.fill: takeReel
+            anchors.margins: -5
+            readonly property bool rimActive: reelPointer.enabled
+                && ((reelPointer.pressed && !reelPointer.hubTap) || reelPointer.coasting)
+            readonly property color rimInk: rimActive ? Colors.magenta : deck.externalHoverOrange
+            visible: takeReel.visible && reelPointer.enabled && (rimActive || reelPointer.rimHovered)
+            onVisibleChanged: if (visible) requestPaint()
+            onAvailableChanged: if (available && visible) requestPaint()
+            onRimInkChanged: if (visible) requestPaint()
+            onWidthChanged: if (visible) requestPaint()
+            onHeightChanged: if (visible) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const rimRadius = takeReel.width / 2 - 4;
+                if (!visible || rimRadius < 4) return;
+                ctx.beginPath();
+                ctx.arc(width / 2, height / 2, rimRadius, 0, Math.PI * 2);
+                ctx.closePath();
+                deck.paintExternalHoverBleed(ctx, rimInk);
+            }
+        }
+
+        Canvas {
             id: reelHubFeedback
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
             anchors.fill: takeReel
@@ -2924,6 +2951,8 @@ PanelWindow {
             hoverEnabled: true
             readonly property bool hubHovered: containsMouse
                 && Math.hypot(mouseX - width/2, mouseY - height/2) <= width * 0.135
+            readonly property bool rimHovered: containsMouse && !pressed && !hubHovered
+                && Math.hypot(mouseX - width/2, mouseY - height/2) <= width * 0.49
             property real phase: 0
             property real angle: 0
             property real lastSampleAt: 0

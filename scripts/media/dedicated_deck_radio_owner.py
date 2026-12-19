@@ -34,6 +34,15 @@ def endpoint() -> Path:
 class DeckRadioMpdBackend(OwnedMpdBackend):
     required_kinds = ("mpd-guarded-radio",)
 
+    def play_id(self, song_id: str) -> None:
+        if not song_id.isdecimal():
+            raise MediaBackendError("INVALID_ARGUMENT", "Invalid MPD queue ID")
+        # This private player is a tuner, not a playlist. MPD can otherwise
+        # advance to a later relay when the verified station runs out of audio.
+        # Pin single mode before each explicit PLAY, not while observing.
+        self.command("single", "1")
+        super().play_id(song_id)
+
 
 class DeckRadioController(MediaController):
     """A directory-only owner; only exact staged PLAY can cue private MPD."""

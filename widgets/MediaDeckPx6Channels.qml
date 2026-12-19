@@ -288,12 +288,21 @@ Item {
             desiredNode: strip.node
         }
 
-        GohuText {
+        ShelfEngravedText {
             id: faderLabel
+            objectName: "mediaDeckPx6ChannelEngraving_" + strip.modelData
             anchors { bottom: muteKey.top; bottomMargin: 3; horizontalCenter: parent.horizontalCenter }
+            width: strip.width
+            height: 11
+            alignment: Text.AlignHCenter
             text: strip.shortLabel
-            color: Colors.cyan
-            font.pixelSize: Math.max(6, Math.min(8, Math.floor(strip.width / 2.1)))
+            ink: Colors.cyan
+            recess: bank.insetPlastic?.recess ?? "#0B0610"
+            highlight: bank.insetPlastic?.highlight ?? "#907B9D"
+            pixelSize: Math.max(5, Math.min(8, Math.floor(strip.width / (strip.shortLabel.length * 0.65))))
+            luminousCut: true
+            sharpDeepCut: true
+            outerStrength: 0.48
         }
         SelectorSlider {
             id: fader
@@ -322,23 +331,36 @@ Item {
             }
             onValueRequested: value => strip.requestVolume(value)
         }
-        MediaDeckHushMuteKey {
+        PlaybackTransportKey {
             id: muteKey
             objectName: "mediaDeckPx6Mute_" + strip.modelData
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            // Give the key a vertical face while leaving minimum travel above it.
+            // Keep the existing portrait footprint and scoped mute ticket.
             height: Math.max(18, Math.min(27, Math.floor(strip.height - 72)))
             width: Math.min(22, height - 4, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
-            circularMoldedFace: false
-            available: !!strip.muteTarget
-            interactive: visible && canMute
-            volumeActionPlastic: bank.insetPlastic
-            target: strip.muteTarget
-            muted: strip.muted
-            canMute: strip.canToggleMute
-            targetLabel: strip.label
+            available: !!target
+            enabled: interactive
+            readonly property bool interactive: visible && strip.canToggleMute
+            readonly property var target: strip.muteTarget
+            signal toggleRequested(var requestedTarget, bool previousMuted)
+
+            symbol: "hush"
+            compactMaterial: bank.insetPlastic ?? Colors.forestPlastic("post-apollo-black")
+            compactCapColor: Qt.darker(Colors.black, 1.16)
+            compactInnerEdgeHighlight: compactMaterial.highlight
+            compactStateSpill: true
+            compactBrushedMetal: true
+            compactSmallGlyph: true
+            compactChannelInk: strip.muted ? Colors.red : Colors.green
+            accessibleLabel: (strip.muted ? "Unmute " : "Mute ") + strip.label
             Accessible.description: strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
+
+            pinActivation: true
+            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted}) : null
+            onContextTriggered: context => {
+                if (interactive && context === activationContext) toggleRequested(context.target, context.muted);
+            }
             onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)
         }
         Column {

@@ -16,6 +16,8 @@ Rectangle {
     property real railHeight: 0
     property int recessInset: 3
     property real straightCornerCut: 0
+    // Optional fixed grain texture when only the bottom of the chassis moves.
+    property real stableGrainHeight: 0
     // Optional independent vertical rise for the upper 2 cuts, measured
     // from the top of the housing. Lower corners keep the normal 45° cut.
     property real straightTopCornerRise: straightCornerCut
@@ -71,14 +73,50 @@ Rectangle {
         active: deck.cut > 0
         sourceComponent: ChamferOutline { ink: deck.plastic }
     }
-    PlasticGrain {
-        anchors.fill: parent
-        anchors.margins: deck.cut > 0 ? 0 : 2
-        straightCornerCut: deck.cut
-        straightTopCornerRise: deck.topRise
+    component MoldedGrain: PlasticGrain {
         strength: 0.11
         density: 0.075
         mottleStrength: 0.040
+    }
+    Loader {
+        anchors.fill: parent
+        active: deck.stableGrainHeight <= 0
+        sourceComponent: MoldedGrain {
+            objectName: "plasticTopDeckResizableGrain"
+            anchors.fill: parent
+            anchors.margins: deck.cut > 0 ? 0 : 2
+            straightCornerCut: deck.cut
+            straightTopCornerRise: deck.topRise
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: deck.stableGrainHeight > 0
+        sourceComponent: Item {
+            // Only the clip changes size. Use a backing tall enough to paint
+            // both end states once, with a tiny separate grain strip for the
+            // moving bottom chamfers. No full-surface mask or shader is needed.
+            Item {
+                width: parent.width
+                height: Math.max(0, parent.height - deck.cut)
+                clip: true
+                MoldedGrain {
+                    objectName: "plasticTopDeckCachedGrain"
+                    width: parent.width
+                    height: deck.stableGrainHeight
+                    straightCornerCut: deck.cut
+                    straightTopCornerRise: deck.topRise
+                }
+            }
+            MoldedGrain {
+                objectName: "plasticTopDeckCachedGrainHeel"
+                width: parent.width
+                height: deck.cut
+                y: parent.height - height
+                visible: height > 0
+                clipPolygons: [[[0, 0], [width, 0], [width - height, height], [height, height]]]
+            }
+        }
     }
     Loader {
         anchors.fill: parent

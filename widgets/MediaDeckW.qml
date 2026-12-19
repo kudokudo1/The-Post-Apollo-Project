@@ -288,7 +288,8 @@ PanelWindow {
     component ExternalHoverBleed: Canvas {
         property bool pressedPaint: false
         property bool fillFace: true
-        readonly property color interactionTint: pressedPaint ? Colors.magenta : deck.externalHoverOrange
+        property color hoverTint: deck.externalHoverOrange
+        readonly property color interactionTint: pressedPaint ? Colors.magenta : hoverTint
         onInteractionTintChanged: if (visible) requestPaint()
         property real corner: 3
         property bool topRightChamfer: false
@@ -1573,6 +1574,7 @@ PanelWindow {
     readonly property int receiverSocketNativeWidth: 6
     readonly property int receiverSocketNativeHeight: 22
     readonly property int receiverSocketEndClearance: 4
+    readonly property int receiverSocketDownshift: 3
     readonly property int receiverSocketMinGap: 2
     readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
         + receiverSocketCount * receiverSocketNativeHeight
@@ -1607,9 +1609,10 @@ PanelWindow {
         ? Math.round(sectionSpacing * receiverReveal) : 0
     readonly property int chassisHeight: baseChassisHeight
         + Math.min(receiverBayHeight + receiverBayGap, receiverGrowthRoom)
-    readonly property int reservedReceiverChassisHeight: baseChassisHeight
-        + (receiverSurfaceReserved && receiverBayOpenHeight > 0
-            ? Math.min(receiverBayOpenHeight + sectionSpacing, receiverGrowthRoom) : 0)
+    readonly property int fullyOpenReceiverChassisHeight: baseChassisHeight
+        + (receiverBayOpenHeight > 0 ? Math.min(receiverBayOpenHeight + sectionSpacing, receiverGrowthRoom) : 0)
+    readonly property int reservedReceiverChassisHeight: receiverSurfaceReserved
+        ? fullyOpenReceiverChassisHeight : baseChassisHeight
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
     readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
@@ -3694,7 +3697,7 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(px6ShiftKey.y - y - px6Dial.preferredDiameter - 17,
+                height: Math.max(0, Math.min(px6ShiftLegend.y - y - px6Dial.preferredDiameter - 17,
                     Math.max(88, width + 16)))
 
                 Canvas {
@@ -3747,17 +3750,32 @@ PanelWindow {
                 }
             }
 
-            // A physical selector face only; its action is deliberately unassigned.
+            // The physical dial can turn; its setting is deliberately unassigned.
             Item {
                 id: px6Dial
                 objectName: "mediaDeckPx6SelectorDial"
                 x: Math.round(px6Screen.x + (px6Screen.width - width) / 2)
                 y: px6Screen.y + px6Screen.height + 9
-                readonly property int preferredDiameter: Math.max(26, Math.min(42, px6Screen.width - 8))
-                width: Math.min(preferredDiameter, Math.max(0, Math.floor(px6ShiftKey.y - y - 8)))
+                readonly property int centerReferenceDiameter: Math.max(26, Math.min(42, px6Screen.width - 8))
+                readonly property int preferredDiameter: Math.min(px6Screen.width - 4, centerReferenceDiameter + 8)
+                readonly property int centerDiameter: Math.max(0, Math.min(width - 8, centerReferenceDiameter
+                    - 2 * Math.max(4, Math.round(centerReferenceDiameter * 0.15))))
+                width: Math.min(preferredDiameter, Math.max(0, Math.floor(px6ShiftLegend.y - y - 8)))
                 height: width
                 visible: width >= 24
-                enabled: false
+                enabled: deck.mixerControlsReady && visible
+                property real angle: -37
+                readonly property color rimInk: px6DialPointer.pressed ? Colors.magenta
+                    : px6DialPointer.containsMouse ? Colors.yellow : deck.recorderPlatterLip
+
+                ExternalHoverBleed {
+                    objectName: "mediaDeckPx6SelectorRimGlow"
+                    visible: px6Dial.enabled && (px6DialPointer.containsMouse || px6DialPointer.pressed)
+                    corner: px6Dial.width / 2
+                    fillFace: false
+                    hoverTint: Colors.yellow
+                    pressedPaint: px6DialPointer.pressed
+                }
 
                 Rectangle {
                     anchors.fill: parent
@@ -3770,7 +3788,7 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.margins: 2
                     radius: width / 2
-                    border.color: deck.recorderPlatterLip
+                    border.color: px6Dial.rimInk
                     gradient: Gradient {
                         GradientStop { position: 0; color: deck.recorderPlatterLight }
                         GradientStop { position: 0.52; color: deck.recorderPlatterMid }
@@ -3781,55 +3799,112 @@ PanelWindow {
                 Rectangle {
                     id: px6DialDish
                     objectName: "mediaDeckPx6SelectorDish"
-                    anchors.fill: parent
-                    anchors.margins: Math.max(4, Math.round(parent.width * 0.15))
+                    anchors.centerIn: parent
+                    width: px6Dial.centerDiameter
+                    height: width
                     radius: width / 2
-                    border.color: "#746681"
-                    // Reversed lighting gives the cap a shallow dish, not a dome.
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: deck.recorderSkipCapShade }
-                        GradientStop { position: 0.28; color: Qt.lighter(deck.recorderSkipCapLight, 1.03) }
-                        GradientStop { position: 0.72; color: Qt.lighter(deck.recorderSkipCapLight, 1.14) }
-                        GradientStop { position: 1; color: deck.recorderSkipCapLight }
-                    }
+                    color: deck.recorderSkipCapLight
+                    border.color: Qt.darker(color, 1.24)
 
-                    Item {
-                        anchors.centerIn: parent
-                        width: parent.width - 5
-                        height: 3
-                        rotation: -37
+                    PlasticGrain {
+                        objectName: "mediaDeckPx6SelectorMatteGrain"
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        circularClip: true
+                        strength: 0.10
+                        density: 0.075
+                        mottleStrength: 0.02
+                    }
+                }
+
+                // Score one notch across the metal only; the circular insert stays unbroken.
+                Item {
+                    anchors.fill: parent
+                    rotation: px6Dial.angle
+                    Rectangle {
+                        objectName: "mediaDeckPx6SelectorMetalNotch"
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        anchors.rightMargin: 2
+                        width: Math.max(1, (parent.width - px6DialDish.width) / 2 - 2.5)
+                        height: 1.4
+                        radius: 0.5
+                        color: "#24172b"
                         Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 1
-                            width: parent.width
-                            height: 1.4
-                            radius: 0.6
-                            color: "#3e3248"
-                        }
-                        Rectangle {
-                            x: 1
-                            y: 2.2
-                            width: parent.width - 2
-                            height: 0.7
-                            color: Qt.lighter(deck.recorderSkipCapLight, 1.24)
+                            x: 0.4
+                            y: parent.height
+                            width: Math.max(0, parent.width - 0.8)
+                            height: 0.55
+                            color: deck.recorderPlatterLip
                         }
                     }
                 }
+
+                QtObject {
+                    id: px6DialCircle
+                    function contains(point: point): bool {
+                        const r = px6Dial.width / 2;
+                        return Math.hypot(point.x - r, point.y - r) <= r;
+                    }
+                }
+                MouseArea {
+                    id: px6DialPointer
+                    objectName: "mediaDeckPx6SelectorGrip"
+                    anchors.fill: parent
+                    containmentMask: px6DialCircle
+                    hoverEnabled: enabled
+                    acceptedButtons: Qt.LeftButton
+                    preventStealing: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    property real previousAngle: NaN
+                    function pointerAngle(mouse) {
+                        const dx = mouse.x - width / 2;
+                        const dy = mouse.y - height / 2;
+                        return Math.hypot(dx, dy) < 4 ? NaN : Math.atan2(dy, dx) * 180 / Math.PI;
+                    }
+                    onPressed: mouse => {
+                        px6FaceControls.forceActiveFocus(Qt.MouseFocusReason);
+                        previousAngle = pointerAngle(mouse);
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return;
+                        const nextAngle = pointerAngle(mouse);
+                        if (Number.isFinite(previousAngle) && Number.isFinite(nextAngle)) {
+                            const delta = ((nextAngle - previousAngle + 540) % 360) - 180;
+                            px6Dial.angle = ((px6Dial.angle + delta + 540) % 360) - 180;
+                        }
+                        previousAngle = nextAngle;
+                    }
+                    onReleased: previousAngle = NaN
+                    onCanceled: previousAngle = NaN
+                }
+            }
+
+            ShelfEngravedText {
+                id: px6ShiftLegend
+                objectName: "mediaDeckPx6ShiftEngraving"
+                anchors.horizontalCenter: px6ShiftKey.horizontalCenter
+                y: px6ShiftKey.y - height - 4
+                text: "SHIFT"
+                ink: Qt.lighter(deck.housingMaterial.highlight, 1.15)
+                recess: deck.housingMaterial.recess
+                highlight: deck.housingMaterial.highlight
+                pixelSize: 9
+                sharpDeepCut: true
             }
 
             // This latch owns Shift state only; channel actions stay unchanged.
-            DeckButton {
+            PlaybackTransportKey {
                 id: px6ShiftKey
                 objectName: "mediaDeckPx6ShiftKey"
                 x: Math.max(0, Math.round(deck.sideMixerWidth * 0.075)
                     + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
                 y: px6FaceControls.height - height
-                width: Math.min(40, deck.mixerScreenWidth)
-                height: 24
+                width: Math.min(50, deck.mixerScreenWidth)
+                height: 30
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available
-                readonly property bool capInset: pressed || px6FaceControls.shiftKeyHeld || deck.mixerShiftLatched
+                readonly property bool capInset: compactEngaged
                 accessibleLabel: "PX-6 Shift"
                 Accessible.checkable: true
                 Accessible.checked: deck.mixerShiftLatched
@@ -3837,63 +3912,15 @@ PanelWindow {
                     forceActiveFocus(Qt.MouseFocusReason);
                     deck.mixerShiftLatched = !deck.mixerShiftLatched;
                 }
-                alternateFace: Component {
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 5
-                        color: deck.housingMaterial.recess
-                        border.color: "#2a1e31"
-
-                        Rectangle {
-                            objectName: "mediaDeckPx6ShiftCap"
-                            x: 2
-                            y: px6ShiftKey.capInset ? 5 : 2
-                            width: parent.width - 4
-                            height: parent.height - 7
-                            radius: 4
-                            id: px6ShiftCap
-                            // Same anodized base, sheen and horizontal brushing as PX-7's transport.
-                            readonly property color metal: Qt.darker(mixerFace.anodizedBlack, 1.16)
-                            function shine(amount) {
-                                return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
-                            }
-                            border.color: deck.mixerShiftLatched ? Colors.magenta
-                                : px6ShiftKey.capInset ? "#544360" : px6ShiftKey.hovered ? "#a08cb0" : "#82718e"
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.05 : px6ShiftKey.hovered ? 0.18 : 0.13) }
-                                GradientStop { position: 0.15; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.02 : 0.07) }
-                                GradientStop { position: 0.82; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0 : 0.03) }
-                                GradientStop { position: 1; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.02 : 0.09) }
-                            }
-                            Behavior on y { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
-
-                            Canvas {
-                                objectName: "mediaDeckPx6ShiftCapBrush"
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                onWidthChanged: requestPaint()
-                                onHeightChanged: requestPaint()
-                                onAvailableChanged: if (available) requestPaint()
-                                onPaint: {
-                                    const ctx = getContext("2d");
-                                    ctx.reset();
-                                    for (let y = 2; y < height - 1; y += 2) {
-                                        ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (y * 17 % 43) / 650);
-                                        ctx.fillRect(1, y, width - 2, 1);
-                                    }
-                                }
-                            }
-
-                            GohuText {
-                                anchors.centerIn: parent
-                                text: "SHIFT"
-                                font.pixelSize: parent.width < 30 ? 7 : 9
-                                color: deck.mixerShiftLatched || px6ShiftKey.pressed || px6FaceControls.shiftKeyHeld
-                                    ? Colors.magenta : px6ShiftKey.hovered ? deck.externalHoverOrange : Colors.cyan
-                            }
-                        }
-                    }
-                }
+                symbol: "four-point-star"
+                compactMaterial: deck.plasticMaterial
+                compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                compactInnerEdgeHighlight: deck.housingMaterial.highlight
+                compactStateSpill: true
+                compactBrushedMetal: true
+                compactSmallGlyph: true
+                compactLatched: deck.mixerShiftLatched
+                compactKeyboardPress: px6FaceControls.shiftKeyHeld
             }
 
             Loader {
@@ -5517,7 +5544,7 @@ PanelWindow {
                 objectName: "mediaDeckReceiverFixedSocket_" + index
                 width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
                 height: receiverSocketBank.socketHeight
-                y: (deck.receiverBayOpenHeight - height) / 2
+                y: (deck.receiverBayOpenHeight - height) / 2 + deck.receiverSocketDownshift
                    + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
                 source: "../assets/icons/hifi-fixed-jack-socket.svg"
                 fillMode: Image.PreserveAspectFit
@@ -5603,6 +5630,7 @@ PanelWindow {
             objectName: "mediaDeckPlasticHousing"
             parent: deckFrame.contentItem
             anchors.fill: parent
+            stableGrainHeight: deck.fullyOpenReceiverChassisHeight
             straightCornerCut: deck.housingCornerCut
             straightTopCornerRise: deckFrame.managedChrome.item?.closeCapTop ?? deckFrame.managedHeaderTop
             plastic: deck.housingMaterial.base

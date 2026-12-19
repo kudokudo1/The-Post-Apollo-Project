@@ -8,11 +8,13 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import Mock, call
 
 ROOT = Path(__file__).resolve().parents[2]
 MEDIA = ROOT / "scripts/media"
 sys.path.insert(0, str(MEDIA))
-from dedicated_deck_radio_owner import DeckRadioController, DeckRadioServer, endpoint
+from dedicated_deck_radio_owner import DeckRadioController, DeckRadioMpdBackend, DeckRadioServer, endpoint
+from headless_mpd import MediaBackendError
 from dedicated_hifi_owner import OwnedLocalController, owner_socket, strict_mpd_env
 from dedicated_hifi_gain import DECK_RADIO_OUTPUT_NAME, OUTPUT_NAME, WEATHER_OUTPUT_NAME, dedicated_config
 from hifi_owner_identity import birth_ticks
@@ -56,6 +58,15 @@ def serve(role):
 
 
 class TestDedicatedDeckRadio(unittest.TestCase):
+    def test_explicit_play_pins_private_radio_to_one_station(self):
+        backend = DeckRadioMpdBackend(None)
+        backend.command = Mock()
+        with self.assertRaises(MediaBackendError):
+            backend.play_id("invalid")
+        backend.command.assert_not_called()
+        backend.play_id("7")
+        self.assertEqual(backend.command.call_args_list, [call("single", "1"), call("playid", "7")])
+
     def test_uses_distinct_native_names_and_only_private_empty_music_directory(self):
         with tempfile.TemporaryDirectory(prefix="deck-radio-output-") as directory:
             root = Path(directory)

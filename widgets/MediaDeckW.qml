@@ -6477,8 +6477,11 @@ PanelWindow {
         z: 2
         readonly property real plugScale: Math.min(receiverSocketBank.socketScale, receiverSocketBank.socketPitch / 30,
             Math.max(0, deck.receiverSendOverhang - 5) / 47)
-        readonly property real socketWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
-        readonly property real plugX: receiverSocketBank.x + socketWidth - 5 * plugScale
+        // The socket SVG has transparent padding past its painted lip. Seat
+        // the start of the clipped barrel inside that lip, not beyond its box.
+        // 4.7 is in the collar's 6-unit viewBox; the molded barrel starts at 6.
+        readonly property real socketSeatX: receiverSocketBank.x + 4.7 * receiverSocketBank.socketScale
+        readonly property real plugX: socketSeatX - 6 * plugScale
         function seatY(seat) {
             return receiverSocketBank.socketCenter(deck.receiverInputSocketCount + seat).y;
         }

@@ -64,3 +64,25 @@ test("small frame-to-frame contact motion has bounded geometry, without a minimu
     assert.equal(solve(p(8,8),p(0,1),p(8,8),p(0,-1)),null);
     assert.equal(svg(null),"");
 });
+
+test("carries both real neck tangents through a continuous, padded under-case waypoint", () => {
+    for (const [a,b] of [[p(280,30),p(340,95)], [p(40,60),p(340,75)], [p(20,80),p(20,220)]]) {
+        const outer = {x:80,y:40,width:160,height:200};
+        const u = p(0,-1), v = p(-1,0);
+        const runs = context.underCase(a,u,b,v,outer);
+        assert.equal(runs.length,2);
+        near(runs[0].a,a); near(runs[1].b,b);
+        near(runs[0].b,runs[1].a);
+        near(normalize(minus(runs[0].c0,a)),u);
+        near(normalize(minus(runs[1].c3,b)),v);
+        near(normalize(minus(runs[0].b,runs[0].c3)),normalize(minus(runs[1].c0,runs[1].a)));
+        assert.ok(runs[0].b.x >= 98 && runs[0].b.x <= 222);
+        assert.ok(runs[0].b.y >= 58 && runs[0].b.y <= 222);
+        assert.equal((svg(runs).match(/ C /g) || []).length,4);
+        assert.equal((svg(runs).match(/M /g) || []).length,1);
+        const clip = bounds(runs,10);
+        for (const q of runs.flatMap(segments))
+            assert.ok(q.x >= clip.x+10 && q.x <= clip.x+clip.width-10
+                && q.y >= clip.y+10 && q.y <= clip.y+clip.height-10);
+    }
+});

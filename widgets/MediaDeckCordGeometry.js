@@ -44,9 +44,30 @@ function solve(a, aOut, b, bOut) {
 
 // Convex hull of the same curve supplies compact canvas bounds. This keeps
 // tight rotated pulls and window-spanning bends from clipping at a fixed box.
+// Two solver runs share a tangent at a point within the occluding case.
+// Pick a point near the straight run rather than detouring via the case center.
+function underCase(a, aOut, b, bOut, face) {
+    if (!face || face.width < 36 || face.height < 36)
+        return solve(a, aOut, b, bOut);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.hypot(dx, dy) < 36) return solve(a, aOut, b, bOut);
+    const cx = face.x + face.width / 2, cy = face.y + face.height / 2;
+    const along = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / (dx * dx + dy * dy)));
+    const pad = 18;
+    const inset = (v, lo, size) => Math.min(lo + size - pad, Math.max(lo + pad, v));
+    const waypoint = {x: inset(a.x + along * dx, face.x, face.width),
+        y: inset(a.y + along * dy, face.y, face.height)};
+    const axis = {x: dx, y: dy};
+    const first = solve(a, aOut, waypoint, {x: -axis.x, y: -axis.y});
+    const second = solve(waypoint, axis, b, bOut);
+    return first && second ? [first, second] : first ?? second;
+}
+
 function bounds(route, padding) {
     if (!route) return {x: 0, y: 0, width: 0, height: 0};
-    const points = [route.a, route.c0, route.c1, route.mid, route.c2, route.c3, route.b];
+    const points = [];
+    for (const part of Array.isArray(route) ? route : [route])
+        points.push(part.a, part.c0, part.c1, part.mid, part.c2, part.c3, part.b);
     const xs = points.map(p => p.x), ys = points.map(p => p.y);
     const x = Math.floor(Math.min(...xs) - padding);
     const y = Math.floor(Math.min(...ys) - padding);
@@ -57,6 +78,8 @@ function bounds(route, padding) {
 function svg(route, originX = 0, originY = 0) {
     if (!route) return "";
     const pair = p => (p.x - originX) + " " + (p.y - originY);
-    return "M " + pair(route.a) + " C " + pair(route.c0) + " " + pair(route.c1)
-        + " " + pair(route.mid) + " C " + pair(route.c2) + " " + pair(route.c3) + " " + pair(route.b);
+    const parts = Array.isArray(route) ? route : [route];
+    return "M " + pair(parts[0].a) + parts.map(part => " C " + pair(part.c0)
+        + " " + pair(part.c1) + " " + pair(part.mid) + " C " + pair(part.c2)
+        + " " + pair(part.c3) + " " + pair(part.b)).join("");
 }

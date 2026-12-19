@@ -16,6 +16,8 @@ PanelWindow {
     property real dockTopReservation: 0
     property rect mixerLauncherFace: Qt.rect(0, 0, 0, 0)
     property rect alternateLauncherFace: Qt.rect(0, 0, 0, 0)
+    property rect deckLauncherFace: Qt.rect(0, 0, 0, 0)
+    readonly property rect deckChassis: deckWindow?.externalCordChassis ?? Qt.rect(0, 0, 0, 0)
 
     readonly property var sourceScreen: deckWindow?.screen ?? null
     function topReservationFor(panel) {
@@ -68,9 +70,6 @@ PanelWindow {
         : deckWindow?.systemMonitorPlugAxis) ?? Qt.point(0, -1)
     readonly property var restingPose: patchRegistry?.pose({point: restingMixerSeat,
         angle: fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
-    readonly property var movingPose: patchRegistry?.pose({point: movingMixerSeat,
-        angle: patchRegistry.contactAngle(mixerPlugPulled ? mixerGrip.magnet : fitted ? fittedSocket : null, 90)},
-        plugHeadWidth, plugHeadLength) ?? null
     Binding {
         target: overlay.deckWindow
         property: overlay.weatherLink ? "weatherPatchSocket" : "apolloPatchSocket"
@@ -93,7 +92,10 @@ PanelWindow {
     readonly property bool paintsFromMouth: (weatherLink || useMouth) && canReach && backingWindowVisible
     readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
         && mixerWindow?.menuOpen === true
-    readonly property real plugScale: deckWindow?.sharedJackScale ?? 1
+    property real lastOpenPlugScale: 0
+    readonly property real observedPlugScale: deckWindow?.sharedJackScale ?? 1
+    onObservedPlugScaleChanged: if (sourceVisible) lastOpenPlugScale = observedPlugScale
+    readonly property real plugScale: !sourceVisible && lastOpenPlugScale > 0 ? lastOpenPlugScale : observedPlugScale
     readonly property real plugHeadLength: 47 * plugScale
     readonly property real plugHeadWidth: 30 * plugScale
     readonly property bool hasMixerPlug: weatherLink || mixerWindow?.systemMonitorRemovablePlug === true
@@ -111,10 +113,10 @@ PanelWindow {
     readonly property bool freeRun: mixerGrip.parked || mixerPlugPulled || sourcePlugLoose || sourcePlugInHand
     readonly property bool directRoute: sourceVisible && (hasFit
         ? (fitted || mixerPlugPulled)
-        : ((mixerGrip.parked || mixerPlugPulled)
-        || (homeAvailable && mixerOnSource && mixerPoint.y >= 4 && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
-            && (freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
-                && (weatherLink || sourcePoint.y >= mixerPoint.y + 12))))))
+        : (mixerGrip.parked || mixerPlugPulled
+            || (homeAvailable && mixerOnSource && pointOnSource(mixerPoint)
+                && (deckChassis.width > 0 || freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
+                    && (weatherLink || sourcePoint.y >= mixerPoint.y + 12))))))
     readonly property bool remoteHasClaim: hasFit
     readonly property bool remoteLoose: mixerGrip.parked && !remoteHasClaim
     readonly property bool sourceHasClaim: patchRegistry?.hasFit(sourceHeadName) === true
@@ -150,10 +152,46 @@ PanelWindow {
             traceTimer.restart();
         }
     }
-    onSourceVisibleChanged: if (!sourceVisible) {
+    readonly property bool underOpenDeck: directRoute && !freeRun && !fitted
+        && deckChassis.width > 0 && Math.hypot(sourcePoint.x - mixerPoint.x, sourcePoint.y - mixerPoint.y) > 36
+
+    // A seated head does not move when Hi-Fi closes. Only its far run
+    // disappears under the launcher. A loose head visually retracts on close
+    // and reverses on reopen; its parked point and reservation are untouched.
+    readonly property bool closingToHost: deckWindow?.menuOpen !== true
+        && mixerOnSource && hasMixerPlug && pointOnSource(homeMixerSeat)
+        && (!fittedSocket || !fitted)
+    readonly property bool localizing: closingToHost && (mixerGrip.parked || sourcePlugLoose)
+    property real returnProgress: localizing ? 1 : 0
+    Behavior on returnProgress { NumberAnimation { duration: 210; easing.type: Easing.InOutCubic } }
+    readonly property point hostTuck: Qt.point(homeMixerSeat.x - 4 * plugScale,
+        homeMixerSeat.y + Math.max(20, 24 * plugScale))
+    readonly property point closedSeat: mixerGrip.parked
+        ? Qt.point(homeMixerSeat.x - plugHeadLength * .38, hostTuck.y) : homeMixerSeat
+    readonly property point drawnSeat: returnProgress <= 0 || !mixerGrip.parked || mixerPlugPulled
+        ? movingMixerSeat : Qt.point(movingMixerSeat.x + (closedSeat.x - movingMixerSeat.x) * returnProgress,
+            movingMixerSeat.y + (closedSeat.y - movingMixerSeat.y) * returnProgress)
+    readonly property point launcherTuck: deckLauncherFace.width > 12 && dockScreen === sourceScreen
+        ? Qt.point(Math.max(deckLauncherFace.x + 6,
+            Math.min(deckLauncherFace.x + deckLauncherFace.width - 6, mixerPoint.x)),
+            deckLauncherFace.y + deckLauncherFace.height - 1) : hostTuck
+    property point previousVisibleSource: Qt.point(-1, -1)
+    onSourcePointChanged: if (sourceVisible) previousVisibleSource = sourcePoint
+    onSourceVisibleChanged: if (sourceVisible) {
+        previousVisibleSource = sourcePoint;
+        lastOpenPlugScale = observedPlugScale;
+    } else {
         traceTimer.stop();
         mixerGrip.finishReturn();
     }
+    readonly property point closedSource: {
+        if (!localizing) return launcherTuck;
+        const a = previousVisibleSource, b = hostTuck;
+        return !pointOnSource(a) ? b : Qt.point(a.x + (b.x - a.x) * returnProgress,
+            a.y + (b.y - a.y) * returnProgress);
+    }
+    readonly property bool paintsClosed: closingToHost && pointOnSource(closedSource)
+    readonly property bool paintsPlug: mixerPlugVisible || paintsClosed
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
@@ -161,8 +199,8 @@ PanelWindow {
     readonly property point movingMixerSeat: mixerPlugPulled
         ? (mixerGrip.magnet ? patchRegistry.fittedSeat(mixerGrip.magnet, plugScale, false) : mixerGrip.dragSeat)
         : restingMixerSeat
-    readonly property point movingMixerMouth: Qt.point(movingMixerSeat.x + plugAxis.x * (hasMixerPlug ? plugHeadLength - plugScale : 0),
-        movingMixerSeat.y + plugAxis.y * (hasMixerPlug ? plugHeadLength - plugScale : 0))
+    readonly property point movingMixerMouth: Qt.point(drawnSeat.x + plugAxis.x * (hasMixerPlug ? plugHeadLength - plugScale : 0),
+        drawnSeat.y + plugAxis.y * (hasMixerPlug ? plugHeadLength - plugScale : 0))
     Binding {
         target: overlay.deckWindow
         property: overlay.weatherLink ? "weatherCableOtherSeat" : "sysCableOtherSeat"
@@ -221,7 +259,7 @@ PanelWindow {
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
     screen: sourceScreen
-    visible: canReach
+    visible: canReach || paintsClosed
     anchors { top: true; left: true; bottom: true; right: true }
     color: "transparent"
     focusable: false
@@ -261,17 +299,24 @@ PanelWindow {
         // Join beneath a few units of opaque strain relief, not at the last
         // antialiased pixel of the SVG. This leaves the sockets, bends and
         // launcher fallbacks alone, and stays joined with either plug in hand.
-        readonly property point sourceJoin: overlay.useMouth
+        hiddenByCase: overlay.deckChassis.width > 0 && !overlay.freeRun && !overlay.fitted
+            ? Qt.rect(overlay.deckChassis.x - x, overlay.deckChassis.y - y,
+                overlay.deckChassis.width, overlay.deckChassis.height) : Qt.rect(0, 0, 0, 0)
+        hiddenCaseCorner: overlay.deckWindow?.externalCordChassisCorner ?? 0
+        readonly property point sourceJoin: overlay.paintsClosed ? overlay.closedSource : overlay.useMouth
             ? Qt.point(overlay.sourcePoint.x - 4 * startScale * overlay.sourceAxis.x,
                 overlay.sourcePoint.y - 4 * startScale * overlay.sourceAxis.y) : overlay.sourcePoint
-        readonly property point destinationJoin: overlay.directRoute && overlay.hasMixerPlug
-            ? Qt.point(overlay.destinationPoint.x - 4 * endScale * overlay.plugAxis.x,
-                overlay.destinationPoint.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
+        readonly property point destinationJoin: overlay.paintsClosed || (overlay.directRoute && overlay.hasMixerPlug)
+            ? Qt.point(overlay.movingMixerMouth.x - 4 * endScale * overlay.plugAxis.x,
+                overlay.movingMixerMouth.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
-        readonly property var geometry: overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis,
-            destinationJoin, overlay.directRoute ? overlay.plugAxis
-                : overlay.fitRetreat?.axis ?? Qt.point(0, 1)) : null
+        readonly property var geometry: overlay.underOpenDeck
+            ? CordGeometry.underCase(sourceJoin, overlay.sourceAxis, destinationJoin, overlay.plugAxis, overlay.deckChassis)
+            : overlay.paintsClosed
+                ? CordGeometry.solve(sourceJoin, Qt.point(0, 1), destinationJoin, overlay.plugAxis)
+                : overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis, destinationJoin,
+                    overlay.directRoute ? overlay.plugAxis : overlay.fitRetreat?.axis ?? Qt.point(0, 1)) : null
         readonly property var extents: CordGeometry.bounds(geometry, 8 + 3 * Math.max(startScale, endScale))
         x: extents.x
         y: extents.y
@@ -283,16 +328,18 @@ PanelWindow {
     Item {
         id: mixerPlug
         objectName: overlay.weatherLink ? "weatherStationRemovableRadioPlug" : "apolloMixerRemovableSystemPlug"
-        width: overlay.movingPose?.width ?? overlay.plugHeadLength
-        height: overlay.movingPose?.height ?? overlay.plugHeadWidth
-        x: overlay.movingPose?.x ?? (overlay.movingMixerSeat.x - width)
-        y: overlay.movingPose?.y ?? (overlay.movingMixerSeat.y - height / 2)
-        visible: overlay.mixerPlugVisible
+        readonly property var paintPose: overlay.patchRegistry?.pose({point: overlay.drawnSeat,
+            angle: overlay.currentAngle}, overlay.plugHeadWidth, overlay.plugHeadLength) ?? null
+        width: paintPose?.width ?? overlay.plugHeadLength
+        height: paintPose?.height ?? overlay.plugHeadWidth
+        x: paintPose?.x ?? (overlay.drawnSeat.x - width)
+        y: paintPose?.y ?? (overlay.drawnSeat.y - height / 2)
+        visible: overlay.paintsPlug
         Item {
             width: 30
             height: 47
-            x: overlay.movingMixerSeat.x - mixerPlug.x - width / 2
-            y: overlay.movingMixerSeat.y - mixerPlug.y
+            x: overlay.drawnSeat.x - mixerPlug.x - width / 2
+            y: overlay.drawnSeat.y - mixerPlug.y
             transform: [
                 Scale { origin.x: 15; origin.y: 0; xScale: overlay.plugScale; yScale: xScale },
                 Rotation { origin.x: 15; origin.y: 0; angle: overlay.currentAngle }

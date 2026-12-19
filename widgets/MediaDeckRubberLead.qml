@@ -24,6 +24,10 @@ Canvas {
     // Optional seam-local cast from recessed hardware, not a cord fade.
     property rect contactShadowClip: Qt.rect(0, 0, 0, 0)
     onContactShadowClipChanged: requestPaint()
+    property rect hiddenByCase: Qt.rect(0, 0, 0, 0)
+    property real hiddenCaseCorner: 0
+    onHiddenByCaseChanged: requestPaint()
+    onHiddenCaseCornerChanged: requestPaint()
     onStartScaleChanged: requestPaint()
     visible: !!run
 
@@ -186,6 +190,21 @@ Canvas {
         } else {
             spill(startGlow, startScale, true);
             spill(endGlow, endScale, false);
+        }
+
+        const cut = hiddenByCase;
+        if (cut.width > 0 && cut.height > 0) {
+            // This Canvas can be above the deck on a different Wayland layer.
+            // Punch out the physical chamfered hull, not its transparent bounds.
+            const l = cut.x, t = cut.y, r = l + cut.width, b = t + cut.height;
+            const c = Math.min(hiddenCaseCorner, cut.width / 2, cut.height / 2);
+            ctx.globalCompositeOperation = "destination-out";
+            ctx.fillStyle = "white";
+            ctx.beginPath();
+            ctx.moveTo(l+c,t); ctx.lineTo(r-c,t); ctx.lineTo(r,t+c);
+            ctx.lineTo(r,b-c); ctx.lineTo(r-c,b); ctx.lineTo(l+c,b);
+            ctx.lineTo(l,b-c); ctx.lineTo(l,t+c); ctx.closePath();
+            ctx.fill();
         }
     }
 }

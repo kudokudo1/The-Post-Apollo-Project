@@ -199,8 +199,8 @@ PanelWindow {
         // spanning transparent surface never intercept another widget.
         x: Math.floor(appGrip.x)
         y: Math.floor(appGrip.y)
-        width: fullPatch ? Math.ceil(appGrip.width) : 0
-        height: fullPatch ? Math.ceil(appGrip.height) : 0
+        width: appGrip.enabled ? Math.ceil(appGrip.width) : 0
+        height: appGrip.enabled ? Math.ceil(appGrip.height) : 0
         Region {
             x: Math.floor(receiverGrip.x)
             y: Math.floor(receiverGrip.y)
@@ -231,9 +231,11 @@ PanelWindow {
         : null
     MediaDeckRubberLead {
         objectName: "appControlLauncherLooseCable"
-        readonly property var crop: Cord.bounds(lead.closedAppLooseTail, 6)
+        readonly property var crop: Cord.bounds(geometry, 6)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
-        run: Cord.svg(lead.closedAppLooseTail, x, y)
+        run: Cord.svg(geometry, x, y)
+        readonly property var geometry: lead.closedAppLooseTail
+            ? Cord.solve(lead.closedAppLooseTail.a, Qt.point(0,1), appGrip.neck, appGrip.outward) : null
         startScale: lead.scaleFactor; endScale: startScale
     }
     MediaDeckRubberLead {
@@ -270,6 +272,7 @@ PanelWindow {
         id: appGrip
         objectName: "appControlEmpressOutGrip"
         lip: lead.appLip
+        launcherFallback: !!lead.closedAppLooseTail
         outwardSign: 1
         onPressedChanged: if (pressed) lead.activeSide = 1
         Accessible.name: "App Control Empress OUT plug. " + lead.audioNotice
@@ -289,6 +292,9 @@ PanelWindow {
         required property point lip
         required property int outwardSign
         property bool parked: false
+        property bool launcherFallback: false
+        property bool launcherParked: false
+        property point launcherSeat
         property point parkedSeat
         property point pressSeat
         property point movingSeat
@@ -301,7 +307,10 @@ PanelWindow {
         }
         readonly property point outward: Qt.point(outwardSign,0)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
-        readonly property point neutral: parked ? parkedSeat : mountSeat
+        readonly property point neutral: launcherFallback
+            ? (launcherParked ? launcherSeat : Qt.point(lead.closedAppLooseTail.b.x
+                - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y))
+            : parked ? parkedSeat : mountSeat
         readonly property point paintedSeat: {
             if (pulled) return homeSnap ? mountSeat : movingSeat;
             if (!parked || outwardSign < 0 || lead.appReturnProgress <= 0) return neutral;
@@ -315,8 +324,8 @@ PanelWindow {
         y: neutral.y - height / 2
         width: lead.plugLength
         height: lead.plugWidth
-        enabled: lead.fullPatch
-        visible: outwardSign === 1 ? lead.fullPatch || lead.appCanTuck || lead.appLooseReturn || !!lead.deckDockMouth
+        enabled: lead.fullPatch || launcherFallback
+        visible: outwardSign === 1 ? launcherFallback || lead.fullPatch || lead.appCanTuck || lead.appLooseReturn || !!lead.deckDockMouth
             : lead.fullPatch || lead.receiverCanTuck
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)
@@ -330,7 +339,16 @@ PanelWindow {
                 lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
         }
         onPullEnded: (position,dropped) => {
-            if (!dropped || !lead.fullPatch) return;
+            if (!dropped) return;
+            if (launcherFallback) {
+                const face = lead.appLauncherFace;
+                launcherParked = movingSeat.y > face.y + face.height + 10
+                    && Math.hypot(movingSeat.x - face.x - face.width/2, movingSeat.y - face.y - face.height) > 25;
+                launcherSeat = movingSeat;
+                return;
+            }
+            if (!lead.fullPatch) return;
+            launcherParked = false;
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
             const returnsHome = nearHome(position);
@@ -355,7 +373,7 @@ PanelWindow {
             MediaDeckJackContactPin {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
-                visible: (plug.parked || plug.pulled) && !plug.homeSnap
+                visible: (plug.parked || plug.pulled || plug.launcherFallback) && !plug.homeSnap
             }
             MediaDeckJackAccent {
                 anchors.fill: parent

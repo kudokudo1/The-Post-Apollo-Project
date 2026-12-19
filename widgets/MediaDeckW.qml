@@ -1410,6 +1410,22 @@ PanelWindow {
     property bool recorderMemoLatch: false
     property bool recorderTakeBrowserOpen: false
     property bool recorderInputPickerOpen: false
+    property bool recorderOutputPickerOpen: false
+    property string recorderOutputDeviceId: ""
+    function toggleRecorderOutputPicker() {
+        if (!menuOpen || !rightSidePanelOpen || !rightSidePanel.item?.transport) return false;
+        recorderTakeBrowserOpen = false;
+        recorderInputPickerOpen = false;
+        recorderOutputPickerOpen = !recorderOutputPickerOpen;
+        return true;
+    }
+    function chooseRecorderOutput(id) {
+        const owner = rightSidePanel.item?.transport;
+        if (!recorderOutputPickerOpen || owner?.canSelectPlaybackOutput(id) !== true) return false;
+        recorderOutputDeviceId = id;
+        recorderOutputPickerOpen = false;
+        return true;
+    }
     property int recorderInputPosition: 0
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderRockerOverhang: 24
@@ -1446,6 +1462,7 @@ PanelWindow {
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
         recorderTakeBrowserOpen = false;
         recorderInputPickerOpen = false;
+        recorderOutputPickerOpen = false;
     }
     function toggleRightSidePanel() {
         if (!rightSidePanelCanOpen) return false;
@@ -1499,6 +1516,13 @@ PanelWindow {
             y: recorderTab.y + recorderTab.height - 7
             width: recorderTab.visible ? recorderTab.width : 0
             height: 10
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderTopJack.x + 5
+            y: recorderTopJack.y + recorderTopJack.height - 32
+            width: recorderTopJackOutputHit.enabled ? recorderTopJack.width - 10 : 0
+            height: 31
             intersection: Intersection.Combine
         }
         Region {
@@ -1594,6 +1618,7 @@ PanelWindow {
         context: Qt.WindowShortcut
         enabled: deck.menuOpen
         onActivated: {
+            if (deck.recorderOutputPickerOpen) { deck.recorderOutputPickerOpen = false; return; }
             if (deck.recorderInputPickerOpen) { deck.recorderInputPickerOpen = false; return; }
             if (deck.recorderTakeBrowserOpen) { deck.recorderTakeBrowserOpen = false; return; }
             if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
@@ -2025,8 +2050,10 @@ PanelWindow {
             visible: micPickHit.enabled && (recorderHangingMic.hoverAccent || pressedPaint)
         }
         function openOrClosePicker() {
-            if (deck.recorderInputPickerOpen || canToggleInputPicker)
+            if (deck.recorderInputPickerOpen || canToggleInputPicker) {
+                deck.recorderOutputPickerOpen = false;
                 deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
+            }
         }
         activeFocusOnTab: visible && canToggleInputPicker
         Accessible.role: Accessible.Button
@@ -2332,15 +2359,17 @@ PanelWindow {
         }
     }
 
-    // The plugged-in jack artwork is shared, but only the main deck owns Output.
+    // Same plug art; this jack opens only the saved-take player's output picker.
     Item {
         id: recorderTopJack
         objectName: "mediaDeckRecorderTopJack35mm"
         width: 30
-        readonly property int cordLength: Math.max(0, Math.min(18, rightSidePanel.y + 4 - deck.jackHeadHeight))
+        // The SVG has a transparent first pixel above its metal collar.
+        readonly property real seatY: rightSidePanel.y + 1
+        readonly property int cordLength: Math.max(0, Math.min(18, seatY - deck.jackHeadHeight))
         height: deck.jackHeadHeight + cordLength
         x: recorderTab.x + recorderTab.width + 7
-        y: rightSidePanel.y + 4 - height
+        y: seatY - height
         rotation: 180
         z: 1
         visible: recorderTab.visible
@@ -2356,6 +2385,30 @@ PanelWindow {
             grainObjectName: "mediaDeckRecorderTopJackGrain"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
+        }
+        ExternalHoverBleed {
+            anchors.fill: recorderTopJackOutputHit
+            corner: 4
+            pressedPaint: recorderTopJackOutputHit.pressed
+            visible: recorderTopJackOutputHit.enabled && (recorderTopJackOutputHit.containsMouse || pressedPaint)
+        }
+        MouseArea {
+            id: recorderTopJackOutputHit
+            objectName: "mediaDeckPx7OutputJack"
+            x: 5; y: 1
+            width: parent.width - 10
+            height: 31
+            enabled: recorderTopJack.visible && !!rightSidePanel.item?.transport
+            hoverEnabled: enabled
+            activeFocusOnTab: enabled
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Choose PX-7 playback output"
+            Accessible.onPressAction: if (enabled) deck.toggleRecorderOutputPicker()
+            Keys.onReturnPressed: if (enabled) deck.toggleRecorderOutputPicker()
+            Keys.onSpacePressed: if (enabled) deck.toggleRecorderOutputPicker()
+            onClicked: deck.toggleRecorderOutputPicker()
         }
     }
 
@@ -2898,7 +2951,7 @@ PanelWindow {
         Canvas {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
-            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
+            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6
@@ -3166,7 +3219,7 @@ PanelWindow {
             id: reelPointer
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderJogWheel" : ""
             anchors.fill: takeReel
-            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
+            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
             enabled: visible && deck.rightSidePanelOpen
             acceptedButtons: Qt.LeftButton
             preventStealing: true
@@ -3335,7 +3388,7 @@ PanelWindow {
             id: reelTakeScreen
             objectName: "mediaDeckRecorderRoundTakeScreen"
             anchors.fill: takeReel
-            active: moduleFace.showsTransport && deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
+            active: moduleFace.showsTransport && deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
             visible: active
             sourceComponent: Item {
                 readonly property var takePort: recorderControls.item
@@ -3453,6 +3506,92 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: deck.recorderTakeBrowserOpen = false
+                        }
+                    }
+                }
+            }
+        }
+
+        Loader {
+            id: reelOutputScreen
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7RoundOutputScreen" : ""
+            anchors.fill: takeReel
+            active: moduleFace.showsTransport && deck.recorderOutputPickerOpen
+            visible: active
+            sourceComponent: Item {
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "#100617"
+                    border.color: Qt.alpha(Colors.cyan, 0.56)
+                }
+                Column {
+                    anchors.centerIn: parent
+                    width: Math.floor(parent.width * 0.67)
+                    height: Math.floor(parent.height * 0.62)
+                    spacing: 2
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "PX-7 OUTPUT"
+                        color: Colors.cyan
+                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelOutputScreen.width * 0.063)))
+                    }
+                    ListView {
+                        objectName: "mediaDeckPx7OutputChoices"
+                        width: parent.width
+                        height: Math.max(20, parent.height - 36)
+                        clip: true
+                        spacing: 2
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: recorderControls.item?.playbackOutputChoices || []
+                        delegate: Rectangle {
+                            id: outputRow
+                            required property var modelData
+                            width: ListView.view ? ListView.view.width : 0
+                            height: Math.max(16, Math.min(24, Math.floor(reelOutputScreen.width * 0.11)))
+                            readonly property bool selected: deck.recorderOutputDeviceId === modelData.deviceId
+                            radius: 2
+                            color: selected ? "#492852" : outputClick.containsMouse ? "#362141" : "#211129"
+                            border.color: selected ? Colors.cyan : "#574461"
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: modelData.label
+                            Accessible.onPressAction: deck.chooseRecorderOutput(modelData.deviceId)
+                            Keys.onReturnPressed: deck.chooseRecorderOutput(modelData.deviceId)
+                            Keys.onSpacePressed: deck.chooseRecorderOutput(modelData.deviceId)
+                            Text {
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 4 }
+                                text: (outputRow.selected ? "› " : "  ") + outputRow.modelData.label
+                                color: outputRow.selected ? Colors.cyan : "#ded1e6"
+                                elide: Text.ElideRight
+                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelOutputScreen.width * 0.053)))
+                            }
+                            MouseArea {
+                                id: outputClick
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: deck.chooseRecorderOutput(outputRow.modelData.deviceId)
+                            }
+                        }
+                    }
+                    Text {
+                        objectName: "mediaDeckPx7OutputPickerBack"
+                        width: parent.width
+                        height: Math.max(14, paintedHeight + 2)
+                        text: "‹ BACK"
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelOutputScreen.width * 0.053)))
+                        color: Colors.cyan
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close PX-7 output picker"
+                        Accessible.onPressAction: deck.recorderOutputPickerOpen = false
+                        Keys.onReturnPressed: deck.recorderOutputPickerOpen = false
+                        Keys.onSpacePressed: deck.recorderOutputPickerOpen = false
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: deck.recorderOutputPickerOpen = false
                         }
                     }
                 }
@@ -3912,7 +4051,8 @@ PanelWindow {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"
                 panelOpen: deck.menuOpen && deck.rightSidePanelOpen
-                takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
+                takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
+                requestedOutputId: deck.recorderOutputDeviceId
                 recordPort: sideRecorderCapture
                 material: deck.plasticMaterial
                 capColor: mixerFace.anodizedBlack

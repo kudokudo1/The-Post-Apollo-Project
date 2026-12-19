@@ -4051,7 +4051,7 @@ PanelWindow {
             width: Math.max(16, Math.min(31, Math.round(moduleFace.width * 0.108)))
             height: width
             x: Math.round(moduleFace.width * 0.12 - width / 2)
-            y: Math.round(moduleFace.height * 0.69 - height / 2) + 10
+            y: Math.round(moduleFace.height * 0.69 - height / 2)
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {

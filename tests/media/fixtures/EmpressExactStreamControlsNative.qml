@@ -34,10 +34,12 @@ ShellRoot {
     function click(key) { input.mouseClick(key,key.width/2,key.height/2); }
     function clickHush(key) {
         const nextInk = deck.empressStream.muted ? Shared.Colors.green : Shared.Colors.red;
+        const currentInk = deck.empressStream.muted ? Shared.Colors.red : Shared.Colors.green;
         input.mousePress(key, key.width/2, key.height/2);
         if (!h.check(key.pressed
                 && Qt.colorEqual(h.find(key,"mediaDeckHushMuteArtwork").ink, Shared.Colors.black)
-                && Qt.colorEqual(key.contentGlowColor, nextInk),
+                && Qt.colorEqual(key.contentGlowColor, nextInk)
+                && Qt.colorEqual(key.roundMoldedOuterGlowColor, currentInk),
                 "held hush art goes black and the glow previews the next state")) return false;
         input.mouseRelease(key, key.width/2, key.height/2);
         return true;
@@ -81,10 +83,10 @@ ShellRoot {
                         && !h.find(upper,"mediaDeckEmpressAudio_volume")
                         && !h.find(upper,"mediaDeckEmpressAudio_mute"),
                         "screen no longer duplicates the lower keys")) return;
-                if (!h.check(mute.parent === gain && star && mute.width === star.width
-                        && mute.height === star.height && mute.x + mute.width + 4 === fader.x
+                if (!h.check(mute.parent === gain && star && mute.width > star.width
+                        && mute.height === mute.width && mute.x + mute.width + 4 === fader.x
                         && hush?.symbol === "hush",
-                        "mini hush key sits to the left of the volume slider")) return;
+                        "enlarged circular hush key sits to the left of the volume slider")) return;
                 if (!h.check(choose && choose.moldedInkStates && choose.available
                         && Math.abs(choose.mapToItem(fader,0,choose.height/2).y-fader.height/2)<0.6,
                         "molded lower chooser is vertically centered on the volume rail")) return;
@@ -97,7 +99,7 @@ ShellRoot {
                 if (!h.check(a.audio.volume===h.originalA && b.audio.volume===h.originalB
                         && a.audio.muted===h.originalMuteA && b.audio.muted===h.originalMuteB, "writes on selection")) return;
                 h.serial=String(a.properties["object.serial"]);
-                if (!h.check(fader.enabledSlider && mute.available && Qt.colorEqual(h.find(mute,"mediaDeckHushMuteArtwork").ink, Shared.Colors.green) && Qt.colorEqual(mute.idleBorderColor, Shared.Colors.red), "lower fader and hush become interactive")) return;
+                if (!h.check(fader.enabledSlider && mute.available && Qt.colorEqual(h.find(mute,"mediaDeckHushMuteArtwork").ink, Shared.Colors.green) && Qt.colorEqual(mute.idleBorderColor, Shared.Colors.green), "lower fader and hush become interactive")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 if (!h.check(track && track.width>24, "native horizontal track missing")) return;
                 input.mousePress(track,track.width-2,track.height/2);

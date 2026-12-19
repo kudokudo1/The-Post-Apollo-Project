@@ -117,7 +117,7 @@ test("control bay exposes four explicit browser actions beside the track and thu
     assert.match(ui, /case "Y": deckHost\.navigationZone = \(deckHost\.navigationZone \+ 1\) % 3/);
     const lamps = deck.slice(deck.indexOf("id: browserViewLamps"), deck.indexOf("id: modeRow"));
     assert.match(lamps, /model: \["Source", "Results", "Now"\]/);
-    assert.match(lamps, /readonly property bool lit: deck\.menuOpen && deck\.transportMode === "mpd"\s*&& deck\.navigationZone === index/);
+    assert.match(lamps, /readonly property bool lit: deck\.menuOpen && deck\.transportMode === "mpd"\s*&& \(deck\.deckQueueOpen \? deck\.deckQueueViewZone : deck\.navigationZone\) === index/);
     assert.match(lamps, /Accessible\.name: modelData/);
     const hiddenMetrics = ui.slice(ui.indexOf("id: viewMetrics"), ui.indexOf("id: resultsPrefix"));
     assert.match(hiddenMetrics, /visible: false/);
@@ -128,7 +128,7 @@ test("control bay exposes four explicit browser actions beside the track and thu
     assert.match(ui, /case "B": deckHost\.navigationZone--/);
     assert.match(ui, /case "X": deckHost\.enterHighlighted\(\)/);
     assert.match(deck, /browserLoadCandidate: navigationZone !== 1 \? null/);
-    assert.match(deck, /queueFromBrowser\(headless, ref\)/);
+    assert.match(deck, /queueFromBrowser\(headless, ref, favoritesView\)/);
     assert.doesNotMatch(ui, /issue\("play"/);
 });
 
@@ -141,7 +141,7 @@ test("search is in the control bay and display results remain read-only", () => 
     assert.match(deck, /function tuneToGroup\(index\)/);
     assert.match(deck, /function highlightRow\(index\)/);
     assert.match(deck, /function enterHighlighted\(\)/);
-    assert.match(bridge, /function loadMedia\(ref\)/);
+    assert.match(bridge, /function loadMedia\(ref, favorite\)/);
     assert.match(bridge, /issue\("load", \["--uri", ref\.id, "--source", ref\.source\]\)/);
     assert.doesNotMatch(deck, /WlrKeyboardFocus\.Exclusive/);
 });
@@ -154,8 +154,8 @@ test("Escape notifies the owning dock without severing the panel's binding", () 
     assert.match(mediaDock, /mediaRoot\.deckOpen\s*=\s*!mediaRoot\.deckOpen/);
     assert.match(mediaDock, /MediaDeckW\s*\{\s*id:\s*deckPanel\b[\s\S]*?menuOpen:\s*mediaRoot\.deckOpen\s*onCloseRequested:\s*mediaRoot\.deckOpen\s*=\s*false/);
     assert.match(deck, /signal closeRequested\(\)/);
-    assert.match(deck, /Shortcut\s*\{\s*sequence:\s*"Esc"\s*context:\s*Qt\.WindowShortcut\s*enabled:\s*deck\.menuOpen\s*onActivated:\s*if \(!deckFrame\.dismissMenus\(\)\) deck\.closeRequested\(\)/);
-    assert.match(deck, /if\s*\(event\.key\s*===\s*Qt\.Key_Escape\)\s*\{\s*if \(!deckFrame\.dismissMenus\(\)\) deck\.closeRequested\(\);\s*event\.accepted\s*=\s*true;\s*return;/);
+    assert.match(deck, /Shortcut\s*\{\s*sequence:\s*"Esc"\s*context:\s*Qt\.WindowShortcut\s*enabled:\s*deck\.menuOpen\s*onActivated:\s*\{[\s\S]*?if \(!deck\.dismissHifiScreenOrMenus\(\)\) deck\.closeRequested\(\);/);
+    assert.match(deck, /if\s*\(event\.key\s*===\s*Qt\.Key_Escape\)\s*\{\s*if \(!deck\.dismissHifiScreenOrMenus\(\)\) deck\.closeRequested\(\);\s*event\.accepted\s*=\s*true;\s*return;/);
     assert.doesNotMatch(deck, /\bdeck\.menuOpen\s*=/,
         "a direct write to the bound child would break dock-to-panel sync");
     assert.match(deck, /visible:\s*menuOpen/);
@@ -202,8 +202,8 @@ test("analog controls follow slider, face keys, thumbstick order", () => {
 
 test("SEARCH and source button positions are swapped, input uses magenta and the Post Apollo writing caret", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
-    assert.match(ui, /id:\s*searchKey[\s\S]*?anchors \{ left: parent\.left/);
-    assert.match(ui, /id:\s*sourceKey[\s\S]*?anchors \{ right: parent\.right/);
+    assert.match(ui, /id:\s*searchKey[\s\S]*?x:\s*Number\.isFinite\(bay\.searchKeyCenterX\)/);
+    assert.match(ui, /id:\s*sourceKey[\s\S]*?right:\s*bay\.hasQueue \? queueKey\.left : parent\.right/);
     assert.match(ui, /left: searchKey\.right; right: sourceKey\.left/);
     assert.match(ui, /PlasticEngravedInset\s*\{\s*id:\s*searchCut[\s\S]*?anchors\.fill:\s*queryBezel[\s\S]*?ink:\s*Colors\.magenta[\s\S]*?lipWidth:\s*searchInput\.activeFocus/);
     assert.match(ui, /id:\s*searchInput[\s\S]*?color:\s*Colors\.magenta/);
@@ -214,7 +214,12 @@ test("SEARCH and source button positions are swapped, input uses magenta and the
 
 test("browser action controls retain ordinary ActionButton variants", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
-    assert.equal((ui.match(/ActionButton\s*\{/g) || []).length, 4);
+    // Other local actions may be added; the source and search must remain
+    // ordinary ActionButtons and not silently swap to a different control.
+    for (const id of ["sourceKey", "searchKey"]) {
+        const item = ui.lastIndexOf("ActionButton {", ui.indexOf("id: " + id));
+        assert.ok(item >= 0 && ui.slice(item, ui.indexOf("id: " + id)).includes("plasticMaterial:"));
+    }
     assert.doesNotMatch(ui, /selected:\s*bay\.deckHost\.navigationZone/);
     assert.doesNotMatch(ui, /destructive:\s*true|variant:\s*"special"/);
     assert.match(ui, /id:\s*sourceKey[\s\S]*?onTriggered:\s*bay\.deckHost\.toggleCatalogSource/);
@@ -230,7 +235,7 @@ test("radio directory supports paging and station-specific guarded loading", () 
     assert.match(deck, /controller\.loadMedia\(ref, favorite\)/);
     assert.match(deck, /headless\.browse\.nextCursor/);
     assert.match(ui, /label: "NEXT 50"/);
-    assert.match(ui, /onClicked: bay\.deckHost\.nextRadioPage\(\)/);
+    assert.match(ui, /onClicked: if \(available\) bay\.deckHost\.nextRadioPage\(\)/);
     assert.match(ui, /modeName: bay\.deckHost\.catalogSource === "youtube"/);
     assert.match(bridge, /source !== "radio-browser"/);
     assert.match(bridge, /ref\.source !== "radio-browser"/);
@@ -290,7 +295,7 @@ test("DW6r shared Media Deck chrome keeps dock authority and all section heights
     assert.match(deck, /WindowPanelFrame\s*\{\s*id: deckFrame/);
     assert.match(deck, /managed: true/);
     assert.match(deck, /chassisHeight: panelHeight \+ managedHeaderHeight/);
-    assert.match(deck, /implicitHeight: chassisHeight \+ castTop \+ castBottom/);
+    assert.match(deck, /implicitHeight: chassisHeight \+ castTop \+ surfaceBottom/);
     assert.match(deck, /anchors.topMargin: deck.contentInset \+ deck.managedHeaderHeight/);
     assert.match(deck, /onManagedCloseRequested: deck.closeRequested\(\)/);
     assert.match(deck, /sizeOptions: \[\{ id: "fixed", label: "STANDARD" \}\]/);
@@ -317,7 +322,9 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(panelBody, /id: hifiSetup[\s\S]*?material: deck\.plasticMaterial/);
     assert.equal((panelBody.match(/\bplasticMaterial\b/g) || []).length, 1);
     const rail = middle.slice(railStart, railEnd);
-    assert.match(rail, /mediaDeckEmpressAudio_[\s\S]*?plasticMaterial:/);
+    const hush = fs.readFileSync(path.join(base, "widgets/MediaDeckHushMuteKey.qml"), "utf8");
+    assert.match(hush, /plasticMaterial: muteKey\.volumeActionPlastic/);
+    assert.match(hush, /ticket === target && pressedMuted === muted/);
     assert.doesNotMatch(rail, /PlasticTopDeck|PlasticGrain/);
     assert.match(middle, /id: grooveCassette/);
     assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
@@ -325,7 +332,10 @@ test("media plastic is one full housing behind opaque screen pockets and control
     assert.match(controls, /fillVisible: false\s*borderVisible: false/);
     assert.match(controls, /objectName: "mediaDeckControlMountingWell"[\s\S]*?backingEnabled: !deck\.moldedTransportControls[\s\S]*?visible: backingEnabled && modelData\.visible/);
     assert.match(controls, /moldedKeys: deck\.moldedTransportControls/);
-    assert.match(deck, /id: empressAudioRail[\s\S]*?visible: deck\.transportMode === "mpris"[\s\S]*?onClicked: \{[\s\S]*?stream\.toggleMute/);
+    assert.match(rail, /visible: deck\.transportMode === "mpris"/);
+    const externalGain = fs.readFileSync(path.join(base, "widgets/MediaDeckMprisStreamGain.qml"), "utf8");
+    assert.match(deck, /sourceComponent: MediaDeckMprisStreamGain\s*\{/);
+    assert.match(externalGain, /MediaDeckHushMuteKey\s*\{[\s\S]*?target:[^\n]+gain\.ticket[\s\S]*?onToggleRequested: .*gain\.toggleMute\(\)/);
     assert.doesNotMatch(controls, /temporary_audio_test/);
     assert.match(controls, /PlaybackTransportKey\s*\{[\s\S]*?compactMaterial: deck\.plasticMaterial/);
     assert.match(controls, /onContextTriggered:[\s\S]*?\} else deck\.runTransport\(modelData\.action\)/);
@@ -338,9 +348,9 @@ test("media plastic is one full housing behind opaque screen pockets and control
 });
 
 test("catalog navigation cannot change the exact routed transport or dedicated gain", () => {
-    assert.match(deck, /property var headless: \(catalogSource === "local-mpd"/);
-    assert.match(deck, /property var playbackController: loadedMpdRoute === "shared"/);
-    assert.match(deck, /monitoring: deck\.menuOpen && visible && enabled && deck\.playbackController === ownedMpd && ownedMpd\.permittedRoute/);
+    assert.match(deck, /property var headless: splitRadioView \? splitRadioMpd : splitLibraryView \? ownedMpd\s*: \(catalogSource === "local-mpd"/);
+    assert.match(deck, /property var playbackController: splitRadioView \? splitRadioMpd : splitLibraryView \? ownedMpd\s*: loadedMpdRoute === "shared"/);
+    assert.match(deck, /monitoring: deck\.menuOpen && visible && !deck\.weatherBrowserVisible\s*&& \(deck\.splitRadioView \? splitRadioMpd\.permittedRoute\s*: deck\.playbackController === ownedMpd && ownedMpd\.permittedRoute/);
     assert.match(deck, /controller === ownedMpd && ref\.source !== "local-mpd"/);
     assert.match(deck, /current\.state !== "stop" && current\.state !== "unloaded"/);
     assert.match(deck, /!exactRoute \|\| !validIdentity \|\| !matchesLoadRef\(acknowledged, expected\)/);
@@ -361,6 +371,7 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
         refresh() {calls.push("snapshot")}};
     const owned = {permittedRoute:true,routeKey:"owned:peer",loadMedia() {calls.push("load");return true}};
     const ctx = vm.createContext({ownedMpd:owned,playbackController:old,verifiedGuardedRadio:true,
+        splitRadioMpd:{}, splitLibraryView:false,
         requestedGuardedRadio:true,requestedGuardedPreset:false,
         pendingLoadController:null,pendingLoadRef:null,pendingLoadRouteKey:"",loadedMpdRoute:"",
         loadGuardStatus:"",lastLoadGuardProbeAt:0,lastLoadGuardProbeKey:"",
@@ -405,10 +416,12 @@ test("Deck refuses unknown, stale or active routes and only cues a fresh stopped
 
 test("Unopened dedicated preference cannot block the first shared source; established custody stays pinned", () => {
     const vm = require("node:vm");
-    const expression = /readonly property var playbackController: ([^\n]+\n\s*:[^\n]+)/.exec(deck)[1];
-    const ownedMpd={permittedRoute:false},sharedMpd={};
-    const current = (loadedMpdRoute, dedicatedConfigured) =>
-        vm.runInNewContext(expression,{ownedMpd,sharedMpd,loadedMpdRoute,dedicatedConfigured});
+    const expression = /readonly property var playbackController: ([^\n]+(?:\n\s*:[^\n]+)+)/.exec(deck)[1];
+    const ownedMpd={permittedRoute:false},sharedMpd={},splitRadioMpd={};
+    const current = (loadedMpdRoute, dedicatedConfigured, splitRadioView=false, splitLibraryView=false) =>
+        vm.runInNewContext(expression,{ownedMpd,sharedMpd,splitRadioMpd,loadedMpdRoute,dedicatedConfigured,splitRadioView,splitLibraryView});
+    assert.equal(current("shared", true, true), splitRadioMpd);
+    assert.equal(current("shared", true, false, true), ownedMpd);
     assert.equal(current("",true),sharedMpd);
     assert.equal(current("owned",true),ownedMpd);
     ownedMpd.permittedRoute=true;
@@ -426,12 +439,13 @@ test("Weather browser only observes its separate owner and opens the original We
     assert.match(observation, /Object\.freeze\(\{attached, playing, state:playing \? state : "idle", level\}\)/);
     assert.doesNotMatch(observation, /\b(peer|queueId|stageId|ref|transport|start|setGain)\b/);
     const mountedWeather = deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"), deck.indexOf("component HiFiScreenText"));
-    assert.match(mountedWeather, /label: "OPEN WEATHER RADIO"/);
-    assert.match(mountedWeather, /panel\.openRequested\(\)/);
-    assert.match(deck, /onOpenRequested: deck\.openWeatherRadio\(\)/);
+    assert.doesNotMatch(mountedWeather, /OPEN WEATHER RADIO|openRequested\(/);
+    assert.match(deck, /rightActionLabel: deck\.weatherBrowserVisible \? "OPEN WEATHER RADIO" : "FOLDER"/);
+    assert.match(deck, /onRightActionRequested: \{\s*if \(deck\.weatherBrowserVisible\) deck\.openWeatherRadio\(\)/);
+    assert.match(deck, /function openWeatherRadio\(\) \{\s*if \(!menuOpen \|\| !weatherBrowserVisible\) return false;\s*weatherRadioOpenRequested\(\)/);
     assert.match(shell, /onWeatherRadioOpenRequested: weatherStationWindow\.openNotificationView\("radio"\)/);
     assert.doesNotMatch(deck, /mediaDeckWeatherRadioFader|weatherRadioGain:/);
-    assert.match(media, /automaticSetupAllowed: !deckPanel\.passiveLibraryReturn/);
+    assert.match(media, /automaticSetupAllowed: !deckPanel\.splitHifiPlayers && !deckPanel\.passiveLibraryReturn/);
     assert.match(setup, /if \(!automaticSetupAllowed \|\| !localOpen \|\| !librarySelected/);
     assert.match(setup, /function startSelection\(folder, output, auto\) \{/);
     assert.doesNotMatch(setup.slice(setup.indexOf("function startSelection"), setup.indexOf("function startFromLibrary")),
@@ -443,13 +457,16 @@ test("Weather scope opts the same lower keys into exact held transport, with no 
     const key=fs.readFileSync(path.join(base,"components/DeckButton.qml"), "utf8");
     const widget=deck.slice(deck.indexOf("component MediaDeckWeatherRadioMode"),deck.indexOf("component HiFiScreenText"));
     assert.doesNotMatch(widget,/WeatherTransport_|PLAY WEATHER|PAUSE WEATHER|STOP WEATHER|controller\.request/);
-    assert.match(widget,/label: "OPEN WEATHER RADIO"/);
+    assert.match(deck,/rightActionLabel: deck\.weatherBrowserVisible \? "OPEN WEATHER RADIO" : "FOLDER"/);
     assert.match(deck,/weatherBrowserVisible && \["play", "pause", "stop"\]\.includes\(modelData\.action\)/);
     assert.match(deck,/canControl: deck\.weatherBrowserVisible \? !!weatherTicket/);
     assert.match(deck,/if \(context\.weather\) \{[\s\S]*?context\.target\.request\(modelData\.action, context\.ticket\);\s*\} else deck\.runTransport/);
-    assert.match(deck,/function runTransport\(action\) \{\s*if \(weatherBrowserVisible\) return/);
+    const transport = deck.slice(deck.indexOf("function runTransport(action)"), deck.indexOf("property real displayHeightShare"));
+    assert.match(transport,/if \(weatherBrowserVisible\) return;[^\n]*\n\s*if \(transportMode === "mpris"\)/);
+    assert.match(deck,/onCatalogSourceChanged:\s*\{[\s\S]*?if \(weatherBrowserVisible\) deckQueueOpen = false;/);
+    assert.match(deck,/readonly property bool libraryFavoritesView: catalogSource === "library-favorites"/);
     assert.match(deck,/exposed: deck\.menuOpen && !deck\.weatherBrowserVisible/);
-    assert.match(deck,/enabled: !deck\.weatherBrowserVisible\s+monitoring: .*enabled/);
+    assert.match(deck,/monitoring: deck\.menuOpen && visible && !deck\.weatherBrowserVisible/);
     assert.match(key,/property bool pinActivation: false/);
     assert.match(key,/heldContext = activationContext/);
     assert.match(key,/onActivationContextChanged: cancelActivation\(\)/);

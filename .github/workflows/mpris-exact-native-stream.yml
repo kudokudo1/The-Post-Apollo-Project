@@ -106,7 +106,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False pipewire pipewire-utils wireplumber sway quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtwayland qt6-qt5compat qt6-qtsvg git util-linux python3 python3-dbus python3-gobject dbus-daemon mesa-dri-drivers
+          dnf install -y --setopt=install_weak_deps=False pipewire pipewire-utils wireplumber sway quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qtwayland qt6-qt5compat qt6-qtsvg git util-linux python3 python3-dbus python3-gobject dbus-daemon mesa-dri-drivers
       - uses: actions/checkout@v4
       - name: Verify Empress mute and volume never retarget a replacement
         run: |

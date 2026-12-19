@@ -18,7 +18,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-dbus python3-gobject-base dbus-daemon diffutils git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-dbus python3-gobject-base dbus-daemon diffutils git
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -172,21 +172,36 @@ jobs:
                           return;
                       }
                       if (fixture.step === 0) {
-                          const next = fixture.find(root, "label", "NEXT PLAYER");
-                          if (!next || !next.visible || !next.available) return;
-                          pointer.mouseClick(next, next.width / 2, next.height / 2);
+                          const mode = fixture.find(root, "label", "USE MPRIS");
+                          if (!mode || !mode.visible || !mode.available) return;
+                          pointer.mouseClick(mode, mode.width / 2, mode.height / 2);
+                          fixture.step++;
+                          return;
+                      }
+                      if (fixture.step === 1) {
+                          const chooser = fixture.find(root, "objectName", "mpris-choose-player");
+                          if (!chooser || !chooser.visible || !chooser.available) return;
+                          pointer.mouseClick(chooser, chooser.width / 2, chooser.height / 2);
+                          fixture.step++;
+                          return;
+                      }
+                      if (fixture.step === 2) {
+                          const gain = fixture.find(root, "objectName", "mediaDeckEmpressStreamGain");
+                          const brave = gain?.players.find(player => player.dbusName === "org.mpris.MediaPlayer2.brave");
+                          if (!brave || !gain.pickPlayer(brave)) return;
                           fixture.step++;
                           return;
                       }
                       if (deck.transportMode !== "mpris" ||
                               deck.hubSelectedMprisBusName !== "org.mpris.MediaPlayer2.brave") return;
                       const actions = ["pause", "play", "previous", "next", "rewind5", "forward5", "stop"];
-                      if (fixture.step > actions.length) {
+                      const action = actions[fixture.step - 3];
+                      if (!action) {
                           console.info("HIFI_D_BUS_POINTER_PASS");
                           Qt.quit();
                           return;
                       }
-                      const key = fixture.find(root, "objectName", "mediaDeckTransportKey_" + actions[fixture.step - 1]);
+                      const key = fixture.find(root, "objectName", "mediaDeckTransportKey_" + action);
                       if (!key || !key.visible || !key.enabled || !key.available) return;
                       pointer.mouseClick(key, key.width / 2, key.height / 2);
                       fixture.step++;

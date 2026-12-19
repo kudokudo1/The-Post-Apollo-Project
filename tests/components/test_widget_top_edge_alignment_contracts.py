@@ -45,12 +45,17 @@ assert "implicitHeight: frameHeight + frameTopInset + glowGutter" in time
 assert "{ width: 432, height: 790 }" in time
 
 assert "property int panelTopMargin: 9" in deck
-assert "        top: panelTopMargin" in deck
+# The Wayland surface starts above the visible chassis to draw its shadow.
+# The subtract/add pair keeps the actual deck top at panelTopMargin.
+assert "        top: panelTopMargin - castTop" in deck
+assert "readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))" in deck
 deck_frame = re.search(r"(?m)^    WindowPanelFrame \{\n(?P<body>[\s\S]*?)^    \}", deck)
 assert deck_frame is not None
-assert re.search(r"(?m)^        id:\s*deckFrame\s*$", deck_frame["body"])
-assert re.search(r"(?m)^        anchors\.fill:\s*parent\s*$", deck_frame["body"])
-assert "property int panelHeight: 850" in deck
+frame = deck_frame["body"]
+assert re.search(r"(?m)^        id:\s*deckFrame\s*$", frame)
+assert re.search(r"(?m)^        anchors\s*\{[^}]*top:\s*parent\.top(?:\s*[;}])", frame)
+assert re.search(r"(?m)^        anchors\.topMargin:\s*deck\.castTop\s*$", frame)
+assert re.search(r"(?m)^    property int panelHeight:\s*850 \+ extraScreenGap\s*$", deck)
 
 # Weather Station still starts at its 1000x700 compact frame, with the same
 # visible 9px top inset. Manual arrows now own its optional larger sizes.

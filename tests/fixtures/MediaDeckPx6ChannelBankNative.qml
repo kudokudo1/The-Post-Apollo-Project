@@ -97,7 +97,7 @@ ShellRoot {
             monitoring: true
             screenWidth: 38
             jackPitch: 19
-            firstJackCenter: 41
+            firstJackCenter: 60
             outputJackCenter: 136
             insetPlastic: ({base:"#24182f",edge:"#503b60",highlight:"#765c87",recess:"#100916",
                 shallowSliderBevel:true,deeperInnerCornerFacets:true,solidUnpowered:true})

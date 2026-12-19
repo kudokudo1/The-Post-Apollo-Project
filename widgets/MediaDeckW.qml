@@ -2729,6 +2729,12 @@ PanelWindow {
                         ? recorderTopJack.objectName : ""});
             }
         }
+        if (hifiSpeakerAux.visible) {
+            rows.push({id: "hifi:speaker-aux", role: "in",
+                point: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
+                    dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height / 2),
+                angle: 0, visible: true, occupant: ""});
+        }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
         return rows;

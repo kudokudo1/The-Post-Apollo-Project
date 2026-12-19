@@ -1605,7 +1605,11 @@ PanelWindow {
     readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
-    readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, sideMixerCanOpen
+    readonly property int receiverSocketOverhang: !receiverSurfaceReserved || receiverBayOpenHeight < 32 ? 0
+        : shadowOutputWidth > 0
+            ? Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
+            : 10
+    readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, receiverSocketOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
@@ -5177,6 +5181,38 @@ PanelWindow {
         }
     }
 
+    // Metal receptacles are mounted on the receiver wall, not the face.
+    // Clip their fixed row with the moving receiver instead of resizing it.
+    Item {
+        id: receiverSocketBank
+        objectName: "mediaDeckReceiverSocketBank"
+        x: deckFrame.x + deckFrame.width - 1
+        y: deckFrame.y + deckSections.y + receiverSection.y
+        width: deck.receiverSocketOverhang + 1
+        height: receiverSection.height
+        visible: deck.menuOpen && height > 0 && deck.receiverSocketOverhang >= 3
+        clip: true
+        enabled: false
+        readonly property int sockets: 6
+        readonly property int socketPitch: Math.floor((deck.receiverBayOpenHeight - 8) / sockets)
+        readonly property int socketHeight: Math.min(17, Math.max(1, socketPitch - 2))
+
+        Repeater {
+            model: receiverSocketBank.sockets
+            Image {
+                required property int index
+                objectName: "mediaDeckReceiverFixedSocket_" + index
+                width: Math.min(receiverSocketBank.width, Math.max(4, Math.round(height * .68)))
+                height: receiverSocketBank.socketHeight
+                y: 4 + index * receiverSocketBank.socketPitch
+                source: "../assets/icons/hifi-fixed-jack-socket.svg"
+                fillMode: Image.Stretch
+                sourceSize: Qt.size(width * 2, height * 2)
+                smooth: true
+            }
+        }
+    }
+
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"
@@ -5737,47 +5773,6 @@ PanelWindow {
                 fillVisible: false
                 borderVisible: false
                 clip: true
-
-                // Fixed receptacles in the plastic, independent of any plug or route.
-                Rectangle {
-                    id: receiverSocketBank
-                    objectName: "mediaDeckReceiverSocketBank"
-                    parent: receiverSection
-                    anchors { right: parent.right; rightMargin: 5; top: parent.top; topMargin: 6 }
-                    readonly property int sockets: 6
-                    readonly property int columns: height >= 112 ? 1 : 2
-                    readonly property int rows: Math.ceil(sockets / columns)
-                    readonly property int spacing: columns === 1 ? 3 : 2
-                    readonly property int socketHeight: Math.min(20,
-                        Math.max(4, Math.floor((height - 6 - (rows - 1) * spacing) / rows)))
-                    readonly property int socketWidth: Math.max(4, Math.round(socketHeight * 22 / 26))
-                    width: 8 + columns * socketWidth + (columns - 1) * spacing
-                    height: Math.max(0, deck.receiverBayOpenHeight - 12)
-                    visible: receiverSection.visible && height >= 20
-                    enabled: false
-                    radius: 3
-                    color: "#170e1d"
-                    border.width: 1
-                    border.color: deck.housingMaterial.edge
-
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: receiverSocketBank.columns
-                        spacing: receiverSocketBank.spacing
-                        Repeater {
-                            model: receiverSocketBank.sockets
-                            Image {
-                                required property int index
-                                objectName: "mediaDeckReceiverFixedSocket_" + index
-                                width: receiverSocketBank.socketWidth
-                                height: receiverSocketBank.socketHeight
-                                source: "../assets/icons/hifi-fixed-jack-socket.svg"
-                                sourceSize: Qt.size(width * 2, height * 2)
-                                smooth: true
-                            }
-                        }
-                    }
-                }
 
                 ShelfEngravedText {
                     objectName: "mediaDeckReceiverBayLabel"

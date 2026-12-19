@@ -2074,6 +2074,7 @@ PanelWindow {
     readonly property int receiverSocketEndClearance: 4
     readonly property int receiverSocketDownshift: 3
     readonly property int receiverSocketMinGap: 2
+    readonly property int receiverSocketTargetGap: 7
     readonly property int receiverSocketBankContent: receiverSocketCount * receiverSocketNativeHeight
         + (receiverSocketCount - 1) * receiverSocketMinGap
     readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
@@ -2259,12 +2260,22 @@ PanelWindow {
     function chooseRecorderOutput(id) {
         const owner = rightSidePanel.item?.transport;
         if (!recorderOutputPickerOpen || !owner) return false;
+        const routedFit = receiverReplayPatch.slot >= 0
+            && patchSockets.reservations[recorderTopJack.objectName] === "receiver:in-" + (receiverReplayPatch.slot + 1);
         if (id === receiverReplayPatch.unplugChoice) {
             if (!receiverReplayPatch.unplug()) return false;
+            if (routedFit) {
+                patchSockets.detach(recorderTopJack.objectName);
+                deck.setJackUnplugged(recorderTopJack.objectName, false);
+            }
             recorderOutputPickerOpen = false;
             return true;
         }
         if (owner.canSelectPlaybackOutput(id) !== true || !receiverReplayPatch.useNormalOutput()) return false;
+        if (routedFit) {
+            patchSockets.detach(recorderTopJack.objectName);
+            deck.setJackUnplugged(recorderTopJack.objectName, false);
+        }
         recorderOutputDeviceId = id;
         recorderOutputPickerOpen = false;
         return true;
@@ -3278,8 +3289,11 @@ PanelWindow {
                 const routeInput = target?.id?.startsWith("receiver:in-")
                     && patchSockets.available(target, name, "cable");
                 if (recorder && routeInput && deck.dropRecorderReplayOnReceiver(receiverDrop)) {
-                    patchSockets.detach(name);
-                    deck.setJackUnplugged(name, false);
+                    // A backend route must not reset the rendered plug to
+                    // its original upward-facing PX-7 home. Use the same
+                    // side-port contact and angle as any other fitted cable.
+                    if (patchSockets.attach(name, target.id, fittingKind))
+                        deck.setJackUnplugged(name, true, deck.parkPlug(jackGesture, local, offset, tip));
                 } else if (!recorder || receiverReplayPatch.slot < 0 || (!seated && receiverReplayPatch.unplug())) {
                     const fitted = target && patchSockets.attach(name, target.id, fittingKind);
                     if (!fitted) patchSockets.detach(name);
@@ -5008,6 +5022,25 @@ PanelWindow {
         startScale: deck.sharedJackScale
         endScale: deck.sharedJackScale
         run: {
+            if (receiverReplayPatch.slot >= 0 && !receiverReplayPatch.recorderRoute
+                    && patchSockets.hasFit(recorderTopJack.objectName)) {
+                // The routed cord comes out of the physical PX-7 home and
+                // ends at the strain relief of the side-seated movable head.
+                const grip = deck.jackGestureFor(recorderTopJack.objectName);
+                if (!grip) return "";
+                const from = deck.cablePoint(recorderX,
+                    recorderTopJack.y + (recorderTopJack.cordLength + 1) * deck.sharedJackScale);
+                const homeAxis = patchSockets.normal(grip.homeAngle);
+                const inHand = plugDragLayer.grab === grip || plugDragLayer.grab?.housing === recorderTopJack;
+                const socket = patchSockets.liveFit(recorderTopJack.objectName);
+                if (!socket && !inHand)
+                    return deck.leadIntoMissingFit(recorderTopJack.objectName, from, homeAxis);
+                const tip = inHand ? plugDragLayer.aimTip : patchSockets.fittedSeat(socket, grip.paintScale, false);
+                const axis = patchSockets.normal(inHand ? plugDragLayer.paintAngle : socket.angle);
+                const neck = deck.cablePoint(tip.x - deck.margins.left + axis.x * grip.neckDepth,
+                    tip.y - deck.dragScreenTop + axis.y * grip.neckDepth);
+                return CordGeometry.svg(CordGeometry.solve(from, homeAxis, neck, axis));
+            }
             if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute && !recorderExposed) return "";
             if (!recorderExposed && !mixerExposed && deck.mixerSlide <= 0) return "";
             const start = deck.plugDragOffset(recorderTopJack.objectName);
@@ -8140,11 +8173,19 @@ PanelWindow {
         readonly property int sockets: deck.receiverSocketCount
         readonly property real socketScale: deck.sharedJackScale
         readonly property real socketHeight: deck.receiverSocketNativeHeight * socketScale
-        readonly property real bankTop: (deck.receiverBayOpenHeight
-            - (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance) * socketScale) / 2
-            + deck.receiverSocketDownshift
+        // Try a clear seven-pixel gap first, then use the widest even gap
+        // that fits the open rail. Both mirrored banks consume this pitch;
+        // the metal itself keeps the same scale as every other jack.
+        readonly property real socketGap: Math.max(deck.receiverSocketMinGap * socketScale,
+            Math.min(deck.receiverSocketTargetGap, (deck.receiverBayOpenHeight
+                - 2 * (deck.receiverSocketEndClearance + deck.receiverSocketDownshift)
+                - sockets * socketHeight) / (sockets - 1)))
+        readonly property real railMargin: (deck.receiverBayOpenHeight
+            - sockets * socketHeight - (sockets - 1) * socketGap) / 2
+        readonly property real bankTop: railMargin + Math.min(deck.receiverSocketDownshift,
+            Math.max(0, railMargin - deck.receiverSocketEndClearance))
         // The first four positions accept replay drops; the remaining three are sends.
-        readonly property real socketPitch: (deck.receiverSocketNativeHeight + deck.receiverSocketMinGap) * socketScale
+        readonly property real socketPitch: socketHeight + socketGap
         function socketCenter(index) {
             return Qt.point(x + deck.receiverSocketNativeWidth * socketScale / 2,
                 y + bankTop + socketHeight / 2 + index * socketPitch);

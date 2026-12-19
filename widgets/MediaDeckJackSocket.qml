@@ -8,6 +8,9 @@ Item {
     // The side-mounted SVG puts its painted contact about half a pixel
     // into the six-pixel body. Reuse that lip for external plug seating.
     readonly property real paintedLeftLip: width / 12
+    // Horizontal rotation adds a half-pixel optical offset; include the
+    // common SVG's .4-unit outer stroke when measuring the actual lip.
+    readonly property real paintedBottomLip: height * (6.4 / 6)
     readonly property real leftMountX: 1 - width
     property string levelLight: "idle"
     readonly property color statusLamp: levelLight === "muted" ? Colors.red

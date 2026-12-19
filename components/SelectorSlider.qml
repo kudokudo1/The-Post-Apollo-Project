@@ -49,6 +49,7 @@ Rectangle {
     }
     // Diagnostic hardware opts in; existing vertical controls remain unchanged.
     property bool responsiveHardware: false
+    property bool slimVerticalTrack: false
     // Paint only: preserve the unscaled thumb's travel and pointer mapping.
     property real verticalHandlePaintWidthScale: 1
     property real verticalHandlePaintHeightScale: 1
@@ -57,8 +58,10 @@ Rectangle {
     readonly property real verticalGripPositionFraction: verticalHandlePaintHeightScale !== 1 && handleTravel() > 0
         ? Math.max(0, Math.min(1, thumb.y / handleTravel())) : 0.5
     property bool energizedValueFill: false
-    readonly property real hardwareThumbWidth: responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28
-    readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52
+    readonly property real hardwareThumbWidth: slimVerticalTrack ? Math.min(14, Math.max(8, width - 2))
+        : responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28
+    readonly property real hardwareThumbLength: slimVerticalTrack ? hardwareThumbWidth
+        : responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52
     readonly property real liveFillFraction: numericMode && handleTravel()>0
         ? Math.max(0,Math.min(1,1-thumb.y/handleTravel())) : 0
     // Opt-in palette only: Git/Hospital and every existing consumer keep
@@ -425,8 +428,8 @@ Rectangle {
 
     width: 40
     radius: 2
-    color: "#09070D"
-    border.width: 1
+    color: slimVerticalTrack ? "transparent" : "#09070D"
+    border.width: slimVerticalTrack ? 0 : 1
     border.color: insetPlastic ? "transparent" : frameColor
 
     RectangularShadow {
@@ -458,7 +461,7 @@ Rectangle {
     Loader {
         id: insetRim
         anchors.fill: parent
-        active: slider.insetPlastic !== null && slider.visible
+        active: !slider.slimVerticalTrack && slider.insetPlastic !== null && slider.visible
         sourceComponent: PlasticEngravedInset {
             objectName: "selectorInsetRailBevel"
             material: slider.insetPlastic
@@ -473,6 +476,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         anchors.margins: slider.insetPlastic && !slider.shallowInset ? 5 : 3
+        visible: !slider.slimVerticalTrack
         radius: 2
         color: "#120E16"
         border.width: 1
@@ -551,7 +555,7 @@ Rectangle {
         }
 
         Repeater {
-            model: slider.numericMode ? 5 : Math.min(slider.count, 13)
+            model: slider.slimVerticalTrack ? 0 : slider.numericMode ? 5 : Math.min(slider.count, 13)
 
             Item {
                 width: scaleArea.width
@@ -590,7 +594,7 @@ Rectangle {
         // F3 detent markings: tick and numeric label share the same
         // physical value position as the thumb (not an evenly spaced lie).
         Repeater {
-            model: slider.stepMode && slider.validStepDomain
+            model: !slider.slimVerticalTrack && slider.stepMode && slider.validStepDomain
                 ? Math.min(slider.stepDetentCount, 9) : 0
 
             Item {
@@ -628,20 +632,20 @@ Rectangle {
         Rectangle {
             id: slot
 
-            width: 12
+            width: slider.slimVerticalTrack ? 5 : 12
             anchors {
                 top: parent.top
                 bottom: parent.bottom
                 horizontalCenter: parent.horizontalCenter
             }
 
-            radius: 6
+            radius: slider.slimVerticalTrack ? 2.5 : 6
             color: "#030205"
             border.width: 1
-            border.color: "#35283D"
+            border.color: slider.slimVerticalTrack ? "#211a29" : "#35283D"
             Loader {
                 anchors.fill: parent
-                active: slot.visible && slider.trackPlastic !== null
+                active: slot.visible && !slider.slimVerticalTrack && slider.trackPlastic !== null
                 sourceComponent: PlasticControlRecess {
                     objectName: "selectorInsetVerticalTrack"
                     material: slider.trackPlastic
@@ -677,7 +681,7 @@ Rectangle {
             }
 
             Rectangle {
-                visible: !verticalGrooveLight.visible
+                visible: !slider.slimVerticalTrack && !verticalGrooveLight.visible
                 width: 2
                 anchors {
                     top: parent.top
@@ -717,7 +721,7 @@ Rectangle {
             // This is not a claim that an external operation completed.
             Rectangle {
                 id: valueFill
-                visible: slider.numericMode && !slider.unpoweredMoldedSlider
+                visible: !slider.slimVerticalTrack && slider.numericMode && !slider.unpoweredMoldedSlider
                 objectName: "selectorNumericFill"
                 width: slider.energizedValueFill ? Math.max(4,slot.width-4) : 4
                 x: (parent.width - width) / 2
@@ -841,7 +845,7 @@ Rectangle {
                 objectName: "selectorHardwareThumb"
                 width: slider.hardwareThumbWidth
                 height: slider.hardwareThumbLength
-                radius: 3
+                radius: slider.slimVerticalTrack ? width / 2 : 3
                 anchors.horizontalCenter: parent.horizontalCenter
                 z: 3
 
@@ -966,6 +970,7 @@ Rectangle {
                 }
 
                 Column {
+                    visible: !slider.slimVerticalTrack
                     anchors.centerIn: parent
                     spacing: slider.responsiveHardware ? Math.max(1,Math.min(4,(thumb.height-14)/5)) : 4
 

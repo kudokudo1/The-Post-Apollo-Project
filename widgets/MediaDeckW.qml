@@ -2402,6 +2402,12 @@ PanelWindow {
             width: grab?.housing.width ?? 0
             height: grab?.housing.height ?? 0
             sourceComponent: Item {
+                MediaDeckJackContactPin {
+                    objectName: "mediaDeckPulledMicContactPin"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: -7
+                    visible: plugDragLayer.grab?.microphone === true
+                }
                 SidecarMicHousing {
                     objectName: "mediaDeckPulledMicrophone"
                     anchors.fill: parent
@@ -2416,12 +2422,10 @@ PanelWindow {
                     Item {
                         anchors.fill: parent
                         rotation: plugDragLayer.grab?.flipped ? 180 : 0
-                        Rectangle {
+                        MediaDeckJackContactPin {
                             objectName: "mediaDeckPulledJackContactPin"
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: 4; height: 9; radius: 1.2
-                            color: "#bfb5c7"
-                            border.color: "#50465b"
+                            y: -7
                         }
                         HiFiJackTwinCord {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -2883,7 +2887,7 @@ PanelWindow {
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
         mountY: rightSidePanel.y + rightSidePanel.height - 1
-        width: Math.max(18, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
+        width: Math.max(30, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
         pickerAvailable: (recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing)
@@ -2904,7 +2908,7 @@ PanelWindow {
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         mountY: sideMixerReveal.y + sideMixerReveal.height - 1
-        width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
+        width: Math.max(30, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
         pickerLabel: "PX-6 microphone housing"

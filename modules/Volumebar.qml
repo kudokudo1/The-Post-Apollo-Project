@@ -291,6 +291,12 @@ DockButton {
     property var mixerOutput: null
     property var mixerNotificationsReference: null
     readonly property var mixerWindow: mixerLoader.item
+    function openMixer() {
+        if (!mixerOutput) return false;
+        if (mixerWindow) mixerWindow.menuOpen = true;
+        else mixerLoader.active = true;
+        return true;
+    }
     Accessible.name: "Volume and Apollo Mixer"
     Accessible.description: "Left-click to open or close Apollo Mixer. Right-click to mute. Scroll to adjust volume."
 

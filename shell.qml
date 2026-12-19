@@ -1127,6 +1127,8 @@ PanelWindow {
             weatherRadioTransport: weatherStationWindow.weatherRadioTransport
             onWeatherRadioOpenRequested: weatherStationWindow.openNotificationView("radio")
             deckOutput: shellRoot.preferredShellOutput
+            systemMixerAvailable: !!sharedVolumeDock.mixerOutput
+            onSystemMixerOpenRequested: sharedVolumeDock.openMixer()
             diagnosticTimingActive: universalLifecycle.measures("media")
             onDiagnosticFrameTiming: function(elapsedMs,timestampMs) {
                 universalLifecycle.timing("media","frame","cava-apply","",elapsedMs,timestampMs);
@@ -2013,6 +2015,11 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    MediaDeckSystemMonitorLead {
+        deckWindow: sharedMediaDock.systemMonitorDeck
+        mixerWindow: sharedVolumeDock.mixerWindow
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

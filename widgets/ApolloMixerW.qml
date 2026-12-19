@@ -11,8 +11,12 @@ PanelWindow {
     id: mixer
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
+    readonly property point systemMonitorJackPoint: menuOpen
+        ? Qt.point(viewportWidth - width + frame.x + 1, frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
+        : Qt.point(-1, -1)
     property int sizeTick: 0
     readonly property int chassisTopInset: 9
+    readonly property int managedSocketOffset: 74
     // GitW/CPU++ use the mapped Notifications visible bottom. A reference
     // from another output is never valid, even when its dimensions match.
     property var notificationsReference: null
@@ -176,6 +180,22 @@ PanelWindow {
             prismExplanation: "Cyan identifies the mixer chassis; magenta identifies its title. Cyan readouts show current output and stream volumes."
             onManagedResizeProgressRequested: tick => mixer.requestSizeTick(tick)
             onManagedCloseRequested: mixer.menuOpen = false
+
+            // The shared monitor link is a control reference, never a signal input.
+            Rectangle {
+                id: systemMonitorJack
+                objectName: "apolloMixerSystemMonitorSocket"
+                x: 0
+                y: Math.min(frame.height - 12, mixer.managedSocketOffset)
+                width: 9
+                height: 11
+                radius: 2
+                color: "#180c20"
+                border.width: 1
+                border.color: "#9a8aa7"
+                enabled: false
+                Accessible.name: "System monitor control link"
+            }
 
             managedBody: Component {
                 ApolloMixerVolumePane {

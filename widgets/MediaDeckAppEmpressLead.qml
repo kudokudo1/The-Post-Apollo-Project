@@ -14,9 +14,14 @@ PanelWindow {
     property var dockScreen: null
     property real dockTopReservation: 0
     readonly property var sourceScreen: deckWindow?.menuOpen ? deckWindow.screen : null
+    readonly property var patchRegistry: deckWindow?.patchRegistry ?? null
+    readonly property string appSocketKey: "app-control:empress-out"
+    readonly property string appPlugKey: "app-control:empress-plug"
+    readonly property bool appHomeAvailable: !patchRegistry?.reservedBy(appSocketKey)
+    readonly property bool appOwnHeadVisible: appHomeAvailable || appGrip.parked
     readonly property string streamId: deckWindow?.empressPatchSourceId ?? ""
     readonly property var intent: streamId !== "" ? {
-        source: "app-control:empress-out", destination: "receiver:empress-in", empressSerial: streamId
+        source: appSocketKey, destination: "receiver:empress-in", empressSerial: streamId
     } : null
     readonly property real appTop: appWindow?.screen === dockScreen
         && appWindow?.exclusionMode !== ExclusionMode.Ignore ? dockTopReservation : 0
@@ -34,6 +39,7 @@ PanelWindow {
     // have real air between them. Do not draw across overlapped windows.
     readonly property bool sameOutput: !!sourceScreen && appWindow?.menuOpen === true && appWindow.screen === sourceScreen
     readonly property bool attachedSource: intent !== null && sameOutput && pointOnOutput(appLip)
+        && appOwnHeadVisible
     readonly property bool unobstructed: pointOnOutput(receiverLip)
         && receiverLip.x - appLip.x > 2 * plugLength + 7
         && (!recorderBody.width || Math.max(appLip.y,receiverLip.y) + 15 < recorderBody.y
@@ -46,10 +52,27 @@ PanelWindow {
         && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
     // A closed App Control is still logically attached. Keep its mate
     // visible at EMP IN and let the wire turn into the nearby deck edge.
-    readonly property bool receiverCanTuck: intent !== null && !sameOutput
+    readonly property bool receiverCanTuck: intent !== null && (!sameOutput || !appOwnHeadVisible)
         && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
     readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
         Math.max(5, receiverLip.y - Math.max(28, plugWidth + 6)))
+    MediaDeckExternalPatchSocket {
+        id: appPort
+        socketId: lead.appSocketKey
+        homePlug: lead.appPlugKey
+        anchor: Qt.point(lead.appPoint.x, lead.appPoint.y + lead.appTop)
+        paintedLip: lead.appLip
+        speakerClear: false
+        available: lead.sameOutput && lead.pointOnOutput(lead.appLip)
+        occupant: lead.intent !== null && lead.appHomeAvailable && !appGrip.parked
+            && (lead.fullPatch || lead.appCanTuck) ? lead.appPlugKey : ""
+    }
+    Binding {
+        target: lead.deckWindow
+        property: "appControlPatchSocket"
+        when: !!target && ("appControlPatchSocket" in target)
+        value: appPort.row
+    }
     function pointOnOutput(p) {
         return !!sourceScreen && p.x >= 4 && p.y >= 4 && p.x < sourceScreen.width - 4 && p.y < sourceScreen.height - 4;
     }
@@ -146,9 +169,16 @@ PanelWindow {
         }
         onPullEnded: (position,dropped) => {
             if (!dropped || !lead.fullPatch) return;
-            parked = Math.min(Math.hypot(position.x - lip.x, position.y - lip.y),
-                Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) > 12;
-            parkedSeat = movingSeat;
+            // A foreign plug keeps its claim. Returning our head to an
+            // occupied mouth leaves it beside the case, never on top of it.
+            const homeBlocked = outwardSign > 0 && !lead.appHomeAvailable;
+            const returnsHome = Math.min(Math.hypot(position.x - lip.x, position.y - lip.y),
+                Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) <= 12;
+            parked = homeBlocked || !returnsHome;
+            parkedSeat = homeBlocked && returnsHome
+                ? Qt.point(Math.min(lead.sourceScreen.width - width - 8, lip.x + width + 14),
+                           lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
+                : movingSeat;
         }
         Item {
             width: 30

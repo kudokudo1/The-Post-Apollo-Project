@@ -1,0 +1,19 @@
+import QtQuick
+
+// A foreign widget publishes its painted collar in shared output coordinates.
+// The registry, not the widget, owns fit, compatibility and foreign claims.
+QtObject {
+    required property string socketId
+    required property point anchor
+    required property point paintedLip
+    required property bool available
+    property string homePlug: ""
+    property string occupant: ""
+    property string role: "out"
+    property real angle: -90
+    property bool speakerClear: true
+    readonly property var row: ({
+        id: socketId, home: homePlug, point: anchor, jointPoint: paintedLip,
+        angle, role, speakerClear, visible: available, occupant
+    })
+}

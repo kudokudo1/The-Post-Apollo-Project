@@ -55,7 +55,9 @@ ShellRoot {
             const a=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-alpha");
             const b=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-beta");
             const gain=deck.empressStream;
-            const cord=h.find(deck.contentItem,"mediaDeckHiFiToPx6Cable");
+            const lib=h.find(deck.contentItem,"mediaDeckReceiverProgramCable_lib");
+            const rad=h.find(deck.contentItem,"mediaDeckReceiverProgramCable_rad");
+            const cord=h.find(deck.contentItem,"mediaDeckReceiverProgramCable_emp");
             const choose=h.find(gain,"mpris-explicit-volume-choose");
             const mute=h.find(deck.contentItem,"mediaDeckEmpressAudio_mute");
             const fader=h.find(gain,"mpris-explicit-volume-slider");
@@ -63,11 +65,19 @@ ShellRoot {
                 if (!(a && b && a.ready && b.ready && a.audio && b.audio && a.audio.volume > .1 && b.audio.volume > .1)) return;
                 const button=h.find(deck.contentItem,"mediaDeckModeRow")?.children.find(n=>n.label==="USE MPRIS");
                 const owned=h.find(deck.contentItem,"hifi-owned-refresh");
-                if (!button || !owned || !cord) return;
-                if (!h.check(cord.inputSlot===1,"Library still links to LIB")) return;
+                if (!button || !owned || !cord || !lib || !rad || deck.receiverReveal < 0.995) return;
+                const libSeat=lib.receiverMouth;
+                const radSeat=rad.receiverMouth;
+                if (!h.check(lib.selected && lib.socketId==="receiver:send-1" && lib.inputSlot===1
+                        && !deck.hasContinuousPlugCord("mediaDeckUnderbodyJack"),"Library uses its own send, not Deck Out")) return;
                 deck.catalogSource="radio-browser";
-                if (!h.check(cord.inputSlot===2,"Radio still links to RAD")) return;
+                if (!h.check(rad.selected && !lib.selected && rad.socketId==="receiver:send-2"
+                        && rad.inputSlot===2 && rad.receiverMouth===radSeat && lib.receiverMouth===libSeat,
+                        "Radio changes visibility, not either patch endpoint")) return;
                 deck.catalogSource="local-mpd";
+                if (!h.check(lib.selected && lib.receiverMouth===libSeat && rad.receiverMouth===radSeat
+                        && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_rad")?.visible,
+                        "return to the same LIB connection with RAD parked")) return;
                 if (!h.check(owned.label==="HI-FI UNAVAILABLE" && owned.moldedKeyUnpowered && !owned.available,
                         "MPD readout is a solid unavailable button")) return;
                 const ownedRail=h.find(deck.contentItem,"hifi-owned-volume-fader");
@@ -79,7 +89,7 @@ ShellRoot {
                 h.originalMuteA=a.audio.muted; h.originalMuteB=b.audio.muted;
                 h.phase++;
             } else if (h.phase===1 && gain.canChoose) {
-                if (!h.check(cord.inputSlot===-1 && !cord.run,"unselected Empress has no cord")) return;
+                if (!h.check(!cord.selected && !cord.run,"unselected Empress has no cord")) return;
                 if (!h.check(!gain.ticket && mute && !mute.available && fader && !fader.enabledSlider,
                         "not auto matched; no writes")) return;
                 const upper = h.find(deck.contentItem,"mediaDeckEmpressAudioRail");
@@ -107,7 +117,8 @@ ShellRoot {
                 const emp=h.find(deck.contentItem,"mediaDeckPx6TopInputPlug_0");
                 if (!h.check(cord.inputSlot===4 && cord.targetPlugName==="mediaDeckPx6TopInputPlug_0"
                         && !!cord.run && cord.mixerExposed && emp
-                        && Math.abs(cord.mixerX-(emp.x+emp.width/2))<.1,
+                        && cord.mixerJack===emp && cord.socketId==="receiver:send-3"
+                        && cord.targetSocketId==="px6:emp-control",
                         "verified Empress stream joins the exposed EMP plug")) return;
                 if (!h.check(a.audio.volume===h.originalA && b.audio.volume===h.originalB
                         && a.audio.muted===h.originalMuteA && b.audio.muted===h.originalMuteB, "writes on selection")) return;
@@ -139,7 +150,7 @@ ShellRoot {
                                   "/org/mpris/MediaPlayer2","org.postapollo.EmpressFixture","SwitchTrack"]);
                 h.phase++;
             } else if (h.phase===7 && !gain.ticket) {
-                if (!h.check(cord.inputSlot===-1 && !cord.run,"outdated ticket no longer draws a cord")) return;
+                if (!h.check(!cord.selected && !cord.run,"outdated ticket no longer draws a cord")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 input.mouseRelease(track,track.width*0.8,track.height/2);
                 if (!h.check(!gain.setGain(19) && !gain.toggleMute() && a.audio.volume===h.observedA
@@ -153,7 +164,7 @@ ShellRoot {
                 console.info("EMPRESS_UI_WAIT_REMOVE");
                 h.phase++;
             } else if (h.phase===10 && !a && b) {
-                if (!h.check(cord.inputSlot===-1 && !cord.run,"retired stream no longer draws a cord")) return;
+                if (!h.check(!cord.selected && !cord.run,"retired stream no longer draws a cord")) return;
                 if (!h.check(!gain.ticket && !gain.setGain(12) && !gain.toggleMute(), "retired stream wrote")) return;
                 console.info("EMPRESS_UI_WAIT_REPLACE");
                 h.phase++;

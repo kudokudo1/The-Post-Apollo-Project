@@ -345,6 +345,21 @@ Item {
             }
         }
 
+        GohuText {
+            objectName: "mediaDeckListQueueCount"
+            anchors.bottom: miniStar.top
+            anchors.bottomMargin: 1
+            anchors.horizontalCenter: miniStar.horizontalCenter
+            anchors.horizontalCenterOffset: 3
+            readonly property int count: bay.deckHost.listQueueCount ?? -1
+            visible: count >= 0
+            text: count
+            font.pixelSize: 8
+            color: Colors.cyan
+            Accessible.role: Accessible.StaticText
+            Accessible.name: count + " in queue"
+        }
+
         RoundListKey {
             id: addQueueKey
             objectName: "mediaDeckAddQueueKey"
@@ -412,7 +427,8 @@ Item {
             property string pressedTicket: ""
             onPressedChanged: if (pressed) pressedTicket = bay.deckHost.listRemoveTicket || ""
             Accessible.role: Accessible.Button
-            Accessible.name: bay.queueMode ? "Remove highlighted entry from queue" : "Remove highlighted entry from Favorites"
+            Accessible.name: bay.queueMode || ["radio-browser", "local-mpd"].includes(bay.deckHost.catalogSource)
+                ? "Remove highlighted entry from queue" : "Remove highlighted entry from Favorites"
             Accessible.description: "Removes only the selected list entry, not the media or current playback"
             onTriggered: mouseEvent => {
                 const ticket = mouseEvent ? pressedTicket : bay.deckHost.listRemoveTicket;

@@ -8,6 +8,7 @@ QtObject {
     readonly property var items: _rows
     readonly property int limit: 128
     property var _rows: []
+    property int revision: 0
 
     function canAppend(item) {
         if (!item || !item.ref || item.ref.source !== "radio-browser"
@@ -35,6 +36,7 @@ QtObject {
             ref: { source: "radio-browser", kind: "station", id: uuid },
             title: label
         }]);
+        revision++;
         return true;
     }
 
@@ -42,6 +44,7 @@ QtObject {
         for (let n = 0; n < _rows.length; ++n) {
             if (_rows[n].queueId === queueId) {
                 _rows = _rows.slice(0, n).concat(_rows.slice(n + 1));
+                revision++;
                 return true;
             }
         }

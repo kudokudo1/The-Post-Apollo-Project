@@ -1680,6 +1680,8 @@ PanelWindow {
     readonly property color recorderPlatterMid: "#5e566a"
     readonly property color recorderPlatterShade: "#554d62"
     readonly property color recorderPlatterLip: "#938a9e"
+    readonly property color recorderSkipCapLight: "#9c8da5"
+    readonly property color recorderSkipCapShade: "#5b4e65"
     readonly property int sideMixerGap: 6
     readonly property real sidecarRestTop: deckFrame.y + deckFrame.height
         - deck.contentInset - controlSection.height
@@ -3675,7 +3677,8 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(px6ShiftKey.y - y - 6, Math.max(88, width + 16)))
+                height: Math.max(0, Math.min(px6ShiftKey.y - y - px6Dial.preferredDiameter - 17,
+                    Math.max(88, width + 16)))
 
                 Canvas {
                     anchors.fill: parent
@@ -3727,6 +3730,76 @@ PanelWindow {
                 }
             }
 
+            // A physical selector face only; its action is deliberately unassigned.
+            Item {
+                id: px6Dial
+                objectName: "mediaDeckPx6SelectorDial"
+                x: Math.round(px6Screen.x + (px6Screen.width - width) / 2)
+                y: px6Screen.y + px6Screen.height + 9
+                readonly property int preferredDiameter: Math.max(26, Math.min(42, px6Screen.width - 8))
+                width: Math.min(preferredDiameter, Math.max(0, Math.floor(px6ShiftKey.y - y - 8)))
+                height: width
+                visible: width >= 24
+                enabled: false
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "#110918"
+                    border.color: deck.recorderPlatterShade
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    radius: width / 2
+                    border.color: deck.recorderPlatterLip
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: deck.recorderPlatterLight }
+                        GradientStop { position: 0.52; color: deck.recorderPlatterMid }
+                        GradientStop { position: 1; color: deck.recorderPlatterShade }
+                    }
+                }
+
+                Rectangle {
+                    id: px6DialDish
+                    objectName: "mediaDeckPx6SelectorDish"
+                    anchors.fill: parent
+                    anchors.margins: Math.max(4, Math.round(parent.width * 0.15))
+                    radius: width / 2
+                    border.color: "#746681"
+                    // Reversed lighting gives the cap a shallow dish, not a dome.
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: deck.recorderSkipCapShade }
+                        GradientStop { position: 0.28; color: Qt.lighter(deck.recorderSkipCapLight, 1.03) }
+                        GradientStop { position: 0.72; color: Qt.lighter(deck.recorderSkipCapLight, 1.14) }
+                        GradientStop { position: 1; color: deck.recorderSkipCapLight }
+                    }
+
+                    Item {
+                        anchors.centerIn: parent
+                        width: parent.width - 5
+                        height: 3
+                        rotation: -37
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 1
+                            width: parent.width
+                            height: 1.4
+                            radius: 0.6
+                            color: "#3e3248"
+                        }
+                        Rectangle {
+                            x: 1
+                            y: 2.2
+                            width: parent.width - 2
+                            height: 0.7
+                            color: Qt.lighter(deck.recorderSkipCapLight, 1.24)
+                        }
+                    }
+                }
+            }
+
             // This latch owns Shift state only; channel actions stay unchanged.
             DeckButton {
                 id: px6ShiftKey
@@ -3761,12 +3834,38 @@ PanelWindow {
                             width: parent.width - 4
                             height: parent.height - 7
                             radius: 4
-                            border.color: deck.mixerShiftLatched ? Colors.magenta : "#776382"
+                            id: px6ShiftCap
+                            // Same anodized base, sheen and horizontal brushing as PX-7's transport.
+                            readonly property color metal: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                            function shine(amount) {
+                                return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
+                            }
+                            border.color: deck.mixerShiftLatched ? Colors.magenta
+                                : px6ShiftKey.capInset ? "#544360" : px6ShiftKey.hovered ? "#a08cb0" : "#82718e"
                             gradient: Gradient {
-                                GradientStop { position: 0; color: px6ShiftKey.capInset ? "#51425c" : "#72667d" }
-                                GradientStop { position: 1; color: px6ShiftKey.capInset ? "#32263c" : "#4b3d56" }
+                                GradientStop { position: 0; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.05 : px6ShiftKey.hovered ? 0.18 : 0.13) }
+                                GradientStop { position: 0.15; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.02 : 0.07) }
+                                GradientStop { position: 0.82; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0 : 0.03) }
+                                GradientStop { position: 1; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.02 : 0.09) }
                             }
                             Behavior on y { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+
+                            Canvas {
+                                objectName: "mediaDeckPx6ShiftCapBrush"
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                onWidthChanged: requestPaint()
+                                onHeightChanged: requestPaint()
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: {
+                                    const ctx = getContext("2d");
+                                    ctx.reset();
+                                    for (let y = 2; y < height - 1; y += 2) {
+                                        ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (y * 17 % 43) / 650);
+                                        ctx.fillRect(1, y, width - 2, 1);
+                                    }
+                                }
+                            }
 
                             GohuText {
                                 anchors.centerIn: parent
@@ -4859,8 +4958,8 @@ PanelWindow {
                                 ? deck.externalHoverOrange : takeSkip.pressed ? "#65566e" : "#887892"
                             border.color: rimInk
                             gradient: Gradient {
-                                GradientStop { position: 0; color: takeSkip.pressed ? "#8a7c94" : "#9c8da5" }
-                                GradientStop { position: 1; color: takeSkip.pressed ? "#51445b" : "#5b4e65" }
+                                GradientStop { position: 0; color: takeSkip.pressed ? "#8a7c94" : deck.recorderSkipCapLight }
+                                GradientStop { position: 1; color: takeSkip.pressed ? "#51445b" : deck.recorderSkipCapShade }
                             }
                             ExternalHoverBleed {
                                 corner: skipCap.radius

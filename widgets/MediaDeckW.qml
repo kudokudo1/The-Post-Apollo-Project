@@ -33,6 +33,16 @@ PanelWindow {
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && hifiSetup.outputChoiceAvailable
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible && jackPlug.status === Image.Ready
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
+    property bool systemMixerAvailable: false
+    signal systemMixerOpenRequested()
+    readonly property point systemMonitorJackPoint: mixerTopJack.visible && systemMixerAvailable
+        ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2,
+            margins.top + mixerTopJack.y + mixerTopJack.scaleFactor) : Qt.point(-1, -1)
+    readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
+    function activatePx6OutputJack() {
+        if (systemMixerAvailable) { systemMixerOpenRequested(); return; }
+        toggleHifiOutput();
+    }
 
     function highlightHifiOutput(index) {
         if (!hifiOutputOpen || index < 0 || index >= hifiOutputRows.length) return false;
@@ -2766,19 +2776,19 @@ PanelWindow {
                     id: mixerTopJackOutputHit
                     objectName: "mediaDeckPx6OutputJack"
                     anchors.fill: mixerJackPlug
-                    enabled: mixerTopJack.visible && mixerJackPlug.status === Image.Ready && deck.hifiOutputCanOpen
+                    enabled: mixerTopJack.visible && mixerJackPlug.status === Image.Ready && (deck.systemMixerAvailable || deck.hifiOutputCanOpen)
                     activeFocusOnTab: enabled || activeFocus
                     onEnabledChanged: if (!enabled && activeFocus) focus = false
                     hoverEnabled: enabled
                     acceptedButtons: Qt.LeftButton
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     Accessible.role: Accessible.Button
-                    Accessible.name: "Choose dedicated Hi-Fi output from PX-6"
-                    Accessible.onPressAction: if (enabled) deck.toggleHifiOutput()
-                    Keys.onReturnPressed: if (enabled) deck.toggleHifiOutput()
-                    Keys.onEnterPressed: if (enabled) deck.toggleHifiOutput()
-                    Keys.onSpacePressed: if (enabled) deck.toggleHifiOutput()
-                    onClicked: deck.toggleHifiOutput()
+                    Accessible.name: deck.systemMixerAvailable ? "Open Apollo Mixer system output" : "Choose dedicated Hi-Fi output from PX-6"
+                    Accessible.onPressAction: if (enabled) deck.activatePx6OutputJack()
+                    Keys.onReturnPressed: if (enabled) deck.activatePx6OutputJack()
+                    Keys.onEnterPressed: if (enabled) deck.activatePx6OutputJack()
+                    Keys.onSpacePressed: if (enabled) deck.activatePx6OutputJack()
+                    onClicked: deck.activatePx6OutputJack()
                 }
             }
         }
@@ -2825,91 +2835,12 @@ PanelWindow {
     // The cord artwork connects the same hardware endpoints as the labels.
     // Draw behind the cases, so the lead can pass underneath a chassis on
     // tight layouts without adding surface/input space or touching routing.
-    component SidecarCable: Canvas {
-        id: cable
-        required property string run
-        property real endScale: 1
+    component SidecarCable: MediaDeckRubberLead {
         anchors.fill: parent
         z: -0.4
-        visible: !!run
-
-        Path {
-            id: route
-            PathSvg { path: cable.run }
-        }
-
-        onRunChanged: requestPaint()
-        onEndScaleChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        onAvailableChanged: if (available) requestPaint()
-
-        function rubberShade(profile) {
-            const t = 1 - Math.abs(2 * profile - 1);
-            const edge = deck.cordRubberEdge, light = deck.cordRubberLight;
-            return Qt.rgba(edge.r + (light.r - edge.r) * t, edge.g + (light.g - edge.g) * t,
-                edge.b + (light.b - edge.b) * t, 1);
-        }
-
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            if (!visible || width <= 0 || height <= 0) return;
-
-            // Carry the plug's rubber cross-section along the path normal,
-            // including at the folds, rather than painting a screen-space gradient.
-            const steps = Math.max(96, Math.min(720, Math.ceil((width + height) / 4)));
-            const samples = [];
-            let total = 0;
-            for (let n = 0; n <= steps; ++n) {
-                const p = route.pointAtPercent(n / steps);
-                if (samples.length) {
-                    const prev = samples[samples.length - 1];
-                    const distance = Math.hypot(p.x - prev.x, p.y - prev.y);
-                    if (distance < 0.001) continue;
-                    total += distance;
-                }
-                samples.push({ x: p.x, y: p.y, distance: total });
-            }
-            const last = samples.length - 1;
-            if (last < 1) return;
-            for (let n = 0; n <= last; ++n) {
-                const p = samples[n];
-                const a = samples[Math.max(0, n - 1)], b = samples[Math.min(last, n + 1)];
-                const dx = b.x - a.x, dy = b.y - a.y;
-                const length = Math.hypot(dx, dy) || 1;
-                const t = 1 - Math.min(1, (total - p.distance) / 30);
-                const strand = deck.cordStrandWidth * (1 + (endScale - 1) * t * t * (3 - 2 * t));
-                p.nx = -dy / length * strand;
-                p.ny = dx / length * strand;
-            }
-
-            function follow(offset, reverse, move) {
-                for (let n = 0; n <= last; ++n) {
-                    const p = samples[reverse ? last - n : n];
-                    const x = p.x + offset * p.nx, y = p.y + offset * p.ny;
-                    if (move && n === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                }
-            }
-            function ribbon(low, high, pigment) {
-                ctx.beginPath();
-                follow(low, false, true);
-                follow(high, true, false);
-                ctx.closePath();
-                ctx.fillStyle = pigment;
-                ctx.fill();
-            }
-            ribbon(-1, 1, deck.cordRubberEdge);
-            for (let strand = -1; strand < 1; ++strand) {
-                for (let band = 0; band < 6; ++band) {
-                    const low = band / 6, high = (band + 1) / 6;
-                    ribbon(strand + Math.max(0, low - 0.04), strand + high,
-                        rubberShade((low + high) / 2));
-                }
-            }
-        }
+        cordRubberEdge: deck.cordRubberEdge
+        cordRubberLight: deck.cordRubberLight
+        cordStrandWidth: deck.cordStrandWidth
     }
 
     SidecarCable {

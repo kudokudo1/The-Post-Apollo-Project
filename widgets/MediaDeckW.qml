@@ -3697,8 +3697,9 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(px6ShiftLegend.y - y - px6Dial.preferredDiameter
-                    - px6FxStack.minimumStackHeight - 25, Math.max(88, width + 16)))
+                height: Math.max(0, Math.min(Math.max(88, width + 16),
+                    Math.max(58, px6ShiftLegend.y - y - px6Dial.preferredDiameter - px6FxStack.preferredStackHeight - 25),
+                    px6ShiftLegend.y - y - px6Dial.preferredDiameter - px6FxStack.minimumStackHeight - 25))
 
                 Canvas {
                     anchors.fill: parent
@@ -3765,12 +3766,14 @@ PanelWindow {
                 visible: width >= 24
                 enabled: deck.mixerControlsReady && visible
                 property real angle: -37
+                readonly property bool showEdgeFeedback: enabled
+                    && (px6DialPointer.containsMouse || px6DialPointer.pressed)
                 readonly property color rimInk: px6DialPointer.pressed ? Colors.magenta
                     : px6DialPointer.containsMouse ? Colors.yellow : deck.recorderPlatterLip
 
                 ExternalHoverBleed {
                     objectName: "mediaDeckPx6SelectorRimGlow"
-                    visible: px6Dial.enabled && (px6DialPointer.containsMouse || px6DialPointer.pressed)
+                    visible: px6Dial.showEdgeFeedback
                     corner: px6Dial.width / 2
                     fillFace: false
                     hoverTint: Colors.yellow
@@ -3793,6 +3796,55 @@ PanelWindow {
                         GradientStop { position: 0; color: deck.recorderPlatterLight }
                         GradientStop { position: 0.52; color: deck.recorderPlatterMid }
                         GradientStop { position: 1; color: deck.recorderPlatterShade }
+                    }
+                }
+
+                // Fixed light direction: the cap casts a narrow crescent onto
+                // the metal behind it. The matte face is never shaded over.
+                Canvas {
+                    id: px6DialContact
+                    objectName: "mediaDeckPx6SelectorCapCrescent"
+                    anchors.centerIn: parent
+                    width: px6Dial.centerDiameter + 10
+                    height: width
+                    antialiasing: true
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        const radius = px6Dial.centerDiameter / 2;
+                        if (radius <= 0) return;
+                        const c = width / 2;
+                        const sx = c - 2.3, sy = c + 1.9;
+                        const fade = radius + 1.35;
+                        const shade = ctx.createRadialGradient(sx, sy, 0, sx, sy, fade);
+                        shade.addColorStop(0, "#a4080410");
+                        shade.addColorStop(0.81, "#a4080410");
+                        shade.addColorStop(0.90, "#75080410");
+                        shade.addColorStop(0.97, "#28080410");
+                        shade.addColorStop(1, "#00080410");
+                        ctx.fillStyle = shade;
+                        ctx.fillRect(0, 0, width, height);
+
+                        // A thinner, darker contact line hugs the seat; the wider
+                        // first pass falls away across the surrounding metal.
+                        const tx = c - 0.82, ty = c + 0.66;
+                        const contact = ctx.createRadialGradient(tx, ty, 0, tx, ty, radius + 0.46);
+                        contact.addColorStop(0, "rgba(6,3,10,0.74)");
+                        contact.addColorStop(0.91, "rgba(6,3,10,0.74)");
+                        contact.addColorStop(0.977, "rgba(6,3,10,0.56)");
+                        contact.addColorStop(1, "rgba(6,3,10,0)");
+                        ctx.fillStyle = contact;
+                        ctx.fillRect(0, 0, width, height);
+
+                        ctx.globalCompositeOperation = "destination-out";
+                        ctx.fillStyle = "black";
+                        ctx.beginPath();
+                        ctx.arc(c, c, radius - 0.2, 0, 2 * Math.PI);
+                        ctx.fill();
+                        ctx.globalCompositeOperation = "source-over";
                     }
                 }
 
@@ -3835,11 +3887,24 @@ PanelWindow {
                             radius: 0.5
                             color: "#24172b"
                             Rectangle {
+                                objectName: parent.index === 0 ? "mediaDeckPx6SelectorNotchLight"
+                                    : "mediaDeckPx6SelectorOppositeNotchLight"
+                                x: 0.3
+                                y: 0.2
+                                width: Math.max(0, parent.width - 0.6)
+                                height: 1
+                                radius: 0.35
+                                visible: px6Dial.showEdgeFeedback
+                                color: px6Dial.rimInk
+                                opacity: px6DialPointer.pressed ? 0.95 : 0.82
+                            }
+                            Rectangle {
                                 x: 0.4
                                 y: parent.height
                                 width: Math.max(0, parent.width - 0.8)
                                 height: 0.55
-                                color: deck.recorderPlatterLip
+                                color: px6Dial.showEdgeFeedback ? Qt.tint(deck.recorderPlatterLip,
+                                    Qt.alpha(px6Dial.rimInk, 0.40)) : deck.recorderPlatterLip
                             }
                         }
                     }
@@ -3894,13 +3959,14 @@ PanelWindow {
                 readonly property int keyGap: 5
                 readonly property int minimumKeyHeight: 20
                 readonly property int minimumStackHeight: titleHeight + titleGap + keyGap + 2 * minimumKeyHeight
-                readonly property int keyHeight: Math.max(0, Math.min(Math.round(width * 0.76),
+                readonly property int preferredStackHeight: titleHeight + titleGap + keyGap + 2 * px6Dial.preferredDiameter
+                readonly property int keyDiameter: Math.max(0, Math.min(Math.floor(width),
                     Math.floor((px6ShiftLegend.y - y - 7 - titleHeight - titleGap - keyGap) / 2)))
                 anchors.horizontalCenter: px6Dial.horizontalCenter
                 y: px6Dial.y + px6Dial.height + 8
                 width: px6Dial.width
-                height: titleHeight + titleGap + 2 * keyHeight + keyGap
-                visible: px6Dial.visible && keyHeight >= minimumKeyHeight
+                height: titleHeight + titleGap + 2 * keyDiameter + keyGap
+                visible: px6Dial.visible && keyDiameter >= minimumKeyHeight
 
                 ShelfEngravedText {
                     objectName: "mediaDeckPx6FxEngraving"
@@ -3922,9 +3988,10 @@ PanelWindow {
                         required property int index
                         required property string modelData
                         y: px6FxStack.titleHeight + px6FxStack.titleGap
-                            + index * (px6FxStack.keyHeight + px6FxStack.keyGap)
-                        width: px6FxStack.width
-                        height: px6FxStack.keyHeight
+                            + index * (px6FxStack.keyDiameter + px6FxStack.keyGap)
+                        x: (px6FxStack.width - width) / 2
+                        width: px6FxStack.keyDiameter
+                        height: width
                         PlaybackTransportKey {
                             id: fxKey
                             objectName: "mediaDeckPx6FxKey" + fxSlot.modelData
@@ -3936,6 +4003,7 @@ PanelWindow {
                             compactStateSpill: true
                             compactBrushedMetal: true
                             compactFlatMetal: true
+                            compactCircular: true
                             available: deck.mixerControlsReady && px6FxStack.visible
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData + " (unassigned)"
@@ -3944,7 +4012,7 @@ PanelWindow {
                             objectName: "mediaDeckPx6FxBadge" + fxSlot.modelData
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: fxKey.hiFiCapRest + (fxKey.compactEngaged ? fxKey.hiFiCapTravel : 0)
-                                + Math.floor((fxSlot.height - 7 - height) / 2)
+                                + Math.floor((fxSlot.height - 2 * fxKey.hiFiCapInset - height) / 2)
                             width: Math.min(30, fxSlot.width - 12)
                             height: Math.max(10, Math.min(15, fxSlot.height - 12))
                             radius: 2
@@ -3988,7 +4056,7 @@ PanelWindow {
                     + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
                 y: px6FaceControls.height - height
                 width: Math.min(54, deck.mixerScreenWidth)
-                height: Math.min(42, Math.floor(width * 0.80))
+                height: Math.min(38, Math.floor(width * 0.74))
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available

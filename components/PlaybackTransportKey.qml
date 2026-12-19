@@ -24,6 +24,7 @@ DeckButton {
     readonly property color unavailableInkWall: "#040207"
     property bool compactBrushedMetal: false
     property bool compactFlatMetal: false
+    property bool compactCircular: false
     property bool compactLatched: false
     property bool compactKeyboardPress: false
     property bool compactSmallGlyph: false
@@ -70,7 +71,18 @@ DeckButton {
         property real chamfer: 2
         property color edgeInk: "transparent"
         property real edgeWidth: 0
+        Rectangle {
+            objectName: "mediaDeckTransportCircleFace"
+            anchors.fill: parent
+            visible: key.compactCircular
+            radius: Math.min(width, height) / 2
+            antialiasing: true
+            color: hardFace.color
+            border.color: hardFace.edgeInk
+            border.width: hardFace.edgeWidth
+        }
         Shape {
+            visible: !key.compactCircular
             anchors.fill: parent
             ShapePath {
                 id: contour
@@ -131,6 +143,7 @@ DeckButton {
             Rectangle {
                 id: socketLip
                 objectName: "mediaDeckTransportSocketLip"
+                visible: !key.compactCircular
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
@@ -146,7 +159,7 @@ DeckButton {
                           leftMargin: -1; rightMargin: -1 }
                 height: 4
                 radius: 2
-                visible: key.compactSpillActive && key.visible
+                visible: key.compactSpillActive && key.visible && !key.compactCircular
                 readonly property color ink: socketLip.color
                 readonly property real strength: key.compactEngaged ? 0.24 : 0.21
                 gradient: Gradient {
@@ -158,7 +171,7 @@ DeckButton {
             HardKeySurface {
                 // The same cut wall shows around either cap; availability changes only the key.
                 objectName: "mediaDeckTransportSocketWall"
-                visible: key.compactStateSpill
+                visible: key.compactStateSpill && !key.compactCircular
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 2 }
                 height: 4
                 chamfer: 2
@@ -170,7 +183,8 @@ DeckButton {
                 y: key.compactStateSpill ? key.hiFiCapRest + (key.compactEngaged ? key.hiFiCapTravel : 0)
                     : key.compactEngaged ? 3 : 2
                 width: parent.width - 2 * x
-                height: Math.max(0, parent.height - (key.compactStateSpill ? 7 : 4))
+                height: key.compactCircular ? width
+                    : Math.max(0, parent.height - (key.compactStateSpill ? 7 : 4))
                 chamfer: 2
                 color: key.compactCapColor
                 edgeWidth: 1
@@ -204,6 +218,11 @@ DeckButton {
                             const ctx = getContext("2d");
                             ctx.reset();
                             if (width < 2 || height < 2) return;
+                            if (key.compactCircular) {
+                                ctx.beginPath();
+                                ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, 2 * Math.PI);
+                                ctx.clip();
+                            }
                             function shine(amount) {
                                 return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
                             }
@@ -224,7 +243,7 @@ DeckButton {
                 // Partial inside bevel, painted onto the traveling cap.
                 // Neither edge wraps the cap or belongs to the state lights.
                 Repeater {
-                    model: key.compactInnerEdgeHighlight.a > 0 ? 2 : 0
+                    model: !key.compactCircular && key.compactInnerEdgeHighlight.a > 0 ? 2 : 0
                     Rectangle {
                         required property int index
                         readonly property bool lightSide: index === 1
@@ -242,12 +261,14 @@ DeckButton {
                     }
                 }
                 Rectangle {
+                    visible: !key.compactCircular
                     x: 4; y: 3; width: parent.width - 8; height: 1
                     color: key.compactEngaged ? Colors.magenta : key.compactMaterial.highlight
                     opacity: key.compactEngaged ? (key.compactStateSpill ? 0.45 : 0.30) : 0.60
                 }
                 Rectangle {
                     objectName: "mediaDeckTransportInnerBottomShadow"
+                    visible: !key.compactCircular
                     x: 4
                     // Give the engraving an extra half-pixel of breathing room.
                     y: parent.height - (key.compactStateSpill ? 4.5 : 5)

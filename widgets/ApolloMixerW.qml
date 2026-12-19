@@ -36,17 +36,23 @@ PanelWindow {
             ...mixer.systemPlaybackLinks.map(link => link.source)])] : []
     }
     property bool patchPlugUnseated: false
+    property var systemMonitorSharedStrip: null
     readonly property string systemMonitorLevelLight: {
         const output = systemMonitorNode;
         if (output?.ready !== true || typeof output.audio?.muted !== "boolean")
             return "idle";
-        const active = systemPlaybackLinks.filter(link => link.state === PwLinkState.Active
-            && link.source?.ready === true);
-        if (!active.length)
-            return "idle";
+        // Mute belongs to the verified sink itself, even with no active links.
         if (output.audio.muted)
             return "muted";
-        return output.audio.volume > 0 && active.some(link => link.source.audio?.muted === false
+        if (output.audio.volume <= 0)
+            return "idle";
+        // Both SYS knobs can address the exact same default output. Reuse
+        // PX-6's live sink reading rather than depending on a second topology
+        // witness, but never copy a different node or a private mix input.
+        if (systemMonitorSharedStrip?.systemMonitorSocketNode === output)
+            return systemMonitorSharedStrip.socketLevel("system") === "live" ? "live" : "idle";
+        return systemPlaybackLinks.some(link => link.state === PwLinkState.Active
+            && link.source?.ready === true && link.source.audio?.muted === false
             && link.source.audio.volume > 0) ? "live" : "idle";
     }
     property int sizeTick: 0

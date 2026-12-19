@@ -10,6 +10,8 @@ Item {
     required property bool monitoring
     property string libraryPeer: ""
     property string radioPeer: ""
+    property var weatherPort: null
+    readonly property string weatherPeer: weatherPort?.playbackPeer ?? ""
     property var empressOwner: null
     property var insetPlastic: null
     property Item readoutHost: null
@@ -18,7 +20,7 @@ Item {
     property real screenTop: 0
     property real besideFaderTop: 28
     readonly property Item readout: readoutHost || standaloneReadout
-    readonly property bool besideScreen: width - screenWidth - 8 >= 89
+    readonly property bool besideScreen: width - screenWidth - 8 >= Math.max(57, 27 * channels.length + 8)
     property var backend: Pipewire
     // Production uses the existing ownership-checked MPD gain command; a
     // disposable fixture can provide fake readback without touching audio.
@@ -30,9 +32,10 @@ Item {
         ? backend.nodes.values.filter(node => node && node.isStream && node.type === PwNodeType.AudioOutStream) : []
     readonly property var libraryNodes: libraryPeer ? namedNodes("mpd.post-apollo-hifi-owned") : []
     readonly property var radioNodes: radioPeer ? namedNodes("mpd.post-apollo-hifi-radio-owned") : []
+    readonly property var weatherNodes: weatherPeer ? namedNodes("mpd.post-apollo-weather-radio-owned") : []
     readonly property var empressNode: empressOwner?.chosen ?? null
     readonly property var trackedNodes: backend === Pipewire
-        ? [...new Set([...libraryNodes, ...radioNodes])] : []
+        ? [...new Set([...libraryNodes, ...radioNodes, ...weatherNodes])] : []
     PwObjectTracker { objects: bank.trackedNodes }
 
     function namedNodes(name) {
@@ -42,9 +45,11 @@ Item {
     // A native MPD node can expose the process identity only through its
     // PipeWire Client. Resolve that relationship in a read-only helper.
     readonly property string proofRequest: backend === Pipewire && monitoring
-        && (libraryNodes.length || radioNodes.length)
-        ? JSON.stringify([libraryPeer, radioPeer, libraryNodes.map(node => [node.id, node.properties?.["object.serial"]]),
-            radioNodes.map(node => [node.id, node.properties?.["object.serial"]])]) : ""
+        && (libraryNodes.length || radioNodes.length || weatherNodes.length)
+        ? JSON.stringify([libraryPeer, radioPeer, weatherPeer,
+            libraryNodes.map(node => [node.id, node.properties?.["object.serial"]]),
+            radioNodes.map(node => [node.id, node.properties?.["object.serial"]]),
+            weatherNodes.map(node => [node.id, node.properties?.["object.serial"]])]) : ""
     property string activeProofRequest: ""
     property var proof: ({})
     onProofRequestChanged: {
@@ -60,7 +65,7 @@ Item {
             return;
         activeProofRequest = proofRequest;
         ownershipProbe.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/media/px6_native_meter_bindings.py"), libraryPeer, radioPeer]);
+            Quickshell.shellPath("scripts/media/px6_native_meter_bindings.py"), libraryPeer, radioPeer, weatherPeer]);
     }
     Process {
         id: ownershipProbe
@@ -74,7 +79,8 @@ Item {
                 return;
             try {
                 const reply = JSON.parse(ownershipReply.text);
-                bank.proof = {library: Exact.serial(reply.library), radio: Exact.serial(reply.radio)};
+                bank.proof = {library: Exact.serial(reply.library), radio: Exact.serial(reply.radio),
+                    weather: Exact.serial(reply.weather)};
             } catch (_) {}
         }
     }
@@ -95,6 +101,7 @@ Item {
     readonly property var channels: monitoring ? [
         ...(libraryPeer ? ["library"] : []),
         ...(radioPeer ? ["radio"] : []),
+        ...(weatherPort?.gainTicket && (weatherPort?.gainPercent ?? -1) >= 0 ? ["weather"] : []),
         ...(empressNode && audioNodes.includes(empressNode) ? ["empress"] : [])
     ] : []
 
@@ -140,18 +147,21 @@ Item {
         required property int index
         readonly property bool empress: modelData === "empress"
         readonly property bool radio: modelData === "radio"
-        readonly property string label: empress ? "EMPRESS" : radio ? "RADIO" : "LIBRARY"
-        readonly property string shortLabel: empress ? "EMP" : radio ? "RAD" : "LIB"
-        readonly property string peer: radio ? bank.radioPeer : bank.libraryPeer
+        readonly property bool weather: modelData === "weather"
+        readonly property string label: empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
+        readonly property string shortLabel: empress ? "EMP" : weather ? "WX" : radio ? "RAD" : "LIB"
+        readonly property string peer: weather ? bank.weatherPeer : radio ? bank.radioPeer : bank.libraryPeer
         readonly property var node: empress ? bank.empressNode
-            : bank.ownedNode(radio ? bank.radioNodes : bank.libraryNodes, peer, modelData)
+            : bank.ownedNode(weather ? bank.weatherNodes : radio ? bank.radioNodes : bank.libraryNodes, peer, modelData)
         readonly property var audio: node?.ready ? node.audio : null
         readonly property string serial: Exact.serial(node?.properties?.["object.serial"])
-        readonly property var owner: empress ? bank.empressOwner : ownedGain.item
-        readonly property var ticket: empress ? owner?.ticket : owner?.epoch
-        readonly property real volume: empress ? (owner?.audio?.volume ?? -0.01) * 100 : owner?.gain ?? -1
+        readonly property var owner: empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
+        readonly property var ticket: empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
+        readonly property real volume: empress ? (owner?.audio?.volume ?? -0.01) * 100
+            : weather ? owner?.gainPercent ?? -1 : owner?.gain ?? -1
         readonly property bool canSet: bank.monitoring && (empress
-            ? !!ticket && !!serial && owner?.canSetVolume === true : owner?.available === true)
+            ? !!ticket && !!serial && owner?.canSetVolume === true
+            : weather ? !!ticket && volume >= 0 : owner?.available === true)
         property var heldTicket: null
         property string heldPeer: ""
         property string heldSerial: ""
@@ -163,12 +173,13 @@ Item {
                     || (fader.stepGestureActive
                         && (heldTicket !== ticket || heldPeer !== peer || heldSerial !== serial)))
                 return;
-            owner.setGain(next);
+            if (weather) owner.requestGain(next, ticket);
+            else owner.setGain(next);
         }
 
         Loader {
             id: ownedGain
-            active: bank.monitoring && !strip.empress
+            active: bank.monitoring && !strip.empress && !strip.weather
             sourceComponent: bank.ownedGainFactory
         }
         Binding { target: ownedGain.item; property: "dedicatedOwnerPeer"; value: strip.peer; when: !!ownedGain.item }

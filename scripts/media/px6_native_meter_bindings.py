@@ -14,6 +14,7 @@ from native_pipewire_evidence import pipewire_objects
 _NAMES = {
     "library": "mpd.post-apollo-hifi-owned",
     "radio": "mpd.post-apollo-hifi-radio-owned",
+    "weather": "mpd.post-apollo-weather-radio-owned",
 }
 
 
@@ -67,7 +68,7 @@ def bind(objects: list, role: str, pid: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
+    if len(argv) not in (2, 3):
         return 2
     roles = dict(zip(_NAMES, argv))
     pids = {role: owner_pid(peer) for role, peer in roles.items()}

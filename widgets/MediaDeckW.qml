@@ -1527,7 +1527,6 @@ PanelWindow {
     readonly property color recorderPlatterShade: "#554d62"
     readonly property color recorderPlatterLip: "#938a9e"
     readonly property int sideMixerGap: 6
-    readonly property int mixerChassisLift: 12
     readonly property real sidecarRestTop: deckFrame.y + deckFrame.height
         - deck.contentInset - controlSection.height
     readonly property int sideMixerShadowLeft: 4
@@ -2245,7 +2244,7 @@ PanelWindow {
         width: deck.mixerRevealWidth
         height: controlSection.height
         x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
-        y: Math.max(deckFrame.y, deck.sidecarRestTop - deck.mixerChassisLift)
+        y: deck.sidecarRestTop
         clip: true
         active: deck.sideMixerCanOpen
         sourceComponent: Item {
@@ -3430,6 +3429,7 @@ PanelWindow {
                     monitoring: deck.menuOpen && deck.mixerControlsReady
                     libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
                     radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
+                    weatherPort: deck.weatherRadioTransport
                     empressOwner: deck.transportMode === "mpris" ? deck.empressStream : null
                     insetPlastic: deck.sliderPlastic
                     readoutHost: px6ScreenContent

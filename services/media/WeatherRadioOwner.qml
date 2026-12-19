@@ -68,7 +68,36 @@ Item {
         }
         return proof;
     }
+    readonly property string mixerGainEpoch: String(gain?.epoch || "")
+    readonly property var mixerGainTicket: ready && separate && !!peer && /^[0-9a-f]{32}$/.test(mixerGainEpoch)
+        ? Object.freeze({}) : null
+    property var queuedMixerGain: null
+    onMixerGainTicketChanged: queuedMixerGain = null
+    onPendingChanged: if (pending === "") Qt.callLater(flushMixerGain)
+
+    function flushMixerGain() {
+        if (busy || !queuedMixerGain) return;
+        const entry = queuedMixerGain;
+        queuedMixerGain = null;
+        if (entry.ticket === mixerGainTicket && entry.value !== gain?.percent)
+            setGain(entry.value);
+    }
+
     readonly property QtObject deckControlPort: QtObject {
+        readonly property var gainTicket: radio.mixerGainTicket
+        readonly property int gainPercent: gainTicket && Number.isInteger(radio.gain?.percent)
+            && radio.gain.percent >= 0 && radio.gain.percent <= 100 ? radio.gain.percent : -1
+        readonly property string playbackPeer: gainTicket && /^[1-9][0-9]*:[1-9][0-9]*$/.test(radio.gain?.playbackPeer || "")
+            ? radio.gain.playbackPeer : ""
+        function requestGain(value, ticket) {
+            if (!ticket || ticket !== gainTicket || gainPercent < 0
+                    || !Number.isInteger(value) || value < 0 || value > 100) return false;
+            if (radio.busy) {
+                radio.queuedMixerGain = {value, ticket};
+                return true;
+            }
+            return radio.setGain(value);
+        }
         readonly property var tickets: Object.freeze({
             play:radio.deckActionProof?.play?.ticket ?? null,
             pause:radio.deckActionProof?.pause?.ticket ?? null,

@@ -106,6 +106,16 @@ class WeatherRadioController(MediaController):
             args["autoplay"] = False
         translation = {"weather_gain_read": "hifi_gain_read", "weather_gain_set": "hifi_gain_set"}
         result = super().dispatch(translation.get(op, op), args)
+        if op in translation and isinstance(self.dedicated_gain, DedicatedHifiGain):
+            # Read-only stream identity for the meter, never control authority.
+            child = self.dedicated_gain.process
+            if child.poll() is None:
+                try:
+                    ticks = birth_ticks(child.pid)
+                    if child.poll() is None:
+                        result["playbackPeer"] = f"{child.pid}:{ticks}"
+                except (OSError, RuntimeError):
+                    pass
         if op == "snapshot":
             result["sources"] = [self.sources[SOURCE].describe()]
             result["playbackOwner"] = CLIENT

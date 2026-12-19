@@ -89,13 +89,13 @@ Item {
     property bool scrubResume: false
     property bool scrubDirty: false
     readonly property string headline: scrubbing ? clockText(scrubTime)
-        : recordPort?.memoActive ? (recordPort.captureKind === "memo-hi-fi"
-            ? (recording ? "HI-FI MEMO" : "HI-FI / WAIT") : (recording ? "MIC MEMO" : "MIC / WAIT"))
-        : recording ? (capturePaused ? "TAKE PAUSED" : "RECORDING")
+        : recordPort?.memoActive ? (recording ? "MIC MEMO" : "MIC / WAIT")
+        : recording ? (capturePaused ? "TAKE PAUSED"
+            : recordPort?.captureKind === "record-mic" ? "RECORDING MIC" : "RECORDING HI-FI")
         : hasTake && !outputRouteReady ? "OUTPUT UNAVAILABLE"
         : playing ? "PLAYING " + takeNumber
         : replayPaused ? takeNumber + " PAUSED"
-        : recordPort?.memoSource === "px6" ? "PX-6 NO AUDIO"
+        : recordPort?.recordSource === "px6" ? "PX-6 NO AUDIO"
         : hasTake ? takeNumber + " READY"
         : (recordPort?.statusText || "RECORDER / NO SOURCE")
 
@@ -304,7 +304,8 @@ Item {
                 objectName: "mediaDeckRecorderTransport_" + modelData
                 width: controls.slotWidth
                 height: controls.height
-                accessibleLabel: modelData === "record" ? "Record a new take"
+                accessibleLabel: modelData === "record" ? (recorder.recordPort?.recordSource === "mic"
+                    ? "Record a microphone take" : "Record Hi-Fi playback")
                     : action === "pause" ? "Pause recorder"
                     : modelData === "play" ? "Play or resume recording"
                     : recorder.canTrashBrowserSelection ? "Move selected take to Trash" : "Stop recorder"
@@ -313,6 +314,9 @@ Item {
                 pinActivation: true
                 activationContext: available ? Object.freeze({
                     command:action, port:recorder.recordPort, take:String(recorder.take),
+                    recordSource: action === "record" ? recorder.recordPort?.recordSource : null,
+                    recordSerial: action === "record" && recorder.recordPort?.recordSource === "hi-fi"
+                        ? recorder.recordPort.sourceSerial : null,
                     recording:recorder.recording, paused:recorder.capturePaused,
                     replay:player.playbackState, browser:recorder.takeBrowserOpen,
                     browserSelection:recorder.browserSelection

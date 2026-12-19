@@ -10,10 +10,9 @@ Item {
     property string capturedSerial:""
     property string phase:"idle"
     property string captureKind:""
-    property string memoSource:"mic"
-    readonly property bool memoActive: (captureKind === "memo" || captureKind === "memo-hi-fi") && phase !== "idle"
+    property string recordSource: "hi-fi"
+    readonly property bool memoActive: captureKind === "memo" && phase !== "idle"
     readonly property bool canMemo: panelOpen && !busy && !trashBusy && phase === "idle"
-        && (memoSource === "mic" || (memoSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     property string replayMeterTake: ""
     property int replayMeterPosition: 0
     readonly property string desiredReplay: panelOpen && phase === "idle" ? replayMeterTake : ""
@@ -157,8 +156,11 @@ Item {
     readonly property bool paused: phase === "paused"
     readonly property bool busy: worker.running
     readonly property bool canPause: recording && !memoActive
-    readonly property bool canRecord: panelOpen && !busy && !trashBusy && phase === "idle" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)
+    readonly property bool canRecord: canMemo && (recordSource === "mic"
+        || (recordSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
+        : recordSource === "mic" ? "RECORD FROM MICROPHONE"
+        : recordSource === "px6" ? "PX-6 NO AUDIO"
         : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
     function refreshTakes() {
@@ -173,26 +175,24 @@ Item {
 
     function startCapture() {
         if (!canRecord) return false;
-        captureKind = "stream";
-        capturedSerial = sourceSerial;
+        const mic = recordSource === "mic";
+        captureKind = mic ? "record-mic" : "stream";
+        capturedSerial = mic ? "" : sourceSerial;
         errorText = "";
         phase = "starting";
-        worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
-                     "--serial", capturedSerial, "--directory", takesDirectory]);
+        const route = mic ? ["--mic-record"] : ["--serial", capturedSerial];
+        worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py")]
+            .concat(route, ["--directory", takesDirectory]));
         return true;
     }
     function startMemo() {
         if (!canMemo) return false;
-        const mic = memoSource === "mic";
-        captureKind = mic ? "memo" : "memo-hi-fi";
-        capturedSerial = mic ? "" : sourceSerial;
+        captureKind = "memo";
+        capturedSerial = "";
         errorText = "";
         phase = "starting";
-        const args = ["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py")];
-        if (mic) args.push("--mic-memo");
-        else args.push("--serial", capturedSerial);
-        args.push("--directory", takesDirectory);
-        worker.exec(args);
+        worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+            "--mic-memo", "--directory", takesDirectory]);
         return true;
     }
     function stopMemo() {
@@ -237,7 +237,7 @@ Item {
             capture.refreshTakes();
         }
     }
-    onSourceSerialChanged: if (busy && (captureKind === "stream" || captureKind === "memo-hi-fi") && capturedSerial !== sourceSerial) stopCapture()
+    onSourceSerialChanged: if (busy && captureKind === "stream" && capturedSerial !== sourceSerial) stopCapture()
 
     Process {
         id:worker

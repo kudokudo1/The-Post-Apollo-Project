@@ -1400,7 +1400,7 @@ PanelWindow {
         readonly property var replayOwner: rightSidePanel.item?.transport
         replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
         replayMeterPosition: replayOwner?.takePosition ?? 0
-        memoSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
+        recordSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
         sourceSerial: {
             if (deck.transportMode === "mpris") {
                 const gain = deck.empressStream;
@@ -2324,7 +2324,7 @@ PanelWindow {
         }
         activeFocusOnTab: visible && canToggleInputPicker
         Accessible.role: Accessible.Button
-        Accessible.name: "Choose PX-7 recording input"
+        Accessible.name: "Choose the PX-7 Record source"
         Accessible.onPressAction: openOrClosePicker()
         Keys.onReturnPressed: openOrClosePicker()
         Keys.onEnterPressed: openOrClosePicker()
@@ -2547,7 +2547,7 @@ PanelWindow {
         readonly property int thumbLeft: firstStop + stopSpacing * deck.recorderInputPosition - Math.floor(thumbWidth / 2)
         activeFocusOnTab: visible
         Accessible.role: Accessible.Button
-        Accessible.name: "PX-7 memo input: " + ["Microphone","Hi-Fi playback","PX-6 unavailable"][deck.recorderInputPosition]
+        Accessible.name: "PX-7 Record source: " + ["Microphone","Hi-Fi playback","PX-6 unavailable"][deck.recorderInputPosition]
         Accessible.onPressAction: cycle()
 
         function pick(position) {
@@ -4147,7 +4147,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     Text {
                         width: parent.width
-                        text: "MEMO INPUT"
+                        text: "RECORD INPUT"
                         horizontalAlignment: Text.AlignHCenter
                         color: Colors.cyan
                         font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelInputScreen.width * 0.063)))

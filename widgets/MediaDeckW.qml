@@ -2322,6 +2322,73 @@ PanelWindow {
         }
     }
 
+    // Decorative top-edge port. It does not claim pointer input or route audio.
+    Canvas {
+        id: recorderTopJack
+        objectName: "mediaDeckRecorderTopJack35mm"
+        width: 22
+        height: 18
+        x: recorderTab.x + recorderTab.width + 7
+        y: rightSidePanel.y - 12
+        z: 1
+        visible: recorderTab.visible
+        onAvailableChanged: if (available) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            function oval(x, y, rx, ry) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(rx, ry);
+                ctx.beginPath();
+                ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.restore();
+            }
+            // The rear shoulder flows into the case; the dark bore stays open.
+            ctx.beginPath();
+            ctx.moveTo(2, 8);
+            ctx.lineTo(5, 5);
+            ctx.lineTo(17, 5);
+            ctx.lineTo(20, 8);
+            ctx.lineTo(20, 15);
+            ctx.lineTo(17, 17);
+            ctx.lineTo(5, 17);
+            ctx.lineTo(2, 15);
+            ctx.closePath();
+            const housing = ctx.createLinearGradient(0, 5, 0, 17);
+            housing.addColorStop(0, "#655a6e");
+            housing.addColorStop(0.5, "#382e42");
+            housing.addColorStop(1, "#1d1525");
+            ctx.fillStyle = housing;
+            ctx.fill();
+            ctx.strokeStyle = "#160f1d";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            oval(11, 7, 9, 5);
+            const collar = ctx.createLinearGradient(0, 2, 0, 12);
+            collar.addColorStop(0, "#b9afc3");
+            collar.addColorStop(0.27, "#83778f");
+            collar.addColorStop(0.58, "#4c425a");
+            collar.addColorStop(1, "#9a8da4");
+            ctx.fillStyle = collar;
+            ctx.fill();
+            ctx.strokeStyle = "#2d2537";
+            ctx.lineWidth = 0.75;
+            ctx.stroke();
+            oval(11, 7.2, 5.4, 2.8);
+            ctx.fillStyle = "#0b060e";
+            ctx.fill();
+            ctx.strokeStyle = "#201626";
+            ctx.stroke();
+            oval(11, 7.6, 3.8, 1.55);
+            ctx.fillStyle = "#050307";
+            ctx.fill();
+        }
+    }
+
     Item {
         id: recorderRocker
         objectName: "mediaDeckRecorderRocker"

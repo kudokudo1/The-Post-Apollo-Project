@@ -1877,6 +1877,8 @@ PanelWindow {
             height: 7
             intersection: Intersection.Combine
         }
+        MixerUpperKeyMask { key: mixerUpperEdgeKey }
+        MixerUpperKeyMask { key: mixerLowerEdgeKey }
         RecorderRockerMask { lower: false }
         RecorderRockerMask { lower: true }
         Region {
@@ -1928,6 +1930,14 @@ PanelWindow {
             height: deck.mixerControlsReady ? sideMixerReveal.height : 0
             intersection: Intersection.Combine
         }
+    }
+    component MixerUpperKeyMask: Region {
+        required property Item key
+        x: Math.floor(key.x)
+        y: Math.floor(key.y)
+        width: key.visible && key.enabled ? Math.ceil(key.width) : 0
+        height: key.visible && key.enabled ? Math.ceil(key.height) : 0
+        intersection: Intersection.Combine
     }
     component RecorderRockerMask: Region {
         required property bool lower
@@ -2413,6 +2423,109 @@ PanelWindow {
                     color: "#231830"
                     opacity: 0.8
                 }
+                // Both shells occlude the guides, but leave a lit piece of
+                // brushed metal in the gap. The right-hand cast reaches
+                // farther onto it, opposite the deck's upper-right light.
+                Rectangle {
+                    objectName: "mediaDeckSlideLinkLeftSeatShadow"
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    width: recorderSlideLink.seatOverlap + Math.min(7, recorderSlideLink.gap * 0.32)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#dc110919" }
+                        GradientStop { position: 0.42; color: "#aa110919" }
+                        GradientStop { position: 1; color: "#00110919" }
+                    }
+                }
+                Rectangle {
+                    objectName: "mediaDeckSlideLinkRightSeatShadow"
+                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    width: recorderSlideLink.seatOverlap + Math.min(11, recorderSlideLink.gap * 0.43)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#00110919" }
+                        GradientStop { position: 0.63; color: "#b8110919" }
+                        GradientStop { position: 1; color: "#ee110919" }
+                    }
+                }
+            }
+        }
+    }
+
+    // Two small auxiliary caps straddle the screen's midpoint on the far wall.
+    MixerUpperEdgeKey {
+        id: mixerUpperEdgeKey
+        objectName: "mediaDeckPx6UpperEdgeKey"
+        verticalDirection: -1
+    }
+    MixerUpperEdgeKey {
+        id: mixerLowerEdgeKey
+        objectName: "mediaDeckPx6LowerEdgeKey"
+        verticalDirection: 1
+    }
+
+    component MixerUpperEdgeKey: MouseArea {
+        id: key
+        required property int verticalDirection
+        readonly property real overhang: Math.min(12, deck.mixerTabOverhang)
+        readonly property real screenCenter: sideMixerReveal.item?.screenCenterY ?? 55
+        x: sideMixerReveal.x + sideMixerReveal.width - 3
+        y: Math.round(sideMixerReveal.y + screenCenter + verticalDirection * 19 - height / 2)
+        width: overhang + 3
+        height: 24
+        z: 1
+        visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready && overhang >= 6
+        enabled: visible && deck.mixerControlsReady
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        // Match the right-facing PX-6 opener. These caps have press feedback
+        // only; there is deliberately no setting, latch, or panel action yet.
+        transform: Scale { origin.x: key.width / 2; xScale: -1 }
+
+        Rectangle {
+            id: cap
+            objectName: "mediaDeckPx6AuxEdgeCap"
+            width: key.width
+            height: key.height
+            x: key.pressed ? Math.min(3, key.overhang) : 0
+            radius: 3
+            color: deck.recorderPlatterMid
+            border.color: deck.recorderPlatterShade
+            gradient: Gradient {
+                GradientStop { position: 0; color: deck.recorderPlatterLight }
+                GradientStop { position: 0.55; color: deck.recorderPlatterMid }
+                GradientStop { position: 1; color: deck.recorderPlatterShade }
+            }
+            ExternalContactShadow {
+                corner: 3
+                offsetX: 0.65
+                offsetY: 1.6
+                opacity: 0.58
+            }
+            ExternalHoverBleed {
+                corner: cap.radius
+                pressedPaint: key.pressed
+                visible: key.enabled && (key.containsMouse || key.pressed)
+            }
+            SidecarOpenerFaceShadow {
+                seamX: key.overhang - cap.x
+                corner: cap.radius
+            }
+            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+            Rectangle {
+                objectName: "mediaDeckPx6AuxEdgeNotch"
+                x: 2
+                y: 4
+                width: 1
+                height: cap.height - 8
+                radius: 0.5
+                color: !key.enabled ? deck.recorderPlatterLip : key.pressed ? Colors.magenta
+                    : key.containsMouse ? deck.externalHoverOrange : Colors.cyan
+                opacity: key.enabled ? 0.95 : 0.4
             }
         }
     }
@@ -2481,7 +2594,9 @@ PanelWindow {
         active: deck.sideMixerCanOpen
         sourceComponent: Item {
             anchors.fill: parent
+            readonly property real screenCenterY: mixerFacePanel.px6ScreenCenterY
             DeckSidePanelFace {
+                id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
                 x: parent.width - width
                 width: deck.sideMixerWidth
@@ -3445,6 +3560,7 @@ PanelWindow {
     component DeckSidePanelFace: Item {
         id: moduleFace
         readonly property var takeTransport: recorderControls.item
+        readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2
         required property string heading
         property bool rightFacing: false
         property bool showsTransport: false

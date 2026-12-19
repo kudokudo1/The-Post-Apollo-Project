@@ -2641,6 +2641,16 @@ PanelWindow {
             }
         }
 
+        Item {
+            id: rockerArrowClip
+            // Only the exposed part of the recorder can show its engravings.
+            // Allow their original vertical overhang without painting over Hi-Fi.
+            y: -32
+            width: Math.max(0, deckFrame.x - recorderRocker.x)
+            height: recorderRocker.height + 64
+            clip: true
+        }
+
         Repeater {
             id: rockerPads
             onItemAdded: (index, item) => {
@@ -2751,8 +2761,9 @@ PanelWindow {
                             objectName: !takeSeekKey.modelData.fine
                                 ? "mediaDeckRecorderSeekEngraving_" + takeSeekKey.modelData.action : ""
                             visible: !takeSeekKey.modelData.fine
-                            parent: recorderRocker
-                            y: takeSeekKey.laneTop + (recorderRocker.laneHeight - height) / 2 + (downArrow ? 21 : -21)
+                            parent: rockerArrowClip
+                            y: takeSeekKey.laneTop + (recorderRocker.laneHeight - height) / 2
+                                + (downArrow ? 21 : -21) - rockerArrowClip.y
                             x: recorderRocker.width + 5
                             width: 16
                             height: 26

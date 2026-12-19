@@ -6,6 +6,10 @@ Canvas {
     required property string run
     property color startGlow: "transparent"
     property color endGlow: "transparent"
+    // +1 = the start head is held, -1 = the end head is held. Ordinary
+    // per-port status colors do not opt into the long drag wash.
+    property int heldEnd: 0
+    onHeldEndChanged: if (visible) requestPaint()
     property bool traceMagenta: false
     onTraceMagentaChanged: if (visible) requestPaint()
     onStartGlowChanged: if (visible) requestPaint()
@@ -40,6 +44,12 @@ Canvas {
         const edge = cable.cordRubberEdge, light = cable.cordRubberLight;
         return Qt.rgba(edge.r + (light.r - edge.r) * t, edge.g + (light.g - edge.g) * t,
             edge.b + (light.b - edge.b) * t, 1);
+    }
+
+    function heldStrength(t) {
+        // A readable center with a second, softer arrival at the far head.
+        const near = 1 - t;
+        return .18 + .82 * near * near * near + .33 * t * t * t * t;
     }
 
     onPaint: {
@@ -113,11 +123,12 @@ Canvas {
         }
 
         // Reuse the rubber cross-section and arc-length samples. At most
-        // four small gradient ribbons per end; there is no idle animation.
-        function spill(tint, scale, atStart, tracing = false) {
+        // four small gradient ribbons per ordinary end; there is no idle
+        // animation. The held wash samples the whole arc in the same paint.
+        function spill(tint, scale, atStart, tracing = false, held = false) {
             if (tint.a <= 0 || Qt.colorEqual(tint, Colors.red) || Qt.colorEqual(tint, "red"))
                 return;
-            const reach = tracing ? total / 2 : Math.min(total * .37, 34, 30 * scale);
+            const reach = held ? total : tracing ? total / 2 : Math.min(total * .37, 34, 30 * scale);
             if (reach <= .1) return;
             function at(distance) {
                 let lo = 0, hi = last;
@@ -148,10 +159,11 @@ Canvas {
             }
             function strength(t) {
                 const falloff = (1 - t) * (1 - t);
-                return tint.a * (tracing ? .33 + .67 * falloff : falloff);
+                return tint.a * (held ? cable.heldStrength(t) : tracing ? .33 + .67 * falloff : falloff);
             }
-            for (let band = 0; band < 4; ++band) {
-                const u = band / 4, v = (band + 1) / 4;
+            const bands = held ? 10 : 4;
+            for (let band = 0; band < bands; ++band) {
+                const u = band / bands, v = (band + 1) / bands;
                 const near = at(atStart ? reach * u : total - reach * u);
                 const far = at(atStart ? reach * v : total - reach * v);
                 if (Math.hypot(near.x - far.x, near.y - far.y) < .001) continue;
@@ -164,7 +176,9 @@ Canvas {
                 }
             }
         }
-        if (traceMagenta) {
+        if (heldEnd !== 0) {
+            spill(Colors.magenta, 1, heldEnd > 0, false, true);
+        } else if (traceMagenta) {
             // The same arc-length pigment spans the visible cable now;
             // both sides meet at a dim (but still magenta) center.
             spill(Colors.magenta, startScale, true, true);

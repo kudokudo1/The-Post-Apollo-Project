@@ -129,6 +129,7 @@ PanelWindow {
         run: Cord.svg(lead.cordRoute, x, y)
         startScale: lead.scaleFactor
         endScale: lead.scaleFactor
+        heldEnd: appGrip.pulled ? 1 : receiverGrip.pulled ? -1 : 0
         startGlow: appGrip.pulled ? Colors.magenta : "transparent"
         endGlow: receiverGrip.pulled ? Colors.magenta : "transparent"
     }

@@ -243,6 +243,7 @@ PanelWindow {
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
         traceMagenta: overlay.traceActive
+        heldEnd: overlay.sourcePlugInHand ? 1 : overlay.mixerPlugPulled ? -1 : 0
         startGlow: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
             : overlay.deckWindow?.systemMonitorCordGlow) ?? "transparent"
         endGlow: !overlay.mixerPlugVisible ? "transparent"

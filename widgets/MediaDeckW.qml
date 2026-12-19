@@ -2782,6 +2782,12 @@ PanelWindow {
         }
     }
 
+    function cordHeldEnd(heads) {
+        const held = plugDragLayer.grab?.housing.objectName;
+        if (!held || !heads) return 0;
+        return held === heads[0] ? 1 : held === heads[1] ? -1 : 0;
+    }
+
     function plugCordGlow(name) {
         if (!name) return "transparent";
         if (plugDragLayer.grab?.housing.objectName === name
@@ -3449,6 +3455,7 @@ PanelWindow {
                 endScale: modelData.endScale
                 startGlow: modelData.startGlow
                 endGlow: modelData.endGlow
+                heldEnd: modelData.heldEnd
                 traceMagenta: modelData.traceMagenta
                 cordRubberEdge: deck.cordRubberEdge
                 cordRubberLight: deck.cordRubberLight
@@ -3465,6 +3472,7 @@ PanelWindow {
             endScale: localLead?.endScale ?? 1
             startGlow: localLead?.startGlow ?? "transparent"
             endGlow: localLead?.endGlow ?? "transparent"
+            heldEnd: localLead?.heldEnd ?? 0
             cordRubberEdge: deck.cordRubberEdge
             cordRubberLight: deck.cordRubberLight
             cordStrandWidth: deck.cordStrandWidth
@@ -3647,6 +3655,7 @@ PanelWindow {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
         traceMagenta: internalCordAction.tracedCord === objectName
+        heldEnd: deck.cordHeldEnd(stowHeads)
         startGlow: deck.plugCordGlow(jackHousing.objectName)
         endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
         anchors.fill: parent
@@ -4849,6 +4858,7 @@ PanelWindow {
     SidecarCable {
         id: recorderPatchLead
         objectName: "mediaDeckPx7ToPx6Cable"
+        heldEnd: deck.cordHeldEnd(stowHeads)
         startGlow: deck.plugCordGlow(recorderExposed ? recorderTopJack.objectName
             : mixerExposed && !receiverReplayPatch.requiresSocket ? "mediaDeckPx6TopInputPlug_4" : "")
         endGlow: recorderExposed && mixerExposed && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRouteReady)
@@ -4917,6 +4927,7 @@ PanelWindow {
         onItemRemoved: (index, item) => deck.registerReceiverProgramCable(index, null)
         delegate: SidecarCable {
             id: receiverProgramCable
+            heldEnd: deck.cordHeldEnd(stowHeads)
             required property var modelData
             objectName: "mediaDeckReceiverProgramCable_" + modelData.source
             readonly property string sourceId: modelData.source

@@ -184,7 +184,7 @@ PanelWindow {
             onManagedCloseRequested: mixer.menuOpen = false
 
             // The shared monitor link is a control reference, never a signal input.
-            Image {
+            MediaDeckJackSocket {
                 id: systemMonitorJack
                 objectName: "apolloMixerSystemMonitorSocket"
                 // Same 6×22 collar and orientation as a horizontal plug
@@ -194,10 +194,6 @@ PanelWindow {
                     mixer.managedSocketOffset + 5 - height / 2))
                 width: 6
                 height: 22
-                source: "../assets/icons/hifi-fixed-jack-socket.svg"
-                sourceSize: Qt.size(width * 2, height * 2)
-                fillMode: Image.PreserveAspectFit
-                smooth: true
                 enabled: false
                 Accessible.name: "System monitor control link"
             }

@@ -179,6 +179,18 @@ Item {
         }
     }
 
+    property var mountedStrips: ({})
+    function setMountedStrip(role, item) {
+        const next = Object.assign({}, mountedStrips);
+        next[role] = item;
+        mountedStrips = next;
+    }
+    function socketLevel(role) {
+        return monitoring ? mountedStrips[role]?.socketLevel ?? "idle" : "idle";
+    }
+    readonly property string speakerSocketLevel: mixing && monitoring && channels.some(role => socketLevel(role) === "live")
+        ? "live" : "idle"
+
     Item {
         id: faderDeck
         objectName: "mediaDeckPx6ChassisFaders"
@@ -207,6 +219,8 @@ Item {
             : bank.jackAligned ? preferredBottom - height : topClearance
         Repeater {
             model: bank.channels
+            onItemAdded: (index, item) => bank.setMountedStrip(item.modelData, item)
+            onItemRemoved: (index, item) => bank.setMountedStrip(item.modelData, null)
             delegate: ChannelStrip {
                 x: bank.jackAligned ? bank.jackCenter(modelData) - width / 2
                     : Math.round(index * faderDeck.width / bank.channels.length)
@@ -248,6 +262,10 @@ Item {
                 : empress ? !!ticket && owner?.audio === audio && bank.audioNodes.includes(node)
                 : !!peer)
             ? {node, audio, serial, ticket} : null
+        // Peak from the exact source witness; a drawn patch isn't a signal.
+        readonly property string socketLevel: !bank.monitoring ? "idle"
+            : canToggleMute && muted ? "muted"
+            : canSet && bar.currentPeak > 0.0001 ? "live" : "idle"
         readonly property bool muted: recorder && !bank.mixing ? owner?.mixerMuted === true : muteTarget?.audio.muted === true
         readonly property bool canToggleMute: canSet && !!muteTarget && (bank.mixing || !empress || owner?.canMute === true)
         function toggleMute(target, previousMuted) {

@@ -45,6 +45,15 @@ PanelWindow {
             systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
     property bool systemMonitorLeadDrawn: false
     property bool weatherRadioLeadDrawn: false
+    readonly property var px6ChannelSurface: sideMixerReveal.item?.channelSurface ?? null
+    function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
+    readonly property string px7PlaybackSocketLevel: {
+        const replay = rightSidePanel.item?.transport;
+        if (!recorderControlsReady || replay?.outputRouteReady !== true || !replay.hasTake) return "idle";
+        if (replay.mixerMuted) return "muted";
+        return replay.playing === true ? "live" : "idle";
+    }
+
     // The five input delegates are indexed right-to-left. WX is strip 3
     // in the fixed REC, LIB, RAD, WX, EMP, SYS bank.
     readonly property int weatherJackDelegate: 4 - 3
@@ -2460,6 +2469,7 @@ PanelWindow {
         id: assembly
         required property Item housing
         property bool flipped: false
+        property string levelLight: "idle"
         property real paintScale: 1
         property int cordLength: 0
         property bool dragAvailable: false
@@ -2475,7 +2485,7 @@ PanelWindow {
         readonly property alias hitArea: gesture
         signal pickOutput()
 
-        HiFiJackFixedCollar {}
+        HiFiJackFixedCollar { levelLight: assembly.levelLight; z: assembly.levelLight === "idle" ? 0 : 1 }
         SidecarTopJackShadow {
             objectName: assembly.shadowName
             visible: assembly.flipped && !gesture.pulled
@@ -2779,33 +2789,9 @@ PanelWindow {
             : streamAudio?.muted === false && streamPlaying ? Colors.green : "transparent"
         active: jackHousing.visible && hifiJackAssembly.status === Image.Ready && streamLamp.a > 0
         visible: active
-        sourceComponent: Canvas {
+        sourceComponent: MediaDeckSocketSeamLight {
             objectName: "mediaDeckJackMuteEntrancePaint"
-            readonly property color lamp: jackEntranceLight.streamLamp
-            onLampChanged: requestPaint()
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                // Join sits two pixels below the jack origin, at the deck's lower lip.
-                const seamY = 5;
-                ctx.save();
-                ctx.translate(width / 2, seamY + 0.35);
-                ctx.scale(1, 0.37);
-                const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 12);
-                halo.addColorStop(0, Qt.alpha(lamp, 0.91));
-                halo.addColorStop(0.55, Qt.alpha(lamp, 0.52));
-                halo.addColorStop(1, Qt.alpha(lamp, 0));
-                ctx.fillStyle = halo;
-                ctx.fillRect(-12, -12, 24, 24);
-                ctx.restore();
-                ctx.strokeStyle = Qt.alpha(lamp, 0.95);
-                ctx.lineWidth = 1.15;
-                ctx.lineCap = "round";
-                ctx.beginPath();
-                ctx.moveTo(5, seamY);
-                ctx.lineTo(width - 5, seamY);
-                ctx.stroke();
-            }
+            lamp: jackEntranceLight.streamLamp
         }
     }
 
@@ -3116,6 +3102,7 @@ PanelWindow {
         sourceComponent: Item {
             anchors.fill: parent
             readonly property real screenCenterY: mixerFacePanel.px6ScreenCenterY
+            readonly property var channelSurface: mixerFacePanel.channelSurface
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -3175,6 +3162,7 @@ PanelWindow {
     // speaker is not an audio route until the mixer has its own mix bus.
     SidecarSpeakerModule {
         id: recorderHangingSpeaker
+        levelLight: deck.px7PlaybackSocketLevel
         objectName: "mediaDeckPx7SpeakerModule"
         parent: recorderHardwareOrigin
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
@@ -3193,6 +3181,7 @@ PanelWindow {
 
     SidecarSpeakerModule {
         id: mixerHangingSpeaker
+        levelLight: deck.px6ChannelSurface?.speakerSocketLevel ?? "idle"
         objectName: "mediaDeckPx6SpeakerModule"
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
@@ -3221,6 +3210,7 @@ PanelWindow {
         property string hitName: ""
         property string glowName: ""
         property string shadowName: ""
+        property string levelLight: "idle"
         readonly property alias hitArea: speakerHit
         signal pickOutput()
 
@@ -3236,6 +3226,8 @@ PanelWindow {
             }
         }
         HiFiJackFixedCollar {
+            levelLight: speakerModule.levelLight
+            z: speakerModule.levelLight === "idle" ? 0 : 1
             width: 30
             anchors.horizontalCenter: parent.horizontalCenter
         }
@@ -3726,6 +3718,7 @@ PanelWindow {
             HiFiJackAssembly {
                 anchors.fill: parent
                 id: mixerJackAssembly
+                levelLight: deck.px6SocketLevel("system")
                 rotation: 180
                 housing: mixerTopJack
                 flipped: true
@@ -3782,6 +3775,7 @@ PanelWindow {
                     anchors.fill: parent
                     rotation: 180
                     housing: mixerInputPlug
+                    levelLight: deck.px6SocketLevel(["empress","weather","radio","library","recorder"][mixerInputPlug.index])
                     flipped: true
                     paintScale: mixerInputPlug.scaleFactor
                     cordLength: mixerTopJack.cordLength
@@ -3963,6 +3957,7 @@ PanelWindow {
         HiFiJackAssembly {
             anchors.fill: parent
             id: recorderJackAssembly
+            levelLight: deck.px7PlaybackSocketLevel
             housing: recorderTopJack
             flipped: true
             cordLength: recorderTopJack.cordLength
@@ -4251,6 +4246,7 @@ PanelWindow {
 
     component DeckSidePanelFace: Item {
         id: moduleFace
+        readonly property var channelSurface: px6ChannelLoader.item
         readonly property var takeTransport: recorderControls.item
         readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
         readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2
@@ -4996,6 +4992,7 @@ PanelWindow {
             }
 
             Loader {
+                id: px6ChannelLoader
                 anchors.fill: parent
                 active: px6FaceControls.visible && deck.menuOpen
                 asynchronous: true
@@ -6812,6 +6809,9 @@ PanelWindow {
                 width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
                 height: receiverSocketBank.socketHeight
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
+                levelLight: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === index
+                    && receiverReplayPatch.replay?.outputRouteReady === true
+                    ? deck.px7PlaybackSocketLevel : "idle"
                 Rectangle {
                     anchors.fill: parent
                     radius: 2

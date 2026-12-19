@@ -169,6 +169,14 @@ ShellRoot {
                 if (!h.check(b.audio.muted===h.originalMuteB && mute.selected
                         && Qt.colorEqual(h.find(mute,"mediaDeckHushMuteArtwork").ink, Shared.Colors.red),
                         "only target is muted and the released hush key stays red")) return;
+                const emp = h.find(deck.contentItem, "mediaDeckPx6TopInputPlug_0");
+                const collar = h.find(emp, "mediaDeckFixedJackCollar");
+                if (!collar || collar.levelLight !== "muted") return;
+                if (!h.check(Qt.colorEqual(collar.statusLamp, Shared.Colors.red),
+                        "verified muted Empress socket glows red")) return;
+                const receiverSend = h.find(deck.contentItem, "mediaDeckReceiverFixedSocket_6");
+                if (!h.check(receiverSend?.levelLight === "idle" && receiverSend.statusLamp.a === 0,
+                        "visual-only Receiver EMP send never claims audio")) return;
                 if (!h.clickHush(mute)) return;
                 h.phase++;
             } else if (h.phase===6 && a.audio.muted===h.originalMuteA) {

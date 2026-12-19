@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 import "../components"
 import "weather/StationChassisSizePolicy.js" as ChassisSize
 import "ApolloMixerSizePolicy.js" as CustomSize
@@ -16,6 +17,33 @@ PanelWindow {
         ? Qt.point(viewportWidth - width + frame.x + systemMonitorJack.x + 6.5,
             frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
         : Qt.point(-1, -1)
+    // Observe the monitor's actual sink and running playback links, not the
+    // decorative SYS cable. No meter capture or routing is started here.
+    readonly property var systemMonitorNode: {
+        const node = menuOpen && Pipewire.ready ? Pipewire.defaultAudioSink : null;
+        return node && !node.isStream && node.type === PwNodeType.AudioSink ? node : null;
+    }
+    readonly property var systemPlaybackLinks: systemMonitorLinks.linkGroups.filter(link =>
+        link.target === systemMonitorNode && link.source?.isStream
+        && link.source.type === PwNodeType.AudioOutStream)
+    PwNodeLinkTracker { id: systemMonitorLinks; node: mixer.systemMonitorNode }
+    PwObjectTracker {
+        objects: mixer.systemMonitorNode ? [...new Set([mixer.systemMonitorNode,
+            ...mixer.systemPlaybackLinks.map(link => link.source)])] : []
+    }
+    readonly property string systemMonitorLevelLight: {
+        const output = systemMonitorNode;
+        if (output?.ready !== true || typeof output.audio?.muted !== "boolean")
+            return "idle";
+        const active = systemPlaybackLinks.filter(link => link.state === PwLinkState.Active
+            && link.source?.ready === true);
+        if (!active.length)
+            return "idle";
+        if (output.audio.muted)
+            return "muted";
+        return output.audio.volume > 0 && active.some(link => link.source.audio?.muted === false
+            && link.source.audio.volume > 0) ? "live" : "idle";
+    }
     property int sizeTick: 0
     readonly property int chassisTopInset: 9
     readonly property int managedSocketOffset: 74
@@ -187,6 +215,7 @@ PanelWindow {
             MediaDeckJackSocket {
                 id: systemMonitorJack
                 objectName: "apolloMixerSystemMonitorSocket"
+                levelLight: mixer.systemMonitorLevelLight
                 // Same 6×22 collar and orientation as a horizontal plug
                 // entering this chassis from the left.
                 x: Math.max(-3, -frame.x)

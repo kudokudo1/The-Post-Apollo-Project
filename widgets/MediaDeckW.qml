@@ -3912,7 +3912,7 @@ PanelWindow {
                 const stopEdge = recorderControls.x + stopRight;
                 const gapCenter = (stopEdge + px7LevelMeters.x) / 2;
                 return Qt.point(Math.min(gapCenter, moduleFace.width - clearance),
-                    recorderControls.y - clearance);
+                    recorderControls.y - clearance + 4);
             }
             readonly property point upperCenter: keyCenter(1)
             readonly property point lowerCenter: keyCenter(-1)
@@ -4138,7 +4138,7 @@ PanelWindow {
             y: Math.ceil(minusClearance) + 4
             readonly property int segmentCount: Math.max(9, Math.min(32, Math.round(height / 5)))
             readonly property real pitch: height / segmentCount
-            readonly property real channelSpacing: Math.max(0, Math.min(width - 6, width / 3 + 2))
+            readonly property real channelSpacing: Math.max(0, Math.min(width - 7, width / 3 + 6))
             Accessible.name: "PX-7 left and right audio peaks"
 
             function litSegments(peak) {
@@ -4158,12 +4158,32 @@ PanelWindow {
                     width: Math.min(5, Math.max(3, Math.floor(px7LevelMeters.width / 5)))
                     height: parent.height
 
+                    // Each channel is a separate cut into the chassis.
                     Rectangle {
+                        objectName: meterChannel.index === 0
+                            ? "mediaDeckPx7LeftMeterCut" : "mediaDeckPx7RightMeterCut"
                         anchors.fill: parent
-                        anchors.margins: -1
-                        radius: 1
-                        color: "#130a18"
-                        border.color: "#594962"
+                        anchors.leftMargin: -1
+                        anchors.rightMargin: -1
+                        anchors.topMargin: -2
+                        anchors.bottomMargin: -2
+                        radius: 1.5
+                        color: "#695772"
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.leftMargin: 1
+                            anchors.topMargin: 1
+                            anchors.rightMargin: 0.5
+                            anchors.bottomMargin: 1
+                            radius: 0.8
+                            color: "#160a1c"
+                        }
+                        Rectangle {
+                            anchors { top: parent.top; left: parent.left; right: parent.right }
+                            anchors.margins: 1
+                            height: 1
+                            color: "#0e0513"
+                        }
                     }
                     Repeater {
                         model: px7LevelMeters.segmentCount
@@ -4177,9 +4197,15 @@ PanelWindow {
                             width: meterChannel.width
                             height: Math.max(1, slotBottom - y - 1)
                             radius: 0.5
-                            color: !lit ? "#35273d"
+                            color: !lit ? "#302239"
                                 : index === px7LevelMeters.segmentCount - 1 && meterChannel.peak >= 0.985
                                     ? Colors.red : Colors.omnitrix
+                            Rectangle {
+                                anchors { left: parent.left; right: parent.right; top: parent.top }
+                                height: 1
+                                color: "#180d20"
+                                opacity: parent.lit ? 0.26 : 0.78
+                            }
                         }
                     }
                 }
@@ -4188,9 +4214,13 @@ PanelWindow {
                 objectName: "mediaDeckPx7MeterCrossLine"
                 anchors { left: parent.left; right: parent.right }
                 y: Math.round(px7LevelMeters.height * 2 / 9)
-                height: 1
-                color: "#ab9cb6"
-                opacity: 0.72
+                // An engraved groove behind the channels, not a line on the lenses.
+                z: -1
+                height: 2
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#180d20" }
+                    GradientStop { position: 1; color: "#82708c" }
+                }
             }
         }
 

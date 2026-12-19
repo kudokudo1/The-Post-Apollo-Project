@@ -53,7 +53,7 @@ Item {
     }
     // Two close-fitting side guides; the front case bevel remains clear.
     Repeater {
-        model: [11, 255]
+        model: transport.showsStandaloneTray ? [11, 255] : [11, 245]
         delegate: Rectangle {
             required property int modelData
             x: modelData; y: 45; width: 4; height: 59; radius: 1

@@ -5302,12 +5302,12 @@ PanelWindow {
                 anchors.fill: parent
                 active: deck.menuOpen && housing.cut > 0
                 sourceComponent: Item {
-                    Shape {
-                        id: hiFiRim
-                        objectName: "mediaDeckChassisHashRimSource"
+                    component HiFiRimCut: Shape {
+                        id: cutEdge
                         anchors.fill: parent
-                        readonly property color ink: deckFrame.chassisRimInk
-                        readonly property real inset: 1.25
+                        required property color ink
+                        required property real inset
+                        required property real lineWeight
                         readonly property real lipCorner: Math.max(inset, housing.cut - (2 - Math.SQRT2) * inset)
                         function intercept(run, rise) {
                             if (rise <= 0) return inset;
@@ -5319,41 +5319,61 @@ PanelWindow {
                         readonly property real capY: intercept(housing.topRise, housing.cut)
                         ShapePath {
                             fillColor: "transparent"
-                            strokeColor: Qt.alpha(hiFiRim.ink, deckFrame.chassisRimLit ? 0.86 : 0.58)
-                            strokeWidth: 1.35
+                            strokeColor: cutEdge.ink
+                            strokeWidth: cutEdge.lineWeight
                             joinStyle: ShapePath.MiterJoin
-                            startX: hiFiRim.capX
-                            startY: hiFiRim.inset
-                            PathLine { x: hiFiRim.width - hiFiRim.capX; y: hiFiRim.inset }
-                            PathLine { x: hiFiRim.width - hiFiRim.inset; y: hiFiRim.capY }
-                            PathLine { x: hiFiRim.width - hiFiRim.inset; y: hiFiRim.height - hiFiRim.lipCorner }
-                            PathLine { x: hiFiRim.width - hiFiRim.lipCorner; y: hiFiRim.height - hiFiRim.inset }
-                            PathLine { x: hiFiRim.lipCorner; y: hiFiRim.height - hiFiRim.inset }
-                            PathLine { x: hiFiRim.inset; y: hiFiRim.height - hiFiRim.lipCorner }
-                            PathLine { x: hiFiRim.inset; y: hiFiRim.capY }
-                            PathLine { x: hiFiRim.capX; y: hiFiRim.inset }
+                            startX: cutEdge.capX
+                            startY: cutEdge.inset
+                            PathLine { x: cutEdge.width - cutEdge.capX; y: cutEdge.inset }
+                            PathLine { x: cutEdge.width - cutEdge.inset; y: cutEdge.capY }
+                            PathLine { x: cutEdge.width - cutEdge.inset; y: cutEdge.height - cutEdge.lipCorner }
+                            PathLine { x: cutEdge.width - cutEdge.lipCorner; y: cutEdge.height - cutEdge.inset }
+                            PathLine { x: cutEdge.lipCorner; y: cutEdge.height - cutEdge.inset }
+                            PathLine { x: cutEdge.inset; y: cutEdge.height - cutEdge.lipCorner }
+                            PathLine { x: cutEdge.inset; y: cutEdge.capY }
+                            PathLine { x: cutEdge.capX; y: cutEdge.inset }
                         }
+                    }
+                    // A dark trough then a reflected inner wall; color lives
+                    // inside the cut rather than defining the outside edge.
+                    HiFiRimCut {
+                        objectName: "mediaDeckChassisRimRecess"
+                        inset: 2.6
+                        lineWeight: 3.9
+                        ink: Qt.tint(deck.housingMaterial.base, Qt.alpha(deck.housingMaterial.recess, 0.78))
+                    }
+                    HiFiRimCut {
+                        objectName: "mediaDeckChassisRimInnerLip"
+                        inset: 4.2
+                        lineWeight: 0.9
+                        ink: Qt.tint(Qt.alpha(deck.housingMaterial.highlight, 0.56),
+                            Qt.alpha(deckFrame.chassisRimInk, 0.22))
+                    }
+                    HiFiRimCut {
+                        id: hiFiRim
+                        objectName: "mediaDeckChassisHashRimSource"
+                        inset: 2.65
+                        lineWeight: 0.95
+                        ink: Qt.alpha(deckFrame.chassisRimInk, deckFrame.chassisRimLit ? 0.87 : 0.64)
                     }
                     TextHashGlow {
                         objectName: "mediaDeckChassisHashGlow"
                         safeSource: hiFiRim
-                        foregroundColor: hiFiRim.ink
+                        foregroundColor: deckFrame.chassisRimInk
                         opacity: deckFrame.chassisRimLit ? VisualLanguage.textHashOpacity : 0.42
                     }
                 }
             }
 
             // Both engraved seams cross the rails, not just the content area.
-            component BayCrease: Rectangle {
+            component BayCrease: EngravedPlasticDivider {
                 width: housing.width
                 height: 4
                 visible: y >= housing.topRise && y + height <= housing.height - housing.cut
                 enabled: false
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.alpha(deck.housingMaterial.recess, 0.76) }
-                    GradientStop { position: 0.5; color: Qt.alpha(deck.housingMaterial.edge, 0.62) }
-                    GradientStop { position: 1; color: Qt.alpha(deck.housingMaterial.highlight, 0.46) }
-                }
+                material: deck.housingMaterial
+                ink: deckFrame.chassisRimInk
+                glowActive: deck.menuOpen && visible
             }
             BayCrease {
                 objectName: "mediaDeckCassetteCrease"

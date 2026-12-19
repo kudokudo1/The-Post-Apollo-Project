@@ -2327,6 +2327,9 @@ PanelWindow {
         objectName: "mediaDeckRecorderRocker"
         readonly property real pivotX: width - 12.5
         readonly property real pivotY: height / 2
+        readonly property int laneHeight: Math.max(0, Math.floor(height / 2) - 11)
+        readonly property int splitAt: Math.floor(laneHeight / 2)
+        readonly property int lowerStart: Math.ceil(height / 2) + 9
         property int directionPressed: 0
         readonly property real targetTilt: directionPressed * 2.55
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
@@ -2392,6 +2395,19 @@ PanelWindow {
                 ctx.strokeStyle = "#140c1a";
                 ctx.lineWidth = 1;
                 ctx.stroke();
+                // Two engraved seams distinguish slower inner pads from the end pads.
+                if (recorderRocker.splitAt >= 5) {
+                    for (const split of [2 + recorderRocker.splitAt, recorderRocker.lowerStart + recorderRocker.splitAt]) {
+                        for (const [offset, ink] of [[0, "#25162a"], [1, "#8c7e92"]]) {
+                            ctx.beginPath();
+                            ctx.moveTo(3, split + offset);
+                            ctx.lineTo(rail - 2, split + offset);
+                            ctx.lineWidth = 0.8;
+                            ctx.strokeStyle = ink;
+                            ctx.stroke();
+                        }
+                    }
+                }
                 ctx.beginPath();
                 ctx.arc(width - 12.5, mid, 3.6, 0, Math.PI * 2);
                 ctx.fillStyle = "#211829";
@@ -2407,8 +2423,10 @@ PanelWindow {
 
         Repeater {
             model: [
-                {action: "forward", label: "Fast-forward take", delta: 5000, lower: false},
-                {action: "rewind", label: "Rewind take", delta: -5000, lower: true}
+                {action: "forward", label: "Fast-forward take", delta: 5000, lower: false, fine: false},
+                {action: "forwardFine", label: "Forward take at half scrub speed", delta: 2500, lower: false, fine: true},
+                {action: "rewindFine", label: "Rewind take at half scrub speed", delta: -2500, lower: true, fine: true},
+                {action: "rewind", label: "Rewind take", delta: -5000, lower: true, fine: false}
             ]
             DeckButton {
                 id: takeSeekKey
@@ -2417,11 +2435,13 @@ PanelWindow {
                 property bool repeated: false
                 property var repeatContext: null
                 objectName: "mediaDeckRecorderSeek_" + modelData.action
+                readonly property int laneTop: modelData.lower ? recorderRocker.lowerStart : 2
+                readonly property bool secondHalf: modelData.lower !== modelData.fine
                 x: 0
-                y: modelData.lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2
+                y: laneTop + (secondHalf ? recorderRocker.splitAt : 0)
                 width: recorderRocker.width - 11
-                height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
-            available: recorderRocker.visible && transport?.canSeekKey === true
+                height: secondHalf ? recorderRocker.laneHeight - recorderRocker.splitAt : recorderRocker.splitAt
+            available: height >= 5 && recorderRocker.visible && transport?.canSeekKey === true
             enabled: available
             accessibleLabel: modelData.label
             pinActivation: true
@@ -2481,9 +2501,11 @@ PanelWindow {
                         }
                         // Direction legends sit on the housing; only the rocker is clickable.
                         Canvas {
-                            objectName: "mediaDeckRecorderSeekEngraving_" + takeSeekKey.modelData.action
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: downArrow ? 21 : -21
+                            objectName: !takeSeekKey.modelData.fine
+                                ? "mediaDeckRecorderSeekEngraving_" + takeSeekKey.modelData.action : ""
+                            visible: !takeSeekKey.modelData.fine
+                            parent: recorderRocker
+                            y: takeSeekKey.laneTop + (recorderRocker.laneHeight - height) / 2 + (downArrow ? 21 : -21)
                             x: recorderRocker.width + 5
                             width: 16
                             height: 26

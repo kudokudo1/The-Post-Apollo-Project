@@ -1348,6 +1348,10 @@ PanelWindow {
     property int recorderInputPosition: 0
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderRockerOverhang: 24
+    readonly property color recorderPlatterLight: "#635b70"
+    readonly property color recorderPlatterMid: "#5e566a"
+    readonly property color recorderPlatterShade: "#554d62"
+    readonly property color recorderPlatterLip: "#938a9e"
     readonly property int sideMixerGap: 6
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
@@ -1874,13 +1878,78 @@ PanelWindow {
         }
     }
 
+    // A separate stepped mic housing. It draws outside the chassis and
+    // deliberately has no input or audio behavior of its own.
+    Canvas {
+        id: recorderHangingMic
+        objectName: "mediaDeckRecorderMicrophoneGrille"
+        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
+            + rightSidePanel.width - width - Math.round(rightSidePanel.width * 0.075)
+        y: rightSidePanel.y + rightSidePanel.height - 1
+        width: Math.max(18, Math.min(38, Math.round(rightSidePanel.width * 0.13)))
+        height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
+        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready && height >= 13
+        onAvailableChanged: if (available) requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            if (height < 13) return;
+            function profile(l, t, r, b, rad) {
+                ctx.beginPath();
+                ctx.moveTo(l + rad, t);
+                ctx.lineTo(r - rad, t);
+                ctx.quadraticCurveTo(r, t, r, t + rad);
+                ctx.lineTo(r, b - rad);
+                ctx.quadraticCurveTo(r, b, r - rad, b);
+                ctx.lineTo(l + rad, b);
+                ctx.quadraticCurveTo(l, b, l, b - rad);
+                ctx.lineTo(l, t + rad);
+                ctx.quadraticCurveTo(l, t, l + rad, t);
+                ctx.closePath();
+            }
+            const collar = ctx.createLinearGradient(0, 0, width, 0);
+            collar.addColorStop(0, "#17121b");
+            collar.addColorStop(0.43, "#574e5d");
+            collar.addColorStop(1, "#211926");
+            profile(width * 0.16, 0.5, width * 0.84, 9, 2);
+            ctx.fillStyle = collar;
+            ctx.fill();
+            profile(1, 6.5, width - 1, height - 1, 4);
+            const steel = ctx.createLinearGradient(0, 0, width, 0);
+            steel.addColorStop(0, "#28202c");
+            steel.addColorStop(0.21, "#514656");
+            steel.addColorStop(0.49, "#655a69");
+            steel.addColorStop(0.78, "#493e4e");
+            steel.addColorStop(1, "#28202c");
+            ctx.fillStyle = steel;
+            ctx.fill();
+            ctx.strokeStyle = "#201723";
+            ctx.stroke();
+            ctx.clip();
+            for (let row = 0, y = 9; y < height - 2; ++row, y += 2.8) {
+                for (let x = 2.6 + (row % 2) * 1.4; x < width - 2; x += 2.8) {
+                    ctx.beginPath();
+                    ctx.arc(x, y + 0.4, 0.65, 0, Math.PI * 2);
+                    ctx.fillStyle = "#897d90";
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(x, y, 0.61, 0, Math.PI * 2);
+                    ctx.fillStyle = "#251b29";
+                    ctx.fill();
+                }
+            }
+        }
+    }
+
     DeckButton {
         id: recorderLatchKey
         objectName: "mediaDeckRecorderMemoLatch"
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
-        // Tuck the inner lip behind the housing, beside the lower part of Record.
-        y: rightSidePanel.y + rightSidePanel.height - height - 5
+        // Align the switch with the top of Record, but keep its lip behind the housing.
+        y: rightSidePanel.y + rightSidePanel.height - (rightSidePanel.item?.transport?.height || 85) + 5
         width: deck.recorderModeKeyOverhang + 2
         height: 30
         z: -0.5
@@ -1897,12 +1966,6 @@ PanelWindow {
         alternateFace: Component {
             Item {
                 anchors.fill: parent
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 2
-                    color: "#0f0715"
-                    border.color: "#5b4864"
-                }
                 Rectangle {
                     objectName: "mediaDeckRecorderMemoLatchCap"
                     x: recorderLatchKey.capInset ? 4 : 1
@@ -1982,20 +2045,21 @@ PanelWindow {
             delegate: Item {
                 required property int index
                 objectName: "mediaDeckRecorderTabDetent" + index
-                x: recorderTab.firstStop + index * recorderTab.stopSpacing - 2
+                x: recorderTab.firstStop + index * recorderTab.stopSpacing - 1.5
                 y: recorderTab.height - 1
-                width: 4
-                height: 4
+                width: 3
+                height: 2
                 Rectangle {
-                    width: parent.width
-                    height: 3
-                    color: "#2c2033"
-                }
-                Rectangle {
-                    y: 3
                     width: parent.width
                     height: 1
-                    color: "#766a7d"
+                    color: "#3b2f43"
+                }
+                Rectangle {
+                    y: 1
+                    width: parent.width
+                    height: 1
+                    color: "#5e5267"
+                    opacity: 0.58
                 }
             }
         }
@@ -2187,10 +2251,10 @@ PanelWindow {
                         Canvas {
                             objectName: "mediaDeckRecorderSeekEngraving_" + takeSeekKey.modelData.action
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: downArrow ? 14 : -14
+                            anchors.verticalCenterOffset: downArrow ? 21 : -21
                             x: recorderRocker.width + 5
-                            width: 14
-                            height: 23
+                            width: 16
+                            height: 26
                             readonly property bool downArrow: takeSeekKey.modelData.lower
                             onAvailableChanged: if (available) requestPaint()
                             onDownArrowChanged: requestPaint()
@@ -2198,15 +2262,21 @@ PanelWindow {
                                 const ctx = getContext("2d");
                                 ctx.reset();
                                 for (let row = 0; row < 2; ++row) {
-                                    for (let pass = 0; pass < 2; ++pass) {
-                                        const y = 2 + row * 9 + (pass === 0 ? 1.0 : 0);
+                                    for (let pass = 0; pass < 3; ++pass) {
+                                        const y = 2 + row * 10 + (pass === 0 ? 1.2 : pass === 2 ? 0.1 : 0);
                                         ctx.beginPath();
-                                        ctx.moveTo(width / 2, y + (downArrow ? 6.5 : 0));
-                                        ctx.lineTo(1.5, y + (downArrow ? 0 : 6.5));
-                                        ctx.lineTo(width - 1.5, y + (downArrow ? 0 : 6.5));
+                                        ctx.moveTo(width / 2, y + (downArrow ? 7.5 : 0));
+                                        ctx.lineTo(1.5, y + (downArrow ? 0 : 7.5));
+                                        ctx.lineTo(width - 1.5, y + (downArrow ? 0 : 7.5));
                                         ctx.closePath();
-                                        ctx.fillStyle = pass === 0 ? "#3d3145" : "#ffffff";
-                                        ctx.fill();
+                                        if (pass === 2) {
+                                            ctx.lineWidth = 0.65;
+                                            ctx.strokeStyle = "#4a3b51";
+                                            ctx.stroke();
+                                        } else {
+                                            ctx.fillStyle = pass === 0 ? "#24162c" : "#ffffff";
+                                            ctx.fill();
+                                        }
                                     }
                                 }
                             }
@@ -2400,7 +2470,7 @@ PanelWindow {
             visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
-            readonly property real regionBottom: recorderControls.y - 8
+            readonly property real regionBottom: recorderControls.y - 6
             width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
             height: width
             x: Math.floor((moduleFace.width - width) * 0.40)
@@ -2431,7 +2501,7 @@ PanelWindow {
                 }
                 disc(c - 2, [[0,"#0e0812"],[1,"#08050b"]], null, 1);
                 disc(c - 4, [[0,"#9c94aa"],[0.39,"#60586a"],[0.51,"#4e465b"],[0.78,"#544a60"],[1,"#292234"]], "#201728");
-                disc(c - 7, [[0,"#635b70"],[0.55,"#5e566a"],[1,"#554d62"]], "#938a9e");
+                disc(c - 7, [[0,deck.recorderPlatterLight],[0.55,deck.recorderPlatterMid],[1,deck.recorderPlatterShade]], deck.recorderPlatterLip);
                 // Satin finish: faint directional brush marks, not rings.
                 ctx.save();
                 ctx.beginPath();
@@ -2837,11 +2907,11 @@ PanelWindow {
             plasticMaterial: Object.assign({}, deckFrame.managedHeaderPlasticMaterial, {base: orangeCap})
             moldedStateRimOnly: deckFrame.managedHeaderPlasticStateRimOnly
             accentColor: Colors.orange
-            idleForegroundColor: Colors.black
-            hoverForegroundColor: Colors.black
+            idleForegroundColor: Colors.yellow
+            hoverForegroundColor: Colors.yellow
             pressedForegroundColor: Colors.black
-            selectedForegroundColor: Colors.black
-            keyboardSelectedForegroundColor: Colors.black
+            selectedForegroundColor: Colors.yellow
+            keyboardSelectedForegroundColor: Colors.yellow
             contentGlowEnabled: false
             idleContentGlowColor: Colors.orange
             hoverContentGlowColor: Colors.orange
@@ -3075,7 +3145,7 @@ PanelWindow {
             id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                       leftMargin: 0; rightMargin: 0; bottomMargin: 0 }
-            height: 85
+            height: 90
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls
@@ -3117,13 +3187,12 @@ PanelWindow {
             height: parent.height
             x: sideMixerKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
             radius: 3
-            color: deck.housingMaterial.base
-            border.color: deck.housingMaterial.edge
+            color: deck.recorderPlatterMid
+            border.color: deck.recorderPlatterShade
             gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: deck.housingMaterial.edge }
-                GradientStop { position: 0.4; color: deck.housingMaterial.base }
-                GradientStop { position: 1; color: deck.housingMaterial.recess }
+                GradientStop { position: 0; color: deck.recorderPlatterLight }
+                GradientStop { position: 0.55; color: deck.recorderPlatterMid }
+                GradientStop { position: 1; color: deck.recorderPlatterShade }
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3132,7 +3201,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: deck.housingMaterial.highlight
+                color: deck.recorderPlatterLip
                 opacity: sideMixerKey.pressed ? 0.22 : 0.8
             }
         }
@@ -3169,13 +3238,12 @@ PanelWindow {
             height: parent.height
             x: rightSidePanelKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
             radius: 3
-            color: deck.housingMaterial.base
-            border.color: deck.housingMaterial.edge
+            color: deck.recorderPlatterMid
+            border.color: deck.recorderPlatterShade
             gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: deck.housingMaterial.edge }
-                GradientStop { position: 0.4; color: deck.housingMaterial.base }
-                GradientStop { position: 1; color: deck.housingMaterial.recess }
+                GradientStop { position: 0; color: deck.recorderPlatterLight }
+                GradientStop { position: 0.55; color: deck.recorderPlatterMid }
+                GradientStop { position: 1; color: deck.recorderPlatterShade }
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3184,7 +3252,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: deck.housingMaterial.highlight
+                color: deck.recorderPlatterLip
                 opacity: rightSidePanelKey.pressed ? 0.22 : 0.8
             }
         }

@@ -518,7 +518,8 @@ PanelWindow {
     readonly property int restingChassisLeft: shadowOutputWidth > 0
         ? Math.max(0, Math.min(panelLeftMargin, shadowOutputWidth - panelWidth - 8))
         : panelLeftMargin
-    readonly property int chassisLeft: rightSidePanelOpen ? recorderChassisLeft : restingChassisLeft
+    readonly property int chassisLeft: Math.round(restingChassisLeft
+        + (recorderChassisLeft - restingChassisLeft) * recorderSlide)
     readonly property bool resizeWidthAvailable: maximumPanelWidth > sizeStops[0].width
     function validSizeTick(tick) {
         return Number.isInteger(tick) && tick >= 0 && tick <= 100;
@@ -1463,6 +1464,17 @@ PanelWindow {
     // Both sidecars use the same chassis when there is space for the pair.
     property bool sideMixerOpen: false
     property bool rightSidePanelOpen: false
+    // Reveal one physical rail in both directions; the covered face is clipped.
+    property real recorderSlide: rightSidePanelOpen ? 1 : 0
+    Behavior on recorderSlide {
+        enabled: deck.menuOpen && deck.rightSidePanelCanOpen
+        NumberAnimation { duration: 190; easing.type: Easing.InOutCubic }
+    }
+    readonly property bool recorderControlsReady: rightSidePanelOpen && recorderSlide >= 1
+    readonly property int recorderTuckedEdge: Math.min(10, Math.max(0, restingChassisLeft - 2))
+    readonly property int recorderRevealWidth: rightSidePanelCanOpen
+        ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
+    readonly property int recorderRevealGap: Math.round(sideMixerGap * recorderSlide)
     property bool recorderMemoLatch: false
     property bool recorderTakeBrowserOpen: false
     property bool recorderInputPickerOpen: false
@@ -1483,6 +1495,7 @@ PanelWindow {
         return true;
     }
     property int recorderInputPosition: 0
+    readonly property int recorderTransportHeight: 104
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderRockerOverhang: 24
     readonly property color recorderPlatterLight: "#635b70"
@@ -1526,7 +1539,8 @@ PanelWindow {
         return true;
     }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
-        rightSidePanelOpen ? rightSidePanelWidth + recorderPad : 0)
+        rightSidePanelCanOpen ? Math.min(chassisLeft,
+            recorderRevealWidth + recorderRevealGap + recorderRockerOverhang + sideMixerShadowLeft) : 0)
 
     onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
 
@@ -1601,21 +1615,21 @@ PanelWindow {
         Region {
             x: recorderLatchKey.x
             y: recorderLatchKey.y
-            width: recorderLatchKey.visible ? deck.recorderModeKeyOverhang : 0
+            width: deck.recorderControlsReady && recorderLatchKey.visible ? deck.recorderModeKeyOverhang : 0
             height: recorderLatchKey.height
             intersection: Intersection.Combine
         }
         Region {
             x: rightSidePanel.x
             y: rightSidePanel.y + 10
-            width: deck.rightSidePanelOpen ? rightSidePanel.width : 0
+            width: deck.recorderControlsReady ? rightSidePanel.width : 0
             height: deck.rightSidePanelOpen ? rightSidePanel.height - 20 : 0
             intersection: Intersection.Combine
         }
         Region {
             x: rightSidePanel.x + 10
             y: rightSidePanel.y
-            width: deck.rightSidePanelOpen ? rightSidePanel.width - 20 : 0
+            width: deck.recorderControlsReady ? rightSidePanel.width - 20 : 0
             height: deck.rightSidePanelOpen ? rightSidePanel.height : 0
             intersection: Intersection.Combine
         }
@@ -1645,7 +1659,7 @@ PanelWindow {
         required property bool lower
         x: recorderRocker.x
         y: recorderRocker.y + (lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2)
-        width: recorderRocker.visible ? recorderRocker.width - 11 : 0
+        width: deck.recorderControlsReady && recorderRocker.visible ? recorderRocker.width - 11 : 0
         height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
         intersection: Intersection.Combine
     }
@@ -2070,12 +2084,12 @@ PanelWindow {
     Loader {
         id: rightSidePanel
         objectName: "mediaDeckRightSidePanel"
-        x: deckFrame.x - width - deck.sideMixerGap
+        x: deckFrame.x - width - deck.recorderRevealGap
         y: sideMixerReveal.y
-        width: deck.rightSidePanelWidth
+        width: deck.recorderRevealWidth
         height: controlSection.height
         clip: true
-        active: deck.rightSidePanelOpen
+        active: deck.rightSidePanelCanOpen
         sourceComponent: Item {
             anchors.fill: parent
             readonly property real chassisOffset: recorderFace.x
@@ -2083,7 +2097,8 @@ PanelWindow {
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
-                width: parent.width
+                width: deck.rightSidePanelWidth
+                enabled: deck.recorderControlsReady
                 height: parent.height
                 heading: "PX-7"
                 showsTransport: true
@@ -2101,7 +2116,7 @@ PanelWindow {
         y: rightSidePanel.y + rightSidePanel.height - 1
         width: Math.max(18, Math.min(38, Math.round(rightSidePanel.width * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
-        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready && height >= 13
+        visible: deck.recorderControlsReady && rightSidePanel.status === Loader.Ready && height >= 13
         ExternalContactShadow {
             objectName: "mediaDeckPx7MicContactShadow"
             corner: 4
@@ -2245,15 +2260,15 @@ PanelWindow {
     DeckButton {
         id: recorderLatchKey
         objectName: "mediaDeckRecorderMemoLatch"
-        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+        visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
         // Align the switch with the top of Record, but keep its lip behind the housing.
-        y: rightSidePanel.y + rightSidePanel.height - (rightSidePanel.item?.transport?.height || 90) + 10
+        y: rightSidePanel.y + rightSidePanel.height - deck.recorderTransportHeight + 10
         width: deck.recorderModeKeyOverhang + 2
         height: 45
         z: -0.5
         readonly property bool capInset: pressed || deck.recorderMemoLatch
-        available: visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
+        available: deck.recorderControlsReady && visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
         enabled: available
         accessibleLabel: deck.recorderMemoLatch ? "Memo mode: Latch. Switch to Hold"
                                                : "Memo mode: Hold. Switch to Latch"
@@ -2311,7 +2326,7 @@ PanelWindow {
         height: 26
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) + 16
         y: rightSidePanel.y - height + 1
-        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+        visible: deck.recorderControlsReady && rightSidePanel.status === Loader.Ready
         enabled: visible && !sideRecorderCapture.busy && sideRecorderCapture.phase === "idle"
         z: 1
         readonly property int thumbWidth: 9
@@ -2525,7 +2540,7 @@ PanelWindow {
         readonly property int lowerStart: Math.ceil(height / 2) + 9
         property int directionPressed: 0
         readonly property real targetTilt: directionPressed * 2.55
-        visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
+        visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
         y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
         width: deck.recorderRockerOverhang
@@ -2657,7 +2672,7 @@ PanelWindow {
                 y: laneTop + (secondHalf ? recorderRocker.splitAt : 0)
                 width: recorderRocker.width - 11
                 height: secondHalf ? recorderRocker.laneHeight - recorderRocker.splitAt : recorderRocker.splitAt
-            available: height >= 5 && recorderRocker.visible && transport?.canSeekKey === true
+            available: deck.recorderControlsReady && height >= 5 && recorderRocker.visible && transport?.canSeekKey === true
             enabled: available
             accessibleLabel: modelData.label
             pinActivation: true
@@ -2894,7 +2909,7 @@ PanelWindow {
         }
 
         NumberAnimation on x {
-            from: moduleFace.rightFacing ? -34 : 34; to: 0
+            from: moduleFace.showsTransport ? 0 : moduleFace.rightFacing ? -34 : 34; to: 0
             duration: 170
             easing.type: Easing.OutCubic
         }
@@ -4243,12 +4258,12 @@ PanelWindow {
             id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                       leftMargin: 0; rightMargin: 0; bottomMargin: 2 }
-            height: 104
-            active: moduleFace.showsTransport
+            height: deck.recorderTransportHeight
+            active: moduleFace.showsTransport && deck.rightSidePanelOpen
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"
-                panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+                panelOpen: deck.menuOpen && deck.recorderControlsReady
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 requestedOutputId: deck.recorderOutputDeviceId
                 recordPort: sideRecorderCapture

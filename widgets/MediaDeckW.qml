@@ -1872,6 +1872,7 @@ PanelWindow {
     readonly property int jackOverlap: 2
     readonly property int sidecarSpeakerHeight: 42
     readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
+    readonly property bool hifiTailFits: jackHousing.visible && bottomClearance >= jackBelowChassis + 6
     readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
     function receiverSurfaceBottomFor(chassis) {
         const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
@@ -2048,6 +2049,13 @@ PanelWindow {
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
+        Region {
+            x: Math.floor(hifiFreePlug.x)
+            y: Math.floor(hifiFreePlug.y)
+            width: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.width) : 0
+            height: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.height + 5) : 0
+            intersection: Intersection.Combine
+        }
         // Only the rendered hardware head joins the shell input region.
         JackInputBand { inset: 7; start: 2; length: 4 }
         JackInputBand { inset: 5; start: 6; length: 3 }
@@ -2514,6 +2522,8 @@ PanelWindow {
     }
 
     function hasContinuousPlugCord(name) {
+        if (name === jackHousing.objectName) return deck.hifiTailFits;
+        if (name === hifiFreePlug.objectName) return true;
         if (name === mixerTopJack.objectName) return systemMonitorLeadDrawn;
         if (name === weatherRadioJack?.objectName) return weatherRadioLeadDrawn;
         if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
@@ -2565,7 +2575,8 @@ PanelWindow {
         property JackPlugDragArea owner: null
         readonly property JackPlugDragArea grab: owner?.pulled ? owner : null
         property point offset: Qt.point(0, 0)
-        readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead
+        readonly property Item cableInHand: hifiDanglingLead.beingPulled ? hifiDanglingLead
+            : recorderPatchLead.beingPulled ? recorderPatchLead
             : deck.receiverProgramCables.find(cable => cable?.beingPulled) ?? null
         readonly property var preview: fullScreenPlugPreview
     }
@@ -2680,6 +2691,71 @@ PanelWindow {
             hitName: "mediaDeckJackOutputKey"
             pickerLabel: "Choose dedicated Hi-Fi output"
             onPickOutput: deck.toggleHifiOutput()
+        }
+    }
+
+    // Deck Out's other end is unpatched. Its barrel and contact project
+    // downward, distinct from the mounted plug and fixed socket.
+    MediaDeckRubberLead {
+        id: hifiDanglingLead
+        objectName: "mediaDeckUnderbodyFreeLead"
+        anchors.fill: parent
+        z: 1
+        readonly property bool beingPulled: !!run && (hifiFreeGrip.pulled || hifiJackAssembly.hitArea.pulled)
+        visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
+        cordRubberEdge: deck.cordRubberEdge
+        cordRubberLight: deck.cordRubberLight
+        cordStrandWidth: deck.cordStrandWidth
+        endScale: hifiFreePlug.factor
+        run: {
+            if (!deck.hifiTailFits) return "";
+            const source = deck.plugDragOffset(jackHousing.objectName);
+            const free = deck.plugDragOffset(hifiFreePlug.objectName);
+            const fromX = jackHousing.x + jackHousing.width/2 + source.x;
+            const fromY = jackHousing.y + deck.jackHeadHeight - 1 + source.y;
+            const toX = hifiFreePlug.x + hifiFreePlug.width/2 + free.x;
+            const toY = hifiFreePlug.y + hifiFreePlug.factor + free.y;
+            const sag = Math.min(8, deck.jackCordLength - 2);
+            return "M " + fromX + " " + fromY + " C " + fromX + " " + (fromY+sag)
+                + " " + (toX+10) + " " + (toY-17) + " " + toX + " " + toY;
+        }
+    }
+    Item {
+        id: hifiFreePlug
+        objectName: "mediaDeckUnderbodyFreePlug"
+        readonly property real factor: 0.68
+        width: 30 * factor
+        height: deck.jackHeadHeight * factor
+        x: jackHousing.x + 58
+        y: jackHousing.y + 12
+        z: 2
+        visible: deck.hifiTailFits
+        opacity: hifiFreeGrip.pulled ? 0 : 1
+
+        Item {
+            anchors.centerIn: parent
+            width: 30
+            height: deck.jackHeadHeight
+            scale: hifiFreePlug.factor
+            rotation: 180
+            MediaDeckJackContactPin {
+                objectName: "mediaDeckUnderbodyFreePin"
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: -7
+            }
+            HiFiJackPlugFace { anchors.fill: parent }
+            HiFiJackOutputAccent { anchors.fill: parent; hitTarget: hifiFreeGrip }
+        }
+        JackPlugDragArea {
+            id: hifiFreeGrip
+            objectName: "mediaDeckUnderbodyFreeGrip"
+            anchors.fill: parent
+            anchors.bottomMargin: -5
+            housing: hifiFreePlug
+            flipped: true
+            paintScale: hifiFreePlug.factor
+            enabled: hifiFreePlug.visible
+            Accessible.name: "Loose Hi-Fi output plug"
         }
     }
 

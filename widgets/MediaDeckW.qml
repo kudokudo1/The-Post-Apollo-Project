@@ -1736,21 +1736,20 @@ PanelWindow {
     readonly property int baseChassisHeight: panelHeight + managedHeaderHeight
     // One original collar viewBox, rotated onto the side wall at its native size.
     readonly property int receiverSocketCount: 7
+    readonly property int receiverInputSocketCount: receiverSocketCount - 3
     readonly property int receiverSocketNativeWidth: 6
     readonly property int receiverSocketNativeHeight: 22
     readonly property int receiverSocketEndClearance: 4
     readonly property int receiverSocketDownshift: 3
     readonly property int receiverSocketMinGap: 2
-    readonly property int receiverInputBankContent: receiverSocketCount * receiverSocketNativeHeight
+    readonly property int receiverSocketBankContent: receiverSocketCount * receiverSocketNativeHeight
         + (receiverSocketCount - 1) * receiverSocketMinGap
-    readonly property int receiverSendSpacing: 32
-    readonly property int receiverSendSeparator: 4
     readonly property int receiverSocketBankHeight: 2 * receiverSocketEndClearance
-        + receiverInputBankContent + receiverSendSeparator + 3 * receiverSendSpacing
+        + receiverSocketBankContent
     readonly property int receiverInteriorRoom: Math.max(0, Math.floor(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * 0.23))
     readonly property int receiverBasePreferredHeight: Math.max(
-        2 * receiverSocketEndClearance + receiverInputBankContent, Math.round(
+        2 * receiverSocketEndClearance + receiverSocketBankContent, Math.round(
         (panelHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap) * cassetteHeightShare))
     readonly property int receiverPreferredHeight: Math.max(receiverSocketBankHeight, receiverBasePreferredHeight)
     // Preserve the existing deck and the underbody jack on displays with room.
@@ -1796,13 +1795,13 @@ PanelWindow {
     readonly property int castBottom: Math.min(21, bottomClearance)
     readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
-    readonly property int sidecarMicHeight: 42
+    readonly property int sidecarSpeakerHeight: 42
     readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
     readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
     function receiverSurfaceBottomFor(chassis) {
         const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
-        const micOverhang = Math.max(0, sidecarMicHeight - contentInset + 1);
-        // Leave room for the whole mic body even when the Hi-Fi headphone
+        const micOverhang = Math.max(0, sidecarSpeakerHeight - contentInset + 1);
+        // Leave room for the whole speaker body even when the Hi-Fi headphone
         // jack doesn't fit. Reserve only space the output actually has.
         return Math.max(Math.min(Math.max(21, micOverhang), clearance), clearance < jackBelowChassis
             ? 0 : jackBelowChassis + Math.min(24, clearance - jackBelowChassis));
@@ -2031,30 +2030,30 @@ PanelWindow {
         MixerSourceJackMask { plugIndex: 4 }
         MixerSourceJackMask { plugIndex: 4; relief: true }
         Region {
-            x: mixerHangingMic.x + 2
-            y: mixerHangingMic.y + 7
-            width: deck.mixerControlsReady && mixerHangingMic.visible ? Math.max(0, mixerHangingMic.width - 4) : 0
-            height: Math.max(0, mixerHangingMic.height - 9)
+            x: mixerHangingSpeaker.x + 2
+            y: mixerHangingSpeaker.y + 7
+            width: deck.mixerControlsReady && mixerHangingSpeaker.visible ? Math.max(0, mixerHangingSpeaker.width - 4) : 0
+            height: Math.max(0, mixerHangingSpeaker.height - 9)
             intersection: Intersection.Combine
         }
         Region {
-            x: mixerHangingMic.x + Math.ceil(mixerHangingMic.width * 0.17)
-            y: mixerHangingMic.y
-            width: deck.mixerControlsReady && mixerHangingMic.visible ? Math.floor(mixerHangingMic.width * 0.66) : 0
+            x: mixerHangingSpeaker.x + Math.ceil(mixerHangingSpeaker.width * 0.17)
+            y: mixerHangingSpeaker.y
+            width: deck.mixerControlsReady && mixerHangingSpeaker.visible ? Math.floor(mixerHangingSpeaker.width * 0.66) : 0
             height: 7
             intersection: Intersection.Combine
         }
         Region {
-            x: recorderHangingMic.x + 2
-            y: recorderHangingMic.y + 7
-            width: recorderHangingMic.hitArea.enabled && recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
-            height: Math.max(0, recorderHangingMic.height - 9)
+            x: recorderHangingSpeaker.x + 2
+            y: recorderHangingSpeaker.y + 7
+            width: recorderHangingSpeaker.hitArea.enabled && recorderHangingSpeaker.visible ? Math.max(0, recorderHangingSpeaker.width - 4) : 0
+            height: Math.max(0, recorderHangingSpeaker.height - 9)
             intersection: Intersection.Combine
         }
         Region {
-            x: recorderHangingMic.x + Math.ceil(recorderHangingMic.width * 0.17)
-            y: recorderHangingMic.y
-            width: recorderHangingMic.hitArea.enabled && recorderHangingMic.visible ? Math.floor(recorderHangingMic.width * 0.66) : 0
+            x: recorderHangingSpeaker.x + Math.ceil(recorderHangingSpeaker.width * 0.17)
+            y: recorderHangingSpeaker.y
+            width: recorderHangingSpeaker.hitArea.enabled && recorderHangingSpeaker.visible ? Math.floor(recorderHangingSpeaker.width * 0.66) : 0
             height: 7
             intersection: Intersection.Combine
         }
@@ -2456,7 +2455,7 @@ PanelWindow {
         id: jackGesture
         required property Item housing
         property bool flipped: false
-        property bool microphone: false
+        property bool speaker: false
         property real sideRotation: 0
         property real paintScale: 1
         property int cordLength: 0
@@ -2532,18 +2531,18 @@ PanelWindow {
             height: grab?.housing.height ?? 0
             sourceComponent: Item {
                 MediaDeckJackContactPin {
-                    objectName: "mediaDeckPulledMicContactPin"
+                    objectName: "mediaDeckPulledSpeakerContactPin"
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: -7
-                    visible: plugDragLayer.grab?.microphone === true
+                    visible: plugDragLayer.grab?.speaker === true
                 }
-                SidecarMicHousing {
-                    objectName: "mediaDeckPulledMicrophone"
+                SidecarSpeakerHousing {
+                    objectName: "mediaDeckPulledSpeaker"
                     anchors.fill: parent
-                    visible: plugDragLayer.grab?.microphone === true
+                    visible: plugDragLayer.grab?.speaker === true
                 }
                 Item {
-                    visible: plugDragLayer.grab?.microphone !== true
+                    visible: plugDragLayer.grab?.speaker !== true
                     width: 30
                     height: deck.jackHeadHeight + (plugDragLayer.grab?.cordLength ?? 0)
                     readonly property real sideRotation: plugDragLayer.grab?.sideRotation ?? 0
@@ -3021,11 +3020,11 @@ PanelWindow {
         Item { id: recorderHardwareOrigin }
     }
 
-    // Both microphone modules share the jack's grab and its fixed collar,
-    // but are standalone hardware: no cable or route is implied.
-    SidecarMicModule {
-        id: recorderHangingMic
-        objectName: "mediaDeckRecorderMicrophoneGrille"
+    // Both speakers share the jack grab and fixed collar. The PX-6
+    // speaker is not an audio route until the mixer has its own mix bus.
+    SidecarSpeakerModule {
+        id: recorderHangingSpeaker
+        objectName: "mediaDeckPx7SpeakerModule"
         parent: recorderHardwareOrigin
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
@@ -3033,40 +3032,36 @@ PanelWindow {
         width: Math.max(30, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
-        pickerAvailable: (recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing)
-            || deck.recorderInputPickerOpen
-        pickerLabel: "Choose the PX-7 Record source"
-        hitName: "mediaDeckRecorderMicPickerButton"
-        glowName: "mediaDeckRecorderMicHoverBleed"
-        shadowName: "mediaDeckPx7MicContactShadow"
-        onPickInput: {
-            deck.recorderOutputPickerOpen = false;
-            deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
-        }
+        pickerAvailable: dragAvailable && !rightSidePanel.item?.transport?.scrubbing
+        pickerLabel: "Choose the PX-7 saved-take playback output"
+        hitName: "mediaDeckPx7SpeakerDrag"
+        glowName: "mediaDeckPx7SpeakerHoverBleed"
+        shadowName: "mediaDeckPx7SpeakerContactShadow"
+        onPickOutput: deck.toggleRecorderOutputPicker()
     }
 
-    SidecarMicModule {
-        id: mixerHangingMic
-        objectName: "mediaDeckPx6MicrophoneGrille"
+    SidecarSpeakerModule {
+        id: mixerHangingSpeaker
+        objectName: "mediaDeckPx6SpeakerModule"
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         mountY: sideMixerReveal.y + sideMixerReveal.height - 1
         width: Math.max(30, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
-        pickerLabel: "PX-6 microphone housing"
-        hitName: "mediaDeckPx6MicrophoneDrag"
-        glowName: "mediaDeckPx6MicHoverBleed"
+        pickerLabel: "PX-6 speaker module (mixer output not connected)"
+        hitName: "mediaDeckPx6SpeakerDrag"
+        glowName: "mediaDeckPx6SpeakerHoverBleed"
     }
 
-    component SidecarMicModule: Item {
-        id: mic
+    component SidecarSpeakerModule: Item {
+        id: speakerModule
         required property real mountY
         readonly property real screenBottom: deck.shadowOutputHeight > 0
             ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop) : deck.implicitHeight
         // Keep a complete small silhouette on a crowded output. Only lift
         // the mount if the screen can't fit that minimum at the normal edge.
-        height: Math.max(0, Math.min(deck.sidecarMicHeight, screenBottom - 2,
+        height: Math.max(0, Math.min(deck.sidecarSpeakerHeight, screenBottom - 2,
             Math.max(26, screenBottom - mountY - 2)))
         y: Math.max(0, Math.min(mountY, screenBottom - height - 2))
         property bool dragAvailable: false
@@ -3075,14 +3070,14 @@ PanelWindow {
         property string hitName: ""
         property string glowName: ""
         property string shadowName: ""
-        readonly property alias hitArea: micHit
-        signal pickInput()
+        readonly property alias hitArea: speakerHit
+        signal pickOutput()
 
-        SidecarMicHousing {
+        SidecarSpeakerHousing {
             anchors.fill: parent
-            opacity: micHit.pulled ? 0 : 1
+            opacity: speakerHit.pulled ? 0 : 1
             ExternalContactShadow {
-                objectName: mic.shadowName
+                objectName: speakerModule.shadowName
                 corner: 4
                 offsetX: 0.8
                 offsetY: 1.65
@@ -3094,36 +3089,36 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
         }
         ExternalHoverBleed {
-            objectName: mic.glowName
+            objectName: speakerModule.glowName
             anchors.topMargin: 6.5 - falloff
             anchors.bottomMargin: 1 - falloff
             anchors.leftMargin: 1 - falloff
             anchors.rightMargin: 1 - falloff
             corner: 4
-            pressedPaint: micHit.pressed
-            visible: micHit.enabled && !micHit.pulled && (micHit.containsMouse || pressedPaint)
+            pressedPaint: speakerHit.pressed
+            visible: speakerHit.enabled && !speakerHit.pulled && (speakerHit.containsMouse || pressedPaint)
         }
         JackPlugDragArea {
-            id: micHit
-            objectName: mic.hitName
+            id: speakerHit
+            objectName: speakerModule.hitName
             anchors.fill: parent
-            housing: mic
-            microphone: true
-            enabled: mic.visible && mic.dragAvailable
-            pickerAvailable: mic.pickerAvailable
+            housing: speakerModule
+            speaker: true
+            enabled: speakerModule.visible && speakerModule.dragAvailable
+            pickerAvailable: speakerModule.pickerAvailable
             activeFocusOnTab: enabled && pickerAvailable
             Accessible.role: Accessible.Button
-            Accessible.name: mic.pickerLabel
-            Accessible.onPressAction: if (enabled && pickerAvailable) mic.pickInput()
-            Keys.onReturnPressed: if (enabled && pickerAvailable) mic.pickInput()
-            Keys.onEnterPressed: if (enabled && pickerAvailable) mic.pickInput()
-            Keys.onSpacePressed: if (enabled && pickerAvailable) mic.pickInput()
-            onPickOutput: mic.pickInput()
+            Accessible.name: speakerModule.pickerLabel
+            Accessible.onPressAction: if (enabled && pickerAvailable) speakerModule.pickOutput()
+            Keys.onReturnPressed: if (enabled && pickerAvailable) speakerModule.pickOutput()
+            Keys.onEnterPressed: if (enabled && pickerAvailable) speakerModule.pickOutput()
+            Keys.onSpacePressed: if (enabled && pickerAvailable) speakerModule.pickOutput()
+            onPickOutput: speakerModule.pickOutput()
         }
     }
 
-    component SidecarMicHousing: Canvas {
-        objectName: "mediaDeckMicGrilleAndFoot"
+    component SidecarSpeakerHousing: Canvas {
+        objectName: "mediaDeckSpeakerGrilleAndFoot"
         readonly property int footDepth: Math.max(5, Math.min(9, Math.round(height * 0.24)))
         readonly property real footTop: height - footDepth - 1
         readonly property real neckBottom: Math.min(14, Math.max(10, Math.round(height * 0.39)))
@@ -3149,7 +3144,7 @@ PanelWindow {
                 ctx.quadraticCurveTo(l, t, l + rad, t);
                 ctx.closePath();
             }
-            // A truncated pyramid belongs to the mic itself, between the
+            // A truncated pyramid belongs to the speaker itself, between the
             // fixed socket and the wider grille. The whole contour detaches.
             const mid = width / 2, near = neckNarrow / 2, far = neckBroad / 2;
             const top = 5.8, bottom = neckBottom + 0.7;
@@ -3199,17 +3194,15 @@ PanelWindow {
             ctx.stroke();
             ctx.save();
             ctx.clip();
-            for (let row = 0, y = neckBottom + 2.5; y < footTop - 1; ++row, y += 2.8) {
-                for (let x = 2.6 + (row % 2) * 1.4; x < width - 2; x += 2.8) {
-                    ctx.beginPath();
-                    ctx.arc(x, y + 0.4, 0.65, 0, Math.PI * 2);
-                    ctx.fillStyle = "#897d90";
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(x, y, 0.61, 0, Math.PI * 2);
-                    ctx.fillStyle = "#251b29";
-                    ctx.fill();
-                }
+            // Slots distinguish the output speaker from the pinhole mic.
+            const inset = Math.max(4, width * 0.16);
+            for (let y = neckBottom + 3; y + 1.6 < footTop; y += 3.1) {
+                profile(inset, y, width - inset, y + 1.8, 0.8);
+                ctx.fillStyle = "#8b7c94";
+                ctx.fill();
+                profile(inset, y - 0.35, width - inset, y + 1.1, 0.7);
+                ctx.fillStyle = "#24192a";
+                ctx.fill();
             }
             const seat = ctx.createLinearGradient(0, neckBottom, 0, neckBottom + 10.5);
             seat.addColorStop(0, "rgba(15,8,20,0.51)");
@@ -3220,7 +3213,7 @@ PanelWindow {
             ctx.fillRect(1, neckBottom, width - 2, Math.max(0, Math.min(10.5, footTop - neckBottom)));
 
             // Distinct lower end cap. Keep this solid rather than letting the
-            // perforations run to the bottom lip, and carry it with the mic.
+            // slots run to the bottom lip, and carry it with the speaker.
             const foot = ctx.createLinearGradient(0, footTop, width * 0.6, height);
             foot.addColorStop(0, "#33283a");
             foot.addColorStop(0.50, "#4e4054");
@@ -3748,9 +3741,8 @@ PanelWindow {
                 && (plugDragLayer.grab.housing.objectName === targetPlugName
                     || plugDragLayer.grab.housing.objectName === sourcePlugName)
             readonly property point receiverMouth: receiverSendRail.mouth(modelData.seat)
-            // Mode only changes emphasis. All seated connections retain their runs.
+            // All runs are opaque; overlap uses the existing paint order.
             visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
-            opacity: selected || beingPulled ? 1 : 0.68
             z: beingPulled && mixerExposed ? 99 : -0.4
             startScale: receiverExposed ? receiverSendRail.plugScale : mixerTopJack.scaleFactor
             endScale: mixerExposed ? mixerTopJack.scaleFactor : receiverSendRail.plugScale
@@ -4094,16 +4086,16 @@ PanelWindow {
         property bool rightFacing: false
         property bool showsTransport: false
         readonly property bool recorderPanelPressed: showsTransport
-            ? (rightSidePanelKey.pressed || recorderHangingMic.hitArea.pressed || thumbPointer.pressed
+            ? (rightSidePanelKey.pressed || recorderHangingSpeaker.hitArea.pressed || thumbPointer.pressed
                 || recorderTopMemoKey.pressed || recorderLiveModeKey.pressed || recorderRocker.directionPressed !== 0
                 || reelPointer.pressed || reelPointer.coasting || memoBadge.memoPointerHeld
                 || memoBadge.physicalKeyHeld || recorderControls.item?.transportKeyPressed === true)
-            : sideMixerKey.pressed || mixerFacePress.active || mixerHangingMic.hitArea.pressed
+            : sideMixerKey.pressed || mixerFacePress.active || mixerHangingSpeaker.hitArea.pressed
         readonly property bool recorderPanelHovered: showsTransport
             ? (recorderChassisHover.hovered || rightSidePanelKey.containsMouse
-                || recorderHangingMic.hitArea.containsMouse || thumbPointer.containsMouse
+                || recorderHangingSpeaker.hitArea.containsMouse || thumbPointer.containsMouse
                 || recorderTopMemoKey.hovered || recorderLiveModeKey.hovered)
-            : recorderChassisHover.hovered || sideMixerKey.containsMouse || mixerHangingMic.hitArea.containsMouse
+            : recorderChassisHover.hovered || sideMixerKey.containsMouse || mixerHangingSpeaker.hitArea.containsMouse
         readonly property bool recorderPanelLit: recorderPanelPressed || recorderPanelHovered
         readonly property color recorderPanelInk: recorderPanelPressed ? Colors.magenta
             : recorderPanelHovered ? deck.externalHoverOrange : Colors.cyan
@@ -5983,10 +5975,10 @@ PanelWindow {
             }
         }
 
-        // A perforated front insert, visual only; no audio routing lives here.
+        // The fixed front grille is the Record Source control, not an output.
         Canvas {
             id: recorderGrille
-            objectName: moduleFace.showsTransport ? "mediaDeckRecorderSpeakerGrille" : ""
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderMicrophoneGrille" : ""
             visible: moduleFace.showsTransport
             width: Math.max(16, Math.min(31, Math.round(moduleFace.width * 0.108)))
             height: width
@@ -6025,6 +6017,42 @@ PanelWindow {
                         ctx.fill();
                     }
                 }
+            }
+        }
+
+        GohuText {
+            visible: recorderGrille.visible
+            anchors.top: recorderGrille.bottom
+            anchors.topMargin: 2
+            anchors.horizontalCenter: recorderGrille.horizontalCenter
+            text: "MIC"
+            color: "#ac9db2"
+            font.pixelSize: 8
+        }
+
+        MouseArea {
+            anchors.fill: recorderGrille
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderMicPickerButton" : ""
+            visible: recorderGrille.visible
+            enabled: deck.recorderControlsReady
+                && ((recorderTab.enabled && !moduleFace.takeTransport?.scrubbing)
+                    || deck.recorderInputPickerOpen)
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            activeFocusOnTab: enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: "PX-7 microphone: choose the Record source"
+            Accessible.onPressAction: openRecordSource()
+            Keys.onReturnPressed: openRecordSource()
+            Keys.onEnterPressed: openRecordSource()
+            Keys.onSpacePressed: openRecordSource()
+            onClicked: openRecordSource()
+
+            function openRecordSource() {
+                if (!enabled) return;
+                deck.recorderTakeBrowserOpen = false;
+                deck.recorderOutputPickerOpen = false;
+                deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
             }
         }
 
@@ -6440,42 +6468,28 @@ PanelWindow {
         receiverSendPlugItems = next;
     }
 
-    // Three exterior sends below the seven bare input rings. The socket
-    // stays on the case; the plug uses the same grip and preview as the deck.
+    // The bottom three positions of the same seven-ring bank hold sends.
+    // Their plugs detach independently; all seven collars stay on the case.
     Item {
         id: receiverSendRail
         objectName: "mediaDeckReceiverSendRail"
         anchors.fill: parent
         z: 2
-        readonly property real plugScale: Math.min(receiverSocketBank.socketScale,
+        readonly property real plugScale: Math.min(receiverSocketBank.socketScale, receiverSocketBank.socketPitch / 30,
             Math.max(0, deck.receiverSendOverhang - 5) / 47)
         readonly property real socketWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
         readonly property real plugX: receiverSocketBank.x + socketWidth - 5 * plugScale
         function seatY(seat) {
-            return receiverSocketBank.y + receiverSocketBank.bankTop + receiverSocketBank.socketScale
-                * (deck.receiverInputBankContent + deck.receiverSendSeparator + (seat + 0.5) * deck.receiverSendSpacing);
+            return receiverSocketBank.socketCenter(deck.receiverInputSocketCount + seat).y;
         }
         function seatExposed(seat) {
             return deck.menuOpen && receiverSocketBank.visible && plugScale >= 0.24
-                && seatY(seat) + 15 * plugScale <= receiverSocketBank.y + receiverSocketBank.height;
+                && seatY(seat) + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height + 0.01;
         }
         function mouth(seat) {
             return Qt.point(plugX + 46 * plugScale, seatY(seat));
         }
 
-        Repeater {
-            model: receiverSourcePatches.connections
-            delegate: MediaDeckJackSocket {
-                required property var modelData
-                objectName: "mediaDeckReceiverSendSocket_" + modelData.source
-                x: receiverSocketBank.x
-                y: receiverSendRail.seatY(modelData.seat) - height / 2
-                width: receiverSendRail.socketWidth
-                height: receiverSocketBank.socketHeight
-                enabled: false
-                visible: receiverSendRail.seatExposed(modelData.seat)
-            }
-        }
         Repeater {
             model: receiverSourcePatches.connections
             onItemAdded: (index, item) => deck.registerReceiverSendPlug(item.socketSeat, item)
@@ -6550,7 +6564,7 @@ PanelWindow {
         readonly property real bankTop: (deck.receiverBayOpenHeight
             - (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance) * socketScale) / 2
             + deck.receiverSocketDownshift
-        // The seven numbered input identities stay independent of the sends.
+        // The first four positions accept replay drops; the remaining three are sends.
         readonly property real socketPitch: (deck.receiverSocketNativeHeight + deck.receiverSocketMinGap) * socketScale
         function socketCenter(index) {
             return Qt.point(x + deck.receiverSocketNativeWidth * socketScale / 2,
@@ -6560,7 +6574,7 @@ PanelWindow {
             if (socketPitch <= 0 || !Number.isFinite(point.x) || !Number.isFinite(point.y)
                     || Math.abs(point.x - socketCenter(0).x) > 14) return -1;
             const index = Math.round((point.y - socketCenter(0).y) / socketPitch);
-            if (index < 0 || index >= sockets) return -1;
+            if (index < 0 || index >= deck.receiverInputSocketCount) return -1;
             return Math.abs(point.y - socketCenter(index).y) <= Math.min(16, socketPitch * 0.46) ? index : -1;
         }
 

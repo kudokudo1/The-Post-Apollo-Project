@@ -188,8 +188,11 @@ def start_library(stack, runtime):
 def main():
     assert_private_graph()
     sockets = read_sockets()
-    assert match(sockets, "receiver:in-7", "px7:replay-out") == Cable(
-        sockets["px7:replay-out"], sockets["receiver:in-7"])
+    assert match(sockets, "receiver:in-4", "px7:replay-out") == Cable(
+        sockets["px7:replay-out"], sockets["receiver:in-4"])
+    assert all(f"receiver:in-{i}" not in sockets for i in (5, 6, 7))
+    for i in (1, 2, 3):
+        refuses(lambda: match(sockets, "px7:replay-out", f"receiver:send-{i}"))
     refuses(lambda: match(sockets, "receiver:in-2", "receiver:in-1"))
     refuses(lambda: match(sockets, "px6:system-monitor", "px7:replay-out"))
     refuses(lambda: match(sockets, "px7:replay-out", "hifi:deck-out"))
@@ -261,9 +264,9 @@ def main():
             "hifi:deck-out": deck_out,
             "receiver:in-1": eventually_endpoint(IN_NAMES[0]),
             "receiver:in-2": eventually_endpoint(IN_NAMES[1]),
-            "receiver:in-7": deck_out,
+            "receiver:in-4": deck_out,
         })
-        refuses(lambda: deck_board.attach("loop", "hifi:deck-out", "receiver:in-7"))
+        refuses(lambda: deck_board.attach("loop", "hifi:deck-out", "receiver:in-4"))
         before = player.observe()
         old_queue = player.queue()
         assert_signals(None)

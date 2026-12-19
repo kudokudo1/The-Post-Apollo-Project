@@ -66,14 +66,26 @@ ShellRoot {
                 const button=h.find(deck.contentItem,"mediaDeckModeRow")?.children.find(n=>n.label==="USE MPRIS");
                 const owned=h.find(deck.contentItem,"hifi-owned-refresh");
                 if (!button || !owned || !cord || !lib || !rad || deck.receiverReveal < 0.995) return;
+                const bank=h.find(deck.contentItem,"mediaDeckReceiverSocketBank");
+                if (!h.check(bank && bank.sockets===7 && bank.dropIndex(bank.socketCenter(3))===3,
+                        "exactly seven physical positions, top four accept drops")) return;
+                for (const [i, lead] of [lib,rad,cord].entries()) {
+                    if (!h.check(bank.dropIndex(bank.socketCenter(i+4))===-1
+                            && Math.abs(lead.receiverMouth.y-bank.socketCenter(i+4).y)<0.01
+                            && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_"+lead.sourceId)?.visible,
+                            "bottom positions hold visible sends, not replay drop targets")) return;
+                }
                 const libSeat=lib.receiverMouth;
                 const radSeat=rad.receiverMouth;
+                if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1),
+                        "all three patch runs are opaque, including inactive sources")) return;
                 if (!h.check(lib.selected && lib.socketId==="receiver:send-1" && lib.inputSlot===1
                         && !deck.hasContinuousPlugCord("mediaDeckUnderbodyJack"),"Library uses its own send, not Deck Out")) return;
                 deck.catalogSource="radio-browser";
-                if (!h.check(rad.selected && !lib.selected && rad.socketId==="receiver:send-2"
+                if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1)
+                        && rad.selected && !lib.selected && rad.socketId==="receiver:send-2"
                         && rad.inputSlot===2 && rad.receiverMouth===radSeat && lib.receiverMouth===libSeat,
-                        "Radio changes visibility, not either patch endpoint")) return;
+                        "Radio changes neither opacity nor patch endpoints")) return;
                 deck.catalogSource="local-mpd";
                 if (!h.check(lib.selected && lib.receiverMouth===libSeat && rad.receiverMouth===radSeat
                         && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_rad")?.visible,
@@ -89,7 +101,7 @@ ShellRoot {
                 h.originalMuteA=a.audio.muted; h.originalMuteB=b.audio.muted;
                 h.phase++;
             } else if (h.phase===1 && gain.canChoose) {
-                if (!h.check(!cord.selected && !!cord.run,"unselected Empress stays parked and unlit")) return;
+                if (!h.check(!cord.selected && !!cord.run && cord.opacity===1,"unselected Empress stays parked and opaque")) return;
                 if (!h.check(!gain.ticket && mute && !mute.available && fader && !fader.enabledSlider,
                         "not auto matched; no writes")) return;
                 const upper = h.find(deck.contentItem,"mediaDeckEmpressAudioRail");
@@ -150,7 +162,7 @@ ShellRoot {
                                   "/org/mpris/MediaPlayer2","org.postapollo.EmpressFixture","SwitchTrack"]);
                 h.phase++;
             } else if (h.phase===7 && !gain.ticket) {
-                if (!h.check(!cord.selected && !!cord.run,"outdated ticket leaves an unlit physical cable")) return;
+                if (!h.check(!cord.selected && !!cord.run && cord.opacity===1,"outdated ticket leaves an opaque physical cable")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 input.mouseRelease(track,track.width*0.8,track.height/2);
                 if (!h.check(!gain.setGain(19) && !gain.toggleMute() && a.audio.volume===h.observedA
@@ -164,7 +176,7 @@ ShellRoot {
                 console.info("EMPRESS_UI_WAIT_REMOVE");
                 h.phase++;
             } else if (h.phase===10 && !a && b) {
-                if (!h.check(!cord.selected && !!cord.run,"retired stream leaves the cord parked and unlit")) return;
+                if (!h.check(!cord.selected && !!cord.run && cord.opacity===1,"retired stream leaves the cord parked and opaque")) return;
                 if (!h.check(!gain.ticket && !gain.setGain(12) && !gain.toggleMute(), "retired stream wrote")) return;
                 console.info("EMPRESS_UI_WAIT_REPLACE");
                 h.phase++;

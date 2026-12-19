@@ -136,9 +136,19 @@ PanelWindow {
         && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
     // A closed App Control is still logically attached. Keep its mate
     // visible at EMP IN and let the wire turn into the nearby deck edge.
-    readonly property bool receiverCanTuck: deckOpen && receiverHomeAvailable && !receiverGrip.parked
-        && (!sameOutput || !appOwnHeadVisible)
-        && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
+    readonly property bool receiverMountExposed: deckOpen && pointOnOutput(receiverLip)
+        && receiverLip.x > plugLength + 8
+    readonly property bool receiverCoveredByApp: sameOutput && appFace.width > 0
+        && receiverGrip.x < appFace.x + appFace.width && receiverGrip.x + receiverGrip.width > appFace.x
+        && receiverGrip.y < appFace.y + appTop + appFace.height
+        && receiverGrip.y + receiverGrip.height > appFace.y + appTop
+    readonly property bool receiverCanTuck: !fullPatch && receiverMountExposed
+        && receiverOwnHeadVisible && (!receiverCoveredByApp || receiverGrip.pressed)
+    // Case overlap selects two local cable routes; it does not turn either
+    // exposed physical head into unpickable decoration.
+    readonly property bool appCanGrab: attachedSource
+        && (fullPatch || appCanTuck || !!deckDockMouth || appLooseReturn)
+    readonly property bool receiverCanGrab: receiverOwnHeadVisible && (fullPatch || receiverCanTuck)
     readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
         Math.max(5, receiverLip.y - Math.max(28, plugWidth + 6)))
     MediaDeckExternalPatchSocket {
@@ -150,7 +160,7 @@ PanelWindow {
         speakerClear: false
         available: lead.sameOutput && lead.pointOnOutput(lead.appLip)
         occupant: lead.appHomeAvailable && !appGrip.parked
-            && (lead.fullPatch || lead.appCanTuck || lead.deckDockMouth) ? lead.appPlugKey : ""
+            && !appGrip.pulled && lead.appCanGrab ? lead.appPlugKey : ""
     }
     Binding {
         target: lead.deckWindow
@@ -169,7 +179,9 @@ PanelWindow {
         return !!sourceScreen && p.x >= 4 && p.y >= 4 && p.x < sourceScreen.width - 4 && p.y < sourceScreen.height - 4;
     }
     function range(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
-    readonly property var appDockMouth: dockPair && deckOpen && !appOpen
+    readonly property var appDockMouth: dockOnSource && deckOpen && !appOpen
+        && lastPairOutput !== "" && lastPairOutput === sourceScreen?.name
+        && appHomeAvailable && !appGrip.parked
         ? Cord.launcherMouth(appLauncherFace, receiverGrip.neck, sourceScreen) : null
     readonly property var deckDockMouth: dockPair && !deckOpen && sameOutput
         ? Cord.launcherMouth(deckLauncherFace, appGrip.neck, sourceScreen) : null
@@ -204,8 +216,8 @@ PanelWindow {
         Region {
             x: Math.floor(receiverGrip.x)
             y: Math.floor(receiverGrip.y)
-            width: lead.fullPatch ? Math.ceil(receiverGrip.width) : 0
-            height: lead.fullPatch ? Math.ceil(receiverGrip.height) : 0
+            width: receiverGrip.enabled ? Math.ceil(receiverGrip.width) : 0
+            height: receiverGrip.enabled ? Math.ceil(receiverGrip.height) : 0
             intersection: Intersection.Combine
         }
         Region {
@@ -219,16 +231,26 @@ PanelWindow {
     }
 
     readonly property rect deckChassis: deckWindow?.externalCordChassis ?? Qt.rect(0,0,0,0)
+    readonly property var receiverLocalRoute: receiverCanTuck
+        ? appDockMouth ? Cord.solve(appDockMouth.point, appDockMouth.outward, receiverGrip.neck, receiverGrip.outward)
+            : Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
+        : null
     readonly property var cordRoute: fullPatch ? (paired && deckChassis.width > 0
         ? Cord.underCase(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward, deckChassis)
         : Cord.solve(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward))
         : closedPairRoute ? closedPairRoute
         : deckDockMouth ? Cord.solve(appGrip.neck, appGrip.outward, deckDockMouth.point, deckDockMouth.outward)
-        : appDockMouth && receiverCanTuck
-            ? Cord.solve(appDockMouth.point, appDockMouth.outward, receiverGrip.neck, receiverGrip.outward)
         : appCanTuck || appLooseReturn ? Cord.solve(appGrip.neck, appGrip.outward, tuckedAt, Qt.point(1,0))
-        : receiverCanTuck ? Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
         : null
+    MediaDeckRubberLead {
+        objectName: "receiverEmpressLocalCable"
+        readonly property var crop: Cord.bounds(lead.receiverLocalRoute, 7)
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        run: Cord.svg(lead.receiverLocalRoute, x, y)
+        startScale: lead.scaleFactor; endScale: startScale
+        heldEnd: receiverGrip.pulled ? -1 : 0
+        endGlow: receiverGrip.pulled ? Colors.magenta : "transparent"
+    }
     MediaDeckRubberLead {
         objectName: "appControlLauncherLooseCable"
         readonly property var crop: Cord.bounds(geometry, 6)
@@ -237,6 +259,8 @@ PanelWindow {
         readonly property var geometry: lead.closedAppLooseTail
             ? Cord.solve(lead.closedAppLooseTail.a, Qt.point(0,1), appGrip.neck, appGrip.outward) : null
         startScale: lead.scaleFactor; endScale: startScale
+        heldEnd: appGrip.pulled ? -1 : 0
+        endGlow: appGrip.pulled ? Colors.magenta : "transparent"
     }
     MediaDeckRubberLead {
         objectName: "appControlReceiverEmpressCable"
@@ -286,6 +310,7 @@ PanelWindow {
         Accessible.name: "Receiver EMP IN plug. " + lead.audioNotice
     }
     property int activeSide: 0
+    MediaDeckVisualPatchRegistry { id: standaloneMotion }
 
     component LinkedEmpressPlug: MediaDeckJackPullArea {
         id: plug
@@ -299,46 +324,74 @@ PanelWindow {
         property point pressSeat
         property point movingSeat
         property point movingPointer
-        readonly property bool homeSnap: pulled && lead.fullPatch && !homeBlocked && nearHome(movingPointer)
+        readonly property bool homeExposed: outwardSign > 0 ? lead.sameOutput && lead.pointOnOutput(lead.appLip)
+            : lead.receiverMountExposed && !lead.receiverCoveredByApp
+        readonly property bool homeSnap: pulled && !launcherFallback && homeExposed && !homeBlocked && nearHome(movingPointer)
         readonly property bool homeBlocked: outwardSign > 0 ? !lead.appHomeAvailable : !lead.receiverHomeAvailable
         function nearHome(pointer) {
             return Math.min(Math.hypot(pointer.x - lip.x, pointer.y - lip.y),
                 Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) <= 12;
         }
-        readonly property point outward: Qt.point(outwardSign,0)
+        readonly property var tracker: lead.patchRegistry ?? standaloneMotion
+        readonly property real baseAngle: outwardSign === 1 ? -90 : 90
+        readonly property real neckDepth: (JackDimensions.barrelLength - 1) * lead.scaleFactor
+        property var motion: null
+        property real aimTarget: baseAngle
+        property real drawAngle: aimTarget
+        Behavior on drawAngle {
+            enabled: plug.pressed && plug.motion !== null
+            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
+        }
+        readonly property var homeGuide: !launcherFallback && homeExposed && !homeBlocked
+            ? {point: lip, angle: baseAngle} : null
+        readonly property real angle: pulled
+            ? tracker.contactAngle(homeSnap ? homeGuide : null, drawAngle) : baseAngle
+        readonly property point outward: tracker.normal(angle)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
         readonly property point neutral: launcherFallback
             ? (launcherParked ? launcherSeat : Qt.point(lead.closedAppLooseTail.b.x
                 - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y))
             : parked ? parkedSeat : mountSeat
         readonly property point paintedSeat: {
-            if (pulled) return homeSnap ? mountSeat : movingSeat;
+            if (pulled) return homeSnap ? mountSeat : tracker.tipForNeck(movingPointer, drawAngle, neckDepth);
             if (!parked || outwardSign < 0 || lead.appReturnProgress <= 0) return neutral;
             const targetX = lip.x + lead.plugWidth * .45;
             const targetY = lead.tuckedAt.y;
             return Qt.point(neutral.x + (targetX - neutral.x) * lead.appReturnProgress,
                 neutral.y + (targetY - neutral.y) * lead.appReturnProgress);
         }
-        readonly property point neck: Qt.point(paintedSeat.x + outwardSign * 42 * lead.scaleFactor, paintedSeat.y)
+        readonly property point neck: Qt.point(
+            paintedSeat.x + outward.x * (JackDimensions.barrelLength - 5) * lead.scaleFactor,
+            paintedSeat.y + outward.y * (JackDimensions.barrelLength - 5) * lead.scaleFactor)
         x: neutral.x + (outwardSign > 0 ? 0 : -width)
         y: neutral.y - height / 2
         width: lead.plugLength
         height: lead.plugWidth
-        enabled: lead.fullPatch || launcherFallback
-        visible: outwardSign === 1 ? launcherFallback || lead.fullPatch || lead.appCanTuck || lead.appLooseReturn || !!lead.deckDockMouth
-            : lead.fullPatch || lead.receiverCanTuck
+        enabled: outwardSign > 0 ? launcherFallback || lead.appCanGrab : lead.receiverCanGrab
+        visible: enabled
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)
         pointerSpace: lead.contentItem
-        onPullArmed: { pressSeat = neutral; movingSeat = neutral; }
+        onPullArmed: {
+            pressSeat = neutral;
+            movingSeat = neutral;
+            movingPointer = pullOrigin;
+            aimTarget = baseAngle;
+            motion = tracker.startingMotion(baseAngle);
+        }
         onPullMoved: delta => {
-            movingPointer = Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
+            movingPointer = Qt.point(lead.range(pullOrigin.x + delta.x, 5, lead.sourceScreen.width - 5),
+                lead.range(pullOrigin.y + delta.y, 5, lead.sourceScreen.height - 5));
+            motion = tracker.followMotion(motion, delta);
+            const freeTip = tracker.tipForNeck(movingPointer, motion.angle, neckDepth);
+            aimTarget = tracker.guidedAngle(motion.angle, homeGuide, movingPointer, freeTip);
             if (lead.leasedStream) lead.stopAudio();
             movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
                 lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
         }
         onPullEnded: (position,dropped) => {
+            motion = null;
             if (!dropped) return;
             if (launcherFallback) {
                 const face = lead.appLauncherFace;
@@ -347,42 +400,29 @@ PanelWindow {
                 launcherSeat = movingSeat;
                 return;
             }
-            if (!lead.fullPatch) return;
             launcherParked = false;
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
-            const returnsHome = nearHome(position);
+            const returnsHome = homeExposed && nearHome(position);
             parked = homeBlocked || !returnsHome;
             parkedSeat = homeBlocked && returnsHome
                 ? Qt.point(lead.range(lip.x + outwardSign * (width + 14), width + 8,
                             lead.sourceScreen.width - width - 8),
                            lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
                 : movingSeat;
-            if (!parked) lead.tryAudioReseat();
+            if (!parked && lead.fullPatch) lead.tryAudioReseat();
         }
-        Item {
-            width: JackDimensions.barrelSpan
-            height: JackDimensions.barrelLength
-            x: plug.paintedSeat.x - plug.x - width / 2
-            y: plug.paintedSeat.y - plug.y
-            transform: [
-                Scale { origin.x: 15; origin.y: 0; xScale: lead.scaleFactor; yScale: xScale },
-                Rotation { origin.x: 15; origin.y: 0; angle: plug.outwardSign === 1 ? -90 : 90 }
-            ]
-            MediaDeckJackBarrel { anchors.fill: parent }
-            MediaDeckJackContactPin {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: -7
-                visible: (plug.parked || plug.pulled || plug.launcherFallback) && !plug.homeSnap
-            }
-            MediaDeckJackAccent {
-                anchors.fill: parent
-                readonly property bool attachedMateHeld: lead.fullPatch && !plug.parked && !plug.pulled
-                    && (plug.outwardSign === 1 ? (lead.appHomeAvailable && receiverGrip.pulled)
-                                              : (lead.receiverHomeAvailable && appGrip.pulled))
-                pressedPaint: plug.pulled || attachedMateHeld
-                visible: plug.pressed || pressedPaint
-            }
+        MediaDeckMovingCableHead {
+            objectName: plug.objectName + "Art"
+            tip: Qt.point(plug.paintedSeat.x - plug.x, plug.paintedSeat.y - plug.y)
+            angle: plug.angle
+            barrelScale: lead.scaleFactor
+            tipVisible: (plug.parked || plug.pulled || plug.launcherFallback) && !plug.homeSnap
+            readonly property bool attachedMateHeld: lead.fullPatch && !plug.parked && !plug.pulled
+                && (plug.outwardSign === 1 ? (lead.appHomeAvailable && receiverGrip.pulled)
+                                          : (lead.receiverHomeAvailable && appGrip.pulled))
+            held: plug.pressed || plug.pulled || attachedMateHeld
+            hovered: plug.containsMouse && !held
         }
     }
 }

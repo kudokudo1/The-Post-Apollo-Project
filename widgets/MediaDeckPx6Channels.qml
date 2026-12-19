@@ -27,6 +27,7 @@ Item {
     property real besideFaderTop: 28
     property real fxTrackTop: -1
     property real fxTrackBottom: -1
+    property real fxMeterTop: -1
     property real firstJackCenter: -1
     property real outputJackCenter: -1
     property real jackPitch: 0
@@ -182,7 +183,7 @@ Item {
             ? bank.besideFaderTop : bank.screenTop + bank.screenHeight + 8
         width: !bank.jackAligned && bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
         x: !bank.jackAligned && bank.besideScreen ? bank.screenWidth + 8 : 0
-        // Eight 2px LEDs with 1px gaps, plus clearances around the rail.
+        // Keep the original 23px meter's lower edge, with 3px clearance above the rail.
         readonly property int meterAllowance: 26
         // 37px mute + 11px legend + the two gaps below the rail.
         readonly property int muteAllowance: 54
@@ -377,15 +378,21 @@ Item {
             }
             onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)
         }
-        Column {
+        Item {
             id: bar
             objectName: "mediaDeckPx6Peak_" + strip.modelData
-            anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
-            width: 3
-            spacing: 1
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: dotDiameter
+            readonly property int dotDiameter: 3
+            readonly property int restingHeight: 23
+            // Extend up from the original bottom; don't move the rails or the fader deck.
+            y: faderDeck.alignFxTracks && bank.fxMeterTop >= 0
+                ? Math.min(0, bank.fxMeterTop - faderDeck.y) : 0
+            height: restingHeight - y
+            readonly property int segments: 7
+
             Accessible.role: Accessible.Indicator
             Accessible.name: strip.label + " live signal peak"
-            readonly property int segments: 8
             readonly property real currentPeak: strip.recorder ? bank.recorderPlaybackPeak : peak.currentPeak
             readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(segments *
                 Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
@@ -393,9 +400,12 @@ Item {
                 model: bar.segments
                 Rectangle {
                     required property int index
+                    objectName: "mediaDeckPx6PeakSegment_" + index
                     width: bar.width
-                    height: 2
-                    radius: 0.7
+                    height: width
+                    y: Math.round(index * (bar.height - height) / (bar.segments - 1))
+                    radius: width / 2
+                    antialiasing: true
                     color: bar.segments - index > bar.lit ? "#574765"
                         : index === 0 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
                 }

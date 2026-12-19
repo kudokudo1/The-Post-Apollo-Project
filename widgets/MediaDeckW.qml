@@ -3109,10 +3109,11 @@ PanelWindow {
             // but cannot issue seeks or compete with a grab or scrub coast.
             FrameAnimation {
                 id: reelPlaybackMotor
+                readonly property real mediaRate: recorderControls.item?.takePlaybackRate ?? 0
                 running: takeReel.visible && reelPointer.enabled && !reelPointer.pressed
                     && !reelPointer.coasting && recorderControls.item?.playing === true
-                    && !recorderControls.item.scrubbing
-                onTriggered: reelPointer.applyTurn(Math.min(0.05, frameTime) * Math.PI / 2)
+                    && !recorderControls.item.scrubbing && Number.isFinite(mediaRate) && mediaRate > 0
+                onTriggered: reelPointer.applyTurn(Math.min(0.25, frameTime) * (Math.PI / 2) * mediaRate)
             }
 
             function applyTurn(arc) {

@@ -373,9 +373,20 @@ PanelWindow {
             motion = null;
         }
 
+        MediaDeckMovingCableHead {
+            objectName: visible ? head.objectName + "Art" : ""
+            visible: !head.microphone && !head.speaker
+            tip: Qt.point(head.tip.x - head.x, head.tip.y - head.y)
+            angle: head.angle
+            barrelScale: bay.componentScale
+            tipVisible: head.tipVisible
+            hovered: head.containsMouse && !head.pressed
+            held: head.pressed
+        }
         Item {
             id: headArt
-            objectName: head.objectName + "Art"
+            visible: head.microphone || head.speaker
+            objectName: visible ? head.objectName + "Art" : ""
             width: head.speaker ? bay.speakerWidth : head.microphone ? bay.speakerWidth / bay.componentScale : JackDimensions.barrelSpan
             height: head.speaker ? bay.speakerHeight : head.microphone ? bay.speakerHeight / bay.componentScale : JackDimensions.barrelLength
             x: head.tip.x - head.x - width / 2
@@ -388,12 +399,6 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
                 visible: head.tipVisible
-            }
-            MediaDeckJackBarrel { anchors.fill: parent; visible: !head.microphone && !head.speaker }
-            MediaDeckJackAccent {
-                anchors.fill: parent
-                visible: !head.microphone && !head.speaker && head.pressed
-                pressedPaint: true
             }
             MediaDeckDetachableSpeakerHousing {
                 anchors.fill: parent

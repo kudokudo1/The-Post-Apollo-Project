@@ -259,6 +259,8 @@ PanelWindow {
         readonly property var geometry: lead.closedAppLooseTail
             ? Cord.solve(lead.closedAppLooseTail.a, Qt.point(0,1), appGrip.neck, appGrip.outward) : null
         startScale: lead.scaleFactor; endScale: startScale
+        heldEnd: appGrip.pulled ? -1 : 0
+        endGlow: appGrip.pulled ? Colors.magenta : "transparent"
     }
     MediaDeckRubberLead {
         objectName: "appControlReceiverEmpressCable"
@@ -308,6 +310,7 @@ PanelWindow {
         Accessible.name: "Receiver EMP IN plug. " + lead.audioNotice
     }
     property int activeSide: 0
+    MediaDeckVisualPatchRegistry { id: standaloneMotion }
 
     component LinkedEmpressPlug: MediaDeckJackPullArea {
         id: plug
@@ -329,21 +332,37 @@ PanelWindow {
             return Math.min(Math.hypot(pointer.x - lip.x, pointer.y - lip.y),
                 Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) <= 12;
         }
-        readonly property point outward: Qt.point(outwardSign,0)
+        readonly property var tracker: lead.patchRegistry ?? standaloneMotion
+        readonly property real baseAngle: outwardSign === 1 ? -90 : 90
+        readonly property real neckDepth: (JackDimensions.barrelLength - 1) * lead.scaleFactor
+        property var motion: null
+        property real aimTarget: baseAngle
+        property real drawAngle: aimTarget
+        Behavior on drawAngle {
+            enabled: plug.pressed && plug.motion !== null
+            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
+        }
+        readonly property var homeGuide: !launcherFallback && homeExposed && !homeBlocked
+            ? {point: lip, angle: baseAngle} : null
+        readonly property real angle: pulled
+            ? tracker.contactAngle(homeSnap ? homeGuide : null, drawAngle) : baseAngle
+        readonly property point outward: tracker.normal(angle)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
         readonly property point neutral: launcherFallback
             ? (launcherParked ? launcherSeat : Qt.point(lead.closedAppLooseTail.b.x
                 - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y))
             : parked ? parkedSeat : mountSeat
         readonly property point paintedSeat: {
-            if (pulled) return homeSnap ? mountSeat : movingSeat;
+            if (pulled) return homeSnap ? mountSeat : tracker.tipForNeck(movingPointer, drawAngle, neckDepth);
             if (!parked || outwardSign < 0 || lead.appReturnProgress <= 0) return neutral;
             const targetX = lip.x + lead.plugWidth * .45;
             const targetY = lead.tuckedAt.y;
             return Qt.point(neutral.x + (targetX - neutral.x) * lead.appReturnProgress,
                 neutral.y + (targetY - neutral.y) * lead.appReturnProgress);
         }
-        readonly property point neck: Qt.point(paintedSeat.x + outwardSign * 42 * lead.scaleFactor, paintedSeat.y)
+        readonly property point neck: Qt.point(
+            paintedSeat.x + outward.x * (JackDimensions.barrelLength - 5) * lead.scaleFactor,
+            paintedSeat.y + outward.y * (JackDimensions.barrelLength - 5) * lead.scaleFactor)
         x: neutral.x + (outwardSign > 0 ? 0 : -width)
         y: neutral.y - height / 2
         width: lead.plugLength
@@ -353,15 +372,26 @@ PanelWindow {
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)
         pointerSpace: lead.contentItem
-        onPullArmed: { pressSeat = neutral; movingSeat = neutral; }
+        onPullArmed: {
+            pressSeat = neutral;
+            movingSeat = neutral;
+            movingPointer = pullOrigin;
+            aimTarget = baseAngle;
+            motion = tracker.startingMotion(baseAngle);
+        }
         onPullMoved: delta => {
-            movingPointer = Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
+            movingPointer = Qt.point(lead.range(pullOrigin.x + delta.x, 5, lead.sourceScreen.width - 5),
+                lead.range(pullOrigin.y + delta.y, 5, lead.sourceScreen.height - 5));
+            motion = tracker.followMotion(motion, delta);
+            const freeTip = tracker.tipForNeck(movingPointer, motion.angle, neckDepth);
+            aimTarget = tracker.guidedAngle(motion.angle, homeGuide, movingPointer, freeTip);
             if (lead.leasedStream) lead.stopAudio();
             movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
                 lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
         }
         onPullEnded: (position,dropped) => {
+            motion = null;
             if (!dropped) return;
             if (launcherFallback) {
                 const face = lead.appLauncherFace;
@@ -382,29 +412,17 @@ PanelWindow {
                 : movingSeat;
             if (!parked && lead.fullPatch) lead.tryAudioReseat();
         }
-        Item {
-            width: JackDimensions.barrelSpan
-            height: JackDimensions.barrelLength
-            x: plug.paintedSeat.x - plug.x - width / 2
-            y: plug.paintedSeat.y - plug.y
-            transform: [
-                Scale { origin.x: 15; origin.y: 0; xScale: lead.scaleFactor; yScale: xScale },
-                Rotation { origin.x: 15; origin.y: 0; angle: plug.outwardSign === 1 ? -90 : 90 }
-            ]
-            MediaDeckJackBarrel { anchors.fill: parent }
-            MediaDeckJackContactPin {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: -7
-                visible: (plug.parked || plug.pulled || plug.launcherFallback) && !plug.homeSnap
-            }
-            MediaDeckJackAccent {
-                anchors.fill: parent
-                readonly property bool attachedMateHeld: lead.fullPatch && !plug.parked && !plug.pulled
-                    && (plug.outwardSign === 1 ? (lead.appHomeAvailable && receiverGrip.pulled)
-                                              : (lead.receiverHomeAvailable && appGrip.pulled))
-                pressedPaint: plug.pulled || attachedMateHeld
-                visible: plug.pressed || pressedPaint
-            }
+        MediaDeckMovingCableHead {
+            objectName: plug.objectName + "Art"
+            tip: Qt.point(plug.paintedSeat.x - plug.x, plug.paintedSeat.y - plug.y)
+            angle: plug.angle
+            barrelScale: lead.scaleFactor
+            tipVisible: (plug.parked || plug.pulled || plug.launcherFallback) && !plug.homeSnap
+            readonly property bool attachedMateHeld: lead.fullPatch && !plug.parked && !plug.pulled
+                && (plug.outwardSign === 1 ? (lead.appHomeAvailable && receiverGrip.pulled)
+                                          : (lead.receiverHomeAvailable && appGrip.pulled))
+            held: plug.pressed || plug.pulled || attachedMateHeld
+            hovered: plug.containsMouse && !held
         }
     }
 }

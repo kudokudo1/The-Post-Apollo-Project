@@ -101,6 +101,7 @@ PanelWindow {
         x:crop.x; y:crop.y; width:crop.width; height:crop.height
         run: Cord.svg(bay.cord, x, y)
         startScale: bay.componentScale; endScale: startScale
+        heldEnd: output.pulled ? 1 : tail.pulled ? -1 : 0
         startGlow: output.pulled ? Colors.magenta : "transparent"
         endGlow: tail.pulled ? Colors.magenta : "transparent"
     }

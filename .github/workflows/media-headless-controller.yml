@@ -624,28 +624,57 @@ jobs:
                       console.info("HIFI_CHAMFER_CLOSE_ALIGN", Math.round(hull.topRise));
                       console.info("HIFI_HOVER_CAP_PIXELS", Math.round(capOrigin.x), Math.round(capOrigin.y),
                           Math.round(closeFace.width), Math.round(closeFace.height));
-                      for (const name of ["mediaDeckMainScreenPocket", "mediaDeckCassetteScreenPocket"]) {
+                      function reportGlassLip(name) {
                           const pocket = named(frame, name);
                           const four = ["top", "right", "bottom", "left"].map(side =>
                               pocket ? named(pocket, "mediaDeckScreenOuterLip_" + side) : null);
                           if (four.some(item => !item || !item.visible || !named(item, "engravedDividerLip"))) {
                               console.error("HIFI_SCREEN_OUTER_LIP_FAIL", name);
-                              Qt.quit();
-                              return;
+                              return false;
                           }
                           const origin = pocket.mapToItem(frame, 0, 0);
                           console.info("HIFI_SCREEN_OUTER_LIP_SAMPLE", name,
                               Math.round(origin.x), Math.round(origin.y), Math.round(pocket.width));
+                          return true;
                       }
+                      if (!reportGlassLip("mediaDeckMainScreenPocket")) { Qt.exit(1); return; }
+                      const cassette = named(frame, "mediaDeckCassetteScreenPocket");
+                      const cassetteBay = named(cassette, "mediaDeckLoadedMp3Cassette");
+                      const lid = named(cassetteBay, "mediaCassetteClearLid");
+                      const latch = named(cassetteBay, "mediaCassetteLidLatch");
+                      const oldLip = named(cassette, "mediaDeckScreenOuterLip_top");
+                      if (!deck.mechanicalCassetteBay || !cassette?.mechanicalPocket || cassette.fillVisible ||
+                              !cassetteBay?.active || !cassetteBay.item?.visible || !lid?.visible || !latch?.visible ||
+                              oldLip?.visible) {
+                          console.error("HIFI_MECHANICAL_CASSETTE_FAIL", cassette?.mechanicalPocket,
+                              cassetteBay?.active, lid?.visible, latch?.visible);
+                          Qt.exit(1);
+                          return;
+                      }
+                      console.info("HIFI_MECHANICAL_CASSETTE_PASS");
+                      const output = Quickshell.env("HIFI_HOUSING_PNG");
                       if (!close.hovered || !frame.grabToImage(image => {
-                          if (frame.height !== deck.chassisHeight || frame.height > deck.screen.height - deck.panelTopMargin) {
+                          if (frame.height !== deck.chassisHeight || frame.height > deck.screen.height - deck.panelTopMargin ||
+                                  !image.saveToFile(output)) {
                               console.error("HIFI_HOUSING_CAPTURE_BOUNDS_FAIL", frame.height, deck.screen.height);
-                          } else if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG"))) {
-                              console.info("HIFI_HOUSING_PIXELS", Math.round(frame.width), Math.round(frame.height));
-                              console.info("HIFI_BEVEL_OPEN_PASS");
+                              Qt.exit(1);
+                              return;
                           }
-                          Qt.quit();
-                      })) Qt.quit();
+                          console.info("HIFI_HOUSING_PIXELS", Math.round(frame.width), Math.round(frame.height));
+                          console.info("HIFI_BEVEL_OPEN_PASS");
+                          // The cassette-shaped legacy screen is only used
+                          // for external playback, not the physical tape bay.
+                          deck.transportMode = "mpris";
+                          Qt.callLater(() => {
+                              if (deck.mechanicalCassetteBay || cassetteBay.active ||
+                                      !reportGlassLip("mediaDeckCassetteScreenPocket") ||
+                                      !frame.grabToImage(legacy => {
+                                          if (!legacy.saveToFile(output + ".mpris.png")) { Qt.exit(1); return; }
+                                          console.info("HIFI_LEGACY_CASSETTE_GLASS_PASS");
+                                          Qt.quit();
+                                      })) Qt.exit(1);
+                          });
+                      })) Qt.exit(1);
                   }
               }
           }
@@ -683,6 +712,8 @@ jobs:
           grep -q 'INFO qml: HIFI_INK_STATES_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_TRANSPORT_SOCKET_TRAVEL_PASS' "$work/log"
           grep -q 'INFO qml: HIFI_BEVEL_OPEN_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_MECHANICAL_CASSETTE_PASS' "$work/log"
+          grep -q 'INFO qml: HIFI_LEGACY_CASSETTE_GLASS_PASS' "$work/log"
           python3 - "$work/housing.png" "$work/log" <<'PY'
           import re
           import sys
@@ -775,12 +806,15 @@ jobs:
           print("HIFI_BEVEL_PIXELS_PASS")
           log = open(sys.argv[2]).read()
           samples = re.findall(r"HIFI_SCREEN_OUTER_LIP_SAMPLE (\w+) (\d+) (\d+) (\d+)", log)
+          assert {sample[0] for sample in samples} == {"mediaDeckMainScreenPocket", "mediaDeckCassetteScreenPocket"}, samples
           assert len(samples) == 2, samples
+          legacy_glass = Image.open(sys.argv[1] + ".mpris.png").convert("RGBA")
           for name, px, py, pw in samples:
               px, py, pw = map(int, (px, py, pw))
+              witness = legacy_glass if name == "mediaDeckCassetteScreenPocket" else image
 
               def row(offset):
-                  return [image.getpixel((x, py + offset))[:3]
+                  return [witness.getpixel((x, py + offset))[:3]
                           for x in range(px + pw // 3, px + 2 * pw // 3)]
 
               def cyan(pixels):

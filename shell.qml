@@ -1555,7 +1555,6 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: forestWindow
                     widgetId: "forest"
-        usbCEnabled: true
                     displayName: "FOREST"
                 }
                 screen: shellRoot.screen
@@ -1914,7 +1913,6 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: messagingWindow
                     widgetId: "social"
-        usbCEnabled: true
                     displayName: "SOCIAL"
                     geometryMode: "social"
                 }
@@ -2126,6 +2124,7 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: socialAudioPatch
         widgetId: "social"
+        usbCEnabled: true
         launcherScreen: shellRoot.screen
         launcherFace: shellRoot.widgetLauncherFace(sessionsButton, shellRoot, false)
         sourceScreen: messagingWindow.screen
@@ -2136,6 +2135,7 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: forestAudioPatch
         widgetId: "forest"
+        usbCEnabled: true
         launcherScreen: shellRoot.screen
         launcherFace: shellRoot.widgetLauncherFace(forestButton, shellRoot, false)
         sourceScreen: forestWindow.screen

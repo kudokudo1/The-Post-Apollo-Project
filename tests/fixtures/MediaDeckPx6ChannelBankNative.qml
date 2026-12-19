@@ -8,6 +8,27 @@ ShellRoot {
     QtObject { id: localGain; property real volume: .45; property bool muted: false }
     QtObject { id: radioGain; property real volume: .67; property bool muted: false }
     QtObject { id: empressGain; property real volume: .25; property bool muted: false }
+    QtObject { id: weatherAudio; property real volume: .33; property bool muted: false }
+    QtObject {
+        id: weatherNode
+        readonly property bool isStream:true
+        readonly property int type: PwNodeType.AudioOutStream
+        readonly property bool ready:true
+        readonly property string name:"mpd.post-apollo-weather-radio-owned"
+        readonly property var audio:weatherAudio
+        readonly property var properties: ({"media.class":"Stream/Output/Audio","application.process.id":"893","object.serial":"117"})
+    }
+    QtObject {
+        id: weatherPort
+        property var gainTicket: ({weather:true})
+        property int gainPercent: Math.round(weatherAudio.volume*100)
+        property string playbackPeer: "893:1"
+        function requestGain(value, ticket) {
+            if(ticket !== gainTicket) return false;
+            weatherAudio.volume=value/100;
+            return true;
+        }
+    }
     QtObject {
         id: libraryNode
         readonly property bool isStream: true
@@ -46,7 +67,7 @@ ShellRoot {
     QtObject {
         id: fakeBackend
         property bool ready: true
-        property var nodes: ({values:[libraryNode,radioNode,selectedNode,unrelatedNode]})
+        property var nodes: ({values:[libraryNode,radioNode,selectedNode,unrelatedNode,weatherNode]})
     }
     QtObject {
         id: explicitOwner
@@ -69,6 +90,7 @@ ShellRoot {
             libraryPeer: "891:1"
             radioPeer: "892:1"
             empressOwner: explicitOwner
+            weatherPort: weatherPort
             backend: fakeBackend
             ownedGainFactory: Component {
                 Item {
@@ -107,7 +129,7 @@ ShellRoot {
         running: true
         interval: 350
         onTriggered: {
-            if (!scene.check(pane.channels.join(",") === "library,radio,empress","inventory")) return;
+            if (!scene.check(pane.channels.join(",") === "library,radio,weather,empress","inventory")) return;
             if (!scene.check(pane.ownedNode(pane.libraryNodes,pane.libraryPeer) === libraryNode
                     && pane.ownedNode(pane.libraryNodes,pane.radioPeer) === null
                     && pane.ownedNode([libraryNode,libraryNode],pane.libraryPeer) === null,"exact PID and ambiguity")) return;
@@ -129,6 +151,14 @@ ShellRoot {
             if (!scene.check(localGain.volume === .50 && radioGain.volume === .61 && empressGain.volume === .25,"radio isolation")) return;
             emp.valueRequested(39);
             if (!scene.check(localGain.volume === .50 && radioGain.volume === .61 && empressGain.volume === .39,"Empress isolation")) return;
+            const wx = scene.find(pane,"mediaDeckPx6Fader_weather");
+            if (!scene.check(wx?.enabledSlider && pane.ownedNode(pane.weatherNodes,pane.weatherPeer,"weather")===weatherNode
+                    && pane.ownedNode(pane.weatherNodes,pane.radioPeer,"weather")===null,"weather exact identity")) return;
+            wx.valueRequested(56);
+            if (!scene.check(weatherAudio.volume===.56 && localGain.volume===.50 && radioGain.volume===.61
+                    && empressGain.volume===.39,"weather isolation")) return;
+            weatherPort.gainTicket=null;
+            if (!scene.check(!pane.channels.includes("weather"),"weather disconnect")) return;
             pane.monitoring=false;
             if (!scene.check(pane.channels.length===0 && pane.audioNodes.length===0,"closed cleanup")) return;
             console.info("PX6_CHANNEL_VOLUME_AND_SCOPE_PASS");

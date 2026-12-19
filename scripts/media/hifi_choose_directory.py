@@ -23,6 +23,25 @@ def checked_directory(path):
     return path
 
 
+def show_over_deck(dialog):
+    """The Deck is a layer-shell overlay, above normal Wayland windows."""
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        return
+    try:
+        import gi
+        gi.require_version("GtkLayerShell", "0.1")
+        from gi.repository import GtkLayerShell as layer
+    except (ImportError, ValueError):
+        return
+    if not layer.is_supported():
+        return
+    layer.init_for_window(dialog)
+    layer.set_namespace(dialog, "post-apollo-hifi-folder")
+    layer.set_layer(dialog, layer.Layer.OVERLAY)
+    layer.set_exclusive_zone(dialog, 0)
+    layer.set_keyboard_mode(dialog, layer.KeyboardMode.EXCLUSIVE)
+
+
 def choose(gtk, parent_folder):
     dialog = gtk.FileChooserDialog(
         title="Choose your local Hi-Fi music folder",
@@ -33,6 +52,7 @@ def choose(gtk, parent_folder):
     dialog.set_local_only(True)
     dialog.set_select_multiple(False)
     dialog.set_create_folders(False)
+    show_over_deck(dialog)
     if parent_folder:
         dialog.set_current_folder(parent_folder)
     try:
@@ -44,9 +64,17 @@ def choose(gtk, parent_folder):
         dialog.destroy()
 
 
+def prefer_native_wayland():
+    # QuickShell may inherit GDK_BACKEND=x11 from the session. This short-lived
+    # GTK renderer needs the real Wayland connection to sit over the Deck.
+    if os.environ.get("WAYLAND_DISPLAY"):
+        os.environ["GDK_BACKEND"] = "wayland,x11"
+
+
 def main(argv):
     if len(argv) != 1:
         return INVALID
+    prefer_native_wayland()
     try:
         import gi
         gi.require_version("Gtk", "3.0")

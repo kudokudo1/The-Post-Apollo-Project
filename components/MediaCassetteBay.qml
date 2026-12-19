@@ -91,6 +91,35 @@ Item {
                 }
                 PathSvg { path: moldedSurround.outerContour + moldedSurround.windowContour }
             }
+            // A raised smoked cap with an actual cut-out. Its thin apron
+            // leaves the molded shoulder visible, while the inner shadow
+            // seats the lid below the translucent purple-black edge.
+            ShapePath {
+                objectName: "mediaCassetteSmokedRaisedLip"
+                fillRule: ShapePath.OddEvenFill
+                strokeWidth: 0.75
+                strokeColor: Qt.alpha(Qt.darker(bay.recess, 1.45), 0.9)
+                fillGradient: LinearGradient {
+                    x1: 12; y1: moldedSurround.topEdge + 1
+                    x2: 22; y2: moldedSurround.bottomEdge - 1
+                    GradientStop { position: 0; color: Qt.alpha(Qt.tint(bay.recess, Qt.alpha(bay.highlight, 0.29)), 0.83) }
+                    GradientStop { position: 0.08; color: Qt.alpha(Qt.tint(bay.recess, Qt.alpha(bay.highlight, 0.16)), 0.91) }
+                    GradientStop { position: 0.78; color: Qt.alpha(Qt.tint(bay.recess, Qt.alpha(bay.plastic, 0.56)), 0.94) }
+                    GradientStop { position: 1; color: Qt.alpha(Qt.tint(bay.recess, Qt.alpha(bay.highlight, 0.17)), 0.89) }
+                }
+                PathSvg {
+                    path: moldedSurround.chamfer(7.6, moldedSurround.topEdge + 0.7,
+                        252.4, moldedSurround.bottomEdge - 0.8, 6.4)
+                        + moldedSurround.windowContour
+                }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: 1.1
+                strokeColor: Qt.alpha(Qt.darker(bay.recess, 1.8), 0.82)
+                PathSvg { path: moldedSurround.windowContour }
+            }
+
             // Fine bevel glint, weaker than the moving window's reflection.
             ShapePath {
                 fillColor: "transparent"

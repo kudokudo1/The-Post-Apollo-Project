@@ -1468,8 +1468,14 @@ PanelWindow {
     // On shorter outputs, borrow only enough interior space for a shallow receiver.
     readonly property int receiverGrowthRoom: Math.max(0,
         shadowOutputHeight - panelTopMargin - baseChassisHeight - jackBelowChassis)
-    readonly property int receiverBayHeight: Math.min(receiverPreferredHeight,
-        Math.max(48, receiverGrowthRoom - sectionSpacing))
+    property bool receiverBayOpen: true
+    function toggleReceiverBay() {
+        if (!menuOpen || receiverPreferredHeight <= 0) return false;
+        receiverBayOpen = !receiverBayOpen;
+        return true;
+    }
+    readonly property int receiverBayHeight: receiverBayOpen ? Math.min(receiverPreferredHeight,
+        Math.max(48, receiverGrowthRoom - sectionSpacing)) : 0
     readonly property int receiverBayGap: receiverBayHeight > 0 ? sectionSpacing : 0
     readonly property int chassisHeight: baseChassisHeight
         + Math.min(receiverBayHeight + receiverBayGap, receiverGrowthRoom)
@@ -1567,8 +1573,10 @@ PanelWindow {
     readonly property int sideMixerWidth: Math.max(0, Math.min(
         pairedSideWidth >= 116 ? pairedSideWidth : Math.min(preferredSidecarWidth, controlSection.width),
         mixerRightRoom - mixerTabOverhang))
-    readonly property bool sideMixerCanOpen: menuOpen && sideKeyOverhang > 0 && sideMixerWidth >= 116
+    readonly property bool sideMixerCanOpen: menuOpen && mixerKeyOverhang > 0 && sideMixerWidth >= 116
     readonly property int sideKeyOverhang: Math.min(9, restingChassisLeft)
+    readonly property int mixerKeyOverhang: shadowOutputWidth > 0
+        ? Math.max(0, Math.min(9, shadowOutputWidth - chassisLeft - panelWidth)) : 9
     readonly property int recorderChassisLeft: {
         if (shadowOutputWidth <= 0) return restingChassisLeft;
         if (pairedSideWidth >= 116)
@@ -1579,7 +1587,7 @@ PanelWindow {
     readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
-    readonly property int surfaceRight: Math.max(castRight, sideMixerCanOpen
+    readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
@@ -1712,10 +1720,17 @@ PanelWindow {
             intersection: Intersection.Combine
         }
         Region {
-            x: sideMixerKey.x
+            x: deckFrame.x + deckFrame.width
             y: sideMixerKey.y
-            width: deck.sideMixerCanOpen ? deck.sideKeyOverhang : 0
-            height: deck.sideMixerCanOpen ? sideMixerKey.height : 0
+            width: sideMixerKey.enabled ? deck.mixerKeyOverhang : 0
+            height: sideMixerKey.enabled ? sideMixerKey.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: receiverBayKey.x
+            y: receiverBayKey.y
+            width: receiverBayKey.enabled ? deck.sideKeyOverhang : 0
+            height: receiverBayKey.enabled ? receiverBayKey.height : 0
             intersection: Intersection.Combine
         }
         Region {
@@ -4876,11 +4891,13 @@ PanelWindow {
     MouseArea {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
-        x: deckFrame.x - deck.sideKeyOverhang
-        y: rightSidePanelKey.y + rightSidePanelKey.height + 5
-        width: deck.sideKeyOverhang + 4
+        x: deckFrame.x + deckFrame.width - 4
+        y: rightSidePanelKey.y
+        width: deck.mixerKeyOverhang + 4
+        // Turn the molded cap and its recess toward the right edge.
+        transform: Scale { origin.x: sideMixerKey.width / 2; xScale: -1 }
         height: 42
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        visible: deck.menuOpen && deck.mixerKeyOverhang > 0
         enabled: deck.sideMixerCanOpen
         activeFocusOnTab: enabled
         hoverEnabled: enabled
@@ -4909,7 +4926,7 @@ PanelWindow {
             }
             width: parent.width
             height: parent.height
-            x: sideMixerKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
+            x: sideMixerKey.capInset ? Math.min(5, deck.mixerKeyOverhang) : 0
             radius: 3
             readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
@@ -4927,7 +4944,7 @@ PanelWindow {
             }
             SidecarOpenerFaceShadow {
                 objectName: "mediaDeckPx6SideKeyFaceShadow"
-                seamX: deck.sideKeyOverhang - parent.x
+                seamX: deck.mixerKeyOverhang - parent.x
                 corner: parent.radius
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
@@ -4942,6 +4959,79 @@ PanelWindow {
                     : sideMixerKey.capInset ? Colors.magenta
                     : sideMixerKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
                 opacity: !sideMixerKey.enabled ? 0.4 : sideMixerKey.capInset && !sideMixerKey.pressed ? 0.82 : 0.95
+            }
+        }
+    }
+
+    MouseArea {
+        id: receiverBayKey
+        objectName: "mediaDeckReceiverBayKey"
+        x: deckFrame.x - deck.sideKeyOverhang
+        y: rightSidePanelKey.y + 2 * (rightSidePanelKey.height + 5)
+        width: deck.sideKeyOverhang + 4
+        height: 42
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        enabled: visible && deck.receiverPreferredHeight > 0
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        readonly property bool capInset: pressed || deck.receiverBayOpen
+        Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: deck.receiverBayOpen
+        Accessible.name: deck.receiverBayOpen ? "Close Hi-Fi receiver bay" : "Open Hi-Fi receiver bay"
+        Accessible.onPressAction: if (enabled) deck.toggleReceiverBay()
+        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
+        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
+        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
+        onClicked: deck.toggleReceiverBay()
+
+        Rectangle {
+            id: receiverBayKeyCap
+            objectName: "mediaDeckReceiverBayKeyCap"
+            ExternalContactShadow {
+                objectName: "mediaDeckReceiverBayKeyContactShadow"
+                corner: 3
+                offsetX: 0.65
+                offsetY: 1.6
+                opacity: 0.58
+            }
+            width: parent.width
+            height: parent.height
+            x: receiverBayKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
+            radius: 3
+            readonly property bool hoverAccent: receiverBayKey.enabled && receiverBayKey.containsMouse && !receiverBayKey.pressed
+            color: deck.recorderPlatterMid
+            border.color: deck.recorderPlatterShade
+            gradient: Gradient {
+                GradientStop { position: 0; color: deck.recorderPlatterLight }
+                GradientStop { position: 0.55; color: receiverBayKeyCap.color }
+                GradientStop { position: 1; color: deck.recorderPlatterShade }
+            }
+            ExternalHoverBleed {
+                objectName: "mediaDeckReceiverBayKeyHoverBleed"
+                corner: parent.radius
+                pressedPaint: receiverBayKey.pressed
+                visible: receiverBayKey.enabled && (parent.hoverAccent || pressedPaint)
+            }
+            SidecarOpenerFaceShadow {
+                objectName: "mediaDeckReceiverBayKeyFaceShadow"
+                seamX: deck.sideKeyOverhang - parent.x
+                corner: parent.radius
+            }
+            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+            Rectangle {
+                x: 2
+                y: 4
+                width: 1
+                height: parent.height - 8
+                radius: 0.5
+                objectName: "mediaDeckReceiverBayKeyNotch"
+                color: !receiverBayKey.enabled ? deck.recorderPlatterLip
+                    : receiverBayKey.capInset ? Colors.magenta
+                    : receiverBayKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
+                opacity: !receiverBayKey.enabled ? 0.4 : receiverBayKey.capInset && !receiverBayKey.pressed ? 0.82 : 0.95
             }
         }
     }
@@ -5116,6 +5206,8 @@ PanelWindow {
             }
             BayCrease {
                 objectName: "mediaDeckReceiverCrease"
+                visible: deck.receiverBayOpen && deck.receiverBayHeight > 0
+                    && y >= housing.topRise && y + height <= housing.height - housing.cut
                 y: deckSections.y + receiverSection.y + receiverSection.height + deck.receiverBayGap
             }
         }
@@ -5521,6 +5613,7 @@ PanelWindow {
                 objectName: "mediaDeckReceiverBay"
                 width: parent.width
                 height: deck.receiverBayHeight
+                visible: height > 0
                 inset: 14
                 fillVisible: false
                 borderVisible: false

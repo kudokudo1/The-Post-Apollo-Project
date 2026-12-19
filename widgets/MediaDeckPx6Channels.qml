@@ -22,7 +22,7 @@ Item {
     // Production uses the existing ownership-checked MPD gain command; a
     // disposable fixture can provide fake readback without touching audio.
     property Component ownedGainFactory: Component {
-        ApolloMixerHifiFader { monitoring: false; visible: false }
+        ApolloMixerHifiFader { monitoring: false; visible: false; steadyGainControl: true }
     }
 
     readonly property var audioNodes: monitoring && backend?.ready === true
@@ -200,8 +200,9 @@ Item {
         SelectorSlider {
             id: fader
             objectName: "mediaDeckPx6Fader_" + strip.modelData
-            anchors { top: parent.top; bottom: faderLabel.top; horizontalCenter: parent.horizontalCenter }
-            anchors.bottomMargin: 4
+            anchors { top: bar.bottom; bottom: faderLabel.top; horizontalCenter: parent.horizontalCenter }
+            anchors.topMargin: 6
+            anchors.bottomMargin: 8
             width: Math.min(38, Math.max(0, parent.width - 4))
             visible: height >= 36
             insetPlastic: bank.insetPlastic
@@ -221,6 +222,31 @@ Item {
             }
             onValueRequested: value => strip.requestVolume(value)
         }
+        Column {
+            id: bar
+            objectName: "mediaDeckPx6Peak_" + strip.modelData
+            anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+            width: 3
+            spacing: 1
+            Accessible.role: Accessible.Indicator
+            Accessible.name: strip.label + " live signal peak"
+            readonly property int segments: 8
+            readonly property real currentPeak: peak.currentPeak
+            readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(segments *
+                Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
+            Repeater {
+                model: bar.segments
+                Rectangle {
+                    required property int index
+                    width: bar.width
+                    height: 2
+                    radius: 0.7
+                    color: bar.segments - index > bar.lit ? "#574765"
+                        : index === 0 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
+                }
+            }
+        }
+
         Item {
             id: readoutRow
             parent: bank.readout
@@ -242,29 +268,7 @@ Item {
                 color: Colors.cyan
                 font.pixelSize: 8
             }
-            Row {
-                id: bar
-                objectName: "mediaDeckPx6Peak_" + strip.modelData
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 5
-                spacing: 1
-                Accessible.role: Accessible.Indicator
-                Accessible.name: strip.label + " live signal peak"
-                readonly property real currentPeak: peak.currentPeak
-                readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(12 *
-                    Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
-                Repeater {
-                    model: 12
-                    Rectangle {
-                        required property int index
-                        width: Math.max(0, (bar.width - 11) / 12)
-                        height: bar.height
-                        radius: 1
-                        color: index >= bar.lit ? "#31213a"
-                            : index === 11 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
-                    }
-                }
-            }
+
         }
     }
 

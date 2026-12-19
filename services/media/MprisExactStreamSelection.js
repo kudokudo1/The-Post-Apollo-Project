@@ -60,6 +60,23 @@ function chooseDirect(snapshot) {
     return rows.length === 1 ? ticket(snapshot, rows[0], "VERIFIED_DIRECT") : null;
 }
 
+// An explicit audio-only selection has no D-Bus player or transport grant.
+function chooseAudioOnly(snapshot, node) {
+    if (!snapshot?.graphEpoch) return null;
+    const rows = alive(snapshot).filter(row => row.node === node);
+    if (rows.length !== 1) return null;
+    const row = rows[0];
+    return Object.freeze({mode: "AUDIO_ONLY", identity: Object.freeze({graph: snapshot.graphEpoch}),
+        serial: serial(row.serial), node, audio: node.audio});
+}
+
+function revalidateAudioOnly(snapshot, pick) {
+    if (!snapshot?.graphEpoch || pick?.mode !== "AUDIO_ONLY" || pick.identity?.graph !== snapshot.graphEpoch)
+        return null;
+    return alive(snapshot).find(row => row.node === pick.node && row.node.audio === pick.audio
+                               && serial(row.serial) === pick.serial)?.node ?? null;
+}
+
 function revalidate(snapshot, pick) {
     const current = identity(snapshot);
     if (!current || !pick || !pick.identity ||

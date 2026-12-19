@@ -98,3 +98,13 @@ allows it; the picker never changes the policy or the desktop default.
 Generic or ambiguous app restore identities are refused rather than affecting
 other apps. A changed stream, original target, or device does not trigger a
 retry or fallback.
+
+### Playback Controls versus Audio Apps
+
+**Choose Player** keeps the MPRIS playback-player list separate from **Audio
+Apps**. An Audio Apps entry is one exact active playback stream, even when
+two have the same app name. Picking one grants volume, mute, and eligible
+output-device control; it clears the old transport target. Play, pause, and
+skip still require an explicitly chosen transport player. Changing or
+losing the audio node drops the audio-only selection rather than guessing
+which replacement stream belongs to it.

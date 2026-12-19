@@ -17,11 +17,13 @@ FocusScope {
     property var volumeActionPlastic: null
     property var player: null
     property bool playerPickerEnabled: false
+    property bool audioAppPickerEnabled: false
     property bool devicePickerEnabled: false
     property bool muteKeyEnabled: false
     property color muteKeyPlastic: volumeActionPlastic?.base ?? Colors.black
     property var players: []
     signal playerRequested(var target)
+    signal audioOnlyRequested()
     function playerCaption(target) {
         const app = String(target?.identity || "Media player");
         const endpoint = String(target?.dbusName || "").replace(/^org[.]mpris[.]MediaPlayer2[.]/, "");
@@ -53,17 +55,21 @@ FocusScope {
         kind: "audio-out-stream", node: node,
         serial: node.properties && node.properties["object.serial"]
     }))
-    readonly property var tracked: popup.opened
+    readonly property bool audioOnly: ticket?.mode === "AUDIO_ONLY"
+    readonly property var tracked: popup.opened || audioAppPopup.opened
         ? allStreams : ticket && ticket.node ? [ticket.node] : []
-    readonly property var chosen: ticket && Exact.revalidate(snapshot(ticket.identity.owner), ticket)
+    readonly property var chosen: !ticket ? null : audioOnly ? Exact.revalidateAudioOnly(snapshot(""), ticket)
+        : Exact.revalidate(snapshot(ticket.identity.owner), ticket)
     readonly property var audio: chosen && chosen.audio ? chosen.audio : null
     readonly property bool playableSelection: !!selection && /^(?::[A-Za-z0-9_.-]+|org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+)$/.test(playerBus)
     readonly property bool sliderHasFocus: slider.activeFocus
-    readonly property bool canChoose: playableSelection && graphReady && !pending
+    readonly property bool canChoose: graphReady && !pending && (playableSelection || audioAppPickerEnabled)
     readonly property bool canMute: !!audio && typeof audio.muted === "boolean" && !pending
     readonly property bool canSetVolume: !!audio && Number.isFinite(audio.volume) && audio.volume >= 0 && !pending
     readonly property bool muted: !!audio && audio.muted === true
-    readonly property string statusText: notice || (!playableSelection ? "SELECT AN EMPRESS PLAYER"
+    readonly property string statusText: notice || (audioOnly && !!audio
+        ? "AUDIO APP // " + Math.round(audio.volume * 100) + "% / NO TRANSPORT"
+        : !playableSelection ? "SELECT AN EMPRESS PLAYER"
         : !graphReady ? "AUDIO GRAPH UNAVAILABLE"
         : audio ? "MANUAL STREAM // " + Math.round(audio.volume * 100) + "%"
         : "NO VERIFIED MATCH / CHOOSE STREAM")
@@ -117,14 +123,53 @@ FocusScope {
             "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", playerBus]);
         return true;
     }
+    function openAudioApps() {
+        if (!audioAppPickerEnabled || !graphReady) return false;
+        playerPopup.close();
+        popup.close();
+        audioAppPopup.open();
+        return true;
+    }
     function chooseStream() {
         playerPopup.close();
         if (!canChoose) return false;
-        popup.open();
+        if (audioAppPickerEnabled && (audioOnly || !playableSelection)) return openAudioApps();
+        else popup.open();
+        return true;
+    }
+    function audioApps() {
+        return rows.filter(row => {
+            const p = row.node?.properties ?? {};
+            const identity = String(p["application.id"] || p["application.name"] || "");
+            const name = String(p["node.name"] || "");
+            return !!identity && row.node.ready && !!row.node.audio && !!Exact.serial(row.serial)
+                && p["media.class"] === "Stream/Output/Audio"
+                && !/^post-apollo-|(?:^|[._ -])(?:loopback|monitor)(?:$|[._ -])/i.test(name);
+        });
+    }
+    function pickAudioApp(node) {
+        if (!audioAppPickerEnabled || !audioAppPopup.opened || !audioApps().some(row => row.node === node)) return false;
+        const exact = Exact.chooseAudioOnly(snapshot(""), node);
+        if (!exact) return false;
+        audioOnlyRequested();
+        Qt.callLater(() => {
+            if (!audioAppPickerEnabled || !audioAppPopup.opened || gain.player
+                    || !Exact.revalidateAudioOnly(snapshot(""), exact)) return;
+            ticket = exact;
+            gestureTicket = null;
+            notice = "";
+            audioAppPopup.close();
+        });
         return true;
     }
     function toggleMute() {
         if (!canMute) return false;
+        if (audioOnly) {
+            const exact = Exact.revalidateAudioOnly(snapshot(""), ticket);
+            if (!exact || typeof exact.audio.muted !== "boolean") return false;
+            exact.audio.muted = !exact.audio.muted;
+            return true;
+        }
         return resolve({kind: "mute", ticket: ticket, wasMuted: muted});
     }
     function pick(node) {
@@ -137,6 +182,14 @@ FocusScope {
                 || amount > Math.max(100, Math.ceil(audio.volume * 100))
                 || (slider.stepGestureActive && gestureTicket !== ticket))
             return false;
+        if (audioOnly) {
+            const exact = Exact.revalidateAudioOnly(snapshot(""), ticket);
+            if (!exact || !Number.isFinite(exact.audio.volume)
+                    || amount > Math.max(100, Math.ceil(exact.audio.volume * 100))) return false;
+            if (Math.abs(exact.audio.volume - amount / 100) > .0001)
+                exact.audio.volume = amount / 100;
+            return true;
+        }
         return resolve({kind: "set", ticket: ticket, amount: amount});
     }
 
@@ -241,12 +294,12 @@ FocusScope {
         height: selector.height
         label: "CHOOSE PLAYER"
         selected: playerPopup.opened
-        available: visible && gain.players.length > 0
+        available: visible && (gain.players.length > 0 || (gain.audioAppPickerEnabled && gain.graphReady))
         Accessible.name: "Choose external media player"
         Accessible.description: gain.player ? "Current: " + gain.playerCaption(gain.player) : "None selected"
         onLeftClicked: {
             if (playerPopup.opened) playerPopup.close();
-            else { popup.close(); playerPopup.open(); }
+            else { popup.close(); audioAppPopup.close(); streamOutput.close(); playerPopup.open(); }
         }
     }
     Controls.Popup {
@@ -256,7 +309,7 @@ FocusScope {
         x: playerSelector.width - width
         y: -height - 5
         width: Math.min(300, gain.width)
-        height: Math.min(206, 35 + Math.max(1, playerList.count) * 31)
+        height: Math.min(230, 35 + (gain.audioAppPickerEnabled ? 25 : 0) + Math.max(1, playerList.count) * 31)
         padding: 7
         focus: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
@@ -268,6 +321,17 @@ FocusScope {
                 text: "PLAYER / PLAYBACK CONTROLS"
                 font.pixelSize: 9
                 color: Colors.cyan
+            }
+            ActionButton {
+                objectName: "mediaDeckEmpressOpenAudioApps"
+                visible: gain.audioAppPickerEnabled
+                width: parent.width
+                height: visible ? 22 : 0
+                label: "AUDIO APPS"
+                accentColor: Colors.cyan
+                available: visible && gain.graphReady
+                Accessible.description: "Choose an exact audio stream without granting playback controls."
+                onTriggered: gain.openAudioApps()
             }
             ListView {
                 id: playerList
@@ -290,6 +354,81 @@ FocusScope {
             }
         }
     }
+    Controls.Popup {
+        id: audioAppPopup
+        objectName: "mediaDeckEmpressAudioApps"
+        width: gain.width
+        height: Math.min(245, Math.max(86, 72 + audioList.count * 29))
+        y: -height - 5
+        padding: 7
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        background: Rectangle { color: Colors.dark; border.color: Colors.cyan }
+        contentItem: Column {
+            spacing: 4
+            GohuText {
+                width: parent.width
+                text: "AUDIO APPS / CHOOSE AN EXACT STREAM"
+                font.pixelSize: 9
+                color: Colors.cyan
+                elide: Text.ElideRight
+            }
+            GohuText {
+                width: parent.width
+                text: "VOLUME, MUTE, OUTPUT / NO TRANSPORT"
+                font.pixelSize: 8
+                color: Colors.orange
+                elide: Text.ElideRight
+            }
+            Row {
+                width: parent.width
+                height: gain.devicePickerEnabled || gain.audioOnly ? 20 : 0
+                spacing: 3
+                ActionButton {
+                    objectName: "mediaDeckEmpressAudioAppOutput"
+                    visible: gain.devicePickerEnabled
+                    width: gain.audioOnly ? (parent.width - parent.spacing) / 2 : parent.width
+                    height: parent.height
+                    label: "OUTPUT DEVICE"
+                    labelPixelSize: 8
+                    available: visible && gain.audioOnly && streamOutput.available
+                    onTriggered: { audioAppPopup.close(); streamOutput.openForStream(); }
+                }
+                ActionButton {
+                    objectName: "mediaDeckEmpressClearAudioApp"
+                    visible: gain.audioOnly
+                    width: (gain.devicePickerEnabled ? (parent.width - parent.spacing) / 2 : parent.width)
+                    height: parent.height
+                    label: "CLEAR STREAM"
+                    labelPixelSize: 8
+                    onTriggered: gain.invalidate()
+                }
+            }
+            ListView {
+                id: audioList
+                width: parent.width
+                height: Math.max(19, parent.height - y)
+                spacing: 3
+                clip: true
+                model: gain.audioApps()
+                GohuText {
+                    visible: audioList.count === 0
+                    text: "NO ELIGIBLE PLAYBACK STREAMS"
+                    color: Colors.white
+                }
+                delegate: ActionButton {
+                    required property var modelData
+                    objectName: "mediaDeckEmpressPickAudioApp_" + Exact.serial(modelData.serial)
+                    width: ListView.view.width; height: 27
+                    labelPixelSize: 9
+                    label: gain.caption(modelData.node) + "  #" + Exact.serial(modelData.serial)
+                    selected: gain.audioOnly && gain.chosen === modelData.node
+                    onTriggered: gain.pickAudioApp(modelData.node)
+                }
+            }
+        }
+    }
+
     MediaDeckEmpressOutput {
         id: streamOutput
         parent: gain
@@ -310,7 +449,7 @@ FocusScope {
              : moldedVolumePlastic ? moldedVolumeWidth : 130
         height: 25
         label: gain.audio ? "STREAM // " + Math.round(gain.audio.volume * 100) + "%" : (gain.notice || "CHOOSE STREAM")
-        selected: popup.opened
+        selected: popup.opened || audioAppPopup.opened
         available: gain.canChoose
         Accessible.name: "Manually choose a live playback stream; not automatically associated with this player"
         Accessible.description: gain.devicePickerEnabled
@@ -318,13 +457,16 @@ FocusScope {
             : ""
         onRightClicked: if (streamOutput.available) {
             popup.close();
+            audioAppPopup.close();
             playerPopup.close();
             streamOutput.openForStream();
         }
         onLeftClicked: {
             streamOutput.close();
             playerPopup.close();
-            if (popup.opened) popup.close(); else gain.chooseStream();
+            if (popup.opened) popup.close();
+            else if (audioAppPopup.opened) audioAppPopup.close();
+            else gain.chooseStream();
         }
     }
     Controls.Popup {

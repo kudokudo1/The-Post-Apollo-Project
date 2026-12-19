@@ -8616,8 +8616,8 @@ PanelWindow {
                             labelPixelSize: 11
                             selected: deck.transportMode === "mpris"
                             onClicked: {
-                                if (!mediaAdapter.connected && !mediaAdapter.selectNextPlayer())
-                                    return;
+                                if (deck.transportMode !== "mpris" && !mediaAdapter.connected)
+                                    mediaAdapter.selectNextPlayer();
                                 deck.transportMode = "mpris";
                             }
                         }
@@ -8827,11 +8827,13 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                             playerPickerEnabled: true
+                            audioAppPickerEnabled: true
                             devicePickerEnabled: deck.menuOpen && deck.transportMode === "mpris"
                             muteKeyEnabled: true
                             muteKeyPlastic: deckFrame.managedHeaderPlasticMaterial.base
                             players: mediaAdapter.availablePlayers
                             onPlayerRequested: target => mediaAdapter.selectPlayer(target)
+                            onAudioOnlyRequested: mediaAdapter.selectedBusName = ""
                         }
                     }
 

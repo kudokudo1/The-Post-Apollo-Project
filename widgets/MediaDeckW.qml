@@ -1617,6 +1617,7 @@ PanelWindow {
     }
 
     // Both sidecars use the same chassis when there is space for the pair.
+    property bool mixerShiftLatched: false
     property bool sideMixerOpen: false
     property real mixerSlide: sideMixerOpen ? 1 : 0
     Behavior on mixerSlide {
@@ -3629,8 +3630,39 @@ PanelWindow {
             }
         }
 
-        Item {
+        FocusScope {
             id: px6FaceControls
+            property bool shiftKeyHeld: false
+            onActiveFocusChanged: if (!activeFocus) shiftKeyHeld = false
+            Keys.onPressed: event => {
+                if (!deck.mixerControlsReady) return;
+                if (event.key !== Qt.Key_Shift) {
+                    shiftKeyHeld = false;
+                    return;
+                }
+                if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return;
+                if (!event.isAutoRepeat) shiftKeyHeld = true;
+                event.accepted = true;
+            }
+            Keys.onReleased: event => {
+                if (event.key !== Qt.Key_Shift || !shiftKeyHeld) return;
+                if (!event.isAutoRepeat) {
+                    shiftKeyHeld = false;
+                    if (deck.mixerControlsReady) deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                }
+                event.accepted = true;
+            }
+            Connections {
+                target: deck
+                function onMixerControlsReadyChanged() {
+                    if (!deck.mixerControlsReady) px6FaceControls.shiftKeyHeld = false;
+                }
+            }
+            TapHandler {
+                enabled: deck.mixerControlsReady && px6FaceControls.visible
+                gesturePolicy: TapHandler.DragThreshold
+                onTapped: if (!px6FaceControls.activeFocus) px6FaceControls.forceActiveFocus(Qt.MouseFocusReason)
+            }
             visible: !moduleFace.showsTransport
             x: 10
             y: 12
@@ -3643,7 +3675,7 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(parent.height - y, Math.max(88, width + 16)))
+                height: Math.max(0, Math.min(px6ShiftKey.y - y - 6, Math.max(88, width + 16)))
 
                 Canvas {
                     anchors.fill: parent
@@ -3692,6 +3724,59 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.margins: 7
                     clip: true
+                }
+            }
+
+            // This latch owns Shift state only; channel actions stay unchanged.
+            DeckButton {
+                id: px6ShiftKey
+                objectName: "mediaDeckPx6ShiftKey"
+                x: Math.max(0, Math.round(deck.sideMixerWidth * 0.075)
+                    + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
+                y: px6FaceControls.height - height
+                width: Math.min(40, deck.mixerScreenWidth)
+                height: 24
+                z: 2
+                available: deck.mixerControlsReady && visible
+                enabled: available
+                readonly property bool capInset: pressed || px6FaceControls.shiftKeyHeld || deck.mixerShiftLatched
+                accessibleLabel: "PX-6 Shift"
+                Accessible.checkable: true
+                Accessible.checked: deck.mixerShiftLatched
+                onTriggered: if (available) {
+                    forceActiveFocus(Qt.MouseFocusReason);
+                    deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                }
+                alternateFace: Component {
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 5
+                        color: deck.housingMaterial.recess
+                        border.color: "#2a1e31"
+
+                        Rectangle {
+                            objectName: "mediaDeckPx6ShiftCap"
+                            x: 2
+                            y: px6ShiftKey.capInset ? 5 : 2
+                            width: parent.width - 4
+                            height: parent.height - 7
+                            radius: 4
+                            border.color: deck.mixerShiftLatched ? Colors.magenta : "#776382"
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: px6ShiftKey.capInset ? "#51425c" : "#72667d" }
+                                GradientStop { position: 1; color: px6ShiftKey.capInset ? "#32263c" : "#4b3d56" }
+                            }
+                            Behavior on y { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+
+                            GohuText {
+                                anchors.centerIn: parent
+                                text: "SHIFT"
+                                font.pixelSize: parent.width < 30 ? 7 : 9
+                                color: deck.mixerShiftLatched || px6ShiftKey.pressed || px6FaceControls.shiftKeyHeld
+                                    ? Colors.magenta : px6ShiftKey.hovered ? deck.externalHoverOrange : Colors.cyan
+                            }
+                        }
+                    }
                 }
             }
 

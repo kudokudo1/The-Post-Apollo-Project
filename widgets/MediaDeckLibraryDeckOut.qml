@@ -10,9 +10,13 @@ Scope {
     property string socket: ""
     property string status: ""
     property string leasePeer: ""
+    // A visual seat is not authority. Only an exact backend reply can retain
+    // this lease after the PanelWindow is hidden.
+    property bool confirmed: false
+    readonly property bool observeWhileHidden: confirmed && !!socket
     property int ticket: 0
     function request(destination) {
-        if (!patch.mayAttach || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(libraryPeer)) return false;
+        if (!open || !patch.mayAttach || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(libraryPeer)) return false;
         if (!/^receiver:in-[1-4]$/.test(destination)) return false;
         patch.clear();
         socket = destination;
@@ -30,16 +34,18 @@ Scope {
     }
     function clear() {
         ++ticket;
+        confirmed = false;
         socket = "";
         leasePeer = "";
         status = "";
         worker.running = false;
     }
-    onOpenChanged: if (!open) clear()
+    onOpenChanged: if (!open && !confirmed) clear()
     onLibraryPeerChanged: if (leasePeer && leasePeer !== libraryPeer) clear()
 
     Process {
         id: worker
+        stdinEnabled: true
         property int ticket: -1
         property bool failureReported: false
         stdout: SplitParser {
@@ -49,15 +55,21 @@ Scope {
                 try { report = JSON.parse(line); } catch (_) { return; }
                 if (report.state === "failed") {
                     worker.failureReported = true;
+                    patch.confirmed = false;
                     patch.status = "DECK OUT / " + (report.message || "PATCH UNAVAILABLE");
-                } else if (report.state === "linked")
-                    patch.status = "DECK OUT / RECEIVER " + patch.socket.slice(-1);
-                else if (report.state === "waiting")
-                    patch.status = "DECK OUT / PATCHED · WAITING FOR LIBRARY PLAYBACK";
+                } else if ((report.state === "linked" || report.state === "waiting")
+                           && report.socket === patch.socket && (patch.open || patch.confirmed)) {
+                    patch.confirmed = true;
+                    patch.status = report.state === "linked" ? "DECK OUT / RECEIVER " + patch.socket.slice(-1)
+                        : "DECK OUT / PATCHED · WAITING FOR LIBRARY PLAYBACK";
+                } else {
+                    patch.clear();
+                }
             }
         }
         onExited: {
             if (worker.ticket === patch.ticket) {
+                patch.confirmed = false;
                 patch.socket = "";
                 patch.leasePeer = "";
                 if (!worker.failureReported)

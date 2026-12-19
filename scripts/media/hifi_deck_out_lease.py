@@ -3,11 +3,13 @@
 from __future__ import annotations
 import argparse
 import json
+import os
 import re
 import secrets
+import select
 import signal
+import stat
 import sys
-import time
 from media_controller_cli import send
 from media_controller_server import default_socket
 
@@ -36,10 +38,17 @@ def main():
         return result["result"]
 
     try:
+        # The widget never writes to stdin. It is a shell-lifetime capability:
+        # EOF also revokes an orphan if QuickShell died without emitting SIGTERM.
+        if not stat.S_ISFIFO(os.fstat(sys.stdin.fileno()).st_mode):
+            raise RuntimeError("Deck Out requires its shell lifetime pipe")
+        if select.select([sys.stdin], [], [], 0)[0]:
+            return 0
         previous = exchange("attach", socket=options.socket)
         print(json.dumps(previous), flush=True)
         while True:
-            time.sleep(.45)
+            if select.select([sys.stdin], [], [], .45)[0]:
+                break
             status = exchange("renew")
             if status != previous:
                 print(json.dumps(status), flush=True)

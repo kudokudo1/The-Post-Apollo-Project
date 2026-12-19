@@ -151,9 +151,11 @@ socket. The silent Deck Out sink is not recorded or forwarded; an unrelated
 stream on it is not mixed in. Pulling either end removes the borrowed stereo
 edges and does not stop MPD, alter the song/queue, or fall back to speakers.
 Switching the screen mode keeps the Library connection; it never starts
-sending Radio or Empress instead. Closing Hi-Fi drops the audio lease, even if
-the parked geometry is retained. Reopening does not reactivate audio: pull
-and re-seat to authorize a fresh patch. The existing Library owner remains
+sending Radio or Empress instead. Hiding Hi-Fi keeps an already verified cable
+connected while the shell and exact Library owner remain alive; hiding before
+verification cancels the unconfirmed attempt. Reopening never creates or
+re-arms a route. A real unplug, peer or socket loss, shell exit, or
+route failure revokes the route, so a fresh seating is then required. The existing Library owner remains
 running until explicitly stopped by the operator, so switching back to a
 hardware-started Library requires ending that dedicated owner first; there is
 no automatic restart or migration. Nothing here changes Radio, Weather, Empress,

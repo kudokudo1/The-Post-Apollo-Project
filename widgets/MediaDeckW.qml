@@ -1118,7 +1118,7 @@ PanelWindow {
     PersistentHifiPlayer {
         id: managedLibrary
         role: "library"
-        observing: deck.splitHifiPlayers && deck.menuOpen
+        observing: deck.splitHifiPlayers && (deck.menuOpen || libraryDeckOut.observeWhileHidden)
         output: hifiSetup.output || deck.dedicatedSetupOwner?.suggestedOutput || null
         musicFolder: hifiSetup.folder || deck.dedicatedSetupOwner?.savedFolder || ""
     }
@@ -1128,6 +1128,14 @@ PanelWindow {
         libraryPeer: managedLibrary.ready ? managedLibrary.peer : ""
         mayAttach: open && deck.splitLibraryView && deck.transportMode === "mpd"
             && !deck.unpluggedJacks[jackHousing.objectName]
+    }
+    Connections {
+        target: patchSockets
+        function onReservationsChanged() {
+            if (libraryDeckOut.socket
+                    && patchSockets.reservations[hifiFreePlug.objectName] !== libraryDeckOut.socket)
+                libraryDeckOut.clear();
+        }
     }
     PersistentHifiPlayer {
         id: managedRadio

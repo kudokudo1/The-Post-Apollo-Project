@@ -120,7 +120,7 @@ PanelWindow {
     readonly property bool freeRun: mixerGrip.parked || mixerPlugPulled || sourcePlugLoose || sourcePlugInHand
     readonly property bool directRoute: sourceVisible && (hasFit
         ? (fitted || mixerPlugPulled)
-        : (mixerGrip.parked || mixerPlugPulled
+        : ((mixerOnSource && mixerGrip.parked) || mixerPlugPulled
             || (homeAvailable && mixerOnSource && pointOnSource(mixerPoint)
                 && (deckChassis.width > 0 || freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
                     && (weatherLink || sourcePoint.y >= mixerPoint.y + 12))))))
@@ -263,7 +263,7 @@ PanelWindow {
         && !freeRun && !hasFit && homeAvailable
         ? CordGeometry.launcherMouth(mixerLauncherFace, sourcePoint, sourceScreen) : null
     readonly property point fallbackPoint: {
-        if (mixerWindow?.menuOpen !== true && (hasFit || !homeAvailable)) return Qt.point(-1, -1);
+        if (mixerWindow?.menuOpen !== true && (hasFit || !homeAvailable || freeRun)) return Qt.point(-1, -1);
         if (providerDockMouth) return Qt.point(providerDockMouth.point.x, providerDockMouth.point.y);
         const launcher = underside(mixerLauncherFace);
         // If the open Mixer is sitting in front of its volume launcher, use
@@ -286,8 +286,13 @@ PanelWindow {
         : hasFit ? fitRetreat?.point ?? Qt.point(-1, -1) : fallbackPoint
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
+    readonly property var providerLooseTail: deckWindow?.menuOpen === true
+        && mixerWindow?.menuOpen !== true && sameDockOutput && !canReach
+        && hasMixerPlug && !hasFit
+        ? CordGeometry.launcherTail(mixerLauncherFace, sourceScreen) : null
+
     screen: sourceScreen
-    visible: canReach || paintsClosed || !!closedPairRoute
+    visible: canReach || paintsClosed || !!closedPairRoute || !!providerLooseTail
     anchors { top: true; left: true; bottom: true; right: true }
     color: "transparent"
     focusable: false
@@ -338,7 +343,7 @@ PanelWindow {
                 overlay.movingMixerMouth.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
-        readonly property var geometry: overlay.closedPairRoute ?? (overlay.underOpenDeck
+        readonly property var geometry: overlay.closedPairRoute ?? overlay.providerLooseTail ?? (overlay.underOpenDeck
             ? CordGeometry.underCase(sourceJoin, overlay.sourceAxis, destinationJoin, overlay.plugAxis, overlay.deckChassis)
             : overlay.paintsClosed
                 ? CordGeometry.solve(sourceJoin, overlay.localizing ? Qt.point(0, 1) : overlay.deckDockMouth?.outward,

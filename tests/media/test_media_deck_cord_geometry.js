@@ -101,3 +101,14 @@ test("closed endpoints use real dock lips and leave through the underside when b
     assert.equal(context.launcherRun(left,{x:590,y:8,width:4,height:36},screen),null);
     assert.equal(context.launcherRun(left,left,screen),null);
 });
+
+test("a loose launcher tail stays short and uses the side when the bottom is clipped", () => {
+    const screen = {width:600,height:400};
+    const normal = context.launcherTail({x:90,y:8,width:50,height:42},screen);
+    near(normal.a,p(115,49));
+    assert.ok(norm(minus(normal.b,normal.a)) < 30);
+    const low = context.launcherTail({x:90,y:351,width:50,height:48},screen);
+    near(low.a,p(139,375));
+    assert.ok(low.b.x > low.a.x && low.b.y < low.a.y && low.b.y < screen.height);
+    assert.equal(context.launcherTail({x:90,y:8,width:0,height:0},screen),null);
+});

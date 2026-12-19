@@ -86,6 +86,25 @@ function launcherMouth(face, toward, screen, bottomOnly = false) {
     return best;
 }
 
+// A loose cable peeks out below the launcher, not from an invented jack.
+function launcherTail(face, screen) {
+    const mouth = launcherMouth(face, {x: face.x + face.width / 2, y: face.y + face.height}, screen, true);
+    if (!screen || !face || face.width < 14 || face.height < 12) return null;
+    const x = face.x + face.width / 2, y = face.y + face.height;
+    const below = screen.height - y;
+    if (mouth && below >= 24) {
+        const side = x + 16 < screen.width - 4 ? 1 : -1;
+        return solve(mouth.point, mouth.outward, {x: x + 16 * side, y: y + 20}, {x: -side, y: 0});
+    }
+    // Lowest dock faces may have no room below: use their safe side lip.
+    const side = x > screen.width / 2 ? -1 : 1;
+    const lip = launcherMouth(face, {x: x + side * (face.width + 24), y: face.y + face.height / 2}, screen);
+    if (!lip) return null;
+    const tip = {x: lip.point.x + 19 * side, y: Math.max(5, lip.point.y - 8)};
+    return tip.x > 4 && tip.x < screen.width - 4
+        ? solve(lip.point, lip.outward, tip, {x: -side, y: 0}) : null;
+}
+
 function launcherRun(aFace, bFace, screen) {
     if (!aFace || !bFace) return null;
     const a = launcherMouth(aFace, {x: bFace.x + bFace.width / 2, y: bFace.y + bFace.height}, screen, true);

@@ -14,6 +14,18 @@ PanelWindow {
     required property rect face
     property var deckWindow: null
     property real topReservation: 0
+    property rect launcherFace: Qt.rect(0, 0, 0, 0)
+    property var launcherScreen: null
+    readonly property bool launcherVisible: !hostVisible && deckWindow?.menuOpen === true
+        && !!launcherScreen && launcherScreen === deckWindow?.screen
+        && launcherFace.width >= 14 && launcherFace.height >= 12
+    readonly property var paintScreen: launcherVisible ? launcherScreen : sourceScreen
+    readonly property point launcherRetreat: {
+        const face = launcherFace;
+        const mouth = Cord.launcherMouth(face, {x: face.x + face.width / 2,
+            y: face.y + face.height}, launcherScreen, true);
+        return mouth ? Qt.point(mouth.point.x, mouth.point.y) : Qt.point(-1, -1);
+    }
 
     // Position only from the host's actual face. Do not grow, move or add
     // input to its panel. Near an output boundary, use the other side.
@@ -33,13 +45,16 @@ PanelWindow {
     readonly property real outY: micY + 46
     readonly property point looseSeat: Qt.point(wall + side * Math.min(edgeRoom - cableLength - 4, cableLength + 10),
         Math.min((sourceScreen?.height ?? 0) - 12, outY + 36))
-    readonly property var registry: sourceScreen && sourceScreen === deckWindow?.screen
+    readonly property var registry: paintScreen && paintScreen === deckWindow?.screen
         ? deckWindow.patchRegistry : null
-    readonly property var socketRows: [micSocket.row, outSocket.row]
+    function withRetreat(row) {
+        return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: Qt.point(0, 1)});
+    }
+    readonly property var socketRows: [withRetreat(micSocket.row), withRetreat(outSocket.row)]
     property Item capturedHead: null
 
-    screen: sourceScreen
-    visible: shown
+    screen: paintScreen
+    visible: shown || launcherVisible
     anchors { top:true; left:true; bottom:true; right:true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -98,8 +113,16 @@ PanelWindow {
         speakerClear: false
     }
 
-    readonly property var cord: output.visible && tail.visible
-        ? Cord.solve(output.neck, output.axis, tail.neck, tail.axis) : null
+    readonly property var cord: {
+        if (!launcherVisible)
+            return output.visible && tail.visible ? Cord.solve(output.neck, output.axis, tail.neck, tail.axis) : null;
+        if (output.visible && tail.visible)
+            return Cord.solve(output.neck, output.axis, tail.neck, tail.axis);
+        const seated = output.visible ? output : tail.visible ? tail : null;
+        if (!seated) return Cord.launcherTail(launcherFace, launcherScreen);
+        const mouth = Cord.launcherMouth(launcherFace, seated.neck, launcherScreen);
+        return mouth ? Cord.solve(mouth.point, mouth.outward, seated.neck, seated.axis) : null;
+    }
     MediaDeckRubberLead {
         objectName: bay.widgetId + "PatchLooseCord"
         z: -1
@@ -181,7 +204,8 @@ PanelWindow {
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
         visible: bay.shown && (!hasForeignSeat || foreign?.visible || pulled)
-        enabled: visible
+            || bay.launcherVisible && !microphone && !!foreign?.visible
+        enabled: bay.shown && visible
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {

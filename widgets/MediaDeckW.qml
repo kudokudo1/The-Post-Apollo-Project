@@ -3030,7 +3030,7 @@ PanelWindow {
     // Its housing begins farther out; the 3.5 mm tip disappears into the port.
     component FittedSpeakerShoulder: Rectangle {
         objectName: "mediaDeckFittedSpeakerShoulder"
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: (parent.width - width) / 2
         y: -0.5
         z: -1
         width: Math.min(11, parent.width * 0.37)
@@ -3116,8 +3116,11 @@ PanelWindow {
                 pickerAvailable: original?.pickerAvailable ?? false
                 onPickOutput: original?.pickOutput()
                 Accessible.name: (pose ? "Patched " : "Loose ") + modelData
+                // Center on the exact rotated pose, not on a rounded child
+                // pixel inside the already-fractional fitted rectangle.
                 SidecarSpeakerHousing {
-                    anchors.centerIn: parent
+                    x: (parent.width - width) / 2
+                    y: (parent.height - height) / 2
                     width: parent.housing.width
                     height: parent.housing.height
                     rotation: parent.pose?.angle ?? 0
@@ -3131,7 +3134,8 @@ PanelWindow {
                 }
                 Item {
                     readonly property var grip: parent
-                    anchors.centerIn: parent
+                    x: (parent.width - width) / 2
+                    y: (parent.height - height) / 2
                     width: 30
                     height: deck.jackHeadHeight + grip.cordLength
                     scale: grip.paintScale
@@ -3386,7 +3390,8 @@ PanelWindow {
         opacity: hifiFreeGrip.pulled || hifiFreeGrip.remotePark ? 0 : 1
 
         Item {
-            anchors.centerIn: parent
+            x: (parent.width - width) / 2
+            y: (parent.height - height) / 2
             width: 30
             height: deck.jackHeadHeight
             scale: hifiFreePlug.factor
@@ -7467,7 +7472,8 @@ PanelWindow {
                 height: 30 * scaleFactor
                 visible: receiverSendRail.seatExposed(socketSeat)
                 Item {
-                    anchors.centerIn: parent
+                    x: (parent.width - width) / 2
+                    y: (parent.height - height) / 2
                     width: 30
                     height: 47
                     scale: sendPlug.scaleFactor

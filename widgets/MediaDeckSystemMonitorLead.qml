@@ -152,15 +152,25 @@ PanelWindow {
             traceTimer.restart();
         }
     }
-    readonly property bool underOpenDeck: directRoute && !freeRun && !fitted
+    readonly property bool underOpenDeck: directRoute && !freeRun && !hasFit && homeAvailable
         && deckChassis.width > 0 && Math.hypot(sourcePoint.x - mixerPoint.x, sourcePoint.y - mixerPoint.y) > 36
+    readonly property bool verifiedHomePair: directRoute && !freeRun && !hasFit && homeAvailable
+        && mixerOnSource && pointOnSource(mixerPoint)
+    property string lastPairOutput: ""
+    onVerifiedHomePairChanged: if (verifiedHomePair) lastPairOutput = sourceScreen?.name ?? ""
+    readonly property bool sameDockOutput: !!sourceScreen && dockScreen === sourceScreen
+    readonly property var closedPairRoute: deckWindow?.menuOpen !== true && mixerWindow?.menuOpen !== true
+        && hasMixerPlug && homeAvailable && !hasFit && !freeRun && sameDockOutput
+        && (!mixerWindow?.screen || mixerWindow.screen === sourceScreen)
+        && lastPairOutput !== "" && lastPairOutput === sourceScreen?.name
+        ? CordGeometry.launcherRun(deckLauncherFace, mixerLauncherFace, sourceScreen) : null
 
     // A seated head does not move when Hi-Fi closes. Only its far run
     // disappears under the launcher. A loose head visually retracts on close
     // and reverses on reopen; its parked point and reservation are untouched.
     readonly property bool closingToHost: deckWindow?.menuOpen !== true
         && mixerOnSource && hasMixerPlug && pointOnSource(homeMixerSeat)
-        && (!fittedSocket || !fitted)
+        && !hasFit && homeAvailable
     readonly property bool localizing: closingToHost && (mixerGrip.parked || sourcePlugLoose)
     property real returnProgress: localizing ? 1 : 0
     Behavior on returnProgress { NumberAnimation { duration: 210; easing.type: Easing.InOutCubic } }
@@ -171,10 +181,8 @@ PanelWindow {
     readonly property point drawnSeat: returnProgress <= 0 || !mixerGrip.parked || mixerPlugPulled
         ? movingMixerSeat : Qt.point(movingMixerSeat.x + (closedSeat.x - movingMixerSeat.x) * returnProgress,
             movingMixerSeat.y + (closedSeat.y - movingMixerSeat.y) * returnProgress)
-    readonly property point launcherTuck: deckLauncherFace.width > 12 && dockScreen === sourceScreen
-        ? Qt.point(Math.max(deckLauncherFace.x + 6,
-            Math.min(deckLauncherFace.x + deckLauncherFace.width - 6, mixerPoint.x)),
-            deckLauncherFace.y + deckLauncherFace.height - 1) : hostTuck
+    readonly property var deckDockMouth: sameDockOutput
+        ? CordGeometry.launcherMouth(deckLauncherFace, movingMixerMouth, sourceScreen) : null
     property point previousVisibleSource: Qt.point(-1, -1)
     onSourcePointChanged: if (sourceVisible) previousVisibleSource = sourcePoint
     onSourceVisibleChanged: if (sourceVisible) {
@@ -185,7 +193,8 @@ PanelWindow {
         mixerGrip.finishReturn();
     }
     readonly property point closedSource: {
-        if (!localizing) return launcherTuck;
+        if (!localizing) return deckDockMouth
+            ? Qt.point(deckDockMouth.point.x, deckDockMouth.point.y) : Qt.point(-1, -1);
         const a = previousVisibleSource, b = hostTuck;
         return !pointOnSource(a) ? b : Qt.point(a.x + (b.x - a.x) * returnProgress,
             a.y + (b.y - a.y) * returnProgress);
@@ -236,7 +245,12 @@ PanelWindow {
         return Qt.point(Math.max(left, Math.min(right, sourcePoint.x)), bottom);
     }
 
+    readonly property var providerDockMouth: mixerWindow?.menuOpen !== true && sameDockOutput
+        && !freeRun && !hasFit && homeAvailable
+        ? CordGeometry.launcherMouth(mixerLauncherFace, sourcePoint, sourceScreen) : null
     readonly property point fallbackPoint: {
+        if (mixerWindow?.menuOpen !== true && (hasFit || !homeAvailable)) return Qt.point(-1, -1);
+        if (providerDockMouth) return Qt.point(providerDockMouth.point.x, providerDockMouth.point.y);
         const launcher = underside(mixerLauncherFace);
         // If the open Mixer is sitting in front of its volume launcher, use
         // the alternate face rather than running the cable over the panel.
@@ -259,7 +273,7 @@ PanelWindow {
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
     screen: sourceScreen
-    visible: canReach || paintsClosed
+    visible: canReach || paintsClosed || !!closedPairRoute
     anchors { top: true; left: true; bottom: true; right: true }
     color: "transparent"
     focusable: false
@@ -288,9 +302,9 @@ PanelWindow {
         objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
-        traceMagenta: overlay.traceActive
+        traceMagenta: overlay.traceActive && overlay.directRoute
         heldEnd: overlay.sourcePlugInHand ? 1 : overlay.mixerPlugPulled ? -1 : 0
-        startGlow: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
+        startGlow: overlay.closedPairRoute ? "transparent" : (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
             : overlay.deckWindow?.systemMonitorCordGlow) ?? "transparent"
         endGlow: !overlay.mixerPlugVisible ? "transparent"
             : mixerGrip.pressed || mixerGrip.pulled ? Colors.magenta
@@ -311,12 +325,14 @@ PanelWindow {
                 overlay.movingMixerMouth.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
-        readonly property var geometry: overlay.underOpenDeck
+        readonly property var geometry: overlay.closedPairRoute ?? (overlay.underOpenDeck
             ? CordGeometry.underCase(sourceJoin, overlay.sourceAxis, destinationJoin, overlay.plugAxis, overlay.deckChassis)
             : overlay.paintsClosed
-                ? CordGeometry.solve(sourceJoin, Qt.point(0, 1), destinationJoin, overlay.plugAxis)
+                ? CordGeometry.solve(sourceJoin, overlay.localizing ? Qt.point(0, 1) : overlay.deckDockMouth?.outward,
+                    destinationJoin, overlay.plugAxis)
                 : overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis, destinationJoin,
-                    overlay.directRoute ? overlay.plugAxis : overlay.fitRetreat?.axis ?? Qt.point(0, 1)) : null
+                    overlay.directRoute ? overlay.plugAxis
+                        : overlay.fitRetreat?.axis ?? overlay.providerDockMouth?.outward ?? Qt.point(0, 1)) : null)
         readonly property var extents: CordGeometry.bounds(geometry, 8 + 3 * Math.max(startScale, endScale))
         x: extents.x
         y: extents.y

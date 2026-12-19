@@ -86,3 +86,18 @@ test("carries both real neck tangents through a continuous, padded under-case wa
                 && q.y >= clip.y+10 && q.y <= clip.y+clip.height-10);
     }
 });
+
+test("closed endpoints use real dock lips and leave through the underside when both are closed", () => {
+    const screen = {width:600,height:400};
+    const left = {x:50,y:8,width:45,height:36}, right = {x:430,y:8,width:41,height:36};
+    const side = context.launcherMouth(left,p(420,18),screen);
+    near(side.point,p(94,18)); near(side.outward,p(1,0));
+    const bottom = context.launcherMouth(left,p(60,200),screen);
+    near(bottom.point,p(60,43)); near(bottom.outward,p(0,1));
+    const joined = context.launcherRun(left,right,screen);
+    near(joined.a,p(88,43)); near(joined.b,p(437,43));
+    near(normalize(minus(joined.c0,joined.a)),p(0,1));
+    near(normalize(minus(joined.c3,joined.b)),p(0,1));
+    assert.equal(context.launcherRun(left,{x:590,y:8,width:4,height:36},screen),null);
+    assert.equal(context.launcherRun(left,left,screen),null);
+});

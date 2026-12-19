@@ -63,6 +63,37 @@ function underCase(a, aOut, b, bOut, face) {
     return first && second ? [first, second] : first ?? second;
 }
 
+// An absent panel ends under its actual dock face, not at a fake jack.
+// Both closed leads always use the underside. An open peer can meet a
+// reachable side lip if it is closer. Keep clear of the molded corners.
+function launcherMouth(face, toward, screen, bottomOnly = false) {
+    if (!face || !toward || !screen || face.width < 14 || face.height < 12) return null;
+    const l = face.x, t = face.y, r = l + face.width, b = t + face.height;
+    const ix = Math.min(7, face.width / 3), iy = Math.min(7, face.height / 3);
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    const candidates = [{point: {x: clamp(toward.x, l + ix, r - ix), y: b - 1}, outward: {x: 0, y: 1}}];
+    if (!bottomOnly && toward.x < l)
+        candidates.push({point: {x: l + 1, y: clamp(toward.y, t + iy, b - iy)}, outward: {x: -1, y: 0}});
+    if (!bottomOnly && toward.x > r)
+        candidates.push({point: {x: r - 1, y: clamp(toward.y, t + iy, b - iy)}, outward: {x: 1, y: 0}});
+    let best = null, distance = Infinity;
+    for (const candidate of candidates) {
+        const p = candidate.point;
+        if (p.x < 4 || p.x >= screen.width - 4 || p.y < 4 || p.y >= screen.height - 4) continue;
+        const d = Math.hypot(toward.x - p.x, toward.y - p.y);
+        if (d < distance) { best = candidate; distance = d; }
+    }
+    return best;
+}
+
+function launcherRun(aFace, bFace, screen) {
+    if (!aFace || !bFace) return null;
+    const a = launcherMouth(aFace, {x: bFace.x + bFace.width / 2, y: bFace.y + bFace.height}, screen, true);
+    const b = launcherMouth(bFace, {x: aFace.x + aFace.width / 2, y: aFace.y + aFace.height}, screen, true);
+    if (!a || !b || Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) < 18) return null;
+    return solve(a.point, a.outward, b.point, b.outward);
+}
+
 function bounds(route, padding) {
     if (!route) return {x: 0, y: 0, width: 0, height: 0};
     const points = [];

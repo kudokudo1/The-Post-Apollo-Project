@@ -974,6 +974,7 @@ PanelWindow {
         // App Launcher
 
         Item {
+            id: appLauncherHost
             width: appLauncherButton.implicitWidth
             height: appLauncherButton.implicitHeight
 
@@ -2081,6 +2082,11 @@ PanelWindow {
     MediaDeckAppEmpressLead {
         deckWindow: sharedMediaDock.systemMonitorDeck
         appWindow: appControlHost.window
+        deckLauncherFace: systemMonitorLead.deckLauncherFace
+        appLauncherFace: appLauncherButton.visible
+            ? Qt.rect(shellRoot.margins.left + leftModules.x + appLauncherHost.x + appLauncherButton.x,
+                shellRoot.margins.top + leftModules.y + appLauncherHost.y + appLauncherButton.y,
+                appLauncherButton.width, appLauncherButton.height) : Qt.rect(0,0,0,0)
         dockScreen: systemMonitorLead.dockScreen
         dockTopReservation: systemMonitorLead.dockTopReservation
     }

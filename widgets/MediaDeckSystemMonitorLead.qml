@@ -44,6 +44,32 @@ PanelWindow {
         return !!sourceScreen && point.x >= 4 && point.y >= 4
             && point.x < sourceScreen.width && point.y < sourceScreen.height;
     }
+    // Both remote leads offer the same neutral mechanical fitting as deck leads.
+    readonly property var patchRegistry: deckWindow?.patchRegistry ?? null
+    readonly property string plugKey: weatherLink ? "weather:radio-plug" : "apollo:system-plug"
+    readonly property string socketKey: weatherLink ? "weather:radio-out" : "apollo:system-monitor"
+    readonly property var fittedSocket: patchRegistry?.fitted(plugKey) ?? null
+    readonly property bool fitted: fittedSocket?.visible === true
+    readonly property bool homeAvailable: !(patchRegistry?.reservedBy(socketKey) ?? "")
+    readonly property int currentAngle: (mixerPlugPulled ? mixerGrip.magnet?.angle : fittedSocket?.angle) ?? 90
+    readonly property point plugAxis: patchRegistry?.normal(currentAngle) ?? Qt.point(-1, 0)
+    readonly property point sourceAxis: (weatherLink ? deckWindow?.weatherRadioPlugAxis
+        : deckWindow?.systemMonitorPlugAxis) ?? Qt.point(0, -1)
+    readonly property var restingPose: patchRegistry?.pose({point: restingMixerSeat,
+        angle: fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
+    readonly property var movingPose: patchRegistry?.pose({point: movingMixerSeat,
+        angle: currentAngle}, plugHeadWidth, plugHeadLength) ?? null
+    Binding {
+        target: overlay.deckWindow
+        property: overlay.weatherLink ? "weatherPatchSocket" : "apolloPatchSocket"
+        when: !!target && ("patchRegistry" in target)
+        value: ({
+            id: overlay.socketKey, home: overlay.plugKey,
+            point: overlay.mixerPoint, angle: 90, role: overlay.weatherLink ? "out" : "control",
+            visible: overlay.mixerOnSource && overlay.hasMixerPlug && overlay.pointOnSource(overlay.mixerPoint),
+            occupant: mixerGrip.parked ? "" : overlay.plugKey
+        })
+    }
     readonly property bool useMouth: pointOnSource(plugMouthPoint)
     readonly property point sourcePoint: useMouth ? plugMouthPoint : seatedTipPoint
     readonly property bool sourceVisible: deckWindow?.menuOpen === true && pointOnSource(sourcePoint)
@@ -68,9 +94,10 @@ PanelWindow {
                 && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)))))
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
-    readonly property point restingMixerSeat: mixerGrip.parked ? mixerGrip.parkedSeat : mixerPoint
+    readonly property point restingMixerSeat: fitted ? fittedSocket.point : mixerGrip.parked ? mixerGrip.parkedSeat : mixerPoint
     readonly property point movingMixerSeat: mixerPlugPulled ? mixerGrip.dragSeat : restingMixerSeat
-    readonly property point movingMixerMouth: Qt.point(movingMixerSeat.x - (hasMixerPlug ? plugHeadLength - plugScale : 0), movingMixerSeat.y)
+    readonly property point movingMixerMouth: Qt.point(movingMixerSeat.x + plugAxis.x * (hasMixerPlug ? plugHeadLength - plugScale : 0),
+        movingMixerSeat.y + plugAxis.y * (hasMixerPlug ? plugHeadLength - plugScale : 0))
     Binding {
         target: overlay.deckWindow
         property: overlay.weatherLink ? "weatherCableOtherSeat" : "sysCableOtherSeat"
@@ -118,16 +145,18 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
+        id: plugMask
         // The cable and its soft bends remain entirely click-through. Only
         // the open Mixer plug's original plastic silhouette is interactive.
-        x: Math.floor(mixerGrip.x + 15 * overlay.plugScale)
-        y: Math.floor(mixerGrip.y + 3 * overlay.plugScale)
-        width: overlay.mixerPlugVisible ? Math.ceil(26 * overlay.plugScale) : 0
-        height: overlay.mixerPlugVisible ? Math.ceil(24 * overlay.plugScale) : 0
+        readonly property bool otherAngle: overlay.fitted && overlay.fittedSocket.angle !== 90
+        x: Math.floor(mixerGrip.x + (otherAngle ? 0 : 15 * overlay.plugScale))
+        y: Math.floor(mixerGrip.y + (otherAngle ? 0 : 3 * overlay.plugScale))
+        width: overlay.mixerPlugVisible ? Math.ceil(otherAngle ? mixerGrip.width : 26 * overlay.plugScale) : 0
+        height: overlay.mixerPlugVisible ? Math.ceil(otherAngle ? mixerGrip.height : 24 * overlay.plugScale) : 0
         Region {
             x: Math.floor(mixerGrip.x + overlay.plugScale)
             y: Math.floor(mixerGrip.y + 10 * overlay.plugScale)
-            width: overlay.mixerPlugVisible ? Math.ceil(14 * overlay.plugScale) : 0
+            width: overlay.mixerPlugVisible && !plugMask.otherAngle ? Math.ceil(14 * overlay.plugScale) : 0
             height: overlay.mixerPlugVisible ? Math.ceil(10 * overlay.plugScale) : 0
             intersection: Intersection.Combine
         }
@@ -142,9 +171,11 @@ PanelWindow {
         // antialiased pixel of the SVG. This leaves the sockets, bends and
         // launcher fallbacks alone, and stays joined with either plug in hand.
         readonly property point sourceJoin: overlay.useMouth
-            ? Qt.point(overlay.sourcePoint.x, overlay.sourcePoint.y + 4 * startScale) : overlay.sourcePoint
+            ? Qt.point(overlay.sourcePoint.x - 4 * startScale * overlay.sourceAxis.x,
+                overlay.sourcePoint.y - 4 * startScale * overlay.sourceAxis.y) : overlay.sourcePoint
         readonly property point destinationJoin: overlay.directRoute && overlay.hasMixerPlug
-            ? Qt.point(overlay.destinationPoint.x + 4 * endScale, overlay.destinationPoint.y) : overlay.destinationPoint
+            ? Qt.point(overlay.destinationPoint.x - 4 * endScale * overlay.plugAxis.x,
+                overlay.destinationPoint.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
         x: Math.min(sourceJoin.x, destinationJoin.x) - 4 - pullMargin
         y: Math.min(sourceJoin.y, destinationJoin.y) - 4 - pullMargin
         width: Math.max(0, Math.max(sourceJoin.x, destinationJoin.x) - x + 4)
@@ -155,6 +186,14 @@ PanelWindow {
             const sy = sourceJoin.y - y;
             const dx = destinationJoin.x - x;
             const dy = destinationJoin.y - y;
+            if ((overlay.currentAngle !== 90 || overlay.sourceAxis.x !== 0
+                    || overlay.sourceAxis.y !== -1) && overlay.directRoute) {
+                const approach = 38;
+                return "M " + sx + " " + sy + " C " + (sx + approach * overlay.sourceAxis.x)
+                    + " " + (sy + approach * overlay.sourceAxis.y)
+                    + " " + (dx + approach * overlay.plugAxis.x) + " " + (dy + approach * overlay.plugAxis.y)
+                    + " " + dx + " " + dy;
+            }
             if (overlay.weatherLink && overlay.directRoute) {
                 const lift = Math.max(18, Math.min(60, sy - 6, Math.hypot(dx - sx, dy - sy) * .35));
                 const approach = Math.max(18, Math.min(60, Math.abs(dx - sx) * .45));
@@ -183,23 +222,24 @@ PanelWindow {
     Item {
         id: mixerPlug
         objectName: overlay.weatherLink ? "weatherStationRemovableRadioPlug" : "apolloMixerRemovableSystemPlug"
-        width: overlay.plugHeadLength
-        height: overlay.plugHeadWidth
-        x: overlay.movingMixerSeat.x - width
-        y: overlay.movingMixerSeat.y - height / 2
+        width: overlay.movingPose?.width ?? overlay.plugHeadLength
+        height: overlay.movingPose?.height ?? overlay.plugHeadWidth
+        x: overlay.movingPose?.x ?? (overlay.movingMixerSeat.x - width)
+        y: overlay.movingPose?.y ?? (overlay.movingMixerSeat.y - height / 2)
         visible: overlay.mixerPlugVisible
         Item {
             width: 30
             height: 47
             anchors.centerIn: parent
             scale: overlay.plugScale
-            rotation: 90
+            rotation: overlay.currentAngle
             MediaDeckJackContactPin {
                 id: mixerPlugPin
                 objectName: overlay.weatherLink ? "weatherStationPulledRadioPlugContactPin" : "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
-                visible: overlay.mixerPlugPulled || mixerGrip.parked
+                visible: (overlay.mixerPlugPulled || mixerGrip.parked)
+                    && !mixerGrip.magnet && !overlay.fitted
             }
             MediaDeckJackBarrel {
                 objectName: overlay.weatherLink ? "weatherStationRadioPlugBarrel" : "apolloMixerSystemPlugBarrel"
@@ -218,10 +258,10 @@ PanelWindow {
     MediaDeckJackPullArea {
         id: mixerGrip
         objectName: overlay.weatherLink ? "weatherStationRadioPlugDrag" : "apolloMixerSystemPlugDrag"
-        x: overlay.restingMixerSeat.x - width
-        y: overlay.restingMixerSeat.y - height / 2
-        width: overlay.plugHeadLength
-        height: overlay.plugHeadWidth
+        x: overlay.restingPose?.x ?? (overlay.restingMixerSeat.x - width)
+        y: overlay.restingPose?.y ?? (overlay.restingMixerSeat.y - height / 2)
+        width: overlay.restingPose?.width ?? overlay.plugHeadLength
+        height: overlay.restingPose?.height ?? overlay.plugHeadWidth
         enabled: overlay.mixerPlugVisible
         pointerSpace: overlay.contentItem
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
@@ -229,6 +269,7 @@ PanelWindow {
         property point parkedSeat
         property point pressSeat
         property point dragSeat
+        property var magnet: null
         function confined(x,y) {
             const screen = overlay.sourceScreen;
             const tipClearance = Math.max(0, -mixerPlugPin.y) * overlay.plugScale;
@@ -238,17 +279,23 @@ PanelWindow {
         onPullArmed: {
             pressSeat = overlay.restingMixerSeat;
             dragSeat = pressSeat;
+            magnet = null;
         }
         onPullMoved: delta => {
             const next = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
             const socket = overlay.mixerPoint;
-            dragSeat = overlay.mixerOnSource && Math.hypot(next.x - socket.x, next.y - socket.y) <= 9
-                ? socket : next;
+            const pointer = Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
+            const atHome = overlay.mixerOnSource && overlay.homeAvailable
+                && (Math.hypot(next.x - socket.x, next.y - socket.y) <= 9
+                    || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9);
+            magnet = atHome ? null
+                : overlay.patchRegistry?.nearest(overlay.plugKey, pointer, next, 14, "cable") ?? null;
+            dragSeat = magnet?.point ?? (atHome ? socket : next);
         }
         onPullEnded: (position, dropped) => {
-            if (!dropped) return;
+            if (!dropped) { magnet = null; return; }
             const socket = overlay.mixerPoint;
-            const snapsHome = overlay.mixerOnSource && (Math.hypot(dragSeat.x - socket.x, dragSeat.y - socket.y) <= 9
+            const snapsHome = overlay.mixerOnSource && overlay.homeAvailable && (Math.hypot(dragSeat.x - socket.x, dragSeat.y - socket.y) <= 9
                 || Math.hypot(position.x - socket.x, position.y - socket.y) <= 9);
             const source = overlay.sourcePoint;
             // Bringing this tip to its still-attached mate shortens the run,
@@ -256,7 +303,10 @@ PanelWindow {
             const retracts = !overlay.sourcePlugLoose && !overlay.sourcePlugInHand
                 && Math.hypot(position.x - source.x, position.y - source.y) <= 31;
             parkedSeat = retracts ? confined(source.x + width + 18, source.y + height * .75) : dragSeat;
+            if (!(magnet && overlay.patchRegistry?.attach(overlay.plugKey, magnet.id, "cable")))
+                overlay.patchRegistry?.detach(overlay.plugKey);
             parked = !snapsHome;
+            magnet = null;
         }
     }
 }

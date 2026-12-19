@@ -12191,6 +12191,28 @@ AppControlPanel {
         z: -20
     }
 
+    property real usbCPatchTopReservation: 0
+    readonly property var usbCPatchPort: ({
+        id: "app-control:usb-c", connector: "usb-c",
+        point: Qt.point(appControlWindow.margins.left + usbCReceptacle.x + usbCReceptacle.width / 2,
+            appControlWindow.margins.top + appControlWindow.usbCPatchTopReservation + usbCReceptacle.y + usbCReceptacle.height * .40),
+        outward: Qt.point(0, -1), visible: usbCReceptacle.visible, screen: appControlWindow.screen
+    })
+    Image {
+        id: usbCReceptacle
+        objectName: "appControlUsbCSocket"
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(66, 17)
+        width: 33
+        height: 8.1
+        x: background.x + (background.width - width) / 2
+        y: background.y - height + .15
+        visible: appControlWindow.menuOpen && background.visible && y >= 0
+        z: 3
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "App Control USB-C receptacle (visual only)"
+    }
+
     // The right wall already has transparent chassis gutter. Mount the
     // metal outside the detail plate without widening its input surface.
     readonly property rect empressPatchFace: Qt.rect(margins.left + detailPane.x,

@@ -1788,6 +1788,28 @@ PanelWindow {
         }
     }
 
+    property real usbCPatchTopReservation: 0
+    readonly property var usbCPatchPort: ({
+        id: "camera:usb-c", connector: "usb-c",
+        point: Qt.point(camera.margins.left + usbCReceptacle.x + usbCReceptacle.width / 2,
+            camera.margins.top + camera.usbCPatchTopReservation + usbCReceptacle.y + usbCReceptacle.height * .40),
+        outward: Qt.point(0, -1), visible: usbCReceptacle.visible, screen: camera.screen
+    })
+    Image {
+        id: usbCReceptacle
+        objectName: "cameraUsbCSocket"
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(66, 17)
+        width: 33
+        height: 8.1
+        x: frame.x + (frame.width - width) / 2
+        y: frame.y - height + .15
+        visible: camera.menuOpen && !camera.nativeRegionSelecting && frame.visible && y >= 0
+        z: 3
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Camera USB-C receptacle (visual only)"
+    }
+
     implicitWidth: frameWidth + 2 * glowGutter
     implicitHeight: frameHeight + frameTopInset + bottomScreenGap
     anchors { top: true; bottom: false; left: true; right: false }

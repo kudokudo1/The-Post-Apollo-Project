@@ -2178,6 +2178,8 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: apolloAudioPatch
         widgetId: "apollo-mixer"
+        launcherScreen: systemMonitorLead.dockScreen
+        launcherFace: systemMonitorLead.mixerLauncherFace
         speakerOutput: true
         usbCEnabled: true
         usbCSideMount: true

@@ -33,11 +33,12 @@ PanelWindow {
     property bool bottomLeftOutput: false
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
     property var launcherScreen: null
-    readonly property bool launcherVisible: !hostVisible && deckWindow?.menuOpen === true
-        && !!launcherScreen && launcherScreen === deckWindow?.screen
+    readonly property bool launcherOnDeckScreen: !!launcherScreen && launcherScreen === deckWindow?.screen
         && launcherFace.width >= 14 && launcherFace.height >= 12
-    readonly property var paintScreen: launcherVisible ? launcherScreen : sourceScreen
+    readonly property bool launcherVisible: !hostVisible && launcherOnDeckScreen && deckWindow?.menuOpen === true
+    readonly property var paintScreen: !hostVisible && launcherOnDeckScreen ? launcherScreen : sourceScreen
     readonly property point launcherRetreat: {
+        if (!launcherOnDeckScreen) return Qt.point(-1, -1);
         const face = launcherFace;
         const mouth = Cord.launcherMouth(face, {x: face.x + face.width / 2,
             y: face.y + face.height}, launcherScreen, true);
@@ -95,7 +96,7 @@ PanelWindow {
     MediaDeckVisualPatchRegistry { id: standaloneMotion }
 
     screen: paintScreen
-    visible: shown || launcherVisible || usbCVisible
+    visible: shown || launcherVisible || closedSeatedBridge && !!cord || usbCVisible
     anchors { top:true; left:true; bottom:true; right:true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -195,8 +196,12 @@ PanelWindow {
     readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen) : null
     readonly property bool launcherFreeHead: !!launcherTail && output.attached
         && !tail.hasForeignSeat && !tail.parked
+    // A genuinely seated cable can bridge closed widgets with Hi-Fi closed.
+    // This does not wake the launcher drag handles or any loose-tail fallback.
+    readonly property bool closedSeatedBridge: !hostVisible && launcherOnDeckScreen
+        && (output.attached || output.hasForeignSeat) && tail.hasForeignSeat
     readonly property var cord: {
-        if (speakerOutput || !(shown || launcherVisible)) return null;
+        if (speakerOutput || !(shown || launcherVisible || closedSeatedBridge)) return null;
         const first = output.cordEnd, second = tail.cordEnd;
         return first && second ? Cord.solve(first.point, first.axis, second.point, second.axis) : null;
     }
@@ -303,9 +308,9 @@ PanelWindow {
             && !(bay.registry?.reservedBy(homeRow.id) || "")
         readonly property var seated: (foreign?.visible ? foreign : null) ?? (attached && bay.shown ? homeRow : null)
         readonly property var cordEnd: {
-            if (visible) return {point: neck, axis};
+            if (visible || foreign?.visible) return {point: neck, axis};
             if (hasForeignSeat) return bay.registry?.retreatFor?.(plugId) ?? null;
-            if (attached && bay.launcherVisible && bay.launcherRetreat.x >= 0)
+            if (attached && !bay.hostVisible && bay.launcherRetreat.x >= 0)
                 return {point: bay.launcherRetreat, axis: Qt.point(0, 1)};
             return null;
         }

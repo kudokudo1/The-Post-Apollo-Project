@@ -900,6 +900,11 @@ Scope {
         }
     }
 
+    readonly property var audioPatchWindow: readerWindow
+    readonly property rect audioPatchFace: Qt.rect(readerWindow.margins.left + panel.x,
+        (readerWindow.screen?.height ?? 0) - readerWindow.margins.bottom - readerWindow.height + panel.y,
+        panel.width, panel.height)
+
     PanelWindow {
         id: readerWindow
         objectName: "hyperVoiceReaderWindow"

@@ -3691,6 +3691,9 @@ PanelWindow {
         }
     }
 
+    readonly property rect audioPatchFace: Qt.rect(margins.left + frame.x,
+        margins.top + frame.y, frame.width, frame.height)
+
     // Main chassis glow: same shared structural recipe as AppControl / CPU++.
     // The window keeps its existing transparent gutter so the bloom is not clipped.
     WindowPanelFrame {

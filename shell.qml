@@ -2080,6 +2080,48 @@ PanelWindow {
         dockTopReservation: systemMonitorLead.dockTopReservation
     }
 
+    MediaDeckWidgetPatchBay {
+        id: socialAudioPatch
+        widgetId: "social"
+        sourceScreen: messagingWindow.screen
+        hostVisible: messagingWindow.menuOpen
+        face: messagingWindow.audioPatchFace
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
+    MediaDeckWidgetPatchBay {
+        id: forestAudioPatch
+        widgetId: "forest"
+        sourceScreen: forestWindow.screen
+        hostVisible: forestWindow.menuOpen
+        face: forestWindow.audioPatchFace
+        topReservation: systemMonitorLead.topReservationFor(forestWindow)
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
+    MediaDeckWidgetPatchBay {
+        id: hospitalAudioPatch
+        widgetId: "hospital"
+        sourceScreen: hospitalWindow.screen
+        hostVisible: hospitalWindow.menuOpen
+        face: hospitalWindow.audioPatchFace
+        topReservation: systemMonitorLead.topReservationFor(hospitalWindow)
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
+    MediaDeckWidgetPatchBay {
+        id: cherryAudioPatch
+        widgetId: "cherry"
+        sourceScreen: hyperVoiceReader.audioPatchWindow.screen
+        hostVisible: hyperVoiceReader.menuOpen
+        face: hyperVoiceReader.audioPatchFace
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
+    Binding {
+        target: sharedMediaDock.systemMonitorDeck
+        property: "widgetPatchSockets"
+        when: !!target
+        value: [socialAudioPatch, cherryAudioPatch, forestAudioPatch, hospitalAudioPatch]
+            .flatMap(bay => bay.socketRows)
+    }
+
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================
     // Center on the entire DP-5 output (the screenshot also includes a
     // DIFFERENT right-hand output). Never center relative to the top bar's

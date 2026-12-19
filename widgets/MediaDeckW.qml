@@ -1834,6 +1834,8 @@ PanelWindow {
         ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
     readonly property int recorderRevealGap: Math.round(sideMixerGap * recorderSlide)
     property bool recorderMemoLatch: false
+    // Mode intent only: there is no published live microphone endpoint yet.
+    property bool recorderLiveMode: false
     property bool recorderTakeBrowserOpen: false
     property bool recorderInputPickerOpen: false
     property bool recorderOutputPickerOpen: false
@@ -1877,6 +1879,9 @@ PanelWindow {
     property int recorderInputPosition: 0
     readonly property int recorderTransportHeight: 104
     readonly property int recorderModeKeyOverhang: 8
+    readonly property int recorderMemoTopStart: sidecarHardwareInset + 46 + 7 + 30 + 4
+    readonly property int recorderMemoTopSpace: rightSidePanelWidth - recorderMemoTopStart - 5
+    readonly property bool recorderMemoTopHasClearance: recorderMemoTopSpace >= 20
     readonly property int recorderRockerOverhang: 24
     readonly property color recorderPlatterLight: "#635b70"
     readonly property color recorderPlatterMid: "#5e566a"
@@ -1924,6 +1929,7 @@ PanelWindow {
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
+        recorderLiveMode = false;
         recorderTakeBrowserOpen = false;
         recorderInputPickerOpen = false;
         recorderOutputPickerOpen = false;
@@ -2045,10 +2051,17 @@ PanelWindow {
         RecorderRockerMask { lower: false }
         RecorderRockerMask { lower: true }
         Region {
-            x: recorderLatchKey.x
-            y: recorderLatchKey.y
-            width: deck.recorderControlsReady && recorderLatchKey.visible ? deck.recorderModeKeyOverhang : 0
-            height: recorderLatchKey.height
+            x: recorderTopMemoKey.x
+            y: recorderTopMemoKey.y
+            width: recorderTopMemoKey.available ? recorderTopMemoKey.width : 0
+            height: recorderTopMemoKey.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderLiveModeKey.x
+            y: recorderLiveModeKey.y
+            width: recorderLiveModeKey.available ? deck.recorderModeKeyOverhang : 0
+            height: recorderLiveModeKey.height
             intersection: Intersection.Combine
         }
         Region {
@@ -2946,6 +2959,7 @@ PanelWindow {
         sourceComponent: Item {
             anchors.fill: parent
             readonly property real chassisOffset: recorderFace.x
+            readonly property real screenCenterX: recorderFace.recorderScreenCenterX
             readonly property var transport: recorderFace.takeTransport
             DeckSidePanelFace {
                 id: recorderFace
@@ -3212,63 +3226,105 @@ PanelWindow {
         }
     }
 
-    DeckButton {
-        id: recorderLatchKey
-        objectName: "mediaDeckRecorderMemoLatch"
+    component RecorderModeKey: DeckButton {
+        id: key
+        property bool latched: false
+        property bool topFacing: false
+        property string capName: ""
+        property string glowName: ""
+        property string shadowName: ""
+        readonly property bool capInset: pressed || latched
         visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
+        enabled: available
+        alternateFace: Component {
+            Item {
+                anchors.fill: parent
+                Item {
+                    anchors.centerIn: parent
+                    width: key.topFacing ? key.height : key.width
+                    height: key.topFacing ? key.width : key.height
+                    rotation: key.topFacing ? 90 : 0
+                    Rectangle {
+                        objectName: key.capName
+                        ExternalContactShadow {
+                            objectName: key.shadowName
+                            corner: 2
+                            offsetX: 0.65
+                            offsetY: 1.25
+                            opacity: 0.55
+                        }
+                        x: key.capInset ? 4 : 1
+                        y: 2
+                        width: parent.width - x
+                        height: parent.height - 4
+                        radius: 2
+                        color: key.latched ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
+                                           : key.capInset ? "#32223a" : "#51415b"
+                        readonly property bool hoverAccent: key.available && key.hovered && !key.pressed
+                        border.color: key.latched ? Colors.orange : deck.sideKeyMoldedRim
+                        ExternalHoverBleed {
+                            objectName: key.glowName
+                            corner: 2
+                            pressedPaint: key.pressed
+                            visible: key.available && (parent.hoverAccent || pressedPaint)
+                        }
+                        Rectangle {
+                            x: 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 2
+                            height: Math.min(14, parent.height - 2)
+                            radius: 1
+                            color: key.latched ? Colors.orange : "#312438"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    RecorderModeKey {
+        id: recorderLiveModeKey
+        objectName: "mediaDeckRecorderLiveModeKey"
+        capName: "mediaDeckRecorderLiveModeCap"
+        shadowName: "mediaDeckPx7LiveModeContactShadow"
+        glowName: "mediaDeckLiveModeHoverAccent"
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
-        // Align the switch with the top of Record, but keep its lip behind the housing.
         y: rightSidePanel.y + rightSidePanel.height - deck.recorderTransportHeight + 10
         width: deck.recorderModeKeyOverhang + 2
         height: 45
         z: -0.5
-        readonly property bool capInset: pressed || deck.recorderMemoLatch
+        latched: deck.recorderLiveMode
+        available: deck.recorderControlsReady && visible && sideRecorderCapture.phase === "idle"
+        accessibleLabel: deck.recorderLiveMode ? "Switch to Recorder mode"
+            : "Switch to Live mode. Microphone output is not connected."
+        onTriggered: if (available) deck.recorderLiveMode = !deck.recorderLiveMode
+    }
+
+    RecorderModeKey {
+        id: recorderTopMemoKey
+        objectName: "mediaDeckRecorderMemoLatch"
+        capName: "mediaDeckRecorderMemoLatchCap"
+        shadowName: "mediaDeckPx7MemoLatchContactShadow"
+        glowName: "mediaDeckMemoLatchHoverAccent"
+        parent: recorderHardwareOrigin
+        topFacing: true
+        z: 2
+        readonly property real caseLeft: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
+        readonly property real screenCenter: rightSidePanel.item?.screenCenterX ?? deck.rightSidePanelWidth - 32
+        width: deck.recorderMemoTopHasClearance ? Math.min(45, deck.recorderMemoTopSpace) : 36
+        height: 10
+        x: caseLeft + (deck.recorderMemoTopHasClearance
+            ? Math.max(deck.recorderMemoTopStart, Math.min(deck.rightSidePanelWidth - 5 - width, screenCenter - width / 2))
+            : screenCenter - width / 2)
+        y: rightSidePanel.y + (deck.recorderMemoTopHasClearance ? -height : 4)
+        latched: deck.recorderMemoLatch
         available: deck.recorderControlsReady && visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
-        enabled: available
         accessibleLabel: deck.recorderMemoLatch ? "Memo mode: Latch. Switch to Hold"
                                                : "Memo mode: Hold. Switch to Latch"
         onTriggered: {
             if (!available) return;
             deck.recorderMemoLatch = !deck.recorderMemoLatch;
             if (!deck.recorderMemoLatch) sideRecorderCapture.stopMemo();
-        }
-        alternateFace: Component {
-            Item {
-                anchors.fill: parent
-                Rectangle {
-                    objectName: "mediaDeckRecorderMemoLatchCap"
-                    ExternalContactShadow {
-                        objectName: "mediaDeckPx7MemoLatchContactShadow"
-                        corner: 2
-                        offsetX: 0.65
-                        offsetY: 1.25
-                        opacity: 0.55
-                    }
-                    x: recorderLatchKey.capInset ? 4 : 1
-                    y: 2
-                    width: parent.width - x
-                    height: parent.height - 4
-                    radius: 2
-                    color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
-                                                  : recorderLatchKey.capInset ? "#32223a" : "#51415b"
-                    readonly property bool hoverAccent: recorderLatchKey.available && recorderLatchKey.hovered && !recorderLatchKey.pressed
-                    border.color: deck.recorderMemoLatch ? Colors.orange : deck.sideKeyMoldedRim
-                    ExternalHoverBleed {
-                        objectName: "mediaDeckMemoLatchHoverAccent"
-                        corner: 2
-                        pressedPaint: recorderLatchKey.pressed
-                        visible: recorderLatchKey.available && (parent.hoverAccent || pressedPaint)
-                    }
-                    Rectangle {
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 2
-                        height: 14
-                        radius: 1
-                        color: deck.recorderMemoLatch ? Colors.orange : "#312438"
-                    }
-                }
-            }
         }
     }
 
@@ -3979,19 +4035,21 @@ PanelWindow {
     component DeckSidePanelFace: Item {
         id: moduleFace
         readonly property var takeTransport: recorderControls.item
+        readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
         readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2
         required property string heading
         property bool rightFacing: false
         property bool showsTransport: false
         readonly property bool recorderPanelPressed: showsTransport
             ? (rightSidePanelKey.pressed || recorderHangingMic.hitArea.pressed || thumbPointer.pressed
-                || recorderLatchKey.pressed || recorderRocker.directionPressed !== 0
+                || recorderTopMemoKey.pressed || recorderLiveModeKey.pressed || recorderRocker.directionPressed !== 0
                 || reelPointer.pressed || reelPointer.coasting || memoBadge.memoPointerHeld
                 || memoBadge.physicalKeyHeld || recorderControls.item?.transportKeyPressed === true)
             : sideMixerKey.pressed || mixerFacePress.active || mixerHangingMic.hitArea.pressed
         readonly property bool recorderPanelHovered: showsTransport
             ? (recorderChassisHover.hovered || rightSidePanelKey.containsMouse
-                || recorderHangingMic.hitArea.containsMouse || thumbPointer.containsMouse || recorderLatchKey.hovered)
+                || recorderHangingMic.hitArea.containsMouse || thumbPointer.containsMouse
+                || recorderTopMemoKey.hovered || recorderLiveModeKey.hovered)
             : recorderChassisHover.hovered || sideMixerKey.containsMouse || mixerHangingMic.hitArea.containsMouse
         readonly property bool recorderPanelLit: recorderPanelPressed || recorderPanelHovered
         readonly property color recorderPanelInk: recorderPanelPressed ? Colors.magenta
@@ -4758,7 +4816,7 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRightPanelScreen" : ""
             visible: moduleFace.showsTransport
             x: moduleFace.width - width - 9
-            y: 10
+            y: deck.recorderMemoTopHasClearance ? 10 : 18
             width: Math.max(42, Math.round(moduleFace.width * 0.245))
             height: 35
             readonly property real cornerCut: 5
@@ -4811,7 +4869,8 @@ PanelWindow {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
                           leftMargin: 7; rightMargin: 7 }
-                text: recorderControls.item?.headline || "RECORDER"
+                text: deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
+                    ? "LIVE MODE\nNO FEED" : (recorderControls.item?.headline || "RECORDER")
                 color: recorderControls.item?.recording ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap

@@ -213,6 +213,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--serial")
     mode.add_argument("--mic-memo", action="store_true")
+    mode.add_argument("--mic-record", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
@@ -239,7 +240,8 @@ def main():
         except (OSError, ValueError):
             emit(state="takes", takes=[])
             return 1
-    if not args.mic_memo and not (args.serial.isascii() and args.serial.isdecimal() and
+    microphone = args.mic_memo or args.mic_record
+    if not microphone and not (args.serial.isascii() and args.serial.isdecimal() and
             0 < len(args.serial) <= 20 and 0 < int(args.serial) < 1 << 64):
         return 2
 
@@ -255,7 +257,7 @@ def main():
     try:
         folder = private_folder(args.directory)
         memo = args.mic_memo
-        if memo:
+        if microphone:
             serial, target = default_microphone()
             # A release queued during source discovery must not arm the mic.
             if stop or select.select([sys.stdin], [], [], 0)[0]:
@@ -266,7 +268,7 @@ def main():
         capture_name = "post-apollo-hifi-take-" + uuid4().hex
         config = {"node.name": capture_name, "node.dont-fallback": True, "node.dont-reconnect": True,
                   "node.dont-move": True, "node.passive": True,
-                  "stream.capture.sink": False, "stream.monitor": not memo}
+                  "stream.capture.sink": False, "stream.monitor": not microphone}
         parent = os.getpid()
         libc = ctypes.CDLL(None, use_errno=True)
 
@@ -298,7 +300,7 @@ def main():
             while not stop and child.poll() is None and (now := time.monotonic()) - started_at < MAX_SECONDS:
                 if now >= next_verify:
                     try:
-                        verified = linked(nodes(), serial, target, capture_name, memo=memo)
+                        verified = linked(nodes(), serial, target, capture_name, memo=microphone)
                     except ValueError:
                         if approved:
                             break  # finish only frames already read under the pinned link
@@ -341,7 +343,7 @@ def main():
                                 next_meter = now + METER_WINDOW_MS / 1000
                         chunks = chunks[used:]
         if frames == 0:
-            if memo and stop:
+            if microphone and stop:
                 emit(state="cancelled")
                 return 0
             raise ValueError("NO VERIFIED AUDIO CAPTURED")

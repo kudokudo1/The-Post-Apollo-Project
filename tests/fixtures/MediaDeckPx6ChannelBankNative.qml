@@ -1,0 +1,128 @@
+import QtQuick
+import Quickshell
+import Quickshell.Services.Pipewire
+import "widgets"
+
+ShellRoot {
+    id: scene
+    QtObject { id: localGain; property real volume: .45; property bool muted: false }
+    QtObject { id: radioGain; property real volume: .67; property bool muted: false }
+    QtObject { id: empressGain; property real volume: .25; property bool muted: false }
+    QtObject {
+        id: libraryNode
+        readonly property bool isStream: true
+        readonly property int type: PwNodeType.AudioOutStream
+        readonly property bool ready: true
+        readonly property string name: "mpd.post-apollo-hifi-owned"
+        readonly property var properties: ({"media.class":"Stream/Output/Audio","application.process.id":"891","object.serial":"113"})
+        readonly property var audio: localGain
+    }
+    QtObject {
+        id: radioNode
+        readonly property bool isStream: true
+        readonly property int type: PwNodeType.AudioOutStream
+        readonly property bool ready: true
+        readonly property string name: "mpd.post-apollo-hifi-radio-owned"
+        readonly property var properties: ({"media.class":"Stream/Output/Audio","application.process.id":"892","object.serial":"114"})
+        readonly property var audio: radioGain
+    }
+    QtObject {
+        id: selectedNode
+        readonly property bool isStream: true
+        readonly property int type: PwNodeType.AudioOutStream
+        readonly property bool ready: true
+        readonly property string name: "selected"
+        readonly property var properties: ({"media.class":"Stream/Output/Audio","object.serial":"115"})
+        readonly property var audio: empressGain
+    }
+    QtObject {
+        id: unrelatedNode
+        readonly property bool isStream: true
+        readonly property int type: PwNodeType.AudioOutStream
+        readonly property bool ready: true
+        readonly property string name: "unrelated"
+        readonly property var properties: ({"media.class":"Stream/Output/Audio","object.serial":"116"})
+    }
+    QtObject {
+        id: fakeBackend
+        property bool ready: true
+        property var nodes: ({values:[libraryNode,radioNode,selectedNode,unrelatedNode]})
+    }
+    QtObject {
+        id: explicitOwner
+        property var chosen: selectedNode
+        property var audio: chosen?.audio
+        property var ticket: ({tag:"selected"})
+        property bool canSetVolume: !!audio
+        function setGain(next) { audio.volume = next / 100; }
+    }
+    FloatingWindow {
+        visible: true
+        implicitWidth: 155
+        implicitHeight: 240
+        MediaDeckPx6Channels {
+            id: pane
+            anchors.fill: parent
+            monitoring: true
+            libraryPeer: "891:1"
+            radioPeer: "892:1"
+            empressOwner: explicitOwner
+            backend: fakeBackend
+            ownedGainFactory: Component {
+                Item {
+                    property bool monitoring: false
+                    property bool dedicatedRouteSelected: false
+                    property bool dedicatedRouteOnly: false
+                    property bool requireDedicatedPeer: false
+                    property bool dedicatedDeckRadioRoute: false
+                    property string dedicatedOwnerPeer: ""
+                    readonly property bool available: monitoring && dedicatedRouteSelected && dedicatedRouteOnly
+                        && requireDedicatedPeer && dedicatedOwnerPeer === (dedicatedDeckRadioRoute ? "892:1" : "891:1")
+                    readonly property string epoch: available ? dedicatedOwnerPeer : ""
+                    readonly property int gain: Math.round((dedicatedDeckRadioRoute ? radioGain.volume : localGain.volume) * 100)
+                    function refresh() {}
+                    function setGain(value) { (dedicatedDeckRadioRoute ? radioGain : localGain).volume = value / 100; }
+                }
+            }
+        }
+    }
+    function find(item,name) {
+        if (item.objectName === name) return item;
+        for (const child of item.children || []) {
+            const f = find(child,name);
+            if (f) return f;
+        }
+        return null;
+    }
+    function check(ok,msg) {
+        if (!ok) {
+            console.error("PX6_CHANNEL_FAIL " + msg);
+            Qt.exit(1);
+        }
+        return ok;
+    }
+    Timer {
+        running: true
+        interval: 350
+        onTriggered: {
+            if (!scene.check(pane.channels.join(",") === "library,radio,empress","inventory")) return;
+            if (!scene.check(pane.ownedNode(pane.libraryNodes,pane.libraryPeer) === libraryNode
+                    && pane.ownedNode(pane.libraryNodes,pane.radioPeer) === null
+                    && pane.ownedNode([libraryNode,libraryNode],pane.libraryPeer) === null,"exact PID and ambiguity")) return;
+            const lib = scene.find(pane,"mediaDeckPx6Fader_library");
+            const rad = scene.find(pane,"mediaDeckPx6Fader_radio");
+            const emp = scene.find(pane,"mediaDeckPx6Fader_empress");
+            if (!scene.check(lib?.enabledSlider && rad?.enabledSlider && emp?.enabledSlider,"sliders")) return;
+            lib.valueRequested(50);
+            if (!scene.check(localGain.volume === .50 && radioGain.volume === .67 && empressGain.volume === .25,"library isolation")) return;
+            rad.valueRequested(61);
+            if (!scene.check(localGain.volume === .50 && radioGain.volume === .61 && empressGain.volume === .25,"radio isolation")) return;
+            emp.valueRequested(39);
+            if (!scene.check(localGain.volume === .50 && radioGain.volume === .61 && empressGain.volume === .39,"Empress isolation")) return;
+            pane.monitoring=false;
+            if (!scene.check(pane.channels.length===0 && pane.audioNodes.length===0,"closed cleanup")) return;
+            console.info("PX6_CHANNEL_VOLUME_AND_SCOPE_PASS");
+            Qt.exit(0);
+        }
+    }
+}

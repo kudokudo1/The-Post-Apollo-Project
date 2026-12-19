@@ -88,6 +88,8 @@ Item {
     }
     readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
         && !deckHost.weatherBrowserVisible && !deckHost.deckQueueOpen
+    readonly property bool combinedBrowserKeys: ["local-mpd", "radio-browser"].includes(deckHost.catalogSource)
+
     function canActivateFaceKey(letter) {
         if (outputMode) return enabled && (letter === "B"
             || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
@@ -97,6 +99,10 @@ Item {
         if (folderMode) return enabled && (letter === "B"
             || ((letter === "A" || letter === "X") && browserRows.length > 0));
         if (!localBrowser) return false;
+        if (combinedBrowserKeys && letter === "A")
+            return !!deckHost.highlightedLoadCandidate && !controller.busy && !deckHost.pendingLoadController;
+        if (combinedBrowserKeys && letter === "X")
+            return !!deckHost.highlightedItem?.ref && !controller.busy && !deckHost.pendingLoadController;
         switch (letter) {
         case "A": return !!deckHost.highlightedItem?.ref && !controller.busy;
         case "B": return deckHost.navigationZone > 0;
@@ -120,6 +126,11 @@ Item {
             return true;
         }
         if (folderMode) return letter === "B" ? deckHost.backLibraryFolder() : deckHost.openLibraryFolderRow();
+        if (combinedBrowserKeys && letter === "A") return deckHost.selectAndLoadHighlighted();
+        if (combinedBrowserKeys && letter === "X") {
+            deckHost.selectHighlighted();
+            return true;
+        }
         switch (letter) {
         case "A": deckHost.selectHighlighted(); break;
         case "B": deckHost.navigationZone--; break;
@@ -759,8 +770,19 @@ Item {
                         activeFocusOnTab: available || activeFocus
                         onAvailableChanged: if (!available && activeFocus) focus = false
                         Accessible.role: Accessible.Button
-                        Accessible.name: bay.outputMode && modelData.key === "B"
-                            ? "Back from Hi-Fi Output" : modelData.name
+                        Accessible.name: {
+                            const key = modelData.key;
+                            if (bay.outputMode)
+                                return key === "B" ? "Back from Hi-Fi Output" : "Choose highlighted output";
+                            if (bay.queueMode)
+                                return ({A: "Highlight queue item", B: "Back from Queue",
+                                    X: "Remove queued station", Y: "Cycle queue view"})[key];
+                            if (bay.folderMode)
+                                return key === "B" ? "Back from folder" : "Open highlighted folder row";
+                            if (bay.combinedBrowserKeys && key === "A") return "Select and load highlighted item";
+                            if (bay.combinedBrowserKeys && key === "X") return "Select highlighted item";
+                            return modelData.name;
+                        }
                         Accessible.onPressAction: bay.activateFaceKey(modelData.key)
                         onClicked: bay.activateFaceKey(modelData.key)
                         Keys.onPressed: event => {

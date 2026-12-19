@@ -25,6 +25,7 @@ ShellRoot {
         id: deck
         menuOpen: true
         catalogSource: "radio-browser"
+        splitHifiPlayers: false // This fixture supplies the guarded single owner, not the split service.
         panelWidth: Number(Quickshell.env("PA_DECK_PENDING_WIDTH"))
         dedicatedSetupOwner: setup
         selectedOutput: Quickshell.screens[0] || null
@@ -60,14 +61,14 @@ ShellRoot {
                     test.check(radio.intentContext && a.available && x.available, "visible deck opted in");
                     radio.refresh();
                     if (test.mode === "complete") {
-                        a.clicked(null);
+                        x.clicked(null);
                         test.check(radio.deferredAction === "select" && footer.text.includes("SELECT PENDING"),
-                                   "A queued visibly during polling");
+                                   "X queued visibly during polling");
                         test.phase=1;
                     } else {
-                        x.clicked(null);
+                        a.clicked(null);
                         test.check(radio.deferredAction === "load" && deck.pendingLoadController === radio,
-                                   "X owns precisely one pending load");
+                                   "A owns precisely one pending load");
                         if (test.mode === "close") deck.menuOpen=false;
                         else if (test.mode === "source") {
                             deck.catalogSource="direct-stream"; deck.catalogSource="radio-browser";
@@ -83,18 +84,20 @@ ShellRoot {
                 }
                 if (radio.activeRequest || radio.queuedIntent) return;
                 if (test.phase === 1) {
-                    test.check(radio.selection?.id === "station-A" && !radio.loaded && x.available,
-                               "A selects without loading");
+                    test.check(radio.selection?.id === "station-A" && !radio.loaded && a.available,
+                               "X selects without loading");
+                    deck.highlightRow(1);
                     radio.refresh();
-                    x.clicked(null);
+                    a.clicked(null);
                     test.check(radio.deferredAction === "load" && deck.pendingLoadController === radio
-                        && footer.text.includes("LOAD PENDING"), "X queued visibly; Deck owns exact ref");
+                        && deck.pendingLoadRef?.id === "station-B"
+                        && footer.text.includes("LOAD PENDING"), "A queues highlighted B, not previously selected A");
                     test.phase=2; return;
                 }
                 if (test.phase === 2) {
                     test.check(radio.loaded?.stageId === "cccccccccccccccccccccccccccccccc"
-                        && radio.loaded.queueId === null && !deck.pendingLoadController
-                        && deck.loadedMpdRoute === "owned" && play.available, "X stages, does not start playback");
+                        && radio.loaded.ref.id === "station-B" && radio.loaded.queueId === null && !deck.pendingLoadController
+                        && deck.loadedMpdRoute === "owned" && play.available, "A stages highlighted B, does not start playback");
                     radio.refresh();
                     input.mouseClick(play, play.width / 2, play.height / 2);
                     test.check(radio.deferredAction === "play" && footer.text.includes("PLAY PENDING"),

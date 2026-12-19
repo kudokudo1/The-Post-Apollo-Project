@@ -42,6 +42,8 @@ ShellRoot {
         readonly property var browserLoadCandidate: navigationZone === 1 ? highlightedItem?.ref : null
         property var pendingLoadController: null
         function selectHighlighted() { harness.selects++; }
+        readonly property var highlightedLoadCandidate: browserLoadCandidate
+        function selectAndLoadHighlighted() { harness.loads++; return true; }
         function enterHighlighted() { harness.loads++; }
         function toggleCatalogSource() { catalogSource = "radio-browser"; harness.sources++; }
         function searchLibrary() { harness.searches++; }
@@ -449,12 +451,12 @@ ShellRoot {
         browserDeck.navigationZone = 1;
         if (!verify(native.clickAt(a,1,1) && native.clickAt(x,x.width/2,x.height-1)
                 && selects === old[0] && loads === old[1], "empty circle and bean corners do not click")) return false;
-        if (!verify(browserDeck.navigationZone === 1 && native.activate(a,false) && selects === old[0]+1
-                && loads === old[1] && native.activate(x,true) && loads === old[1]+1,
-                "A click selects, X keyboard confirms separately")) return false;
+        if (!verify(browserDeck.navigationZone === 1 && native.activate(a,false) && selects === old[0]
+                && loads === old[1]+1 && native.activate(x,true) && selects === old[0]+1
+                && loads === old[1]+1, "A click loads, X keyboard selects without loading")) return false;
         if (!verify(native.activate(y,false) && browserDeck.navigationZone === 2
-                && !x.available && native.activate(x,false) && loads === old[1]+1,
-                "Y lights Now and X cannot load out of Results")) return false;
+                && !a.available && native.activate(a,false) && loads === old[1]+1,
+                "Y lights Now and A cannot load out of Results")) return false;
         if (!verify(native.activate(b,true) && browserDeck.navigationZone === 1
                 && native.activate(b,false) && browserDeck.navigationZone === 0 && !b.available
                 && native.activate(b,false) && browserDeck.navigationZone === 0

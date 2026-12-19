@@ -114,6 +114,10 @@ test("control bay exposes four explicit browser actions beside the track and thu
     ]);
     assert.match(ui, /available: bay\.canActivateFaceKey\(modelData\.key\)/);
     assert.match(ui, /onClicked: bay\.activateFaceKey\(modelData\.key\)/);
+    assert.match(ui, /if \(combinedBrowserKeys && letter === "A"\) return deckHost\.selectAndLoadHighlighted\(\)/);
+    assert.match(ui, /if \(combinedBrowserKeys && letter === "X"\) \{\s*deckHost\.selectHighlighted\(\)/);
+    assert.match(deck, /highlightedLoadCandidate: navigationZone === 1\s*&& isLoadableBrowserRef\(highlightedItem\?\.ref\) \? highlightedItem\.ref : null/);
+    assert.match(deck, /function selectAndLoadHighlighted\(\) \{\s*return enterHighlighted\(highlightedLoadCandidate\)/);
     assert.match(ui, /case "Y": deckHost\.navigationZone = \(deckHost\.navigationZone \+ 1\) % 3/);
     const lamps = deck.slice(deck.indexOf("id: browserViewLamps"), deck.indexOf("id: modeRow"));
     assert.match(lamps, /model: \["Source", "Results", "Now"\]/);

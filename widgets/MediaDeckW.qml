@@ -1537,9 +1537,12 @@ PanelWindow {
     readonly property int pairedSideWidth: Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
         Math.floor((shadowOutputWidth - panelWidth - recorderRockerOverhang) / 2) - sidecarPad,
         shadowOutputWidth - restingChassisLeft - panelWidth - sidecarPad))
-    readonly property int sideMixerWidth: pairedSideWidth >= 116 ? pairedSideWidth
-        : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width,
-            shadowOutputWidth - chassisLeft - panelWidth - sidecarPad))
+    readonly property int mixerRightRoom: Math.max(0,
+        shadowOutputWidth - chassisLeft - panelWidth - sidecarPad)
+    readonly property int mixerTabOverhang: Math.min(17, Math.max(0, mixerRightRoom - 116))
+    readonly property int sideMixerWidth: Math.max(0, Math.min(
+        pairedSideWidth >= 116 ? pairedSideWidth : Math.min(preferredSidecarWidth, controlSection.width),
+        mixerRightRoom - mixerTabOverhang))
     readonly property bool sideMixerCanOpen: menuOpen && sideKeyOverhang > 0 && sideMixerWidth >= 116
     readonly property int sideKeyOverhang: Math.min(9, restingChassisLeft)
     readonly property int recorderChassisLeft: {
@@ -1553,7 +1556,8 @@ PanelWindow {
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
     readonly property int surfaceRight: Math.max(castRight, sideMixerCanOpen
-        ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft) : 0)
+        ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
+            + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
         recorderTakeBrowserOpen = false;
@@ -2168,6 +2172,57 @@ PanelWindow {
                     color: "#231830"
                     opacity: 0.8
                 }
+            }
+        }
+    }
+
+    // The lower PX-6 tab is the selector's molded profile turned sideways.
+    // Its seat overlaps the case and follows the outer edge throughout travel.
+    Item {
+        id: mixerModeTab
+        objectName: "mediaDeckPx6LowerSideTab"
+        x: sideMixerReveal.x + sideMixerReveal.width - 2
+        y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight
+            + 10 + (45 - height) / 2)
+        width: deck.mixerTabOverhang + 2
+        height: 12
+        visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready
+            && deck.mixerTabOverhang >= 6
+
+        ExternalContactShadow {
+            corner: 2.5
+            offsetX: 0.8
+            offsetY: 1.45
+            opacity: 0.52
+        }
+        Shape {
+            id: mixerTabMolding
+            width: mixerModeTab.height
+            height: mixerModeTab.width
+            anchors.centerIn: parent
+            rotation: 90
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: 0.7
+                strokeColor: "#82748d"
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: mixerTabMolding.height
+                    GradientStop { position: 0; color: "#aaa1b3" }
+                    GradientStop { position: 0.31; color: "#71677d" }
+                    GradientStop { position: 0.8; color: "#4a4058" }
+                    GradientStop { position: 1; color: "#2a1f32" }
+                }
+                PathSvg {
+                    path: "M 1 .5 H " + (mixerTabMolding.width - 3)
+                        + " L " + (mixerTabMolding.width - .5) + " 3 V " + (mixerTabMolding.height - .5)
+                        + " H .5 V 1 Z"
+                }
+            }
+            Rectangle {
+                x: 2; y: 2
+                width: 1
+                height: Math.max(0, parent.height - 4)
+                color: "#a08eab"
             }
         }
     }

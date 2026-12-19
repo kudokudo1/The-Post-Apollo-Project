@@ -1527,6 +1527,9 @@ PanelWindow {
     readonly property color recorderPlatterShade: "#554d62"
     readonly property color recorderPlatterLip: "#938a9e"
     readonly property int sideMixerGap: 6
+    readonly property int mixerChassisLift: 12
+    readonly property real sidecarRestTop: deckFrame.y + deckFrame.height
+        - deck.contentInset - controlSection.height
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
     readonly property int recorderPad: sidecarPad + Math.max(recorderModeKeyOverhang, recorderRockerOverhang)
@@ -2122,7 +2125,7 @@ PanelWindow {
         width: deck.mixerRevealWidth
         height: controlSection.height
         x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
-        y: deckFrame.y + deckFrame.height - deck.contentInset - height
+        y: Math.max(deckFrame.y, deck.sidecarRestTop - deck.mixerChassisLift)
         clip: true
         active: deck.sideMixerCanOpen
         sourceComponent: Item {
@@ -2197,7 +2200,7 @@ PanelWindow {
         id: rightSidePanel
         objectName: "mediaDeckRightSidePanel"
         x: deckFrame.x - width - deck.recorderRevealGap
-        y: sideMixerReveal.y
+        y: deck.sidecarRestTop
         width: deck.recorderRevealWidth
         height: controlSection.height
         clip: true

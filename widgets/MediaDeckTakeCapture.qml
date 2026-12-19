@@ -8,6 +8,7 @@ Item {
     property bool panelOpen:false
     property string sourceSerial:""
     property string capturedSerial:""
+    property string verifiedMicSerial: ""
     property string phase:"idle"
     property string captureKind:""
     property string recordSource: "hi-fi"
@@ -101,6 +102,7 @@ Item {
         }
     }
     onPhaseChanged: {
+        if (phase === "idle" || phase === "starting") verifiedMicSerial = "";
         captureLeft = captureRight = 0;
         captureMeterExpiry.stop();
     }
@@ -261,8 +263,12 @@ Item {
                     capture.captureRight = event.right;
                     captureMeterExpiry.restart();
                 }
-                if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping")
+                if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping") {
+                    capture.verifiedMicSerial = (capture.captureKind === "memo" || capture.captureKind === "record-mic")
+                        && typeof event.micSerial === "string" && /^[1-9][0-9]{0,19}$/.test(event.micSerial)
+                        ? event.micSerial : "";
                     capture.phase = event.state;
+                }
                 if (event.state === "saved" && typeof event.take === "string" && event.take.startsWith("file:///")) {
                     capture.lastTake = event.take;
                     capture.refreshTakes();

@@ -312,7 +312,7 @@ def main():
                     if verified and not approved:
                         approved = True
                         chunks = b""
-                        emit(state="recording")
+                        emit(state="recording", micSerial=serial if microphone else None)
                     next_verify = now + .35
                 for key, _ in poll.select(.10):
                     if key.data == "control":
@@ -323,7 +323,7 @@ def main():
                         if approved and not memo and line.strip() in {"pause", "resume"}:
                             paused = line.strip() == "pause"
                             left_peak = right_peak = 0.0
-                            emit(state="paused" if paused else "recording")
+                            emit(state="paused" if paused else "recording", micSerial=serial if microphone else None)
                     else:
                         data = os.read(child.stdout.fileno(), 32768)
                         if not data:

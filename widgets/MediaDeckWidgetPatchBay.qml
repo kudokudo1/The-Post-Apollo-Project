@@ -271,8 +271,8 @@ PanelWindow {
         readonly property point neck: Qt.point(tip.x + axis.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
             tip.y + axis.y * (JackDimensions.barrelLength - 5) * bay.componentScale)
         readonly property bool horizontal: Math.abs(angle) === 90
-        readonly property real length: speaker ? bay.speakerHeight : (microphone ? 35 : JackDimensions.barrelLength) * bay.componentScale
-        readonly property real diameter: speaker ? bay.speakerWidth : (microphone ? 24 : JackDimensions.barrelSpan) * bay.componentScale
+        readonly property real length: speaker || microphone ? bay.speakerHeight : bay.cableLength
+        readonly property real diameter: speaker || microphone ? bay.speakerWidth : bay.cableWidth
         readonly property bool tipVisible: pulled ? !(magnet || homePreview) : !seated
         function confined(x, y) {
             return Qt.point(Math.max(5, Math.min(bay.paintScreen.width - 5, x)),
@@ -355,8 +355,8 @@ PanelWindow {
         Item {
             id: headArt
             objectName: head.objectName + "Art"
-            width: head.speaker ? bay.speakerWidth : head.microphone ? 24 : JackDimensions.barrelSpan
-            height: head.speaker ? bay.speakerHeight : head.microphone ? 35 : JackDimensions.barrelLength
+            width: head.speaker ? bay.speakerWidth : head.microphone ? bay.speakerWidth / bay.componentScale : JackDimensions.barrelSpan
+            height: head.speaker ? bay.speakerHeight : head.microphone ? bay.speakerHeight / bay.componentScale : JackDimensions.barrelLength
             x: head.tip.x - head.x - width / 2
             y: head.tip.y - head.y
             transform: [
@@ -380,7 +380,12 @@ PanelWindow {
                 visible: head.speaker
             }
             MediaDeckDetachableMicHousing {
-                anchors.fill: parent
+                x: (parent.width - width) / 2
+                width: bay.speakerWidth
+                height: bay.speakerHeight
+                transformOrigin: Item.Top
+                scale: 1 / bay.componentScale
+                collarShoulder: 5.8 * bay.componentScale
                 visible: head.microphone
                 held: head.pressed
                 objectName: bay.widgetId + "PatchMicrophoneGrille"

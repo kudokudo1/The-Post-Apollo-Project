@@ -5,6 +5,23 @@ import "../components"
 Item {
     id: recorder
     property bool panelOpen: false
+    // A narrow interface to this take player's AudioOutput, not a system sink.
+    property int mixerGainPercent: 100
+    property bool mixerMuted: false
+    readonly property var mixerTicket: panelOpen ? recorder : null
+    signal mixerGainRequested(int percent)
+    signal mixerMuteRequested(bool muted)
+    function requestMixerGain(percent, ticket) {
+        if (!mixerTicket || ticket !== mixerTicket || !Number.isInteger(percent)
+                || percent < 0 || percent > 100) return false;
+        mixerGainRequested(percent);
+        return true;
+    }
+    function requestMixerMute(ticket, previousMuted) {
+        if (!mixerTicket || ticket !== mixerTicket || previousMuted !== mixerMuted) return false;
+        mixerMuteRequested(!previousMuted);
+        return true;
+    }
     property string requestedOutputId: ""
     readonly property var playbackOutputs: recorderMediaDevices.audioOutputs
     readonly property var resolvedOutput: requestedOutputId
@@ -33,7 +50,8 @@ Item {
     AudioOutput {
         id: takeAudio
         objectName: "mediaDeckPx7TakeAudioOutput"
-        muted: !recorder.outputRouteReady
+        muted: !recorder.outputRouteReady || recorder.mixerMuted
+        volume: Math.max(0, Math.min(100, recorder.mixerGainPercent)) / 100
     }
     Binding {
         target: takeAudio

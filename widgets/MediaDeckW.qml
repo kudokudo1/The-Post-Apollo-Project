@@ -1504,6 +1504,9 @@ PanelWindow {
     property bool recorderInputPickerOpen: false
     property bool recorderOutputPickerOpen: false
     property string recorderOutputDeviceId: ""
+    // Keep these choices while the recorder face incubates or closes.
+    property int recorderMixerGain: 100
+    property bool recorderMixerMuted: false
     function toggleRecorderOutputPicker() {
         if (!menuOpen || !rightSidePanelOpen || !rightSidePanel.item?.transport) return false;
         recorderTakeBrowserOpen = false;
@@ -2694,8 +2697,8 @@ PanelWindow {
     readonly property real mixerJackOutCenter: sideMixerReveal.width - 4 - mixerJackPaintWidth / 2
     readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerReveal.width * 0.28)))
     readonly property real mixerJackPitch: Math.max(0, Math.min(30,
-        (sideMixerReveal.width - (10 + mixerScreenWidth + 6)) / 5))
-    readonly property real mixerJackFirstCenter: mixerJackOutCenter - 4 * mixerJackPitch
+        (sideMixerReveal.width - (10 + mixerScreenWidth + 6)) / 6))
+    readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
     readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth, Math.floor(mixerJackPitch - 2)))
 
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
@@ -2764,10 +2767,9 @@ PanelWindow {
         }
     }
 
-    // Four physical input positions sit to the left of PX-6 OUT.
-    // The output jack keeps its placement and is the only live route here.
+    // Five source plugs sit to the left of PX-6 OUT.
     Repeater {
-        model: 4
+        model: 5
         delegate: Item {
             id: mixerInputPlug
             required property int index
@@ -2775,7 +2777,7 @@ PanelWindow {
             readonly property real scaleFactor: mixerTopJack.scaleFactor
             width: deck.mixerJackPaintWidth
             height: mixerTopJack.height
-            x: sideMixerReveal.x + deck.mixerJackFirstCenter + (3 - index) * deck.mixerJackPitch - width / 2
+            x: sideMixerReveal.x + deck.mixerJackFirstCenter + (4 - index) * deck.mixerJackPitch - width / 2
             y: sideMixerReveal.y + scaleFactor - height
             z: mixerTopJack.z
             visible: mixerTopJack.visible && width >= 5
@@ -2800,6 +2802,72 @@ PanelWindow {
                     }
                 }
             }
+        }
+    }
+
+    // The cord artwork connects the same hardware endpoints as the labels.
+    // Draw behind the cases, so the lead can pass underneath a chassis on
+    // tight layouts without adding surface/input space or touching routing.
+    component SidecarCable: Shape {
+        id: cable
+        required property string run
+        anchors.fill: parent
+        z: -0.4
+        visible: !!run
+        ShapePath {
+            strokeWidth: 4.5
+            strokeColor: "#130c1a"
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathSvg { path: cable.run }
+        }
+        ShapePath {
+            strokeWidth: 2
+            strokeColor: "#513c5b"
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathSvg { path: cable.run }
+        }
+    }
+
+    SidecarCable {
+        objectName: "mediaDeckPx7ToPx6Cable"
+        run: {
+            if (!recorderTopJack.visible || !mixerTopJack.visible) return "";
+            const sx = recorderTopJack.x + recorderTopJack.width / 2;
+            const sy = recorderTopJack.y + 1;
+            const ex = sideMixerReveal.x + deck.mixerJackFirstCenter;
+            const ey = mixerTopJack.y + 1;
+            // Loop upward from each strain relief; they are inverted plugs.
+            const top = Math.max(3, Math.min(sy, ey) - 14);
+            const bend = Math.max(4, Math.min(22, (ex - sx) * .14));
+            return "M " + sx + " " + sy + " C " + sx + " " + top
+                + " " + (sx + bend / 2) + " " + top + " " + (sx + bend) + " " + top
+                + " H " + (ex - bend) + " C " + (ex - bend / 2) + " " + top
+                + " " + ex + " " + top + " " + ex + " " + ey;
+        }
+    }
+
+    SidecarCable {
+        objectName: "mediaDeckHiFiToPx6Cable"
+        readonly property int inputSlot: deck.transportMode !== "mpd" ? -1
+            : deck.splitLibraryView ? 1 : deck.splitRadioView ? 2 : -1
+        run: {
+            if (inputSlot < 0 || !jackHousing.visible || !mixerTopJack.visible) return "";
+            const sx = jackHousing.x + jackHousing.width / 2;
+            const sy = Math.min(height - 4, jackHousing.y + jackHousing.height - 2);
+            const ex = sideMixerReveal.x + deck.mixerJackFirstCenter + inputSlot * deck.mixerJackPitch;
+            const ey = mixerTopJack.y + 1;
+            const bottom = Math.min(height - 3, sy + 9);
+            const top = Math.max(3, ey - 9);
+            const side = deckFrame.x + deckFrame.width + deck.sideMixerGap / 2;
+            return "M " + sx + " " + sy + " C " + sx + " " + bottom
+                + " " + (sx + 10) + " " + bottom + " " + (sx + 18) + " " + bottom
+                + " H " + (side - 14) + " Q " + side + " " + bottom + " " + side + " " + (bottom - 14)
+                + " V " + (top + 12) + " Q " + side + " " + top + " " + (side + 12) + " " + top
+                + " H " + (ex - 8) + " Q " + ex + " " + top + " " + ex + " " + ey;
         }
     }
 
@@ -3385,7 +3453,7 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(parent.height - y, Math.max(64, width + 16)))
+                height: Math.max(0, Math.min(parent.height - y, Math.max(74, width + 16)))
 
                 Canvas {
                     anchors.fill: parent
@@ -3447,6 +3515,12 @@ PanelWindow {
                     radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
                     weatherPort: deck.weatherRadioTransport
                     empressOwner: deck.transportMode === "mpris" ? deck.empressStream : null
+                    hasRecorderChannel: true
+                    recorderPort: sideRecorderCapture.replayOwner
+                    recorderPlaybackPeak: sideRecorderCapture.desiredReplay && recorderPort?.outputRouteReady
+                        && !recorderPort.mixerMuted
+                        ? Math.max(sideRecorderCapture.meterLeft, sideRecorderCapture.meterRight)
+                            * recorderPort.mixerGainPercent / 100 : 0
                     insetPlastic: deck.sliderPlastic
                     readoutHost: px6ScreenContent
                     screenWidth: px6Screen.width
@@ -4719,6 +4793,10 @@ PanelWindow {
                 panelOpen: deck.menuOpen && deck.recorderControlsReady
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 requestedOutputId: deck.recorderOutputDeviceId
+                mixerGainPercent: deck.recorderMixerGain
+                mixerMuted: deck.recorderMixerMuted
+                onMixerGainRequested: percent => deck.recorderMixerGain = percent
+                onMixerMuteRequested: muted => deck.recorderMixerMuted = muted
                 recordPort: sideRecorderCapture
                 material: deck.plasticMaterial
                 capColor: mixerFace.anodizedBlack

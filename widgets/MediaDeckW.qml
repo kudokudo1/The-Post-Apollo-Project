@@ -2154,14 +2154,16 @@ PanelWindow {
             objectName: (mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
-            readonly property int edgeInset: companion ? mainInset - height - 3 : mainInset
+            readonly property int companionThickness: 8
+            readonly property int pairGap: 7
+            readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
             x: (mixerSide ? panel.x - gap : panel.x + panel.width) - seatOverlap
             y: panel.y + (!lower ? edgeInset : panel.height - edgeInset - height)
             width: gap + seatOverlap * 2
-            height: companion ? 8 : mainThickness
+            height: companion ? companionThickness : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
             visible: panel.status === Loader.Ready && gap > 0
-                && panel.height >= 2 * (mainThickness + mainInset) + 4
+                && panel.height >= 2 * (mainInset + mainThickness + pairGap + companionThickness) + 4
             Rectangle {
                 x: 0
                 y: 2

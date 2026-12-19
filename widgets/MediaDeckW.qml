@@ -1628,6 +1628,14 @@ PanelWindow {
         JackInputBand { flipped: true; inset: 10; start: 33; length: 7 }
         JackInputBand { flipped: true; inset: 11; start: 40; length: 4 }
         JackInputBand { flipped: true; inset: 12; start: 44; length: 3 }
+        JackInputBand { flipped: true; mixer: true; inset: 7; start: 2; length: 4 }
+        JackInputBand { flipped: true; mixer: true; inset: 5; start: 6; length: 3 }
+        JackInputBand { flipped: true; mixer: true; inset: 3; start: 9; length: 18 }
+        JackInputBand { flipped: true; mixer: true; inset: 5; start: 27; length: 2 }
+        JackInputBand { flipped: true; mixer: true; inset: 7; start: 29; length: 4 }
+        JackInputBand { flipped: true; mixer: true; inset: 10; start: 33; length: 7 }
+        JackInputBand { flipped: true; mixer: true; inset: 11; start: 40; length: 4 }
+        JackInputBand { flipped: true; mixer: true; inset: 12; start: 44; length: 3 }
         Region {
             x: mixerHangingMic.x + 2
             y: mixerHangingMic.y + 7
@@ -1714,8 +1722,10 @@ PanelWindow {
         required property int start
         required property int length
         property bool flipped: false
-        readonly property Item housingItem: flipped ? recorderTopJack : jackHousing
-        readonly property bool usable: flipped ? recorderTopJackOutputHit.enabled : deck.jackOutputUsable
+        property bool mixer: false
+        readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
+        readonly property bool usable: mixer ? mixerTopJackOutputHit.enabled
+            : flipped ? recorderTopJackOutputHit.enabled : deck.jackOutputUsable
         x: housingItem.x + inset
         y: housingItem.y + (flipped ? housingItem.height - start - length : start)
         width: usable ? housingItem.width - 2 * inset : 0
@@ -2680,7 +2690,7 @@ PanelWindow {
         }
     }
 
-    // Mirrored physical plug. PX-6 gains no routing controls here.
+    // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
     Item {
         id: mixerTopJack
         objectName: "mediaDeckPx6TopJack35mm"
@@ -2704,10 +2714,34 @@ PanelWindow {
             height: mixerTopJack.cordLength > 0 ? mixerTopJack.cordLength + 1 : 0
         }
         HiFiJackPlugFace {
+            id: mixerJackPlug
             objectName: "mediaDeckPx6TopJackPlug"
             grainObjectName: "mediaDeckPx6TopJackGrain"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
+        }
+        HiFiJackOutputAccent {
+            objectName: "mediaDeckPx6JackOutputHoverAccent"
+            anchors.fill: mixerJackPlug
+            hitTarget: mixerTopJackOutputHit
+        }
+        MouseArea {
+            id: mixerTopJackOutputHit
+            objectName: "mediaDeckPx6OutputJack"
+            anchors.fill: mixerJackPlug
+            enabled: mixerTopJack.visible && mixerJackPlug.status === Image.Ready && deck.hifiOutputCanOpen
+            activeFocusOnTab: enabled || activeFocus
+            onEnabledChanged: if (!enabled && activeFocus) focus = false
+            hoverEnabled: enabled
+            acceptedButtons: Qt.LeftButton
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Choose dedicated Hi-Fi output from PX-6"
+            Accessible.onPressAction: if (enabled) deck.toggleHifiOutput()
+            Keys.onReturnPressed: if (enabled) deck.toggleHifiOutput()
+            Keys.onEnterPressed: if (enabled) deck.toggleHifiOutput()
+            Keys.onSpacePressed: if (enabled) deck.toggleHifiOutput()
+            onClicked: deck.toggleHifiOutput()
         }
     }
 

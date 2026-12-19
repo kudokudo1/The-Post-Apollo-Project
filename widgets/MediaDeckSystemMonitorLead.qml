@@ -65,8 +65,18 @@ PanelWindow {
         && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
-    readonly property point movingMixerSeat: Qt.point(mixerPoint.x + mixerGrip.offset.x, mixerPoint.y + mixerGrip.offset.y)
-    readonly property point movingMixerMouth: Qt.point(dockedMixerMouth.x + mixerGrip.offset.x, dockedMixerMouth.y + mixerGrip.offset.y)
+    readonly property point parkedMixerOffset: mixerGrip.parked
+        ? Qt.point(-Math.min(15, Math.max(0, dockedMixerMouth.x - 2)), 0)
+        : Qt.point(0, 0)
+    readonly property point visibleMixerOffset: mixerPlugPulled ? mixerGrip.offset : parkedMixerOffset
+    readonly property point movingMixerSeat: Qt.point(mixerPoint.x + visibleMixerOffset.x, mixerPoint.y + visibleMixerOffset.y)
+    readonly property point movingMixerMouth: Qt.point(dockedMixerMouth.x + visibleMixerOffset.x, dockedMixerMouth.y + visibleMixerOffset.y)
+    Binding {
+        target: overlay.mixerWindow
+        property: "patchPlugUnseated"
+        when: !!target && ("patchPlugUnseated" in target)
+        value: mixerGrip.parked || mixerGrip.pulled
+    }
 
     function underside(face) {
         if (!sourceVisible || dockScreen !== sourceScreen || face.width < 16 || face.height <= 0)
@@ -137,7 +147,7 @@ PanelWindow {
                 return "M " + sx + " " + sy + " C " + sx + " " + (sy - lift)
                     + " " + (dx - approach) + " " + dy + " " + dx + " " + dy;
             }
-            if (overlay.mixerPlugPulled) {
+            if (overlay.mixerPlugPulled || mixerGrip.parked) {
                 // The cable leaves SYS upward, and enters the back of the
                 // horizontal Mixer barrel even when carried past the source.
                 return "M " + sx + " " + sy + " C " + sx + " " + (sy - 55)
@@ -175,7 +185,7 @@ PanelWindow {
                 objectName: overlay.weatherLink ? "weatherStationPulledRadioPlugContactPin" : "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
-                visible: overlay.mixerPlugPulled
+                visible: overlay.mixerPlugPulled || mixerGrip.parked
             }
             MediaDeckJackBarrel {
                 objectName: overlay.weatherLink ? "weatherStationRadioPlugBarrel" : "apolloMixerSystemPlugBarrel"
@@ -194,13 +204,14 @@ PanelWindow {
     MediaDeckJackPullArea {
         id: mixerGrip
         objectName: overlay.weatherLink ? "weatherStationRadioPlugDrag" : "apolloMixerSystemPlugDrag"
-        x: overlay.mixerPoint.x - width
-        y: overlay.mixerPoint.y - height / 2
+        x: overlay.mixerPoint.x - width + overlay.parkedMixerOffset.x
+        y: overlay.mixerPoint.y - height / 2 + overlay.parkedMixerOffset.y
         width: overlay.plugHeadLength
         height: overlay.plugHeadWidth
         enabled: overlay.mixerPlugVisible
         pointerSpace: overlay.contentItem
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
+        property bool parked: false
         property point offset: Qt.point(0, 0)
         onPullMoved: delta => {
             const screen = overlay.sourceScreen;
@@ -208,9 +219,16 @@ PanelWindow {
             const anchor = overlay.mixerPoint;
             const tipClearance = Math.max(0, -mixerPlugPin.y) * overlay.plugScale;
             offset = Qt.point(Math.min(screen.width - tipClearance - 1,
-                Math.max(width + 1, anchor.x + delta.x)) - anchor.x,
-                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + delta.y)) - anchor.y);
+                Math.max(width + 1, anchor.x + overlay.parkedMixerOffset.x + delta.x)) - anchor.x,
+                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + overlay.parkedMixerOffset.y + delta.y)) - anchor.y);
         }
-        onPullEnded: offset = Qt.point(0, 0)
+        onPullEnded: (position, dropped) => {
+            if (dropped) {
+                const socket = overlay.mixerPoint;
+                parked = Math.hypot(offset.x, offset.y) > 7
+                    && Math.hypot(position.x - socket.x, position.y - socket.y) > 7;
+            }
+            offset = Qt.point(0, 0);
+        }
     }
 }

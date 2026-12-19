@@ -232,6 +232,7 @@ PanelWindow {
                              chassisTopInset, chassisBottomGap, chassisRightMargin)
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
+    property bool patchPlugUnseated: false
     readonly property point weatherRadioPatchJackPoint: weatherRadioPatchSocket.visible
         ? Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherRadioPatchSocket.x + 6.5,
             margins.top + stationBackground.y + weatherRadioPatchSocket.y + weatherRadioPatchSocket.height / 2)
@@ -1073,7 +1074,7 @@ PanelWindow {
         DeckHardware.MediaDeckJackSocket {
             id: weatherRadioPatchSocket
             objectName: "weatherStationRadioPatchSocket"
-            levelLight: weatherStation.weatherPatchLevelLight
+            levelLight: weatherStation.patchPlugUnseated ? "idle" : weatherStation.weatherPatchLevelLight
             readonly property real toolsBottom: subjectNavigator.indexOpen
                 ? subjectRailColumn.toolsBottom : workspaceFamilyRailColumn.toolsBottom
             x: 0

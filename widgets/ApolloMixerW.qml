@@ -31,6 +31,7 @@ PanelWindow {
         objects: mixer.systemMonitorNode ? [...new Set([mixer.systemMonitorNode,
             ...mixer.systemPlaybackLinks.map(link => link.source)])] : []
     }
+    property bool patchPlugUnseated: false
     readonly property string systemMonitorLevelLight: {
         const output = systemMonitorNode;
         if (output?.ready !== true || typeof output.audio?.muted !== "boolean")
@@ -215,7 +216,7 @@ PanelWindow {
             MediaDeckJackSocket {
                 id: systemMonitorJack
                 objectName: "apolloMixerSystemMonitorSocket"
-                levelLight: mixer.systemMonitorLevelLight
+                levelLight: mixer.patchPlugUnseated ? "idle" : mixer.systemMonitorLevelLight
                 // Same 6×22 collar and orientation as a horizontal plug
                 // entering this chassis from the left.
                 x: Math.max(-3, -frame.x)

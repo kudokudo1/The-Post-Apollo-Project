@@ -62,12 +62,34 @@ Item {
     }
     property bool takeBrowserOpen: false
     property string browserSelection: ""
+    property string pendingBrowserTrash: ""
     readonly property bool trashBusy: recordPort?.trashBusy === true
     readonly property bool canTrashBrowserSelection: takeBrowserOpen && panelOpen
         && !recording && !captureBusy && !playing && !replayPaused && !scrubbing
         && !pendingPlayTake && !!browserSelection && browserSelection === String(take)
         && recordPort?.canTrashTake(browserSelection) === true
-    onTakeBrowserOpenChanged: browserSelection = ""
+    onTakeBrowserOpenChanged: {
+        browserSelection = "";
+        pendingBrowserTrash = "";
+    }
+    onTrashBusyChanged: if (!trashBusy) pendingBrowserTrash = ""
+    onRecordPortChanged: {
+        browserSelection = "";
+        pendingBrowserTrash = "";
+    }
+    Connections {
+        target: recorder.recordPort
+        ignoreUnknownSignals: true
+        function onTakeTrashed(uri, neighbor) {
+            if (!recorder.takeBrowserOpen || !recorder.panelOpen
+                    || uri !== recorder.pendingBrowserTrash || uri !== recorder.browserSelection)
+                return;
+            recorder.pendingBrowserTrash = "";
+            const next = recorder.savedTakes.includes(neighbor) ? neighbor : "";
+            recorder.selectedTake = next;
+            recorder.browserSelection = next;
+        }
+    }
     property var material: null
     property color capColor: Colors.black
     property real panelFaceHeight: height
@@ -258,6 +280,7 @@ Item {
     }
 
     onPanelOpenChanged: if (!panelOpen) {
+        pendingBrowserTrash = "";
         pendingPlayTake = "";
         if (playing || replayPaused) player.stop();
         if (recording || captureBusy) recordPort?.stopCapture();
@@ -292,9 +315,10 @@ Item {
         case "stop":
             if (canTrashBrowserSelection) {
                 const uri = browserSelection;
-                if (!recordPort.trashTake(uri)) return false;
-                browserSelection = "";
-                return true;
+                pendingBrowserTrash = uri;
+                if (recordPort.trashTake(uri)) return true;
+                pendingBrowserTrash = "";
+                return false;
             }
             endScrub(false, false);
             pendingPlayTake = "";

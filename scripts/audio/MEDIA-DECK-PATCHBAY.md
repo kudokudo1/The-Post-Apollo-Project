@@ -24,3 +24,15 @@ Validate the signal type, allowed directions, duplicate occupancy, and
 self/feedback loops before applying a patch. Preserve the prior assignment
 if the selected endpoint is missing; never fall back to the desktop output.
 Change visibility independently of assignments.
+
+## Sidecar speaker direction
+
+- The fixed PX-7 front grille opens Record Source. The detachable PX-7
+  speaker opens the existing saved-take output picker; it never opens the mic.
+- The desired PX-6 speaker signal is a dedicated fader mix, not a copy of a
+  physical output. SYS belongs in that mix as an independently mutable channel.
+  When the mix is enabled, SYS should contain desktop playback not already
+  assigned to another strip; don't tap the default sink monitor, which could
+  count those streams twice or feed the mixer output back into itself.
+- The current SYS control still adjusts the desktop sink. A dedicated PX-6
+  mix, SYS stream membership, and safe output provisioning are not yet wired.

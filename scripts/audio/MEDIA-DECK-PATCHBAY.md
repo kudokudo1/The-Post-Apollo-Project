@@ -61,3 +61,23 @@ and never sets the desktop default. Open the PX-6 sidecar for the faders.
 The isolated audio check covers an explicit stereo source, measured speaker
 signal, strip mute, no signal at the default output, and removal of the
 selected output without reusing the default as the mixer destination.
+
+## PX-7 Live → PX-6 REC
+
+1. Run the current PX-6 speaker mix with the explicitly selected output.
+2. In PX-6, mute **REC** first. Live does not change fader, mute, or desktop
+   default settings. Use headphones if deliberately monitoring the mic.
+3. Open PX-7 **Live**, use **Choose Mic** to select the physical mic, then
+   press **Enable Feed**. The mode switch and device browser do not open
+   the microphone on their own. The screen shows **LIVE FEED / PX-6 REC**
+   only once both ends are verified.
+4. Press **Disable Feed**, leave Live, close PX-7, or close Hi-Fi to stop.
+   Opening an alternate PX-7 view or starting a saved take also stops the
+   feed. It stops rather than reconnecting if the chosen mic, PX-6 mix, or
+   its selected device changes or disconnects.
+
+This is a one-way route into the REC strip, not a desktop monitor or a
+virtual capture device for Camera or OBS. Saved Takes and Memo still use
+their independent recorder path. No microphone device is saved as a
+fallback. A PX-6 session already open on an older version must be restarted
+by the operator before its REC identity can be used.

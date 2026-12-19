@@ -3810,7 +3810,7 @@ PanelWindow {
         latched: deck.recorderLiveMode
         available: deck.recorderControlsReady && visible && sideRecorderCapture.phase === "idle"
         accessibleLabel: deck.recorderLiveMode ? "Switch to Recorder mode"
-            : "Switch to Live mode. Microphone output is not connected."
+            : "Switch to Live mode. Does not open the microphone."
         onTriggered: if (available) deck.recorderLiveMode = !deck.recorderLiveMode
     }
 
@@ -5437,8 +5437,8 @@ PanelWindow {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
                           leftMargin: 7; rightMargin: 7 }
                 text: deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
-                    ? "LIVE MODE\nNO FEED" : (recorderControls.item?.headline || "RECORDER")
-                color: recorderControls.item?.recording ? Colors.red : Colors.cyan
+                    ? liveMic.headline : (recorderControls.item?.headline || "RECORDER")
+                color: recorderControls.item?.recording || liveMic.phase === "live" ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -5447,11 +5447,27 @@ PanelWindow {
             }
         }
 
+        MediaDeckPx7Live {
+            id: liveMic
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7LiveControls" : ""
+            visible: allowed
+            allowed: moduleFace.showsTransport && deck.menuOpen && deck.recorderControlsReady
+                && deck.recorderLiveMode && !deck.recorderTakeBrowserOpen
+                && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
+                && sideRecorderCapture.phase === "idle" && !recorderControls.item?.playing
+            material: deck.plasticMaterial
+            x: 10
+            y: takeReel.regionTop
+            width: Math.max(0, moduleFace.width - 20)
+            height: Math.max(0, takeReel.regionBottom - y)
+            z: 1
+        }
+
         // Only the recorder player responds to its own jog wheel.
         Canvas {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
-            visible: moduleFace.showsTransport
+            visible: moduleFace.showsTransport && !liveMic.visible
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6

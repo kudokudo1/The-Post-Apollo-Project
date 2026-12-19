@@ -115,6 +115,8 @@ class SpeakerMix:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump({"version": 1, "prefix": self.prefix, "output": output,
+                           "inputs": {key: {"id": ref[0], "serial": str(ref[1])}
+                                      for key, ref in self.capture.items()},
                            "strips": {key: {"id": ref[0], "serial": str(ref[1])}
                                       for key, ref in self.playback.items()}}, stream)
             # Publish complete content without replacing another session.

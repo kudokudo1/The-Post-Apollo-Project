@@ -9289,18 +9289,28 @@ PanelWindow {
                         enabled: deck.transportMode === "mpd"
                     }
 
-                    EngravedPlasticDivider {
-                        objectName: "mediaDeckSelectPlaybackDivider"
-                        x: -controlSection.leftInset
-                        y: transportGrid.y - 5
-                        width: parent.width + controlSection.leftInset + controlSection.rightInset
+                    component ControlBayCrease: EngravedPlasticDivider {
+                        // Both cuts end six pixels in from the chassis edge,
+                        // outside the horizontal limit of the control row.
+                        readonly property real railReach: Math.max(0, deck.contentInset - 6)
+                        x: -controlSection.leftInset - railReach
+                        width: controlKeys.width + controlSection.leftInset + controlSection.rightInset + 2 * railReach
                         height: 1
+                        z: -.5
                         visible: deck.moldedTransportControls
                         enabled: false
                         Accessible.ignored: true
                         material: deck.housingMaterial
                         ink: deck.housingMaterial.highlight
                         glowActive: false
+                    }
+                    ControlBayCrease {
+                        objectName: "mediaDeckSearchNavigationDivider"
+                        y: browserControls.y + browserControls.searchControlsBottom + 5
+                    }
+                    ControlBayCrease {
+                        objectName: "mediaDeckSelectPlaybackDivider"
+                        y: transportGrid.y - 5
                     }
 
                     Item {

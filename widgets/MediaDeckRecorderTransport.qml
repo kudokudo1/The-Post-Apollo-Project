@@ -53,6 +53,7 @@ Item {
     property var material: null
     property color capColor: Colors.black
     property real panelFaceHeight: height
+    readonly property int keyRowEnd: 3 * controls.slotWidth
     property var recordPort: null
     readonly property bool recording: recordPort?.recording === true
     readonly property bool capturePaused: recordPort?.paused === true

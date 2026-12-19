@@ -194,6 +194,7 @@ PanelWindow {
 
     component ExternalHoverBleed: Canvas {
         property bool pressedPaint: false
+        property bool fillFace: true
         readonly property color interactionTint: pressedPaint ? Colors.magenta : deck.externalHoverOrange
         onInteractionTintChanged: if (visible) requestPaint()
         property real corner: 3
@@ -225,7 +226,8 @@ PanelWindow {
             ctx.lineTo(l, t+c);
             ctx.quadraticCurveTo(l, t, l+c, t);
             ctx.closePath();
-            deck.paintExternalHoverBleed(ctx, interactionTint, { top: t, bottom: b, pressed: pressedPaint });
+            deck.paintExternalHoverBleed(ctx, interactionTint,
+                fillFace ? { top: t, bottom: b, pressed: pressedPaint } : null);
         }
     }
     // One face texture, shared by the two screen pockets and the search glass.
@@ -3801,8 +3803,11 @@ PanelWindow {
                 if (direction > 0) return Qt.point(x, y);
                 // Include the full rotated seat, not just the circular minus cap.
                 const clearance = Math.ceil(seatWidth * 0.72) + 6;
-                return Qt.point(Math.min(x + 8, moduleFace.width - clearance),
-                    Math.min(y + 10, recorderControls.y - clearance));
+                const stopRight = recorderControls.item?.keyRowEnd ?? 3 * (Math.floor(recorderControls.width / 4) + 2);
+                const stopEdge = recorderControls.x + stopRight;
+                const gapCenter = (stopEdge + px7LevelMeters.x) / 2;
+                return Qt.point(Math.min(gapCenter, moduleFace.width - clearance),
+                    recorderControls.y - clearance);
             }
             readonly property point upperCenter: keyCenter(1)
             readonly property point lowerCenter: keyCenter(-1)
@@ -3889,28 +3894,43 @@ PanelWindow {
                         }
                         Rectangle {
                             anchors.fill: parent
+                            id: skipCap
+                            objectName: takeSkip.modelData > 0 ? "mediaDeckPx7PlusCap" : "mediaDeckPx7MinusCap"
                             anchors.topMargin: takeSkip.pressed ? 4 : 2
                             anchors.leftMargin: 2
                             anchors.rightMargin: 2
                             anchors.bottomMargin: 2
                             radius: width / 2
-                            border.color: takeSkip.hovered ? "#bcaec8" : "#887892"
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: takeSkip.pressed ? "#5b5062" : "#9c8da5" }
-                                GradientStop { position: 1; color: takeSkip.pressed ? "#362a3d" : "#5b4e65" }
+                            color: Colors.black
+                            readonly property color reactiveInk: takeSkip.pressed ? Colors.magenta
+                                : takeSkip.hovered ? deck.externalHoverOrange : "#887892"
+                            readonly property color symbolInk: takeSkip.available
+                                ? (takeSkip.pressed || takeSkip.hovered ? reactiveInk : "#24172b") : "#54495e"
+                            border.color: reactiveInk
+                            gradient: takeSkip.pressed ? null : skipMetal
+                            Gradient {
+                                id: skipMetal
+                                GradientStop { position: 0; color: "#9c8da5" }
+                                GradientStop { position: 1; color: "#5b4e65" }
+                            }
+                            ExternalHoverBleed {
+                                corner: skipCap.radius
+                                pressedPaint: takeSkip.pressed
+                                fillFace: false
+                                visible: takeSkip.available && (takeSkip.hovered || takeSkip.pressed)
                             }
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: Math.round(parent.width * 0.49)
                                 height: 1
-                                color: takeSkip.available ? "#24172b" : "#54495e"
+                                color: skipCap.symbolInk
                             }
                             Rectangle {
                                 visible: takeSkip.modelData > 0
                                 anchors.centerIn: parent
                                 width: 1
                                 height: Math.round(parent.width * 0.49)
-                                color: takeSkip.available ? "#24172b" : "#54495e"
+                                color: skipCap.symbolInk
                             }
                         }
                     }

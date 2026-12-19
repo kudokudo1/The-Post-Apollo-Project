@@ -13,7 +13,12 @@ PanelWindow {
     required property var appWindow
     property var dockScreen: null
     property real dockTopReservation: 0
-    readonly property var sourceScreen: deckWindow?.menuOpen ? deckWindow.screen : null
+    property rect deckLauncherFace: Qt.rect(0,0,0,0)
+    property rect appLauncherFace: Qt.rect(0,0,0,0)
+    readonly property var sourceScreen: deckWindow?.screen ?? null
+    readonly property bool deckOpen: deckWindow?.menuOpen === true
+    readonly property bool appOpen: appWindow?.menuOpen === true
+    readonly property bool dockOnSource: !!sourceScreen && dockScreen === sourceScreen
     readonly property var patchRegistry: deckWindow?.patchRegistry ?? null
     readonly property string appSocketKey: "app-control:empress-out"
     readonly property string appPlugKey: "app-control:empress-plug"
@@ -41,7 +46,21 @@ PanelWindow {
 
     // A right-facing App Control port and a left-facing Receiver port must
     // have real air between them. Do not draw across overlapped windows.
-    readonly property bool sameOutput: !!sourceScreen && appWindow?.menuOpen === true && appWindow.screen === sourceScreen
+    readonly property bool sameOutput: !!sourceScreen && appOpen && appWindow.screen === sourceScreen
+    readonly property bool paired: intent !== null && appHomeAvailable && receiverHomeAvailable
+        && !appGrip.parked && !receiverGrip.parked && !appGrip.pulled && !receiverGrip.pulled
+    readonly property bool verifiedSeatedPair: paired && fullPatch
+    property string lastPairOutput: ""
+    property string lastPairStream: ""
+    function rememberVisiblePair() {
+        if (!verifiedSeatedPair) return;
+        lastPairOutput = sourceScreen?.name ?? "";
+        lastPairStream = streamId;
+    }
+    onVerifiedSeatedPairChanged: rememberVisiblePair()
+    readonly property bool dockPair: paired && dockOnSource && lastPairOutput !== ""
+        && lastPairOutput === sourceScreen?.name && lastPairStream === streamId
+        && (!appWindow?.screen || appWindow.screen === sourceScreen)
     readonly property bool attachedSource: intent !== null && sameOutput && pointOnOutput(appLip)
         && appOwnHeadVisible
     readonly property bool unobstructed: pointOnOutput(receiverLip)
@@ -49,14 +68,14 @@ PanelWindow {
         && (!recorderBody.width || Math.max(appLip.y,receiverLip.y) + 15 < recorderBody.y
             || Math.min(appLip.y,receiverLip.y) - 15 > recorderBody.y + recorderBody.height
             || recorderBody.x + recorderBody.width < appLip.x || recorderBody.x > receiverLip.x)
-    readonly property bool fullPatch: attachedSource && unobstructed && receiverOwnHeadVisible
+    readonly property bool fullPatch: deckOpen && attachedSource && unobstructed && receiverOwnHeadVisible
     readonly property point tuckedAt: Qt.point(appLip.x - 4,
         Math.min(appFace.y + appTop + appFace.height - 8, appLip.y + Math.max(28,plugWidth + 6)))
-    readonly property bool appCanTuck: attachedSource && pointOnOutput(tuckedAt)
+    readonly property bool appCanTuck: deckOpen && attachedSource && pointOnOutput(tuckedAt)
         && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
     // A closed App Control is still logically attached. Keep its mate
     // visible at EMP IN and let the wire turn into the nearby deck edge.
-    readonly property bool receiverCanTuck: intent !== null && receiverHomeAvailable && !receiverGrip.parked
+    readonly property bool receiverCanTuck: deckOpen && intent !== null && receiverHomeAvailable && !receiverGrip.parked
         && (!sameOutput || !appOwnHeadVisible)
         && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
     readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
@@ -70,7 +89,7 @@ PanelWindow {
         speakerClear: false
         available: lead.sameOutput && lead.pointOnOutput(lead.appLip)
         occupant: lead.intent !== null && lead.appHomeAvailable && !appGrip.parked
-            && (lead.fullPatch || lead.appCanTuck) ? lead.appPlugKey : ""
+            && (lead.fullPatch || lead.appCanTuck || lead.deckDockMouth) ? lead.appPlugKey : ""
     }
     Binding {
         target: lead.deckWindow
@@ -90,10 +109,22 @@ PanelWindow {
     }
     function range(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
     function resetHeads() { if (appGrip) appGrip.parked = false; if (receiverGrip) receiverGrip.parked = false; }
-    onStreamIdChanged: resetHeads()
+    onStreamIdChanged: { resetHeads(); rememberVisiblePair(); }
+
+    readonly property var appDockMouth: dockPair && deckOpen && !appOpen
+        ? Cord.launcherMouth(appLauncherFace, receiverGrip.neck, sourceScreen) : null
+    readonly property var deckDockMouth: dockPair && !deckOpen && sameOutput
+        ? Cord.launcherMouth(deckLauncherFace, appGrip.neck, sourceScreen) : null
+    readonly property var closedPairRoute: dockPair && !deckOpen && !appOpen
+        ? Cord.launcherRun(appLauncherFace, deckLauncherFace, sourceScreen) : null
+    readonly property bool appLooseReturn: !deckOpen && sameOutput && attachedSource && appGrip.parked
+        && pointOnOutput(tuckedAt) && appLip.x + plugLength + 5 < sourceScreen.width
+    property real appReturnProgress: appLooseReturn ? 1 : 0
+    Behavior on appReturnProgress { NumberAnimation { duration: 210; easing.type: Easing.InOutCubic } }
 
     screen: sourceScreen
-    visible: fullPatch || appCanTuck || receiverCanTuck
+    visible: fullPatch || appCanTuck || receiverCanTuck || appLooseReturn
+        || !!deckDockMouth || !!closedPairRoute
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     focusable: false
@@ -117,9 +148,15 @@ PanelWindow {
         }
     }
 
-    readonly property var cordRoute: fullPatch ? Cord.solve(appGrip.neck, appGrip.outward,
-        receiverGrip.neck, receiverGrip.outward)
-        : appCanTuck ? Cord.solve(appGrip.neck, appGrip.outward, tuckedAt, Qt.point(1,0))
+    readonly property rect deckChassis: deckWindow?.externalCordChassis ?? Qt.rect(0,0,0,0)
+    readonly property var cordRoute: fullPatch ? (paired && deckChassis.width > 0
+        ? Cord.underCase(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward, deckChassis)
+        : Cord.solve(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward))
+        : closedPairRoute ? closedPairRoute
+        : deckDockMouth ? Cord.solve(appGrip.neck, appGrip.outward, deckDockMouth.point, deckDockMouth.outward)
+        : appDockMouth && receiverCanTuck
+            ? Cord.solve(appDockMouth.point, appDockMouth.outward, receiverGrip.neck, receiverGrip.outward)
+        : appCanTuck || appLooseReturn ? Cord.solve(appGrip.neck, appGrip.outward, tuckedAt, Qt.point(1,0))
         : receiverCanTuck ? Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
         : null
     MediaDeckRubberLead {
@@ -127,6 +164,10 @@ PanelWindow {
         readonly property var crop: Cord.bounds(lead.cordRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.cordRoute, x, y)
+        hiddenByCase: lead.fullPatch && lead.paired && lead.deckChassis.width > 0
+            ? Qt.rect(lead.deckChassis.x - x, lead.deckChassis.y - y,
+                lead.deckChassis.width, lead.deckChassis.height) : Qt.rect(0,0,0,0)
+        hiddenCaseCorner: lead.deckWindow?.externalCordChassisCorner ?? 0
         startScale: lead.scaleFactor
         endScale: lead.scaleFactor
         heldEnd: appGrip.pulled ? 1 : receiverGrip.pulled ? -1 : 0
@@ -163,14 +204,22 @@ PanelWindow {
         readonly property point outward: Qt.point(outwardSign,0)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
         readonly property point neutral: parked ? parkedSeat : mountSeat
-        readonly property point paintedSeat: pulled ? movingSeat : neutral
+        readonly property point paintedSeat: {
+            if (pulled) return movingSeat;
+            if (!parked || outwardSign < 0 || lead.appReturnProgress <= 0) return neutral;
+            const targetX = lip.x + lead.plugWidth * .45;
+            const targetY = lead.tuckedAt.y;
+            return Qt.point(neutral.x + (targetX - neutral.x) * lead.appReturnProgress,
+                neutral.y + (targetY - neutral.y) * lead.appReturnProgress);
+        }
         readonly property point neck: Qt.point(paintedSeat.x + outwardSign * 42 * lead.scaleFactor, paintedSeat.y)
         x: neutral.x + (outwardSign > 0 ? 0 : -width)
         y: neutral.y - height / 2
         width: lead.plugLength
         height: lead.plugWidth
         enabled: lead.fullPatch
-        visible: outwardSign === 1 ? lead.fullPatch || lead.appCanTuck : lead.fullPatch || lead.receiverCanTuck
+        visible: outwardSign === 1 ? lead.fullPatch || lead.appCanTuck || lead.appLooseReturn || !!lead.deckDockMouth
+            : lead.fullPatch || lead.receiverCanTuck
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)
         pointerSpace: lead.contentItem

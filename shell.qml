@@ -974,6 +974,7 @@ PanelWindow {
         // App Launcher
 
         Item {
+            id: appLauncherHost
             width: appLauncherButton.implicitWidth
             height: appLauncherButton.implicitHeight
 
@@ -2028,6 +2029,10 @@ PanelWindow {
             && shellRoot.exclusionMode !== ExclusionMode.Ignore
             ? Math.max(0, shellRoot.margins.top + (shellRoot.exclusionMode === ExclusionMode.Auto
                 ? shellRoot.height : shellRoot.exclusiveZone)) : 0
+        deckLauncherFace: sharedMediaDock.visible
+            ? Qt.rect(shellRoot.margins.left + leftModules.x + sharedMediaDock.x,
+                shellRoot.margins.top + leftModules.y + sharedMediaDock.y,
+                sharedMediaDock.width, sharedMediaDock.height) : Qt.rect(0, 0, 0, 0)
         mixerLauncherFace: sharedVolumeDock.visible
             ? Qt.rect(shellRoot.margins.left + rightModules.x + sharedVolumeDock.x,
                 shellRoot.margins.top + rightModules.y + sharedVolumeDock.y,
@@ -2056,6 +2061,7 @@ PanelWindow {
     MediaDeckSystemMonitorLead {
         id: weatherRadioLead
         weatherLink: true
+        deckLauncherFace: systemMonitorLead.deckLauncherFace
         deckWindow: sharedMediaDock.systemMonitorDeck
         mixerWindow: weatherStationWindow
         dockScreen: systemMonitorLead.dockScreen
@@ -2076,6 +2082,11 @@ PanelWindow {
     MediaDeckAppEmpressLead {
         deckWindow: sharedMediaDock.systemMonitorDeck
         appWindow: appControlHost.window
+        deckLauncherFace: systemMonitorLead.deckLauncherFace
+        appLauncherFace: appLauncherButton.visible
+            ? Qt.rect(shellRoot.margins.left + leftModules.x + appLauncherHost.x + appLauncherButton.x,
+                shellRoot.margins.top + leftModules.y + appLauncherHost.y + appLauncherButton.y,
+                appLauncherButton.width, appLauncherButton.height) : Qt.rect(0,0,0,0)
         dockScreen: systemMonitorLead.dockScreen
         dockTopReservation: systemMonitorLead.dockTopReservation
     }

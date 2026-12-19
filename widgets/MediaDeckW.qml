@@ -90,6 +90,11 @@ PanelWindow {
     // placed inside the bar's exclusive zone; its drag preview ignores it.
     property real desktopTopReservation: 0
     readonly property real dragScreenTop: margins.top + Math.max(0, desktopTopReservation)
+    // Physical chassis, excluding the transparent shadow and sidecar surfaces.
+    readonly property rect externalCordChassis: menuOpen
+        ? Qt.rect(margins.left + deckFrame.x, dragScreenTop + deckFrame.y,
+            deckFrame.width, deckFrame.height) : Qt.rect(0, 0, 0, 0)
+    readonly property real externalCordChassisCorner: housingCornerCut
     readonly property point systemMonitorPlugAxis: deck.plugExitVector(mixerTopJack.objectName)
     readonly property point weatherRadioPlugAxis: deck.plugExitVector(weatherRadioJack?.objectName ?? "")
     readonly property bool systemMonitorPlugInHand:

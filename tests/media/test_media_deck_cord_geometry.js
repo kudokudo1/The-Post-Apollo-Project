@@ -64,3 +64,40 @@ test("small frame-to-frame contact motion has bounded geometry, without a minimu
     assert.equal(solve(p(8,8),p(0,1),p(8,8),p(0,-1)),null);
     assert.equal(svg(null),"");
 });
+
+test("carries both real neck tangents through a continuous, padded under-case waypoint", () => {
+    for (const [a,b] of [[p(280,30),p(340,95)], [p(40,60),p(340,75)], [p(20,80),p(20,220)]]) {
+        const outer = {x:80,y:40,width:160,height:200};
+        const u = p(0,-1), v = p(-1,0);
+        const runs = context.underCase(a,u,b,v,outer);
+        assert.equal(runs.length,2);
+        near(runs[0].a,a); near(runs[1].b,b);
+        near(runs[0].b,runs[1].a);
+        near(normalize(minus(runs[0].c0,a)),u);
+        near(normalize(minus(runs[1].c3,b)),v);
+        near(normalize(minus(runs[0].b,runs[0].c3)),normalize(minus(runs[1].c0,runs[1].a)));
+        assert.ok(runs[0].b.x >= 98 && runs[0].b.x <= 222);
+        assert.ok(runs[0].b.y >= 58 && runs[0].b.y <= 222);
+        assert.equal((svg(runs).match(/ C /g) || []).length,4);
+        assert.equal((svg(runs).match(/M /g) || []).length,1);
+        const clip = bounds(runs,10);
+        for (const q of runs.flatMap(segments))
+            assert.ok(q.x >= clip.x+10 && q.x <= clip.x+clip.width-10
+                && q.y >= clip.y+10 && q.y <= clip.y+clip.height-10);
+    }
+});
+
+test("closed endpoints use real dock lips and leave through the underside when both are closed", () => {
+    const screen = {width:600,height:400};
+    const left = {x:50,y:8,width:45,height:36}, right = {x:430,y:8,width:41,height:36};
+    const side = context.launcherMouth(left,p(420,18),screen);
+    near(side.point,p(94,18)); near(side.outward,p(1,0));
+    const bottom = context.launcherMouth(left,p(60,200),screen);
+    near(bottom.point,p(60,43)); near(bottom.outward,p(0,1));
+    const joined = context.launcherRun(left,right,screen);
+    near(joined.a,p(88,43)); near(joined.b,p(437,43));
+    near(normalize(minus(joined.c0,joined.a)),p(0,1));
+    near(normalize(minus(joined.c3,joined.b)),p(0,1));
+    assert.equal(context.launcherRun(left,{x:590,y:8,width:4,height:36},screen),null);
+    assert.equal(context.launcherRun(left,left,screen),null);
+});

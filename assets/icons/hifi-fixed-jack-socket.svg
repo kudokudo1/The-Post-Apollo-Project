@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 26">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#443B4A"/><stop offset=".22" stop-color="#B4AEB8"/>
+      <stop offset=".46" stop-color="#E0D9E1"/><stop offset=".68" stop-color="#77707E"/>
+      <stop offset="1" stop-color="#2E2636"/>
+    </linearGradient>
+    <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#100916"/><stop offset="1" stop-color="#3A2F43"/>
+    </linearGradient>
+  </defs>
+  <!-- Mounting seat and exposed metal collar use the Hi-Fi plug palette. -->
+  <ellipse cx="10.7" cy="13.2" rx="10" ry="12" fill="url(#seat)"/>
+  <ellipse cx="11" cy="12.9" rx="8.45" ry="10.35" fill="url(#metal)" stroke="#201726" stroke-width=".8"/>
+  <ellipse cx="11.1" cy="13.1" rx="5.15" ry="6.65" fill="#0A050D" stroke="#423548" stroke-width=".9"/>
+  <path d="M5.1 10.8c.5-3.7 2.4-6 5.2-6.4" fill="none" stroke="#E0D9E1" stroke-width=".8" opacity=".76"/>
+  <path d="M8.3 17.1q2.95 2.7 5.8-1" fill="none" stroke="#65596C" stroke-width=".65" opacity=".75"/>
+</svg>

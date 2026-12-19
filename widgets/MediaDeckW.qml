@@ -5619,6 +5619,47 @@ PanelWindow {
                 borderVisible: false
                 clip: true
 
+                // Fixed receptacles in the plastic, independent of any plug or route.
+                Rectangle {
+                    id: receiverSocketBank
+                    objectName: "mediaDeckReceiverSocketBank"
+                    parent: receiverSection
+                    anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
+                    readonly property int sockets: 6
+                    readonly property int columns: height >= 112 ? 1 : 2
+                    readonly property int rows: Math.ceil(sockets / columns)
+                    readonly property int spacing: columns === 1 ? 3 : 2
+                    readonly property int socketHeight: Math.min(20,
+                        Math.max(4, Math.floor((height - 6 - (rows - 1) * spacing) / rows)))
+                    readonly property int socketWidth: Math.max(4, Math.round(socketHeight * 22 / 26))
+                    width: 8 + columns * socketWidth + (columns - 1) * spacing
+                    height: Math.max(0, receiverSection.height - 12)
+                    visible: receiverSection.visible && height >= 20
+                    enabled: false
+                    radius: 3
+                    color: "#170e1d"
+                    border.width: 1
+                    border.color: deck.housingMaterial.edge
+
+                    Grid {
+                        anchors.centerIn: parent
+                        columns: receiverSocketBank.columns
+                        spacing: receiverSocketBank.spacing
+                        Repeater {
+                            model: receiverSocketBank.sockets
+                            Image {
+                                required property int index
+                                objectName: "mediaDeckReceiverFixedSocket_" + index
+                                width: receiverSocketBank.socketWidth
+                                height: receiverSocketBank.socketHeight
+                                source: "../assets/icons/hifi-fixed-jack-socket.svg"
+                                sourceSize: Qt.size(width * 2, height * 2)
+                                smooth: true
+                            }
+                        }
+                    }
+                }
+
                 ShelfEngravedText {
                     objectName: "mediaDeckReceiverBayLabel"
                     anchors { left: parent.left; top: parent.top }

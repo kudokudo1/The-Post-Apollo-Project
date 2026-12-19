@@ -3697,8 +3697,9 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(px6ShiftLegend.y - y - px6Dial.preferredDiameter
-                    - px6FxStack.minimumStackHeight - 25, Math.max(88, width + 16)))
+                height: Math.max(0, Math.min(Math.max(88, width + 16),
+                    Math.max(58, px6ShiftLegend.y - y - px6Dial.preferredDiameter - px6FxStack.preferredStackHeight - 25),
+                    px6ShiftLegend.y - y - px6Dial.preferredDiameter - px6FxStack.minimumStackHeight - 25))
 
                 Canvas {
                     anchors.fill: parent
@@ -3894,13 +3895,14 @@ PanelWindow {
                 readonly property int keyGap: 5
                 readonly property int minimumKeyHeight: 20
                 readonly property int minimumStackHeight: titleHeight + titleGap + keyGap + 2 * minimumKeyHeight
-                readonly property int keyHeight: Math.max(0, Math.min(Math.round(width * 0.76),
+                readonly property int preferredStackHeight: titleHeight + titleGap + keyGap + 2 * px6Dial.preferredDiameter
+                readonly property int keyDiameter: Math.max(0, Math.min(Math.floor(width),
                     Math.floor((px6ShiftLegend.y - y - 7 - titleHeight - titleGap - keyGap) / 2)))
                 anchors.horizontalCenter: px6Dial.horizontalCenter
                 y: px6Dial.y + px6Dial.height + 8
                 width: px6Dial.width
-                height: titleHeight + titleGap + 2 * keyHeight + keyGap
-                visible: px6Dial.visible && keyHeight >= minimumKeyHeight
+                height: titleHeight + titleGap + 2 * keyDiameter + keyGap
+                visible: px6Dial.visible && keyDiameter >= minimumKeyHeight
 
                 ShelfEngravedText {
                     objectName: "mediaDeckPx6FxEngraving"
@@ -3922,9 +3924,10 @@ PanelWindow {
                         required property int index
                         required property string modelData
                         y: px6FxStack.titleHeight + px6FxStack.titleGap
-                            + index * (px6FxStack.keyHeight + px6FxStack.keyGap)
-                        width: px6FxStack.width
-                        height: px6FxStack.keyHeight
+                            + index * (px6FxStack.keyDiameter + px6FxStack.keyGap)
+                        x: (px6FxStack.width - width) / 2
+                        width: px6FxStack.keyDiameter
+                        height: width
                         PlaybackTransportKey {
                             id: fxKey
                             objectName: "mediaDeckPx6FxKey" + fxSlot.modelData
@@ -3936,6 +3939,7 @@ PanelWindow {
                             compactStateSpill: true
                             compactBrushedMetal: true
                             compactFlatMetal: true
+                            compactCircular: true
                             available: deck.mixerControlsReady && px6FxStack.visible
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData + " (unassigned)"
@@ -3944,7 +3948,7 @@ PanelWindow {
                             objectName: "mediaDeckPx6FxBadge" + fxSlot.modelData
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: fxKey.hiFiCapRest + (fxKey.compactEngaged ? fxKey.hiFiCapTravel : 0)
-                                + Math.floor((fxSlot.height - 7 - height) / 2)
+                                + Math.floor((fxSlot.height - 2 * fxKey.hiFiCapInset - height) / 2)
                             width: Math.min(30, fxSlot.width - 12)
                             height: Math.max(10, Math.min(15, fxSlot.height - 12))
                             radius: 2
@@ -3988,7 +3992,7 @@ PanelWindow {
                     + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
                 y: px6FaceControls.height - height
                 width: Math.min(54, deck.mixerScreenWidth)
-                height: Math.min(42, Math.floor(width * 0.80))
+                height: Math.min(38, Math.floor(width * 0.74))
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available

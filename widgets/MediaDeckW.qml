@@ -2104,22 +2104,27 @@ PanelWindow {
         }
     }
 
-    // Two noninteractive slide guides, with their ends buried under both shells.
+    // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
-        model: 2
+        model: 4
         delegate: Item {
             id: recorderSlideLink
             required property int index
-            objectName: index === 0 ? "mediaDeckPx7UpperSlideLink" : "mediaDeckPx7LowerSlideLink"
+            readonly property bool lower: index >= 2
+            readonly property bool companion: index % 2 === 1
+            readonly property int mainThickness: 20
+            readonly property int mainInset: 29
+            objectName: (lower ? "mediaDeckPx7LowerSlideLink" : "mediaDeckPx7UpperSlideLink")
+                + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
-            readonly property int edgeInset: 20
+            readonly property int edgeInset: companion ? mainInset - height - 3 : mainInset
             x: rightSidePanel.x + rightSidePanel.width - seatOverlap
-            y: rightSidePanel.y + (index === 0 ? edgeInset : rightSidePanel.height - edgeInset - height)
+            y: rightSidePanel.y + (!lower ? edgeInset : rightSidePanel.height - edgeInset - height)
             width: deck.recorderRevealGap + seatOverlap * 2
-            height: 13
+            height: companion ? 8 : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
             visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
-                && deck.recorderRevealGap > 0 && rightSidePanel.height >= 2 * (height + edgeInset)
+                && deck.recorderRevealGap > 0 && rightSidePanel.height >= 2 * (mainThickness + mainInset) + 4
             Rectangle {
                 x: 0
                 y: 2
@@ -2141,7 +2146,7 @@ PanelWindow {
                 }
                 Rectangle {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: 2
+                    height: recorderSlideLink.companion ? 1 : 2
                     color: "#231830"
                     opacity: 0.8
                 }

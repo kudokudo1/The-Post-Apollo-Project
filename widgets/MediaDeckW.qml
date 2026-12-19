@@ -3063,10 +3063,13 @@ PanelWindow {
         Math.max(10, Math.floor((sideMixerWidth - 116) / 4) + 10))
     readonly property real mixerJackOutCenter: sideMixerWidth - mixerJackRightInset - mixerJackPaintWidth / 2
     readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerWidth * 0.28)))
-    readonly property real mixerJackPitch: Math.max(0, Math.min(30,
+    readonly property real mixerCompactJackPitch: Math.max(0, Math.min(30,
         (sideMixerWidth - (10 + mixerScreenWidth + 3) - mixerJackRightInset + 2) / 6))
+    // Aim for the reference track pitch, but keep the mirrored screen column clear.
+    readonly property real mixerJackPitch: Math.max(mixerCompactJackPitch, Math.min(sideMixerWidth * 0.118,
+        (sideMixerWidth - mixerJackRightInset - 14 - (10 + mixerScreenWidth + 15)) / 5))
     readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
-    readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth, Math.floor(mixerJackPitch - 2)))
+    readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth - 2, Math.floor(mixerJackPitch - 2)))
 
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
     Item {
@@ -3806,6 +3809,10 @@ PanelWindow {
 
         FocusScope {
             id: px6FaceControls
+            // The reference row is 91% down the case. Both inset cap faces
+            // sit 1.5px above the centers of their mechanical key bounds.
+            readonly property real bottomKeyCenter: Math.min(height - 17,
+                Math.round(moduleFace.height * 0.91) - y + 1.5)
             property bool shiftKeyHeld: false
             onActiveFocusChanged: if (!activeFocus) shiftKeyHeld = false
             Keys.onPressed: event => {
@@ -4269,11 +4276,10 @@ PanelWindow {
             PlaybackTransportKey {
                 id: px6ShiftKey
                 objectName: "mediaDeckPx6ShiftKey"
-                x: Math.max(0, Math.round(deck.sideMixerWidth * 0.075)
-                    + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
-                y: px6FaceControls.height - height
+                x: Math.max(0, Math.round(moduleFace.width * 0.14 - width / 2 - px6FaceControls.x))
+                y: px6FaceControls.bottomKeyCenter - height / 2
                 width: Math.min(54, deck.mixerScreenWidth)
-                height: Math.min(38, Math.floor(width * 0.74))
+                height: Math.min(30, Math.floor(width * 0.74))
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available
@@ -4322,6 +4328,7 @@ PanelWindow {
                     fxTrackTop: px6FxStack.visible ? px6FxStack.y + px6FxStack.titleHeight + px6FxStack.titleGap : -1
                     fxTrackBottom: px6FxStack.visible ? px6FxStack.y + px6FxStack.height : -1
                     fxMeterTop: px6FxStack.visible ? Math.round(px6Dial.y + px6Dial.height / 2) : -1
+                    bottomKeyCenter: px6FaceControls.bottomKeyCenter
                     jackPitch: deck.mixerJackPitch
                     firstJackCenter: deck.mixerJackFirstCenter - px6FaceControls.x
                     outputJackCenter: deck.mixerJackOutCenter - px6FaceControls.x

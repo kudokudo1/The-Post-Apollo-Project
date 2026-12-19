@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "ports": [
+    {
+      "id": "hifi:deck-out",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "Hi-Fi deck output"
+    },
+    {
+      "id": "px7:replay-out",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "PX-7 saved-take playback"
+    },
+    {
+      "id": "receiver:in-1",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 1"
+    },
+    {
+      "id": "receiver:in-2",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 2"
+    },
+    {
+      "id": "receiver:in-3",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 3"
+    },
+    {
+      "id": "receiver:in-4",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 4"
+    },
+    {
+      "id": "receiver:in-5",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 5"
+    },
+    {
+      "id": "receiver:in-6",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 6"
+    },
+    {
+      "id": "receiver:in-7",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Receiver input 7"
+    },
+    {
+      "id": "px6:system-monitor",
+      "direction": "control",
+      "signal": "monitor-control",
+      "label": "System output control (not a patch input)"
+    }
+  ]
+}

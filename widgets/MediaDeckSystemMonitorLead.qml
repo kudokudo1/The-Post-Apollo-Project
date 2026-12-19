@@ -120,7 +120,7 @@ PanelWindow {
     readonly property bool freeRun: mixerGrip.parked || mixerPlugPulled || sourcePlugLoose || sourcePlugInHand
     readonly property bool directRoute: sourceVisible && (hasFit
         ? (fitted || mixerPlugPulled)
-        : ((mixerOnSource && mixerGrip.parked) || mixerPlugPulled
+        : ((mixerOnSource && mixerGrip.parked) || (mixerOnSource && mixerPlugPulled)
             || (homeAvailable && mixerOnSource && pointOnSource(mixerPoint)
                 && (deckChassis.width > 0 || freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
                     && (weatherLink || sourcePoint.y >= mixerPoint.y + 12))))))
@@ -215,10 +215,13 @@ PanelWindow {
     }
     readonly property bool paintsClosed: closingToHost && pointOnSource(closedSource)
     readonly property bool paintsPlug: mixerPlugVisible || paintsClosed
-    readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
+    readonly property bool mixerPlugVisible: (directRoute || !!providerLooseTail) && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
-        : hasFit ? Qt.point(-1, -1) : mixerGrip.parked ? mixerGrip.beltSeat : homeMixerSeat
+        : hasFit ? Qt.point(-1, -1) : providerLooseTail
+            ? (mixerGrip.launcherParked ? mixerGrip.launcherSeat
+                : Qt.point(providerLooseTail.b.x + mixerGrip.neckDepth, providerLooseTail.b.y))
+            : mixerGrip.parked ? mixerGrip.beltSeat : homeMixerSeat
     readonly property point movingMixerSeat: mixerPlugPulled
         ? (mixerGrip.magnet ? patchRegistry.fittedSeat(mixerGrip.magnet, plugScale, false) : mixerGrip.dragSeat)
         : restingMixerSeat
@@ -343,7 +346,9 @@ PanelWindow {
                 overlay.movingMixerMouth.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
-        readonly property var geometry: overlay.closedPairRoute ?? overlay.providerLooseTail ?? (overlay.underOpenDeck
+        readonly property var geometry: overlay.closedPairRoute ?? (overlay.providerLooseTail
+            ? CordGeometry.solve(overlay.providerLooseTail.a, Qt.point(0, 1),
+                overlay.movingMixerMouth, overlay.plugAxis) : null) ?? (overlay.underOpenDeck
             ? CordGeometry.underCase(sourceJoin, overlay.sourceAxis, destinationJoin, overlay.plugAxis, overlay.deckChassis)
             : overlay.paintsClosed
                 ? CordGeometry.solve(sourceJoin, overlay.localizing ? Qt.point(0, 1) : overlay.deckDockMouth?.outward,
@@ -383,7 +388,7 @@ PanelWindow {
                 objectName: overlay.weatherLink ? "weatherStationPulledRadioPlugContactPin" : "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
-                visible: (overlay.mixerPlugPulled || mixerGrip.parked)
+                visible: (overlay.mixerPlugPulled || mixerGrip.parked || !!overlay.providerLooseTail)
                     && !mixerGrip.magnet && !overlay.fitted
             }
             MediaDeckJackBarrel {
@@ -416,6 +421,8 @@ PanelWindow {
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
         property bool parked: false
         property point parkedSeat
+        property bool launcherParked: false
+        property point launcherSeat
         property var beltTrip: null
         property real beltProgress: 0
         readonly property point beltSeat: beltTrip
@@ -510,6 +517,15 @@ PanelWindow {
         }
         onPullEnded: (position, dropped) => {
             if (!dropped) { magnet = null; return; }
+            if (overlay.providerLooseTail && !magnet) {
+                const face = overlay.mixerLauncherFace;
+                launcherParked = dragSeat.y > face.y + face.height + 10
+                    && Math.hypot(dragSeat.x - face.x - face.width/2, dragSeat.y - face.y - face.height) > 25;
+                launcherSeat = dragSeat;
+                magnet = null;
+                return;
+            }
+            launcherParked = false;
             const socket = overlay.mixerPoint;
             const snapsHome = overlay.mixerOnSource && overlay.homeAvailable && (Math.hypot(dragSeat.x - socket.x, dragSeat.y - socket.y) <= 9
                 || Math.hypot(position.x - socket.x, position.y - socket.y) <= 9);

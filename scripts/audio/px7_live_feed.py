@@ -206,6 +206,27 @@ class LiveFeed:
             SpeakerMix._stop(self.process)
 
 
+def observed_mic(session, selection):
+    entries = session.graph()
+    if selection == "default":
+        inspected = session.command("wpctl", "inspect", "@DEFAULT_AUDIO_SOURCE@")
+        match = re.match(r"\s*id ([0-9]+),", inspected)
+        if not match:
+            return None
+        rows = [row for row in microphones(entries) if row["id"] == int(match[1])]
+        if len(rows) != 1:
+            return None
+        selection = props(rows[0]).get("object.serial")
+    wanted = serial(selection)
+    found = exact_mic(entries, wanted)
+    text = session.command("wpctl", "get-volume", str(found["id"]))
+    if not re.fullmatch(r"Volume: [0-9]+(?:\.[0-9]+)?\s*", text):
+        return None
+    if signature(exact_mic(session.graph(), wanted)) != signature(found):
+        return None
+    return str(wanted)
+
+
 def emit(state, **values):
     print(json.dumps({"state": state, **values}), flush=True)
 
@@ -215,8 +236,16 @@ def main():
     action = arg.add_mutually_exclusive_group(required=True)
     action.add_argument("--list", action="store_true")
     action.add_argument("--mic", type=serial)
+    action.add_argument("--mic-status", metavar="SERIAL_OR_DEFAULT")
     cli = arg.parse_args()
     session = UserGraph()
+    if cli.mic_status:
+        try:
+            ready = observed_mic(session, cli.mic_status)
+        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError):
+            ready = None
+        emit("mic-status", request=cli.mic_status, serial=ready)
+        return
     if cli.list:
         entries = session.graph()
         payload = [{"serial": str(props(row)["object.serial"]),

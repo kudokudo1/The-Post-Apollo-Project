@@ -8,6 +8,46 @@ Item {
     required property bool allowed
     required property var material
 
+    property string observedMic: ""
+    property string verifiedMic: ""
+    property int observationEpoch: 0
+    readonly property bool micReady: !!observedMic && !!verifiedMic
+    function probeMic() {
+        if (!observedMic || observation.running) return;
+        observation.epoch = observationEpoch;
+        observation.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/px7_live_feed.py"),
+                          "--mic-status", observedMic]);
+    }
+    onObservedMicChanged: {
+        observationEpoch++;
+        verifiedMic = "";
+        micExpiry.stop();
+        probeMic();
+    }
+    Timer { id: micExpiry; interval: 1900; onTriggered: live.verifiedMic = "" }
+    Timer { interval: 950; repeat: true; running: !!live.observedMic; onTriggered: live.probeMic() }
+    Process {
+        id: observation
+        property int epoch: -1
+        stdout: SplitParser {
+            onRead: function (line) {
+                if (!live.observedMic || live.observationEpoch !== observation.epoch) return;
+                try {
+                    const result = JSON.parse(line);
+                    if (result.state !== "mic-status" || result.request !== live.observedMic) return;
+                    live.verifiedMic = typeof result.serial === "string"
+                        && /^[1-9][0-9]{0,19}$/.test(result.serial) ? result.serial : "";
+                    if (live.verifiedMic) micExpiry.restart();
+                } catch (_) {}
+            }
+        }
+        onExited: (code, status) => {
+            if (live.observationEpoch !== observation.epoch) Qt.callLater(live.probeMic);
+            else if (code || status) live.verifiedMic = "";
+        }
+    }
+
+
     property var choices: []
     property string selected: ""
     property bool target: false

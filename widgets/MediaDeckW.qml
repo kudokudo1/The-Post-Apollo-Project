@@ -1867,6 +1867,7 @@ PanelWindow {
 
     MediaDeckTakeCapture {
         id: sideRecorderCapture
+        objectName: "mediaDeckTakeCapture"
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         readonly property var replayOwner: rightSidePanel.item?.transport
         replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
@@ -5681,6 +5682,13 @@ PanelWindow {
                 && deck.recorderLiveMode && !deck.recorderTakeBrowserOpen
                 && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 && sideRecorderCapture.phase === "idle" && !recorderControls.item?.playing
+            readonly property bool micRecording: sideRecorderCapture.busy && sideRecorderCapture.phase === "recording"
+                && !!sideRecorderCapture.verifiedMicSerial
+            observedMic: !moduleFace.showsTransport || !deck.menuOpen || !deck.recorderControlsReady ? ""
+                : sideRecorderCapture.verifiedMicSerial || (deck.recorderLiveMode ? selected : "default")
+            readonly property bool micActive: micReady && ((micRecording
+                && verifiedMic === sideRecorderCapture.verifiedMicSerial)
+                || (phase === "live" && verifiedMic === selected))
             material: deck.plasticMaterial
             x: 10
             y: takeReel.regionTop
@@ -6814,14 +6822,18 @@ PanelWindow {
             y: Math.round(moduleFace.height * 0.69 - height / 2)
             readonly property bool inset: recorderMicPicker.pressed
             readonly property bool engaged: inset || deck.recorderInputPickerOpen
-            readonly property bool lit: engaged || (recorderMicPicker.enabled && recorderMicPicker.containsMouse)
-            readonly property color ink: engaged ? Colors.magenta : Colors.orange
+            readonly property bool hovering: recorderMicPicker.enabled && recorderMicPicker.containsMouse
+            readonly property bool signalReady: liveMic.micReady
+            readonly property bool signalActive: liveMic.micActive
+            readonly property bool lit: engaged || hovering || signalReady
+            readonly property color ink: engaged ? Colors.magenta : hovering ? Colors.orange : Colors.green
             readonly property color raisedFace: engaged
                 ? Qt.tint("#3b2d42", Qt.alpha(Colors.magenta, .08)) : "#3b2d42"
             readonly property color face: inset ? Qt.darker(raisedFace, 1.22) : raisedFace
             onWidthChanged: requestPaint()
             onInkChanged: requestPaint()
             onLitChanged: requestPaint()
+            onSignalActiveChanged: requestPaint()
             onFaceChanged: requestPaint()
             onInsetChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
@@ -6853,15 +6865,26 @@ PanelWindow {
                     const spill = ctx.createRadialGradient(r, center, litRadius - 2.5,
                                                            r, center, litRadius + 1.4);
                     spill.addColorStop(0, Qt.alpha(ink, 0));
-                    spill.addColorStop(0.65, Qt.alpha(ink, inset ? 0.39 : 0.38));
+                    spill.addColorStop(0.65, Qt.alpha(ink, inset ? 0.39 : !engaged && !hovering ? 0.24 : 0.38));
                     spill.addColorStop(1, Qt.alpha(ink, 0));
                     circle(r, center, litRadius + 1.4);
                     ctx.fillStyle = spill;
                     ctx.fill();
                     circle(r, center, litRadius);
-                    ctx.strokeStyle = Qt.alpha(ink, inset ? 0.90 : 0.78);
+                    ctx.strokeStyle = Qt.alpha(ink, inset ? 0.90 : !engaged && !hovering ? 0.55 : 0.78);
                     ctx.lineWidth = 0.85;
                     ctx.stroke();
+                }
+
+                if (signalActive) {
+                    const activeHalo = ctx.createRadialGradient(r, center, Math.max(0, litRadius - 3.8),
+                                                                 r, center, litRadius + 2.4);
+                    activeHalo.addColorStop(0, "transparent");
+                    activeHalo.addColorStop(0.63, Qt.alpha(Colors.omnitrix, .70));
+                    activeHalo.addColorStop(1, "transparent");
+                    circle(r, center, litRadius + 2.4);
+                    ctx.fillStyle = activeHalo;
+                    ctx.fill();
                 }
 
                 const pitch = Math.max(2.4, width / 6.8);
@@ -6908,6 +6931,8 @@ PanelWindow {
             activeFocusOnTab: enabled
             Accessible.role: Accessible.Button
             Accessible.name: "PX-7 microphone: choose the Record source"
+            Accessible.description: recorderGrille.signalActive ? "Microphone in use"
+                : recorderGrille.signalReady ? "Microphone available" : "No verified microphone signal"
             Accessible.onPressAction: openRecordSource()
             Keys.onReturnPressed: openRecordSource()
             Keys.onEnterPressed: openRecordSource()

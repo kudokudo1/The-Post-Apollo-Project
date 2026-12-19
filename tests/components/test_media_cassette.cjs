@@ -125,17 +125,30 @@ test('missing times are not invented; observed playing can animate unknown-durat
     assert.equal(project(loaded,{...session,elapsed:'300'},true,'shared').positionSeconds,200);
 });
 
-test('actual deck uses loaded-only read-only artwork; the separate Empress rail stays in Empress', () => {
-    const deck=read('widgets/MediaDeckW.qml');
+test('deck keeps the bay and source readout mounted but only loads real cassette artwork', () => {
+    const deck = read('widgets/MediaDeckW.qml');
+    const bay = read('components/MediaCassetteBay.qml');
     assert.match(deck,/CassetteState\.project\(\s*playbackController\.loaded, playbackController\.snapshot\?\.session/);
-    assert.match(deck,/id: loadedMp3Cassette[\s\S]*?active: deck\.menuOpen && deck\.mechanicalCassetteBay/);
-    assert.match(deck,/sourceComponent: MediaCassetteBay[\s\S]*?media: deck\.cassetteView/);
-    assert.match(deck,/id: radioCassette[\s\S]*?visible: deck\.transportMode === "mpd" && !deck\.mechanicalCassetteBay/);
-    assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[\s\S]*?visible: deck\.transportMode === "mpris"\s*enabled: visible/);
     const cassetteStart = deck.indexOf('objectName: "mediaDeckCassetteScreenPocket"');
+    const cassetteEnd = deck.indexOf('objectName: "mediaDeckReceiverBay"', cassetteStart);
     const railStart = deck.indexOf('id: empressAudioRail');
-    assert.ok(railStart > 0 && cassetteStart > railStart);
-    assert.doesNotMatch(deck.slice(cassetteStart), /id:\s*empressAudioRail|objectName:\s*"mediaDeckEmpressAudio_/);
+    assert.ok(railStart > 0 && cassetteStart > railStart && cassetteEnd > cassetteStart);
+    const cassette = deck.slice(cassetteStart, cassetteEnd);
+    const loaderStart = cassette.indexOf('id: loadedMp3Cassette');
+    const statusStart = cassette.indexOf('id: cassetteStatus');
+    assert.ok(loaderStart >= 0 && statusStart > loaderStart);
+    const loader = cassette.slice(loaderStart, statusStart);
+    assert.match(loader,/active: deck\.menuOpen\s*\n\s*visible: active/);
+    assert.match(loader,/sourceComponent: MediaCassetteBay[\s\S]*?media: deck\.cassetteView/);
+    const status = cassette.slice(statusStart);
+    assert.match(status,/x: Math\.min\(parent\.width, loadedMp3Cassette\.x/);
+    assert.match(status,/width: Math\.max\(0, parent\.width - x\)/);
+    for (const label of ['RADIO','WEATHER','YOUTUBE','EMPRESS','LIBRARY'])
+        assert.ok(status.includes('"' + label + '"'), label + ' has a visible source label');
+    assert.match(bay,/readonly property bool loaded: !!media/);
+    assert.match(bay,/id: cassetteLoader\s*\n[\s\S]*?active: bay\.loaded && bay\.visible\s*\n\s*sourceComponent: MediaCassetteArtwork/);
+    assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[\s\S]*?visible: deck\.transportMode === "mpris"\s*enabled: visible/);
+    assert.doesNotMatch(cassette, /id:\s*empressAudioRail|objectName:\s*"mediaDeckEmpressAudio_/);
 });
 
 test('mechanical transport registers its pins to the approved cassette geometry', () => {
@@ -149,12 +162,14 @@ test('mechanical transport registers its pins to the approved cassette geometry'
     for (const name of ['MediaCassetteDoor','MediaCassetteTransport','MediaCassetteBay'])
         assert.ok(read('components/qmldir').includes(name + ' 1.0 ' + name + '.qml'));
 });
-test('lid has a fixed upper hinge, transparent face and observed-only engagement', () => {
+test('lid pivots outward from the fixed upper edge and only animates reels for observed playback', () => {
     const door = read('components/MediaCassetteDoor.qml');
     const bay = read('components/MediaCassetteBay.qml');
     assert.match(door,/origin\.x: face\.width \/ 2; origin\.y: 0/);
     assert.match(door,/axis\.x: 1; axis\.y: 0; axis\.z: 0/);
-    assert.match(door,/angle: -door\.angle/);
+    assert.match(door,/^\s*angle: door\.angle$/m);
+    assert.match(door,/color: "transparent"; border\.color: Qt\.alpha\(door\.ink/);
+    assert.match(bay,/hingeY: bay\.rearEdgeY < 0 \|\| bay\.fitScale <= 0 \? 9/);
     assert.match(bay,/engaged: loaded && playbackActive && lidClosed/);
     assert.match(bay,/onPlaybackActiveChanged: if \(playbackActive\) lidOpen = false/);
     assert.match(bay,/playing: bay\.engaged/);

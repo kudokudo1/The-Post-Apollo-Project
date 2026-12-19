@@ -339,6 +339,7 @@ PanelWindow {
     component RecessedScreenPocket: SectionFrame {
         id: pocket
         required property var housingPalette
+        property bool balancedSidewalls: false
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
         readonly property real outerLipOffset: 2
@@ -346,6 +347,9 @@ PanelWindow {
         readonly property color plasticHighlight: housingPalette.highlight
         readonly property color reflection: Qt.rgba(plasticHighlight.r,
             plasticHighlight.g, plasticHighlight.b, 0.44)
+
+        readonly property color sideReflection: Qt.alpha(reflection, 0.135)
+        readonly property real sideLipStrength: 0.915
 
         function cyan(alpha) {
             return Qt.rgba(borderColor.r, borderColor.g, borderColor.b,
@@ -358,7 +362,7 @@ PanelWindow {
             visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
 
-            // Keep the mitered inner walls and the directional material reflection.
+            // Preserve the vertical lighting; the cassette opts into matching sidewalls.
             ShapePath {
                 strokeWidth: -1
                 startX: 0; startY: 0
@@ -377,8 +381,8 @@ PanelWindow {
                 startX: 0; startY: 0
                 fillGradient: LinearGradient {
                     x1: 0; x2: pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: pocket.shadow }
-                    GradientStop { position: 0.12; color: pocket.shadow }
+                    GradientStop { position: 0; color: pocket.balancedSidewalls ? pocket.sideReflection : pocket.shadow }
+                    GradientStop { position: pocket.balancedSidewalls ? 0.13 : 0.12; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.inner }
@@ -390,7 +394,7 @@ PanelWindow {
                 startX: pocket.width; startY: 0
                 fillGradient: LinearGradient {
                     x1: pocket.width; x2: pocket.width - pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: Qt.alpha(pocket.reflection, 0.27) }
+                    GradientStop { position: 0; color: pocket.balancedSidewalls ? pocket.sideReflection : Qt.alpha(pocket.reflection, 0.27) }
                     GradientStop { position: 0.13; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
@@ -476,9 +480,9 @@ PanelWindow {
             parent: pocket.surfaceItem
             model: [
                 { side: "top", x: -2, y: -pocket.outerLipOffset, angle: 0, span: pocket.width + 4, strength: 0.83 },
-                { side: "right", x: pocket.width + pocket.outerLipOffset, y: -2, angle: 90, span: pocket.height + 4, strength: 1 },
+                { side: "right", x: pocket.width + pocket.outerLipOffset, y: -2, angle: 90, span: pocket.height + 4, strength: pocket.balancedSidewalls ? pocket.sideLipStrength : 1 },
                 { side: "bottom", x: pocket.width + 2, y: pocket.height + pocket.outerLipOffset, angle: 180, span: pocket.width + 4, strength: 1 },
-                { side: "left", x: -pocket.outerLipOffset, y: pocket.height + 2, angle: -90, span: pocket.height + 4, strength: 0.83 }
+                { side: "left", x: -pocket.outerLipOffset, y: pocket.height + 2, angle: -90, span: pocket.height + 4, strength: pocket.balancedSidewalls ? pocket.sideLipStrength : 0.83 }
             ]
             EngravedPlasticDivider {
                 required property var modelData
@@ -5672,6 +5676,7 @@ PanelWindow {
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
+                balancedSidewalls: true
                 housingPalette: deck.housingMaterial
                 width: parent.width
                 height: Math.round(

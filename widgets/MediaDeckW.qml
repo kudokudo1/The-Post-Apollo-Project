@@ -6070,16 +6070,23 @@ PanelWindow {
             x: Math.round(moduleFace.width * 0.12 - width / 2)
             y: Math.round(moduleFace.height * 0.69 - height / 2)
             readonly property bool inset: recorderMicPicker.pressed
-            readonly property color ink: inset || deck.recorderInputPickerOpen ? Colors.magenta : Colors.orange
+            readonly property bool engaged: inset || deck.recorderInputPickerOpen
+            readonly property bool lit: engaged || (recorderMicPicker.enabled && recorderMicPicker.containsMouse)
+            readonly property color ink: engaged ? Colors.magenta : Colors.orange
+            readonly property color raisedFace: engaged
+                ? Qt.tint("#3b2d42", Qt.alpha(Colors.magenta, .08)) : "#3b2d42"
+            readonly property color face: inset ? Qt.darker(raisedFace, 1.22) : raisedFace
             onWidthChanged: requestPaint()
             onInkChanged: requestPaint()
+            onLitChanged: requestPaint()
+            onFaceChanged: requestPaint()
             onInsetChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
                 const r = width / 2;
-                const center = r + (inset ? 0.65 : 0);
+                const center = r + (inset ? 1.25 : 0);
                 const litRadius = r - (inset ? 2.2 : 1.75);
                 function circle(x, y, radius) {
                     ctx.beginPath();
@@ -6095,22 +6102,24 @@ PanelWindow {
                 ctx.fill();
 
                 circle(r, center, litRadius);
-                ctx.fillStyle = inset ? "#08050b" : "#3b2d42";
+                ctx.fillStyle = face;
                 ctx.fill();
 
-                // A narrow pool of reflected light, not a colored face fill.
-                const spill = ctx.createRadialGradient(r, center, litRadius - 2.5,
-                                                       r, center, litRadius + 1.4);
-                spill.addColorStop(0, Qt.alpha(ink, 0));
-                spill.addColorStop(0.65, Qt.alpha(ink, inset ? 0.52 : 0.38));
-                spill.addColorStop(1, Qt.alpha(ink, 0));
-                circle(r, center, litRadius + 1.4);
-                ctx.fillStyle = spill;
-                ctx.fill();
-                circle(r, center, litRadius);
-                ctx.strokeStyle = Qt.alpha(ink, inset ? 0.94 : 0.78);
-                ctx.lineWidth = 0.85;
-                ctx.stroke();
+                // The unlit grille has only its material and recessed pinholes.
+                if (lit) {
+                    const spill = ctx.createRadialGradient(r, center, litRadius - 2.5,
+                                                           r, center, litRadius + 1.4);
+                    spill.addColorStop(0, Qt.alpha(ink, 0));
+                    spill.addColorStop(0.65, Qt.alpha(ink, inset ? 0.39 : 0.38));
+                    spill.addColorStop(1, Qt.alpha(ink, 0));
+                    circle(r, center, litRadius + 1.4);
+                    ctx.fillStyle = spill;
+                    ctx.fill();
+                    circle(r, center, litRadius);
+                    ctx.strokeStyle = Qt.alpha(ink, inset ? 0.90 : 0.78);
+                    ctx.lineWidth = 0.85;
+                    ctx.stroke();
+                }
 
                 const pitch = Math.max(2.4, width / 6.8);
                 const hole = Math.max(0.55, width * 0.036);
@@ -6119,11 +6128,9 @@ PanelWindow {
                     for (let x = -pitch * 3 + (row % 2) * pitch / 2; x <= pitch * 3; x += pitch) {
                         if (Math.hypot(x, y) > litRadius - 1.1) continue;
                         // Leave each pinhole hollow, catching light only on its lip.
-                        if (!inset) {
-                            circle(r + x, center + y + 0.48, hole + 0.22);
-                            ctx.fillStyle = Qt.alpha(ink, 0.85);
-                            ctx.fill();
-                        }
+                        circle(r + x, center + y + 0.48, hole + 0.22);
+                        ctx.fillStyle = lit ? Qt.alpha(ink, inset ? 0.74 : 0.85) : "#58485f";
+                        ctx.fill();
                         circle(r + x, center + y, hole);
                         ctx.fillStyle = "#100713";
                         ctx.fill();
@@ -6152,6 +6159,7 @@ PanelWindow {
             enabled: deck.recorderControlsReady
                 && ((recorderTab.enabled && !moduleFace.takeTransport?.scrubbing)
                     || deck.recorderInputPickerOpen)
+            hoverEnabled: enabled
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             activeFocusOnTab: enabled

@@ -30,6 +30,7 @@ PanelWindow {
                    usbCReceptacle.y + usbCReceptacle.height / 2)
         : Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2,
                    usbCReceptacle.y + (usbCTop ? 0 : usbCReceptacle.height))
+    property bool bottomLeftOutput: false
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
     property var launcherScreen: null
     readonly property bool launcherVisible: !hostVisible && deckWindow?.menuOpen === true
@@ -61,8 +62,27 @@ PanelWindow {
         && chassis.height >= 118 && edgeRoom >= neededDepth + 12
     readonly property real wall: side > 0 ? chassis.x + chassis.width : chassis.x
     readonly property real micY: chassis.y + Math.round(chassis.height * .63) - 24
-    readonly property real outY: micY + 46
-    readonly property point looseSeat: Qt.point(wall + side * Math.min(edgeRoom - cableLength - 4, cableLength + 10),
+    readonly property real outY: bottomLeftOutput && !outFacesDown && outOnLeft
+        ? chassis.y + chassis.height - 18 : micY + 46
+    readonly property real outBottom: chassis.y + chassis.height
+    readonly property real outBottomX: chassis.x + Math.min(33, chassis.width / 3)
+    readonly property bool outFacesDown: bottomLeftOutput && !!sourceScreen
+        && sourceScreen.height - outBottom >= neededDepth + 12
+    readonly property bool outOnLeft: bottomLeftOutput && !outFacesDown
+        && edgeRoomLeft >= neededDepth + 12
+    readonly property int outSide: outOnLeft ? -1 : side
+    readonly property real outWall: outSide < 0 ? chassis.x : chassis.x + chassis.width
+    readonly property real outAngle: outFacesDown ? 0 : -90 * outSide
+    readonly property point outAnchor: outFacesDown
+        ? Qt.point(outBottomX, outBottom + JackDimensions.collarDepth * componentScale / 2 - 1)
+        : Qt.point(outWall + outSide * (JackDimensions.collarDepth * componentScale / 2 - 1), outY)
+    readonly property point outLip: outFacesDown
+        ? Qt.point(outBottomX, outBottom + outCollar.width - outCollar.paintedLeftLip - 1)
+        : Qt.point(outWall + outSide * (outCollar.width - outCollar.paintedLeftLip - 1), outY)
+    readonly property point looseSeat: outFacesDown
+        ? Qt.point(outBottomX + 24, Math.min(sourceScreen.height - 5, outBottom + cableLength + 9))
+        : outOnLeft ? Qt.point(Math.max(cableLength + 4, outWall - cableLength - 10), outY)
+        : Qt.point(wall + side * Math.min(edgeRoom - cableLength - 4, cableLength + 10),
         Math.min((sourceScreen?.height ?? 0) - 12, outY + 36))
     readonly property var registry: paintScreen && paintScreen === deckWindow?.screen
         ? deckWindow.patchRegistry : null
@@ -137,7 +157,19 @@ PanelWindow {
         Accessible.name: bay.widgetId + " " + engraving + ", visual only"
     }
     PortCollar { id: micCollar; objectName: bay.widgetId + "PatchMicInCollar"; engraving: "MIC IN"; centerY: bay.micY }
-    PortCollar { id: outCollar; objectName: bay.widgetId + "PatchOutCollar"; engraving: "OUT"; centerY: bay.outY }
+    MediaDeckJackSocket {
+        id: outCollar
+        objectName: bay.widgetId + "PatchOutCollar"
+        portScale: bay.componentScale
+        x: bay.outFacesDown ? bay.outBottomX - width / 2
+            : bay.outSide > 0 ? bay.outWall - 1 : bay.outWall + 1 - width
+        y: bay.outFacesDown ? bay.outBottom + width / 2 - 1 - height / 2 : bay.outY - height / 2
+        rotation: bay.outFacesDown ? -90 : 0
+        transform: Scale { origin.x: outCollar.width / 2; xScale: bay.outFacesDown ? 1 : bay.outSide }
+        visible: bay.shown
+        Accessible.role: Accessible.Graphic
+        Accessible.name: bay.widgetId + " OUT, visual only"
+    }
 
     function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }
     function lipAt(y) {
@@ -154,8 +186,8 @@ PanelWindow {
     MediaDeckExternalPatchSocket {
         id: outSocket
         socketId: bay.widgetId + ":out"
-        anchor: bay.anchorAt(bay.outY); paintedLip: bay.lipAt(bay.outY)
-        angle: -90 * bay.side; role: "out"; available: bay.shown && !!bay.registry
+        anchor: bay.outAnchor; paintedLip: bay.outLip
+        angle: bay.outAngle; role: "out"; available: bay.shown && !!bay.registry
         homePlug: output.plugId; occupant: output.parked ? "" : homePlug
         speakerClear: bay.speakerOutput
     }
@@ -205,8 +237,8 @@ PanelWindow {
         objectName: bay.widgetId + "PatchOutputGrip"
         plugId: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
         homeRow: outSocket.row
-        fallbackSeat: bay.lipAt(bay.outY)
-        fallbackAngle: -90 * bay.side
+        fallbackSeat: bay.outLip
+        fallbackAngle: bay.outAngle
         speaker: bay.speakerOutput
         Accessible.name: bay.widgetId + (speaker ? " detachable speaker, visual only" : " removable output cord plug")
     }

@@ -324,8 +324,9 @@ Item {
             id: muteKey
             objectName: "mediaDeckPx6Mute_" + strip.modelData
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            width: Math.min(22, Math.max(0, strip.width - 1))
-            height: 14
+            // Give the key a vertical face while leaving minimum travel above it.
+            height: Math.max(18, Math.min(27, Math.floor(strip.height - 72)))
+            width: Math.min(22, height - 4, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
             circularMoldedFace: false
             available: !!strip.muteTarget

@@ -2440,7 +2440,7 @@ PanelWindow {
                 : deck.playbackController.playbackState === "play")
         readonly property color streamLamp: streamAudio?.muted === true ? Colors.red
             : streamAudio?.muted === false && streamPlaying ? Colors.green : "transparent"
-        active: jackHousing.visible && jackPlug.status === Image.Ready && streamLamp.a > 0
+        active: jackHousing.visible && hifiJackAssembly.status === Image.Ready && streamLamp.a > 0
         visible: active
         sourceComponent: Canvas {
             objectName: "mediaDeckJackMuteEntrancePaint"

@@ -145,6 +145,7 @@ Column {
         idleFillColor: rail.material.base
         idleBorderColor: rail.material.edge
         plasticMaterial: rail.material
+        raisedUnavailableMoldedCap: true
         moldedInkStates: true
         available: rail.active && !!rail.output && !rail.owner?.running
         onTriggered: rail.startOnce()
@@ -160,6 +161,7 @@ Column {
         idleFillColor: rail.material.base
         idleBorderColor: rail.material.edge
         plasticMaterial: rail.material
+        raisedUnavailableMoldedCap: true
         moldedInkStates: true
         available: rail.active && rail.owner?.canSetGuardedRadio === true
         Accessible.name: "Change Hi-Fi radio route on the next local player start"

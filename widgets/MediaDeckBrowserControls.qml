@@ -102,6 +102,7 @@ Item {
 
         ActionButton {
             idleFillColor: bay.plasticMaterial.base
+            raisedUnavailableMoldedCap: true
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: sourceKey.semanticHeld ? Colors.dark : idleFillColor, edge: idleBorderColor,
@@ -191,6 +192,7 @@ Item {
             available: bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible && !bay.deckHost.splitRadioView
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
+            raisedUnavailableMoldedCap: true
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
@@ -225,6 +227,7 @@ Item {
             onPressedChanged: if (pressed) pressedTicket = bay.deckHost.hifiEjectTicket || ""
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
+            raisedUnavailableMoldedCap: true
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
             showLabel: false
@@ -271,6 +274,7 @@ Item {
             hideMoldedBottomShadow: true
             deepRoundMoldedSocket: true
             moldedSemanticPress: true
+            raisedUnavailableMoldedCap: true
             moldedInkStates: bay.moldedKeys
             matchMoldedHitShape: true
             keepAvailableLabelInks: true
@@ -435,6 +439,7 @@ Item {
 
         ActionButton {
             idleFillColor: available ? bay.plasticMaterial.base : Qt.darker(bay.plasticMaterial.base, 1.24)
+            raisedUnavailableMoldedCap: true
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? ({
                 base: idleFillColor, edge: idleBorderColor,
@@ -583,6 +588,7 @@ Item {
                             : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.89))
                             : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
+                        raisedUnavailableMoldedCap: true
                         moldedInkStates: bay.moldedKeys
                         readonly property bool selectKey: modelData.key === "A"
                         readonly property bool backKey: modelData.key === "B"
@@ -671,6 +677,7 @@ Item {
                 x: faceCluster.x + faceCluster.beanX - 3
                 idleFillColor: bay.plasticMaterial.base
                 idleBorderColor: bay.plasticMaterial.edge
+                raisedUnavailableMoldedCap: true
                 moldedInkStates: bay.moldedKeys
                 plasticMaterial: bay.moldedKeys ? ({
                     base: idleFillColor, edge: idleBorderColor,

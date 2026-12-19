@@ -22,6 +22,7 @@ ActionButton {
         base: idleFillColor, edge: idleBorderColor,
         highlight: muteKey.volumeActionPlastic.highlight, recess: muteKey.volumeActionPlastic.recess
     }) : null
+    raisedUnavailableMoldedCap: true
     moldedInkStates: !!plasticMaterial
     circularMoldedFace: true
     shadeRoundMoldedFace: true

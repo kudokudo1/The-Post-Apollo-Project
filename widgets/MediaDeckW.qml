@@ -168,6 +168,53 @@ PanelWindow {
         ? Colors.shelfPlastic : plasticMaterial
     readonly property var sliderPlastic: Object.assign({}, plasticMaterial, { shallowSliderBevel: true, deeperInnerCornerFacets: true, solidUnpowered: true, unpoweredGrayWash: 0.10 })
     readonly property color externalHoverOrange: Colors.orange
+
+    // Translucent bands share the same contour. Wide bands fade away from
+    // the edge in both directions, preserving the hardware's surface.
+    function paintExternalHoverBleed(ctx) {
+        ctx.save();
+        ctx.lineJoin = "round";
+        for (const [width, alpha] of [[9, .035], [7, .055], [5, .09], [3.2, .14], [1.5, .22]]) {
+            ctx.lineWidth = width;
+            ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, alpha);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    component ExternalHoverBleed: Canvas {
+        property real corner: 3
+        property bool topRightChamfer: false
+        readonly property real falloff: 5
+        anchors.fill: parent
+        anchors.margins: -falloff
+        onVisibleChanged: if (visible) requestPaint()
+        onAvailableChanged: if (available && visible) requestPaint()
+        onWidthChanged: if (visible) requestPaint()
+        onHeightChanged: if (visible) requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            if (!visible) return;
+            const l = falloff + 0.5, t = falloff + 0.5;
+            const r = width - l, b = height - t;
+            const c = Math.max(0, Math.min(corner, (r-l)/2, (b-t)/2));
+            if (r <= l || b <= t) return;
+            ctx.beginPath();
+            ctx.moveTo(l + c, t);
+            ctx.lineTo(r - c, t);
+            if (topRightChamfer) ctx.lineTo(r, t + c);
+            else ctx.quadraticCurveTo(r, t, r, t + c);
+            ctx.lineTo(r, b - c);
+            ctx.quadraticCurveTo(r, b, r-c, b);
+            ctx.lineTo(l+c, b);
+            ctx.quadraticCurveTo(l, b, l, b-c);
+            ctx.lineTo(l, t+c);
+            ctx.quadraticCurveTo(l, t, l+c, t);
+            ctx.closePath();
+            deck.paintExternalHoverBleed(ctx);
+        }
+    }
     // One face texture, shared by the two screen pockets and the search glass.
     component HiFiGlassFace: Item {
         id: glass
@@ -1718,6 +1765,7 @@ PanelWindow {
         Canvas {
             objectName: "mediaDeckJackOutputHoverAccent"
             anchors.fill: jackPlug
+            anchors.margins: -5
             visible: jackOutputHit.enabled && jackOutputHit.containsMouse && !jackOutputHit.pressed
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
@@ -1725,6 +1773,7 @@ PanelWindow {
                 const ctx = getContext("2d");
                 ctx.reset();
                 if (!visible) return;
+                ctx.translate(5, 5);
                 for (const outline of [
                     [[5,7],[25,7],[27,10],[27,26.5],[23,31.5],[7,31.5],[3,26.5],[3,10]],
                     [[10.6,33],[19.4,33],[19.4,36.5],[18.5,38.5],[19.4,40],[18.4,42],[19.1,43.7],
@@ -1735,12 +1784,7 @@ PanelWindow {
                     for (let i = 1; i < outline.length; ++i)
                         ctx.lineTo(outline[i][0], outline[i][1]);
                     ctx.closePath();
-                    ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.27);
-                    ctx.lineWidth = 3;
-                    ctx.stroke();
-                    ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.87);
-                    ctx.lineWidth = 0.85;
-                    ctx.stroke();
+                    deck.paintExternalHoverBleed(ctx);
                 }
             }
         }
@@ -1941,7 +1985,15 @@ PanelWindow {
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready && height >= 13
         readonly property bool canToggleInputPicker: recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing
         readonly property bool hoverAccent: micPickHit.enabled && micPickHit.containsMouse && !micPickHit.pressed
-        onHoverAccentChanged: requestPaint()
+        ExternalHoverBleed {
+            objectName: "mediaDeckRecorderMicHoverBleed"
+            anchors.topMargin: 6.5 - falloff
+            anchors.bottomMargin: 1 - falloff
+            anchors.leftMargin: 1 - falloff
+            anchors.rightMargin: 1 - falloff
+            corner: 4
+            visible: recorderHangingMic.hoverAccent
+        }
         function openOrClosePicker() {
             if (deck.recorderInputPickerOpen || canToggleInputPicker)
                 deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
@@ -1983,11 +2035,12 @@ PanelWindow {
                 ctx.quadraticCurveTo(l, t, l + rad, t);
                 ctx.closePath();
             }
-            const jointShadow = ctx.createLinearGradient(0, 0, 0, 10);
-            jointShadow.addColorStop(0, "rgba(11,5,15,0.92)");
-            jointShadow.addColorStop(0.43, "rgba(11,5,15,0.48)");
+            const jointShadow = ctx.createLinearGradient(0, 0, 0, 13);
+            jointShadow.addColorStop(0, "rgba(11,5,15,0.66)");
+            jointShadow.addColorStop(0.34, "rgba(11,5,15,0.38)");
+            jointShadow.addColorStop(0.72, "rgba(11,5,15,0.10)");
             jointShadow.addColorStop(1, "rgba(11,5,15,0)");
-            profile(width * 0.09, 0, width * 0.91, 10, 2);
+            profile(width * 0.09, 0, width * 0.91, 13, 3);
             ctx.fillStyle = jointShadow;
             ctx.fill();
             const collar = ctx.createLinearGradient(0, 0, width, 0);
@@ -2014,16 +2067,6 @@ PanelWindow {
             ctx.fill();
             ctx.strokeStyle = "#201723";
             ctx.stroke();
-            if (hoverAccent) {
-                ctx.save();
-                ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.24);
-                ctx.lineWidth = 3.0;
-                ctx.stroke();
-                ctx.strokeStyle = Qt.alpha(deck.externalHoverOrange, 0.84);
-                ctx.lineWidth = 0.85;
-                ctx.stroke();
-                ctx.restore();
-            }
             ctx.save();
             ctx.clip();
             for (let row = 0, y = 9; y < height - 2; ++row, y += 2.8) {
@@ -2038,11 +2081,13 @@ PanelWindow {
                     ctx.fill();
                 }
             }
-            const seat = ctx.createLinearGradient(0, 6.5, 0, 14);
-            seat.addColorStop(0, "rgba(15,8,20,0.78)");
+            const seat = ctx.createLinearGradient(0, 6.5, 0, 17);
+            seat.addColorStop(0, "rgba(15,8,20,0.51)");
+            seat.addColorStop(0.40, "rgba(15,8,20,0.22)");
+            seat.addColorStop(0.76, "rgba(15,8,20,0.06)");
             seat.addColorStop(1, "rgba(15,8,20,0)");
             ctx.fillStyle = seat;
-            ctx.fillRect(1, 6.5, width - 2, 8);
+            ctx.fillRect(1, 6.5, width - 2, Math.min(10.5, height - 6.5));
             ctx.restore();
             // Deep edge, then a slim reverse reflection inside the rolled lip.
             ctx.beginPath();
@@ -2050,8 +2095,8 @@ PanelWindow {
             ctx.lineTo(width - 1.6, height - 5);
             ctx.quadraticCurveTo(width - 1.6, height - 1.6, width - 5.2, height - 1.6);
             ctx.lineTo(width * 0.32, height - 1.6);
-            ctx.lineWidth = 1.8;
-            ctx.strokeStyle = "#191020";
+            ctx.lineWidth = 1.55;
+            ctx.strokeStyle = "rgba(25,16,32,0.76)";
             ctx.stroke();
             ctx.beginPath();
             ctx.moveTo(width - 3.2, height * 0.58);
@@ -2101,16 +2146,11 @@ PanelWindow {
                     color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
                                                   : recorderLatchKey.capInset ? "#32223a" : "#51415b"
                     readonly property bool hoverAccent: recorderLatchKey.available && recorderLatchKey.hovered && !recorderLatchKey.pressed
-                    border.color: hoverAccent ? deck.externalHoverOrange : deck.recorderMemoLatch ? Colors.orange : "#776382"
-                    Rectangle {
+                    border.color: deck.recorderMemoLatch ? Colors.orange : "#776382"
+                    ExternalHoverBleed {
                         objectName: "mediaDeckMemoLatchHoverAccent"
-                        anchors.fill: parent
-                        anchors.margins: -1
-                        radius: parent.radius + 1
+                        corner: 2
                         visible: parent.hoverAccent
-                        color: "transparent"
-                        border.width: 1
-                        border.color: Qt.alpha(deck.externalHoverOrange, 0.32)
                     }
                     Rectangle {
                         x: 2
@@ -2210,16 +2250,15 @@ PanelWindow {
             readonly property string frontShapePath: "M 1 .5 H " + (width - rightChamfer - .5)
                 + " L " + (width - .5) + " 3 V " + (height - .5) + " H .5 V 1 Z"
             preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: "transparent"
-                strokeWidth: 3.2
-                strokeColor: recorderTabThumb.hoverAccent ? Qt.alpha(deck.externalHoverOrange, 0.26) : "transparent"
-                PathSvg { path: recorderTabThumb.frontShapePath }
+            ExternalHoverBleed {
+                objectName: "mediaDeckRecorderTabHoverBleed"
+                corner: recorderTabThumb.rightChamfer
+                topRightChamfer: true
+                visible: recorderTabThumb.hoverAccent
             }
             ShapePath {
                 strokeWidth: 0.7
-                strokeColor: recorderTabThumb.hoverAccent ? deck.externalHoverOrange
-                    : recorderTab.activeFocus ? "#b0a4bd" : "#82748d"
+                strokeColor: recorderTab.activeFocus ? "#b0a4bd" : "#82748d"
                 fillGradient: LinearGradient {
                     x1: 0; y1: 0; x2: 0; y2: recorderTabThumb.height
                     GradientStop { position: 0; color: "#aaa1b3" }
@@ -2407,16 +2446,9 @@ PanelWindow {
                             radius: 6
                             readonly property bool hoverAccent: takeSeekKey.available && takeSeekKey.hovered && !takeSeekKey.pressed
                             color: takeSeekKey.pressed ? "#550c0510" : "transparent"
-                            border.width: hoverAccent ? 1 : 0
-                            border.color: deck.externalHoverOrange
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.margins: -1
-                                radius: parent.radius + 1
+                            ExternalHoverBleed {
+                                corner: parent.radius
                                 visible: parent.hoverAccent
-                                color: "transparent"
-                                border.width: 1
-                                border.color: Qt.alpha(deck.externalHoverOrange, 0.28)
                             }
                         }
                         // Direction legends sit on the housing; only the rocker is clickable.
@@ -3264,6 +3296,7 @@ PanelWindow {
             labelPixelSize: Math.max(8, Math.round(width * 0.55))
             contentPadding: 0
             plasticMaterial: Object.assign({}, deckFrame.managedHeaderPlasticMaterial, {base: orangeCap})
+            raisedUnavailableMoldedCap: true
             moldedStateRimOnly: deckFrame.managedHeaderPlasticStateRimOnly
             accentColor: Colors.orange
             idleForegroundColor: Colors.yellow
@@ -3271,9 +3304,14 @@ PanelWindow {
             pressedForegroundColor: Colors.black
             selectedForegroundColor: Colors.yellow
             keyboardSelectedForegroundColor: Colors.yellow
-            hoverBorderColor: deck.externalHoverOrange
-            contentGlowEnabled: hovered && !pressed
-            moldedStateGlowUsesConfiguredColors: true
+            hoverBorderColor: Qt.alpha(deck.externalHoverOrange, 0.38)
+            contentGlowEnabled: false
+            ExternalHoverBleed {
+                parent: memoBadge
+                objectName: "mediaDeckMemoBadgeHoverBleed"
+                corner: 2
+                visible: memoBadge.available && memoBadge.hovered && !memoBadge.pressed
+            }
             idleContentGlowColor: Colors.orange
             hoverContentGlowColor: deck.externalHoverOrange
             pressedContentGlowColor: Colors.orange
@@ -3550,25 +3588,16 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
-            border.color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterShade
+            border.color: deck.recorderPlatterShade
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: sideMixerCap.color }
                 GradientStop { position: 1; color: deck.recorderPlatterShade }
             }
-            Repeater {
-                model: sideMixerCap.hoverAccent ? [0.32, 0.14] : []
-                delegate: Rectangle {
-                    required property int index
-                    required property real modelData
-                    anchors.fill: parent
-                    anchors.margins: -1-index
-                    radius: parent.radius + index + 1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: deck.externalHoverOrange
-                    opacity: modelData
-                }
+            ExternalHoverBleed {
+                objectName: "mediaDeckPx6SideKeyHoverBleed"
+                corner: parent.radius
+                visible: parent.hoverAccent
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3577,7 +3606,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterLip
+                color: deck.recorderPlatterLip
                 opacity: sideMixerKey.pressed ? 0.22 : 0.8
             }
         }
@@ -3616,25 +3645,16 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
             color: deck.recorderPlatterMid
-            border.color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterShade
+            border.color: deck.recorderPlatterShade
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: rightSidePanelCap.color }
                 GradientStop { position: 1; color: deck.recorderPlatterShade }
             }
-            Repeater {
-                model: rightSidePanelCap.hoverAccent ? [0.32, 0.14] : []
-                delegate: Rectangle {
-                    required property int index
-                    required property real modelData
-                    anchors.fill: parent
-                    anchors.margins: -1-index
-                    radius: parent.radius + index + 1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: deck.externalHoverOrange
-                    opacity: modelData
-                }
+            ExternalHoverBleed {
+                objectName: "mediaDeckPx7SideKeyHoverBleed"
+                corner: parent.radius
+                visible: parent.hoverAccent
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3643,7 +3663,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: hoverAccent ? deck.externalHoverOrange : deck.recorderPlatterLip
+                color: deck.recorderPlatterLip
                 opacity: rightSidePanelKey.pressed ? 0.22 : 0.8
             }
         }
@@ -4353,6 +4373,7 @@ PanelWindow {
 
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            raisedUnavailableMoldedCap: true
                             moldedInkStates: deck.moldedTransportControls
                             plasticMaterial: deck.moldedTransportControls ? ({
                                 base: idleFillColor, edge: idleBorderColor,
@@ -4368,6 +4389,7 @@ PanelWindow {
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
+                            raisedUnavailableMoldedCap: true
                             moldedInkStates: deck.moldedTransportControls
                             plasticMaterial: deck.moldedTransportControls ? ({
                                 base: idleFillColor, edge: idleBorderColor,

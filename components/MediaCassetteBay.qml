@@ -12,6 +12,7 @@ Item {
     property color ink: "#55CFCA"
     readonly property bool loaded: !!media
     readonly property bool playbackActive: media?.playing === true
+    property bool insetFromLeft: false
     property bool lidOpen: false
     property real lidAngle: lidOpen ? 112 : 0
     readonly property bool lidClosed: lidAngle < 0.5
@@ -38,7 +39,13 @@ Item {
     Item {
         id: plane
         width: 280; height: 165
-        anchors.centerIn: parent
+        anchors.verticalCenter: parent.verticalCenter
+        // Position the entire scaled mechanism inside the left wall. Leave
+        // clearance for the perspective expansion of the outward-swinging lid.
+        readonly property real spareWidth: Math.max(0, bay.width - width * scale)
+        x: bay.insetFromLeft
+            ? Math.min(18, spareWidth / 2) - width * (1 - scale) / 2
+            : (bay.width - width) / 2
         scale: bay.fitScale
 
         MediaCassetteTransport {
@@ -54,6 +61,7 @@ Item {
             anchors.fill: parent
             active: bay.loaded && bay.visible
             sourceComponent: MediaCassetteArtwork {
+                frontOn: true
                 cassettePalette: "apollo"
                 mediaIdentity: bay.media?.identity || ""
                 trackTitle: bay.media?.title || ""

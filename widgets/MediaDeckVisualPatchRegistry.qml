@@ -48,7 +48,21 @@ QtObject {
         delete next[plug];
         reservations = next;
     }
-    function fitted(plug) { return current(reservations[plug]); }
+    // A claim outlives its paint row. Menus, reveal clips, and monitor
+    // membership can go away without an unplug gesture.
+    function hasFit(plug) { return !!plug && !!reservations[plug]; }
+    function fitted(plug) { return hasFit(plug) ? current(reservations[plug]) : null; }
+    function liveFit(plug) {
+        const socket = fitted(plug);
+        return socket && (socket.painted ?? socket.visible) === true ? socket : null;
+    }
+    function retreatFor(plug) {
+        const row = fitted(plug);
+        const point = row?.retreatPoint;
+        return point && Number.isFinite(point.x) && Number.isFinite(point.y)
+            && point.x >= 0 && point.y >= 0
+            ? {point, axis: row.retreatAxis ?? Qt.point(0, 1)} : null;
+    }
 
     function tipAt(origin, width, height, angle) {
         return Qt.point(origin.x + (angle === -90 ? 0 : angle === 90 ? width : width / 2),

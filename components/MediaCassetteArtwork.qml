@@ -71,16 +71,26 @@ Item {
         }
     }
 
+    // The detailed icon includes a right-side extrusion beyond the front face.
+    // The seated cassette is viewed straight on; keep that depth for other uses.
+    property bool frontOn: false
+
     // All layers use the original approved 280x165 coordinate system.
     Item {
         id: face
         width: 280; height: 165
         anchors.centerIn: parent
         scale: Math.max(0, Math.min(cassette.width / width, cassette.height / height))
-        MediaCassetteIcon {
-            anchors.fill: parent
-            detailed: true
-            cassettePalette: cassette.cassettePalette
+        Item {
+            width: cassette.frontOn ? 243 : face.width
+            height: face.height
+            clip: cassette.frontOn
+            MediaCassetteIcon {
+                width: face.width
+                height: face.height
+                detailed: true
+                cassettePalette: cassette.cassettePalette
+            }
         }
         Item {
             x: 29; y: 29; width: 202; height: 91

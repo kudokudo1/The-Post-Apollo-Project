@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import fcntl
 import json
 import os
@@ -26,6 +26,7 @@ from media_controller import MediaController
 from owned_library_catalog import OwnedFolderCatalog
 from media_controller_server import HiFiServer, default_socket, prepare_directory
 from hifi_owner_identity import birth_ticks
+from hifi_deck_out import DECK_OUT, Graph, LibraryDeckOut, deck_bus, serial as graph_serial
 
 PIPEWIRE = Path("/usr/bin/pipewire")
 PW_DUMP = "/usr/bin/pw-dump"
@@ -67,9 +68,10 @@ class GuardedDeckPreset(DirectHttpsStreamSource):
 
 
 class OwnedLocalController(MediaController):
-    def __init__(self, backend, dedicated_gain, radio_relay=None, *, music=None):
+    def __init__(self, backend, dedicated_gain, radio_relay=None, *, music=None, deck_out=None):
         super().__init__(backend=backend, dedicated_gain=dedicated_gain, radio_relay=radio_relay)
         self.allowed = {"local-mpd"}
+        self.deck_out = deck_out
         self.folder_catalog = OwnedFolderCatalog(backend, music) if music is not None else None
         if self.folder_catalog is not None:
             self.sources["local-mpd"] = self.folder_catalog
@@ -91,6 +93,25 @@ class OwnedLocalController(MediaController):
             raise MediaBackendError("UNSUPPORTED", "Source/action not admitted to this independent Deck owner")
         if op == "sources":
             return {"sources": [self.sources[source].describe() for source in sorted(self.allowed)]}
+        if op == "library_deck_out":
+            action = args.get("action")
+            expected = {"status": {"action"}, "attach": {"action", "ticket", "socket"},
+                        "renew": {"action", "ticket"}, "release": {"action", "ticket"}}
+            if action not in expected or set(args) != expected[action]:
+                raise MediaBackendError("INVALID_REQUEST", "Invalid Deck Out action")
+            if self.deck_out is None:
+                raise MediaBackendError("UNSUPPORTED", "Library was not started in Deck Out mode")
+            try:
+                if action == "attach":
+                    self.deck_out.attach(args["socket"], args["ticket"])
+                elif action == "renew":
+                    self.deck_out.renew(args["ticket"])
+                elif action == "release":
+                    self.deck_out.release(args["ticket"])
+                return self.deck_out.status()
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                raise MediaBackendError("PATCH_UNAVAILABLE", str(error) if type(error) is ValueError
+                                        else "Exact Deck Out route is unavailable") from None
         catalog = self.folder_catalog
         if op == "library_folder_set":
             if catalog is None or set(args) != {"folder"}:
@@ -317,7 +338,7 @@ def exited(pidfd: int) -> bool:
     return bool(select.select([pidfd], [], [], 0)[0])
 
 
-def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
+def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False) -> None:
     if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
         raise RuntimeError("Choose a music subfolder, not the whole home directory")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -330,17 +351,22 @@ def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
         root = Path(temp)
         (root / "playlists").mkdir()
         config = root / CONFIG_NAME
-        config.write_text(dedicated_config(root, target=name, music=music), encoding="utf-8")
-        config.chmod(0o600)
         base = {"PATH": "/usr/bin", "HOME": str(root), "XDG_RUNTIME_DIR": str(runtime),
                 "PIPEWIRE_RUNTIME_DIR": str(root), "PIPEWIRE_REMOTE": "pipewire-0",
                 "LC_ALL": "C.UTF-8"}
-        with pin_graph(runtime, root) as pidfd:
+        graph = Graph(base)
+        with pin_graph(runtime, root) as pidfd, (deck_bus(graph) if use_deck_out else nullcontext()) as provision:
+            if provision:
+                name, serial = DECK_OUT, graph_serial(provision[0])
             selected_sink(base, name, serial)
+            config.write_text(dedicated_config(root, target=name, music=music), encoding="utf-8")
+            config.chmod(0o600)
             mpd = subprocess.Popen([str(MPD), "--no-daemon", str(config)],
                 env=strict_mpd_env(root, serial, base), stdin=subprocess.DEVNULL)
             relay = RadioStreamRelay() if guarded_radio else None
+            deck_out = None
             try:
+                deck_out = LibraryDeckOut(graph, *provision, mpd) if provision else None
                 for _ in range(100):
                     if exited(pidfd) or mpd.poll() is not None:
                         raise RuntimeError("Dedicated daemon or PipeWire stopped")
@@ -353,7 +379,7 @@ def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
                 backend = OwnedMpdBackend(gain, guarded_radio)
                 backend.command("update")  # indexes only the explicitly selected local directory
                 with HiFiServer(str(destination),
-                                OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay, music=music)) as server:
+                                OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay, music=music, deck_out=deck_out)) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
                     server.timeout = 0.20
@@ -362,6 +388,8 @@ def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
                     try:
                         while not exited(pidfd) and mpd.poll() is None:
                             server.handle_request()
+                            if deck_out:
+                                deck_out.tick()
                     finally:
                         try:
                             if owned_socket(destination) == identity:
@@ -369,6 +397,8 @@ def run(music: Path, name: str, serial: int, guarded_radio=False) -> None:
                         except FileNotFoundError:
                             pass
             finally:
+                if deck_out:
+                    deck_out.unpatch()
                 if relay is not None:
                     relay.close()
                 if mpd.poll() is None:
@@ -386,18 +416,23 @@ def main() -> int:
     parser.add_argument("--guarded-deck-radio", action="store_true",
                         help="Opt in to Deck Radio and the exact built-in preset through the guarded relay")
     parser.add_argument("--music-directory", type=Path, required=True)
-    parser.add_argument("--sink-node", required=True, help="Exact current PipeWire output node.name")
-    parser.add_argument("--sink-serial", type=int, required=True, help="Exact current PipeWire output object.serial")
+    parser.add_argument("--deck-out", action="store_true", help="Explicit opt-in: start local Library into a silent private Deck Out bus")
+    parser.add_argument("--sink-node", help="Exact current PipeWire output node.name")
+    parser.add_argument("--sink-serial", type=int, help="Exact current PipeWire output object.serial")
     args = parser.parse_args()
     if not args.run:
         parser.error("requires explicit --run; does not start with the shell")
+    if args.deck_out and (args.guarded_deck_radio or args.sink_node is not None or args.sink_serial is not None):
+        parser.error("Deck Out is Library-only and cannot also target an ordinary output")
+    if not args.deck_out and (not args.sink_node or args.sink_serial is None):
+        parser.error("choose an exact output or explicitly opt into Deck Out")
     os.umask(0o077)
     def stop(_signal, _frame):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio)
+        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

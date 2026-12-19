@@ -1532,6 +1532,7 @@ PanelWindow {
     readonly property int sideMixerGap: 6
     readonly property real sidecarRestTop: deckFrame.y + deckFrame.height
         - deck.contentInset - controlSection.height
+    readonly property int sidecarHardwareInset: 16
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
     readonly property int recorderPad: sidecarPad + Math.max(recorderModeKeyOverhang, recorderRockerOverhang)
@@ -2539,7 +2540,7 @@ PanelWindow {
         objectName: "mediaDeckRecorderPositionTab"
         width: 46
         height: 26
-        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) + 16
+        x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) + deck.sidecarHardwareInset
         y: rightSidePanel.y - height + 1
         visible: deck.recorderControlsReady && rightSidePanel.status === Loader.Ready
         enabled: visible && !sideRecorderCapture.busy && sideRecorderCapture.phase === "idle"
@@ -2693,11 +2694,13 @@ PanelWindow {
         }
     }
 
-    // A right-aligned jack for each channel strip; nothing above the screen.
-    readonly property real mixerJackOutCenter: sideMixerReveal.width - 4 - mixerJackPaintWidth / 2
+    // Mirror the PX-7 selector's edge inset without crowding the screen at minimum width.
+    readonly property int mixerJackRightInset: Math.min(sidecarHardwareInset,
+        Math.max(10, Math.floor((sideMixerReveal.width - 116) / 4) + 10))
+    readonly property real mixerJackOutCenter: sideMixerReveal.width - mixerJackRightInset - mixerJackPaintWidth / 2
     readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerReveal.width * 0.28)))
     readonly property real mixerJackPitch: Math.max(0, Math.min(30,
-        (sideMixerReveal.width - (10 + mixerScreenWidth + 6)) / 6))
+        (sideMixerReveal.width - (10 + mixerScreenWidth + 3) - mixerJackRightInset + 2) / 6))
     readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
     readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth, Math.floor(mixerJackPitch - 2)))
 

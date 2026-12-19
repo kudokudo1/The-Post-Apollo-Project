@@ -1345,6 +1345,7 @@ PanelWindow {
     property bool rightSidePanelOpen: false
     property bool recorderMemoLatch: false
     property bool recorderTakeBrowserOpen: false
+    property bool recorderInputPickerOpen: false
     property int recorderInputPosition: 0
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderRockerOverhang: 24
@@ -1378,7 +1379,10 @@ PanelWindow {
     readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
         ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
-    onRightSidePanelOpenChanged: if (!rightSidePanelOpen) recorderTakeBrowserOpen = false
+    onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
+        recorderTakeBrowserOpen = false;
+        recorderInputPickerOpen = false;
+    }
     function toggleRightSidePanel() {
         if (!rightSidePanelCanOpen) return false;
         rightSidePanelOpen = !rightSidePanelOpen;
@@ -1431,6 +1435,20 @@ PanelWindow {
             y: recorderTab.y + recorderTab.height - 7
             width: recorderTab.visible ? recorderTab.width : 0
             height: 10
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderHangingMic.x + 2
+            y: recorderHangingMic.y + 7
+            width: recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
+            height: Math.max(0, recorderHangingMic.height - 9)
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderHangingMic.x + Math.ceil(recorderHangingMic.width * 0.17)
+            y: recorderHangingMic.y
+            width: recorderHangingMic.visible ? Math.floor(recorderHangingMic.width * 0.66) : 0
+            height: 7
             intersection: Intersection.Combine
         }
         RecorderRockerMask { lower: false }
@@ -1512,6 +1530,7 @@ PanelWindow {
         context: Qt.WindowShortcut
         enabled: deck.menuOpen
         onActivated: {
+            if (deck.recorderInputPickerOpen) { deck.recorderInputPickerOpen = false; return; }
             if (deck.recorderTakeBrowserOpen) { deck.recorderTakeBrowserOpen = false; return; }
             if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
         }
@@ -1695,7 +1714,37 @@ PanelWindow {
                 ]
             }
         }
+        Canvas {
+            objectName: "mediaDeckJackOutputHoverAccent"
+            anchors.fill: jackPlug
+            visible: jackOutputHit.enabled && jackOutputHit.containsMouse && !jackOutputHit.pressed
+            onVisibleChanged: if (visible) requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                if (!visible) return;
+                for (const outline of [
+                    [[5,7],[25,7],[27,10],[27,26.5],[23,31.5],[7,31.5],[3,26.5],[3,10]],
+                    [[10.6,33],[19.4,33],[19.4,36.5],[18.5,38.5],[19.4,40],[18.4,42],[19.1,43.7],
+                     [18.8,45.5],[11.2,45.5],[10.9,43.7],[11.6,42],[10.6,40],[11.5,38.5],[10.6,36.5]]
+                ]) {
+                    ctx.beginPath();
+                    ctx.moveTo(outline[0][0], outline[0][1]);
+                    for (let i = 1; i < outline.length; ++i)
+                        ctx.lineTo(outline[i][0], outline[i][1]);
+                    ctx.closePath();
+                    ctx.strokeStyle = Qt.alpha(Colors.orange, 0.27);
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.strokeStyle = Qt.alpha(Colors.orange, 0.87);
+                    ctx.lineWidth = 0.85;
+                    ctx.stroke();
+                }
+            }
+        }
         MouseArea {
+            id: jackOutputHit
             objectName: "mediaDeckJackOutputKey"
             anchors.fill: jackPlug
             enabled: deck.jackOutputUsable
@@ -1828,6 +1877,33 @@ PanelWindow {
                     ctx.fill();
                 }
             }
+            const seat = ctx.createLinearGradient(0, 6.5, 0, 14);
+            seat.addColorStop(0, "rgba(15,8,20,0.78)");
+            seat.addColorStop(1, "rgba(15,8,20,0)");
+            ctx.fillStyle = seat;
+            ctx.fillRect(1, 6.5, width - 2, 8);
+            ctx.restore();
+            // Deep edge, then a slim reverse reflection inside the rolled lip.
+            ctx.beginPath();
+            ctx.moveTo(width - 1.6, 9);
+            ctx.lineTo(width - 1.6, height - 5);
+            ctx.quadraticCurveTo(width - 1.6, height - 1.6, width - 5.2, height - 1.6);
+            ctx.lineTo(width * 0.32, height - 1.6);
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = "#191020";
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(width - 3.2, height * 0.58);
+            ctx.lineTo(width - 3.2, height - 5.4);
+            ctx.quadraticCurveTo(width - 3.2, height - 3.1, width - 5.7, height - 3.1);
+            ctx.lineTo(width * 0.38, height - 3.1);
+            const reflection = ctx.createLinearGradient(width * 0.35, height, width, height * 0.52);
+            reflection.addColorStop(0, "rgba(136,120,146,0)");
+            reflection.addColorStop(0.55, "#93829d");
+            reflection.addColorStop(1, "rgba(136,120,146,0.1)");
+            ctx.lineWidth = 0.85;
+            ctx.strokeStyle = reflection;
+            ctx.stroke();
         }
     }
 
@@ -1879,7 +1955,7 @@ PanelWindow {
     }
 
     // A separate stepped mic housing. It draws outside the chassis and
-    // deliberately has no input or audio behavior of its own.
+    // opens the source picker without directly arming or routing audio.
     Canvas {
         id: recorderHangingMic
         objectName: "mediaDeckRecorderMicrophoneGrille"
@@ -1889,6 +1965,30 @@ PanelWindow {
         width: Math.max(18, Math.min(38, Math.round(rightSidePanel.width * 0.13)))
         height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready && height >= 13
+        readonly property bool canToggleInputPicker: recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing
+        readonly property bool hoverAccent: micPickHit.enabled && micPickHit.containsMouse && !micPickHit.pressed
+        onHoverAccentChanged: requestPaint()
+        function openOrClosePicker() {
+            if (deck.recorderInputPickerOpen || canToggleInputPicker)
+                deck.recorderInputPickerOpen = !deck.recorderInputPickerOpen;
+        }
+        activeFocusOnTab: visible && canToggleInputPicker
+        Accessible.role: Accessible.Button
+        Accessible.name: "Choose PX-7 recording input"
+        Accessible.onPressAction: openOrClosePicker()
+        Keys.onReturnPressed: openOrClosePicker()
+        Keys.onEnterPressed: openOrClosePicker()
+        Keys.onSpacePressed: openOrClosePicker()
+        MouseArea {
+            id: micPickHit
+            objectName: "mediaDeckRecorderMicPickerButton"
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            enabled: recorderHangingMic.canToggleInputPicker || deck.recorderInputPickerOpen
+            hoverEnabled: enabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: recorderHangingMic.openOrClosePicker()
+        }
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -1909,6 +2009,13 @@ PanelWindow {
                 ctx.quadraticCurveTo(l, t, l + rad, t);
                 ctx.closePath();
             }
+            const jointShadow = ctx.createLinearGradient(0, 0, 0, 10);
+            jointShadow.addColorStop(0, "rgba(11,5,15,0.92)");
+            jointShadow.addColorStop(0.43, "rgba(11,5,15,0.48)");
+            jointShadow.addColorStop(1, "rgba(11,5,15,0)");
+            profile(width * 0.09, 0, width * 0.91, 10, 2);
+            ctx.fillStyle = jointShadow;
+            ctx.fill();
             const collar = ctx.createLinearGradient(0, 0, width, 0);
             collar.addColorStop(0, "#17121b");
             collar.addColorStop(0.43, "#574e5d");
@@ -1916,6 +2023,12 @@ PanelWindow {
             profile(width * 0.16, 0.5, width * 0.84, 9, 2);
             ctx.fillStyle = collar;
             ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(width * 0.21, 1.5);
+            ctx.lineTo(width * 0.79, 1.5);
+            ctx.strokeStyle = "#100916";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
             profile(1, 6.5, width - 1, height - 1, 4);
             const steel = ctx.createLinearGradient(0, 0, width, 0);
             steel.addColorStop(0, "#28202c");
@@ -1927,6 +2040,17 @@ PanelWindow {
             ctx.fill();
             ctx.strokeStyle = "#201723";
             ctx.stroke();
+            if (hoverAccent) {
+                ctx.save();
+                ctx.strokeStyle = Qt.alpha(Colors.orange, 0.24);
+                ctx.lineWidth = 3.0;
+                ctx.stroke();
+                ctx.strokeStyle = Qt.alpha(Colors.orange, 0.84);
+                ctx.lineWidth = 0.85;
+                ctx.stroke();
+                ctx.restore();
+            }
+            ctx.save();
             ctx.clip();
             for (let row = 0, y = 9; y < height - 2; ++row, y += 2.8) {
                 for (let x = 2.6 + (row % 2) * 1.4; x < width - 2; x += 2.8) {
@@ -1949,9 +2073,9 @@ PanelWindow {
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - deck.recorderModeKeyOverhang
         // Align the switch with the top of Record, but keep its lip behind the housing.
-        y: rightSidePanel.y + rightSidePanel.height - (rightSidePanel.item?.transport?.height || 85) + 5
+        y: rightSidePanel.y + rightSidePanel.height - (rightSidePanel.item?.transport?.height || 90) + 10
         width: deck.recorderModeKeyOverhang + 2
-        height: 30
+        height: 45
         z: -0.5
         readonly property bool capInset: pressed || deck.recorderMemoLatch
         available: visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
@@ -1975,8 +2099,18 @@ PanelWindow {
                     radius: 2
                     color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
                                                   : recorderLatchKey.capInset ? "#32223a" : "#51415b"
-                    border.color: deck.recorderMemoLatch ? Colors.orange
-                                                         : recorderLatchKey.hovered ? "#a18aae" : "#776382"
+                    readonly property bool hoverAccent: recorderLatchKey.available && recorderLatchKey.hovered && !recorderLatchKey.pressed
+                    border.color: hoverAccent || deck.recorderMemoLatch ? Colors.orange : "#776382"
+                    Rectangle {
+                        objectName: "mediaDeckMemoLatchHoverAccent"
+                        anchors.fill: parent
+                        anchors.margins: -1
+                        radius: parent.radius + 1
+                        visible: parent.hoverAccent
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Qt.alpha(Colors.orange, 0.32)
+                    }
                     Rectangle {
                         x: 2
                         anchors.verticalCenter: parent.verticalCenter
@@ -2063,19 +2197,45 @@ PanelWindow {
                 }
             }
         }
-        Rectangle {
+        Shape {
+            id: recorderTabThumb
             objectName: "mediaDeckRecorderPositionTabThumb"
             x: recorderTab.thumbLeft
             y: thumbPointer.pressed ? 2 : 0
             width: recorderTab.thumbWidth
             height: parent.height - y
-            radius: 1
-            border.color: thumbPointer.containsMouse || recorderTab.activeFocus ? "#b0a4bd" : "#82748d"
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#aaa1b3" }
-                GradientStop { position: 0.31; color: "#71677d" }
-                GradientStop { position: 0.8; color: "#4a4058" }
-                GradientStop { position: 1; color: "#2a1f32" }
+            readonly property real rightChamfer: 2.5
+            readonly property bool hoverAccent: recorderTab.enabled && thumbPointer.containsMouse && !thumbPointer.pressed
+            readonly property string frontShapePath: "M 1 .5 H " + (width - rightChamfer - .5)
+                + " L " + (width - .5) + " 3 V " + (height - .5) + " H .5 V 1 Z"
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: 3.2
+                strokeColor: recorderTabThumb.hoverAccent ? Qt.alpha(Colors.orange, 0.26) : "transparent"
+                PathSvg { path: recorderTabThumb.frontShapePath }
+            }
+            ShapePath {
+                strokeWidth: 0.7
+                strokeColor: recorderTabThumb.hoverAccent ? Colors.orange
+                    : recorderTab.activeFocus ? "#b0a4bd" : "#82748d"
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: recorderTabThumb.height
+                    GradientStop { position: 0; color: "#aaa1b3" }
+                    GradientStop { position: 0.31; color: "#71677d" }
+                    GradientStop { position: 0.8; color: "#4a4058" }
+                    GradientStop { position: 1; color: "#2a1f32" }
+                }
+                PathSvg { path: recorderTabThumb.frontShapePath }
+            }
+            ShapePath {
+                strokeWidth: 0
+                fillColor: "#605469"
+                PathSvg {
+                    path: "M " + (recorderTabThumb.width - recorderTabThumb.rightChamfer - .5)
+                        + " .8 L " + (recorderTabThumb.width - .85) + " 3.1 V " + (recorderTabThumb.height - .85)
+                        + " H " + (recorderTabThumb.width - recorderTabThumb.rightChamfer - .5) + " Z"
+                }
             }
             Rectangle {
                 x: 2
@@ -2084,7 +2244,6 @@ PanelWindow {
                 height: parent.height - 5
                 color: "#a08eab"
             }
-
         }
         MouseArea {
             id: thumbPointer
@@ -2107,7 +2266,7 @@ PanelWindow {
         readonly property real pivotX: width - 12.5
         readonly property real pivotY: height / 2
         property int directionPressed: 0
-        readonly property real targetTilt: directionPressed * 1.8
+        readonly property real targetTilt: directionPressed * 2.55
         visible: deck.menuOpen && deck.rightSidePanelOpen && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
         y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
@@ -2200,52 +2359,64 @@ PanelWindow {
                 y: modelData.lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2
                 width: recorderRocker.width - 11
                 height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
-                available: recorderRocker.visible && transport?.canSeekKey === true
-                enabled: available
-                accessibleLabel: modelData.label
-                pinActivation: true
-                activationContext: available ? Object.freeze({take:String(transport.take)}) : null
+            available: recorderRocker.visible && transport?.canSeekKey === true
+            enabled: available
+            accessibleLabel: modelData.label
+            pinActivation: true
+            activationContext: available ? Object.freeze({take:String(transport.take)}) : null
                 onPressStateChanged: down => {
                     const direction = modelData.lower ? -1 : 1;
                     if (down) recorderRocker.directionPressed = direction;
                     else if (recorderRocker.directionPressed === direction) recorderRocker.directionPressed = 0;
-                        if (down) {
+                    if (down) {
                         repeated = false;
-                        repeatContext = activationContext;
-                        repeatTick.interval = 330;
-                        repeatTick.start();
-                    } else {
-                        repeatTick.stop();
-                        repeatContext = null;
+                    repeatContext = activationContext;
+                    repeatTick.interval = 330;
+                    repeatTick.start();
+                } else {
+                    repeatTick.stop();
+                    repeatContext = null;
+                }
+            }
+            onContextTriggered: context => {
+                if (!repeated && context === activationContext)
+                    transport?.seekByKey(modelData.delta, context.take);
+            }
+            Timer {
+                id: repeatTick
+                repeat: true
+                onTriggered: {
+                    const cue = takeSeekKey.repeatContext;
+                    if (!takeSeekKey.pressed || !cue || cue !== takeSeekKey.activationContext
+                            || !takeSeekKey.transport.seekByKey(takeSeekKey.modelData.delta, cue.take)) {
+                        stop();
+                        return;
                     }
+                    takeSeekKey.repeated = true;
+                    interval = 210;
                 }
-                onContextTriggered: context => {
-                    if (!repeated && context === activationContext)
-                        transport?.seekByKey(modelData.delta, context.take);
-                }
-                Timer {
-                    id: repeatTick
-                    repeat: true
-                    onTriggered: {
-                        const cue = takeSeekKey.repeatContext;
-                        if (!takeSeekKey.pressed || !cue || cue !== takeSeekKey.activationContext
-                                || !takeSeekKey.transport.seekByKey(takeSeekKey.modelData.delta, cue.take)) {
-                            stop();
-                            return;
-                        }
-                        takeSeekKey.repeated = true;
-                        interval = 210;
-                    }
-                }
+            }
                 alternateFace: Component {
                     Item {
                         anchors.fill: parent
                         Rectangle {
+                            objectName: "mediaDeckRecorderRockerHover_" + takeSeekKey.modelData.action
                             anchors.fill: parent
                             anchors.margins: 1
                             radius: 6
-                            color: takeSeekKey.pressed ? "#550c0510"
-                                : takeSeekKey.hovered ? "#287e6e84" : "transparent"
+                            readonly property bool hoverAccent: takeSeekKey.available && takeSeekKey.hovered && !takeSeekKey.pressed
+                            color: takeSeekKey.pressed ? "#550c0510" : "transparent"
+                            border.width: hoverAccent ? 1 : 0
+                            border.color: Colors.orange
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -1
+                                radius: parent.radius + 1
+                                visible: parent.hoverAccent
+                                color: "transparent"
+                                border.width: 1
+                                border.color: Qt.alpha(Colors.orange, 0.28)
+                            }
                         }
                         // Direction legends sit on the housing; only the rocker is clickable.
                         Canvas {
@@ -2364,6 +2535,7 @@ PanelWindow {
         }
 
         ShelfEngravedText {
+            id: moduleNameEtch
             anchors { left: parent.left; top: parent.top; right: moduleFace.showsTransport ? panelReadout.left : parent.right
                       leftMargin: 12; rightMargin: 4; topMargin: 12 }
             objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
@@ -2373,6 +2545,48 @@ PanelWindow {
             highlight: deck.housingMaterial.highlight
             pixelSize: Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
             sharpDeepCut: true
+        }
+        Repeater {
+            model: moduleFace.showsTransport ? [true, false] : []
+            delegate: Canvas {
+                required property bool modelData
+                objectName: modelData ? "mediaDeckPx7DarkTopStar" : "mediaDeckPx7LightTopDot"
+                width: modelData ? 7 : 5
+                height: width
+                readonly property real centerX: modelData
+                    ? Math.max(moduleFace.width * 0.338,
+                        Math.min(moduleFace.width * 0.5 - 11, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65))
+                    : moduleFace.width * 0.5
+                readonly property color recessInk: modelData ? "#140b19" : "#63566a"
+                x: Math.round(centerX - width / 2)
+                y: Math.round(moduleFace.height * 0.061 - height / 2)
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    const c = width / 2;
+                    const r = c - 0.5;
+                    const arm = r * 0.28;
+                    ctx.beginPath();
+                    if (!modelData) {
+                        ctx.arc(c, c, r, 0, Math.PI * 2);
+                        ctx.fillStyle = recessInk;
+                        ctx.fill();
+                        return;
+                    }
+                    ctx.moveTo(c, c - r);
+                    ctx.lineTo(c + arm, c - arm);
+                    ctx.lineTo(c + r, c);
+                    ctx.lineTo(c + arm, c + arm);
+                    ctx.lineTo(c, c + r);
+                    ctx.lineTo(c - arm, c + arm);
+                    ctx.lineTo(c - r, c);
+                    ctx.lineTo(c - arm, c - arm);
+                    ctx.closePath();
+                    ctx.fillStyle = recessInk;
+                    ctx.fill();
+                }
+            }
         }
         RecessedScreenPocket {
             objectName: "mediaDeckSideMixerScreen"
@@ -2467,7 +2681,7 @@ PanelWindow {
         Canvas {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
-            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen
+            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6
@@ -2617,14 +2831,66 @@ PanelWindow {
             }
         }
 
+        Canvas {
+            id: reelHubFeedback
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
+            anchors.fill: takeReel
+            readonly property bool hubDown: reelPointer.pressed && reelPointer.hubTap
+            readonly property bool hubHot: reelPointer.hubHovered && !reelPointer.pressed
+            readonly property color rimInk: hubDown ? Colors.magenta : Colors.orange
+            visible: takeReel.visible && (hubDown || hubHot)
+            onVisibleChanged: if (visible) requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onHubDownChanged: requestPaint()
+            onHubHotChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                if (!visible) return;
+                const c = width / 2;
+                const r = c * 0.27;
+                const y = c + (hubDown ? 2 : 0);
+                if (r < 4) return;
+                if (hubDown) {
+                    // Keep the rim seated while dropping the black cap into its socket.
+                    ctx.beginPath();
+                    ctx.arc(c, c, c * 0.30 + 0.45, 0, Math.PI * 2);
+                    ctx.fillStyle = "#120a19";
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(c, y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = Colors.black;
+                    ctx.fill();
+                }
+                const haze = ctx.createRadialGradient(c, y, r - 2, c, y, r + 7);
+                haze.addColorStop(0, Qt.alpha(rimInk, 0));
+                haze.addColorStop(0.29, Qt.alpha(rimInk, hubDown ? 0.47 : 0.37));
+                haze.addColorStop(1, Qt.alpha(rimInk, 0));
+                ctx.beginPath();
+                ctx.arc(c, y, r + 7, 0, Math.PI * 2);
+                ctx.fillStyle = haze;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(c, y, r, 0, Math.PI * 2);
+                ctx.strokeStyle = Qt.alpha(rimInk, hubDown ? 0.93 : 0.78);
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+            }
+        }
+
         MouseArea {
             id: reelPointer
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderJogWheel" : ""
             anchors.fill: takeReel
-            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen
+            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
             enabled: visible && deck.rightSidePanelOpen
             acceptedButtons: Qt.LeftButton
             preventStealing: true
+            hoverEnabled: true
+            readonly property bool hubHovered: containsMouse
+                && Math.hypot(mouseX - width/2, mouseY - height/2) <= width * 0.135
             property real phase: 0
             property real angle: 0
             property real lastSampleAt: 0
@@ -2774,7 +3040,7 @@ PanelWindow {
             id: reelTakeScreen
             objectName: "mediaDeckRecorderRoundTakeScreen"
             anchors.fill: takeReel
-            active: moduleFace.showsTransport && deck.recorderTakeBrowserOpen
+            active: moduleFace.showsTransport && deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
             visible: active
             sourceComponent: Item {
                 readonly property var takePort: recorderControls.item
@@ -2880,6 +3146,98 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: deck.recorderTakeBrowserOpen = false
+                        }
+                    }
+                }
+            }
+        }
+
+        Loader {
+            id: reelInputScreen
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderRoundInputScreen" : ""
+            anchors.fill: takeReel
+            active: moduleFace.showsTransport && deck.recorderInputPickerOpen
+            visible: active
+            sourceComponent: Item {
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "#120719"
+                    border.color: "#7d6789"
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    radius: width / 2
+                    color: "#100617"
+                    border.color: Qt.alpha(Colors.cyan, 0.48)
+                }
+                Column {
+                    id: inputChoices
+                    width: Math.floor(parent.width * 0.61)
+                    spacing: Math.max(2, Math.floor(parent.height * 0.024))
+                    anchors.centerIn: parent
+                    Text {
+                        width: parent.width
+                        text: "MEMO INPUT"
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Colors.cyan
+                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelInputScreen.width * 0.063)))
+                    }
+                    Repeater {
+                        model: ["MICROPHONE", "HI-FI PLAYBACK", "PX-6 // NO AUDIO"]
+                        delegate: Rectangle {
+                            id: inputChoice
+                            required property int index
+                            required property string modelData
+                            objectName: "mediaDeckRecorderInputChoice_" + index
+                            width: inputChoices.width
+                            height: Math.max(17, Math.min(25, Math.floor(reelInputScreen.height * 0.125)))
+                            radius: 2
+                            readonly property bool current: deck.recorderInputPosition === index
+                            color: current ? "#492852" : inputClick.containsMouse ? "#362141" : "#211129"
+                            border.color: current ? Colors.cyan : "#574461"
+                            function choose() {
+                                if (!recorderTab.enabled) return;
+                                recorderTab.pick(index);
+                                deck.recorderInputPickerOpen = false;
+                            }
+                            activeFocusOnTab: recorderTab.enabled
+                            Accessible.role: Accessible.Button
+                            Accessible.name: modelData
+                            Accessible.onPressAction: choose()
+                            Keys.onReturnPressed: choose()
+                            Keys.onSpacePressed: choose()
+                            Text {
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 4 }
+                                text: (inputChoice.current ? "› " : "  ") + inputChoice.modelData
+                                color: inputChoice.current ? Colors.cyan : "#ded1e6"
+                                elide: Text.ElideRight
+                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelInputScreen.width * 0.053)))
+                            }
+                            MouseArea {
+                                id: inputClick
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: recorderTab.enabled
+                                onClicked: inputChoice.choose()
+                            }
+                        }
+                    }
+                    Text {
+                        objectName: "mediaDeckRecorderInputPickerBack"
+                        width: parent.width
+                        height: Math.max(16, paintedHeight + 3)
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "‹ BACK"
+                        color: Colors.cyan
+                        font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelInputScreen.width * 0.053)))
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close memo input picker"
+                        Accessible.onPressAction: deck.recorderInputPickerOpen = false
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: deck.recorderInputPickerOpen = false
                         }
                     }
                 }
@@ -3104,7 +3462,7 @@ PanelWindow {
             width: Math.max(16, Math.min(31, Math.round(moduleFace.width * 0.108)))
             height: width
             x: Math.round(moduleFace.width * 0.12 - width / 2)
-            y: Math.round(moduleFace.height * 0.69 - height / 2)
+            y: Math.round(moduleFace.height * 0.69 - height / 2) + 10
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -3187,12 +3545,27 @@ PanelWindow {
             height: parent.height
             x: sideMixerKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
             radius: 3
+            readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: hoverAccent ? Colors.orange : deck.recorderPlatterShade
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
-                GradientStop { position: 0.55; color: deck.recorderPlatterMid }
+                GradientStop { position: 0.55; color: sideMixerCap.color }
                 GradientStop { position: 1; color: deck.recorderPlatterShade }
+            }
+            Repeater {
+                model: sideMixerCap.hoverAccent ? [0.32, 0.14] : []
+                delegate: Rectangle {
+                    required property int index
+                    required property real modelData
+                    anchors.fill: parent
+                    anchors.margins: -1-index
+                    radius: parent.radius + index + 1
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Colors.orange
+                    opacity: modelData
+                }
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3201,7 +3574,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: deck.recorderPlatterLip
+                color: hoverAccent ? Colors.orange : deck.recorderPlatterLip
                 opacity: sideMixerKey.pressed ? 0.22 : 0.8
             }
         }
@@ -3238,12 +3611,27 @@ PanelWindow {
             height: parent.height
             x: rightSidePanelKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
             radius: 3
+            readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: hoverAccent ? Colors.orange : deck.recorderPlatterShade
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
-                GradientStop { position: 0.55; color: deck.recorderPlatterMid }
+                GradientStop { position: 0.55; color: rightSidePanelCap.color }
                 GradientStop { position: 1; color: deck.recorderPlatterShade }
+            }
+            Repeater {
+                model: rightSidePanelCap.hoverAccent ? [0.32, 0.14] : []
+                delegate: Rectangle {
+                    required property int index
+                    required property real modelData
+                    anchors.fill: parent
+                    anchors.margins: -1-index
+                    radius: parent.radius + index + 1
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Colors.orange
+                    opacity: modelData
+                }
             }
             Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -3252,7 +3640,7 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: deck.recorderPlatterLip
+                color: hoverAccent ? Colors.orange : deck.recorderPlatterLip
                 opacity: rightSidePanelKey.pressed ? 0.22 : 0.8
             }
         }

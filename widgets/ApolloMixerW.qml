@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 import "weather/StationChassisSizePolicy.js" as ChassisSize
 import "ApolloMixerSizePolicy.js" as CustomSize
 
@@ -13,12 +14,13 @@ PanelWindow {
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
     readonly property bool systemMonitorRemovablePlug: true
+    property real jackVisualScale: JackDimensions.normalScale
     readonly property point systemMonitorJackPoint: menuOpen
-        ? Qt.point(viewportWidth - width + frame.x + systemMonitorJack.x + 6.5,
+        ? Qt.point(viewportWidth - width + frame.x + systemMonitorJack.x + systemMonitorJack.seatGuideOffset,
             frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
         : Qt.point(-1, -1)
     readonly property point systemMonitorJackLipPoint: menuOpen
-        ? Qt.point(systemMonitorJackPoint.x - 6.5 + systemMonitorJack.paintedLeftLip,
+        ? Qt.point(systemMonitorJackPoint.x - systemMonitorJack.seatGuideOffset + systemMonitorJack.paintedLeftLip,
             systemMonitorJackPoint.y)
         : Qt.point(-1, -1)
     // Observe the monitor's actual sink and running playback links, not the
@@ -237,8 +239,7 @@ PanelWindow {
                 z: 101
                 y: Math.max(0, Math.min(frame.height - height,
                     mixer.managedSocketOffset + 5 - height / 2))
-                width: 6
-                height: 22
+                portScale: mixer.jackVisualScale
                 enabled: false
                 Accessible.name: "System monitor control link"
             }

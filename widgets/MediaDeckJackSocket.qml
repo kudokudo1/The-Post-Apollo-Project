@@ -1,10 +1,15 @@
 import QtQuick
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 
 // One collar asset regardless of mounting plane. The piece stays on the case.
 Item {
     id: socket
     property bool horizontal: false
+    property real portScale: 1
+    width: (horizontal ? JackDimensions.collarSpan : JackDimensions.collarDepth) * portScale
+    height: (horizontal ? JackDimensions.collarDepth : JackDimensions.collarSpan) * portScale
+    readonly property real seatGuideOffset: (JackDimensions.collarDepth + .5) * portScale
     // The side-mounted SVG puts its painted contact about half a pixel
     // into the six-pixel body. Reuse that lip for external plug seating.
     readonly property real paintedLeftLip: width / 12
@@ -28,13 +33,14 @@ Item {
 
     Image {
         id: art
+        objectName: "mediaDeckJackCollarArt"
         source: "../assets/icons/hifi-fixed-jack-socket.svg"
         width: socket.horizontal ? socket.height : socket.width
-        height: socket.horizontal ? 22 * socket.height / 6 : socket.height
+        height: socket.horizontal ? JackDimensions.collarSpan * socket.height / JackDimensions.collarDepth : socket.height
         anchors.centerIn: parent
         anchors.verticalCenterOffset: socket.horizontal ? socket.height / 12 : 0
         rotation: socket.horizontal ? -90 : 0
-        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        sourceSize: Qt.size(JackDimensions.collarDepth * 4, JackDimensions.collarSpan * 4)
         fillMode: Image.PreserveAspectFit
         smooth: true
     }

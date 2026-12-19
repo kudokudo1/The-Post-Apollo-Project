@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.I3
 import Quickshell.Io
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 import "../services/system"
 import "../services/kill" as KillBackend
 import "../services/kill/ProcessPurpose.js" as ProcessPurpose
@@ -12198,12 +12199,12 @@ AppControlPanel {
         ? Qt.point(margins.left + empressOutCollar.x + empressOutCollar.width / 2,
             margins.top + empressOutCollar.y + empressOutCollar.height / 2)
         : Qt.point(-1, -1)
+    property real jackVisualScale: JackDimensions.normalScale
     readonly property real empressPatchLipX: margins.left + empressOutCollar.x + empressOutCollar.width * 11 / 12
     MediaDeckJackSocket {
         id: empressOutCollar
         objectName: "appControlEmpressOutCollar"
-        width: 6
-        height: 22
+        portScale: appControlWindow.jackVisualScale
         x: detailPane.x + detailPane.width - 1
         y: detailPane.y + Math.floor(detailPane.height * .72) - height / 2
         visible: appControlWindow.menuOpen && x + width <= appControlWindow.width

@@ -3524,7 +3524,7 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(parent.height - y, Math.max(74, width + 16)))
+                height: Math.max(0, Math.min(parent.height - y, Math.max(88, width + 16)))
 
                 Canvas {
                     anchors.fill: parent

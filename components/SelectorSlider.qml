@@ -50,6 +50,7 @@ Rectangle {
     // Diagnostic hardware opts in; existing vertical controls remain unchanged.
     property bool responsiveHardware: false
     property bool slimVerticalTrack: false
+    property bool insetMetalVerticalTrack: false
     // Paint only: preserve the unscaled thumb's travel and pointer mapping.
     property real verticalHandlePaintWidthScale: 1
     property real verticalHandlePaintHeightScale: 1
@@ -641,8 +642,36 @@ Rectangle {
 
             radius: slider.slimVerticalTrack ? 2.5 : 6
             color: "#030205"
-            border.width: 1
+            readonly property bool metalCut: slider.slimVerticalTrack && slider.insetMetalVerticalTrack
+            border.width: metalCut ? 0 : 1
             border.color: slider.slimVerticalTrack ? "#211a29" : "#35283D"
+            Loader {
+                anchors.fill: parent
+                active: slot.visible && slot.metalCut
+                sourceComponent: Rectangle {
+                    objectName: "selectorMetalVerticalCut"
+                    radius: slot.radius
+                    antialiasing: true
+                    // A dark upper-right inner wall and a restrained lower-left
+                    // return, entirely inside the current five-pixel groove.
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#554858" }
+                        GradientStop { position: 0.21; color: "#3b3142" }
+                        GradientStop { position: 0.43; color: "#201827" }
+                        GradientStop { position: 0.73; color: "#100a17" }
+                        GradientStop { position: 1; color: "#261d2d" }
+                    }
+                    Rectangle {
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
+                        width: 2
+                        height: 1
+                        radius: 0.5
+                        color: "#736276"
+                        opacity: 0.64
+                    }
+                }
+            }
             Loader {
                 anchors.fill: parent
                 active: slot.visible && !slider.slimVerticalTrack && slider.trackPlastic !== null
@@ -676,7 +705,7 @@ Rectangle {
                 anchors.fill: parent
                 spread: 2
                 z: -1
-                opacity: slider.insetPlastic ? 0 : 0.30
+                opacity: slider.insetPlastic || slot.metalCut ? 0 : 0.30
                 color: Colors.black
             }
 

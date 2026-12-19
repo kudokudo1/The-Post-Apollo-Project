@@ -3999,18 +3999,8 @@ PanelWindow {
             y: Math.ceil(minusClearance) + 4
             readonly property int segmentCount: Math.max(9, Math.min(32, Math.round(height / 5)))
             readonly property real pitch: height / segmentCount
+            readonly property real channelSpacing: Math.max(0, Math.min(width - 6, width / 3 + 2))
             Accessible.name: "PX-7 left and right audio peaks"
-
-            PlasticEngravedInset {
-                objectName: "mediaDeckPx7MeterChiseledPocket"
-                anchors.fill: parent
-                material: deck.sliderPlastic
-                ink: "#38293e"
-                shallow: true
-                notchedOuterFacet: true
-                innerCornerFacets: true
-                deeperInnerCornerFacets: true
-            }
 
             function litSegments(peak) {
                 if (!Number.isFinite(peak) || peak <= 0) return 0;
@@ -4024,7 +4014,8 @@ PanelWindow {
                     readonly property real peak: index === 0 ? sideRecorderCapture.meterLeft : sideRecorderCapture.meterRight
                     readonly property int lit: px7LevelMeters.litSegments(peak)
                     objectName: index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
-                    x: Math.round(px7LevelMeters.width * (index + 1) / 3 - width / 2)
+                    x: Math.round((px7LevelMeters.width - width) / 2
+                        + (index === 0 ? -1 : 1) * px7LevelMeters.channelSpacing / 2)
                     width: Math.min(5, Math.max(3, Math.floor(px7LevelMeters.width / 5)))
                     height: parent.height
 

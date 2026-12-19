@@ -12,7 +12,7 @@ ShellRoot {
     property int calls: 0
     QtObject {
         id: owner
-        property bool running: false
+        property bool running: true
         property bool preferenceReady: false
         property string savedFolder: root.initial
         property var preference: ({enabled:false,shared:false})
@@ -35,6 +35,9 @@ ShellRoot {
         }
         return null
     }
+    function invokeFolder(button) {
+        button.leftClicked(null);
+    }
     function check(ok,message) {
         if (!ok) { console.error("HIFI_FOLDER_FAIL",stage,message); Qt.exit(1) }
         return ok
@@ -44,35 +47,39 @@ ShellRoot {
         interval: 80; running: true; repeat: true
         onTriggered: {
             const rail=root.find(deck.contentItem,"mediaDeckHifiSetup")
-            const button=root.find(rail,"hifi-select-folder")
+            const button=root.find(deck.contentItem,"hifi-select-folder")
             if (!rail || !button) return
             if (root.stage===0) {
                 if (!button.visible || button.width < 1 || !rail.active) return
                 rail.folder=root.initial
-                button.triggered(null)
+                if (!root.check(deck.splitHifiPlayers && owner.running && button.available,
+                    "managed Folder stays available without stopping the running owner")) return
+                root.invokeFolder(button)
                 if (!root.check(rail.pickerPending && !button.available,"FOLDER click starts one child")) return
-                button.triggered(null)
+                root.invokeFolder(button)
                 root.stage++
             } else if (root.stage===1 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.initial,"nonzero exit with valid stdout must not be accepted")) return
-                button.triggered(null); root.stage++
+                root.invokeFolder(button); root.stage++
             } else if (root.stage===2 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.selected,"successful folder with literal whitespace/UTF-8 accepted")) return
-                button.triggered(null); root.stage++
+                root.invokeFolder(button); root.stage++
             } else if (root.stage===3 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.selected && owner.failure==="HI-FI FOLDER PICKER UNAVAILABLE","missing toolkit leaves folder unchanged")) return
-                button.triggered(null); root.stage++
+                root.invokeFolder(button); root.stage++
             } else if (root.stage===4 && rail.pickerPending) {
                 deck.menuOpen=false
                 root.stage++
             } else if (root.stage===5 && !rail.pickerPending) {
-                if (!root.check(rail.folder===root.selected && !owner.running && root.calls===0,"closing deck invalidates pending picker without playback")) return
+                if (!root.check(rail.folder===root.selected && owner.running && root.calls===0,"closing deck invalidates pending picker without stopping playback")) return
                 deck.menuOpen=true
                 root.stage++
             } else if (root.stage===6 && button.available) {
-                button.triggered(null); root.stage++
+                root.invokeFolder(button); root.stage++
             } else if (root.stage===7 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.initial && root.calls===0,"can reopen after cancellation and choose")) return
+                deck.splitHifiPlayers=false
+                if (!root.check(!rail.canChooseFolder, "the playing legacy owner remains protected")) return
                 console.info("HIFI_FOLDER_PICKER_MOUNTED_PASS")
                 Qt.quit()
             }

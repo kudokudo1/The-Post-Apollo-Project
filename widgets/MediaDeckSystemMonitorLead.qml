@@ -156,14 +156,11 @@ PanelWindow {
             height: overlay.plugHeadLength
             anchors.centerIn: parent
             rotation: 90
-            Rectangle {
+            MediaDeckJackContactPin {
+                id: mixerPlugPin
                 objectName: "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 4
-                height: 9
-                radius: 1.2
-                color: "#bfb5c7"
-                border.color: "#50465b"
+                y: -7
                 visible: overlay.mixerPlugPulled
             }
             MediaDeckJackBarrel {
@@ -195,7 +192,9 @@ PanelWindow {
             const screen = overlay.sourceScreen;
             if (!screen) return;
             const anchor = overlay.mixerPoint;
-            offset = Qt.point(Math.min(screen.width - 1, Math.max(width + 1, anchor.x + dx)) - anchor.x,
+            const tipClearance = Math.max(0, -mixerPlugPin.y);
+            offset = Qt.point(Math.min(screen.width - tipClearance - 1,
+                Math.max(width + 1, anchor.x + dx)) - anchor.x,
                 Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + dy)) - anchor.y);
             pulled = true;
         }

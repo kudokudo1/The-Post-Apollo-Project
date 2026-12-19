@@ -2178,18 +2178,11 @@ PanelWindow {
         }
     }
 
-    component HiFiJackArtwork: Image {
-        source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
-        sourceSize: Qt.size(width * 2, height * 2)
-        fillMode: Image.PreserveAspectFit
-    }
-
-    component HiFiJackFixedCollar: Item {
+    component HiFiJackFixedCollar: MediaDeckJackSocket {
         objectName: "mediaDeckFixedJackCollar"
         width: parent.width
         height: 6
-        clip: true
-        HiFiJackArtwork { width: parent.width; height: deck.jackHeadHeight }
+        horizontal: true
     }
 
     component HiFiJackPlugFace: MediaDeckJackBarrel {
@@ -2302,56 +2295,31 @@ PanelWindow {
         return plugDragLayer.grab?.housing.objectName === name ? plugDragLayer.offset : Qt.point(0, 0);
     }
 
-    component JackPlugDragArea: MouseArea {
+    component JackPlugDragArea: MediaDeckJackPullArea {
         id: jackGesture
         required property Item housing
         property bool flipped: false
         property bool microphone: false
         property real paintScale: 1
         property int cordLength: 0
-        property bool pickerAvailable: false
-        property point pressInLayer
         property point mountAtPress
-        property bool pastThreshold: false
-        readonly property bool pulled: plugDragLayer.grab === jackGesture
-        signal pickOutput()
-        acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
-        hoverEnabled: enabled
-        preventStealing: true
-        cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        function endPull() {
-            if (plugDragLayer.owner === jackGesture) plugDragLayer.owner = null;
-            pastThreshold = false;
-        }
-        onPressed: mouse => {
-            if (mouse.button !== Qt.LeftButton) return;
-            if (mouse.y < 6 || plugDragLayer.owner !== null) {
-                mouse.accepted = false;
-                return;
-            }
-            // The small source hit area retains the compositor grab. Map the
-            // input-empty artwork layer now, not on movement into another app.
-            pressInLayer = mapToItem(plugDragLayer, mouse.x, mouse.y);
+
+        pointerSpace: plugDragLayer
+        pickupMinY: 6
+        pickupAllowed: plugDragLayer.owner === null
+        onPullArmed: {
+            // The source owns input; the preview is ready before leaving it.
             mountAtPress = Qt.point(housing.x, housing.y);
-            pastThreshold = false;
             plugDragLayer.offset = Qt.point(0, 0);
             plugDragLayer.owner = jackGesture;
         }
-        onPositionChanged: mouse => {
-            if (plugDragLayer.owner !== jackGesture) return;
-            const p = mapToItem(plugDragLayer, mouse.x, mouse.y);
-            const dx = p.x - pressInLayer.x, dy = p.y - pressInLayer.y;
-            if (!pastThreshold && dx * dx + dy * dy < 25) return;
-            // The head and both cable strands use the same offset, even if
-            // the deck's original mount shifts under the hand mid-gesture.
-            plugDragLayer.offset = Qt.point(mountAtPress.x + dx - housing.x,
-                mountAtPress.y + dy - housing.y);
-            pastThreshold = true;
+        onPullMoved: delta => {
+            plugDragLayer.offset = Qt.point(mountAtPress.x + delta.x - housing.x,
+                mountAtPress.y + delta.y - housing.y);
         }
-        onReleased: mouse => { if (mouse.button === Qt.LeftButton) endPull(); }
-        onCanceled: endPull()
-        onEnabledChanged: { if (!enabled) endPull(); }
-        onClicked: mouse => { if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput(); }
+        onPullEnded: {
+            if (plugDragLayer.owner === jackGesture) plugDragLayer.owner = null;
+        }
     }
 
     Item {
@@ -2360,7 +2328,7 @@ PanelWindow {
         anchors.fill: parent
         enabled: false
         property JackPlugDragArea owner: null
-        readonly property JackPlugDragArea grab: owner?.pastThreshold ? owner : null
+        readonly property JackPlugDragArea grab: owner?.pulled ? owner : null
         property point offset: Qt.point(0, 0)
         readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead
             : hifiPatchLead.beingPulled ? hifiPatchLead : null
@@ -6232,17 +6200,13 @@ PanelWindow {
 
         Repeater {
             model: receiverSocketBank.sockets
-            Image {
+            MediaDeckJackSocket {
                 required property int index
                 objectName: "mediaDeckReceiverFixedSocket_" + index
                 width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
                 height: receiverSocketBank.socketHeight
                 y: (deck.receiverBayOpenHeight - height) / 2 + deck.receiverSocketDownshift
                    + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
-                source: "../assets/icons/hifi-fixed-jack-socket.svg"
-                fillMode: Image.PreserveAspectFit
-                sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
-                smooth: true
             }
         }
     }

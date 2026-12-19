@@ -19,6 +19,17 @@ Item {
     property real screenHeight: Math.min(height, screenWidth + 16)
     property real screenTop: 0
     property real besideFaderTop: 28
+    property real firstJackCenter: -1
+    property real outputJackCenter: -1
+    property real jackPitch: 0
+    readonly property bool jackAligned: firstJackCenter >= 0 && outputJackCenter > firstJackCenter && jackPitch > 0
+    readonly property var systemNode: monitoring && backend?.ready === true ? backend.defaultAudioSink ?? null : null
+    readonly property bool systemReady: systemNode?.ready === true && !!systemNode.audio
+        && Number.isFinite(systemNode.audio.volume) && systemNode.audio.volume >= 0
+    readonly property var jackSlots: ({library: 0, radio: 1, weather: 2, empress: 3})
+    function jackCenter(channel) {
+        return channel === "system" ? outputJackCenter : firstJackCenter + jackSlots[channel] * jackPitch;
+    }
     readonly property Item readout: readoutHost || standaloneReadout
     readonly property bool besideScreen: width - screenWidth - 8 >= Math.max(57, 27 * channels.length + 8)
     property var backend: Pipewire
@@ -35,7 +46,7 @@ Item {
     readonly property var weatherNodes: weatherPeer ? namedNodes("mpd.post-apollo-weather-radio-owned") : []
     readonly property var empressNode: empressOwner?.chosen ?? null
     readonly property var trackedNodes: backend === Pipewire
-        ? [...new Set([...libraryNodes, ...radioNodes, ...weatherNodes])] : []
+        ? [...new Set([...libraryNodes, ...radioNodes, ...weatherNodes, ...(systemNode ? [systemNode] : [])])] : []
     PwObjectTracker { objects: bank.trackedNodes }
 
     function namedNodes(name) {
@@ -102,7 +113,8 @@ Item {
         ...(libraryPeer ? ["library"] : []),
         ...(radioPeer ? ["radio"] : []),
         ...(weatherPort?.gainTicket && (weatherPort?.gainPercent ?? -1) >= 0 ? ["weather"] : []),
-        ...(empressNode && audioNodes.includes(empressNode) ? ["empress"] : [])
+        ...(empressNode && audioNodes.includes(empressNode) ? ["empress"] : []),
+        ...(systemNode ? ["system"] : [])
     ] : []
 
     Item {
@@ -127,15 +139,20 @@ Item {
     Item {
         id: faderDeck
         objectName: "mediaDeckPx6ChassisFaders"
-        width: bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
-        x: bank.besideScreen ? bank.screenWidth + 8 : 0
-        y: bank.besideScreen ? bank.besideFaderTop : bank.screenTop + bank.screenHeight + 8
-        height: Math.max(0, bank.height - y)
+        readonly property real topClearance: !bank.jackAligned && bank.besideScreen
+            ? bank.besideFaderTop : bank.screenTop + bank.screenHeight + 8
+        width: !bank.jackAligned && bank.besideScreen ? bank.width - bank.screenWidth - 8 : bank.width
+        x: !bank.jackAligned && bank.besideScreen ? bank.screenWidth + 8 : 0
+        height: bank.jackAligned ? Math.max(0, Math.min(134, bank.height - topClearance))
+            : Math.max(0, bank.height - topClearance)
+        y: bank.jackAligned ? bank.height - height : topClearance
         Repeater {
             model: bank.channels
             delegate: ChannelStrip {
-                x: Math.round(index * faderDeck.width / bank.channels.length)
-                width: Math.floor(faderDeck.width / bank.channels.length)
+                x: bank.jackAligned ? bank.jackCenter(modelData) - width / 2
+                    : Math.round(index * faderDeck.width / bank.channels.length)
+                width: bank.jackAligned ? Math.min(42, Math.max(0, bank.jackPitch - 1))
+                    : Math.floor(faderDeck.width / bank.channels.length)
                 height: faderDeck.height
             }
         }
@@ -145,21 +162,22 @@ Item {
         id: strip
         required property string modelData
         required property int index
+        readonly property bool system: modelData === "system"
         readonly property bool empress: modelData === "empress"
         readonly property bool radio: modelData === "radio"
         readonly property bool weather: modelData === "weather"
-        readonly property string label: empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
-        readonly property string shortLabel: empress ? "EMP" : weather ? "WX" : radio ? "RAD" : "LIB"
-        readonly property string peer: weather ? bank.weatherPeer : radio ? bank.radioPeer : bank.libraryPeer
-        readonly property var node: empress ? bank.empressNode
+        readonly property string label: system ? "SYSTEM OUTPUT" : empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
+        readonly property string shortLabel: system ? "SYS" : empress ? "EMP" : weather ? "WX" : radio ? "RAD" : "LIB"
+        readonly property string peer: system ? "" : weather ? bank.weatherPeer : radio ? bank.radioPeer : bank.libraryPeer
+        readonly property var node: system ? bank.systemNode : empress ? bank.empressNode
             : bank.ownedNode(weather ? bank.weatherNodes : radio ? bank.radioNodes : bank.libraryNodes, peer, modelData)
         readonly property var audio: node?.ready ? node.audio : null
         readonly property string serial: Exact.serial(node?.properties?.["object.serial"])
-        readonly property var owner: empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
-        readonly property var ticket: empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
-        readonly property real volume: empress ? (owner?.audio?.volume ?? -0.01) * 100
+        readonly property var owner: system ? node : empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
+        readonly property var ticket: system ? node : empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
+        readonly property real volume: system ? (bank.systemReady ? node.audio.volume * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
             : weather ? owner?.gainPercent ?? -1 : owner?.gain ?? -1
-        readonly property bool canSet: bank.monitoring && (empress
+        readonly property bool canSet: bank.monitoring && (system ? bank.systemReady && !!serial : empress
             ? !!ticket && !!serial && owner?.canSetVolume === true
             : weather ? !!ticket && volume >= 0 : owner?.available === true)
         property var heldTicket: null
@@ -173,13 +191,21 @@ Item {
                     || (fader.stepGestureActive
                         && (heldTicket !== ticket || heldPeer !== peer || heldSerial !== serial)))
                 return;
+            if (system) {
+                // Same default sink as the system volume bar. Never select or unmute it.
+                if (node === bank.systemNode && node.ready && node.audio
+                        && Exact.serial(node.properties?.["object.serial"]) === serial
+                        && next >= 0 && next <= Math.max(100, Math.ceil(volume)))
+                    node.audio.volume = next / 100;
+                return;
+            }
             if (weather) owner.requestGain(next, ticket);
             else owner.setGain(next);
         }
 
         Loader {
             id: ownedGain
-            active: bank.monitoring && !strip.empress && !strip.weather
+            active: bank.monitoring && !strip.system && !strip.empress && !strip.weather
             sourceComponent: bank.ownedGainFactory
         }
         Binding { target: ownedGain.item; property: "dedicatedOwnerPeer"; value: strip.peer; when: !!ownedGain.item }
@@ -197,7 +223,7 @@ Item {
 
         LivePeak {
             id: peak
-            desiredSerial: bank.backend === Pipewire && bank.monitoring && strip.audio?.muted === false
+            desiredSerial: !strip.system && bank.backend === Pipewire && bank.monitoring && strip.audio?.muted === false
                 ? strip.serial : ""
             desiredNode: strip.node
         }
@@ -207,7 +233,7 @@ Item {
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
             text: strip.shortLabel
             color: Colors.cyan
-            font.pixelSize: 8
+            font.pixelSize: Math.max(6, Math.min(8, Math.floor(strip.width / 2.1)))
         }
         SelectorSlider {
             id: fader
@@ -222,7 +248,7 @@ Item {
             horizontalLayout: false
             responsiveHardware: true
             minimumValue: 0
-            maximumValue: strip.empress ? Math.max(100, Math.ceil(strip.volume)) : 100
+            maximumValue: strip.empress || strip.system ? Math.max(100, Math.ceil(strip.volume)) : 100
             currentValue: Math.max(0, strip.volume)
             enabledSlider: strip.canSet
             valueStep: 1
@@ -237,6 +263,7 @@ Item {
         Column {
             id: bar
             objectName: "mediaDeckPx6Peak_" + strip.modelData
+            visible: !strip.system
             anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
             width: 3
             spacing: 1

@@ -2689,6 +2689,12 @@ PanelWindow {
         }
     }
 
+    readonly property int mixerJackFirstCenter: 13
+    readonly property real mixerJackOutCenter: sideMixerReveal.width - mixerTopJack.width / 2 - mixerTopJack.rightInset
+    readonly property real mixerJackSpan: Math.max(0, mixerJackOutCenter - mixerJackFirstCenter)
+    readonly property real mixerJackPitch: Math.max(0,
+        (mixerJackSpan - Math.max(24, mixerJackSpan / 5)) / 4)
+
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
     Item {
         id: mixerTopJack
@@ -2697,7 +2703,8 @@ PanelWindow {
         readonly property real seatY: sideMixerReveal.y + 1
         readonly property int cordLength: Math.max(0, Math.min(18, seatY - deck.jackHeadHeight))
         readonly property int rightInset: Math.min(16 + recorderTab.width + 7,
-            Math.floor((sideMixerReveal.width - width) * 0.44))
+            Math.floor((sideMixerReveal.width - width) * 0.44),
+            Math.max(6, sideMixerReveal.width - width / 2 - 95))
         height: deck.jackHeadHeight + cordLength
         x: sideMixerReveal.x + sideMixerReveal.width - width - rightInset
         y: seatY - height
@@ -2752,14 +2759,10 @@ PanelWindow {
             id: mixerInputPlug
             required property int index
             objectName: "mediaDeckPx6TopInputPlug_" + index
-            readonly property int spacing: 2
-            readonly property int leftMargin: 7
-            readonly property int availableWidth: Math.floor(mixerTopJack.x - sideMixerReveal.x
-                - leftMargin - spacing * 5)
             readonly property real scaleFactor: width / mixerTopJack.width
-            width: Math.max(0, Math.min(mixerTopJack.width, Math.floor(availableWidth / 5)))
+            width: Math.max(0, Math.min(24, Math.floor(deck.mixerJackPitch - 2)))
             height: mixerTopJack.height * scaleFactor
-            x: mixerTopJack.x - (index + 1) * (width + spacing)
+            x: sideMixerReveal.x + deck.mixerJackFirstCenter + (4 - index) * deck.mixerJackPitch - width / 2
             y: sideMixerReveal.y + scaleFactor - height
             z: mixerTopJack.z
             visible: mixerTopJack.visible && width >= 5
@@ -3437,6 +3440,9 @@ PanelWindow {
                     screenHeight: px6Screen.height
                     screenTop: px6Screen.y
                     besideFaderTop: Math.ceil(moduleNameEtch.height + 11)
+                    jackPitch: deck.mixerJackPitch
+                    firstJackCenter: deck.mixerJackFirstCenter - px6FaceControls.x
+                    outputJackCenter: deck.mixerJackOutCenter - px6FaceControls.x
                 }
             }
         }

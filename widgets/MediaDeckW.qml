@@ -2008,59 +2008,69 @@ PanelWindow {
     DeckSideCast {
         objectName: "mediaDeckRightPanelCast"
         modulePanel: rightSidePanel
-        active: deck.rightSidePanelOpen
+        recorderRail: true
+        active: deck.rightSidePanelCanOpen
     }
     component DeckSideCast: Loader {
+        id: sideCast
         required property Item modulePanel
+        property bool recorderRail: false
         x: modulePanel.x - deck.sideMixerShadowLeft
         readonly property int topLift: 5
         y: modulePanel.y - topLift
-        width: modulePanel.width + deck.sideMixerShadowLeft * 2
+        readonly property real paintWidth: (recorderRail ? deck.rightSidePanelWidth : modulePanel.width)
+            + deck.sideMixerShadowLeft * 2
+        width: modulePanel.width + deck.sideMixerShadowLeft
+            + (recorderRail ? Math.min(deck.sideMixerShadowLeft, deck.recorderRevealGap) : deck.sideMixerShadowLeft)
         height: modulePanel.height + topLift + 10
+        clip: recorderRail
 
-        sourceComponent: Canvas {
-            objectName: "mediaDeckSideMixerCastInk"
-            anchors.fill: parent
-            readonly property color ink: deck.housingMaterial.recess
-            onInkChanged: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            onAvailableChanged: if (available) requestPaint()
+        sourceComponent: Item {
+            Canvas {
+                objectName: "mediaDeckSideMixerCastInk"
+                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                width: sideCast.paintWidth
+                readonly property color ink: deck.housingMaterial.recess
+                onInkChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
 
-            NumberAnimation on opacity {
-                from: 0; to: 1
-                duration: 170
-                easing.type: Easing.OutCubic
-            }
+                NumberAnimation on opacity {
+                    from: 0; to: 1
+                    duration: 170
+                    easing.type: Easing.OutCubic
+                }
 
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-                if (width <= 20 || height <= 20) return;
-                const left = deck.sideMixerShadowLeft, right = width - left;
-                for (let band = 4; band > 0; --band) {
-                    const x0 = left - band, x1 = right + band;
-                    const y0 = 4 - band, y1 = height - 4 + band;
-                    const cut = 10 + band * 0.4;
-                    ctx.beginPath();
-                    ctx.moveTo(x0 + cut, y0);
-                    ctx.lineTo(x1 - cut, y0);
-                    ctx.lineTo(x1, y0 + cut);
-                    ctx.lineTo(x1, y1 - cut);
-                    ctx.lineTo(x1 - cut, y1);
-                    ctx.lineTo(x0 + cut, y1);
-                    ctx.lineTo(x0, y1 - cut);
-                    ctx.lineTo(x0, y0 + cut);
-                    ctx.closePath();
-                    const falloff = ctx.createLinearGradient(0, y0, 0, y1);
-                    // Close contact shadow at the shoulder, without a wide halo.
-                    falloff.addColorStop(0, Qt.alpha(ink, .024 + (4-band)*.032));
-                    falloff.addColorStop(.025, Qt.alpha(ink, .085 + (4-band)*.055));
-                    falloff.addColorStop(.14, Qt.alpha(ink, .027));
-                    falloff.addColorStop(.68, Qt.alpha(ink, .05 + (4-band)*.026));
-                    falloff.addColorStop(1, Qt.alpha(ink, .085 + (4-band)*.065));
-                    ctx.fillStyle = falloff;
-                    ctx.fill();
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    if (width <= 20 || height <= 20) return;
+                    const left = deck.sideMixerShadowLeft, right = width - left;
+                    for (let band = 4; band > 0; --band) {
+                        const x0 = left - band, x1 = right + band;
+                        const y0 = 4 - band, y1 = height - 4 + band;
+                        const cut = 10 + band * 0.4;
+                        ctx.beginPath();
+                        ctx.moveTo(x0 + cut, y0);
+                        ctx.lineTo(x1 - cut, y0);
+                        ctx.lineTo(x1, y0 + cut);
+                        ctx.lineTo(x1, y1 - cut);
+                        ctx.lineTo(x1 - cut, y1);
+                        ctx.lineTo(x0 + cut, y1);
+                        ctx.lineTo(x0, y1 - cut);
+                        ctx.lineTo(x0, y0 + cut);
+                        ctx.closePath();
+                        const falloff = ctx.createLinearGradient(0, y0, 0, y1);
+                        // Close contact shadow at the shoulder, without a wide halo.
+                        falloff.addColorStop(0, Qt.alpha(ink, .024 + (4-band)*.032));
+                        falloff.addColorStop(.025, Qt.alpha(ink, .085 + (4-band)*.055));
+                        falloff.addColorStop(.14, Qt.alpha(ink, .027));
+                        falloff.addColorStop(.68, Qt.alpha(ink, .05 + (4-band)*.026));
+                        falloff.addColorStop(1, Qt.alpha(ink, .085 + (4-band)*.065));
+                        ctx.fillStyle = falloff;
+                        ctx.fill();
+                    }
                 }
             }
         }
@@ -2890,6 +2900,41 @@ PanelWindow {
                 ctx.lineWidth = 1.5;
                 ctx.strokeStyle = rim;
                 ctx.stroke();
+            }
+        }
+
+        Canvas {
+            id: recorderTuckShade
+            objectName: "mediaDeckPx7TuckedFaceShadow"
+            width: Math.min(13, rightSidePanel.width)
+            height: moduleFace.height
+            x: rightSidePanel.width - width
+            opacity: Math.pow(1 - deck.recorderSlide, 1.6)
+            visible: moduleFace.showsTransport && deck.rightSidePanelCanOpen && width > 0 && opacity > 0
+            onXChanged: if (visible) requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                if (!visible || width < 1) return;
+                // Match the actual chassis chamfer, including when only its
+                // first few pixels are exposed. The Hi-Fi edge casts from the right.
+                ctx.save();
+                ctx.translate(-x, 0);
+                mixerFace.outline(ctx, moduleFace.width, moduleFace.height, 0);
+                ctx.clip();
+                ctx.translate(x, 0);
+                const shade = ctx.createLinearGradient(0, 0, width, 0);
+                shade.addColorStop(0, Qt.rgba(.04, .02, .06, .06));
+                shade.addColorStop(.47, Qt.rgba(.035, .017, .055, .23));
+                shade.addColorStop(1, Qt.rgba(.025, .012, .04, .67));
+                ctx.fillStyle = shade;
+                ctx.fillRect(0, 0, width, height);
+                ctx.restore();
             }
         }
 

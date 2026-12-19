@@ -136,9 +136,19 @@ PanelWindow {
         && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
     // A closed App Control is still logically attached. Keep its mate
     // visible at EMP IN and let the wire turn into the nearby deck edge.
-    readonly property bool receiverCanTuck: deckOpen && receiverHomeAvailable && !receiverGrip.parked
-        && (!sameOutput || !appOwnHeadVisible)
-        && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
+    readonly property bool receiverMountExposed: deckOpen && pointOnOutput(receiverLip)
+        && receiverLip.x > plugLength + 8
+    readonly property bool receiverCoveredByApp: sameOutput && appFace.width > 0
+        && receiverGrip.x < appFace.x + appFace.width && receiverGrip.x + receiverGrip.width > appFace.x
+        && receiverGrip.y < appFace.y + appTop + appFace.height
+        && receiverGrip.y + receiverGrip.height > appFace.y + appTop
+    readonly property bool receiverCanTuck: !fullPatch && receiverMountExposed
+        && receiverOwnHeadVisible && (!receiverCoveredByApp || receiverGrip.pressed)
+    // Case overlap selects two local cable routes; it does not turn either
+    // exposed physical head into unpickable decoration.
+    readonly property bool appCanGrab: attachedSource
+        && (fullPatch || appCanTuck || !!deckDockMouth || appLooseReturn)
+    readonly property bool receiverCanGrab: receiverOwnHeadVisible && (fullPatch || receiverCanTuck)
     readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
         Math.max(5, receiverLip.y - Math.max(28, plugWidth + 6)))
     MediaDeckExternalPatchSocket {
@@ -150,7 +160,7 @@ PanelWindow {
         speakerClear: false
         available: lead.sameOutput && lead.pointOnOutput(lead.appLip)
         occupant: lead.appHomeAvailable && !appGrip.parked
-            && (lead.fullPatch || lead.appCanTuck || lead.deckDockMouth) ? lead.appPlugKey : ""
+            && !appGrip.pulled && lead.appCanGrab ? lead.appPlugKey : ""
     }
     Binding {
         target: lead.deckWindow
@@ -169,7 +179,9 @@ PanelWindow {
         return !!sourceScreen && p.x >= 4 && p.y >= 4 && p.x < sourceScreen.width - 4 && p.y < sourceScreen.height - 4;
     }
     function range(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
-    readonly property var appDockMouth: dockPair && deckOpen && !appOpen
+    readonly property var appDockMouth: dockOnSource && deckOpen && !appOpen
+        && lastPairOutput !== "" && lastPairOutput === sourceScreen?.name
+        && appHomeAvailable && !appGrip.parked
         ? Cord.launcherMouth(appLauncherFace, receiverGrip.neck, sourceScreen) : null
     readonly property var deckDockMouth: dockPair && !deckOpen && sameOutput
         ? Cord.launcherMouth(deckLauncherFace, appGrip.neck, sourceScreen) : null
@@ -204,8 +216,8 @@ PanelWindow {
         Region {
             x: Math.floor(receiverGrip.x)
             y: Math.floor(receiverGrip.y)
-            width: lead.fullPatch ? Math.ceil(receiverGrip.width) : 0
-            height: lead.fullPatch ? Math.ceil(receiverGrip.height) : 0
+            width: receiverGrip.enabled ? Math.ceil(receiverGrip.width) : 0
+            height: receiverGrip.enabled ? Math.ceil(receiverGrip.height) : 0
             intersection: Intersection.Combine
         }
         Region {
@@ -219,16 +231,26 @@ PanelWindow {
     }
 
     readonly property rect deckChassis: deckWindow?.externalCordChassis ?? Qt.rect(0,0,0,0)
+    readonly property var receiverLocalRoute: receiverCanTuck
+        ? appDockMouth ? Cord.solve(appDockMouth.point, appDockMouth.outward, receiverGrip.neck, receiverGrip.outward)
+            : Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
+        : null
     readonly property var cordRoute: fullPatch ? (paired && deckChassis.width > 0
         ? Cord.underCase(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward, deckChassis)
         : Cord.solve(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward))
         : closedPairRoute ? closedPairRoute
         : deckDockMouth ? Cord.solve(appGrip.neck, appGrip.outward, deckDockMouth.point, deckDockMouth.outward)
-        : appDockMouth && receiverCanTuck
-            ? Cord.solve(appDockMouth.point, appDockMouth.outward, receiverGrip.neck, receiverGrip.outward)
         : appCanTuck || appLooseReturn ? Cord.solve(appGrip.neck, appGrip.outward, tuckedAt, Qt.point(1,0))
-        : receiverCanTuck ? Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
         : null
+    MediaDeckRubberLead {
+        objectName: "receiverEmpressLocalCable"
+        readonly property var crop: Cord.bounds(lead.receiverLocalRoute, 7)
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        run: Cord.svg(lead.receiverLocalRoute, x, y)
+        startScale: lead.scaleFactor; endScale: startScale
+        heldEnd: receiverGrip.pulled ? -1 : 0
+        endGlow: receiverGrip.pulled ? Colors.magenta : "transparent"
+    }
     MediaDeckRubberLead {
         objectName: "appControlLauncherLooseCable"
         readonly property var crop: Cord.bounds(geometry, 6)
@@ -299,7 +321,9 @@ PanelWindow {
         property point pressSeat
         property point movingSeat
         property point movingPointer
-        readonly property bool homeSnap: pulled && lead.fullPatch && !homeBlocked && nearHome(movingPointer)
+        readonly property bool homeExposed: outwardSign > 0 ? lead.sameOutput && lead.pointOnOutput(lead.appLip)
+            : lead.receiverMountExposed && !lead.receiverCoveredByApp
+        readonly property bool homeSnap: pulled && !launcherFallback && homeExposed && !homeBlocked && nearHome(movingPointer)
         readonly property bool homeBlocked: outwardSign > 0 ? !lead.appHomeAvailable : !lead.receiverHomeAvailable
         function nearHome(pointer) {
             return Math.min(Math.hypot(pointer.x - lip.x, pointer.y - lip.y),
@@ -324,9 +348,8 @@ PanelWindow {
         y: neutral.y - height / 2
         width: lead.plugLength
         height: lead.plugWidth
-        enabled: lead.fullPatch || launcherFallback
-        visible: outwardSign === 1 ? launcherFallback || lead.fullPatch || lead.appCanTuck || lead.appLooseReturn || !!lead.deckDockMouth
-            : lead.fullPatch || lead.receiverCanTuck
+        enabled: outwardSign > 0 ? launcherFallback || lead.appCanGrab : lead.receiverCanGrab
+        visible: enabled
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)
         pointerSpace: lead.contentItem
@@ -347,18 +370,17 @@ PanelWindow {
                 launcherSeat = movingSeat;
                 return;
             }
-            if (!lead.fullPatch) return;
             launcherParked = false;
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
-            const returnsHome = nearHome(position);
+            const returnsHome = homeExposed && nearHome(position);
             parked = homeBlocked || !returnsHome;
             parkedSeat = homeBlocked && returnsHome
                 ? Qt.point(lead.range(lip.x + outwardSign * (width + 14), width + 8,
                             lead.sourceScreen.width - width - 8),
                            lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
                 : movingSeat;
-            if (!parked) lead.tryAudioReseat();
+            if (!parked && lead.fullPatch) lead.tryAudioReseat();
         }
         Item {
             width: JackDimensions.barrelSpan

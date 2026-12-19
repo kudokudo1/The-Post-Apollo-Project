@@ -2073,6 +2073,13 @@ PanelWindow {
         value: weatherRadioLead.paintsFromMouth
     }
 
+    MediaDeckAppEmpressLead {
+        deckWindow: sharedMediaDock.systemMonitorDeck
+        appWindow: appControlHost.window
+        dockScreen: systemMonitorLead.dockScreen
+        dockTopReservation: systemMonitorLead.dockTopReservation
+    }
+
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================
     // Center on the entire DP-5 output (the screenshot also includes a
     // DIFFERENT right-hand output). Never center relative to the top bar's

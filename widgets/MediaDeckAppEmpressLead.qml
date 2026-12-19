@@ -1,0 +1,175 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "../components"
+import "MediaDeckCordGeometry.js" as Cord
+
+// An explicit visual patch only: opening either instrument never selects a
+// different Empress app, enables routing, or claims that sound is flowing.
+PanelWindow {
+    id: lead
+    objectName: "appControlReceiverEmpressLead"
+    required property var deckWindow
+    required property var appWindow
+    property var dockScreen: null
+    property real dockTopReservation: 0
+    readonly property var sourceScreen: deckWindow?.menuOpen ? deckWindow.screen : null
+    readonly property string streamId: deckWindow?.empressPatchSourceId ?? ""
+    readonly property var intent: streamId !== "" ? {
+        source: "app-control:empress-out", destination: "receiver:empress-in", empressSerial: streamId
+    } : null
+    readonly property real appTop: appWindow?.screen === dockScreen
+        && appWindow?.exclusionMode !== ExclusionMode.Ignore ? dockTopReservation : 0
+    readonly property point appPoint: appWindow?.empressPatchPort ?? Qt.point(-1,-1)
+    readonly property point appLip: Qt.point(appWindow?.empressPatchLipX ?? -1, appPoint.y + appTop)
+    readonly property point receiverPoint: deckWindow?.receiverEmpressInputPort ?? Qt.point(-1,-1)
+    readonly property point receiverLip: Qt.point(deckWindow?.receiverEmpressInputLipX ?? -1, receiverPoint.y)
+    readonly property rect recorderBody: deckWindow?.receiverEmpressRecorderBody ?? Qt.rect(0,0,0,0)
+    readonly property rect appFace: appWindow?.empressPatchFace ?? Qt.rect(0,0,0,0)
+    readonly property real scaleFactor: deckWindow?.sharedJackScale ?? .8
+    readonly property real plugLength: 47 * scaleFactor
+    readonly property real plugWidth: 30 * scaleFactor
+
+    // A right-facing App Control port and a left-facing Receiver port must
+    // have real air between them. Do not draw across overlapped windows.
+    readonly property bool sameOutput: !!sourceScreen && appWindow?.menuOpen === true && appWindow.screen === sourceScreen
+    readonly property bool attachedSource: intent !== null && sameOutput && pointOnOutput(appLip)
+    readonly property bool unobstructed: pointOnOutput(receiverLip)
+        && receiverLip.x - appLip.x > 2 * plugLength + 7
+        && (!recorderBody.width || Math.max(appLip.y,receiverLip.y) + 15 < recorderBody.y
+            || Math.min(appLip.y,receiverLip.y) - 15 > recorderBody.y + recorderBody.height
+            || recorderBody.x + recorderBody.width < appLip.x || recorderBody.x > receiverLip.x)
+    readonly property bool fullPatch: attachedSource && unobstructed
+    readonly property point tuckedAt: Qt.point(appLip.x - 4,
+        Math.min(appFace.y + appTop + appFace.height - 8, appLip.y + Math.max(28,plugWidth + 6)))
+    readonly property bool appCanTuck: attachedSource && pointOnOutput(tuckedAt)
+        && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
+    // A closed App Control is still logically attached. Keep its mate
+    // visible at EMP IN and let the wire turn into the nearby deck edge.
+    readonly property bool receiverCanTuck: intent !== null && !sameOutput
+        && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
+    readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
+        Math.max(5, receiverLip.y - Math.max(28, plugWidth + 6)))
+    function pointOnOutput(p) {
+        return !!sourceScreen && p.x >= 4 && p.y >= 4 && p.x < sourceScreen.width - 4 && p.y < sourceScreen.height - 4;
+    }
+    function range(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+    function resetHeads() { if (appGrip) appGrip.parked = false; if (receiverGrip) receiverGrip.parked = false; }
+    onStreamIdChanged: resetHeads()
+
+    screen: sourceScreen
+    visible: fullPatch || appCanTuck || receiverCanTuck
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+    focusable: false
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    mask: Region {
+        // Only the grab areas receive input. The cable, tuck and window
+        // spanning transparent surface never intercept another widget.
+        x: Math.floor(appGrip.x)
+        y: Math.floor(appGrip.y)
+        width: fullPatch ? Math.ceil(appGrip.width) : 0
+        height: fullPatch ? Math.ceil(appGrip.height) : 0
+        Region {
+            x: Math.floor(receiverGrip.x)
+            y: Math.floor(receiverGrip.y)
+            width: lead.fullPatch ? Math.ceil(receiverGrip.width) : 0
+            height: lead.fullPatch ? Math.ceil(receiverGrip.height) : 0
+            intersection: Intersection.Combine
+        }
+    }
+
+    readonly property var cordRoute: fullPatch ? Cord.solve(appGrip.neck, appGrip.outward,
+        receiverGrip.neck, receiverGrip.outward)
+        : appCanTuck ? Cord.solve(appGrip.neck, appGrip.outward, tuckedAt, Qt.point(1,0))
+        : receiverCanTuck ? Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
+        : null
+    MediaDeckRubberLead {
+        objectName: "appControlReceiverEmpressCable"
+        readonly property var crop: Cord.bounds(lead.cordRoute, 7)
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        run: Cord.svg(lead.cordRoute, x, y)
+        startScale: lead.scaleFactor
+        endScale: lead.scaleFactor
+        startGlow: appGrip.pulled ? Colors.magenta : "transparent"
+        endGlow: receiverGrip.pulled ? Colors.magenta : "transparent"
+    }
+
+    LinkedEmpressPlug {
+        id: appGrip
+        objectName: "appControlEmpressOutGrip"
+        lip: lead.appLip
+        outwardSign: 1
+        onPressedChanged: if (pressed) lead.activeSide = 1
+        Accessible.name: "App Control Empress OUT plug, visual only"
+    }
+    LinkedEmpressPlug {
+        id: receiverGrip
+        objectName: "receiverEmpressInputGrip"
+        lip: lead.receiverLip
+        outwardSign: -1
+        onPressedChanged: if (pressed) lead.activeSide = -1
+        Accessible.name: "Receiver EMP IN plug, visual only"
+    }
+    property int activeSide: 0
+
+    component LinkedEmpressPlug: MediaDeckJackPullArea {
+        id: plug
+        required property point lip
+        required property int outwardSign
+        property bool parked: false
+        property point parkedSeat
+        property point pressSeat
+        property point movingSeat
+        readonly property point outward: Qt.point(outwardSign,0)
+        readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
+        readonly property point neutral: parked ? parkedSeat : mountSeat
+        readonly property point paintedSeat: pulled ? movingSeat : neutral
+        readonly property point neck: Qt.point(paintedSeat.x + outwardSign * 42 * lead.scaleFactor, paintedSeat.y)
+        x: neutral.x + (outwardSign > 0 ? 0 : -width)
+        y: neutral.y - height / 2
+        width: lead.plugLength
+        height: lead.plugWidth
+        enabled: lead.fullPatch
+        visible: outwardSign === 1 ? lead.fullPatch || lead.appCanTuck : lead.fullPatch || lead.receiverCanTuck
+        pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
+            || !(appGrip.pressed || receiverGrip.pressed)
+        pointerSpace: lead.contentItem
+        onPullArmed: { pressSeat = neutral; movingSeat = neutral; }
+        onPullMoved: delta => {
+            movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
+                lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
+                lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
+        }
+        onPullEnded: (position,dropped) => {
+            if (!dropped || !lead.fullPatch) return;
+            parked = Math.min(Math.hypot(position.x - lip.x, position.y - lip.y),
+                Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) > 12;
+            parkedSeat = movingSeat;
+        }
+        Item {
+            width: 30
+            height: 47
+            x: plug.paintedSeat.x - plug.x - width / 2
+            y: plug.paintedSeat.y - plug.y
+            transform: [
+                Scale { origin.x: 15; origin.y: 0; xScale: lead.scaleFactor; yScale: xScale },
+                Rotation { origin.x: 15; origin.y: 0; angle: plug.outwardSign === 1 ? -90 : 90 }
+            ]
+            MediaDeckJackBarrel { anchors.fill: parent }
+            MediaDeckJackContactPin {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: -7
+                visible: plug.parked || plug.pulled
+            }
+            MediaDeckJackAccent {
+                anchors.fill: parent
+                pressedPaint: plug.pulled
+                visible: plug.pressed || plug.pulled
+            }
+        }
+    }
+}

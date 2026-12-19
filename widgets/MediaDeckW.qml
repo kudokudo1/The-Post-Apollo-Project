@@ -7663,6 +7663,20 @@ PanelWindow {
         }
     }
 
+    readonly property int receiverEmpressInputIndex: receiverSocketCount - 1
+    readonly property string empressPatchSourceId: transportMode === "mpris"
+        && empressStream?.ticket && empressStream?.chosen && empressStream?.audio
+        ? String(empressStream.chosen.properties?.["object.serial"] ?? "") : ""
+    readonly property point receiverEmpressInputPort: receiverReveal >= .995 && receiverLeftSocketBank.visible
+        ? Qt.point(margins.left + receiverLeftSocketBank.x + receiverLeftSocketBank.width
+            - receiverSocketNativeWidth * receiverSocketBank.socketScale / 2,
+            dragScreenTop + receiverSocketBank.socketCenter(receiverEmpressInputIndex).y) : Qt.point(-1,-1)
+    readonly property real receiverEmpressInputLipX: receiverEmpressInputPort.x
+        - receiverSocketNativeWidth * receiverSocketBank.socketScale * 5 / 12
+    readonly property rect receiverEmpressRecorderBody: recorderControlsReady
+        ? Qt.rect(margins.left + rightSidePanel.x, dragScreenTop + rightSidePanel.y,
+            rightSidePanel.width, rightSidePanel.height) : Qt.rect(0,0,0,0)
+
     // The other Receiver wall gets the same metal bank, reflected across
     // the case. It has no assigned signals, jack gestures, or drop targets.
     Item {
@@ -7685,6 +7699,8 @@ PanelWindow {
                 height: receiverSocketBank.socketHeight
                 x: receiverLeftSocketBank.width - width
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
+                Accessible.role: index === deck.receiverEmpressInputIndex ? Accessible.Graphic : Accessible.NoRole
+                Accessible.name: index === deck.receiverEmpressInputIndex ? "Receiver EMP IN, visual audio patch" : ""
                 // Reflect the artwork as well as its placement: the
                 // chamfered opening still points away from the chassis.
                 transform: Scale { origin.x: width / 2; xScale: -1 }

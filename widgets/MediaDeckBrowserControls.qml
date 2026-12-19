@@ -853,7 +853,11 @@ Item {
             SelectorJoystick {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
-                interactionHoverColor: Colors.orange
+                hoverColor: Colors.cyan
+                interactionHoverColor: Colors.yellow
+                litAtRest: true
+                idleWashOpacity: 0.18
+                heldWashOpacity: 0.26
                 keyDirection: bay.arrowKeyDirection
                 focusedKeyFeedback: true
                 exposedGrabOutline: true

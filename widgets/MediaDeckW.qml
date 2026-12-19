@@ -153,6 +153,31 @@ PanelWindow {
     readonly property int listQueueCount: transportMode !== "mpd" || hifiOutputOpen || libraryFoldersOpen ? -1
         : splitRadioView ? radioStationQueue.items.length
         : splitLibraryView && ownedMusicQueueKnown ? ownedMpd.deckQueue.items.length : -1
+    readonly property var radioCatalogQueuePositions: queuePositions(radioStationQueue.items, "radio-browser", "station")
+    readonly property var musicCatalogQueuePositions: ownedMusicQueueKnown
+        ? queuePositions(ownedMpd.deckQueue.items, "local-mpd", "track") : new Map()
+    function queuePositions(rows, source, kind) {
+        const positions = new Map();
+        rows.forEach((row, index) => {
+            const ref = row.ref;
+            if (ref?.source !== source || ref?.kind !== kind || typeof ref.id !== "string") return;
+            const id = source === "radio-browser" ? ref.id.toLowerCase() : ref.id;
+            // Multiple appearances have exact positions in Queue, but no single position in Browse.
+            positions.set(id, positions.has(id) ? 0 : index + 1);
+        });
+        return positions;
+    }
+    function browserQueuePosition(ref) {
+        if (transportMode !== "mpd" || hifiOutputOpen || libraryFoldersOpen || typeof ref?.id !== "string") return 0;
+        if (splitRadioView && ref.source === "radio-browser" && ref.kind === "station")
+            return radioCatalogQueuePositions.get(ref.id.toLowerCase()) || 0;
+        if (splitLibraryView && ref.source === "local-mpd" && ref.kind === "track") {
+            const folder = libraryFolderState?.activeFolder;
+            if (libraryFavoritesView && (!folder || !ref.id.startsWith(folder + "/"))) return 0;
+            return musicCatalogQueuePositions.get(ref.id) || 0;
+        }
+        return 0;
+    }
     readonly property var browserStationToUnqueue: catalogSource === "radio-browser" && splitRadioView
         && !pendingStationQueuePlay && highlightedItem?.ref?.source === "radio-browser"
         && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id)
@@ -7164,13 +7189,16 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 HiFiScreenText {
+                    objectName: "mediaDeckResultsHeader"
                     anchors { top: parent.top; topMargin: 71; left: parent.left
-                              right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
-                              rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
+                              right: deck.hifiOutputOpen || deck.deckQueueOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
+                              rightMargin: !deck.hifiOutputOpen && !deck.deckQueueOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "LOWER KEYS / WEATHER PLAY · PAUSE · STOP"
                            : deck.hifiOutputOpen ? "OUTPUTS / " + deck.hifiOutputRows.length
                            : deck.libraryFoldersOpen ? "LIBRARY / CHOOSE A FOLDER"
+                           : deck.deckQueueOpen ? (deck.stationQueueMode ? "RESULTS / RADIO QUEUE" : "RESULTS / LIBRARY QUEUE")
+                               + (deck.listQueueCount >= 0 ? " / " + deck.listQueueCount : "")
                            : "RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
                         : "CONTROLS THE CHOSEN STREAM"
@@ -7276,18 +7304,44 @@ PanelWindow {
                                 readonly property bool streamItem: String(modelData.ref?.id || "").includes("://")
                                 readonly property bool radioStationRow: !deck.hifiOutputOpen && !deck.deckQueueOpen
                                     && modelData.ref?.source === "radio-browser" && modelData.ref?.kind === "station"
-                                readonly property bool savedStation: radioStationRow
-                                    && deck.favoriteStationIds.has(modelData.ref.id)
+                                readonly property bool savedStation: modelData.ref?.source === "radio-browser"
+                                    && modelData.ref?.kind === "station"
+                                    && deck.favoriteStationIds.has(modelData.ref.id.toLowerCase())
+                                readonly property var libraryFavorite: !deck.hifiOutputOpen && !deck.libraryFoldersOpen
+                                    ? (deck.libraryFavoritesView && !deck.deckQueueOpen ? modelData
+                                      : libraryFavoriteStore.fromHighlight(modelData, deck.libraryFolderState?.activeFolder)) : null
+                                readonly property bool savedTrack: !!libraryFavorite
+                                    && libraryFavoriteStore.tracks.some(track => track.path === libraryFavorite.path)
+                                readonly property bool saved: savedStation || savedTrack
+                                readonly property int queuePosition: deck.deckQueueOpen && !deck.hifiOutputOpen
+                                    ? index + 1 : deck.browserQueuePosition(modelData.ref)
                                 readonly property bool rightAlignedStation: radioStationRow
                                     && resultInk.effectiveHorizontalAlignment === Text.AlignRight
+                                readonly property real markerGutter: (saved ? 16 : 0)
+                                    + (queuePosition > 0 ? queuePositionInk.implicitWidth + 6 : 0)
                                 MediaTransportGlyph {
                                     objectName: "mediaDeckSavedStationMark"
-                                    visible: resultRow.savedStation
+                                    visible: resultRow.saved
                                     symbol: "four-point-star"
                                     ink: Colors.magenta
                                     width: 12; height: 12
                                     x: resultRow.rightAlignedStation ? 4 : parent.width - width - 4
                                     anchors.verticalCenter: parent.verticalCenter
+                                }
+                                HiFiScreenText {
+                                    id: queuePositionInk
+                                    objectName: "mediaDeckQueuePosition"
+                                    visible: resultRow.queuePosition > 0
+                                    text: visible ? String(resultRow.queuePosition) : ""
+                                    glowInViewport: resultInk.glowInViewport
+                                    color: Colors.cyan
+                                    font.pixelSize: 11
+                                    readonly property int edgeInset: resultRow.saved ? 20 : 4
+                                    x: resultRow.rightAlignedStation ? edgeInset : parent.width - width - edgeInset
+                                    y: 0; height: parent.height
+                                    verticalAlignment: Text.AlignVCenter
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: "Queue position " + text
                                 }
                                 HiFiScreenText {
                                     objectName: "mediaDeckStationSelectionArrow"
@@ -7321,10 +7375,9 @@ PanelWindow {
                                         && resultRow.y < resultViewport.contentY + resultViewport.height
                                     anchors {
                                         fill: parent
-                                        leftMargin: !resultRow.radioStationRow ? 5
-                                            : !resultRow.rightAlignedStation || resultRow.savedStation ? 20 : 5
-                                        rightMargin: !resultRow.radioStationRow ? 4
-                                            : resultRow.rightAlignedStation || resultRow.savedStation ? 20 : 4
+                                        leftMargin: resultRow.rightAlignedStation ? 5 + resultRow.markerGutter
+                                            : resultRow.radioStationRow ? 20 : 5
+                                        rightMargin: resultRow.rightAlignedStation ? 20 : 4 + resultRow.markerGutter
                                     }
                                     verticalAlignment: Text.AlignVCenter
                                     font.pixelSize: 11
@@ -7334,12 +7387,11 @@ PanelWindow {
                                             ? hifiSetup.outputName(resultRow.modelData)
                                               + (resultRow.modelData === hifiSetup.output ? " / SELECTED"
                                                   : !resultRow.modelData.ready || !resultRow.modelData.audio ? " / UNAVAILABLE" : "")
-                                            : (deck.deckQueueOpen ? (resultRow.index + 1) + "  " : "")
-                                              + (deck.deckQueueOpen && resultRow.streamItem
+                                            : (deck.deckQueueOpen && resultRow.streamItem
                                                   ? "LIVE STREAM" : String(resultRow.modelData.title || "(UNTITLED)"))
                                               + (deck.libraryFoldersOpen && resultRow.modelData.kind === "dir" ? "  ›" : "")
                                               + (resultRow.modelData.artist ? " / " + String(resultRow.modelData.artist) : ""))
-                                    color: resultRow.savedStation ? Colors.magenta
+                                    color: resultRow.radioStationRow && resultRow.savedStation ? Colors.magenta
                                         : resultRow.index === resultViewport.activeIndex ? Colors.orange : Colors.white
                                     elide: Text.ElideRight
                                 }
@@ -7371,7 +7423,7 @@ PanelWindow {
                            : deck.stationQueueMode ? (deck.pendingStationQueuePlay ? deck.browserStatus
                                : deck.deckQueueRows.length ? "PLAY STATION / X OR MINUS REMOVES" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
-                               ? deck.deckQueueRows.length + " IN QUEUE / MINUS REMOVES" : "EMPTY QUEUE"))
+                               ? "MINUS REMOVES SELECTED TRACK" : "EMPTY QUEUE"))
                            : deck.libraryUpdateRunning ? "UPDATING IDLE LIBRARY PLAYER"
                            : deck.libraryPlayerNeedsUpdate
                              ? (deck.hifiEjectTicket ? "LIBRARY UPDATE READY / PRESS EJECT"

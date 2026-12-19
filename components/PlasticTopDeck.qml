@@ -62,7 +62,12 @@ Rectangle {
             y2: outline.height - y1
             GradientStop { position: 0.00; color: outline.field ? Qt.tint(outline.ink, Qt.alpha(outline.field.ink, 0.17)) : outline.ink }
             GradientStop { position: 0.43; color: outline.field ? Qt.tint(outline.ink, Qt.alpha(outline.field.ink, 0.08)) : outline.ink }
-            GradientStop { position: 1.00; color: Qt.darker(outline.ink, 1.07) }
+            GradientStop { position: 0.66; color: Qt.darker(outline.ink, 1.11) }
+            GradientStop { position: 0.82; color: Qt.darker(outline.ink, 1.32) }
+            // A restrained bounce inside the shadow, not a second key light.
+            GradientStop { position: 0.95; color: outline.field
+                ? Qt.tint(Qt.darker(outline.ink, 1.20), Qt.alpha(outline.field.ink, 0.052)) : outline.ink }
+            GradientStop { position: 1.00; color: Qt.darker(outline.ink, 1.17) }
         }
         ShapePath {
             fillColor: outline.ink

@@ -31,9 +31,12 @@ DeckButton {
     property bool compactKeyboardPress: false
     property bool compactSmallGlyph: false
     property color compactChannelInk: "transparent"
+    property color compactChannelPreviewInk: "transparent"
+    readonly property bool compactChannelFeedback: compactChannelInk.a > 0 && compactChannelPreviewInk.a > 0
     readonly property bool compactHeld: pressed || compactKeyboardPress
     readonly property bool compactEngaged: compactHeld || compactLatched
-    readonly property bool compactSpillActive: compactStateSpill && available && (hovered || compactEngaged)
+    readonly property bool compactSpillActive: compactStateSpill && available
+        && (hovered || compactEngaged || compactChannelFeedback)
     // Match ActionButton’s molded geometry only on the Hi-Fi transport.
     readonly property int hiFiCapInset: 3
     readonly property int hiFiCapRest: 2
@@ -50,7 +53,9 @@ DeckButton {
         : compactChannelInk.a > 0 ? compactChannelInk
         : compactSeekAccented ? compactSeekAccentInk
         : hovered ? Colors.orange : restingAccent ? restingAccentInk : Colors.white
-    readonly property color compactRim: compactEngaged ? Colors.magenta
+    readonly property color compactRim: compactChannelFeedback && available
+        ? (compactHeld ? compactChannelPreviewInk : compactChannelInk)
+        : compactEngaged ? Colors.magenta
         : hovered ? (compactStateSpill ? Colors.yellow : Colors.cyan)
         : compactTransport ? compactMaterial.edge : "transparent"
 
@@ -148,7 +153,7 @@ DeckButton {
                         blurMax: 12
                         shadowBlur: key.compactEngaged ? 0.52 : 0.47
                         shadowColor: key.compactRim
-                        shadowOpacity: key.compactEngaged ? 0.57 : 0.52
+                        shadowOpacity: key.compactEngaged ? 0.57 : key.hovered ? 0.52 : 0.38
                         shadowHorizontalOffset: 0
                         shadowVerticalOffset: 0
                     }
@@ -161,7 +166,8 @@ DeckButton {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
-                color: key.compactEngaged || key.hovered ? key.compactRim : key.compactMaterial.highlight
+                color: key.compactEngaged || key.hovered || (key.compactChannelFeedback && key.available)
+                    ? key.compactRim : key.compactMaterial.highlight
                 opacity: key.compactStateSpill && !key.compactSpillActive ? 0.28 : 0.58
             }
             // A soft reflection below the existing seam. Only the seam's
@@ -416,7 +422,8 @@ DeckButton {
                     anchors.fill: compactArtwork
                     safeSource: compactArtwork
                     requestedVisible: !key.compactUnpowered && (key.compactEngaged || key.hovered || key.restingAccent)
-                    color: key.restingAccent ? key.restingGlowInk : key.compactEngaged ? Colors.magenta
+                    color: key.compactChannelFeedback ? key.compactRim
+                        : key.restingAccent ? key.restingGlowInk : key.compactEngaged ? Colors.magenta
                         : key.compactSeekAccented ? key.compactSeekAccentGlow
                         : key.compactStateSpill ? Colors.orange : Colors.yellow
                     radius: key.compactStateSpill ? VisualLanguage.actionContentGlowRadius : 5

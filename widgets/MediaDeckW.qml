@@ -3276,7 +3276,7 @@ PanelWindow {
                         anchors {
                             left: parent.left; right: parent.right
                             top: takeHeading.bottom; topMargin: 3
-                            bottom: returnToReel.top; bottomMargin: 4
+                            bottom: takeTrashHint.top; bottomMargin: 3
                         }
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
@@ -3320,6 +3320,18 @@ PanelWindow {
                         text: "NO SAVED TAKES"
                         color: "#ac99b4"
                         font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width*0.045)))
+                    }
+                    Text {
+                        id: takeTrashHint
+                        objectName: "mediaDeckRecorderTakeTrashHint"
+                        anchors { left: parent.left; right: parent.right; bottom: returnToReel.top; bottomMargin: 2 }
+                        height: text.length ? implicitHeight : 0
+                        text: reelTakeScreen.item.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
+                            : sideRecorderCapture.trashStatus
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        color: reelTakeScreen.item.takePort?.canTrashBrowserSelection ? Colors.orange : Colors.cyan
+                        font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width * 0.047)))
                     }
                     Rectangle {
                         id: returnToReel
@@ -3713,44 +3725,73 @@ PanelWindow {
         Item {
             id: px7LevelMeters
             objectName: moduleFace.showsTransport ? "mediaDeckPx7StereoMeters" : ""
-            visible: moduleFace.showsTransport && width > 0
-            width: 18
-            height: 26
-            x: parent.width - width - 9
-            y: recorderControls.y - height - 6
+            visible: moduleFace.showsTransport && height >= 24
+            width: 29
+            height: Math.max(0, Math.min(46, bottomEdge - takeSkipSeat.y - takeSkipSeat.height - 3))
+            x: parent.width - width - 8
+            y: bottomEdge - height
+            readonly property real bottomEdge: recorderControls.y - 5
+            readonly property int segmentCount: 9
+            readonly property real pitch: height / segmentCount
             Accessible.name: "PX-7 left and right audio peaks"
 
-            // The fixed crossing line is a visual reference, not a gain control.
-            function levelHeight(peak) {
+            PlasticEngravedInset {
+                objectName: "mediaDeckPx7MeterChiseledPocket"
+                anchors.fill: parent
+                material: deck.sliderPlastic
+                ink: "#38293e"
+                shallow: true
+                notchedOuterFacet: true
+                innerCornerFacets: true
+                deeperInnerCornerFacets: true
+            }
+
+            function litSegments(peak) {
                 if (!Number.isFinite(peak) || peak <= 0) return 0;
-                return Math.round(height * Math.max(0, Math.min(1, (42 + 20 * Math.log10(peak)) / 42)));
+                return Math.round(segmentCount * Math.max(0, Math.min(1, (42 + 20 * Math.log10(peak)) / 42)));
             }
             Repeater {
                 model: 2
-                Rectangle {
+                Item {
+                    id: meterChannel
                     required property int index
                     readonly property real peak: index === 0 ? sideRecorderCapture.meterLeft : sideRecorderCapture.meterRight
-                    x: 4 + index * 7
-                    width: 3
+                    readonly property int lit: px7LevelMeters.litSegments(peak)
+                    objectName: index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
+                    x: 7 + index * 10
+                    width: 5
                     height: parent.height
-                    radius: 1
-                    color: "#120b17"
-                    border.color: "#60536a"
+
                     Rectangle {
-                        objectName: parent.index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
-                        anchors.bottom: parent.bottom
-                        x: 1
-                        width: 2
-                        height: px7LevelMeters.levelHeight(parent.peak)
-                        visible: height > 0
-                        color: parent.peak >= 0.985 ? Colors.red : Colors.omnitrix
+                        anchors.fill: parent
+                        anchors.margins: -1
+                        radius: 1
+                        color: "#130a18"
+                        border.color: "#594962"
+                    }
+                    Repeater {
+                        model: px7LevelMeters.segmentCount
+                        Rectangle {
+                            required property int index
+                            objectName: "mediaDeckPx7MeterSegment_" + index
+                            readonly property bool lit: index < meterChannel.lit
+                            x: 0
+                            readonly property real slotBottom: Math.round(meterChannel.height - index * px7LevelMeters.pitch)
+                            y: Math.round(meterChannel.height - (index + 1) * px7LevelMeters.pitch) + 1
+                            width: meterChannel.width
+                            height: Math.max(1, slotBottom - y - 1)
+                            radius: 0.5
+                            color: !lit ? "#35273d"
+                                : index === px7LevelMeters.segmentCount - 1 && meterChannel.peak >= 0.985
+                                    ? Colors.red : Colors.omnitrix
+                        }
                     }
                 }
             }
             Rectangle {
                 objectName: "mediaDeckPx7MeterCrossLine"
                 anchors { left: parent.left; right: parent.right }
-                y: 8
+                y: Math.round(px7LevelMeters.pitch * 2)
                 height: 1
                 color: "#ab9cb6"
                 opacity: 0.72
@@ -3767,6 +3808,7 @@ PanelWindow {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"
                 panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+                takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen
                 recordPort: sideRecorderCapture
                 material: deck.plasticMaterial
                 capColor: mixerFace.anodizedBlack

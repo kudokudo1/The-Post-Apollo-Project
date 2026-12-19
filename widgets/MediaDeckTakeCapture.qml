@@ -12,7 +12,7 @@ Item {
     property string captureKind:""
     property string memoSource:"mic"
     readonly property bool memoActive: (captureKind === "memo" || captureKind === "memo-hi-fi") && phase !== "idle"
-    readonly property bool canMemo: panelOpen && !busy && phase === "idle"
+    readonly property bool canMemo: panelOpen && !busy && !trashBusy && phase === "idle"
         && (memoSource === "mic" || (memoSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     property string replayMeterTake: ""
     property int replayMeterPosition: 0
@@ -108,13 +108,56 @@ Item {
     property string lastTake:""
     readonly property string takesDirectory: Quickshell.dataDir + "/hi-fi-takes"
     property var savedTakes: []
+    property var savedTakeIdentities: ({})
+    property string pendingTrash: ""
+    property string trashStatus: ""
+    readonly property bool trashBusy: pendingTrash !== ""
+    function canTrashTake(uri) {
+        return panelOpen && phase === "idle" && !busy && !trashBusy
+            && savedTakes.includes(uri) && typeof savedTakeIdentities[uri] === "string"
+            && /^[0-9]+(?::[0-9]+){4}$/.test(savedTakeIdentities[uri]);
+    }
+    function trashTake(uri) {
+        if (!canTrashTake(uri)) return false;
+        pendingTrash = uri;
+        trashStatus = "MOVING TO TRASH…";
+        trashWorker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+            "--trash-take", uri, "--take-identity", savedTakeIdentities[uri], "--directory", takesDirectory]);
+        return true;
+    }
+    Process {
+        id: trashWorker
+        stdout: SplitParser {
+            onRead: line => {
+                if (!capture.pendingTrash) return;
+                let event;
+                try { event = JSON.parse(line); } catch (_) { return; }
+                if (event.state === "trashed" && event.take === capture.pendingTrash) {
+                    const uri = event.take;
+                    if (capture.lastTake === uri) capture.lastTake = "";
+                    capture.savedTakes = capture.savedTakes.filter(take => take !== uri);
+                    const identities = Object.assign({}, capture.savedTakeIdentities);
+                    delete identities[uri];
+                    capture.savedTakeIdentities = identities;
+                    capture.trashStatus = "MOVED TO TRASH";
+                } else if (event.state === "trash-error") {
+                    capture.trashStatus = String(event.reason || "TRASH UNAVAILABLE").slice(0, 80);
+                }
+            }
+        }
+        onExited: {
+            capture.pendingTrash = "";
+            if (capture.trashStatus === "MOVING TO TRASH…") capture.trashStatus = "TRASH NOT CONFIRMED";
+            capture.refreshTakes();
+        }
+    }
     property bool refreshQueued:false
     property string errorText:""
     readonly property bool recording: phase === "recording" || phase === "paused"
     readonly property bool paused: phase === "paused"
     readonly property bool busy: worker.running
     readonly property bool canPause: recording && !memoActive
-    readonly property bool canRecord: panelOpen && !busy && phase === "idle" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)
+    readonly property bool canRecord: panelOpen && !busy && !trashBusy && phase === "idle" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
         : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
@@ -183,8 +226,10 @@ Item {
             onRead: line => {
                 let event;
                 try { event = JSON.parse(line); } catch (_) { return; }
-                if (event.state === "takes" && Array.isArray(event.takes))
+                if (event.state === "takes" && Array.isArray(event.takes) && !capture.trashBusy) {
+                    capture.savedTakeIdentities = event.identities || ({});
                     capture.savedTakes = event.takes;
+                }
             }
         }
         onExited: if (capture.refreshQueued) {

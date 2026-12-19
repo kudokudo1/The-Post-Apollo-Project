@@ -2779,6 +2779,7 @@ PanelWindow {
         signal pickOutput()
 
         HiFiJackFixedCollar {
+            id: assemblySocket
             levelLight: gesture.parked || gesture.pulled ? "idle" : assembly.levelLight
             z: levelLight === "idle" ? 0 : 1
         }
@@ -2813,6 +2814,7 @@ PanelWindow {
             canPark: true
             anchors.fill: barrel
             housing: assembly.housing
+            fixedCollar: assemblySocket
             flipped: assembly.flipped
             paintScale: assembly.paintScale
             cordLength: assembly.cordLength
@@ -2912,6 +2914,11 @@ PanelWindow {
         return {point: Qt.point(lip.x + margins.left + lip.nx * 6, lip.y + dragScreenTop + lip.ny * 6),
             axis: Qt.point(-lip.nx, -lip.ny)};
     }
+    function paintedSpeakerLip(collar) {
+        if (!collar) return null;
+        const point = collar.mapToItem(deck.contentItem, collar.width / 2, collar.paintedBottomLip);
+        return Qt.point(point.x + margins.left, point.y + dragScreenTop);
+    }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiFreePlug
@@ -2928,7 +2935,8 @@ PanelWindow {
                                grip.homeSeat.y + axis.y * 5.4 * grip.paintScale);
                 const retreat = deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
-                    jointPoint: lip, angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
+                    jointPoint: lip, speakerLip: paintedSpeakerLip(grip.fixedCollar),
+                    angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
                     retreatPoint: retreat.point, retreatAxis: retreat.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
@@ -2959,7 +2967,7 @@ PanelWindow {
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height / 2),
                 jointPoint: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
-                angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
+                speakerLip: paintedSpeakerLip(hifiSpeakerAux), angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
             if (!socket.visible) continue;
@@ -2975,7 +2983,7 @@ PanelWindow {
             rows.push({id: socket.patchId, role: "out", angle: 0,
                 point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
                 jointPoint: Qt.point(center, socket.y + socket.height * .9 + dragScreenTop),
-                visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
+                speakerLip: paintedSpeakerLip(socket), visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
         }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
@@ -3108,6 +3116,7 @@ PanelWindow {
     component JackPlugDragArea: MediaDeckJackPullArea {
         id: jackGesture
         required property Item housing
+        property Item fixedCollar: null
         property bool flipped: false
         property bool speaker: false
         property real sideRotation: 0
@@ -3282,35 +3291,23 @@ PanelWindow {
         readonly property var preview: fullScreenPlugPreview
     }
 
-    // The overlay is above the deck's socket. Mask the inserted end so the
-    // painted collar stays in front, without fading or changing the stop
-    // where it emerges below the lip.
+    // A mounted speaker has no visible male shaft. Leave just a small
+    // dark shoulder at the real metal edge, then its housing neck. The
+    // overlay is clipped on the outward side even before release.
     component FittedSpeakerShoulder: Item {
         objectName: "mediaDeckFittedSpeakerShoulder"
-        width: Math.min(11, parent.width * 0.37)
+        width: Math.min(13, parent.width * 0.42)
         x: (parent.width - width) / 2
-        // The authored collar extends another pixel beyond the magnetic
-        // contact: leave the antialiased metal edge in the foreground too.
-        y: 1.1
-        height: 6.7 - y
+        y: 0
+        height: 2.5
         z: -1
         clip: true
         Rectangle {
-            y: -0.5 - parent.y
-            width: parent.width
-            height: 7.2
-            radius: 1.1
-            color: "#827889"
-            border.color: "#3b3242"
-            border.width: 0.7
-            Rectangle {
-                x: 2
-                width: 1
-                y: 1
-                height: parent.height - 2
-                color: "#b8adbf"
-                opacity: 0.8
-            }
+            anchors.fill: parent
+            radius: .7
+            color: "#685c6c"
+            border.color: "#493d4d"
+            border.width: .5
         }
     }
 
@@ -3413,7 +3410,8 @@ PanelWindow {
                     height: parent.housing.height
                     rotation: parent.pose?.angle ?? 0
                     visible: parent.speaker && !parent.pulled
-                    FittedSpeakerShoulder { visible: !!parent.parent.pose }
+                    fittedNeck: !!parent.pose
+                    FittedSpeakerShoulder { visible: parent.fittedNeck }
                     MediaDeckJackContactPin {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: -7
@@ -3587,7 +3585,8 @@ PanelWindow {
                         objectName: "mediaDeckPulledSpeaker"
                         anchors.fill: parent
                         visible: paint.parent.speaker
-                        FittedSpeakerShoulder { visible: !!movingPlugAssembly.pose }
+                        fittedNeck: !!movingPlugAssembly.pose
+                        FittedSpeakerShoulder { visible: parent.fittedNeck }
                     }
                     HiFiJackTwinCord {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -3670,8 +3669,8 @@ PanelWindow {
         readonly property real rightLimit: deck.mixerControlsReady && mixerHangingSpeaker.visible
             ? mixerHangingSpeaker.x - 2 : deck.width - 2
         readonly property bool canAcceptStraightSpeaker: !rightPocket
-            && y <= hifiSpeakerAux.y + hifiSpeakerAux.height * .9
-            && hifiSpeakerAux.y + hifiSpeakerAux.height * .9 + height <= deck.speakerScreenBottom
+            && y <= hifiSpeakerAux.y + hifiSpeakerAux.paintedBottomLip
+            && hifiSpeakerAux.y + hifiSpeakerAux.paintedBottomLip + height <= deck.speakerScreenBottom
 
         mountY: Math.max(collarMount, transportGrid.visible ? transportBottom + 2 : collarMount)
         // Unlike the sidecars, lifting the body would cover the transport.
@@ -4207,6 +4206,8 @@ PanelWindow {
         levelLight: deck.px7PlaybackSocketLevel
         objectName: "mediaDeckPx7SpeakerModule"
         z: -0.2
+        socketMount: deck.contentItem
+        socketForeground: deck.recorderControlsReady
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
         mountY: rightSidePanel.y + rightSidePanel.height - 1
@@ -4225,6 +4226,8 @@ PanelWindow {
         levelLight: deck.px6ChannelSurface?.speakerSocketLevel ?? "idle"
         objectName: "mediaDeckPx6SpeakerModule"
         z: -0.2
+        socketMount: deck.contentItem
+        socketForeground: deck.mixerControlsReady
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         mountY: sideMixerReveal.y + sideMixerReveal.height - 1
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
@@ -4258,13 +4261,13 @@ PanelWindow {
         required property int channelIndex
         readonly property bool speakerClear: x + (width - deck.speakerModuleWidth) / 2
                 >= mixerHangingSpeaker.x + mixerHangingSpeaker.width
-            && y + height * .9 + deck.speakerModuleHeight + 1 <= deck.speakerScreenBottom
+            && y + paintedBottomLip + deck.speakerModuleHeight + 1 <= deck.speakerScreenBottom
         width: deck.mixerJackPaintWidth
         height: 6 * mixerTopJack.scaleFactor
         x: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
             + channelIndex * deck.mixerJackPitch - width / 2
         y: mixerHangingSpeaker.mountY
-        z: -.2
+        z: deck.mixerControlsReady ? 1 : -.2
         visible: mixerTopJack.visible
             && x + width / 2 - 11 * mixerTopJack.scaleFactor >= deckFrame.x + deckFrame.width
             && y + height <= deck.speakerScreenBottom
@@ -4279,6 +4282,7 @@ PanelWindow {
         height: deck.speakerModuleHeight
         y: Math.max(0, Math.min(mountY, deck.speakerScreenBottom - height - 2))
         property Item socketMount: speakerModule
+        property bool socketForeground: true
         property real socketX: width / 2
         property real socketY: 0
         property string socketName: "mediaDeckFixedJackCollar"
@@ -4309,7 +4313,7 @@ PanelWindow {
             parent: speakerModule.socketMount
             objectName: speakerModule.socketName
             levelLight: speakerModule.levelLight
-            z: parent !== speakerModule || levelLight !== "idle" ? 1 : 0
+            z: !speakerModule.socketForeground ? speakerModule.z : parent !== speakerModule || levelLight !== "idle" ? 1 : 0
             width: 30
             x: speakerModule.socketX - width / 2 + (parent === speakerModule ? 0 : speakerModule.x)
             y: speakerModule.socketY + (parent === speakerModule ? 0 : speakerModule.y)
@@ -4330,6 +4334,7 @@ PanelWindow {
             objectName: speakerModule.hitName
             anchors.fill: parent
             housing: speakerModule
+            fixedCollar: speakerSocket
             speaker: true
             canPark: true
             enabled: speakerModule.visible && speakerModule.dragAvailable && !remotePark
@@ -4347,6 +4352,8 @@ PanelWindow {
 
     component SidecarSpeakerHousing: Canvas {
         objectName: "mediaDeckSpeakerGrilleAndFoot"
+        property bool fittedNeck: false
+        onFittedNeckChanged: requestPaint()
         readonly property int footDepth: Math.max(5, Math.min(9, Math.round(height * 0.24)))
         readonly property real footTop: height - footDepth - 1
         readonly property real neckBottom: Math.min(14, Math.max(10, Math.round(height * 0.39)))
@@ -4375,7 +4382,7 @@ PanelWindow {
             // A truncated pyramid belongs to the speaker itself, between the
             // fixed socket and the wider grille. The whole contour detaches.
             const mid = width / 2, near = neckNarrow / 2, far = neckBroad / 2;
-            const top = 5.8, bottom = neckBottom + 0.7;
+            const top = fittedNeck ? 1.1 : 5.8, bottom = neckBottom + 0.7;
             ctx.beginPath();
             ctx.moveTo(mid - near, top);
             ctx.lineTo(mid + near, top);

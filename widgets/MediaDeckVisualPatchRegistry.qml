@@ -83,7 +83,7 @@ QtObject {
         // The speaker's own male stop is at the zero edge; none of its
         // housing inserts. A cable instead has a clipped six-unit shoulder.
         const shoulder = speaker ? 0 : 6 * barrelScale;
-        const lip = socket.jointPoint ?? Qt.point(socket.point.x + axis.x * shoulder,
+        const lip = (speaker ? socket.speakerLip : null) ?? socket.jointPoint ?? Qt.point(socket.point.x + axis.x * shoulder,
             socket.point.y + axis.y * shoulder);
         return Qt.point(lip.x - axis.x * shoulder, lip.y - axis.y * shoulder);
     }

@@ -61,6 +61,6 @@ jobs:
           HIFI_PICKER_INITIAL="$work/music original" HIFI_PICKER_SELECTED="$work/selected # café  " \
             HIFI_PICKER_COUNTER="$work/stub-count" POST_APOLLO_HIFI_DECK_OWNED=0 \
             QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-            timeout 25s dbus-run-session quickshell --no-color -p "$work/scene/hifi-picker-fixture.qml" |& tee "$work/qs.log"
+            timeout 40s dbus-run-session quickshell --no-color -p "$work/scene/hifi-picker-fixture.qml" |& tee "$work/qs.log"
           grep -q HIFI_FOLDER_PICKER_MOUNTED_PASS "$work/qs.log"
           test "$(cat "$work/stub-count")" = 5

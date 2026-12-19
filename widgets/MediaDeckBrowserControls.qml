@@ -27,6 +27,31 @@ Item {
 
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
 
+    // The stacked list keys share one molded silhouette, including the well and lighting.
+    component RoundListKey: ActionButton {
+        width: 22
+        height: width
+        idleFillColor: bay.roundFaceCapColor
+        idleBorderColor: bay.plasticMaterial.edge
+        plasticMaterial: bay.moldedKeys ? ({
+            base: idleFillColor, edge: idleBorderColor,
+            highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
+        }) : null
+        circularMoldedFace: true
+        shadeRoundMoldedFace: true
+        roundMoldedRimGlow: true
+        hideMoldedBottomShadow: true
+        deepRoundMoldedSocket: true
+        moldedSemanticPress: true
+        raisedUnavailableMoldedCap: true
+        moldedInkStates: bay.moldedKeys
+        matchMoldedHitShape: true
+        keepAvailableLabelInks: true
+        contentGlowIdleOpacity: 0.61
+        contentGlowHoverOpacity: 0.78
+        showLabel: false
+    }
+
     // Both physical keys use the very same engraved four-pointed star.
     component FavoriteStar: MediaTransportGlyph {
         symbol: "four-point-star"
@@ -256,7 +281,7 @@ Item {
             }
         }
 
-        ActionButton {
+        RoundListKey {
             id: miniStar
             objectName: "mediaDeckMiniStarKey"
             anchors {
@@ -264,29 +289,8 @@ Item {
                 leftMargin: 3
                 verticalCenter: parent.verticalCenter
             }
-            width: 22
-            height: width
-            idleFillColor: bay.roundFaceCapColor
-            idleBorderColor: bay.plasticMaterial.edge
-            plasticMaterial: bay.moldedKeys ? ({
-                base: idleFillColor, edge: idleBorderColor,
-                highlight: bay.plasticMaterial.highlight, recess: bay.plasticMaterial.recess
-            }) : null
-            circularMoldedFace: true
-            shadeRoundMoldedFace: true
-            roundMoldedRimGlow: true
-            hideMoldedBottomShadow: true
-            deepRoundMoldedSocket: true
-            moldedSemanticPress: true
-            raisedUnavailableMoldedCap: true
-            moldedInkStates: bay.moldedKeys
-            matchMoldedHitShape: true
-            keepAvailableLabelInks: true
             idleContentGlowColor: Colors.magenta
             idleForegroundColor: Colors.magenta
-            contentGlowIdleOpacity: 0.61
-            contentGlowHoverOpacity: 0.78
-            showLabel: false
             readonly property bool libraryFavorite: !!bay.deckHost.libraryFavoriteContext
             readonly property bool saved: libraryFavorite ? !!bay.deckHost.libraryFavoriteSaved : !!bay.deckHost.favoriteCandidateSaved
             property string pressedStationId: ""
@@ -320,28 +324,40 @@ Item {
             }
         }
 
-        ActionButton {
+        RoundListKey {
             id: addQueueKey
             objectName: "mediaDeckAddQueueKey"
             anchors { top: miniStar.bottom; topMargin: 4; horizontalCenter: miniStar.horizontalCenter }
-            width: miniStar.width
-            height: width
             z: 1
             visible: typeof bay.deckHost.addHighlightedToQueue === "function"
             available: visible && bay.enabled && !bay.outputMode && !bay.queueMode
                 && !!bay.deckHost.queueAddTicket
-            idleFillColor: bay.roundFaceCapColor
-            idleBorderColor: bay.plasticMaterial.edge
-            plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
-            raisedUnavailableMoldedCap: true
-            circularMoldedFace: true
-            shadeRoundMoldedFace: true
-            moldedInkStates: bay.moldedKeys
-            matchMoldedHitShape: true
             idleForegroundColor: Colors.cyan
             idleContentGlowColor: Colors.cyan
-            showLabel: true
-            label: "+"
+            Item {
+                id: queuePlus
+                objectName: "mediaDeckAddQueueArtwork"
+                anchors.centerIn: parent
+                width: Math.min(addQueueKey.artworkFaceWidth, addQueueKey.artworkFaceHeight) - 2
+                height: width
+                readonly property color ink: addQueueKey.pressed ? Colors.black : Colors.cyan
+                opacity: addQueueKey.available ? 0.86 : 0.38
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.62
+                    height: 1.6
+                    radius: 0.45
+                    color: queuePlus.ink
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 1.6
+                    height: parent.height * 0.62
+                    radius: 0.45
+                    color: queuePlus.ink
+                }
+            }
             property string pressedTicket: ""
             onPressedChanged: if (pressed) pressedTicket = bay.deckHost.queueAddTicket || ""
             Accessible.role: Accessible.Button

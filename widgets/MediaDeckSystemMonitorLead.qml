@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../components"
 
 // Artwork only. SYS and Weather use the same cross-window plug and lead.
 PanelWindow {
@@ -182,6 +183,12 @@ PanelWindow {
         readonly property real pullMargin: overlay.mixerPlugPulled || overlay.weatherLink ? 68 : 0
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
+        startGlow: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
+            : overlay.deckWindow?.systemMonitorCordGlow) ?? "transparent"
+        endGlow: !overlay.mixerPlugVisible ? "transparent"
+            : mixerGrip.pressed || mixerGrip.pulled ? Colors.magenta
+            : !mixerGrip.parked && !overlay.fitted && (overlay.weatherLink ? overlay.mixerWindow?.weatherPatchLevelLight
+                : overlay.mixerWindow?.systemMonitorLevelLight) === "live" ? Colors.green : "transparent"
         // Join beneath a few units of opaque strain relief, not at the last
         // antialiased pixel of the SVG. This leaves the sockets, bends and
         // launcher fallbacks alone, and stays joined with either plug in hand.

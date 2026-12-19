@@ -1926,7 +1926,14 @@ PanelWindow {
     // Budget only room actually available around the chassis, in output
     // logical coordinates. Changing the surface's extent does not move or
     // resize the molded hardware or its original rectangular input region.
-    readonly property int baseChassisHeight: panelHeight + managedHeaderHeight
+    readonly property int baseChassisHeight: {
+        const preferred = panelHeight + managedHeaderHeight;
+        if (desktopTopReservation <= 0 || deckUsableHeight <= 0) return preferred;
+        const singleHeadBudget = Math.ceil(jackHeadHeight * .8 - jackOverlap);
+        // Preserve the requested proportions on large outputs. Compact
+        // outputs with a dock borrow only the missing jack clearance.
+        return Math.min(preferred, Math.max(480, deckUsableHeight - panelTopMargin - singleHeadBudget));
+    }
     // One original collar viewBox, rotated onto the side wall at its native size.
     readonly property int receiverSocketCount: 7
     readonly property int receiverInputSocketCount: receiverSocketCount - 3
@@ -1948,7 +1955,7 @@ PanelWindow {
     // Preserve the existing deck and the underbody jack on displays with room.
     // Shorter outputs can use some interior space without extending beyond the output.
     readonly property int receiverGrowthRoom: Math.max(0,
-        shadowOutputHeight - panelTopMargin - baseChassisHeight - reservedJackDepth)
+        deckUsableHeight - panelTopMargin - baseChassisHeight - reservedJackDepth)
     property bool receiverBayOpen: true
     function toggleReceiverBay() {
         if (!menuOpen || receiverPreferredHeight <= 0) return false;
@@ -1981,10 +1988,14 @@ PanelWindow {
         ? fullyOpenReceiverChassisHeight : baseChassisHeight
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
     readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
+    // The layer surface is placed below the top dock. Its layout cannot
+    // spend the dock's reserved pixels a second time on lower hardware.
+    readonly property real deckUsableHeight: Math.max(0,
+        shadowOutputHeight - Math.max(0, desktopTopReservation))
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
     readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
-    readonly property int bottomClearance: Math.max(0, shadowOutputHeight - panelTopMargin - chassisHeight)
+    readonly property int bottomClearance: Math.max(0, deckUsableHeight - panelTopMargin - chassisHeight)
     readonly property int castBottom: Math.min(21, bottomClearance)
     readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
@@ -2000,13 +2011,16 @@ PanelWindow {
         speakerScreenBottom - 2, Math.max(speakerMinimumHeight,
             speakerScreenBottom - hifiSpeaker.mountY - 2)))
     readonly property int straightTailGap: 8
-    readonly property real spaceBelowBase: shadowOutputHeight - panelTopMargin - baseChassisHeight
+    readonly property real spaceBelowBase: deckUsableHeight - panelTopMargin - baseChassisHeight
     readonly property real tailHeightLimit: (spaceBelowBase + jackOverlap - straightTailGap - 1)
         / (2 * jackHeadHeight + 7)
+    // When only the mounted head fits, don't jump back to the large scale
+    // used on unconstrained displays and unnecessarily hide that head.
+    readonly property real singleJackHeightLimit: (spaceBelowBase + jackOverlap) / jackHeadHeight
     // One head scale, shared with the outboard ends and drag previews.
     readonly property real sharedJackScale: Math.max(.24, Math.min(.8,
         sideMixerCanOpen ? Math.max(.24, (mixerJackPitch - 2) / 30) : .8,
-        tailHeightLimit >= .34 ? tailHeightLimit : .8))
+        tailHeightLimit >= .34 ? tailHeightLimit : Math.max(0, singleJackHeightLimit)))
     readonly property real paintedJackHeight: jackHeadHeight * sharedJackScale
     readonly property int jackBelowChassis: Math.ceil(paintedJackHeight - jackOverlap)
     readonly property int tailBelowChassis: Math.ceil(2 * paintedJackHeight + straightTailGap
@@ -2016,7 +2030,7 @@ PanelWindow {
     readonly property int jackCordLength: Math.floor(Math.max(0, Math.min(24,
         (bottomClearance - jackBelowChassis) / sharedJackScale)))
     function receiverSurfaceBottomFor(chassis) {
-        const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
+        const clearance = Math.max(0, deckUsableHeight - panelTopMargin - chassis);
         const sidecarSpeakerOverhang = Math.max(0, speakerFullHeight - contentInset + 1);
         // Keep speakers visible without reserving space outside the display.
         return Math.max(Math.min(Math.max(21, sidecarSpeakerOverhang, speakerFullHeight), clearance),

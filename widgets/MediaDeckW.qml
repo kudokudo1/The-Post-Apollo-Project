@@ -3827,8 +3827,11 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: deck.recorderPlatterLip
-                opacity: sideMixerKey.capInset ? 0.22 : 0.8
+                objectName: "mediaDeckPx6SideKeyNotch"
+                color: !sideMixerKey.enabled ? deck.recorderPlatterLip
+                    : sideMixerKey.pressed ? Colors.magenta
+                    : sideMixerKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
+                opacity: !sideMixerKey.enabled ? 0.4 : sideMixerKey.capInset && !sideMixerKey.pressed ? 0.82 : 0.95
             }
         }
     }
@@ -3888,8 +3891,11 @@ PanelWindow {
                 width: 1
                 height: parent.height - 8
                 radius: 0.5
-                color: deck.recorderPlatterLip
-                opacity: rightSidePanelKey.capInset ? 0.22 : 0.8
+                objectName: "mediaDeckPx7SideKeyNotch"
+                color: !rightSidePanelKey.enabled ? deck.recorderPlatterLip
+                    : rightSidePanelKey.pressed ? Colors.magenta
+                    : rightSidePanelKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
+                opacity: !rightSidePanelKey.enabled ? 0.4 : rightSidePanelKey.capInset && !rightSidePanelKey.pressed ? 0.82 : 0.95
             }
         }
     }

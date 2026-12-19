@@ -1,0 +1,84 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Explicit PX-7 saved-take patch only. Endpoints must already be provided
+// by the patch host. No processes, default-sink writes or device provisioning.
+Item {
+    id: patch
+    property bool armed: false
+    property var replay: null
+    property var ports: ({})
+    property int slot: -1
+    property bool requiresSocket: false
+    property string deviceId: ""
+    property string message: ""
+    readonly property string unplugChoice: ":receiver-unplug"
+
+    FileView {
+        path: patch.armed ? Quickshell.shellPath("scripts/audio/media_deck_patch_sockets.json") : ""
+        onLoaded: patch.readCatalogue(text())
+    }
+
+    function readCatalogue(raw) {
+        let next = {};
+        try {
+            const doc = JSON.parse(raw);
+            if (doc.version === 1 && Array.isArray(doc.ports)) {
+                for (const p of doc.ports) {
+                    if (typeof p.id !== "string" || next[p.id]) throw Error("duplicate port");
+                    next[p.id] = p;
+                }
+            }
+        } catch (_) { next = {}; }
+        ports = next;
+    }
+
+    function socketAt(index) {
+        return Number.isInteger(index) && index >= 0 ? ports["receiver:in-" + (index + 1)] : null;
+    }
+
+    function targetDevice(index) {
+        const source = ports["px7:replay-out"], target = socketAt(index);
+        if (!armed || source?.direction !== "out" || target?.direction !== "in"
+                || source.signal !== "stereo" || target.signal !== source.signal
+                || typeof target.qt_device_id !== "string" || !target.qt_device_id)
+            return null;
+        // The stable, declared backend ID is authoritative; no name/label fallback.
+        return replay?.findPlaybackOutput(target.qt_device_id) ?? null;
+    }
+
+    function attach(index) {
+        const destination = targetDevice(index);
+        if (!destination) { message = "RECEIVER INPUT UNAVAILABLE"; return false; }
+        if (requiresSocket && slot === index && deviceId === String(destination.id)) return true;
+        if (replay?.prepareSocketPatch() !== true) {
+            message = "STOP RECORDING OR SCRUBBING BEFORE PATCHING";
+            return false;
+        }
+        deviceId = String(destination.id);
+        slot = index;
+        requiresSocket = true;
+        message = "PX-7 PATCHED TO RECEIVER IN " + (index + 1);
+        return true;
+    }
+
+    function unplug() {
+        if (!requiresSocket || slot < 0 || replay?.prepareSocketPatch() !== true) return false;
+        // Keep receiver mode armed but with no destination. No fallback playback.
+        deviceId = "";
+        slot = -1;
+        message = "RECEIVER UNPLUGGED / CHOOSE AN OUTPUT";
+        return true;
+    }
+
+    function useNormalOutput() {
+        if (!requiresSocket) return true;
+        if (replay?.prepareSocketPatch() !== true) return false;
+        requiresSocket = false;
+        slot = -1;
+        deviceId = "";
+        message = "";
+        return true;
+    }
+}

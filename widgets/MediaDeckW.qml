@@ -3893,7 +3893,7 @@ PanelWindow {
             }
 
             // This latch owns Shift state only; channel actions stay unchanged.
-            DeckButton {
+            PlaybackTransportKey {
                 id: px6ShiftKey
                 objectName: "mediaDeckPx6ShiftKey"
                 x: Math.max(0, Math.round(deck.sideMixerWidth * 0.075)
@@ -3904,7 +3904,7 @@ PanelWindow {
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available
-                readonly property bool capInset: pressed || px6FaceControls.shiftKeyHeld || deck.mixerShiftLatched
+                readonly property bool capInset: compactEngaged
                 accessibleLabel: "PX-6 Shift"
                 Accessible.checkable: true
                 Accessible.checked: deck.mixerShiftLatched
@@ -3912,69 +3912,15 @@ PanelWindow {
                     forceActiveFocus(Qt.MouseFocusReason);
                     deck.mixerShiftLatched = !deck.mixerShiftLatched;
                 }
-                alternateFace: Component {
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 5
-                        color: deck.housingMaterial.recess
-                        border.color: "#2a1e31"
-
-                        Rectangle {
-                            objectName: "mediaDeckPx6ShiftCap"
-                            x: 2
-                            y: px6ShiftKey.capInset ? 5 : 2
-                            width: parent.width - 4
-                            height: parent.height - 7
-                            radius: 4
-                            id: px6ShiftCap
-                            // Same anodized base, sheen and horizontal brushing as PX-7's transport.
-                            readonly property color metal: Qt.darker(mixerFace.anodizedBlack, 1.16)
-                            function shine(amount) {
-                                return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
-                            }
-                            border.color: deck.mixerShiftLatched ? Colors.magenta
-                                : px6ShiftKey.capInset ? "#544360" : px6ShiftKey.hovered ? "#a08cb0" : "#82718e"
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.05 : px6ShiftKey.hovered ? 0.18 : 0.13) }
-                                GradientStop { position: 0.15; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.02 : 0.07) }
-                                GradientStop { position: 0.82; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0 : 0.03) }
-                                GradientStop { position: 1; color: px6ShiftCap.shine(px6ShiftKey.capInset ? 0.02 : 0.09) }
-                            }
-                            Behavior on y { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
-
-                            Canvas {
-                                objectName: "mediaDeckPx6ShiftCapBrush"
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                onWidthChanged: requestPaint()
-                                onHeightChanged: requestPaint()
-                                onAvailableChanged: if (available) requestPaint()
-                                onPaint: {
-                                    const ctx = getContext("2d");
-                                    ctx.reset();
-                                    for (let y = 2; y < height - 1; y += 2) {
-                                        ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (y * 17 % 43) / 650);
-                                        ctx.fillRect(1, y, width - 2, 1);
-                                    }
-                                }
-                            }
-
-                            MediaTransportGlyph {
-                                objectName: "mediaDeckPx6ShiftStar"
-                                anchors.centerIn: parent
-                                width: 14
-                                height: 14
-                                symbol: "four-point-star"
-                                ink: deck.mixerShiftLatched || px6ShiftKey.pressed || px6FaceControls.shiftKeyHeld
-                                    ? Colors.magenta : px6ShiftKey.hovered ? deck.externalHoverOrange : "#c1b6ca"
-                                engravedCut: deck.housingMaterial.recess
-                                engravedLip: Qt.alpha(deck.housingMaterial.highlight, 0.45)
-                                engravedDepth: 0.45
-                                engravedLeftDepth: 0.30
-                            }
-                        }
-                    }
-                }
+                symbol: "four-point-star"
+                compactMaterial: deck.plasticMaterial
+                compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                compactInnerEdgeHighlight: deck.housingMaterial.highlight
+                compactStateSpill: true
+                compactBrushedMetal: true
+                compactSmallGlyph: true
+                compactLatched: deck.mixerShiftLatched
+                compactKeyboardPress: px6FaceControls.shiftKeyHeld
             }
 
             Loader {

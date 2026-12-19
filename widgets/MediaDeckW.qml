@@ -1717,6 +1717,54 @@ PanelWindow {
         }
     }
 
+    // Both decks use the same plug asset, surface grain and twin cable molding.
+    component HiFiJackTwinCord: Item {
+        width: 6
+        visible: height > 0
+
+        Repeater {
+            model: 2
+            Rectangle {
+                required property int index
+                x: index * width
+                width: 3
+                height: parent.height
+                radius: 0.8
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "#16051F" }
+                    GradientStop { position: 0.38; color: "#432354" }
+                    GradientStop { position: 1; color: "#16051F" }
+                }
+            }
+        }
+    }
+
+    component HiFiJackPlugFace: Image {
+        property string grainObjectName: ""
+        source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
+        sourceSize: Qt.size(width * 2, height * 2)
+        fillMode: Image.PreserveAspectFit
+        PlasticGrain {
+            objectName: grainObjectName
+            anchors.fill: parent
+            visible: parent.status === Image.Ready
+            strength: 0.11
+            density: 0.075
+            mottleStrength: 0.040
+            // Restrict grain to the plastic; keep the metal and cord clear.
+            clipPolygons: [
+                [[4.8, 6.6], [25.2, 6.6], [27, 9.5], [27, 26.8],
+                 [22.8, 32], [7.2, 32], [3, 26.8], [3, 9.5]],
+                [[10.4, 33], [19.6, 33], [19.75, 36.6], [18.68, 38.5],
+                 [19.52, 40.1], [18.42, 41.85], [19.16, 43.7], [18.88, 45.9],
+                 [11.12, 45.9], [10.84, 43.7], [11.58, 41.85], [10.48, 40.1],
+                 [11.32, 38.5], [10.25, 36.6]]
+            ]
+        }
+
+    }
+
     // The output launcher is the plug, not the decorative dangling cord.
     // Short displays get less cable; Alt+O opens the menu if the plug won't fit.
     Item {
@@ -1727,56 +1775,18 @@ PanelWindow {
         width: 30
         height: deck.jackHeadHeight + deck.jackCordLength
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
-        Item {
+        HiFiJackTwinCord {
             objectName: "mediaDeckUnderbodyJackCord"
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
-            width: 6
             height: deck.jackCordLength > 0 ? deck.jackCordLength + 1 : 0
-            visible: height > 0
-
-            Repeater {
-                model: 2
-                Rectangle {
-                    required property int index
-                    x: index * width
-                    width: 3
-                    height: parent.height
-                    radius: 0.8
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#16051F" }
-                        GradientStop { position: 0.38; color: "#432354" }
-                        GradientStop { position: 1; color: "#16051F" }
-                    }
-                }
-            }
         }
-        Image {
+        HiFiJackPlugFace {
             id: jackPlug
             objectName: "mediaDeckUnderbodyJackPlug"
+            grainObjectName: "mediaDeckUnderbodyJackGrain"
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: deck.jackHeadHeight
-            source: parent.visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
-            sourceSize: Qt.size(parent.width * 2, height * 2)
-            fillMode: Image.PreserveAspectFit
-            PlasticGrain {
-                objectName: "mediaDeckUnderbodyJackGrain"
-                anchors.fill: parent
-                visible: parent.status === Image.Ready
-                strength: 0.11
-                density: 0.075
-                mottleStrength: 0.040
-                // Restrict grain to the plastic; keep the metal and cord clear.
-                clipPolygons: [
-                    [[4.8, 6.6], [25.2, 6.6], [27, 9.5], [27, 26.8],
-                     [22.8, 32], [7.2, 32], [3, 26.8], [3, 9.5]],
-                    [[10.4, 33], [19.6, 33], [19.75, 36.6], [18.68, 38.5],
-                     [19.52, 40.1], [18.42, 41.85], [19.16, 43.7], [18.88, 45.9],
-                     [11.12, 45.9], [10.84, 43.7], [11.58, 41.85], [10.48, 40.1],
-                     [11.32, 38.5], [10.25, 36.6]]
-                ]
-            }
         }
         Canvas {
             objectName: "mediaDeckJackOutputHoverAccent"
@@ -2322,70 +2332,30 @@ PanelWindow {
         }
     }
 
-    // Decorative top-edge port. It does not claim pointer input or route audio.
-    Canvas {
+    // The plugged-in jack artwork is shared, but only the main deck owns Output.
+    Item {
         id: recorderTopJack
         objectName: "mediaDeckRecorderTopJack35mm"
-        width: 22
-        height: 18
+        width: 30
+        readonly property int cordLength: Math.max(0, Math.min(18, rightSidePanel.y + 4 - deck.jackHeadHeight))
+        height: deck.jackHeadHeight + cordLength
         x: recorderTab.x + recorderTab.width + 7
-        y: rightSidePanel.y - 12
+        y: rightSidePanel.y + 4 - height
+        rotation: 180
         z: 1
         visible: recorderTab.visible
-        onAvailableChanged: if (available) requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            function oval(x, y, rx, ry) {
-                ctx.save();
-                ctx.translate(x, y);
-                ctx.scale(rx, ry);
-                ctx.beginPath();
-                ctx.arc(0, 0, 1, 0, Math.PI * 2);
-                ctx.closePath();
-                ctx.restore();
-            }
-            // The rear shoulder flows into the case; the dark bore stays open.
-            ctx.beginPath();
-            ctx.moveTo(2, 8);
-            ctx.lineTo(5, 5);
-            ctx.lineTo(17, 5);
-            ctx.lineTo(20, 8);
-            ctx.lineTo(20, 15);
-            ctx.lineTo(17, 17);
-            ctx.lineTo(5, 17);
-            ctx.lineTo(2, 15);
-            ctx.closePath();
-            const housing = ctx.createLinearGradient(0, 5, 0, 17);
-            housing.addColorStop(0, "#655a6e");
-            housing.addColorStop(0.5, "#382e42");
-            housing.addColorStop(1, "#1d1525");
-            ctx.fillStyle = housing;
-            ctx.fill();
-            ctx.strokeStyle = "#160f1d";
-            ctx.lineWidth = 1;
-            ctx.stroke();
 
-            oval(11, 7, 9, 5);
-            const collar = ctx.createLinearGradient(0, 2, 0, 12);
-            collar.addColorStop(0, "#b9afc3");
-            collar.addColorStop(0.27, "#83778f");
-            collar.addColorStop(0.58, "#4c425a");
-            collar.addColorStop(1, "#9a8da4");
-            ctx.fillStyle = collar;
-            ctx.fill();
-            ctx.strokeStyle = "#2d2537";
-            ctx.lineWidth = 0.75;
-            ctx.stroke();
-            oval(11, 7.2, 5.4, 2.8);
-            ctx.fillStyle = "#0b060e";
-            ctx.fill();
-            ctx.strokeStyle = "#201626";
-            ctx.stroke();
-            oval(11, 7.6, 3.8, 1.55);
-            ctx.fillStyle = "#050307";
-            ctx.fill();
+        HiFiJackTwinCord {
+            objectName: "mediaDeckRecorderTopJackCord"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: deck.jackHeadHeight - 1
+            height: recorderTopJack.cordLength > 0 ? recorderTopJack.cordLength + 1 : 0
+        }
+        HiFiJackPlugFace {
+            objectName: "mediaDeckRecorderTopJackPlug"
+            grainObjectName: "mediaDeckRecorderTopJackGrain"
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: deck.jackHeadHeight
         }
     }
 

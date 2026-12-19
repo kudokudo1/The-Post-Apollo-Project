@@ -1661,11 +1661,15 @@ PanelWindow {
     readonly property int castBottom: Math.min(21, bottomClearance)
     readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
+    readonly property int sidecarMicHeight: 42
     readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
     readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
     function receiverSurfaceBottomFor(chassis) {
         const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
-        return Math.max(Math.min(21, clearance), clearance < jackBelowChassis
+        const micOverhang = Math.max(0, sidecarMicHeight - contentInset + 1);
+        // Leave room for the whole mic body even when the Hi-Fi headphone
+        // jack doesn't fit. Reserve only space the output actually has.
+        return Math.max(Math.min(Math.max(21, micOverhang), clearance), clearance < jackBelowChassis
             ? 0 : jackBelowChassis + Math.min(24, clearance - jackBelowChassis));
     }
 
@@ -2893,7 +2897,7 @@ PanelWindow {
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
         y: rightSidePanel.y + rightSidePanel.height - 1
         width: Math.max(18, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
-        height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
+        height: Math.max(0, Math.min(deck.sidecarMicHeight, deck.implicitHeight - y - 2))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
         pickerAvailable: (recorderTab.enabled && !rightSidePanel.item?.transport?.scrubbing)
@@ -2915,7 +2919,7 @@ PanelWindow {
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         y: sideMixerReveal.y + sideMixerReveal.height - 1
         width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
-        height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
+        height: Math.max(0, Math.min(deck.sidecarMicHeight, deck.implicitHeight - y - 2))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
         pickerLabel: "PX-6 microphone housing"
@@ -2979,6 +2983,9 @@ PanelWindow {
     }
 
     component SidecarMicHousing: Canvas {
+        objectName: "mediaDeckMicGrilleAndFoot"
+        readonly property int footDepth: Math.max(5, Math.min(9, Math.round(height * 0.24)))
+        readonly property real footTop: height - footDepth - 1
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -3012,7 +3019,7 @@ PanelWindow {
             ctx.stroke();
             ctx.save();
             ctx.clip();
-            for (let row = 0, y = 9; y < height - 2; ++row, y += 2.8) {
+            for (let row = 0, y = 9; y < footTop - 1; ++row, y += 2.8) {
                 for (let x = 2.6 + (row % 2) * 1.4; x < width - 2; x += 2.8) {
                     ctx.beginPath();
                     ctx.arc(x, y + 0.4, 0.65, 0, Math.PI * 2);
@@ -3030,7 +3037,21 @@ PanelWindow {
             seat.addColorStop(0.76, "rgba(15,8,20,0.06)");
             seat.addColorStop(1, "rgba(15,8,20,0)");
             ctx.fillStyle = seat;
-            ctx.fillRect(1, 6.5, width - 2, Math.min(10.5, height - 6.5));
+            ctx.fillRect(1, 6.5, width - 2, Math.max(0, Math.min(10.5, footTop - 6.5)));
+
+            // Distinct lower end cap. Keep this solid rather than letting the
+            // perforations run to the bottom lip, and carry it with the mic.
+            const foot = ctx.createLinearGradient(0, footTop, width * 0.6, height);
+            foot.addColorStop(0, "#33283a");
+            foot.addColorStop(0.50, "#4e4054");
+            foot.addColorStop(0.82, "#615466");
+            foot.addColorStop(1, "#2b2231");
+            ctx.fillStyle = foot;
+            ctx.fillRect(1, footTop, width - 2, footDepth);
+            ctx.fillStyle = "#241a2b";
+            ctx.fillRect(2, footTop, width - 4, 1);
+            ctx.fillStyle = "rgba(158,140,166,0.52)";
+            ctx.fillRect(width * 0.18, footTop + 1.15, width * 0.63, 0.7);
             ctx.restore();
             // Deep edge, then a slim reverse reflection inside the rolled lip.
             ctx.beginPath();

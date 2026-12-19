@@ -279,6 +279,10 @@ Item {
             visible: bay.hasQueue
             readonly property string ejectTicket: bay.deckHost.deckEjectTicket ?? bay.deckHost.hifiEjectTicket ?? ""
             available: bay.enabled && !!ejectTicket
+            keepVerifiedMoldedGlow: bay.enabled && !!bay.deckHost.deckEjectRetainLight
+            hoverWhenUnavailable: keepVerifiedMoldedGlow
+            readonly property bool lit: available || keepVerifiedMoldedGlow
+            readonly property bool restartWarning: !!bay.deckHost.radioRecoveryArmed
             property string pressedTicket: ""
             onPressedChanged: if (pressed) pressedTicket = ejectTicket
             idleFillColor: bay.plasticMaterial.base
@@ -287,6 +291,16 @@ Item {
             moldedInkStates: bay.moldedKeys
             plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
             showLabel: false
+            moldedStateGlowUsesConfiguredColors: true
+            idleContentGlowColor: Colors.red
+            hoverContentGlowColor: Colors.red
+            pressedContentGlowColor: Colors.red
+            selectedContentGlowColor: Colors.red
+            keyboardSelectedContentGlowColor: Colors.red
+            hoverBorderColor: Colors.red
+            pressedBorderColor: Colors.red
+            contentGlowIdleOpacity: lit ? (restartWarning ? 0.74 : 0.50) : 0
+            contentGlowHoverOpacity: restartWarning ? 0.83 : 0.64
             Accessible.role: Accessible.Button
             Accessible.name: bay.deckHost.radioRecoveryMode
                 ? (bay.deckHost.radioRecoveryArmed ? "Confirm restart Hi-Fi Radio" : "Restart Hi-Fi Radio")
@@ -309,7 +323,7 @@ Item {
                 width: Math.max(0, Math.min(spareKey.artworkFaceWidth, spareKey.artworkFaceHeight) - 3)
                 height: width
                 symbol: "eject"
-                ink: spareKey.available ? (spareKey.pressed ? Colors.black : Colors.white) : Colors.black
+                ink: spareKey.lit && !spareKey.pressed ? Colors.white : Colors.black
                 engravedCut: bay.plasticMaterial.recess
                 engravedLip: Qt.alpha(bay.plasticMaterial.highlight, 0.45)
             }

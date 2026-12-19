@@ -103,7 +103,8 @@ Rectangle {
     property bool moldedStateRimOnly: false
     readonly property bool moldedMaterialLocked: plasticFace && (moldedInkStates || moldedStateRimOnly)
     readonly property bool moldedLegendCut: moldedMaterialLocked && showLabel && contentGlowSource === labelText
-    readonly property bool moldedRimFeedbackActive: moldedMaterialLocked && available && (pressed || hovered || effectiveSelected)
+    readonly property bool moldedRimFeedbackActive: moldedMaterialLocked
+        && (available || keepVerifiedMoldedGlow) && (pressed || hovered || effectiveSelected)
     property bool raisedUnavailableMoldedCap: false
     readonly property bool moldedUnavailableInset: moldedKeyUnpowered && !raisedUnavailableMoldedCap
     readonly property bool moldedFaceInset: pressed || moldedUnavailableInset
@@ -200,6 +201,9 @@ Rectangle {
     // Content glow. A single-label button glows its label by default. Rich
     // actions can point this at a specific artwork item or the whole content.
     property bool contentGlowEnabled: true
+    // A verified button may keep its artwork lit while a read-only recheck
+    // temporarily locks interaction. Other unavailable molded keys stay dark.
+    property bool keepVerifiedMoldedGlow: false
     property Item contentGlowSource:
         showLabel ? labelText : contentHost
     // Normal labels track their source geometry by default, so changing
@@ -353,8 +357,8 @@ Rectangle {
         : contentGlowIdleOpacity
 
     readonly property real effectiveContentGlowOpacity:
-        moldedKeyUnpowered ? 0.0
-        : !available && unavailableContentGlowOpacity >= 0.0
+        moldedKeyUnpowered && !keepVerifiedMoldedGlow ? 0.0
+        : !available && !keepVerifiedMoldedGlow && unavailableContentGlowOpacity >= 0.0
         ? unavailableContentGlowOpacity
         : stateContentGlowOpacity
 

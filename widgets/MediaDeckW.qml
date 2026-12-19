@@ -352,6 +352,55 @@ PanelWindow {
     property string hifiEjectStatus: ""
     readonly property string hifiEjectTicket: hifiEjectCheckAllowed && !hifiEjectProcess.running
         ? hifiEjectVerified : ""
+    // The last verified look can survive its own read-only refresh. The
+    // separate action ticket remains disabled for every running helper.
+    property int libraryEjectProbeSerial: 0
+    property int libraryEjectProbeIntentIssued: -1
+    property var queuedLibraryEject: null
+    readonly property string libraryEjectDeferralContext: {
+        const session = ownedMpd.snapshot?.session;
+        const active = ownedMpd.activeRequest?.action;
+        if (!hifiEjectCheckAllowed || hifiOutputOpen || libraryFoldersOpen
+                || pendingLoadController || pendingManagedSearch || ownedMpd.queuedIntent
+                || (active && active !== "snapshot" && active !== "queue")
+                || ownedMpd.errorText || ownedMpd.loaded || ownedMpd.busy
+                || session?.state === "play" || session?.state === "pause"
+                || (Number.isInteger(session?.queueLength) && session.queueLength !== 0)) return "";
+        // The legacy player can have no controller snapshot. Its safety
+        // authority is the exact-ticket probe and the helper's final check.
+        if (libraryPlayerNeedsUpdate && (!session?.observed || !["unloaded", "stop"].includes(session.state)))
+            return "";
+        return JSON.stringify([ownedMpd.routeKey, libraryPlayerNeedsUpdate ? managedLibrary.peer : "legacy"]);
+    }
+    readonly property string deferredLibraryEjectTicket: hifiEjectProcess.running
+        && hifiEjectProcess.requestKind === "probe" && hifiEjectVerified && libraryEjectDeferralContext
+        && hifiEjectProcess.probePriorTicket === hifiEjectVerified
+        && hifiEjectProcess.probeContext === libraryEjectDeferralContext
+        && (queuedLibraryEject || libraryEjectProbeIntentIssued !== libraryEjectProbeSerial)
+        ? "library-check:" + libraryEjectProbeSerial + ":" + hifiEjectVerified : ""
+    readonly property string libraryEjectQueuedHint: queuedLibraryEject
+        ? "EJECT REQUESTED / VERIFYING IDLE PLAYER" : ""
+    function clearQueuedLibraryEject() {
+        queuedLibraryEject = null;
+        libraryEjectDeferralTimer.stop();
+    }
+    function finishQueuedLibraryEject(pending) {
+        if (queuedLibraryEject !== pending) return;
+        clearQueuedLibraryEject();
+        if (pending.probe === libraryEjectProbeSerial && pending.ticket === hifiEjectTicket
+                && pending.context === libraryEjectDeferralContext)
+            requestHifiEject(pending.ticket);
+    }
+    onLibraryEjectDeferralContextChanged: if (queuedLibraryEject
+            && libraryEjectDeferralContext !== queuedLibraryEject.context) clearQueuedLibraryEject()
+    Timer {
+        id: libraryEjectDeferralTimer
+        interval: 2600
+        onTriggered: {
+            deck.clearQueuedLibraryEject();
+            deck.browserStatus = "EJECT CHECK TIMED OUT / TRY AGAIN";
+        }
+    }
     property string radioRecoveryArmedPeer: ""
     readonly property bool radioRecoveryMode: menuOpen && transportMode === "mpd" && splitRadioView
         && !hifiOutputOpen
@@ -359,7 +408,10 @@ PanelWindow {
         && radioRecoveryArmedPeer === managedRadio.peer
     readonly property string deckEjectTicket: radioRecoveryMode
         ? (managedRadio.canRestartRadio && !splitRadioMpd.activeRequest ? "radio:" + managedRadio.peer : "")
-        : hifiEjectTicket
+        : hifiEjectTicket || deferredLibraryEjectTicket
+    readonly property bool deckEjectRetainLight: radioRecoveryMode ? managedRadio.ready
+        : hifiEjectCheckAllowed && hifiEjectProcess.running
+            && hifiEjectProcess.requestKind === "probe" && !!hifiEjectVerified
     readonly property string radioRecoveryHint: !radioRecoveryMode ? ""
         : managedRadio.restarting ? "RESTARTING HI-FI RADIO / LIBRARY UNCHANGED"
         : radioRecoveryArmed ? "PRESS EJECT AGAIN / STOPS CURRENT STATION"
@@ -372,7 +424,15 @@ PanelWindow {
     }
     function requestDeckEject(ticket) {
         if (!ticket || ticket !== deckEjectTicket) return false;
-        if (!radioRecoveryMode) return requestHifiEject(ticket);
+        if (!radioRecoveryMode) {
+            if (ticket !== deferredLibraryEjectTicket) return requestHifiEject(ticket);
+            if (queuedLibraryEject) return false;
+            queuedLibraryEject = {ticket: hifiEjectVerified, probe: libraryEjectProbeSerial,
+                                  context: libraryEjectDeferralContext};
+            libraryEjectProbeIntentIssued = libraryEjectProbeSerial;
+            libraryEjectDeferralTimer.restart();
+            return true;
+        }
         const peer = managedRadio.peer;
         if (!radioRecoveryArmed) {
             radioRecoveryArmedPeer = peer;
@@ -389,6 +449,7 @@ PanelWindow {
         const update = libraryPlayerNeedsUpdate;
         if (update && (ownedMpd.activeRequest || !ticket.startsWith(managedLibrary.peer + ":")))
             return false;
+        clearQueuedLibraryEject();
         hifiEjectVerified = "";
         if (update) pendingManagedSearch = null;
         hifiEjectProcess.requestKind = update ? "update" : "eject";
@@ -398,6 +459,7 @@ PanelWindow {
         return true;
     }
     onHifiEjectCheckAllowedChanged: if (!hifiEjectCheckAllowed) {
+        clearQueuedLibraryEject();
         hifiEjectVerified = "";
         hifiEjectStatus = "";
     }
@@ -408,6 +470,9 @@ PanelWindow {
         interval: 3200
         onTriggered: {
             if (hifiEjectProcess.running) return;
+            deck.libraryEjectProbeSerial++;
+            hifiEjectProcess.probePriorTicket = deck.hifiEjectVerified;
+            hifiEjectProcess.probeContext = deck.libraryEjectDeferralContext;
             hifiEjectProcess.requestKind = "probe";
             hifiEjectProcess.exec(["/usr/bin/python3","-B",
                 Quickshell.shellPath("scripts/media/hifi_eject_idle_owner.py"),"--probe"]
@@ -417,16 +482,18 @@ PanelWindow {
     Process {
         id: hifiEjectProcess
         property string requestKind: ""
+        property string probePriorTicket: ""
+        property string probeContext: ""
         stdout: StdioCollector { id: hifiEjectResponse }
         onExited: (exitCode, exitStatus) => {
             const updating = requestKind === "update";
+            const pending = requestKind === "probe" ? deck.queuedLibraryEject : null;
             if (!deck.hifiEjectCheckAllowed && !updating) return;
             const seenOwner = !!deck.hifiEjectVerified;
-            deck.hifiEjectVerified = "";
             let data = null;
             try { if (exitCode === 0 && exitStatus === 0) data = JSON.parse(hifiEjectResponse.text); } catch (_) {}
-            if (data?.ready && /^\d+:\d+:\d+:\d+$/.test(data.ticket))
-                deck.hifiEjectVerified = data.ticket;
+            deck.hifiEjectVerified = data?.ready && /^\d+:\d+:\d+:\d+$/.test(data.ticket)
+                ? data.ticket : "";
             const blockedStart = /already running|resource temporarily unavailable/i.test(deck.dedicatedSetupOwner?.failure || "");
             if (data?.finished) {
                 if (deck.dedicatedSetupOwner) deck.dedicatedSetupOwner.failure = "";
@@ -441,6 +508,9 @@ PanelWindow {
                        || (deck.splitLibraryView && managedLibrary.state === "existing-unverified")) {
                 deck.hifiEjectStatus = data?.message || "PLAYER RECOVERY COULD NOT BE VERIFIED";
             }
+            // Quickshell may still report the probe process running during
+            // onExited. Dispatch after it settles and recheck the intent.
+            if (pending) Qt.callLater(deck.finishQueuedLibraryEject, pending);
         }
     }
 
@@ -7584,6 +7654,7 @@ PanelWindow {
                                ? "B BACK / CHOOSE HI-FI OUTPUT" : "B BACK / NO PHYSICAL OUTPUTS FOUND")
                            : deck.libraryFoldersOpen ? libraryFolders.status
                            : deck.radioRecoveryHint ? deck.radioRecoveryHint
+                           : deck.libraryEjectQueuedHint ? deck.libraryEjectQueuedHint
                            : deck.stationQueueMode ? (deck.pendingStationQueuePlay ? deck.browserStatus
                                : deck.deckQueueRows.length ? "PLAY STATION / X OR MINUS REMOVES" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length

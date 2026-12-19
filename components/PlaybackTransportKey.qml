@@ -23,6 +23,7 @@ DeckButton {
     readonly property color unavailableInkFloor: Colors.black
     readonly property color unavailableInkWall: "#040207"
     property bool compactBrushedMetal: false
+    property bool compactFlatMetal: false
     property bool compactLatched: false
     property bool compactKeyboardPress: false
     property bool compactSmallGlyph: false
@@ -211,7 +212,7 @@ DeckButton {
                             sheen.addColorStop(0.15, shine(engaged ? 0.02 : 0.07));
                             sheen.addColorStop(0.82, shine(engaged ? 0 : 0.03));
                             sheen.addColorStop(1, shine(engaged ? 0.02 : 0.09));
-                            ctx.fillStyle = sheen;
+                            ctx.fillStyle = key.compactFlatMetal ? shine(0.08) : sheen;
                             ctx.fillRect(0, 0, width, height);
                             for (let y = 2; y < height - 1; y += 2) {
                                 ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (y * 17 % 43) / 650);

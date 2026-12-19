@@ -3697,8 +3697,8 @@ PanelWindow {
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
                 width: deck.mixerScreenWidth
-                height: Math.max(0, Math.min(px6ShiftLegend.y - y - px6Dial.preferredDiameter - 17,
-                    Math.max(88, width + 16)))
+                height: Math.max(0, Math.min(px6ShiftLegend.y - y - px6Dial.preferredDiameter
+                    - px6FxStack.minimumStackHeight - 25, Math.max(88, width + 16)))
 
                 Canvas {
                     anchors.fill: parent
@@ -3882,6 +3882,88 @@ PanelWindow {
                     }
                     onReleased: previousAngle = NaN
                     onCanceled: previousAngle = NaN
+                }
+            }
+
+            // Separate effects hardware; no preset is mapped to these keys yet.
+            Item {
+                id: px6FxStack
+                objectName: "mediaDeckPx6FxStack"
+                readonly property int titleHeight: 12
+                readonly property int titleGap: 4
+                readonly property int keyGap: 5
+                readonly property int minimumKeyHeight: 20
+                readonly property int minimumStackHeight: titleHeight + titleGap + keyGap + 2 * minimumKeyHeight
+                readonly property int keyHeight: Math.max(0, Math.min(Math.round(width * 0.76),
+                    Math.floor((px6ShiftLegend.y - y - 7 - titleHeight - titleGap - keyGap) / 2)))
+                anchors.horizontalCenter: px6Dial.horizontalCenter
+                y: px6Dial.y + px6Dial.height + 8
+                width: px6Dial.width
+                height: titleHeight + titleGap + 2 * keyHeight + keyGap
+                visible: px6Dial.visible && keyHeight >= minimumKeyHeight
+
+                ShelfEngravedText {
+                    objectName: "mediaDeckPx6FxEngraving"
+                    width: parent.width
+                    height: px6FxStack.titleHeight
+                    alignment: Text.AlignHCenter
+                    text: "FX"
+                    ink: Qt.lighter(deck.housingMaterial.highlight, 1.34)
+                    recess: deck.housingMaterial.recess
+                    highlight: deck.housingMaterial.highlight
+                    pixelSize: 9
+                    sharpDeepCut: true
+                }
+
+                Repeater {
+                    model: ["I", "II"]
+                    Item {
+                        id: fxSlot
+                        required property int index
+                        required property string modelData
+                        y: px6FxStack.titleHeight + px6FxStack.titleGap
+                            + index * (px6FxStack.keyHeight + px6FxStack.keyGap)
+                        width: px6FxStack.width
+                        height: px6FxStack.keyHeight
+                        PlaybackTransportKey {
+                            id: fxKey
+                            objectName: "mediaDeckPx6FxKey" + fxSlot.modelData
+                            anchors.fill: parent
+                            symbol: ""
+                            compactMaterial: deck.plasticMaterial
+                            compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                            compactInnerEdgeHighlight: deck.housingMaterial.highlight
+                            compactStateSpill: true
+                            compactBrushedMetal: true
+                            compactFlatMetal: true
+                            available: deck.mixerControlsReady && px6FxStack.visible
+                            enabled: available
+                            accessibleLabel: "PX-6 FX " + fxSlot.modelData + " (unassigned)"
+                        }
+                        Rectangle {
+                            objectName: "mediaDeckPx6FxBadge" + fxSlot.modelData
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: fxKey.hiFiCapRest + (fxKey.compactEngaged ? fxKey.hiFiCapTravel : 0)
+                                + Math.floor((fxSlot.height - 7 - height) / 2)
+                            width: Math.min(30, fxSlot.width - 12)
+                            height: Math.max(10, Math.min(15, fxSlot.height - 12))
+                            radius: 2
+                            color: fxSlot.index === 0 ? "#0b080e" : Colors.orange
+                            border.color: fxSlot.index === 0 ? "#3c2e46" : Qt.darker(Colors.orange, 1.28)
+                            ShelfEngravedText {
+                                objectName: "mediaDeckPx6FxBadgeMark" + fxSlot.modelData
+                                anchors.fill: parent
+                                alignment: Text.AlignHCenter
+                                text: fxSlot.modelData
+                                ink: fxSlot.index === 0 ? Colors.white : "#211326"
+                                recess: "#130b1a"
+                                highlight: fxSlot.index === 0 ? "#74697c" : "#ffe3c6"
+                                pixelSize: 10
+                                sharpDeepCut: true
+                                outerStrength: 0
+                            }
+                        }
+                    }
                 }
             }
 

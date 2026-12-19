@@ -7,6 +7,7 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
 import ".." as DeckHardware
+import "../MediaDeckJackDimensions.js" as JackDimensions
 import "../../services/weather" as WeatherServices
 import "../../services/media" as MediaServices
 import "../../services/tesseract/ResizeCurve.js" as ResizeCurve
@@ -237,13 +238,14 @@ PanelWindow {
         Math.min(chassisFrame.width, viewportWidth - chassisRightMargin - socketLeftGutter))
     readonly property int frameHeight: chassisFrame.height
     property bool patchPlugUnseated: false
+    property real jackVisualScale: JackDimensions.normalScale
     readonly property point weatherRadioPatchJackPoint: weatherRadioPatchSocket.visible
-        ? Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherRadioPatchSocket.x + 6.5,
+        ? Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherRadioPatchSocket.x + weatherRadioPatchSocket.seatGuideOffset,
             margins.top + stationBackground.y + weatherRadioPatchSocket.y + weatherRadioPatchSocket.height / 2)
         : Qt.point(-1, -1)
 
     readonly property point weatherRadioPatchJackLipPoint: weatherRadioPatchSocket.visible
-        ? Qt.point(weatherRadioPatchJackPoint.x - 6.5 + weatherRadioPatchSocket.paintedLeftLip,
+        ? Qt.point(weatherRadioPatchJackPoint.x - weatherRadioPatchSocket.seatGuideOffset + weatherRadioPatchSocket.paintedLeftLip,
             weatherRadioPatchJackPoint.y)
         : Qt.point(-1, -1)
 
@@ -1089,8 +1091,7 @@ PanelWindow {
                 ? subjectRailColumn.toolsBottom : workspaceFamilyRailColumn.toolsBottom
             x: leftMountX
             y: modeRail.y + toolsBottom + 8
-            width: 6
-            height: 22
+            portScale: weatherStation.jackVisualScale
             z: 101
             visible: weatherStation.menuOpen && toolsBottom >= 0 && y + height <= stationBackground.height
             enabled: false

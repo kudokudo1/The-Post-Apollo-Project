@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as CordGeometry
 
 // Artwork only. SYS and Weather use the same cross-window plug and lead.
@@ -93,11 +94,17 @@ PanelWindow {
     readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
         && mixerWindow?.menuOpen === true
     property real lastOpenPlugScale: 0
-    readonly property real observedPlugScale: deckWindow?.sharedJackScale ?? 1
+    readonly property real observedPlugScale: deckWindow?.sharedJackScale ?? JackDimensions.normalScale
     onObservedPlugScaleChanged: if (sourceVisible) lastOpenPlugScale = observedPlugScale
     readonly property real plugScale: !sourceVisible && lastOpenPlugScale > 0 ? lastOpenPlugScale : observedPlugScale
-    readonly property real plugHeadLength: 47 * plugScale
-    readonly property real plugHeadWidth: 30 * plugScale
+    Binding {
+        target: overlay.mixerWindow
+        property: "jackVisualScale"
+        when: !!target && "jackVisualScale" in target && target.screen === overlay.sourceScreen
+        value: overlay.plugScale
+    }
+    readonly property real plugHeadLength: JackDimensions.barrelLength * plugScale
+    readonly property real plugHeadWidth: JackDimensions.barrelSpan * plugScale
     readonly property bool hasMixerPlug: weatherLink || mixerWindow?.systemMonitorRemovablePlug === true
     readonly property point homeMixerSeat: reportedMixerJointPoint && hasMixerPlug
         ? (patchRegistry?.fittedSeat({point: mixerPoint, jointPoint: mixerJointPoint, angle: 90}, plugScale, false)
@@ -358,8 +365,8 @@ PanelWindow {
         y: paintPose?.y ?? (overlay.drawnSeat.y - height / 2)
         visible: overlay.paintsPlug
         Item {
-            width: 30
-            height: 47
+            width: JackDimensions.barrelSpan
+            height: JackDimensions.barrelLength
             x: overlay.drawnSeat.x - mixerPlug.x - width / 2
             y: overlay.drawnSeat.y - mixerPlug.y
             transform: [

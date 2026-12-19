@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as Cord
 
 // An explicit visual patch only: opening either instrument never selects a
@@ -40,9 +41,15 @@ PanelWindow {
     readonly property point receiverLip: Qt.point(deckWindow?.receiverEmpressInputLipX ?? -1, receiverPoint.y)
     readonly property rect recorderBody: deckWindow?.receiverEmpressRecorderBody ?? Qt.rect(0,0,0,0)
     readonly property rect appFace: appWindow?.empressPatchFace ?? Qt.rect(0,0,0,0)
-    readonly property real scaleFactor: deckWindow?.sharedJackScale ?? .8
-    readonly property real plugLength: 47 * scaleFactor
-    readonly property real plugWidth: 30 * scaleFactor
+    readonly property real scaleFactor: deckWindow?.sharedJackScale ?? JackDimensions.normalScale
+    Binding {
+        target: lead.appWindow
+        property: "jackVisualScale"
+        when: !!target && "jackVisualScale" in target && target.screen === lead.sourceScreen
+        value: lead.scaleFactor
+    }
+    readonly property real plugLength: JackDimensions.barrelLength * scaleFactor
+    readonly property real plugWidth: JackDimensions.barrelSpan * scaleFactor
 
     // A right-facing App Control port and a left-facing Receiver port must
     // have real air between them. Do not draw across overlapped windows.
@@ -244,8 +251,8 @@ PanelWindow {
                 : movingSeat;
         }
         Item {
-            width: 30
-            height: 47
+            width: JackDimensions.barrelSpan
+            height: JackDimensions.barrelLength
             x: plug.paintedSeat.x - plug.x - width / 2
             y: plug.paintedSeat.y - plug.y
             transform: [

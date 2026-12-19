@@ -28,6 +28,7 @@ Item {
         clip: true
         Image {
             id: plugArtwork
+            objectName: "mediaDeckJackBarrelArt"
             source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
             y: -parent.y
             width: parent.width

@@ -7,6 +7,7 @@ import Quickshell.Io
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as CordGeometry
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
@@ -2060,7 +2061,7 @@ PanelWindow {
     readonly property int baseChassisHeight: {
         const preferred = panelHeight + managedHeaderHeight;
         if (deckUsableHeight <= 0) return preferred;
-        const singleHeadBudget = Math.ceil(jackHeadHeight * .8 - jackOverlap);
+        const singleHeadBudget = Math.ceil(jackHeadHeight * JackDimensions.normalScale - jackOverlap);
         // Preserve the requested proportions on large outputs. Compact
         // outputs borrow only the clearance they need below the case.
         return Math.min(preferred, Math.max(480, deckUsableHeight - panelTopMargin - singleHeadBudget));
@@ -2068,8 +2069,8 @@ PanelWindow {
     // One original collar viewBox, rotated onto the side wall at its native size.
     readonly property int receiverSocketCount: 7
     readonly property int receiverInputSocketCount: receiverSocketCount - 3
-    readonly property int receiverSocketNativeWidth: 6
-    readonly property int receiverSocketNativeHeight: 22
+    readonly property int receiverSocketNativeWidth: JackDimensions.collarDepth
+    readonly property int receiverSocketNativeHeight: JackDimensions.collarSpan
     readonly property int receiverSocketEndClearance: 4
     readonly property int receiverSocketDownshift: 3
     readonly property int receiverSocketMinGap: 2
@@ -2132,7 +2133,7 @@ PanelWindow {
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
     readonly property int bottomClearance: Math.max(0, deckUsableHeight - panelTopMargin - chassisHeight)
     readonly property int castBottom: Math.min(21, bottomClearance)
-    readonly property int jackHeadHeight: 47
+    readonly property int jackHeadHeight: JackDimensions.barrelLength
     readonly property int jackOverlap: 2
     readonly property int speakerFullHeight: 42
     readonly property int speakerMinimumHeight: 26
@@ -2153,9 +2154,19 @@ PanelWindow {
     // used on unconstrained displays and unnecessarily hide that head.
     readonly property real singleJackHeightLimit: (spaceBelowBase + jackOverlap) / jackHeadHeight
     // One head scale, shared with the outboard ends and drag previews.
-    readonly property real sharedJackScale: Math.max(.24, Math.min(.8,
-        sideMixerCanOpen ? Math.max(.24, (mixerJackPitch - 2) / 30) : .8,
+    readonly property real baseJackScale: Math.max(.24, Math.min(JackDimensions.normalScale,
+        sideMixerCanOpen ? Math.max(.24, (mixerJackPitch - 2) / JackDimensions.barrelSpan) : JackDimensions.normalScale,
         tailHeightLimit >= .34 ? tailHeightLimit : Math.max(0, singleJackHeightLimit)))
+    // Size once for the whole output. If a compact Receiver needs smaller
+    // rings, narrow the shared scale before painting any local or remote jack.
+    readonly property real sharedJackScale: {
+        const estimatedDepth = JackDimensions.occupiedDepth(baseJackScale, jackOverlap, straightTailGap, spaceBelowBase);
+        const growth = Math.max(0, spaceBelowBase - estimatedDepth);
+        const maxBankHeight = Math.min(receiverPreferredHeight,
+            Math.max(48, growth - sectionSpacing + receiverInteriorRoom));
+        return Math.min(baseJackScale,
+            Math.max(0, maxBankHeight - 2 * receiverSocketEndClearance) / receiverSocketBankContent);
+    }
     readonly property real paintedJackHeight: jackHeadHeight * sharedJackScale
     readonly property int jackBelowChassis: Math.ceil(paintedJackHeight - jackOverlap)
     readonly property int tailBelowChassis: Math.ceil(2 * paintedJackHeight + straightTailGap
@@ -2262,7 +2273,7 @@ PanelWindow {
     readonly property int recorderTransportHeight: 104
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderMemoTopStart: sidecarHardwareInset + 46 + 7 + 30 + 4
-    readonly property real usbReceptacleWidth: Math.max(13, 27 * sharedJackScale)
+    readonly property real usbReceptacleWidth: Math.max(13, 27 * baseJackScale)
     readonly property real recorderMemoTopRightLimit: rightSidePanelWidth - 9 - usbReceptacleWidth
     readonly property int recorderMemoTopSpace: Math.floor(recorderMemoTopRightLimit) - recorderMemoTopStart
     // Make room for USB-C by assigning the two new analog sockets to
@@ -2740,7 +2751,7 @@ PanelWindow {
     component HiFiJackFixedCollar: MediaDeckJackSocket {
         objectName: "mediaDeckFixedJackCollar"
         width: parent.width
-        height: 6
+        height: JackDimensions.collarDepth * portScale
         horizontal: true
     }
 
@@ -3440,6 +3451,7 @@ PanelWindow {
                     MediaDeckJackContactPin {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: -7
+                        scale: deck.sharedJackScale
                         visible: !parent.parent.pose
                     }
                 }
@@ -3605,6 +3617,7 @@ PanelWindow {
                         objectName: paint.parent.speaker ? "mediaDeckPulledSpeakerContactPin" : "mediaDeckPulledJackContactPin"
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: -7
+                        scale: paint.parent.speaker ? deck.sharedJackScale : 1
                         visible: !movingPlugAssembly.pose
                     }
                     SidecarSpeakerHousing {
@@ -3646,7 +3659,7 @@ PanelWindow {
         objectName: "mediaDeckUnderbodyJack"
         x: deckFrame.x + housing.cut + 7
         y: deckFrame.y + deckFrame.height - deck.jackOverlap
-        width: 30 * deck.sharedJackScale
+        width: JackDimensions.barrelSpan * deck.sharedJackScale
         height: (deck.jackHeadHeight + deck.jackCordLength) * deck.sharedJackScale
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
         HiFiJackAssembly {
@@ -4289,7 +4302,7 @@ PanelWindow {
                 >= mixerHangingSpeaker.x + mixerHangingSpeaker.width
             && y + paintedBottomLip + deck.speakerModuleHeight + 1 <= deck.speakerScreenBottom
         width: deck.mixerJackPaintWidth
-        height: 6 * mixerTopJack.scaleFactor
+        portScale: deck.sharedJackScale
         x: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
             + channelIndex * deck.mixerJackPitch - width / 2
         y: mixerHangingSpeaker.mountY
@@ -4344,6 +4357,7 @@ PanelWindow {
             x: speakerModule.socketX - width / 2 + (parent === speakerModule ? 0 : speakerModule.x)
             y: speakerModule.socketY + (parent === speakerModule ? 0 : speakerModule.y)
             visible: speakerModule.visible
+            portScale: deck.sharedJackScale
         }
         ExternalHoverBleed {
             objectName: speakerModule.glowName
@@ -4808,7 +4822,7 @@ PanelWindow {
     readonly property real mixerJackPitch: Math.max(mixerCompactJackPitch, Math.min(sideMixerWidth * 0.118,
         (sideMixerWidth - mixerJackRightInset - 14 - (10 + mixerScreenWidth + 15)) / 5))
     readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
-    readonly property real mixerJackPaintWidth: 30 * deck.sharedJackScale
+    readonly property real mixerJackPaintWidth: JackDimensions.barrelSpan * deck.sharedJackScale
 
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
     Item {
@@ -5119,7 +5133,7 @@ PanelWindow {
         deviceLabel: "PX-6"
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + (sideMixerReveal.item?.screenCenterX ?? 0) - width / 2
-        y: sideMixerReveal.y + deck.sharedJackScale - height
+        y: sideMixerReveal.y + deck.baseJackScale - height
         visible: mixerTopJack.visible && !!sideMixerReveal.item
             && x >= deckFrame.x + deckFrame.width && y + deck.dragScreenTop >= 0
             && x + width + 3 <= deck.mixerChassisOrigin + deck.mixerJackFirstCenter
@@ -5133,7 +5147,7 @@ PanelWindow {
         parent: recorderHardwareOrigin
         x: deck.recorderMemoTopHasClearance ? recorderTopMemoKey.x + recorderTopMemoKey.width + 4
             : recorderTopMemoKey.caseLeft + deck.rightSidePanelWidth - 8 - width
-        y: rightSidePanel.y + deck.sharedJackScale - height
+        y: rightSidePanel.y + deck.baseJackScale - height
         visible: recorderTab.visible && x >= recorderTopJack.x + recorderTopJack.width + 3
             && x + width <= deckFrame.x && y + deck.dragScreenTop >= 0
     }
@@ -5156,7 +5170,7 @@ PanelWindow {
         required property int ordinal
         parent: recorderHardwareOrigin
         width: recorderTopJack.width
-        height: 6 * deck.sharedJackScale
+        portScale: deck.sharedJackScale
         // The shared collar faces upward on this mounting plane.
         rotation: 180
         x: deck.recorderTopPatchStart + ordinal * (width + 5)
@@ -5175,7 +5189,7 @@ PanelWindow {
         id: recorderTopJack
         objectName: "mediaDeckRecorderTopJack35mm"
         parent: recorderHardwareOrigin
-        width: 30 * deck.sharedJackScale
+        width: JackDimensions.barrelSpan * deck.sharedJackScale
         // The SVG has a transparent first pixel above its metal collar.
         readonly property real seatY: rightSidePanel.y + 1
         readonly property int cordLength: Math.max(0, Math.min(18, seatY - deck.jackHeadHeight))
@@ -8060,8 +8074,8 @@ PanelWindow {
                     && sendBarrel.status === Image.Ready
                 x: receiverSendRail.plugX
                 y: receiverSendRail.seatY(socketSeat) - height / 2
-                width: 47 * scaleFactor
-                height: 30 * scaleFactor
+                width: JackDimensions.barrelLength * scaleFactor
+                height: JackDimensions.barrelSpan * scaleFactor
                 visible: receiverSendRail.seatExposed(socketSeat)
                 Item {
                     x: (parent.width - width) / 2
@@ -8109,15 +8123,11 @@ PanelWindow {
         y: deckFrame.y + deckSections.y + receiverSection.y
         width: deck.receiverSocketEdgeRoom + 1
         height: receiverSection.height
-        visible: deck.menuOpen && height > 0 && deck.receiverSocketOverhang >= 3
+        visible: deck.menuOpen && height > 0 && width >= deck.receiverSocketNativeWidth * socketScale && deck.receiverSocketOverhang >= 3
         clip: true
         enabled: false
         readonly property int sockets: deck.receiverSocketCount
-        // Use one proportional fit only if the full-size bank genuinely cannot fit.
-        readonly property real socketScale: Math.max(0, Math.min(1,
-            (deck.receiverBayOpenHeight - 2 * deck.receiverSocketEndClearance)
-                / (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance),
-            width / deck.receiverSocketNativeWidth))
+        readonly property real socketScale: deck.sharedJackScale
         readonly property real socketHeight: deck.receiverSocketNativeHeight * socketScale
         readonly property real bankTop: (deck.receiverBayOpenHeight
             - (deck.receiverSocketBankHeight - 2 * deck.receiverSocketEndClearance) * socketScale) / 2
@@ -8141,8 +8151,7 @@ PanelWindow {
             MediaDeckJackSocket {
                 required property int index
                 objectName: "mediaDeckReceiverFixedSocket_" + index
-                width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
-                height: receiverSocketBank.socketHeight
+                portScale: receiverSocketBank.socketScale
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
                 levelLight: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === index
                     && receiverReplayPatch.replay?.outputRouteReady === true
@@ -8184,7 +8193,7 @@ PanelWindow {
         x: deckFrame.x + 1 - width
         y: receiverSocketBank.y
         height: receiverSocketBank.height
-        visible: receiverSocketBank.visible && width >= 3
+        visible: receiverSocketBank.visible && width >= Math.max(3, collarWidth)
         clip: true
         enabled: false
         readonly property real collarWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
@@ -8210,8 +8219,7 @@ PanelWindow {
             MediaDeckJackSocket {
                 required property int index
                 objectName: "mediaDeckReceiverLeftFixedSocket_" + index
-                width: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
-                height: receiverSocketBank.socketHeight
+                portScale: receiverSocketBank.socketScale
                 x: receiverLeftSocketBank.width - width
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
                 Accessible.role: index === deck.receiverEmpressInputIndex ? Accessible.Graphic : Accessible.NoRole

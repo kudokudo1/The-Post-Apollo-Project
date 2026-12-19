@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as Cord
 
 // A visual bay for ordinary widgets. No service, device, or audio authority.
@@ -17,9 +18,10 @@ PanelWindow {
     // Position only from the host's actual face. Do not grow, move or add
     // input to its panel. Near an output boundary, use the other side.
     readonly property rect chassis: Qt.rect(face.x, face.y + topReservation, face.width, face.height)
-    readonly property real componentScale: .64
-    readonly property real cableLength: 47 * componentScale
-    readonly property real cableWidth: 30 * componentScale
+    readonly property real componentScale: sourceScreen === deckWindow?.screen
+        ? (deckWindow.sharedJackScale ?? JackDimensions.normalScale) : JackDimensions.normalScale
+    readonly property real cableLength: JackDimensions.barrelLength * componentScale
+    readonly property real cableWidth: JackDimensions.barrelSpan * componentScale
     readonly property real edgeRoomLeft: chassis.x
     readonly property real edgeRoomRight: (sourceScreen?.width ?? 0) - chassis.x - chassis.width
     readonly property int side: edgeRoomRight >= cableLength + 30 ? 1 : -1
@@ -62,19 +64,19 @@ PanelWindow {
     component PortCollar: MediaDeckJackSocket {
         required property string engraving
         required property real centerY
-        width: 6; height: 22
+        portScale: bay.componentScale
         x: bay.side > 0 ? bay.wall - 1 : bay.wall + 1 - width
         y: centerY - height / 2
         visible: bay.shown
-        transform: Scale { origin.x: 3; xScale: bay.side }
+        transform: Scale { origin.x: width / 2; xScale: bay.side }
         Accessible.role: Accessible.Graphic
         Accessible.name: bay.widgetId + " " + engraving + ", visual only"
     }
     PortCollar { objectName: bay.widgetId + "PatchMicInCollar"; engraving: "MIC IN"; centerY: bay.micY }
     PortCollar { objectName: bay.widgetId + "PatchOutCollar"; engraving: "OUT"; centerY: bay.outY }
 
-    function anchorAt(y) { return Qt.point(wall + side * 2,y); }
-    function lipAt(y) { return Qt.point(wall + side * 4.5,y); }
+    function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }
+    function lipAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale * 11 / 12 - 1),y); }
     MediaDeckExternalPatchSocket {
         id: micSocket
         socketId: bay.widgetId + ":mic-in"
@@ -157,8 +159,8 @@ PanelWindow {
         readonly property point neck: Qt.point(tip.x + axis.x * 42 * bay.componentScale,
             tip.y + axis.y * 42 * bay.componentScale)
         readonly property bool horizontal: Math.abs(angle) === 90
-        readonly property real length: (microphone ? 35 : 47) * bay.componentScale
-        readonly property real diameter: (microphone ? 24 : 30) * bay.componentScale
+        readonly property real length: (microphone ? 35 : JackDimensions.barrelLength) * bay.componentScale
+        readonly property real diameter: (microphone ? 24 : JackDimensions.barrelSpan) * bay.componentScale
         readonly property bool tipVisible: pulled ? !magnet : !seated
         function direction(a) {
             const r = a * Math.PI / 180;
@@ -202,8 +204,8 @@ PanelWindow {
         }
 
         Item {
-            width: head.microphone ? 24 : 30
-            height: head.microphone ? 35 : 47
+            width: head.microphone ? 24 : JackDimensions.barrelSpan
+            height: head.microphone ? 35 : JackDimensions.barrelLength
             x: head.tip.x - head.x - width / 2
             y: head.tip.y - head.y
             transform: [

@@ -384,8 +384,11 @@ Item {
             anchors { top: miniStar.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
             z: 1
             visible: bay.showAddQueueKey
-            available: visible && bay.localBrowser && !bay.outputMode && !bay.folderMode
+            readonly property bool actionReady: visible && bay.localBrowser && !bay.outputMode && !bay.folderMode
                 && !!bay.deckHost.queueAddTicket
+            available: visible && bay.localBrowser && !bay.outputMode && !bay.folderMode
+                && (actionReady || bay.deckHost.queueAddLooksReady === true)
+            interactive: actionReady
             idleForegroundColor: Colors.cyan
             idleContentGlowColor: Colors.cyan
             Item {
@@ -420,7 +423,8 @@ Item {
             onTriggered: mouseEvent => {
                 const ticket = mouseEvent ? pressedTicket : bay.deckHost.queueAddTicket;
                 pressedTicket = "";
-                if (ticket && ticket === bay.deckHost.queueAddTicket) bay.deckHost.addHighlightedToQueue(ticket);
+                if (actionReady && ticket && ticket === bay.deckHost.queueAddTicket)
+                    bay.deckHost.addHighlightedToQueue(ticket);
             }
         }
 

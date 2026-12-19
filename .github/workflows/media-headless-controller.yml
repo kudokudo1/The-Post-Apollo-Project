@@ -642,12 +642,14 @@ jobs:
                       const cassetteBay = named(cassette, "mediaDeckLoadedMp3Cassette");
                       const lid = named(cassetteBay, "mediaCassetteClearLid");
                       const latch = named(cassetteBay, "mediaCassetteLidLatch");
+                      // The merged left-inset cassette keeps the outer rim
+                      // visible without replacing the mechanical housing.
                       const oldLip = named(cassette, "mediaDeckScreenOuterLip_top");
                       if (!deck.mechanicalCassetteBay || !cassette?.mechanicalPocket || cassette.fillVisible ||
-                              !cassetteBay?.active || !cassetteBay.item?.visible || !lid?.visible || !latch?.visible ||
-                              oldLip?.visible) {
-                          console.error("HIFI_MECHANICAL_CASSETTE_FAIL", cassette?.mechanicalPocket,
-                              cassetteBay?.active, lid?.visible, latch?.visible);
+                              !cassetteBay?.active || !cassetteBay.item?.visible || !cassetteBay.item?.insetFromLeft ||
+                              !lid?.visible || !latch?.visible || oldLip?.visible !== true) {
+                          console.error("HIFI_MECHANICAL_CASSETTE_FAIL", cassette?.mechanicalPocket, cassette?.fillVisible,
+                              cassetteBay?.active, cassetteBay.item?.insetFromLeft, lid?.visible, latch?.visible, oldLip?.visible);
                           Qt.exit(1);
                           return;
                       }

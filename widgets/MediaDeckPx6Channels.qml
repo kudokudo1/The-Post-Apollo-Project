@@ -339,6 +339,7 @@ Item {
             width: Math.min(26, Math.max(0, parent.width - 2))
             visible: height >= 36
             slimVerticalTrack: true
+            insetMetalVerticalTrack: true
             compactVerticalStep: true
             insetPlastic: bank.insetPlastic
             selectorProfile: "step"
@@ -439,8 +440,20 @@ Item {
                     y: Math.round(index * (bar.height - height) / (bar.segments - 1))
                     radius: width / 2
                     antialiasing: true
-                    color: bar.segments - index > bar.lit ? "#574765"
-                        : index === 0 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
+                    color: "#140e1b"
+                    border.width: 0.55
+                    border.color: "#66576e"
+                    Rectangle {
+                        objectName: "mediaDeckPx6PeakRecessLight"
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -0.18
+                        width: 1.8
+                        height: width
+                        radius: width / 2
+                        antialiasing: true
+                        color: bar.segments - index > bar.lit ? "#574765"
+                            : index === 0 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
+                    }
                 }
             }
         }

@@ -2486,6 +2486,16 @@ PanelWindow {
         // Match the right-facing PX-6 opener. These caps have press feedback
         // only; there is deliberately no setting, latch, or panel action yet.
         transform: Scale { origin.x: key.width / 2; xScale: -1 }
+        containmentMask: exposedEnd
+
+        Item {
+            id: exposedEnd
+            // The cap is mirrored; its local left is the visible right tip.
+            function contains(point) {
+                return point.x >= 0 && point.x < key.overhang
+                    && point.y >= 0 && point.y < key.height;
+            }
+        }
 
         Rectangle {
             id: cap
@@ -2495,7 +2505,7 @@ PanelWindow {
             x: key.pressed ? Math.min(3, key.overhang) : 0
             radius: 3
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: deck.recorderPlatterMid }
@@ -2875,7 +2885,7 @@ PanelWindow {
                     color: deck.recorderMemoLatch ? Qt.tint("#32223a", Qt.alpha(Colors.orange, 0.6))
                                                   : recorderLatchKey.capInset ? "#32223a" : "#51415b"
                     readonly property bool hoverAccent: recorderLatchKey.available && recorderLatchKey.hovered && !recorderLatchKey.pressed
-                    border.color: deck.recorderMemoLatch ? Colors.orange : "#776382"
+                    border.color: deck.recorderMemoLatch ? Colors.orange : deck.sideKeyMoldedRim
                     ExternalHoverBleed {
                         objectName: "mediaDeckMemoLatchHoverAccent"
                         corner: 2
@@ -5640,6 +5650,9 @@ PanelWindow {
 
     // The Hi-Fi sidewall casts across the caps from the right. Keep this
     // on the face, separate from the existing shadow cast by each cap.
+    // Molded rim finish shared with the PX-7 mode switch, independent of glow.
+    readonly property color sideKeyMoldedRim: "#776382"
+
     component SidecarOpenerFaceShadow: Canvas {
         anchors.fill: parent
         required property real seamX
@@ -5708,7 +5721,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: sideMixerCap.color }
@@ -5781,7 +5794,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: receiverBayKey.enabled && receiverBayKey.containsMouse && !receiverBayKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: receiverBayKeyCap.color }
@@ -5857,7 +5870,7 @@ PanelWindow {
             radius: 3
             readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
             color: deck.recorderPlatterMid
-            border.color: deck.recorderPlatterShade
+            border.color: deck.sideKeyMoldedRim
             gradient: Gradient {
                 GradientStop { position: 0; color: deck.recorderPlatterLight }
                 GradientStop { position: 0.55; color: rightSidePanelCap.color }

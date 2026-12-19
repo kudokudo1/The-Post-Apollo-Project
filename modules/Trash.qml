@@ -13,6 +13,17 @@ import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 // larger independently, as required by the dock/widget composition contract.
 PanelWindow {
     id: trashLauncher
+
+    // Presentation only: a USB-C target is never an audio plug or a file action.
+    readonly property var usbCPatchPort: ({
+        id: "trash:usb-c",
+        connector: "usb-c",
+        point: Qt.point(trashLauncher.margins.left + trashMenu.x + trashUsbC.x + trashUsbC.width / 2,
+            (trashLauncher.screen?.height ?? 0) - trashLauncher.margins.bottom - trashLauncher.height + trashMenu.y + trashUsbC.y + trashUsbC.height * 0.51),
+        outward: Qt.point(0, -1),
+        visible: !!trashLauncher.screen && trashUsbC.visible,
+        screen: trashLauncher.screen
+    })
     property Item dockHost: null
     readonly property alias dockButtonItem: trashButton
     visible: !dockHost || menuOpen
@@ -1751,6 +1762,23 @@ PanelWindow {
     // Use the same reusable frame family as Finance/AppControl panels.
     // Burn arming affects only this panel's outline and halo; the dock's
     // magenta OPEN identity and the user's data are otherwise unchanged.
+    Image {
+        id: trashUsbC
+        objectName: "trashUsbCSocket"
+        parent: trashMenu
+        width: 28
+        height: width * 8 / 34
+        x: (trashMenu.width - width) / 2
+        y: -height + 0.15
+        z: 12
+        visible: trashLauncher.menuOpen
+        enabled: false
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(56, 14)
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Trash USB-C receptacle (visual only)"
+    }
+
     WindowPanelFrame {
         id: trashMenu
         x: 15

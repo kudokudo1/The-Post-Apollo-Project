@@ -17,11 +17,15 @@ PanelWindow {
     readonly property var patchRegistry: deckWindow?.patchRegistry ?? null
     readonly property string appSocketKey: "app-control:empress-out"
     readonly property string appPlugKey: "app-control:empress-plug"
+    readonly property string receiverPlugKey: "app-control:receiver-empress-plug"
+    readonly property string receiverSocketKey: deckWindow?.receiverEmpressSocketId ?? "receiver:empress-in"
+    readonly property bool receiverHomeAvailable: !patchRegistry?.reservedBy(receiverSocketKey)
+    readonly property bool receiverOwnHeadVisible: receiverHomeAvailable || receiverGrip.parked
     readonly property bool appHomeAvailable: !patchRegistry?.reservedBy(appSocketKey)
     readonly property bool appOwnHeadVisible: appHomeAvailable || appGrip.parked
     readonly property string streamId: deckWindow?.empressPatchSourceId ?? ""
     readonly property var intent: streamId !== "" ? {
-        source: appSocketKey, destination: "receiver:empress-in", empressSerial: streamId
+        source: appSocketKey, destination: receiverSocketKey, empressSerial: streamId
     } : null
     readonly property real appTop: appWindow?.screen === dockScreen
         && appWindow?.exclusionMode !== ExclusionMode.Ignore ? dockTopReservation : 0
@@ -45,14 +49,15 @@ PanelWindow {
         && (!recorderBody.width || Math.max(appLip.y,receiverLip.y) + 15 < recorderBody.y
             || Math.min(appLip.y,receiverLip.y) - 15 > recorderBody.y + recorderBody.height
             || recorderBody.x + recorderBody.width < appLip.x || recorderBody.x > receiverLip.x)
-    readonly property bool fullPatch: attachedSource && unobstructed
+    readonly property bool fullPatch: attachedSource && unobstructed && receiverOwnHeadVisible
     readonly property point tuckedAt: Qt.point(appLip.x - 4,
         Math.min(appFace.y + appTop + appFace.height - 8, appLip.y + Math.max(28,plugWidth + 6)))
     readonly property bool appCanTuck: attachedSource && pointOnOutput(tuckedAt)
         && tuckedAt.y > appLip.y + 16 && appLip.x + plugLength + 5 < sourceScreen.width
     // A closed App Control is still logically attached. Keep its mate
     // visible at EMP IN and let the wire turn into the nearby deck edge.
-    readonly property bool receiverCanTuck: intent !== null && (!sameOutput || !appOwnHeadVisible)
+    readonly property bool receiverCanTuck: intent !== null && receiverHomeAvailable && !receiverGrip.parked
+        && (!sameOutput || !appOwnHeadVisible)
         && pointOnOutput(receiverLip) && receiverLip.x > plugLength + 8
     readonly property point receiverTuck: Qt.point(receiverLip.x + 4,
         Math.max(5, receiverLip.y - Math.max(28, plugWidth + 6)))
@@ -72,6 +77,13 @@ PanelWindow {
         property: "appControlPatchSocket"
         when: !!target && ("appControlPatchSocket" in target)
         value: appPort.row
+    }
+    Binding {
+        target: lead.deckWindow
+        property: "receiverEmpressPatchOccupant"
+        when: !!target && ("receiverEmpressPatchOccupant" in target)
+        value: lead.intent !== null && lead.receiverHomeAvailable && !receiverGrip.parked
+            && !receiverGrip.pulled && (lead.fullPatch || lead.receiverCanTuck) ? lead.receiverPlugKey : ""
     }
     function pointOnOutput(p) {
         return !!sourceScreen && p.x >= 4 && p.y >= 4 && p.x < sourceScreen.width - 4 && p.y < sourceScreen.height - 4;
@@ -171,12 +183,13 @@ PanelWindow {
             if (!dropped || !lead.fullPatch) return;
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
-            const homeBlocked = outwardSign > 0 && !lead.appHomeAvailable;
+            const homeBlocked = outwardSign > 0 ? !lead.appHomeAvailable : !lead.receiverHomeAvailable;
             const returnsHome = Math.min(Math.hypot(position.x - lip.x, position.y - lip.y),
                 Math.hypot(movingSeat.x - mountSeat.x, movingSeat.y - mountSeat.y)) <= 12;
             parked = homeBlocked || !returnsHome;
             parkedSeat = homeBlocked && returnsHome
-                ? Qt.point(Math.min(lead.sourceScreen.width - width - 8, lip.x + width + 14),
+                ? Qt.point(lead.range(lip.x + outwardSign * (width + 14), width + 8,
+                            lead.sourceScreen.width - width - 8),
                            lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
                 : movingSeat;
         }

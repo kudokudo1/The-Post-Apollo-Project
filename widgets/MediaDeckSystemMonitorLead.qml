@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckCordGeometry.js" as CordGeometry
 
 // Artwork only. SYS and Weather use the same cross-window plug and lead.
 PanelWindow {
@@ -180,7 +181,6 @@ PanelWindow {
 
     MediaDeckRubberLead {
         objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
-        readonly property real pullMargin: overlay.mixerPlugPulled || overlay.weatherLink ? 68 : 0
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
         startGlow: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
@@ -198,47 +198,16 @@ PanelWindow {
         readonly property point destinationJoin: overlay.directRoute && overlay.hasMixerPlug
             ? Qt.point(overlay.destinationPoint.x - 4 * endScale * overlay.plugAxis.x,
                 overlay.destinationPoint.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
-        x: Math.min(sourceJoin.x, destinationJoin.x) - 4 - pullMargin
-        y: Math.min(sourceJoin.y, destinationJoin.y) - 4 - pullMargin
-        width: Math.max(0, Math.max(sourceJoin.x, destinationJoin.x) - x + 4)
-        height: Math.max(0, Math.max(sourceJoin.y, destinationJoin.y) - y + 4)
-        run: {
-            if (!overlay.canReach) return "";
-            const sx = sourceJoin.x - x;
-            const sy = sourceJoin.y - y;
-            const dx = destinationJoin.x - x;
-            const dy = destinationJoin.y - y;
-            if ((overlay.currentAngle !== 90 || overlay.sourceAxis.x !== 0
-                    || overlay.sourceAxis.y !== -1) && overlay.directRoute) {
-                const approach = 38;
-                return "M " + sx + " " + sy + " C " + (sx + approach * overlay.sourceAxis.x)
-                    + " " + (sy + approach * overlay.sourceAxis.y)
-                    + " " + (dx + approach * overlay.plugAxis.x) + " " + (dy + approach * overlay.plugAxis.y)
-                    + " " + dx + " " + dy;
-            }
-            if (overlay.weatherLink && overlay.directRoute) {
-                const lift = Math.max(18, Math.min(60, sy - 6, Math.hypot(dx - sx, dy - sy) * .35));
-                const approach = Math.max(18, Math.min(60, Math.abs(dx - sx) * .45));
-                return "M " + sx + " " + sy + " C " + sx + " " + (sy - lift)
-                    + " " + (dx - approach) + " " + dy + " " + dx + " " + dy;
-            }
-            if (overlay.freeRun) {
-                // The cable leaves SYS upward, and enters the back of the
-                // horizontal Mixer barrel even when carried past the source.
-                return "M " + sx + " " + sy + " C " + sx + " " + (sy - 55)
-                    + " " + (dx - 55) + " " + dy + " " + dx + " " + dy;
-            }
-            if (overlay.directRoute) {
-                const bend = Math.min(16, sy - dy - 2, dx - sx);
-                return "M " + sx + " " + sy + " V " + (dy + bend)
-                    + " Q " + sx + " " + dy + " " + (sx + bend) + " " + dy + " H " + dx;
-            }
-            // Approach the underside vertically so the rubber lead disappears
-            // flush at the dock face without covering any of the launcher.
-            const bend = Math.min(85, (sy - 4) * 0.42);
-            return "M " + sx + " " + sy + " C " + sx + " " + (sy - bend)
-                + " " + dx + " " + (dy + bend) + " " + dx + " " + dy;
-        }
+        // Both endpoints have already been normalized to this output, no
+        // matter which layer shell/window supplied their coordinates.
+        readonly property var geometry: overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis,
+            destinationJoin, overlay.directRoute ? overlay.plugAxis : Qt.point(0, 1)) : null
+        readonly property var extents: CordGeometry.bounds(geometry, 8 + 3 * Math.max(startScale, endScale))
+        x: extents.x
+        y: extents.y
+        width: extents.width
+        height: extents.height
+        run: CordGeometry.svg(geometry, x, y)
     }
 
     Item {

@@ -17,7 +17,7 @@ QtObject {
     }
     function available(socket, plug, kind) {
         if (!socket?.visible || !socket.id || socket.home === plug) return false;
-        if (kind === "speaker" && socket.role !== "out") return false;
+        if (kind === "speaker" && (socket.role !== "out" || socket.speakerClear === false)) return false;
         if (kind === "mic" && socket.role !== "in") return false;
         const occupant = reservedBy(socket.id) || socket.occupant;
         return !occupant || occupant === plug;

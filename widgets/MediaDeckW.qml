@@ -2268,34 +2268,9 @@ PanelWindow {
         MixerSourceJackMask { plugIndex: 3; relief: true }
         MixerSourceJackMask { plugIndex: 4 }
         MixerSourceJackMask { plugIndex: 4; relief: true }
-        Region {
-            x: mixerHangingSpeaker.x + 2
-            y: mixerHangingSpeaker.y + 7
-            width: deck.mixerControlsReady && mixerHangingSpeaker.visible ? Math.max(0, mixerHangingSpeaker.width - 4) : 0
-            height: Math.max(0, mixerHangingSpeaker.height - 9)
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: mixerHangingSpeaker.x + Math.ceil(mixerHangingSpeaker.width * 0.17)
-            y: mixerHangingSpeaker.y
-            width: deck.mixerControlsReady && mixerHangingSpeaker.visible ? Math.floor(mixerHangingSpeaker.width * 0.66) : 0
-            height: 7
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: recorderHangingSpeaker.x + 2
-            y: recorderHangingSpeaker.y + 7
-            width: recorderHangingSpeaker.hitArea.enabled && recorderHangingSpeaker.visible ? Math.max(0, recorderHangingSpeaker.width - 4) : 0
-            height: Math.max(0, recorderHangingSpeaker.height - 9)
-            intersection: Intersection.Combine
-        }
-        Region {
-            x: recorderHangingSpeaker.x + Math.ceil(recorderHangingSpeaker.width * 0.17)
-            y: recorderHangingSpeaker.y
-            width: recorderHangingSpeaker.hitArea.enabled && recorderHangingSpeaker.visible ? Math.floor(recorderHangingSpeaker.width * 0.66) : 0
-            height: 7
-            intersection: Intersection.Combine
-        }
+        SpeakerInputMask { module: mixerHangingSpeaker }
+        SpeakerInputMask { module: recorderHangingSpeaker }
+        SpeakerInputMask { module: hifiSpeaker }
         MixerUpperKeyMask { key: mixerUpperEdgeKey }
         MixerUpperKeyMask { key: mixerLowerEdgeKey }
         ReceiverSendMask { slot: 0 }
@@ -2707,6 +2682,7 @@ PanelWindow {
     }
     function patchSocketId(housing) {
         if (housing === jackHousing) return "hifi:deck-out";
+        if (housing === hifiSpeaker) return "hifi:speaker-aux";
         if (housing === recorderTopJack) return "px7:replay-out";
         if (housing === mixerTopJack) return "px6:system-monitor";
         if (housing === recorderHangingSpeaker) return "px7:speaker-out";
@@ -2736,7 +2712,8 @@ PanelWindow {
     }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
-        const rows = jackGestures().filter(grip => grip.housing !== hifiFreePlug)
+        const rows = jackGestures().filter(grip => grip.housing !== hifiFreePlug
+            && grip.housing !== hifiSpeaker)
             .map(grip => {
                 const home = grip.housing.objectName;
                 const visible = deck.patchSocketExposed(grip);
@@ -2763,12 +2740,16 @@ PanelWindow {
             }
         }
         if (hifiSpeakerAux.visible) {
-            rows.push({id: "hifi:speaker-aux", role: "in",
+            const home = hifiSpeaker.objectName;
+            rows.push({id: "hifi:speaker-aux", role: "out", home,
+                // An offset compact mount belongs to the home speaker itself.
+                // A different straight-seated speaker must clear the controls.
+                speakerClear: hifiSpeaker.canAcceptStraightSpeaker,
                 point: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height / 2),
                 jointPoint: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
-                angle: 0, visible: true, occupant: ""});
+                angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
         if (apolloPatchSocket) rows.push(apolloPatchSocket);
         if (weatherPatchSocket) rows.push(weatherPatchSocket);
@@ -2782,7 +2763,7 @@ PanelWindow {
     readonly property bool weatherRadioPlugLoose: !!floatingJacks[weatherRadioJack?.objectName ?? ""]
     function jackGestures() {
         return [hifiJackAssembly.hitArea, hifiFreeGrip, mixerJackAssembly.hitArea, recorderJackAssembly.hitArea]
-            .concat([recorderHangingSpeaker.hitArea, mixerHangingSpeaker.hitArea],
+            .concat([recorderHangingSpeaker.hitArea, mixerHangingSpeaker.hitArea, hifiSpeaker.hitArea],
                     mixerSourcePlugItems.map(item => item?.movableJack ?? null),
                     receiverSendPlugItems.map(item => item?.movableJack ?? null))
             .filter(item => !!item);
@@ -2963,7 +2944,7 @@ PanelWindow {
             plugDragLayer.neckGuideActive = !speaker;
             plugDragLayer.seatTip = plugDragLayer.magnet
                 ? patchSockets.fittedSeat(plugDragLayer.magnet, paintScale, speaker)
-                : seatedSocket?.point ?? null;
+                : seatedSocket ? (speaker && housing === hifiSpeaker ? homeSeat : seatedSocket.point) : null;
             plugDragLayer.aimTarget = seatedSocket?.angle ?? approachAngle;
             plugDragLayer.offset = canPark && atHome ? Qt.point(0, 0) : Qt.point(dx, dy);
         }
@@ -3049,6 +3030,23 @@ PanelWindow {
         }
     }
 
+    // Match the visible neck and grille without capturing adjacent controls.
+    component SpeakerInputMask: Region {
+        required property Item module
+        intersection: Intersection.Combine
+        x: module.x + 2
+        y: module.y + 7
+        width: module.hitArea.enabled ? Math.max(0, module.width - 4) : 0
+        height: Math.max(0, module.height - 9)
+        Region {
+            x: module.x + Math.ceil(module.width * 0.17)
+            y: module.y
+            width: module.hitArea.enabled ? Math.floor(module.width * 0.66) : 0
+            height: 7
+            intersection: Intersection.Combine
+        }
+    }
+
     component FloatingPlugInputRegion: Region {
         required property int slot
         readonly property string name: fullScreenPlugPreview.parkedNames[slot] ?? ""
@@ -3091,6 +3089,7 @@ PanelWindow {
             FloatingPlugInputRegion { slot: 11 }
             FloatingPlugInputRegion { slot: 12 }
             FloatingPlugInputRegion { slot: 13 }
+            FloatingPlugInputRegion { slot: 14 }
         }
         Repeater {
             model: fullScreenPlugPreview.parkedNames
@@ -3311,6 +3310,9 @@ PanelWindow {
             && y < gainTop + ownedGain.height && y + height > gainTop && centeredX < gainRight
         readonly property real rightLimit: deck.mixerControlsReady && mixerHangingSpeaker.visible
             ? mixerHangingSpeaker.x - 2 : deck.width - 2
+        readonly property bool canAcceptStraightSpeaker: !rightPocket
+            && y <= hifiSpeakerAux.y + hifiSpeakerAux.height * .9
+            && hifiSpeakerAux.y + hifiSpeakerAux.height * .9 + height <= deck.speakerScreenBottom
 
         mountY: Math.max(collarMount, transportGrid.visible ? transportBottom + 2 : collarMount)
         // Unlike the sidecars, lifting the body would cover the transport.
@@ -3323,6 +3325,10 @@ PanelWindow {
         socketX: auxCenter - x
         socketY: jackHousing.y - y
         shadowName: "mediaDeckHiFiSpeakerContactShadow"
+        dragAvailable: visible
+        hitName: "mediaDeckHiFiSpeakerDrag"
+        glowName: "mediaDeckHiFiSpeakerHoverBleed"
+        pickerLabel: "Removable Hi-Fi speaker, visual only"
         Accessible.role: Accessible.Graphic
         Accessible.name: "Hi-Fi speaker with unpatched auxiliary socket"
 
@@ -3337,7 +3343,8 @@ PanelWindow {
             height: Math.hypot(run, drop)
             transformOrigin: Item.Top
             rotation: -Math.atan2(run, drop) * 180 / Math.PI
-            visible: hifiSpeaker.y > hifiSpeaker.collarMount + 1 || hifiSpeaker.rightPocket
+            visible: !hifiSpeaker.hitArea.pulled && !hifiSpeaker.hitArea.remotePark
+                && (hifiSpeaker.y > hifiSpeaker.collarMount + 1 || hifiSpeaker.rightPocket)
             color: "#4d3e52"
             border.color: "#1d1422"
             border.width: 1

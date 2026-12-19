@@ -126,3 +126,38 @@ to leave patch mode. Ports other than the existing PX-7/REC pair do not
 gain audio routes from visual fitting. Speaker selection still uses the
 explicit mixer session helper above; merely moving a speaker never
 changes the desktop default.
+
+### Hi-Fi Library Deck Out (explicit, provisioned Receiver inputs)
+
+This is a separate Library start mode. Choose a Music folder, leave the managed
+Library unstarted, open Hi-Fi's **Output** picker, and select **Start Library
+in Deck Out Mode**. This starts the independent Library without playing it.
+The ordinary output choices still work as before. An existing Library owner,
+even an idle one, is not restarted or retargeted. The equivalent explicit
+managed-owner action is `hifi_persistent_player.py ensure library --deck-out
+--folder <chosen-library>`.
+
+Pull the free end of the Hi-Fi bottom cord into a **provisioned Receiver input
+1–4**. The route is admitted only for the managed Library in this mode.
+Receiver inputs are exact stereo PipeWire virtual sinks named
+`post_apollo_receiver_in_1` through `post_apollo_receiver_in_4` per the socket
+catalogue. The patch does not create them, route their output onward, or turn
+them into default devices. A visual seat on an unprovisioned or occupied input
+does not imply active audio. The Receiver displays verification and errors.
+It can wait for playback on a confirmed empty input without starting any track.
+
+Only the dedicated MPD child's exact left/right playback ports can feed the
+socket. The silent Deck Out sink is not recorded or forwarded; an unrelated
+stream on it is not mixed in. Pulling either end removes the borrowed stereo
+edges and does not stop MPD, alter the song/queue, or fall back to speakers.
+Switching the screen mode keeps the Library connection; it never starts
+sending Radio or Empress instead. Closing Hi-Fi drops the audio lease, even if
+the parked geometry is retained. Reopening does not reactivate audio: pull
+and re-seat to authorize a fresh patch. The existing Library owner remains
+running until explicitly stopped by the operator, so switching back to a
+hardware-started Library requires ending that dedicated owner first; there is
+no automatic restart or migration. Nothing here changes Radio, Weather, Empress,
+or desktop output policy.
+
+Disposable native audio witness (no hardware or host audio services):
+`bash tests/media/run_socket_defined_audio_patch.sh --library-deck-out`.

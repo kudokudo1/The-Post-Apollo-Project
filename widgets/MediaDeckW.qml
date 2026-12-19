@@ -28,9 +28,13 @@ PanelWindow {
 
     property bool hifiOutputOpen: false
     property var hifiOutputHighlight: null
-    readonly property var hifiOutputRows: hifiSetup.outputOptions
+    readonly property var hifiDeckOutChoice: ({nickname: "START LIBRARY IN DECK OUT MODE"})
+    readonly property bool hifiDeckOutCanStart: splitLibraryView && managedLibrary.canStartDeckOut
+    readonly property var hifiOutputRows: hifiDeckOutCanStart
+        ? hifiSetup.outputOptions.concat([hifiDeckOutChoice]) : hifiSetup.outputOptions
     readonly property int hifiOutputIndex: hifiOutputRows.indexOf(hifiOutputHighlight)
-    readonly property bool hifiOutputCanChoose: hifiOutputOpen && hifiSetup.canRequestOutput(hifiOutputHighlight)
+    readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice
+        ? hifiDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && hifiSetup.outputChoiceAvailable
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible && hifiJackAssembly.status === Image.Ready
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
@@ -113,7 +117,14 @@ PanelWindow {
     }
 
     function chooseHifiOutput(node) {
-        if (!hifiOutputOpen || !hifiSetup.requestOutput(node)) return false;
+        if (!hifiOutputOpen) return false;
+        if (node === hifiDeckOutChoice) {
+            if (!hifiDeckOutCanStart || !managedLibrary.startDeckOut()) return false;
+            hifiOutputOpen = false;
+            browserStatus = "DECK OUT / STARTING LIBRARY · SILENT UNTIL PATCHED";
+            return true;
+        }
+        if (!hifiSetup.requestOutput(node)) return false;
         hifiOutputHighlight = node;
         return true;
     }
@@ -1110,6 +1121,13 @@ PanelWindow {
         observing: deck.splitHifiPlayers && deck.menuOpen
         output: hifiSetup.output || deck.dedicatedSetupOwner?.suggestedOutput || null
         musicFolder: hifiSetup.folder || deck.dedicatedSetupOwner?.savedFolder || ""
+    }
+    MediaDeckLibraryDeckOut {
+        id: libraryDeckOut
+        open: deck.menuOpen && deck.splitHifiPlayers
+        libraryPeer: managedLibrary.ready ? managedLibrary.peer : ""
+        mayAttach: open && deck.splitLibraryView && deck.transportMode === "mpd"
+            && !deck.unpluggedJacks[jackHousing.objectName]
     }
     PersistentHifiPlayer {
         id: managedRadio
@@ -2890,7 +2908,8 @@ PanelWindow {
                 angle: -90, visible: receiverReveal >= .995 && painted, painted, role: "in",
                 retreatPoint: retreat.point, retreatAxis: retreat.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
-                    ? recorderTopJack.objectName : ""});
+                    ? recorderTopJack.objectName : libraryDeckOut.socket === "receiver:in-" + (i + 1)
+                        ? hifiFreePlug.objectName : ""});
         }
         for (let i = 0; i < receiverSocketCount; ++i)
             rows.push(receiverLeftSocketBank.patchRow(i));
@@ -3117,6 +3136,8 @@ PanelWindow {
             plugDragLayer.owner = jackGesture;
         }
         onPullMoved: delta => {
+            if (libraryDeckOut.socket && (housing === hifiFreePlug || housing === jackHousing))
+                libraryDeckOut.clear();
             const dx = mountAtPress.x + delta.x - housing.x;
             const dy = mountAtPress.y + delta.y - housing.y;
             // Preview the magnet only; moving away resumes raw pointer motion.
@@ -3171,7 +3192,10 @@ PanelWindow {
                     patchSockets.detach(name);
                     deck.setJackUnplugged(name, false);
                 } else if (!recorder || receiverReplayPatch.slot < 0 || (!seated && receiverReplayPatch.unplug())) {
-                    if (!(target && patchSockets.attach(name, target.id, fittingKind))) patchSockets.detach(name);
+                    const fitted = target && patchSockets.attach(name, target.id, fittingKind);
+                    if (!fitted) patchSockets.detach(name);
+                    if (fitted && housing === hifiFreePlug && routeInput)
+                        libraryDeckOut.request(target.id);
                     deck.setJackUnplugged(name, !seated,
                         seated ? null : deck.parkPlug(jackGesture, local, offset, tip));
                     if (recorder || recorderMate || recorderSpeaker) {
@@ -8267,7 +8291,8 @@ PanelWindow {
                               right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? (deck.hifiOutputOpen ? "THIS DOES NOT CHANGE SYSTEM SOUND"
+                        ? (deck.hifiOutputOpen ? (deck.hifiOutputHighlight === deck.hifiDeckOutChoice
+                           ? "SILENT UNTIL PATCHED TO RECEIVER" : "THIS DOES NOT CHANGE SYSTEM SOUND")
                            : (deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
                            + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))
                         : ("MPRIS / " + deck.empressAudioStatus)
@@ -8686,10 +8711,11 @@ PanelWindow {
                 GohuText {
                     objectName: "mediaDeckReceiverPatchStatus"
                     anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }
-                    visible: (receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
-                        || deck.px6ChannelSurface?.exactRecorderInput) && receiverReplayPatch.message !== ""
-                    text: receiverReplayPatch.slot >= 0 && receiverReplayPatch.replay?.outputRouteReady !== true
-                        ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message
+                    visible: libraryDeckOut.status !== "" || ((receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
+                        || deck.px6ChannelSurface?.exactRecorderInput) && receiverReplayPatch.message !== "")
+                    text: libraryDeckOut.status || (receiverReplayPatch.slot >= 0
+                        && receiverReplayPatch.replay?.outputRouteReady !== true
+                        ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message)
                     color: Colors.cyan
                     font.pixelSize: 11
                     elide: Text.ElideRight

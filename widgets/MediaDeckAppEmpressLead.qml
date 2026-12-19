@@ -1,12 +1,13 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as Cord
 
-// An explicit visual patch only: opening either instrument never selects a
-// different Empress app, enables routing, or claims that sound is flowing.
+// Showing the cable is not authority. Only deliberately reseating one
+// end with both ends at their exact home sockets can start the audio lease.
 PanelWindow {
     id: lead
     objectName: "appControlReceiverEmpressLead"
@@ -29,8 +30,63 @@ PanelWindow {
     readonly property bool receiverOwnHeadVisible: receiverHomeAvailable || receiverGrip.parked
     readonly property bool appHomeAvailable: !patchRegistry?.reservedBy(appSocketKey)
     readonly property bool appOwnHeadVisible: appHomeAvailable || appGrip.parked
-    // This is physical cable presentation, not Empress selection or audio.
-    // A detached or tucked plug also remains the same object when modes change.
+    readonly property string streamId: deckWindow?.empressPatchSourceId ?? ""
+    readonly property var liveStream: deckWindow?.empressCableStream ?? null
+    property var leasedStream: null
+    property bool audioVerified: false
+    property string audioNotice: ""
+    readonly property bool keepSelection: audioVerified && audioWorker.running
+    readonly property bool seatedForAudio: appHomeAvailable && receiverHomeAvailable
+        && !appGrip.parked && !receiverGrip.parked
+    function stopAudio() {
+        audioVerified = false;
+        leasedStream = null;
+        audioWorker.running = false;
+    }
+    function tryAudioReseat() {
+        if (!fullPatch || !seatedForAudio || !liveStream || audioWorker.running) return false;
+        const serial = streamId;
+        const nodeId = String(liveStream.properties?.["object.id"] ?? liveStream.id ?? "");
+        if (!/^[1-9][0-9]*$/.test(serial) || !/^[0-9]+$/.test(nodeId)) return false;
+        leasedStream = liveStream;
+        audioNotice = "VERIFYING EMP IN";
+        audioWorker.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/audio/receiver_emp_seated.py"), serial, nodeId]);
+        return true;
+    }
+    onLiveStreamChanged: if (leasedStream && liveStream !== leasedStream) stopAudio()
+    onSeatedForAudioChanged: if (!seatedForAudio && leasedStream) stopAudio()
+    onFullPatchChanged: if (!fullPatch && leasedStream && !audioVerified) stopAudio()
+    Binding {
+        target: lead.deckWindow
+        property: "empressCableKeepsSelection"
+        when: !!target && ("empressCableKeepsSelection" in target)
+        value: lead.keepSelection
+    }
+    Process {
+        id: audioWorker
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: raw => {
+                let result;
+                try { result = JSON.parse(raw); } catch (_) { return; }
+                if (!lead.leasedStream || lead.leasedStream !== lead.liveStream) return;
+                if (result.state === "linked" && lead.seatedForAudio
+                        && (lead.fullPatch || lead.audioVerified)) {
+                    lead.audioVerified = true;
+                    lead.audioNotice = "EMP IN / CONNECTED";
+                } else if (result.state === "failed") {
+                    lead.audioVerified = false;
+                    lead.audioNotice = "EMP IN / " + result.message;
+                } else lead.stopAudio();
+            }
+        }
+        onExited: {
+            lead.audioVerified = false;
+            lead.leasedStream = null;
+            if (lead.audioNotice === "EMP IN / CONNECTED") lead.audioNotice = "";
+        }
+    }
     readonly property real appTop: appWindow?.screen === dockScreen
         && appWindow?.exclusionMode !== ExclusionMode.Ignore ? dockTopReservation : 0
     readonly property point appPoint: appWindow?.empressPatchPort ?? Qt.point(-1,-1)
@@ -192,7 +248,7 @@ PanelWindow {
         lip: lead.appLip
         outwardSign: 1
         onPressedChanged: if (pressed) lead.activeSide = 1
-        Accessible.name: "App Control Empress OUT plug, visual only"
+        Accessible.name: "App Control Empress OUT plug. " + lead.audioNotice
     }
     LinkedEmpressPlug {
         id: receiverGrip
@@ -200,7 +256,7 @@ PanelWindow {
         lip: lead.receiverLip
         outwardSign: -1
         onPressedChanged: if (pressed) lead.activeSide = -1
-        Accessible.name: "Receiver EMP IN plug, visual only"
+        Accessible.name: "Receiver EMP IN plug. " + lead.audioNotice
     }
     property int activeSide: 0
 
@@ -236,6 +292,7 @@ PanelWindow {
         pointerSpace: lead.contentItem
         onPullArmed: { pressSeat = neutral; movingSeat = neutral; }
         onPullMoved: delta => {
+            if (lead.leasedStream) lead.stopAudio();
             movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
                 lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
@@ -253,6 +310,7 @@ PanelWindow {
                             lead.sourceScreen.width - width - 8),
                            lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
                 : movingSeat;
+            if (!parked) lead.tryAudioReseat();
         }
         Item {
             width: JackDimensions.barrelSpan

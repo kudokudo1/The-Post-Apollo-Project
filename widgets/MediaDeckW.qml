@@ -3990,17 +3990,23 @@ PanelWindow {
     MixerUpperEdgeKey {
         id: mixerUpperEdgeKey
         objectName: "mediaDeckPx6UpperEdgeKey"
+        controlLabel: "CUE"
         verticalDirection: -1
     }
     MixerUpperEdgeKey {
         id: mixerLowerEdgeKey
         objectName: "mediaDeckPx6LowerEdgeKey"
+        controlLabel: "AUX"
         verticalDirection: 1
     }
 
     component MixerUpperEdgeKey: MouseArea {
         id: key
         required property int verticalDirection
+        required property string controlLabel
+        property bool latched: false
+        readonly property bool capInset: pressed || latched
+        readonly property bool heldInk: enabled && capInset
         readonly property real overhang: Math.min(12, deck.mixerTabOverhang)
         readonly property real screenCenter: sideMixerReveal.item?.screenCenterY ?? 55
         x: sideMixerReveal.x + sideMixerReveal.width
@@ -4013,8 +4019,12 @@ PanelWindow {
         enabled: visible && deck.mixerControlsReady
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton
-        // Match the right-facing PX-6 opener. These caps have press feedback
-        // only; there is deliberately no setting, latch, or panel action yet.
+        // These keys latch visually; no audio or output route is assigned.
+        onClicked: latched = !latched
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: controlLabel
+        Accessible.checked: latched
+        Accessible.onPressAction: if (enabled) latched = !latched
         transform: Scale { origin.x: key.width / 2; xScale: -1 }
         Rectangle {
             id: cap
@@ -4022,14 +4032,15 @@ PanelWindow {
             // The cap extends under the shell, but the pointer area does not.
             width: key.width + 3
             height: key.height
-            x: key.pressed ? Math.min(3, key.overhang) : 0
+            x: key.capInset ? Math.min(3, key.overhang) : 0
             radius: 3
             color: deck.recorderPlatterMid
-            border.color: deck.sideKeyMoldedRim
+            border.color: key.heldInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78))
+                                      : deck.sideKeyMoldedRim
             gradient: Gradient {
-                GradientStop { position: 0; color: deck.recorderPlatterLight }
-                GradientStop { position: 0.55; color: deck.recorderPlatterMid }
-                GradientStop { position: 1; color: deck.recorderPlatterShade }
+                GradientStop { position: 0; color: key.heldInk ? deck.heldOpenerYellow(deck.recorderPlatterLight, .90) : deck.recorderPlatterLight }
+                GradientStop { position: 0.55; color: key.heldInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid }
+                GradientStop { position: 1; color: key.heldInk ? deck.heldOpenerYellow(deck.recorderPlatterShade, .82) : deck.recorderPlatterShade }
             }
             ExternalContactShadow {
                 corner: 3
@@ -4039,8 +4050,10 @@ PanelWindow {
             }
             ExternalHoverBleed {
                 corner: cap.radius
-                pressedPaint: key.pressed
-                visible: key.enabled && (key.containsMouse || key.pressed)
+                pressedPaint: key.heldInk
+                fillFace: !key.heldInk
+                opacity: key.heldInk ? .42 : 1
+                visible: key.enabled && (key.containsMouse || key.heldInk)
             }
             SidecarOpenerFaceShadow {
                 seamX: key.overhang - cap.x
@@ -4054,9 +4067,10 @@ PanelWindow {
                 width: 1
                 height: cap.height - 8
                 radius: 0.5
-                color: !key.enabled ? deck.recorderPlatterLip : key.pressed ? Colors.magenta
+                color: !key.enabled ? deck.recorderPlatterLip : key.heldInk ? Colors.magenta
                     : key.containsMouse ? deck.externalHoverOrange : Colors.cyan
                 opacity: key.enabled ? 0.95 : 0.4
+                HeldOpenerNotchGlow { visible: key.heldInk }
             }
         }
     }

@@ -3899,8 +3899,8 @@ PanelWindow {
                 x: Math.max(0, Math.round(deck.sideMixerWidth * 0.075)
                     + (mixerHangingMic.width - width) / 2 - px6FaceControls.x)
                 y: px6FaceControls.height - height
-                width: Math.min(50, deck.mixerScreenWidth)
-                height: 30
+                width: Math.min(54, deck.mixerScreenWidth)
+                height: Math.min(42, Math.floor(width * 0.80))
                 z: 2
                 available: deck.mixerControlsReady && visible
                 enabled: available

@@ -3766,12 +3766,14 @@ PanelWindow {
                 visible: width >= 24
                 enabled: deck.mixerControlsReady && visible
                 property real angle: -37
+                readonly property bool showEdgeFeedback: enabled
+                    && (px6DialPointer.containsMouse || px6DialPointer.pressed)
                 readonly property color rimInk: px6DialPointer.pressed ? Colors.magenta
                     : px6DialPointer.containsMouse ? Colors.yellow : deck.recorderPlatterLip
 
                 ExternalHoverBleed {
                     objectName: "mediaDeckPx6SelectorRimGlow"
-                    visible: px6Dial.enabled && (px6DialPointer.containsMouse || px6DialPointer.pressed)
+                    visible: px6Dial.showEdgeFeedback
                     corner: px6Dial.width / 2
                     fillFace: false
                     hoverTint: Colors.yellow
@@ -3836,11 +3838,24 @@ PanelWindow {
                             radius: 0.5
                             color: "#24172b"
                             Rectangle {
+                                objectName: parent.index === 0 ? "mediaDeckPx6SelectorNotchLight"
+                                    : "mediaDeckPx6SelectorOppositeNotchLight"
+                                x: 0.3
+                                y: 0.2
+                                width: Math.max(0, parent.width - 0.6)
+                                height: 1
+                                radius: 0.35
+                                visible: px6Dial.showEdgeFeedback
+                                color: px6Dial.rimInk
+                                opacity: px6DialPointer.pressed ? 0.95 : 0.82
+                            }
+                            Rectangle {
                                 x: 0.4
                                 y: parent.height
                                 width: Math.max(0, parent.width - 0.8)
                                 height: 0.55
-                                color: deck.recorderPlatterLip
+                                color: px6Dial.showEdgeFeedback ? Qt.tint(deck.recorderPlatterLip,
+                                    Qt.alpha(px6Dial.rimInk, 0.40)) : deck.recorderPlatterLip
                             }
                         }
                     }

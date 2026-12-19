@@ -841,10 +841,17 @@ Rectangle {
                 id: thumb
 
                 objectName: "selectorHardwareThumb"
-                width: slider.slimVerticalTrack ? Math.min(14, Math.max(8, slider.width - 2))
-                    : slider.hardwareThumbWidth
-                height: slider.slimVerticalTrack ? width : slider.hardwareThumbLength
+                width: slider.hardwareThumbWidth
+                height: slider.hardwareThumbLength
                 radius: slider.slimVerticalTrack ? width / 2 : 3
+                Binding on width {
+                    when: slider.slimVerticalTrack
+                    value: Math.min(14, Math.max(8, slider.width - 2))
+                }
+                Binding on height {
+                    when: slider.slimVerticalTrack
+                    value: thumb.width
+                }
                 anchors.horizontalCenter: parent.horizontalCenter
                 z: 3
 

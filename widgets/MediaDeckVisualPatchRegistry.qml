@@ -73,6 +73,11 @@ QtObject {
             socket.point.y + axis.y * shoulder);
         return Qt.point(lip.x - axis.x * shoulder, lip.y - axis.y * shoulder);
     }
+    // Once the shoulder meets a collar, the preview and release use the
+    // exact same rotation. Easing belongs only to a plug still in free air.
+    function contactAngle(socket, freeAngle) {
+        return socket?.angle ?? freeAngle;
+    }
     function fittingPose(socket, diameter, length, barrelScale, speaker) {
         return pose({point: fittedSeat(socket, barrelScale, speaker), angle: socket.angle},
             diameter, length);

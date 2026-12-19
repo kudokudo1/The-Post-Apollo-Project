@@ -2927,7 +2927,7 @@ PanelWindow {
         const original = jackGestureFor(name);
         const inHand = plugDragLayer.grab?.housing.objectName === name;
         const socket = inHand ? plugDragLayer.magnet : patchSockets.fitted(name);
-        return patchSockets.normal(inHand ? plugDragLayer.drawAngle
+        return patchSockets.normal(inHand ? plugDragLayer.paintAngle
             : socket?.visible ? socket.angle : original?.homeAngle ?? 0);
     }
     function plugDragOffset(name) {
@@ -2939,7 +2939,7 @@ PanelWindow {
             // Offsets are used to position the cord end, not the rotating
             // barrel. Follow the actual strain-relief during eased rotation.
             const axis = patchSockets.normal(grip.homeAngle);
-            const targetAxis = patchSockets.normal(inHand ? plugDragLayer.drawAngle : dock.angle);
+            const targetAxis = patchSockets.normal(inHand ? plugDragLayer.paintAngle : dock.angle);
             const tip = inHand ? plugDragLayer.aimTip : patchSockets.fittedSeat(dock, grip.paintScale, grip.speaker);
             const depth = (deck.jackHeadHeight - 1) * grip.paintScale;
             // A Receiver send's drop point is inset into its plug rectangle.
@@ -3145,6 +3145,7 @@ PanelWindow {
             ? patchSockets.tipForNeck(handPointer, drawAngle, grab?.neckDepth ?? owner?.neckDepth ?? 0)
             : freeTip)
         property real aimTarget: 0
+        readonly property real paintAngle: patchSockets.contactAngle(magnet, drawAngle)
         property real drawAngle: aimTarget
         Behavior on drawAngle {
             enabled: plugDragLayer.owner !== null
@@ -3441,11 +3442,9 @@ PanelWindow {
                         Rotation {
                             origin.x: paint.width / 2
                             origin.y: 0
-                            // Once a speaker is held at a socket, its stop
-                            // must be normal to the port, not mid-rotation
-                            // over the front of the metal.
-                            angle: paint.parent.speaker && movingPlugAssembly.pose
-                                ? movingPlugAssembly.pose.angle : plugDragLayer.drawAngle
+                            // Contact fixes both the tip and the axis for
+                            // the barrel and continuous cord before release.
+                            angle: plugDragLayer.paintAngle
                         }
                     ]
                     MediaDeckJackContactPin {

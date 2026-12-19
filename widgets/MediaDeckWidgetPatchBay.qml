@@ -161,24 +161,12 @@ PanelWindow {
     }
 
     readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen) : null
-    readonly property bool launcherFreeHead: !!launcherTail && !output.hasForeignSeat && !tail.hasForeignSeat
+    readonly property bool launcherFreeHead: !!launcherTail && output.attached
+        && !tail.hasForeignSeat && !tail.parked
     readonly property var cord: {
-        if (speakerOutput) return null;
-        if (!launcherVisible)
-            return output.visible && tail.visible ? Cord.solve(output.neck, output.axis, tail.neck, tail.axis) : null;
-        if (output.visible && tail.visible)
-            return Cord.solve(output.neck, output.axis, tail.neck, tail.axis);
-        const seated = output.visible ? output : tail.visible ? tail : null;
-        if (!seated) return launcherTail;
-        if (seated === tail && launcherFreeHead) {
-            const start = launcherTail.a;
-            const axis = Qt.point(launcherTail.c0.x - start.x, launcherTail.c0.y - start.y);
-            return Cord.solve(start, axis, tail.neck, tail.axis);
-        }
-        const mouth = Cord.launcherMouth(launcherFace, {x: launcherFace.x + launcherFace.width / 2,
-            y: launcherFace.y + launcherFace.height}, launcherScreen, true)
-            ?? Cord.launcherMouth(launcherFace, seated.neck, launcherScreen);
-        return mouth ? Cord.solve(mouth.point, mouth.outward, seated.neck, seated.axis) : null;
+        if (speakerOutput || !(shown || launcherVisible)) return null;
+        const first = output.cordEnd, second = tail.cordEnd;
+        return first && second ? Cord.solve(first.point, first.axis, second.point, second.axis) : null;
     }
     MediaDeckRubberLead {
         objectName: bay.widgetId + "PatchLooseCord"
@@ -279,8 +267,16 @@ PanelWindow {
         readonly property bool hasForeignSeat: !!(bay.registry?.hasFit?.(plugId)
             ?? bay.registry?.reservations?.[plugId])
         readonly property var foreign: bay.registry?.liveFit?.(plugId) ?? bay.registry?.fitted(plugId)
-        readonly property bool attached: !parked && !!homeRow
-        readonly property var seated: foreign?.visible ? foreign : attached ? homeRow : null
+        readonly property bool attached: !hasForeignSeat && !parked && !!homeRow
+            && !(bay.registry?.reservedBy(homeRow.id) || "")
+        readonly property var seated: (foreign?.visible ? foreign : null) ?? (attached && bay.shown ? homeRow : null)
+        readonly property var cordEnd: {
+            if (visible) return {point: neck, axis};
+            if (hasForeignSeat) return bay.registry?.retreatFor?.(plugId) ?? null;
+            if (attached && bay.launcherVisible && bay.launcherRetreat.x >= 0)
+                return {point: bay.launcherRetreat, axis: Qt.point(0, 1)};
+            return null;
+        }
         readonly property point base: seated ? contact(seated) : onLauncher ? launcherSeat
             : parked ? parkedSeat : fallbackSeat
         readonly property real angle: pulled ? tracker.contactAngle(magnet ?? homePreview, (microphone || speaker) ? baseAngle : drawAngle)
@@ -313,9 +309,11 @@ PanelWindow {
         height: Math.abs(baseAngle) === 90 ? diameter : length
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: available && (bay.shown && (!hasForeignSeat || foreign?.visible || pulled)
-            || bay.launcherVisible && !microphone && !speaker && (!!foreign?.visible || onLauncher))
-        enabled: visible && (bay.shown || launcherHandle && bay.launcherVisible)
+        visible: available && ((bay.shown || bay.launcherVisible)
+            && (pulled || (hasForeignSeat ? !!foreign?.visible
+                : bay.shown ? (attached || parked || launcherHandle && !!output.cordEnd)
+                : !microphone && !speaker && (parked || onLauncher))))
+        enabled: visible && (bay.shown || bay.launcherVisible)
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {
@@ -342,7 +340,7 @@ PanelWindow {
                 probe = tracker.tipForNeck(handPointer, aimTarget, neckDepth);
             }
             const away = Math.hypot(delta.x, delta.y) > 11;
-            const returning = homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
+            const returning = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x, pulledSeat.y - homeRow.point.y) <= 13;
             homePreview = returning && !microphone && !speaker ? homeRow : null;
             magnet = away && !returning ? bay.registry?.nearest(plugId, probe, probe, 13,
@@ -351,7 +349,7 @@ PanelWindow {
         onPullEnded: (position,dropped) => {
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (dropped) {
-                const back = homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
+                const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                     && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
                 const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind));
                 if (!fitted) bay.registry?.detach(plugId);
@@ -361,7 +359,9 @@ PanelWindow {
                         || pulledSeat.y > origin.y + origin.height + 12;
                     movedAtLauncher = clearOfTopRail && !(pulledSeat.x >= origin.x - 12 && pulledSeat.x <= origin.x + origin.width + 12
                         && pulledSeat.y >= origin.y - 12 && pulledSeat.y <= origin.y + origin.height + 12);
-                    launcherParkedSeat = pulledSeat;
+                    launcherParkedSeat = movingTip;
+                    parked = movedAtLauncher;
+                    parkedSeat = launcherParkedSeat;
                 } else {
                     parked = !back;
                     parkedSeat = movingTip;

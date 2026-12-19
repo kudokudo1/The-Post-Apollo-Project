@@ -3793,7 +3793,9 @@ PanelWindow {
                 x: Math.round(px6Screen.x + (px6Screen.width - width) / 2)
                 y: px6Screen.y + px6Screen.height + 9
                 readonly property int centerReferenceDiameter: Math.max(26, Math.min(42, px6Screen.width - 8))
-                readonly property int preferredDiameter: Math.min(px6Screen.width - 4, centerReferenceDiameter + 8)
+                // Match the TX-6's larger selector on the nominal 288px-wide chassis.
+                // Keep the inner grip at its old diameter; only the metal base grows.
+                readonly property int preferredDiameter: Math.min(px6Screen.width - 4, centerReferenceDiameter + 14)
                 readonly property int centerDiameter: Math.max(0, Math.min(width - 8, centerReferenceDiameter
                     - 2 * Math.max(4, Math.round(centerReferenceDiameter * 0.15))))
                 width: Math.min(preferredDiameter, Math.max(0, Math.floor(px6ShiftLegend.y - y - 8)))
@@ -3994,8 +3996,10 @@ PanelWindow {
                 readonly property int keyGap: 5
                 readonly property int minimumKeyHeight: 20
                 readonly property int minimumStackHeight: titleHeight + titleGap + keyGap + 2 * minimumKeyHeight
-                readonly property int preferredStackHeight: titleHeight + titleGap + keyGap + 2 * px6Dial.preferredDiameter
-                readonly property int keyDiameter: Math.max(0, Math.min(Math.floor(width),
+                // FX buttons are about four fifths of the full selector diameter.
+                readonly property int preferredStackHeight: titleHeight + titleGap + keyGap
+                    + 2 * Math.round(px6Dial.preferredDiameter * 0.80)
+                readonly property int keyDiameter: Math.max(0, Math.min(Math.round(width * 0.80),
                     Math.floor((px6ShiftLegend.y - y - 7 - titleHeight - titleGap - keyGap) / 2)))
                 anchors.horizontalCenter: px6Dial.horizontalCenter
                 y: px6Dial.y + px6Dial.height + 8

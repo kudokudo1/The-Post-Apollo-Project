@@ -40,6 +40,11 @@ PanelWindow {
     readonly property point mixerPoint: fromLayerSpace(
         (weatherLink ? mixerWindow?.weatherRadioPatchJackPoint : mixerWindow?.systemMonitorJackPoint)
             ?? Qt.point(-1, -1), modernDeck ? topReservationFor(mixerWindow) : 0)
+    readonly property var reportedMixerJointPoint: weatherLink ? mixerWindow?.weatherRadioPatchJackLipPoint
+        : mixerWindow?.systemMonitorJackLipPoint
+    readonly property point mixerJointPoint: reportedMixerJointPoint
+        ? fromLayerSpace(reportedMixerJointPoint, modernDeck ? topReservationFor(mixerWindow) : 0)
+        : Qt.point(mixerPoint.x - 5.4, mixerPoint.y)
     function pointOnSource(point) {
         return !!sourceScreen && point.x >= 4 && point.y >= 4
             && point.x < sourceScreen.width && point.y < sourceScreen.height;
@@ -66,9 +71,7 @@ PanelWindow {
         value: ({
             id: overlay.socketKey, home: overlay.plugKey,
             point: overlay.mixerPoint,
-            // The owner's reported point is 6.5px in from the left collar
-            // bounds; its outward metal face ends near x=.5 in the SVG.
-            jointPoint: Qt.point(overlay.mixerPoint.x - 5.4, overlay.mixerPoint.y),
+            jointPoint: overlay.mixerJointPoint,
             angle: 90, role: overlay.weatherLink ? "out" : "control",
             visible: overlay.mixerOnSource && overlay.hasMixerPlug && overlay.pointOnSource(overlay.mixerPoint),
             occupant: mixerGrip.parked ? "" : overlay.plugKey
@@ -85,7 +88,12 @@ PanelWindow {
     readonly property real plugHeadLength: 47 * plugScale
     readonly property real plugHeadWidth: 30 * plugScale
     readonly property bool hasMixerPlug: weatherLink || mixerWindow?.systemMonitorRemovablePlug === true
-    readonly property point dockedMixerMouth: Qt.point(mixerPoint.x - (hasMixerPlug ? plugHeadLength - plugScale : 0), mixerPoint.y)
+    readonly property point homeMixerSeat: reportedMixerJointPoint && hasMixerPlug
+        ? (patchRegistry?.fittedSeat({point: mixerPoint, jointPoint: mixerJointPoint, angle: 90}, plugScale, false)
+            ?? Qt.point(mixerJointPoint.x + 6 * plugScale, mixerJointPoint.y))
+        : mixerPoint
+    readonly property point dockedMixerMouth: Qt.point(homeMixerSeat.x
+        - (hasMixerPlug ? plugHeadLength - plugScale : 0), homeMixerSeat.y)
     // When the jack can be approached from the left, retain the actual Mixer endpoint.
     readonly property bool sourcePlugLoose: weatherLink ? deckWindow?.weatherRadioPlugLoose === true
         : deckWindow?.systemMonitorPlugLoose === true
@@ -99,7 +107,7 @@ PanelWindow {
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
-        : mixerGrip.parked ? mixerGrip.parkedSeat : mixerPoint
+        : mixerGrip.parked ? mixerGrip.parkedSeat : homeMixerSeat
     readonly property point movingMixerSeat: mixerPlugPulled
         ? (mixerGrip.magnet ? patchRegistry.fittedSeat(mixerGrip.magnet, plugScale, false) : mixerGrip.dragSeat)
         : restingMixerSeat

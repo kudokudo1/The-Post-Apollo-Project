@@ -230,12 +230,21 @@ PanelWindow {
         (customSizeTick >= 0 ? ResizeCurve.sample(customSizeTick, sizeStops) : null)
         || ChassisSize.frame(chassisLevel, viewportWidth, viewportHeight,
                              chassisTopInset, chassisBottomGap, chassisRightMargin)
-    readonly property int frameWidth: chassisFrame.width
+    // Reserve a sliver of surface for the port without moving the ordinary
+    // chassis or adding anything to its Wayland input region.
+    readonly property int socketLeftGutter: 8
+    readonly property int frameWidth: Math.max(1,
+        Math.min(chassisFrame.width, viewportWidth - chassisRightMargin - socketLeftGutter))
     readonly property int frameHeight: chassisFrame.height
     property bool patchPlugUnseated: false
     readonly property point weatherRadioPatchJackPoint: weatherRadioPatchSocket.visible
         ? Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherRadioPatchSocket.x + 6.5,
             margins.top + stationBackground.y + weatherRadioPatchSocket.y + weatherRadioPatchSocket.height / 2)
+        : Qt.point(-1, -1)
+
+    readonly property point weatherRadioPatchJackLipPoint: weatherRadioPatchSocket.visible
+        ? Qt.point(weatherRadioPatchJackPoint.x - 6.5 + weatherRadioPatchSocket.paintedLeftLip,
+            weatherRadioPatchJackPoint.y)
         : Qt.point(-1, -1)
 
     function requestChassisSize(level) {
@@ -616,7 +625,7 @@ PanelWindow {
         onTriggered: weatherStation.sourceStatusClock++
     }
 
-    implicitWidth: menuOpen ? frameWidth : 0
+    implicitWidth: menuOpen ? frameWidth + socketLeftGutter : 0
 
     implicitHeight: menuOpen ? frameHeight : 0
 
@@ -668,12 +677,13 @@ PanelWindow {
     // Mouse can still pass through the Star Map
     // display area while Kitty is visible.
     mask: Region {
+        x: stationBackground.x
         width: weatherStation.menuOpen ? weatherStation.frameWidth : 0
 
         height: weatherStation.menuOpen ? weatherStation.frameHeight : 0
 
         Region {
-            x: weatherStation.terminalHoleX
+            x: stationBackground.x + weatherStation.terminalHoleX
 
             y: weatherStation.terminalHoleY
 
@@ -1070,14 +1080,14 @@ PanelWindow {
         wideGlowOpacity: relationshipFocusModeActive
                          ? (relationshipFocused ? 0.20 : 0.02) : 0.10
 
-        // A fixed socket on the outside edge of the chassis, not a rail row.
+        // A fixed socket over the outside lip, not inside the border or rail.
         DeckHardware.MediaDeckJackSocket {
             id: weatherRadioPatchSocket
             objectName: "weatherStationRadioPatchSocket"
             levelLight: weatherStation.patchPlugUnseated ? "idle" : weatherStation.weatherPatchLevelLight
             readonly property real toolsBottom: subjectNavigator.indexOpen
                 ? subjectRailColumn.toolsBottom : workspaceFamilyRailColumn.toolsBottom
-            x: 0
+            x: leftMountX
             y: modeRail.y + toolsBottom + 8
             width: 6
             height: 22

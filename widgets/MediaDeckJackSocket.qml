@@ -5,6 +5,10 @@ import "../components"
 Item {
     id: socket
     property bool horizontal: false
+    // The side-mounted SVG puts its painted contact about half a pixel
+    // into the six-pixel body. Reuse that lip for external plug seating.
+    readonly property real paintedLeftLip: width / 12
+    readonly property real leftMountX: 1 - width
     property string levelLight: "idle"
     readonly property color statusLamp: levelLight === "muted" ? Colors.red
         : levelLight === "live" ? Colors.green : "transparent"

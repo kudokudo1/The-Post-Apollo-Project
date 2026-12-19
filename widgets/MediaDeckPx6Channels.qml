@@ -455,9 +455,30 @@ Item {
 
             Accessible.role: Accessible.Indicator
             Accessible.name: strip.label + " live signal peak"
-            readonly property real currentPeak: strip.recorder && !bank.mixing ? bank.recorderPlaybackPeak : peak.currentPeak
+            readonly property bool signalVisible: bank.monitoring && strip.canSet && !strip.muted
+            readonly property real currentPeak: !signalVisible ? 0
+                : strip.recorder && !bank.mixing ? bank.recorderPlaybackPeak : peak.currentPeak
             readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(segments *
                 Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
+            readonly property real coreDiameter: 1.8
+            function dotY(index) {
+                return Math.round(index * (height - dotDiameter) / (segments - 1));
+            }
+            function dotLit(index) { return segments - index <= lit; }
+
+            MediaDeckMeterHash {
+                id: dotHash
+                objectName: "mediaDeckPx6PeakHashLayer"
+                anchors.fill: bar
+                z: -1
+                segmentCount: bar.segments
+                litCount: bar.lit
+                signalVisible: bar.signalVisible
+                segmentBox: index => Qt.rect((bar.width - bar.coreDiameter) / 2,
+                    bar.dotY(bar.segments - index - 1) + (bar.dotDiameter - bar.coreDiameter) / 2 - 0.18,
+                    bar.coreDiameter, bar.coreDiameter)
+            }
+
             Repeater {
                 model: bar.segments
                 Rectangle {
@@ -465,7 +486,7 @@ Item {
                     objectName: "mediaDeckPx6PeakSegment_" + index
                     width: bar.width
                     height: width
-                    y: Math.round(index * (bar.height - height) / (bar.segments - 1))
+                    y: bar.dotY(index)
                     radius: width / 2
                     antialiasing: true
                     color: "#140e1b"
@@ -475,12 +496,11 @@ Item {
                         objectName: "mediaDeckPx6PeakRecessLight"
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: -0.18
-                        width: 1.8
+                        width: bar.coreDiameter
                         height: width
                         radius: width / 2
                         antialiasing: true
-                        color: bar.segments - index > bar.lit ? "#574765"
-                            : index === 0 && bar.currentPeak >= .985 ? Colors.red : Colors.omnitrix
+                        color: !bar.dotLit(index) ? "#574765" : dotHash.inkFor(bar.segments - 1 - index)
                     }
                 }
             }

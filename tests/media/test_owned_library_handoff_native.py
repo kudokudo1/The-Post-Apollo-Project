@@ -127,6 +127,20 @@ audio_output {{
                     self.assertEqual(backend.queue()[:2], old_queue)
                     self.assertEqual(len(backend.queue()), 4)
                     self.assertEqual(call("search", source="local-mpd", query="favorite")["browse"]["items"][0]["ref"]["id"], str(mp4))
+
+                    # The deck's Minus uses the existing owned-only bridge and
+                    # queue ID; it never removes the playing track or a file.
+                    active_id = str(now["current"]["queueId"])
+                    queued_id = str(old_queue[0]["queueId"])
+                    rejected = controller.request({"version": 1, "op": "queue_remove",
+                                                   "args": {"queueId": active_id}})
+                    self.assertFalse(rejected["ok"])
+                    self.assertEqual(rejected["error"]["code"], "ACTIVE_TRACK")
+                    self.assertEqual(call("queue_remove", queueId=queued_id)["removed"], queued_id)
+                    self.assertEqual(len(backend.queue()), 3)
+                    self.assertEqual(str(backend.observe()["current"]["queueId"]), active_id)
+                    self.assertEqual(backend.observe()["state"], "play")
+                    self.assertTrue((a / "first.wav").exists())
                 finally:
                     proc.terminate()
                     proc.wait(timeout=4)

@@ -29,6 +29,7 @@ Item {
 
     readonly property int listKeyGap: 4
     readonly property bool showAddQueueKey: typeof deckHost.addHighlightedToQueue === "function"
+    readonly property bool showRemoveListKey: typeof deckHost.removeHighlightedFromList === "function"
 
     // The stacked list keys share one molded silhouette, including the well and lighting.
     component RoundListKey: ActionButton {
@@ -52,6 +53,8 @@ Item {
         keepAvailableLabelInks: true
         contentGlowIdleOpacity: 0.61
         contentGlowHoverOpacity: 0.78
+        // All three keys stay dim and inert when their current action is unavailable.
+        hoverWhenUnavailable: false
         showLabel: false
     }
 
@@ -342,7 +345,7 @@ Item {
             anchors { top: miniStar.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
             z: 1
             visible: bay.showAddQueueKey
-            available: visible && bay.enabled && !bay.outputMode && !bay.queueMode
+            available: visible && bay.localBrowser && !bay.outputMode && !bay.folderMode
                 && !!bay.deckHost.queueAddTicket
             idleForegroundColor: Colors.cyan
             idleContentGlowColor: Colors.cyan
@@ -379,6 +382,37 @@ Item {
                 const ticket = mouseEvent ? pressedTicket : bay.deckHost.queueAddTicket;
                 pressedTicket = "";
                 if (ticket && ticket === bay.deckHost.queueAddTicket) bay.deckHost.addHighlightedToQueue(ticket);
+            }
+        }
+
+        RoundListKey {
+            id: removeListKey
+            objectName: "mediaDeckRemoveListKey"
+            anchors { top: addQueueKey.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
+            z: 1
+            visible: bay.showRemoveListKey
+            available: visible && bay.enabled && !!bay.deckHost.listRemoveTicket
+            idleForegroundColor: Colors.yellow
+            idleContentGlowColor: Colors.yellow
+            Rectangle {
+                objectName: "mediaDeckRemoveListArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(removeListKey.artworkFaceWidth, removeListKey.artworkFaceHeight) - 2) * 0.62
+                height: 1.6
+                radius: 0.45
+                color: removeListKey.pressed ? Colors.black : Colors.yellow
+                opacity: removeListKey.available ? 0.86 : 0.38
+            }
+            property string pressedTicket: ""
+            onPressedChanged: if (pressed) pressedTicket = bay.deckHost.listRemoveTicket || ""
+            Accessible.role: Accessible.Button
+            Accessible.name: bay.queueMode ? "Remove highlighted entry from queue" : "Remove highlighted entry from Favorites"
+            Accessible.description: "Removes only the selected list entry, not the media or current playback"
+            onTriggered: mouseEvent => {
+                const ticket = mouseEvent ? pressedTicket : bay.deckHost.listRemoveTicket;
+                pressedTicket = "";
+                if (ticket && ticket === bay.deckHost.listRemoveTicket)
+                    bay.deckHost.removeHighlightedFromList(ticket);
             }
         }
 

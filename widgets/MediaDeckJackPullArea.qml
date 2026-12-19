@@ -9,6 +9,7 @@ MouseArea {
     property real pickupMinY: 0
     property real pullThreshold: 5
     readonly property bool pulled: contact.pulled
+    readonly property point pullOrigin: contact.start
     signal pullArmed()
     signal pullMoved(point delta)
     signal pullEnded(point position, bool dropped)

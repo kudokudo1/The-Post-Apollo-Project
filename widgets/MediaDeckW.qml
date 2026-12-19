@@ -35,7 +35,8 @@ PanelWindow {
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
     signal systemMixerOpenRequested()
-    readonly property point systemMonitorJackPoint: mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width
+    readonly property point systemMonitorJackPoint: (systemMonitorPlugLoose
+        || (mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width))
         && systemMixerAvailable
         ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
             margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
@@ -61,7 +62,7 @@ PanelWindow {
     readonly property real weatherRadioJackScale: weatherRadioJack?.scaleFactor ?? 1
     readonly property point weatherRadioLeadMouthPoint: {
         const jack = weatherRadioJack;
-        if (!jack?.pullable) return Qt.point(-1, -1);
+        if (!jack || (!jack.pullable && !weatherRadioPlugLoose)) return Qt.point(-1, -1);
         const offset = plugDragOffset(jack.objectName);
         return Qt.point(margins.left + jack.x + jack.width / 2 + offset.x,
             margins.top + jack.y + (mixerTopJack.cordLength + 1) * weatherRadioJackScale + offset.y);
@@ -2281,10 +2282,10 @@ PanelWindow {
     component ReceiverSendMask: Region {
         required property int slot
         readonly property Item plug: deck.receiverSendPlugItems[slot] ?? null
-        x: Math.floor((plug?.x ?? 0) + deck.jackParkingOffset(plug).x + 6 * (plug?.scaleFactor ?? 1))
+        x: Math.floor((plug?.x ?? 0) + 6 * (plug?.scaleFactor ?? 1))
         y: Math.floor(plug?.y ?? 0)
-        width: plug?.pullable ? Math.max(0, Math.ceil(plug.width - 6 * plug.scaleFactor)) : 0
-        height: plug?.pullable ? Math.ceil(plug.height) : 0
+        width: plug?.movableJack.enabled ? Math.max(0, Math.ceil(plug.width - 6 * plug.scaleFactor)) : 0
+        height: plug?.movableJack.enabled ? Math.ceil(plug.height) : 0
         intersection: Intersection.Combine
     }
 
@@ -2295,13 +2296,13 @@ PanelWindow {
         // at creation/removal, so the compositor gets the real input regions.
         readonly property Item plug: deck.mixerSourcePlugItems[plugIndex] ?? null
         readonly property real factor: plug?.scaleFactor ?? 1
-        readonly property real left: (plug?.x ?? 0) + deck.jackParkingOffset(plug).x + (relief ? 10 : 4) * factor
+        readonly property real left: (plug?.x ?? 0) + (relief ? 10 : 4) * factor
         readonly property int exposedLeft: Math.ceil(Math.max(left, deckFrame.x + deckFrame.width))
         objectName: "mediaDeckPx6SourceJackRegion_" + plugIndex + (relief ? "_relief" : "_body")
         x: exposedLeft
-        y: Math.floor((plug?.y ?? 0) + deck.jackParkingOffset(plug).y + (plug?.height ?? 0) - (relief ? 46 : 33) * factor)
-        width: plug?.pullable ? Math.max(0, Math.ceil(left + (relief ? 10 : 22) * factor) - x) : 0
-        height: plug?.pullable ? Math.ceil((relief ? 14 : 27) * factor) : 0
+        y: Math.floor((plug?.y ?? 0) + (plug?.height ?? 0) - (relief ? 46 : 33) * factor)
+        width: plug?.movableJack.enabled ? Math.max(0, Math.ceil(left + (relief ? 10 : 22) * factor) - x) : 0
+        height: plug?.movableJack.enabled ? Math.ceil((relief ? 14 : 27) * factor) : 0
         intersection: Intersection.Combine
     }
     component JackInputBand: Region {
@@ -2314,8 +2315,8 @@ PanelWindow {
         readonly property bool usable: mixer ? mixerJackAssembly.hitArea.enabled
             : flipped ? recorderJackAssembly.hitArea.enabled : hifiJackAssembly.hitArea.enabled
         readonly property real paintScale: deck.sharedJackScale
-        x: housingItem.x + deck.jackParkingOffset(housingItem).x + Math.floor(inset * paintScale)
-        y: housingItem.y + deck.jackParkingOffset(housingItem).y
+        x: housingItem.x + Math.floor(inset * paintScale)
+        y: housingItem.y
             + (flipped ? Math.floor(housingItem.height - (start + length) * paintScale) : Math.floor(start * paintScale))
         width: usable ? housingItem.width - 2 * Math.floor(inset * paintScale) : 0
         height: usable ? Math.ceil(length * paintScale) : 0
@@ -2539,55 +2540,40 @@ PanelWindow {
             levelLight: gesture.parked || gesture.pulled ? "idle" : assembly.levelLight
             z: levelLight === "idle" ? 0 : 1
         }
-        Translate {
-            id: parkedTravel
-            x: gesture.parking.x / assembly.paintScale * (assembly.flipped ? -1 : 1)
-            y: gesture.parking.y / assembly.paintScale * (assembly.flipped ? -1 : 1)
-        }
-        MediaDeckJackContactPin {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: -7
-            transform: parkedTravel
-            visible: gesture.parked && !gesture.pulled
-        }
         SidecarTopJackShadow {
             objectName: assembly.shadowName
             visible: assembly.flipped && !gesture.pulled && !gesture.parked
         }
         HiFiJackTwinCord {
             objectName: assembly.cordName
-            transform: parkedTravel
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
             height: assembly.cordLength > 0 ? assembly.cordLength + 1 : 0
-            visible: height > 0 && !gesture.pulled && !deck.hasContinuousPlugCord(assembly.housing.objectName)
+            visible: height > 0 && !gesture.pulled && !gesture.remotePark && !deck.hasContinuousPlugCord(assembly.housing.objectName)
         }
         HiFiJackPlugFace {
             id: barrel
             objectName: assembly.barrelName
             grainObjectName: assembly.grainName
-            transform: parkedTravel
-            opacity: gesture.pulled ? 0 : 1
+            opacity: gesture.pulled || gesture.remotePark ? 0 : 1
             width: parent.width
             height: deck.jackHeadHeight
         }
         HiFiJackOutputAccent {
             objectName: assembly.glowName
-            transform: parkedTravel
             anchors.fill: barrel
             hitTarget: gesture
         }
         JackPlugDragArea {
             id: gesture
             objectName: assembly.hitName
-            transform: parkedTravel
             canPark: true
             anchors.fill: barrel
             housing: assembly.housing
             flipped: assembly.flipped
             paintScale: assembly.paintScale
             cordLength: assembly.cordLength
-            enabled: assembly.dragAvailable && barrel.status === Image.Ready
+            enabled: assembly.dragAvailable && barrel.status === Image.Ready && !remotePark
             pickerAvailable: assembly.pickerAvailable
             activeFocusOnTab: enabled && pickerAvailable
             Accessible.role: Accessible.Button
@@ -2611,26 +2597,77 @@ PanelWindow {
             || cable?.sourcePlugName === name) && !!cable.run);
     }
 
-    // Park loose ends by their own socket, without changing other audio paths.
+    // Screen-space parking lets a loose end remain pickable outside the
+    // window that owns its socket. Fixed collars still live on their cases.
     property var unpluggedJacks: ({})
-    function setJackUnplugged(name, loose) {
+    property var floatingJacks: ({})
+    property point sysCableOtherSeat: Qt.point(-1, -1)
+    property point weatherCableOtherSeat: Qt.point(-1, -1)
+    readonly property bool systemMonitorPlugLoose: !!floatingJacks[mixerTopJack.objectName]
+    readonly property bool weatherRadioPlugLoose: !!floatingJacks[weatherRadioJack?.objectName ?? ""]
+    function jackGestures() {
+        return [hifiJackAssembly.hitArea, hifiFreeGrip, mixerJackAssembly.hitArea, recorderJackAssembly.hitArea]
+            .concat(mixerSourcePlugItems.map(item => item?.movableJack ?? null),
+                    receiverSendPlugItems.map(item => item?.movableJack ?? null))
+            .filter(item => !!item);
+    }
+    function jackGestureFor(name) {
+        return jackGestures().find(gesture => gesture.housing.objectName === name) ?? null;
+    }
+    function setJackUnplugged(name, loose, floating) {
         const next = Object.assign({}, unpluggedJacks);
+        const positions = Object.assign({}, floatingJacks);
         if (loose) next[name] = true;
         else delete next[name];
+        if (loose && floating) positions[name] = floating;
+        else delete positions[name];
         unpluggedJacks = next;
+        floatingJacks = positions;
     }
     function jackParkingOffset(housing) {
-        if (!housing || !unpluggedJacks[housing.objectName]) return Qt.point(0, 0);
-        if (housing.objectName.startsWith("mediaDeckReceiverSendPlug_"))
-            return Qt.point(Math.max(12, Math.round(housing.height * 0.75)), 0);
-        if (housing === jackHousing) return Qt.point(23, 0);
-        return Qt.point(0, -Math.min(13, Math.max(0, housing.y - 2)));
+        const point = housing ? floatingJacks[housing.objectName] : null;
+        return point ? Qt.point(point.x - (deck.margins.left + housing.x),
+                                point.y - (deck.dragScreenTop + housing.y)) : Qt.point(0, 0);
     }
     function plugDragOffset(name) {
         if (plugDragLayer.grab?.housing.objectName === name) return plugDragLayer.offset;
-        if (!unpluggedJacks[name]) return Qt.point(0, 0);
-        return jackParkingOffset([jackHousing, mixerTopJack, recorderTopJack]
-            .concat(mixerSourcePlugItems, receiverSendPlugItems).find(item => item?.objectName === name));
+        if (!floatingJacks[name]) return Qt.point(0, 0);
+        return jackParkingOffset(jackGestureFor(name)?.housing);
+    }
+    function plugRetractionDock(gesture) {
+        const name = gesture.housing.objectName;
+        let mate = "";
+        if (name === hifiFreePlug.objectName) mate = jackHousing.objectName;
+        else if (name === recorderTopJack.objectName && !receiverReplayPatch.requiresSocket) mate = "mediaDeckPx6TopInputPlug_4";
+        else if (name === "mediaDeckPx6TopInputPlug_4" && !receiverReplayPatch.requiresSocket) mate = recorderTopJack.objectName;
+        else {
+            const cable = receiverProgramCables.find(item => item?.sourcePlugName === name || item?.targetPlugName === name);
+            if (cable) mate = cable.sourcePlugName === name ? cable.targetPlugName : cable.sourcePlugName;
+        }
+        const mount = mate && !unpluggedJacks[mate] ? jackGestureFor(mate)?.housing : null;
+        if (mount?.visible && jackGestureFor(mate)?.enabled) {
+            return Qt.point(deck.margins.left + mount.x + mount.width / 2,
+                            deck.dragScreenTop + mount.y + mount.height / 2);
+        }
+        if (name === mixerTopJack.objectName) return sysCableOtherSeat;
+        if (name === weatherRadioJack?.objectName) return weatherCableOtherSeat;
+        return Qt.point(-1, -1);
+    }
+    function parkPlug(gesture, position, offset) {
+        const mount = gesture.housing;
+        const origin = Qt.point(deck.margins.left + mount.x, deck.dragScreenTop + mount.y);
+        const dock = plugRetractionDock(gesture);
+        const canRetract = dock.x >= 0 && Math.hypot(position.x + deck.margins.left - dock.x,
+            position.y + deck.dragScreenTop - dock.y) <= 31;
+        let x = origin.x + offset.x, y = origin.y + offset.y;
+        if (canRetract) {
+            // Leave adjacent ends separately grabbable instead of stacking their hit areas.
+            x = dock.x + mount.width * .55 + 5;
+            if (x + mount.width + 9 > deck.screen.width) x = dock.x - mount.width * 1.6 - 5;
+            y = dock.y - mount.height / 2;
+        }
+        return Qt.point(Math.max(8, Math.min(deck.screen.width - mount.width - 8, x)),
+                        Math.max(8, Math.min(deck.screen.height - mount.height - 8, y)));
     }
 
     component JackPlugDragArea: MediaDeckJackPullArea {
@@ -2643,10 +2680,24 @@ PanelWindow {
         property int cordLength: 0
         property point mountAtPress
         property bool canPark: false
-        readonly property point parking: canPark ? deck.jackParkingOffset(housing) : Qt.point(0, 0)
+        property bool floating: false
+        readonly property bool remotePark: !!deck.floatingJacks[housing.objectName]
+        readonly property point parking: floating ? deck.jackParkingOffset(housing) : Qt.point(0, 0)
         readonly property bool parked: canPark && deck.unpluggedJacks[housing.objectName] === true
 
-        pointerSpace: plugDragLayer
+        function deckPosition(p) {
+            return floating ? Qt.point(p.x - deck.margins.left, p.y - deck.dragScreenTop) : p;
+        }
+        function nearHome(p) {
+            if (housing === hifiFreePlug) return false;
+            const x = housing.x + (sideRotation ? 5 * paintScale : housing.width / 2);
+            const y = housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0);
+            const capX = x + (sideRotation ? 22 * paintScale : 0);
+            const capY = y + (sideRotation ? 0 : (flipped ? -1 : 1) * 21 * paintScale);
+            return Math.min(Math.hypot(p.x - x, p.y - y), Math.hypot(p.x - capX, p.y - capY)) <= 12;
+        }
+
+        pointerSpace: floating ? fullScreenPlugPreview.contentItem : plugDragLayer
         pickupMinY: sideRotation !== 0 ? 0 : 6
         pickupAllowed: plugDragLayer.owner === null
         onPullArmed: {
@@ -2656,22 +2707,25 @@ PanelWindow {
             plugDragLayer.owner = jackGesture;
         }
         onPullMoved: delta => {
-            plugDragLayer.offset = Qt.point(mountAtPress.x + delta.x - housing.x,
-                mountAtPress.y + delta.y - housing.y);
+            const dx = mountAtPress.x + delta.x - housing.x;
+            const dy = mountAtPress.y + delta.y - housing.y;
+            // Preview the magnet only; moving away resumes raw pointer motion.
+            const p = deckPosition(Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y));
+            plugDragLayer.offset = canPark && housing !== hifiFreePlug
+                && (Math.hypot(dx, dy) <= 12 || nearHome(p)) ? Qt.point(0, 0) : Qt.point(dx, dy);
         }
         onPullEnded: (position, dropped) => {
             if (plugDragLayer.owner !== jackGesture) return;
             if (dropped && canPark) {
+                const local = deckPosition(position);
                 const recorder = housing === recorderTopJack;
                 const offset = plugDragLayer.offset;
-                const x = housing.x + (sideRotation ? 5 * paintScale : housing.width / 2);
-                const y = housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0);
-                const seated = Math.hypot(offset.x, offset.y) <= 7
-                    || Math.hypot(position.x - x, position.y - y) <= 7;
-                if (recorder && deck.dropRecorderReplayOnReceiver(position)) {
+                const seated = housing !== hifiFreePlug && (Math.hypot(offset.x, offset.y) <= 12 || nearHome(local));
+                if (recorder && deck.dropRecorderReplayOnReceiver(local)) {
                     deck.setJackUnplugged(housing.objectName, false);
                 } else if (!recorder || receiverReplayPatch.slot < 0 || (!seated && receiverReplayPatch.unplug())) {
-                    deck.setJackUnplugged(housing.objectName, !seated);
+                    deck.setJackUnplugged(housing.objectName, !seated,
+                        seated ? null : deck.parkPlug(jackGesture, local, offset));
                 }
             }
             plugDragLayer.owner = null;
@@ -2692,20 +2746,107 @@ PanelWindow {
         readonly property var preview: fullScreenPlugPreview
     }
 
+    component FloatingPlugInputRegion: Region {
+        required property int slot
+        readonly property string name: fullScreenPlugPreview.parkedNames[slot] ?? ""
+        readonly property var original: name ? deck.jackGestureFor(name) : null
+        readonly property point position: deck.floatingJacks[name] ?? Qt.point(0, 0)
+        x: Math.floor(position.x)
+        y: Math.floor(position.y)
+        width: original ? Math.ceil(original.sideRotation ? original.housing.width : 30 * original.paintScale) : 0
+        height: original ? Math.ceil(original.housing.height) : 0
+        intersection: Intersection.Combine
+    }
+
     // The initiating deck owns the pointer grab. This surface only paints
     // the preview; its empty input region never blocks the rest of the UI.
     PanelWindow {
         id: fullScreenPlugPreview
         objectName: "mediaDeckFullScreenPlugPreview"
         screen: deck.screen
-        visible: !!deck.screen && deck.menuOpen && plugDragLayer.owner !== null
+        readonly property var parkedNames: Object.keys(deck.floatingJacks)
+        visible: !!deck.screen && deck.menuOpen && (plugDragLayer.owner !== null || parkedNames.length > 0)
         anchors { top: true; left: true; bottom: true; right: true }
         color: "transparent"
         focusable: false
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        mask: Region {}
+        mask: Region {
+            FloatingPlugInputRegion { slot: 0 }
+            FloatingPlugInputRegion { slot: 1 }
+            FloatingPlugInputRegion { slot: 2 }
+            FloatingPlugInputRegion { slot: 3 }
+            FloatingPlugInputRegion { slot: 4 }
+            FloatingPlugInputRegion { slot: 5 }
+            FloatingPlugInputRegion { slot: 6 }
+            FloatingPlugInputRegion { slot: 7 }
+            FloatingPlugInputRegion { slot: 8 }
+            FloatingPlugInputRegion { slot: 9 }
+            FloatingPlugInputRegion { slot: 10 }
+            FloatingPlugInputRegion { slot: 11 }
+        }
+        Repeater {
+            model: fullScreenPlugPreview.parkedNames
+            delegate: JackPlugDragArea {
+                required property string modelData
+                readonly property var original: deck.jackGestureFor(modelData)
+                readonly property point position: deck.floatingJacks[modelData] ?? Qt.point(-1, -1)
+                housing: original?.housing ?? hifiFreePlug
+                objectName: "mediaDeckFloatingPlugGrip_" + modelData
+                x: position.x
+                y: position.y
+                width: sideRotation ? housing.width : 30 * paintScale
+                height: housing.height
+                floating: true
+                canPark: true
+                flipped: original?.flipped ?? false
+                sideRotation: original?.sideRotation ?? 0
+                paintScale: original?.paintScale ?? 1
+                cordLength: original?.cordLength ?? 0
+                enabled: !!original
+                pickerAvailable: original?.pickerAvailable ?? false
+                onPickOutput: original?.pickOutput()
+                Accessible.name: "Loose " + (modelData)
+                Item {
+                    readonly property var grip: parent
+                    anchors.centerIn: parent
+                    width: 30
+                    height: deck.jackHeadHeight + grip.cordLength
+                    scale: grip.paintScale
+                    rotation: grip.sideRotation || (grip.flipped ? 180 : 0)
+                    visible: !grip.pulled
+                    MediaDeckJackContactPin {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: -7
+                    }
+                    HiFiJackTwinCord {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: deck.jackHeadHeight - 1
+                        height: parent.grip.cordLength + 1
+                        visible: height > 1 && !deck.hasContinuousPlugCord(modelData)
+                    }
+                    HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
+                }
+            }
+        }
+        Repeater {
+            model: [hifiDanglingLead, recorderPatchLead].concat(deck.receiverProgramCables)
+                .filter(lead => lead?.desktopPaint && !!lead.run && lead !== plugDragLayer.cableInHand)
+            delegate: MediaDeckRubberLead {
+                required property var modelData
+                objectName: "mediaDeckFloatingCord_" + modelData.objectName
+                anchors.fill: parent
+                z: -1
+                run: modelData.run
+                pathShift: Qt.point(deck.margins.left, deck.dragScreenTop)
+                startScale: modelData.startScale
+                endScale: modelData.endScale
+                cordRubberEdge: deck.cordRubberEdge
+                cordRubberLight: deck.cordRubberLight
+                cordStrandWidth: deck.cordStrandWidth
+            }
+        }
         MediaDeckRubberLead {
             objectName: "mediaDeckFullScreenDraggedCord"
             anchors.fill: parent
@@ -2816,8 +2957,10 @@ PanelWindow {
         objectName: "mediaDeckUnderbodyFreeLead"
         anchors.fill: parent
         z: 1
-        readonly property bool beingPulled: !!run && (hifiFreeGrip.pulled || hifiJackAssembly.hitArea.pulled)
-        visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
+        readonly property bool beingPulled: !!run && (plugDragLayer.grab?.housing === hifiFreePlug
+            || plugDragLayer.grab?.housing === jackHousing)
+        readonly property bool desktopPaint: hifiFreeGrip.remotePark || hifiJackAssembly.hitArea.remotePark
+        visible: !!run && !desktopPaint && !(beingPulled && fullScreenPlugPreview.visible)
         cordRubberEdge: deck.cordRubberEdge
         cordRubberLight: deck.cordRubberLight
         cordStrandWidth: deck.cordStrandWidth
@@ -2849,7 +2992,7 @@ PanelWindow {
         y: jackHousing.y + deck.paintedJackHeight + deck.straightTailGap
         z: 2
         visible: deck.hifiTailFits
-        opacity: hifiFreeGrip.pulled ? 0 : 1
+        opacity: hifiFreeGrip.pulled || hifiFreeGrip.remotePark ? 0 : 1
 
         Item {
             anchors.centerIn: parent
@@ -2873,7 +3016,8 @@ PanelWindow {
             housing: hifiFreePlug
             flipped: true
             paintScale: hifiFreePlug.factor
-            enabled: hifiFreePlug.visible
+            canPark: true
+            enabled: hifiFreePlug.visible && !remotePark
             Accessible.name: "Loose Hi-Fi output plug"
         }
     }
@@ -2896,7 +3040,7 @@ PanelWindow {
                 : deck.playbackController.playbackState === "play")
         readonly property color streamLamp: streamAudio?.muted === true ? Colors.red
             : streamAudio?.muted === false && streamPlaying ? Colors.green : "transparent"
-        active: jackHousing.visible && !hifiJackAssembly.hitArea.parked && hifiJackAssembly.status === Image.Ready && streamLamp.a > 0
+        active: jackHousing.visible && !hifiJackAssembly.hitArea.pulled && !hifiJackAssembly.hitArea.parked && hifiJackAssembly.status === Image.Ready && streamLamp.a > 0
         visible: active
         sourceComponent: MediaDeckSocketSeamLight {
             objectName: "mediaDeckJackMuteEntrancePaint"
@@ -3868,6 +4012,7 @@ PanelWindow {
             id: mixerInputPlug
             required property int index
             objectName: "mediaDeckPx6TopInputPlug_" + index
+            readonly property alias movableJack: sourceAssembly.hitArea
             readonly property real scaleFactor: mixerTopJack.scaleFactor
             width: deck.mixerJackPaintWidth
             height: mixerTopJack.height
@@ -3884,6 +4029,7 @@ PanelWindow {
                 transformOrigin: Item.TopLeft
                 scale: mixerInputPlug.scaleFactor
                 HiFiJackAssembly {
+                    id: sourceAssembly
                     anchors.fill: parent
                     rotation: 180
                     housing: mixerInputPlug
@@ -3945,11 +4091,15 @@ PanelWindow {
     SidecarCable {
         id: recorderPatchLead
         objectName: "mediaDeckPx7ToPx6Cable"
-        visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
+        readonly property bool desktopPaint: !!deck.floatingJacks[recorderTopJack.objectName]
+            || !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
+        visible: !!run && !desktopPaint && !(beingPulled && fullScreenPlugPreview.visible)
         readonly property real recorderX: recorderTopJack.x + recorderTopJack.width / 2
         readonly property real mixerX: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
-        readonly property bool recorderExposed: recorderTopJack.visible && recorderX < deckFrame.x
-        readonly property bool mixerExposed: mixerTopJack.visible && mixerX >= deckFrame.x + deckFrame.width
+        readonly property bool recorderExposed: !!deck.floatingJacks[recorderTopJack.objectName]
+            || (recorderTopJack.visible && recorderX < deckFrame.x)
+        readonly property bool mixerExposed: !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
+            || (mixerTopJack.visible && mixerX >= deckFrame.x + deckFrame.width)
         readonly property bool beingPulled: plugDragLayer.grab?.housing.objectName === recorderTopJack.objectName
             || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_4"
         z: beingPulled && recorderExposed && mixerExposed ? 99 : -0.4
@@ -4013,8 +4163,9 @@ PanelWindow {
             readonly property string sourcePlugName: "mediaDeckReceiverSendPlug_" + sourceId
             readonly property Item receiverJack: deck.receiverSendPlugItems[modelData.seat] ?? null
             readonly property Item mixerJack: deck.mixerSourcePlugItems[4 - inputSlot] ?? null
-            readonly property bool mixerExposed: mixerJack?.pullable === true
-            readonly property bool receiverExposed: receiverJack?.visible === true
+            readonly property bool desktopPaint: !!deck.floatingJacks[targetPlugName] || !!deck.floatingJacks[sourcePlugName]
+            readonly property bool mixerExposed: mixerJack?.pullable === true || !!deck.floatingJacks[targetPlugName]
+            readonly property bool receiverExposed: receiverJack?.visible === true || !!deck.floatingJacks[sourcePlugName]
             readonly property bool beingPulled: !!plugDragLayer.grab
                 && (plugDragLayer.grab.housing.objectName === targetPlugName
                     || plugDragLayer.grab.housing.objectName === sourcePlugName)
@@ -4030,7 +4181,7 @@ PanelWindow {
                 ? Qt.rect(creaseLeft, sideMixerReveal.y, creaseRight - creaseLeft, 28)
                 : Qt.rect(0, 0, 0, 0)
             // All runs are opaque; overlap uses the existing paint order.
-            visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
+            visible: !!run && !desktopPaint && !(beingPulled && fullScreenPlugPreview.visible)
             z: beingPulled && mixerExposed ? 99 : -0.4
             startScale: receiverExposed ? receiverSendRail.plugScale : mixerTopJack.scaleFactor
             endScale: mixerExposed ? mixerTopJack.scaleFactor : receiverSendRail.plugScale
@@ -6852,6 +7003,7 @@ PanelWindow {
                 id: sendPlug
                 required property var modelData
                 objectName: "mediaDeckReceiverSendPlug_" + modelData.source
+                readonly property alias movableJack: sendGrip
                 readonly property int socketSeat: modelData.seat
                 readonly property string socketId: modelData.from
                 readonly property real scaleFactor: receiverSendRail.plugScale
@@ -6867,16 +7019,10 @@ PanelWindow {
                     width: 30
                     height: 47
                     scale: sendPlug.scaleFactor
-                    transform: Translate { x: sendGrip.parking.x }
                     rotation: -90
                     // Keep the SVG loaded during pickup so its status does
                     // not disable the gesture before the release arrives.
-                    opacity: sendGrip.pulled ? 0 : 1
-                    MediaDeckJackContactPin {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: -7
-                        visible: sendGrip.parked
-                    }
+                    opacity: sendGrip.pulled || sendGrip.remotePark ? 0 : 1
                     MediaDeckJackBarrel {
                         id: sendBarrel
                         anchors.fill: parent
@@ -6894,9 +7040,8 @@ PanelWindow {
                     housing: sendPlug
                     sideRotation: -90
                     canPark: true
-                    transform: Translate { x: sendGrip.parking.x }
                     paintScale: sendPlug.scaleFactor
-                    enabled: sendPlug.pullable
+                    enabled: sendPlug.pullable && !remotePark
                     Accessible.role: Accessible.Button
                     Accessible.name: sendPlug.modelData.label + " Receiver send plug"
                 }

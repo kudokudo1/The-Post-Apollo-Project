@@ -57,20 +57,27 @@ PanelWindow {
     readonly property bool hasMixerPlug: weatherLink || mixerWindow?.systemMonitorRemovablePlug === true
     readonly property point dockedMixerMouth: Qt.point(mixerPoint.x - (hasMixerPlug ? plugHeadLength - plugScale : 0), mixerPoint.y)
     // When the jack can be approached from the left, retain the actual Mixer endpoint.
-    readonly property bool directRoute: sourceVisible && mixerOnSource
-        && (weatherLink ? (mixerPlugPulled || deckWindow?.weatherRadioPlugInHand === true
-                || dockedMixerMouth.x >= sourcePoint.x + 12)
-            : dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)) && mixerPoint.y >= 4
-        && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)
-        && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
+    readonly property bool sourcePlugLoose: weatherLink ? deckWindow?.weatherRadioPlugLoose === true
+        : deckWindow?.systemMonitorPlugLoose === true
+    readonly property bool sourcePlugInHand: weatherLink ? deckWindow?.weatherRadioPlugInHand === true
+        : deckWindow?.systemMonitorPlugInHand === true
+    readonly property bool freeRun: mixerGrip.parked || mixerPlugPulled || sourcePlugLoose || sourcePlugInHand
+    readonly property bool directRoute: sourceVisible && ((mixerGrip.parked || mixerPlugPulled)
+        || (mixerOnSource && mixerPoint.y >= 4 && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
+            && (freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
+                && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)))))
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
-    readonly property point parkedMixerOffset: mixerGrip.parked
-        ? Qt.point(-Math.min(15, Math.max(0, dockedMixerMouth.x - 2)), 0)
-        : Qt.point(0, 0)
-    readonly property point visibleMixerOffset: mixerPlugPulled ? mixerGrip.offset : parkedMixerOffset
-    readonly property point movingMixerSeat: Qt.point(mixerPoint.x + visibleMixerOffset.x, mixerPoint.y + visibleMixerOffset.y)
-    readonly property point movingMixerMouth: Qt.point(dockedMixerMouth.x + visibleMixerOffset.x, dockedMixerMouth.y + visibleMixerOffset.y)
+    readonly property point restingMixerSeat: mixerGrip.parked ? mixerGrip.parkedSeat : mixerPoint
+    readonly property point movingMixerSeat: mixerPlugPulled ? mixerGrip.dragSeat : restingMixerSeat
+    readonly property point movingMixerMouth: Qt.point(movingMixerSeat.x - (hasMixerPlug ? plugHeadLength - plugScale : 0), movingMixerSeat.y)
+    Binding {
+        target: overlay.deckWindow
+        property: overlay.weatherLink ? "weatherCableOtherSeat" : "sysCableOtherSeat"
+        when: !!target && ("sysCableOtherSeat" in target)
+        value: overlay.mixerOnSource && !mixerGrip.parked && !mixerGrip.pulled
+            ? overlay.mixerPoint : Qt.point(-1, -1)
+    }
     Binding {
         target: overlay.mixerWindow
         property: "patchPlugUnseated"
@@ -154,7 +161,7 @@ PanelWindow {
                 return "M " + sx + " " + sy + " C " + sx + " " + (sy - lift)
                     + " " + (dx - approach) + " " + dy + " " + dx + " " + dy;
             }
-            if (overlay.mixerPlugPulled || mixerGrip.parked) {
+            if (overlay.freeRun) {
                 // The cable leaves SYS upward, and enters the back of the
                 // horizontal Mixer barrel even when carried past the source.
                 return "M " + sx + " " + sy + " C " + sx + " " + (sy - 55)
@@ -211,31 +218,45 @@ PanelWindow {
     MediaDeckJackPullArea {
         id: mixerGrip
         objectName: overlay.weatherLink ? "weatherStationRadioPlugDrag" : "apolloMixerSystemPlugDrag"
-        x: overlay.mixerPoint.x - width + overlay.parkedMixerOffset.x
-        y: overlay.mixerPoint.y - height / 2 + overlay.parkedMixerOffset.y
+        x: overlay.restingMixerSeat.x - width
+        y: overlay.restingMixerSeat.y - height / 2
         width: overlay.plugHeadLength
         height: overlay.plugHeadWidth
         enabled: overlay.mixerPlugVisible
         pointerSpace: overlay.contentItem
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
         property bool parked: false
-        property point offset: Qt.point(0, 0)
-        onPullMoved: delta => {
+        property point parkedSeat
+        property point pressSeat
+        property point dragSeat
+        function confined(x,y) {
             const screen = overlay.sourceScreen;
-            if (!screen) return;
-            const anchor = overlay.mixerPoint;
             const tipClearance = Math.max(0, -mixerPlugPin.y) * overlay.plugScale;
-            offset = Qt.point(Math.min(screen.width - tipClearance - 1,
-                Math.max(width + 1, anchor.x + overlay.parkedMixerOffset.x + delta.x)) - anchor.x,
-                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + overlay.parkedMixerOffset.y + delta.y)) - anchor.y);
+            return Qt.point(Math.min(screen.width - tipClearance - 1, Math.max(width + 1, x)),
+                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, y)));
+        }
+        onPullArmed: {
+            pressSeat = overlay.restingMixerSeat;
+            dragSeat = pressSeat;
+        }
+        onPullMoved: delta => {
+            const next = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
+            const socket = overlay.mixerPoint;
+            dragSeat = overlay.mixerOnSource && Math.hypot(next.x - socket.x, next.y - socket.y) <= 9
+                ? socket : next;
         }
         onPullEnded: (position, dropped) => {
-            if (dropped) {
-                const socket = overlay.mixerPoint;
-                parked = Math.hypot(offset.x, offset.y) > 7
-                    && Math.hypot(position.x - socket.x, position.y - socket.y) > 7;
-            }
-            offset = Qt.point(0, 0);
+            if (!dropped) return;
+            const socket = overlay.mixerPoint;
+            const snapsHome = overlay.mixerOnSource && (Math.hypot(dragSeat.x - socket.x, dragSeat.y - socket.y) <= 9
+                || Math.hypot(position.x - socket.x, position.y - socket.y) <= 9);
+            const source = overlay.sourcePoint;
+            // Bringing this tip to its still-attached mate shortens the run,
+            // with the removable head left alongside its mate, not under it.
+            const retracts = !overlay.sourcePlugLoose && !overlay.sourcePlugInHand
+                && Math.hypot(position.x - source.x, position.y - source.y) <= 31;
+            parkedSeat = retracts ? confined(source.x + width + 18, source.y + height * .75) : dragSeat;
+            parked = !snapsHome;
         }
     }
 }

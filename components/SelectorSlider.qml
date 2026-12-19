@@ -648,27 +648,58 @@ Rectangle {
             Loader {
                 anchors.fill: parent
                 active: slot.visible && slot.metalCut
-                sourceComponent: Rectangle {
+                sourceComponent: Canvas {
                     objectName: "selectorMetalVerticalCut"
-                    radius: slot.radius
-                    antialiasing: true
-                    // A dark upper-right inner wall and a restrained lower-left
-                    // return, entirely inside the current five-pixel groove.
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#554858" }
-                        GradientStop { position: 0.21; color: "#3b3142" }
-                        GradientStop { position: 0.43; color: "#201827" }
-                        GradientStop { position: 0.73; color: "#100a17" }
-                        GradientStop { position: 1; color: "#261d2d" }
-                    }
-                    Rectangle {
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
-                        width: 2
-                        height: 1
-                        radius: 0.5
-                        color: "#736276"
-                        opacity: 0.64
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        if (width < 4 || height < 8) return;
+
+                        // The same material break as the cassette/Receiver
+                        // seam: a shadowed wall, a lower floor, and a thin
+                        // reflected return. Nothing is painted outside the cut.
+                        const w = width, h = height;
+                        const radius = (w - 0.4) / 2;
+                        ctx.beginPath();
+                        ctx.roundedRect(0.2, 0.2, w - 0.4, h - 0.4, radius, radius);
+                        ctx.save();
+                        ctx.clip();
+
+                        const wall = ctx.createLinearGradient(0, 0, w, 0);
+                        wall.addColorStop(0, "#39303f");
+                        wall.addColorStop(0.23, "#241b2c");
+                        wall.addColorStop(0.42, "#0c0811");
+                        wall.addColorStop(0.68, "#0c0811");
+                        wall.addColorStop(0.86, "#1d1524");
+                        wall.addColorStop(1, "#08050c");
+                        ctx.fillStyle = wall;
+                        ctx.fillRect(0, 0, w, h);
+
+                        const headShadow = ctx.createLinearGradient(0, 0, 0, 8);
+                        headShadow.addColorStop(0, "#ed07050a");
+                        headShadow.addColorStop(0.42, "#8f07050a");
+                        headShadow.addColorStop(1, "#0007050a");
+                        ctx.fillStyle = headShadow;
+                        ctx.fillRect(0, 0, w, 8);
+
+                        const returnLight = ctx.createLinearGradient(0, 0, 0, h);
+                        returnLight.addColorStop(0, "#005f5065");
+                        returnLight.addColorStop(0.16, "#a45f5065");
+                        returnLight.addColorStop(0.8, "#b56a5771");
+                        returnLight.addColorStop(1, "#da8a758e");
+                        ctx.strokeStyle = returnLight;
+                        ctx.lineWidth = 0.82;
+                        ctx.lineCap = "round";
+                        ctx.beginPath();
+                        ctx.moveTo(0.76, 3);
+                        ctx.lineTo(0.76, h - 2.8);
+                        ctx.quadraticCurveTo(0.76, h - 0.78, w / 2 + 0.45, h - 0.78);
+                        ctx.stroke();
+                        ctx.restore();
                     }
                 }
             }

@@ -7,6 +7,7 @@ import Quickshell.Io
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components"
+import "MediaDeckCordGeometry.js" as CordGeometry
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
 // a transparent PanelWindow, explicit open state, screen-edge anchors and
@@ -3435,14 +3436,9 @@ PanelWindow {
             const fromY = jackHousing.y + (deck.jackHeadHeight - 1) * deck.sharedJackScale + source.y;
             const toX = hifiFreePlug.x + hifiFreePlug.width/2 + free.x;
             const toY = hifiFreePlug.y + hifiFreePlug.factor + free.y;
-            const begin = "M " + fromX + " " + fromY;
-            const fromAxis = deck.plugExitVector(jackHousing.objectName);
-            const toAxis = deck.plugExitVector(hifiFreePlug.objectName);
-            if (Math.abs(fromX - toX) < .01 && toY >= fromY && fromAxis.y > .99 && toAxis.y < -.99)
-                return begin + " V " + toY;
-            const sag = Math.max(12, Math.min(65, Math.hypot(toX-fromX, toY-fromY) * .36));
-            return begin + " C " + (fromX + fromAxis.x * sag) + " " + (fromY + fromAxis.y * sag)
-                + " " + (toX + toAxis.x * sag) + " " + (toY + toAxis.y * sag) + " " + toX + " " + toY;
+            return CordGeometry.svg(CordGeometry.solve(
+                Qt.point(fromX, fromY), deck.plugExitVector(jackHousing.objectName),
+                Qt.point(toX, toY), deck.plugExitVector(hifiFreePlug.objectName)));
         }
     }
     Item {
@@ -4547,14 +4543,13 @@ PanelWindow {
         return best;
     }
 
-    function leadIntoCase(from, rest, direction, inHand) {
+    function leadIntoCase(from, fromAxis, rest, inHand) {
         const lip = nearestCableSeam(rest);
         const depth = inHand ? 0 : 9;
-        const tension = Math.max(16, Math.min(40, Math.hypot(lip.x - from.x, lip.y - from.y) * 0.45));
-        return "M " + cablePair(from)
-            + " C " + cablePair(cablePoint(from.x, from.y + direction * tension))
-            + " " + cablePair(cablePoint(lip.x - lip.nx * tension, lip.y - lip.ny * tension))
-            + " " + cablePair(cablePoint(lip.x + lip.nx * depth, lip.y + lip.ny * depth));
+        // Keep the selected surface tied to the mount, not to the pointer.
+        // An inward screen point and its outward normal describe the lip.
+        const mouth = Qt.point(lip.x + lip.nx * depth, lip.y + lip.ny * depth);
+        return CordGeometry.svg(CordGeometry.solve(from, fromAxis, mouth, Qt.point(-lip.nx, -lip.ny)));
     }
 
     SidecarCable {
@@ -4587,30 +4582,20 @@ PanelWindow {
             const mixerY = mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor;
             const from = deck.cablePoint(recorderX + start.x, recorderY + start.y);
             const to = deck.cablePoint(mixerX + end.x, mixerY + end.y);
+            const fromAxis = deck.plugExitVector(recorderTopJack.objectName);
+            const toAxis = deck.plugExitVector("mediaDeckPx6TopInputPlug_4");
             if (receiverReplayPatch.requiresSocket) {
                 if (receiverReplayPatch.slot < 0) return "";
                 if (!receiverSocketBank.visible || deck.receiverReveal < 0.95)
-                    return deck.leadIntoCase(from, deck.cablePoint(recorderX, recorderY), -1, beingPulled);
+                    return deck.leadIntoCase(from, fromAxis, Qt.point(recorderX, recorderY), beingPulled);
                 const receiver = receiverSocketBank.socketCenter(receiverReplayPatch.slot);
-                return "M " + deck.cablePair(from) + " C " + from.x + " " + (from.y - 28)
-                    + " " + (receiver.x + 42) + " " + receiver.y + " " + deck.cablePair(receiver);
+                return CordGeometry.svg(CordGeometry.solve(from, fromAxis, receiver, Qt.point(1, 0)));
             }
             if (!mixerExposed)
-                return deck.leadIntoCase(from, deck.cablePoint(recorderX, recorderY), -1, beingPulled);
+                return deck.leadIntoCase(from, fromAxis, Qt.point(recorderX, recorderY), beingPulled);
             if (!recorderExposed)
-                return deck.leadIntoCase(to, deck.cablePoint(mixerX, mixerY), -1, beingPulled);
-
-            // The same curve is used parked and in-hand, so picking up an
-            // end never swaps out the rest of the cable.
-            const lift = Math.max(19, Math.min(46, Math.abs(to.x - from.x) * 0.12));
-            const crown = Math.min(from.y, to.y) - lift;
-            const fromAxis = deck.plugExitVector(recorderTopJack.objectName);
-            const toAxis = deck.plugExitVector("mediaDeckPx6TopInputPlug_4");
-            return "M " + deck.cablePair(from)
-                + " C " + (from.x + fromAxis.x * (from.y - crown))
-                + " " + (from.y + fromAxis.y * (from.y - crown))
-                + " " + (to.x + toAxis.x * (to.y - crown))
-                + " " + (to.y + toAxis.y * (to.y - crown)) + " " + deck.cablePair(to);
+                return deck.leadIntoCase(to, toAxis, Qt.point(mixerX, mixerY), beingPulled);
+            return CordGeometry.svg(CordGeometry.solve(from, fromAxis, to, toAxis));
         }
     }
 
@@ -4676,27 +4661,15 @@ PanelWindow {
                 const fromAxis = deck.plugExitVector(sourcePlugName);
                 const toAxis = deck.plugExitVector(targetPlugName);
                 if (tuckedAtMixerCrease) {
-                    const span = Math.max(0, rest.x - creaseRight);
-                    const lift = Math.min(27, 12 + span * 0.10);
-                    return "M " + deck.cablePair(to) + " C "
-                        + (to.x + toAxis.x * lift) + " " + (to.y + toAxis.y * lift) + " "
-                        + (creaseRight + Math.min(28, span * 0.3)) + " " + (creaseSeat.y - 4)
-                        + " " + deck.cablePair(creaseSeat);
+                    // A fixed mouth under the case lip, not a path to the
+                    // collapsed jack's coordinates.
+                    return CordGeometry.svg(CordGeometry.solve(to, toAxis, creaseSeat, Qt.point(1, -.12)));
                 }
                 if (!mixerExposed) {
-                    const seam = deckFrame.x + deckFrame.width - 1;
-                    return "M " + deck.cablePair(from) + " C " + (from.x + fromAxis.x * 18)
-                        + " " + (from.y + fromAxis.y * 18)
-                        + " " + (from.x + 8) + " " + (from.y + 20)
-                        + " " + seam + " " + (receiverMouth.y + 18);
+                    const seam = Qt.point(deckFrame.x + deckFrame.width - 1, receiverMouth.y + 18);
+                    return CordGeometry.svg(CordGeometry.solve(from, fromAxis, seam, Qt.point(1, 0)));
                 }
-                // Out of the horizontal Receiver barrel, then into the
-                // upward-facing mixer plug. The board stays anchored in both modes.
-                const sweep = Math.min(76, Math.max(22, Math.abs(from.y - to.y) * .36));
-                const lift = Math.min(55, Math.max(18, Math.abs(from.x - to.x) * .26));
-                return "M " + deck.cablePair(from)
-                    + " C " + (from.x + fromAxis.x * sweep) + " " + (from.y + fromAxis.y * sweep)
-                    + " " + (to.x + toAxis.x * lift) + " " + (to.y + toAxis.y * lift) + " " + deck.cablePair(to);
+                return CordGeometry.svg(CordGeometry.solve(from, fromAxis, to, toAxis));
             }
         }
     }

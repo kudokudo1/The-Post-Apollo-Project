@@ -109,10 +109,49 @@ PanelWindow {
         || (mixerOnSource && mixerPoint.y >= 4 && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
             && (freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
                 && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)))))
+    readonly property bool remoteHasClaim: !!patchRegistry?.reservations?.[plugKey]
+    readonly property bool remoteLoose: mixerGrip.parked && !remoteHasClaim
+    readonly property bool sourceHasClaim: !!patchRegistry?.reservations?.[sourceHeadName]
+    readonly property bool sourceLooseForAction: sourcePlugLoose && !sourceHasClaim
+    readonly property string sourceHeadName: weatherLink ? deckWindow?.weatherRadioJack?.objectName ?? ""
+        : deckWindow?.systemMonitorJackName ?? ""
+    readonly property bool traceActive: traceTimer.running
+    Timer { id: traceTimer; interval: 760 }
+    Binding {
+        target: overlay.deckWindow
+        property: overlay.weatherLink ? "weatherExternalCordAction" : "systemExternalCordAction"
+        when: !!target && ("systemExternalCordAction" in target)
+        value: overlay
+    }
+    function actionAvailable(fromRemote) {
+        return directRoute && mixerPlugVisible && deckWindow?.looseCordInputHot
+            && !sourcePlugInHand && !mixerPlugPulled && (fromRemote ? !remoteLoose : !sourceLooseForAction)
+            && (!remoteHasClaim || fittedSocket?.visible === true)
+            && (!sourceHasClaim || patchRegistry?.fitted(sourceHeadName)?.visible === true);
+    }
+    function cordAction(fromRemote) {
+        if (!actionAvailable(fromRemote)) return;
+        traceTimer.stop();
+        if (sourceLooseForAction && fromRemote) {
+            // Park beside the cable exit, never over the still-seated tip.
+            deckWindow.retractExternalCordHead(sourceHeadName,
+                Qt.point(movingMixerMouth.x - plugHeadWidth - 9, movingMixerMouth.y + 10));
+        } else if (remoteLoose && !fromRemote) {
+            const target = mixerGrip.confined(sourcePoint.x + mixerGrip.width + 18,
+                sourcePoint.y + mixerGrip.height * .75);
+            mixerGrip.beginReturn(target);
+        } else {
+            traceTimer.restart();
+        }
+    }
+    onSourceVisibleChanged: if (!sourceVisible) {
+        traceTimer.stop();
+        mixerGrip.finishReturn();
+    }
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
-        : mixerGrip.parked ? mixerGrip.parkedSeat : homeMixerSeat
+        : mixerGrip.parked ? mixerGrip.beltSeat : homeMixerSeat
     readonly property point movingMixerSeat: mixerPlugPulled
         ? (mixerGrip.magnet ? patchRegistry.fittedSeat(mixerGrip.magnet, plugScale, false) : mixerGrip.dragSeat)
         : restingMixerSeat
@@ -186,6 +225,7 @@ PanelWindow {
         objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
+        traceMagenta: overlay.traceActive
         startGlow: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
             : overlay.deckWindow?.systemMonitorCordGlow) ?? "transparent"
         endGlow: !overlay.mixerPlugVisible ? "transparent"
@@ -246,7 +286,7 @@ PanelWindow {
             MediaDeckJackAccent {
                 objectName: "apolloMixerPulledSystemPlugAccent"
                 anchors.fill: parent
-                visible: mixerGrip.pressed || overlay.mixerPlugPulled
+                visible: mixerGrip.pressed || overlay.mixerPlugPulled || overlay.traceActive
                 pressedPaint: true
             }
         }
@@ -261,9 +301,40 @@ PanelWindow {
         height: overlay.restingPose?.height ?? overlay.plugHeadWidth
         enabled: overlay.mixerPlugVisible
         pointerSpace: overlay.contentItem
+        cordMiddleAvailable: overlay.actionAvailable(true)
+        onCordMiddleClicked: overlay.cordAction(true)
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
         property bool parked: false
         property point parkedSeat
+        property var beltTrip: null
+        property real beltProgress: 0
+        readonly property point beltSeat: beltTrip
+            ? Qt.point(beltTrip.a.x + (beltTrip.b.x - beltTrip.a.x) * beltProgress,
+                beltTrip.a.y + (beltTrip.b.y - beltTrip.a.y) * beltProgress) : parkedSeat
+        function finishReturn() {
+            if (!beltTrip) return;
+            const point = beltSeat;
+            beltPull.stop();
+            parkedSeat = point;
+            beltTrip = null;
+        }
+        function beginReturn(target) {
+            if (!overlay.remoteLoose || mixerGrip.pulled) return;
+            finishReturn();
+            beltProgress = 0;
+            beltTrip = {a: parkedSeat, b: target};
+            beltPull.restart();
+        }
+        NumberAnimation {
+            id: beltPull
+            target: mixerGrip
+            property: "beltProgress"
+            from: 0
+            to: 1
+            duration: 130
+            easing.type: Easing.OutCubic
+            onFinished: mixerGrip.finishReturn()
+        }
         property point pressSeat
         property point handPointer
         property point nativeSeat
@@ -289,6 +360,8 @@ PanelWindow {
                 Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, y)));
         }
         onPullArmed: {
+            traceTimer.stop();
+            finishReturn();
             pressSeat = overlay.restingMixerSeat;
             nativeSeat = pressSeat;
             neckGuideActive = false;

@@ -42,9 +42,19 @@ PanelWindow {
         ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
             margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
     readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
+    readonly property string systemMonitorJackName: mixerTopJack.objectName
     readonly property point systemMonitorLeadMouthPoint: systemMonitorJackPoint.x < 0
         ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
             systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
+    property var systemExternalCordAction: null
+    property var weatherExternalCordAction: null
+    function externalCordActionFor(name) {
+        return name === mixerTopJack.objectName ? systemExternalCordAction
+            : name === weatherRadioJack?.objectName ? weatherExternalCordAction : null;
+    }
+    function retractExternalCordHead(name, point) {
+        return externalCordActionFor(name) ? internalCordAction.retractLooseTo(name, point) : false;
+    }
     property bool systemMonitorLeadDrawn: false
     property bool weatherRadioLeadDrawn: false
     readonly property var px6ChannelSurface: sideMixerReveal.item?.channelSurface ?? null
@@ -2692,7 +2702,8 @@ PanelWindow {
 
     component HiFiJackOutputAccent: MediaDeckJackAccent {
         required property JackPlugDragArea hitTarget
-        pressedPaint: hitTarget.pressed || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
+        pressedPaint: hitTarget.pressed || hitTarget.externalCordAction?.traceActive === true
+            || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
         hoverTint: deck.externalHoverOrange
         visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
     }
@@ -3014,8 +3025,13 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
-        cordMiddleAvailable: !speaker && internalCordAction.available(housing.objectName)
-        onCordMiddleClicked: internalCordAction.trigger(housing.objectName)
+        readonly property var externalCordAction: deck.externalCordActionFor(housing.objectName)
+        cordMiddleAvailable: !speaker && (externalCordAction?.actionAvailable(false)
+            || internalCordAction.available(housing.objectName))
+        onCordMiddleClicked: {
+            if (externalCordAction?.actionAvailable(false)) externalCordAction.cordAction(false);
+            else internalCordAction.trigger(housing.objectName);
+        }
         property string cordLevelLight: "idle"
         readonly property color cordGlow: speaker ? "transparent"
             : (enabled && (pressed || pulled)) ? Colors.magenta
@@ -3318,6 +3334,7 @@ PanelWindow {
                         anchors.fill: parent
                         pressedPaint: true
                         visible: internalCordAction.tracedHeads.includes(modelData)
+                            || deck.externalCordActionFor(modelData)?.traceActive === true
                     }
                 }
             }

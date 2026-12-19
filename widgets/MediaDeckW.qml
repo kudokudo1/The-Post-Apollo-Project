@@ -5120,6 +5120,14 @@ PanelWindow {
             enabled: deck.menuOpen
             blocking: false
         }
+        PointHandler {
+            id: deckChassisPress
+            enabled: deck.menuOpen
+            acceptedButtons: Qt.LeftButton
+        }
+        readonly property bool chassisRimLit: deckChassisPress.active || deckChassisHover.hovered
+        readonly property color chassisRimInk: deckChassisPress.active ? Colors.magenta
+            : deckChassisHover.hovered ? deck.externalHoverOrange : Colors.cyan
         anchors { left: parent.left; top: parent.top }
         anchors.leftMargin: deck.framePaintLeft
         anchors.topMargin: deck.castTop
@@ -5187,6 +5195,52 @@ PanelWindow {
             plasticHighlight: deck.housingMaterial.highlight
             recessShadow: deck.housingMaterial.recess
             z: -1
+
+            // Only the hull rim reacts; the screens and individual controls keep their own ink.
+            Loader {
+                anchors.fill: parent
+                active: deck.menuOpen && housing.cut > 0
+                sourceComponent: Item {
+                    Shape {
+                        id: hiFiRim
+                        objectName: "mediaDeckChassisHashRimSource"
+                        anchors.fill: parent
+                        readonly property color ink: deckFrame.chassisRimInk
+                        readonly property real inset: 1.25
+                        readonly property real lipCorner: Math.max(inset, housing.cut - (2 - Math.SQRT2) * inset)
+                        function intercept(run, rise) {
+                            if (rise <= 0) return inset;
+                            const slope = run / rise;
+                            return Math.max(inset, run + inset * (1 - 1 / Math.SQRT2)
+                                * Math.sqrt(1 + slope * slope) - inset * slope);
+                        }
+                        readonly property real capX: intercept(housing.cut, housing.topRise)
+                        readonly property real capY: intercept(housing.topRise, housing.cut)
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Qt.alpha(hiFiRim.ink, deckFrame.chassisRimLit ? 0.86 : 0.58)
+                            strokeWidth: 1.35
+                            joinStyle: ShapePath.MiterJoin
+                            startX: hiFiRim.capX
+                            startY: hiFiRim.inset
+                            PathLine { x: hiFiRim.width - hiFiRim.capX; y: hiFiRim.inset }
+                            PathLine { x: hiFiRim.width - hiFiRim.inset; y: hiFiRim.capY }
+                            PathLine { x: hiFiRim.width - hiFiRim.inset; y: hiFiRim.height - hiFiRim.lipCorner }
+                            PathLine { x: hiFiRim.width - hiFiRim.lipCorner; y: hiFiRim.height - hiFiRim.inset }
+                            PathLine { x: hiFiRim.lipCorner; y: hiFiRim.height - hiFiRim.inset }
+                            PathLine { x: hiFiRim.inset; y: hiFiRim.height - hiFiRim.lipCorner }
+                            PathLine { x: hiFiRim.inset; y: hiFiRim.capY }
+                            PathLine { x: hiFiRim.capX; y: hiFiRim.inset }
+                        }
+                    }
+                    TextHashGlow {
+                        objectName: "mediaDeckChassisHashGlow"
+                        safeSource: hiFiRim
+                        foregroundColor: hiFiRim.ink
+                        opacity: deckFrame.chassisRimLit ? VisualLanguage.textHashOpacity : 0.42
+                    }
+                }
+            }
 
             // Both engraved seams cross the rails, not just the content area.
             component BayCrease: Rectangle {

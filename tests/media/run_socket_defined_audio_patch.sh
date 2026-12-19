@@ -6,6 +6,7 @@ runtime="$(mktemp -d /var/tmp/pa-patchbay.XXXXXXXX)"
 case "${1:-}" in
   "") witness=test_socket_defined_audio_patch.py ;;
   --library-deck-out) witness=test_library_deck_out_private.py ;;
+  --receiver-emp) witness=test_receiver_emp_seated_private.py ;;
   *) exit 2 ;;
 esac
 trap 'rm -rf -- "$runtime"' EXIT

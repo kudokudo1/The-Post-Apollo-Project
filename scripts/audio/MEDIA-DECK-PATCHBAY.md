@@ -163,3 +163,22 @@ or desktop output policy.
 
 Disposable native audio witness (no hardware or host audio services):
 `bash tests/media/run_socket_defined_audio_patch.sh --library-deck-out`.
+
+### App Control OUT to Receiver EMP IN
+
+This first real EMP cable ends at Receiver EMP IN. Provision a stereo virtual
+PipeWire sink with the exact name `post_apollo_receiver_emp_in` first. In
+Empress, explicitly choose the app's playback stream. With both widgets open,
+pull either of the cable's original plugs out, then return it to its own socket.
+Painting the cable or opening a widget never enables audio. The app stream
+must be exact stereo and genuinely unassigned; this does not move or mirror an
+existing audio route, choose a speaker, change the desktop default, or touch
+the separate EMP control line or SYS. Other cables fitted to these mouths
+cannot turn on this route.
+
+A verified cable stays connected while either widget is tucked away, as long
+as the shell and the same selected source and Receiver input are still alive.
+Unplugging, replacing the selection, disappearing endpoints, or shell exit
+releases the self-owned links. Reopening does not re-arm the route. This
+stage does not wire a PX-6 strip, fader, patch mute or speaker downstream.
+Private native graph witness: `bash tests/media/run_socket_defined_audio_patch.sh --receiver-emp`.

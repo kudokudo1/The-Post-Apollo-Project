@@ -8167,6 +8167,8 @@ PanelWindow {
     readonly property int receiverEmpressInputIndex: receiverSocketCount - 1
     readonly property string receiverEmpressSocketId: "receiver:empress-in"
     property string receiverEmpressPatchOccupant: ""
+    property bool empressCableKeepsSelection: false
+    readonly property var empressCableStream: empressPatchSourceId ? empressStream.chosen : null
     readonly property string empressPatchSourceId: transportMode === "mpris"
         && empressStream?.ticket && empressStream?.chosen && empressStream?.audio
         ? String(empressStream.chosen.properties?.["object.serial"] ?? "") : ""
@@ -9359,7 +9361,7 @@ PanelWindow {
                     Loader {
                         id: externalStreamGain
                         anchors.fill: ownedGain
-                        active: deck.menuOpen && deck.transportMode === "mpris"
+                        active: (deck.menuOpen || deck.empressCableKeepsSelection) && deck.transportMode === "mpris"
                         sourceComponent: MediaDeckMprisStreamGain {
                             deckVolumeLighting: true
                             deckPointerInside: deckChassisHover.hovered

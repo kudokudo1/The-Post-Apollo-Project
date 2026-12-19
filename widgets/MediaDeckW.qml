@@ -136,11 +136,31 @@ PanelWindow {
             splitRadioView ? "" : ownedMpd.routeKey]) : ""
     readonly property bool canRemoveQueuedSong: deckQueueOpen && !stationQueueMode
         && playbackController === ownedMpd && !!deckQueueSelected && ownedMpd.canRemoveDeckQueueTrack(deckQueueSelected)
+    readonly property bool ownedMusicQueueKnown: !!ownedMpd.deckQueue
+        && ownedMpd.permittedRoute && ownedMpd.sameOwner(ownedMpd.deckQueue.stamp, ownedMpd.ownerStamp(ownedMpd.snapshot))
+        && ownedMpd.snapshot?.session?.observed === true
+        && (!Number.isInteger(ownedMpd.snapshot.session.queueLength)
+            || ownedMpd.snapshot.session.queueLength === ownedMpd.deckQueue.items.length)
+    readonly property int listQueueCount: transportMode !== "mpd" || hifiOutputOpen || libraryFoldersOpen ? -1
+        : splitRadioView ? radioStationQueue.items.length
+        : splitLibraryView && ownedMusicQueueKnown ? ownedMpd.deckQueue.items.length : -1
+    readonly property var browserStationToUnqueue: catalogSource === "radio-browser" && splitRadioView
+        && !pendingStationQueuePlay && highlightedItem?.ref?.source === "radio-browser"
+        && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id)
+        ? radioStationQueue.items.find(row => row.queueId === highlightedItem.ref.id.toLowerCase()) || null : null
+    readonly property var browserSongToUnqueue: {
+        if (catalogSource !== "local-mpd" || !splitLibraryView || !ownedMusicQueueKnown
+                || libraryUpdateRunning || highlightedItem?.ref?.source !== "local-mpd"
+                || highlightedItem.ref.kind !== "track") return null;
+        const rows = ownedMpd.deckQueue.items.filter(row => row.ref?.id === highlightedItem.ref.id);
+        // The browser does not pick one of several instances of the same file.
+        return rows.length === 1 && ownedMpd.canRemoveDeckQueueTrack(rows[0]) ? rows[0] : null;
+    }
     readonly property string listRemoveTicket: {
         if (!menuOpen || transportMode !== "mpd" || hifiOutputOpen || libraryFoldersOpen) return "";
         if (deckQueueOpen) {
             if (libraryUpdateRunning && playbackController === ownedMpd) return "";
-            if (canRemoveQueuedStation) return JSON.stringify(["stations", deckQueueSelection]);
+            if (canRemoveQueuedStation) return JSON.stringify(["stations", radioStationQueue.revision, deckQueueSelection]);
             if (canRemoveQueuedSong) return JSON.stringify(["songs", ownedMpd.routeKey,
                 ownedMpd.deckQueue.stamp, deckQueueSelection]);
             return "";
@@ -149,6 +169,10 @@ PanelWindow {
             return JSON.stringify(["radio-favorites", favoriteCandidateId]);
         if (libraryFavoritesView && canToggleLibraryFavorite && libraryFavoriteSaved)
             return JSON.stringify(["library-favorites", libraryFavoriteCandidate.path]);
+        if (browserStationToUnqueue) return JSON.stringify(["radio-browser-queue", radioStationQueue.revision,
+            browserStationToUnqueue.queueId]);
+        if (browserSongToUnqueue) return JSON.stringify(["library-browser-queue", ownedMpd.routeKey,
+            ownedMpd.deckQueue.stamp, browserSongToUnqueue.queueId, browserSongToUnqueue.ref.id]);
         return "";
     }
     function removeHighlightedFromList(ticket) {
@@ -161,6 +185,14 @@ PanelWindow {
         }
         if (favoritesView && favoriteCandidateSaved) return toggleRadioFavorite(favoriteCandidateId);
         if (libraryFavoritesView && libraryFavoriteSaved) return toggleLibraryFavorite(libraryFavoriteCandidate.path);
+        if (browserStationToUnqueue && radioStationQueue.remove(browserStationToUnqueue.queueId)) {
+            browserStatus = "STATION REMOVED FROM QUEUE";
+            return true;
+        }
+        if (browserSongToUnqueue && ownedMpd.removeDeckQueueTrack(browserSongToUnqueue)) {
+            browserStatus = "REMOVING FROM MUSIC QUEUE";
+            return true;
+        }
         return false;
     }
 
@@ -251,6 +283,17 @@ PanelWindow {
         repeat: true
         triggeredOnStart: true
         onTriggered: deck.playbackController.readDeckQueue()
+    }
+    Timer {
+        // The Library browser needs a readback, not a trip through Queue.
+        // Only fetch when the current owned playback snapshot cannot vouch for the cache.
+        interval: 850
+        running: deck.menuOpen && deck.transportMode === "mpd" && deck.splitLibraryView
+            && !deck.deckQueueOpen && !deck.hifiOutputOpen && !deck.libraryFoldersOpen
+            && !deck.libraryUpdateRunning && ownedMpd.permittedRoute
+        repeat: true
+        onTriggered: if (!deck.ownedMusicQueueKnown && ownedMpd.snapshot?.session?.observed === true
+                         && !ownedMpd.activeRequest && !ownedMpd.queuedIntent) ownedMpd.readDeckQueue(true)
     }
     function toggleDeckQueue() {
         if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible) return;

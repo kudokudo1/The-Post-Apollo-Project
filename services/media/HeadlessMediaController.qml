@@ -57,8 +57,8 @@ Scope {
     property var inspectedItem: null
     property var deckQueue: null
 
-    function readDeckQueue() {
-        return startRequest("queue", [], null, null);
+    function readDeckQueue(quiet = false) {
+        return startRequest("queue", [], null, null, quiet);
     }
 
     function addDeckQueueTrack(ref) {
@@ -134,7 +134,7 @@ Scope {
         return true;
     }
 
-    function startRequest(action, args, expected, target) {
+    function startRequest(action, args, expected, target, quiet = false) {
         if (commandProcess.running || activeRequest || !permittedRoute)
             return false;
         const argv = [
@@ -160,7 +160,7 @@ Scope {
         pendingAction = action;
         requestRoute = routeKey;
         activeRequest = {action: action, route: routeKey, generation: routeGeneration,
-                         client: radioClient, deferred: !!expected, loadReported: false};
+                         client: radioClient, deferred: !!expected, loadReported: false, quiet: quiet};
         commandProcess.exec(argv);
         return true;
     }
@@ -362,6 +362,7 @@ Scope {
     }
 
     function commandFailed(reason) {
+        if (activeRequest?.quiet) { deckQueue = null; return false; }
         reportLoad(null);
         errorText = reason;
         message = errorText;
@@ -385,7 +386,7 @@ Scope {
         if (!payload.ok)
             return commandFailed(payload.error
                 ? String(payload.error.code || "CONTROLLER REFUSED") : "CONTROLLER REFUSED");
-        errorText = "";
+        if (!activeRequest?.quiet) errorText = "";
         if (pendingAction === "snapshot") {
             snapshot = payload.result;
         } else if (pendingAction === "queue") {

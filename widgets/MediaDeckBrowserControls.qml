@@ -14,6 +14,8 @@ Item {
     // Optional lamp datum in this browser's coordinates. Standalone hosts
     // without view lamps retain the row-centered telescope.
     property real searchKeyCenterX: NaN
+    // Optional upper row top, in browser coordinates, for the list-key column.
+    property real listKeyBankTop: 0
     property real unavailableDecorationOpacity: 1.0
     property point arrowKeyDirection: Qt.point(0,0)
     property bool searchEnterDown: false
@@ -302,8 +304,11 @@ Item {
                 left: bay.hasQueue ? spareKey.right : sourceKey.right
                 leftMargin: 3
                 verticalCenter: parent.verticalCenter
-                // Keep the pair's midpoint in line with the search-row controls.
-                verticalCenterOffset: bay.showAddQueueKey ? -(addQueueKey.height + bay.listKeyGap) / 2 : 0
+                // Center the entire visible column between the mode row and
+                // the search row, not just the first two buttons on Search.
+                verticalCenterOffset: (bay.listKeyBankTop
+                    - (bay.showAddQueueKey ? addQueueKey.height + bay.listKeyGap : 0)
+                    - (bay.showRemoveListKey ? removeListKey.height + bay.listKeyGap : 0)) / 2
             }
             idleContentGlowColor: Colors.magenta
             idleForegroundColor: Colors.magenta
@@ -389,7 +394,7 @@ Item {
         RoundListKey {
             id: removeListKey
             objectName: "mediaDeckRemoveListKey"
-            anchors { top: addQueueKey.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
+            anchors { top: bay.showAddQueueKey ? addQueueKey.bottom : miniStar.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
             z: 1
             visible: bay.showRemoveListKey
             available: visible && bay.enabled && !!bay.deckHost.listRemoveTicket

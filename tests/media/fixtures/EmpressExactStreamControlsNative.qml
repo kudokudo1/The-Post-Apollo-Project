@@ -75,6 +75,24 @@ ShellRoot {
                             && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_"+lead.sourceId)?.visible,
                             "bottom positions hold visible sends, not replay drop targets")) return;
                 }
+                const mode = h.find(deck.contentItem, "mediaDeckModeRow");
+                const search = h.find(deck.contentItem, "mediaDeckSearchRow");
+                const star = h.find(deck.contentItem, "mediaDeckMiniStarKey");
+                const plus = h.find(deck.contentItem, "mediaDeckAddQueueKey");
+                const minus = h.find(deck.contentItem, "mediaDeckRemoveListKey");
+                const tuner = h.find(deck.contentItem, "mediaDeckTuningJoystick");
+                const keys = [star, plus, minus];
+                if (!mode || !search || !tuner || !keys.every(key=>key?.visible)) return;
+                const rootItem = deck.contentItem;
+                const top = star.mapToItem(rootItem,0,0).y;
+                const bottom = minus.mapToItem(rootItem,0,minus.height).y;
+                const rowTop = mode.mapToItem(rootItem,0,0).y;
+                const rowBottom = search.mapToItem(rootItem,0,search.height).y;
+                if (!h.check(Math.abs(top + bottom - rowTop - rowBottom) <= 1
+                        && bottom + 3 < tuner.mapToItem(rootItem,0,0).y
+                        && plus.y - (star.y + star.height) === 4
+                        && minus.y - (plus.y + plus.height) === 4,
+                        "the full key stack is centered across the mode/search rows, above the tuner")) return;
                 const libSeat=lib.receiverMouth;
                 const radSeat=rad.receiverMouth;
                 if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1),

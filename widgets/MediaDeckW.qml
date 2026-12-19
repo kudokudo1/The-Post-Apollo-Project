@@ -1877,33 +1877,6 @@ PanelWindow {
                     ctx.fill();
                 }
             }
-            const seat = ctx.createLinearGradient(0, 6.5, 0, 14);
-            seat.addColorStop(0, "rgba(15,8,20,0.78)");
-            seat.addColorStop(1, "rgba(15,8,20,0)");
-            ctx.fillStyle = seat;
-            ctx.fillRect(1, 6.5, width - 2, 8);
-            ctx.restore();
-            // Deep edge, then a slim reverse reflection inside the rolled lip.
-            ctx.beginPath();
-            ctx.moveTo(width - 1.6, 9);
-            ctx.lineTo(width - 1.6, height - 5);
-            ctx.quadraticCurveTo(width - 1.6, height - 1.6, width - 5.2, height - 1.6);
-            ctx.lineTo(width * 0.32, height - 1.6);
-            ctx.lineWidth = 1.8;
-            ctx.strokeStyle = "#191020";
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(width - 3.2, height * 0.58);
-            ctx.lineTo(width - 3.2, height - 5.4);
-            ctx.quadraticCurveTo(width - 3.2, height - 3.1, width - 5.7, height - 3.1);
-            ctx.lineTo(width * 0.38, height - 3.1);
-            const reflection = ctx.createLinearGradient(width * 0.35, height, width, height * 0.52);
-            reflection.addColorStop(0, "rgba(136,120,146,0)");
-            reflection.addColorStop(0.55, "#93829d");
-            reflection.addColorStop(1, "rgba(136,120,146,0.1)");
-            ctx.lineWidth = 0.85;
-            ctx.strokeStyle = reflection;
-            ctx.stroke();
         }
     }
 
@@ -2064,6 +2037,33 @@ PanelWindow {
                     ctx.fill();
                 }
             }
+            const seat = ctx.createLinearGradient(0, 6.5, 0, 14);
+            seat.addColorStop(0, "rgba(15,8,20,0.78)");
+            seat.addColorStop(1, "rgba(15,8,20,0)");
+            ctx.fillStyle = seat;
+            ctx.fillRect(1, 6.5, width - 2, 8);
+            ctx.restore();
+            // Deep edge, then a slim reverse reflection inside the rolled lip.
+            ctx.beginPath();
+            ctx.moveTo(width - 1.6, 9);
+            ctx.lineTo(width - 1.6, height - 5);
+            ctx.quadraticCurveTo(width - 1.6, height - 1.6, width - 5.2, height - 1.6);
+            ctx.lineTo(width * 0.32, height - 1.6);
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = "#191020";
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(width - 3.2, height * 0.58);
+            ctx.lineTo(width - 3.2, height - 5.4);
+            ctx.quadraticCurveTo(width - 3.2, height - 3.1, width - 5.7, height - 3.1);
+            ctx.lineTo(width * 0.38, height - 3.1);
+            const reflection = ctx.createLinearGradient(width * 0.35, height, width, height * 0.52);
+            reflection.addColorStop(0, "rgba(136,120,146,0)");
+            reflection.addColorStop(0.55, "#93829d");
+            reflection.addColorStop(1, "rgba(136,120,146,0.1)");
+            ctx.lineWidth = 0.85;
+            ctx.strokeStyle = reflection;
+            ctx.stroke();
         }
     }
 

@@ -5,6 +5,7 @@ MouseArea {
     id: area
     property Item pointerSpace: parent
     property bool pickerAvailable: false
+    property bool cordMiddleAvailable: false
     property bool pickupAllowed: true
     property real pickupMinY: 0
     property real pullThreshold: 5
@@ -14,6 +15,7 @@ MouseArea {
     signal pullMoved(point delta)
     signal pullEnded(point position, bool dropped)
     signal pickOutput()
+    signal cordMiddleClicked()
 
     QtObject {
         id: contact
@@ -23,6 +25,7 @@ MouseArea {
     }
     hoverEnabled: enabled
     acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
+        | (cordMiddleAvailable ? Qt.MiddleButton : Qt.NoButton)
     preventStealing: true
     cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
@@ -56,5 +59,8 @@ MouseArea {
     }
     onCanceled: finish()
     onEnabledChanged: { if (!enabled) finish(); }
-    onClicked: mouse => { if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput(); }
+    onClicked: mouse => {
+        if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput();
+        else if (mouse.button === Qt.MiddleButton && cordMiddleAvailable) cordMiddleClicked();
+    }
 }

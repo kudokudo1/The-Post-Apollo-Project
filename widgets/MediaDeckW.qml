@@ -1899,6 +1899,13 @@ PanelWindow {
     Behavior on cordDeployment {
         NumberAnimation { duration: 145; easing.type: Easing.InOutCubic }
     }
+    MediaDeckInternalCordAction {
+        id: internalCordAction
+        objectName: "mediaDeckInternalCordAction"
+        owner: deck
+        leads: [hifiDanglingLead, recorderPatchLead].concat(receiverProgramCables)
+        freeEnd: hifiFreePlug.objectName
+    }
     property var cordStowFrames: []
     property string cordStowScreen: ""
     readonly property bool cordStowActive: cordStowFrames.length > 0 && cordStowScreen === screen?.name
@@ -1955,7 +1962,11 @@ PanelWindow {
         deployLooseCords.stop();
         // Give a newly mapped chassis its first layout before paying out
         // the cord. A mid-retraction reversal, unlike a cold open, is instant.
-        if (!menuOpen) cordMotionDeployed = false;
+        if (!menuOpen) {
+            internalCordAction.finish();
+            internalCordAction.clearTrace();
+            cordMotionDeployed = false;
+        }
         else if (cordDeployment > 0 || !cordStowFrames.length) cordMotionDeployed = true;
         else deployLooseCords.restart();
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; }
@@ -2675,7 +2686,7 @@ PanelWindow {
 
     component HiFiJackOutputAccent: MediaDeckJackAccent {
         required property JackPlugDragArea hitTarget
-        pressedPaint: hitTarget.pressed
+        pressedPaint: hitTarget.pressed || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
         hoverTint: deck.externalHoverOrange
         visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
     }
@@ -2895,7 +2906,7 @@ PanelWindow {
     }
     function plugRestingPosition(name) {
         const pose = plugFittedPose(jackGestureFor(name));
-        return pose ? Qt.point(pose.x, pose.y) : floatingJacks[name];
+        return pose ? Qt.point(pose.x, pose.y) : (internalCordAction.position(name) ?? floatingJacks[name]);
     }
     function jackParkingOffset(housing) {
         const point = housing ? plugRestingPosition(housing.objectName) : null;
@@ -2993,6 +3004,8 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
+        cordMiddleAvailable: !speaker && internalCordAction.available(housing.objectName)
+        onCordMiddleClicked: internalCordAction.trigger(housing.objectName)
         property string cordLevelLight: "idle"
         readonly property color cordGlow: speaker ? "transparent"
             : (enabled && (pressed || pulled)) ? Colors.magenta
@@ -3020,6 +3033,7 @@ PanelWindow {
         pickupMinY: sideRotation !== 0 ? 0 : 6
         pickupAllowed: plugDragLayer.owner === null
         onPullArmed: {
+            if (internalCordAction.trip?.name === housing.objectName) internalCordAction.finish();
             // The source owns input; the preview is ready before leaving it.
             mountAtPress = Qt.point(housing.x + parking.x, housing.y + parking.y);
             plugDragLayer.offset = Qt.point(0, 0);
@@ -3289,6 +3303,11 @@ PanelWindow {
                         visible: height > 1 && !deck.hasContinuousPlugCord(modelData)
                     }
                     HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
+                    MediaDeckJackAccent {
+                        anchors.fill: parent
+                        pressedPaint: true
+                        visible: internalCordAction.tracedHeads.includes(modelData)
+                    }
                 }
             }
         }
@@ -3359,6 +3378,7 @@ PanelWindow {
                 endScale: modelData.endScale
                 startGlow: modelData.startGlow
                 endGlow: modelData.endGlow
+                traceMagenta: modelData.traceMagenta
                 cordRubberEdge: deck.cordRubberEdge
                 cordRubberLight: deck.cordRubberLight
                 cordStrandWidth: deck.cordStrandWidth
@@ -3557,6 +3577,7 @@ PanelWindow {
     MediaDeckRubberLead {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
+        traceMagenta: internalCordAction.tracedCord === objectName
         startGlow: deck.plugCordGlow(jackHousing.objectName)
         endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
         anchors.fill: parent
@@ -4660,6 +4681,7 @@ PanelWindow {
     // tight layouts without adding surface/input space or touching routing.
     component SidecarCable: MediaDeckRubberLead {
         anchors.fill: parent
+        traceMagenta: internalCordAction.tracedCord === objectName
         z: -0.4
         cordRubberEdge: deck.cordRubberEdge
         cordRubberLight: deck.cordRubberLight
@@ -7738,8 +7760,8 @@ PanelWindow {
                     }
                     MediaDeckJackAccent {
                         anchors.fill: parent
-                        pressedPaint: sendGrip.pressed
-                        visible: sendGrip.pressed || sendGrip.containsMouse
+                        pressedPaint: sendGrip.pressed || internalCordAction.tracedHeads.includes(sendPlug.objectName)
+                        visible: pressedPaint || sendGrip.containsMouse
                     }
                 }
                 JackPlugDragArea {

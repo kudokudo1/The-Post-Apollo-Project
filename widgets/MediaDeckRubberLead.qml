@@ -6,6 +6,8 @@ Canvas {
     required property string run
     property color startGlow: "transparent"
     property color endGlow: "transparent"
+    property bool traceMagenta: false
+    onTraceMagentaChanged: if (visible) requestPaint()
     onStartGlowChanged: if (visible) requestPaint()
     onEndGlowChanged: if (visible) requestPaint()
     property real endScale: 1
@@ -112,10 +114,10 @@ Canvas {
 
         // Reuse the rubber cross-section and arc-length samples. At most
         // four small gradient ribbons per end; there is no idle animation.
-        function spill(tint, scale, atStart) {
+        function spill(tint, scale, atStart, tracing = false) {
             if (tint.a <= 0 || Qt.colorEqual(tint, Colors.red) || Qt.colorEqual(tint, "red"))
                 return;
-            const reach = Math.min(total * .37, 34, 30 * scale);
+            const reach = tracing ? total / 2 : Math.min(total * .37, 34, 30 * scale);
             if (reach <= .1) return;
             function at(distance) {
                 let lo = 0, hi = last;
@@ -144,7 +146,10 @@ Canvas {
                 ctx.fillStyle = pigment;
                 ctx.fill();
             }
-            function strength(t) { return tint.a * (1 - t) * (1 - t); }
+            function strength(t) {
+                const falloff = (1 - t) * (1 - t);
+                return tint.a * (tracing ? .33 + .67 * falloff : falloff);
+            }
             for (let band = 0; band < 4; ++band) {
                 const u = band / 4, v = (band + 1) / 4;
                 const near = at(atStart ? reach * u : total - reach * u);
@@ -159,7 +164,14 @@ Canvas {
                 }
             }
         }
-        spill(startGlow, startScale, true);
-        spill(endGlow, endScale, false);
+        if (traceMagenta) {
+            // The same arc-length pigment spans the visible cable now;
+            // both sides meet at a dim (but still magenta) center.
+            spill(Colors.magenta, startScale, true, true);
+            spill(Colors.magenta, endScale, false, true);
+        } else {
+            spill(startGlow, startScale, true);
+            spill(endGlow, endScale, false);
+        }
     }
 }

@@ -24,9 +24,18 @@ PLAYBACK_TARGET = (
 )
 
 
+SINK_TARGET = (
+    '{ "node.name": "post-apollo-output-meter",'
+    ' "node.dont-fallback": true, "node.dont-reconnect": true,'
+    ' "node.dont-move": true, "node.passive": true,'
+    ' "stream.capture.sink": true }'
+)
+
+
 def main(argv):
     playback = len(argv) == 2 and argv[0] == "--playback"
-    if playback:
+    sink = len(argv) == 2 and argv[0] == "--sink"
+    if playback or sink:
         argv = argv[1:]
     if len(argv) != 1 or not re.fullmatch(r"[1-9][0-9]{0,19}", argv[0]):
         return 2
@@ -47,8 +56,8 @@ def main(argv):
     signal.signal(signal.SIGTERM, cancel)
     signal.signal(signal.SIGINT, cancel)
     command = [PW_CAT, "--record", "--target", argv[0], "--properties",
-               PLAYBACK_TARGET if playback else STRICT_TARGET,
-               "--raw", "--format", "s16", "--rate", "16000", "--channels", "2" if playback else "1", "-"]
+               SINK_TARGET if sink else PLAYBACK_TARGET if playback else STRICT_TARGET,
+               "--raw", "--format", "s16", "--rate", "16000", "--channels", "2" if playback or sink else "1", "-"]
     try:
         with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, preexec_fn=guard_parent) as child:

@@ -12,7 +12,20 @@ Scope {
     property string peer: ""
     property string message: ""
     property string state: "idle"
-    readonly property bool ready: observing && state === "ready" && peer !== ""
+    readonly property bool restarting: worker.running && worker.restartOperation
+    readonly property bool ready: observing && !restarting && state === "ready" && peer !== ""
+    property string recoveryNotice: ""
+    readonly property bool canRestartRadio: role === "radio" && ready && !worker.running
+    function restartRadio(expectedPeer) {
+        if (!canRestartRadio || expectedPeer !== peer) return false;
+        recoveryNotice = "";
+        worker.restartOperation = true;
+        worker.ensureOperation = true;
+        worker.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
+            "restart", "radio", "--expected-peer", expectedPeer]);
+        return true;
+    }
     readonly property bool starting: worker.running && worker.ensureOperation
     readonly property bool canStart: observing && !!OutputPolicy.outputTuple(output)
         && (role === "radio" || !!musicFolder) && state !== "existing-unverified"
@@ -26,6 +39,7 @@ Scope {
             args.push("--sink",target.name,"--serial",String(target.serial));
             if (role === "library") args.push("--folder",musicFolder);
         }
+        worker.restartOperation = false;
         worker.ensureOperation = ensure;
         worker.exec(args);
         return true;
@@ -38,9 +52,15 @@ Scope {
         running: player.observing
         onTriggered: player.run(false)
     }
+    Timer {
+        id: recoveryNoticeTimer
+        interval: 5200
+        onTriggered: player.recoveryNotice = ""
+    }
     Process {
         id: worker
         property bool ensureOperation: false
+        property bool restartOperation: false
         stdout: StdioCollector { id: reply }
         onExited: (exitCode, exitStatus) => {
             if (!player.observing) return;
@@ -50,6 +70,10 @@ Scope {
             player.peer = data?.state === "ready" && /^[0-9]+:[0-9]+$/.test(peer) ? peer : "";
             player.state = player.peer ? "ready" : data?.state === "ready" ? "unavailable" : (data?.state || "unavailable");
             player.message = String(data?.message || "Dedicated player could not be verified");
+            if (restartOperation) {
+                player.recoveryNotice = player.message;
+                recoveryNoticeTimer.restart();
+            }
         }
     }
 }

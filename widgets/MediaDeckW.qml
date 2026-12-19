@@ -317,6 +317,38 @@ PanelWindow {
     property string hifiEjectStatus: ""
     readonly property string hifiEjectTicket: hifiEjectCheckAllowed && !hifiEjectProcess.running
         ? hifiEjectVerified : ""
+    property string radioRecoveryArmedPeer: ""
+    readonly property bool radioRecoveryMode: menuOpen && transportMode === "mpd" && splitRadioView
+        && !hifiOutputOpen
+    readonly property bool radioRecoveryArmed: radioRecoveryMode && !!radioRecoveryArmedPeer
+        && radioRecoveryArmedPeer === managedRadio.peer
+    readonly property string deckEjectTicket: radioRecoveryMode
+        ? (managedRadio.canRestartRadio && !splitRadioMpd.activeRequest ? "radio:" + managedRadio.peer : "")
+        : hifiEjectTicket
+    readonly property string radioRecoveryHint: !radioRecoveryMode ? ""
+        : managedRadio.restarting ? "RESTARTING HI-FI RADIO / LIBRARY UNCHANGED"
+        : radioRecoveryArmed ? "PRESS EJECT AGAIN / STOPS CURRENT STATION"
+        : managedRadio.recoveryNotice
+    onRadioRecoveryModeChanged: if (!radioRecoveryMode) radioRecoveryArmedPeer = ""
+    Timer {
+        id: radioRecoveryArmTimer
+        interval: 6000
+        onTriggered: deck.radioRecoveryArmedPeer = ""
+    }
+    function requestDeckEject(ticket) {
+        if (!ticket || ticket !== deckEjectTicket) return false;
+        if (!radioRecoveryMode) return requestHifiEject(ticket);
+        const peer = managedRadio.peer;
+        if (!radioRecoveryArmed) {
+            radioRecoveryArmedPeer = peer;
+            radioRecoveryArmTimer.restart();
+            return true;
+        }
+        if (!managedRadio.restartRadio(peer)) return false;
+        radioRecoveryArmedPeer = "";
+        radioRecoveryArmTimer.stop();
+        return true;
+    }
     function requestHifiEject(ticket) {
         if (!ticket || ticket !== hifiEjectTicket) return false;
         const update = libraryPlayerNeedsUpdate;
@@ -7164,6 +7196,7 @@ PanelWindow {
                            : deck.hifiOutputOpen ? (deck.hifiOutputRows.length
                                ? "B BACK / CHOOSE HI-FI OUTPUT" : "B BACK / NO PHYSICAL OUTPUTS FOUND")
                            : deck.libraryFoldersOpen ? libraryFolders.status
+                           : deck.radioRecoveryHint ? deck.radioRecoveryHint
                            : deck.stationQueueMode ? (deck.pendingStationQueuePlay ? deck.browserStatus
                                : deck.deckQueueRows.length ? "PLAY STATION / X OR MINUS REMOVES" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length

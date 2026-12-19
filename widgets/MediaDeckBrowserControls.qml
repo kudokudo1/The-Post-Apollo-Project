@@ -266,9 +266,10 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: bay.enabled && !!bay.deckHost.hifiEjectTicket
+            readonly property string ejectTicket: bay.deckHost.deckEjectTicket ?? bay.deckHost.hifiEjectTicket ?? ""
+            available: bay.enabled && !!ejectTicket
             property string pressedTicket: ""
-            onPressedChanged: if (pressed) pressedTicket = bay.deckHost.hifiEjectTicket || ""
+            onPressedChanged: if (pressed) pressedTicket = ejectTicket
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
             raisedUnavailableMoldedCap: true
@@ -276,13 +277,19 @@ Item {
             plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
             showLabel: false
             Accessible.role: Accessible.Button
-            Accessible.name: bay.deckHost.libraryPlayerNeedsUpdate
-                ? "Update idle Library player" : "Eject idle Library player"
-            Accessible.description: bay.deckHost.hifiEjectStatus || "Only available for a verified idle older player"
+            Accessible.name: bay.deckHost.radioRecoveryMode
+                ? (bay.deckHost.radioRecoveryArmed ? "Confirm restart Hi-Fi Radio" : "Restart Hi-Fi Radio")
+                : bay.deckHost.libraryPlayerNeedsUpdate ? "Update idle Library player" : "Eject idle Library player"
+            Accessible.description: bay.deckHost.radioRecoveryMode
+                ? "Press twice to restart only Radio and stop its current station; Library is unchanged"
+                : bay.deckHost.hifiEjectStatus || "Only available for a verified idle older player"
             onTriggered: mouseEvent => {
-                const ticket = mouseEvent ? pressedTicket : bay.deckHost.hifiEjectTicket;
-                if (ticket && ticket === bay.deckHost.hifiEjectTicket)
-                    bay.deckHost.requestHifiEject(ticket);
+                const ticket = mouseEvent ? pressedTicket : ejectTicket;
+                if (ticket && ticket === ejectTicket) {
+                    if (typeof bay.deckHost.requestDeckEject === "function")
+                        bay.deckHost.requestDeckEject(ticket);
+                    else bay.deckHost.requestHifiEject(ticket);
+                }
                 pressedTicket = "";
             }
             MediaTransportGlyph {

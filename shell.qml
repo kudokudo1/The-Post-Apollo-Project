@@ -2091,9 +2091,20 @@ PanelWindow {
         dockTopReservation: systemMonitorLead.dockTopReservation
     }
 
+    function widgetLauncherFace(item, panel, bottomAnchored) {
+        if (!item?.visible || !panel?.visible || !panel.screen || !panel.contentItem)
+            return Qt.rect(0, 0, 0, 0);
+        const p = item.mapToItem(panel.contentItem, 0, 0);
+        const offset = bottomAnchored ? panel.screen.height - panel.height - panel.margins.bottom
+            : panel.margins.top;
+        return Qt.rect(panel.margins.left + p.x, offset + p.y, item.width, item.height);
+    }
+
     MediaDeckWidgetPatchBay {
         id: socialAudioPatch
         widgetId: "social"
+        launcherScreen: shellRoot.screen
+        launcherFace: shellRoot.widgetLauncherFace(sessionsButton, shellRoot, false)
         sourceScreen: messagingWindow.screen
         hostVisible: messagingWindow.menuOpen
         face: messagingWindow.audioPatchFace
@@ -2102,6 +2113,8 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: forestAudioPatch
         widgetId: "forest"
+        launcherScreen: shellRoot.screen
+        launcherFace: shellRoot.widgetLauncherFace(forestButton, shellRoot, false)
         sourceScreen: forestWindow.screen
         hostVisible: forestWindow.menuOpen
         face: forestWindow.audioPatchFace
@@ -2111,6 +2124,8 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: hospitalAudioPatch
         widgetId: "hospital"
+        launcherScreen: shellRoot.screen
+        launcherFace: shellRoot.widgetLauncherFace(hospitalButton, shellRoot, false)
         sourceScreen: hospitalWindow.screen
         hostVisible: hospitalWindow.menuOpen
         face: hospitalWindow.audioPatchFace
@@ -2120,6 +2135,8 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: cherryAudioPatch
         widgetId: "cherry"
+        launcherScreen: bottomCenterTrayWindow.screen
+        launcherFace: shellRoot.widgetLauncherFace(hyperVoiceReader.dockButtonItem, bottomCenterTrayWindow, true)
         sourceScreen: hyperVoiceReader.audioPatchWindow.screen
         hostVisible: hyperVoiceReader.menuOpen
         face: hyperVoiceReader.audioPatchFace

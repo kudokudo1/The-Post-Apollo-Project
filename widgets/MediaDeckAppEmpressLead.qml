@@ -122,8 +122,12 @@ PanelWindow {
     property real appReturnProgress: appLooseReturn ? 1 : 0
     Behavior on appReturnProgress { NumberAnimation { duration: 210; easing.type: Easing.InOutCubic } }
 
+    readonly property var closedAppLooseTail: deckOpen && !appOpen && dockOnSource
+        && !appDockMouth && appHomeAvailable
+        ? Cord.launcherTail(appLauncherFace, sourceScreen) : null
+
     screen: sourceScreen
-    visible: fullPatch || appCanTuck || receiverCanTuck || appLooseReturn
+    visible: fullPatch || appCanTuck || receiverCanTuck || appLooseReturn || !!closedAppLooseTail
         || !!deckDockMouth || !!closedPairRoute
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -159,6 +163,13 @@ PanelWindow {
         : appCanTuck || appLooseReturn ? Cord.solve(appGrip.neck, appGrip.outward, tuckedAt, Qt.point(1,0))
         : receiverCanTuck ? Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
         : null
+    MediaDeckRubberLead {
+        objectName: "appControlLauncherLooseCable"
+        readonly property var crop: Cord.bounds(lead.closedAppLooseTail, 6)
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        run: Cord.svg(lead.closedAppLooseTail, x, y)
+        startScale: lead.scaleFactor; endScale: startScale
+    }
     MediaDeckRubberLead {
         objectName: "appControlReceiverEmpressCable"
         readonly property var crop: Cord.bounds(lead.cordRoute, 7)

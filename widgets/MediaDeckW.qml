@@ -5193,18 +5193,20 @@ PanelWindow {
         visible: deck.menuOpen && height > 0 && deck.receiverSocketOverhang >= 3
         clip: true
         enabled: false
-        readonly property int sockets: 6
-        readonly property int socketPitch: Math.floor((deck.receiverBayOpenHeight - 8) / sockets)
-        readonly property int socketHeight: Math.min(17, Math.max(1, socketPitch - 2))
+        readonly property int sockets: 7
+        // Keep the fourth collar at the bay midpoint; animate the clip, not the socket anchors.
+        readonly property real socketPitch: (deck.receiverBayOpenHeight - 8) / sockets
+        readonly property int socketHeight: Math.min(17, Math.max(1, Math.floor(socketPitch) - 2))
 
         Repeater {
             model: receiverSocketBank.sockets
             Image {
                 required property int index
                 objectName: "mediaDeckReceiverFixedSocket_" + index
-                width: Math.min(receiverSocketBank.width, Math.max(4, Math.round(height * .68)))
+                width: Math.min(receiverSocketBank.width, Math.max(2, Math.round(height * 6 / 22)))
                 height: receiverSocketBank.socketHeight
-                y: 4 + index * receiverSocketBank.socketPitch
+                y: (deck.receiverBayOpenHeight - height) / 2
+                   + (index - (receiverSocketBank.sockets - 1) / 2) * receiverSocketBank.socketPitch
                 source: "../assets/icons/hifi-fixed-jack-socket.svg"
                 fillMode: Image.Stretch
                 sourceSize: Qt.size(width * 2, height * 2)

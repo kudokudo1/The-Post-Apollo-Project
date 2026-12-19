@@ -9185,7 +9185,9 @@ PanelWindow {
                     }
                     ControlBayCrease {
                         objectName: "mediaDeckSearchNavigationDivider"
-                        y: browserControls.y + browserControls.searchControlsBottom + 5
+                        // Clear the bottom of the painted Search surround,
+                        // not just the text field's 30 px layout rectangle.
+                        y: browserControls.y + browserControls.searchControlsBottom + 9
                     }
                     ControlBayCrease {
                         objectName: "mediaDeckSelectPlaybackDivider"

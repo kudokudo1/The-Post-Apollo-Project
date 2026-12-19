@@ -71,10 +71,19 @@ ShellRoot {
         readonly property string name: "unrelated"
         readonly property var properties: ({"media.class":"Stream/Output/Audio","object.serial":"116"})
     }
+    QtObject { id: microphoneAudio; property bool muted: false }
+    QtObject {
+        id: microphoneNode
+        readonly property bool ready: true
+        readonly property bool isStream: false
+        readonly property var audio: microphoneAudio
+        readonly property var properties: ({"node.name":"alsa_input.fixture","media.class":"Audio/Source"})
+    }
     QtObject {
         id: fakeBackend
         property bool ready: true
         property var defaultAudioSink: systemSink
+        property var defaultAudioSource: microphoneNode
         property var nodes: ({values:[libraryNode,radioNode,selectedNode,unrelatedNode,weatherNode]})
     }
     QtObject {
@@ -237,10 +246,26 @@ ShellRoot {
                     && !recorderOwner.requestMixerGain(60, ticket)
                     && !recorderOwner.requestMixerMute(ticket, false) && recorderOwner.mixerGainPercent === 30,
                     "closed recorder rejects old control gestures")) return;
-            weatherPort.gainTicket=null;
-            if (!scene.check(!pane.channels.includes("weather"),"weather disconnect")) return;
-            fakeBackend.defaultAudioSink=null;
-            if (!scene.check(!pane.channels.includes("system"),"missing default output")) return;
+            const slots = pane.channels.join(",");
+            const wxMute = scene.find(pane, "mediaDeckPx6Mute_weather");
+            const sysMute = scene.find(pane, "mediaDeckPx6Mute_system");
+            const mic = scene.find(pane.readout, "mediaDeckPx6MicrophoneStatus");
+            if (!scene.check(mic?.visible && pane.microphoneStatus === "ready", "visible read-only microphone status")) return;
+            microphoneAudio.muted = true;
+            if (!scene.check(pane.microphoneStatus === "muted", "microphone muted status")) return;
+            fakeBackend.defaultAudioSource = null;
+            weatherPort.gainTicket = null;
+            explicitOwner.chosen = null;
+            fakeBackend.defaultAudioSink = null;
+            pane.libraryPeer = "";
+            pane.radioPeer = "";
+            if (!scene.check(mic.visible && pane.microphoneStatus === "unavailable"
+                    && pane.channels.join(",") === slots
+                    && [lib,rad,rec,emp,wx,sys].every(f => f.visible && !f.enabledSlider)
+                    && !wxMute.interactive && !sysMute.interactive, "offline positions persist without controls")) return;
+            fakeBackend.defaultAudioSink = systemSink;
+            if (!scene.check(sys === scene.find(pane, "mediaDeckPx6Fader_system") && sys.enabledSlider
+                   && pane.channels.join(",") === slots, "same System strip reactivates")) return;
             pane.monitoring=false;
             if (!scene.check(pane.channels.length===0 && pane.audioNodes.length===0,"closed cleanup")) return;
             console.info("PX6_CHANNEL_VOLUME_AND_SCOPE_PASS");

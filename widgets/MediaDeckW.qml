@@ -44,6 +44,12 @@ PanelWindow {
         ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
             systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
     property bool systemMonitorLeadDrawn: false
+    // Supplied by the desktop for this output only. The deck itself is
+    // placed inside the bar's exclusive zone; its drag preview ignores it.
+    property real desktopTopReservation: 0
+    readonly property real dragScreenTop: margins.top + Math.max(0, desktopTopReservation)
+    readonly property bool systemMonitorPlugInHand:
+        plugDragLayer.grab?.housing.objectName === mixerTopJack.objectName
     function activatePx6OutputJack() {
         if (systemMixerAvailable) { systemMixerOpenRequested(); return; }
         toggleHifiOutput();
@@ -2186,39 +2192,8 @@ PanelWindow {
         HiFiJackArtwork { width: parent.width; height: deck.jackHeadHeight }
     }
 
-    component HiFiJackPlugFace: Item {
-        property string grainObjectName: ""
-        readonly property int status: plugArtwork.status
-        Item {
-            y: 6
-            width: parent.width
-            height: Math.max(0, parent.height - y)
-            clip: true
-            HiFiJackArtwork {
-                id: plugArtwork
-                y: -parent.y
-                width: parent.width
-                height: deck.jackHeadHeight
-            }
-        }
-        PlasticGrain {
-            objectName: grainObjectName
-            anchors.fill: parent
-            visible: parent.status === Image.Ready
-            strength: 0.11
-            density: 0.075
-            mottleStrength: 0.040
-            // Restrict grain to the plastic; keep the metal and cord clear.
-            clipPolygons: [
-                [[4.8, 6.6], [25.2, 6.6], [27, 9.5], [27, 26.8],
-                 [22.8, 32], [7.2, 32], [3, 26.8], [3, 9.5]],
-                [[10.4, 33], [19.6, 33], [19.75, 36.6], [18.68, 38.5],
-                 [19.52, 40.1], [18.42, 41.85], [19.16, 43.7], [18.88, 45.9],
-                 [11.12, 45.9], [10.84, 43.7], [11.58, 41.85], [10.48, 40.1],
-                 [11.32, 38.5], [10.25, 36.6]]
-            ]
-        }
-
+    component HiFiJackPlugFace: MediaDeckJackBarrel {
+        naturalHeadHeight: deck.jackHeadHeight
     }
 
     component HiFiJackOutputAccent: Canvas {
@@ -2336,7 +2311,8 @@ PanelWindow {
         property int cordLength: 0
         property bool pickerAvailable: false
         property point pressInLayer
-        property bool leftHeld: false
+        property point mountAtPress
+        property bool pastThreshold: false
         readonly property bool pulled: plugDragLayer.grab === jackGesture
         signal pickOutput()
         acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
@@ -2344,24 +2320,33 @@ PanelWindow {
         preventStealing: true
         cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         function endPull() {
-            leftHeld = false;
-            if (pulled) plugDragLayer.grab = null;
+            if (plugDragLayer.owner === jackGesture) plugDragLayer.owner = null;
+            pastThreshold = false;
         }
         onPressed: mouse => {
-            leftHeld = mouse.button === Qt.LeftButton && mouse.y >= 6;
-            if (mouse.button === Qt.LeftButton && !leftHeld) {
+            if (mouse.button !== Qt.LeftButton) return;
+            if (mouse.y < 6 || plugDragLayer.owner !== null) {
                 mouse.accepted = false;
                 return;
             }
-            if (leftHeld) pressInLayer = mapToItem(plugDragLayer, mouse.x, mouse.y);
+            // The small source hit area retains the compositor grab. Map the
+            // input-empty artwork layer now, not on movement into another app.
+            pressInLayer = mapToItem(plugDragLayer, mouse.x, mouse.y);
+            mountAtPress = Qt.point(housing.x, housing.y);
+            pastThreshold = false;
+            plugDragLayer.offset = Qt.point(0, 0);
+            plugDragLayer.owner = jackGesture;
         }
         onPositionChanged: mouse => {
-            if (!leftHeld || !(pressedButtons & Qt.LeftButton)) return;
+            if (plugDragLayer.owner !== jackGesture) return;
             const p = mapToItem(plugDragLayer, mouse.x, mouse.y);
             const dx = p.x - pressInLayer.x, dy = p.y - pressInLayer.y;
-            if (!pulled && dx * dx + dy * dy < 25) return;
-            plugDragLayer.offset = Qt.point(dx, dy);
-            plugDragLayer.grab = jackGesture;
+            if (!pastThreshold && dx * dx + dy * dy < 25) return;
+            // The head and both cable strands use the same offset, even if
+            // the deck's original mount shifts under the hand mid-gesture.
+            plugDragLayer.offset = Qt.point(mountAtPress.x + dx - housing.x,
+                mountAtPress.y + dy - housing.y);
+            pastThreshold = true;
         }
         onReleased: mouse => { if (mouse.button === Qt.LeftButton) endPull(); }
         onCanceled: endPull()
@@ -2374,7 +2359,8 @@ PanelWindow {
         objectName: "mediaDeckJackPullPreview"
         anchors.fill: parent
         enabled: false
-        property JackPlugDragArea grab: null
+        property JackPlugDragArea owner: null
+        readonly property JackPlugDragArea grab: owner?.pastThreshold ? owner : null
         property point offset: Qt.point(0, 0)
         readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead
             : hifiPatchLead.beingPulled ? hifiPatchLead : null
@@ -2387,7 +2373,7 @@ PanelWindow {
         id: fullScreenPlugPreview
         objectName: "mediaDeckFullScreenPlugPreview"
         screen: deck.screen
-        visible: !!deck.screen && deck.menuOpen && plugDragLayer.grab !== null
+        visible: !!deck.screen && deck.menuOpen && plugDragLayer.owner !== null
         anchors { top: true; left: true; bottom: true; right: true }
         color: "transparent"
         focusable: false
@@ -2400,7 +2386,7 @@ PanelWindow {
             anchors.fill: parent
             readonly property var localLead: plugDragLayer.cableInHand
             run: localLead?.run ?? ""
-            pathShift: Qt.point(deck.margins.left, deck.margins.top)
+            pathShift: Qt.point(deck.margins.left, deck.dragScreenTop)
             startScale: localLead?.startScale ?? 1
             endScale: localLead?.endScale ?? 1
             cordRubberEdge: deck.cordRubberEdge
@@ -2411,7 +2397,8 @@ PanelWindow {
             active: plugDragLayer.grab !== null
             readonly property var grab: plugDragLayer.grab
             x: deck.margins.left + (grab?.housing.x ?? 0) + plugDragLayer.offset.x
-            y: deck.margins.top + (grab?.housing.y ?? 0) + plugDragLayer.offset.y
+            y: deck.dragScreenTop + (grab?.housing.y ?? 0) + plugDragLayer.offset.y
+            objectName: "mediaDeckPulledAssembly"
             width: grab?.housing.width ?? 0
             height: grab?.housing.height ?? 0
             sourceComponent: Item {

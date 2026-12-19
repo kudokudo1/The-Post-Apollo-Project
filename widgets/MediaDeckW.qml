@@ -6331,6 +6331,79 @@ PanelWindow {
         }
     }
 
+    // A latched-open key retains its physical travel. Yellow is molded
+    // into the plastic; only the seam and notch emit magenta.
+    component SidecarOpenerCap: Rectangle {
+        id: cap
+        required property MouseArea opener
+        required property string faceId
+        required property real overhang
+        required property bool latched
+        readonly property bool openInk: opener.enabled && latched
+        readonly property bool hoverAccent: opener.enabled && opener.containsMouse && !opener.pressed
+        width: opener.width
+        height: opener.height
+        x: opener.capInset ? Math.min(5, overhang) : 0
+        radius: 3
+        color: openInk ? Qt.tint(deck.recorderPlatterMid, Qt.alpha(Colors.yellow, .68)) : deck.recorderPlatterMid
+        border.color: openInk ? Colors.magenta : deck.sideKeyMoldedRim
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: cap.openInk ? Qt.tint(deck.recorderPlatterLight, Qt.alpha(Colors.yellow, .65))
+                                   : deck.recorderPlatterLight
+            }
+            GradientStop { position: .55; color: cap.color }
+            GradientStop {
+                position: 1
+                color: cap.openInk ? Qt.tint(deck.recorderPlatterShade, Qt.alpha(Colors.yellow, .47))
+                                   : deck.recorderPlatterShade
+            }
+        }
+        ExternalContactShadow {
+            objectName: cap.faceId + "ContactShadow"
+            corner: cap.radius
+            offsetX: .65
+            offsetY: 1.6
+            opacity: .58
+        }
+        ExternalHoverBleed {
+            objectName: cap.faceId + "HoverBleed"
+            corner: cap.radius
+            pressedPaint: cap.openInk || cap.opener.pressed
+            fillFace: !cap.openInk
+            visible: cap.opener.enabled && (cap.hoverAccent || pressedPaint)
+        }
+        SidecarOpenerFaceShadow {
+            objectName: cap.faceId + "FaceShadow"
+            seamX: cap.overhang - cap.x
+            corner: cap.radius
+        }
+        Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+        Rectangle {
+            id: notch
+            objectName: cap.faceId + "Notch"
+            x: 2
+            y: 4
+            width: 1
+            height: parent.height - 8
+            radius: .5
+            color: !cap.opener.enabled ? deck.recorderPlatterLip
+                : cap.opener.capInset ? Colors.magenta
+                : cap.opener.containsMouse ? deck.externalHoverOrange : Colors.cyan
+            opacity: !cap.opener.enabled ? .4 : cap.openInk ? 1 : .95
+            ExternalHoverBleed {
+                objectName: cap.faceId + "NotchGlow"
+                anchors.leftMargin: -falloff - 1
+                anchors.rightMargin: -falloff - 1
+                corner: notch.radius
+                fillFace: false
+                pressedPaint: true
+                visible: cap.openInk
+            }
+        }
+    }
+
     MouseArea {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
@@ -6357,52 +6430,12 @@ PanelWindow {
         Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
         onClicked: deck.toggleSideMixer()
 
-        Rectangle {
-            id: sideMixerCap
+        SidecarOpenerCap {
             objectName: "mediaDeckSideMixerKeyCap"
-            ExternalContactShadow {
-                objectName: "mediaDeckPx6SideKeyContactShadow"
-                corner: 3
-                offsetX: 0.65
-                offsetY: 1.6
-                opacity: 0.58
-            }
-            width: parent.width
-            height: parent.height
-            x: sideMixerKey.capInset ? Math.min(5, deck.mixerKeyOverhang) : 0
-            radius: 3
-            readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
-            color: deck.recorderPlatterMid
-            border.color: deck.sideKeyMoldedRim
-            gradient: Gradient {
-                GradientStop { position: 0; color: deck.recorderPlatterLight }
-                GradientStop { position: 0.55; color: sideMixerCap.color }
-                GradientStop { position: 1; color: deck.recorderPlatterShade }
-            }
-            ExternalHoverBleed {
-                objectName: "mediaDeckPx6SideKeyHoverBleed"
-                corner: parent.radius
-                pressedPaint: sideMixerKey.pressed
-                visible: sideMixerKey.enabled && (parent.hoverAccent || pressedPaint)
-            }
-            SidecarOpenerFaceShadow {
-                objectName: "mediaDeckPx6SideKeyFaceShadow"
-                seamX: deck.mixerKeyOverhang - parent.x
-                corner: parent.radius
-            }
-            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
-            Rectangle {
-                x: 2
-                y: 4
-                width: 1
-                height: parent.height - 8
-                radius: 0.5
-                objectName: "mediaDeckPx6SideKeyNotch"
-                color: !sideMixerKey.enabled ? deck.recorderPlatterLip
-                    : sideMixerKey.capInset ? Colors.magenta
-                    : sideMixerKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
-                opacity: !sideMixerKey.enabled ? 0.4 : sideMixerKey.capInset && !sideMixerKey.pressed ? 0.82 : 0.95
-            }
+            opener: sideMixerKey
+            faceId: "mediaDeckPx6SideKey"
+            overhang: deck.mixerKeyOverhang
+            latched: deck.sideMixerOpen
         }
     }
 
@@ -6430,52 +6463,12 @@ PanelWindow {
         Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
         onClicked: deck.toggleReceiverBay()
 
-        Rectangle {
-            id: receiverBayKeyCap
+        SidecarOpenerCap {
             objectName: "mediaDeckReceiverBayKeyCap"
-            ExternalContactShadow {
-                objectName: "mediaDeckReceiverBayKeyContactShadow"
-                corner: 3
-                offsetX: 0.65
-                offsetY: 1.6
-                opacity: 0.58
-            }
-            width: parent.width
-            height: parent.height
-            x: receiverBayKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
-            radius: 3
-            readonly property bool hoverAccent: receiverBayKey.enabled && receiverBayKey.containsMouse && !receiverBayKey.pressed
-            color: deck.recorderPlatterMid
-            border.color: deck.sideKeyMoldedRim
-            gradient: Gradient {
-                GradientStop { position: 0; color: deck.recorderPlatterLight }
-                GradientStop { position: 0.55; color: receiverBayKeyCap.color }
-                GradientStop { position: 1; color: deck.recorderPlatterShade }
-            }
-            ExternalHoverBleed {
-                objectName: "mediaDeckReceiverBayKeyHoverBleed"
-                corner: parent.radius
-                pressedPaint: receiverBayKey.pressed
-                visible: receiverBayKey.enabled && (parent.hoverAccent || pressedPaint)
-            }
-            SidecarOpenerFaceShadow {
-                objectName: "mediaDeckReceiverBayKeyFaceShadow"
-                seamX: deck.sideKeyOverhang - parent.x
-                corner: parent.radius
-            }
-            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
-            Rectangle {
-                x: 2
-                y: 4
-                width: 1
-                height: parent.height - 8
-                radius: 0.5
-                objectName: "mediaDeckReceiverBayKeyNotch"
-                color: !receiverBayKey.enabled ? deck.recorderPlatterLip
-                    : receiverBayKey.capInset ? Colors.magenta
-                    : receiverBayKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
-                opacity: !receiverBayKey.enabled ? 0.4 : receiverBayKey.capInset && !receiverBayKey.pressed ? 0.82 : 0.95
-            }
+            opener: receiverBayKey
+            faceId: "mediaDeckReceiverBayKey"
+            overhang: deck.sideKeyOverhang
+            latched: deck.receiverBayOpen
         }
     }
 
@@ -6506,52 +6499,12 @@ PanelWindow {
         Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleRightSidePanel() }
         onClicked: deck.toggleRightSidePanel()
 
-        Rectangle {
-            id: rightSidePanelCap
+        SidecarOpenerCap {
             objectName: "mediaDeckRightPanelKeyCap"
-            ExternalContactShadow {
-                objectName: "mediaDeckPx7SideKeyContactShadow"
-                corner: 3
-                offsetX: 0.65
-                offsetY: 1.6
-                opacity: 0.58
-            }
-            width: parent.width
-            height: parent.height
-            x: rightSidePanelKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
-            radius: 3
-            readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
-            color: deck.recorderPlatterMid
-            border.color: deck.sideKeyMoldedRim
-            gradient: Gradient {
-                GradientStop { position: 0; color: deck.recorderPlatterLight }
-                GradientStop { position: 0.55; color: rightSidePanelCap.color }
-                GradientStop { position: 1; color: deck.recorderPlatterShade }
-            }
-            ExternalHoverBleed {
-                objectName: "mediaDeckPx7SideKeyHoverBleed"
-                corner: parent.radius
-                pressedPaint: rightSidePanelKey.pressed
-                visible: rightSidePanelKey.enabled && (parent.hoverAccent || pressedPaint)
-            }
-            SidecarOpenerFaceShadow {
-                objectName: "mediaDeckPx7SideKeyFaceShadow"
-                seamX: deck.sideKeyOverhang - parent.x
-                corner: parent.radius
-            }
-            Behavior on x { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
-            Rectangle {
-                x: 2
-                y: 4
-                width: 1
-                height: parent.height - 8
-                radius: 0.5
-                objectName: "mediaDeckPx7SideKeyNotch"
-                color: !rightSidePanelKey.enabled ? deck.recorderPlatterLip
-                    : rightSidePanelKey.capInset ? Colors.magenta
-                    : rightSidePanelKey.containsMouse ? deck.externalHoverOrange : Colors.cyan
-                opacity: !rightSidePanelKey.enabled ? 0.4 : rightSidePanelKey.capInset && !rightSidePanelKey.pressed ? 0.82 : 0.95
-            }
+            opener: rightSidePanelKey
+            faceId: "mediaDeckPx7SideKey"
+            overhang: deck.sideKeyOverhang
+            latched: deck.rightSidePanelOpen
         }
     }
 

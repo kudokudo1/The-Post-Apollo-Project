@@ -3183,21 +3183,39 @@ PanelWindow {
             objectName: "mediaDeckSideMixerScreen"
             visible: !moduleFace.showsTransport
             housingPalette: deck.housingMaterial
-            x: 14
+            x: 10
             y: 43
-            width: moduleFace.width - 28
-            height: 52
-            inset: 8
+            width: moduleFace.width - 20
+            height: Math.max(0, moduleFace.height - y - 12)
+            inset: 7
             fillColor: Colors.dark
             fillOpacity: 1
-            borderColor: Colors.cyan
+            borderColor: moduleFace.recorderPanelInk
             borderOpacity: 0.55
-            HiFiScreenText {
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                text: "SIDE MODULE"
-                color: Colors.cyan
-                font.pixelSize: 10
-                elide: Text.ElideRight
+            Flickable {
+                id: px6ChannelsScroll
+                anchors.fill: parent
+                anchors.margins: 7
+                clip: true
+                contentWidth: width
+                contentHeight: Math.max(height, 55 * (px6ChannelBank.item?.channels.length ?? 0) - 7)
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                Loader {
+                    id: px6ChannelBank
+                    width: px6ChannelsScroll.width
+                    height: px6ChannelsScroll.contentHeight
+                    active: !moduleFace.showsTransport && deck.menuOpen && deck.mixerControlsReady
+                    asynchronous: true
+                    sourceComponent: MediaDeckPx6Channels {
+                        monitoring: deck.menuOpen && deck.mixerControlsReady
+                        libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
+                        radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
+                        empressOwner: deck.transportMode === "mpris" ? deck.empressStream : null
+                        insetPlastic: deck.sliderPlastic
+                    }
+                }
             }
         }
         Item {

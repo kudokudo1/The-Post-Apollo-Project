@@ -2690,12 +2690,12 @@ PanelWindow {
         }
     }
 
-    // One compact, evenly spaced bank. The spare jack is the leftmost position.
-    readonly property real mixerJackOutCenter: sideMixerReveal.width - 17
+    // A right-aligned jack for each channel strip; nothing above the screen.
+    readonly property real mixerJackOutCenter: sideMixerReveal.width - 4 - mixerJackPaintWidth / 2
     readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerReveal.width * 0.28)))
     readonly property real mixerJackPitch: Math.max(0, Math.min(30,
-        (mixerJackOutCenter - (10 + mixerScreenWidth + 3)) / 4.5))
-    readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
+        (sideMixerReveal.width - (10 + mixerScreenWidth + 6)) / 5))
+    readonly property real mixerJackFirstCenter: mixerJackOutCenter - 4 * mixerJackPitch
     readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth, Math.floor(mixerJackPitch - 2)))
 
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
@@ -2764,10 +2764,10 @@ PanelWindow {
         }
     }
 
-    // Five physical input positions are reserved to the left of PX-6 OUT.
+    // Four physical input positions sit to the left of PX-6 OUT.
     // The output jack keeps its placement and is the only live route here.
     Repeater {
-        model: 5
+        model: 4
         delegate: Item {
             id: mixerInputPlug
             required property int index
@@ -2775,7 +2775,7 @@ PanelWindow {
             readonly property real scaleFactor: mixerTopJack.scaleFactor
             width: deck.mixerJackPaintWidth
             height: mixerTopJack.height
-            x: sideMixerReveal.x + deck.mixerJackFirstCenter + (4 - index) * deck.mixerJackPitch - width / 2
+            x: sideMixerReveal.x + deck.mixerJackFirstCenter + (3 - index) * deck.mixerJackPitch - width / 2
             y: sideMixerReveal.y + scaleFactor - height
             z: mixerTopJack.z
             visible: mixerTopJack.visible && width >= 5

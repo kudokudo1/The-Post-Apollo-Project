@@ -4249,7 +4249,11 @@ PanelWindow {
         socketForeground: deck.recorderControlsReady
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
-        mountY: rightSidePanel.y + rightSidePanel.height - 1
+        // Seat at the painted bottom seam; a compact screen may shorten the body,
+        // but must never push the socket or its input area up over the chassis.
+        mountY: rightSidePanel.y + rightSidePanel.height
+        y: mountY
+        height: Math.max(0, Math.min(deck.speakerModuleHeight, deck.speakerScreenBottom - mountY - 2))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
         pickerAvailable: dragAvailable && !rightSidePanel.item?.transport?.scrubbing
@@ -4268,7 +4272,11 @@ PanelWindow {
         socketMount: deck.contentItem
         socketForeground: deck.mixerControlsReady
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
-        mountY: sideMixerReveal.y + sideMixerReveal.height - 1
+        // Seat at the painted bottom seam; a compact screen may shorten the body,
+        // but must never push the socket or its input area up over the chassis.
+        mountY: sideMixerReveal.y + sideMixerReveal.height
+        y: mountY
+        height: Math.max(0, Math.min(deck.speakerModuleHeight, deck.speakerScreenBottom - mountY - 2))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
         pickerLabel: deck.px6ChannelSurface?.exactRecorderInput

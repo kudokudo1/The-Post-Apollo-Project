@@ -15,10 +15,14 @@ PanelWindow {
     property var deckWindow: null
     property real topReservation: 0
     property bool usbCEnabled: false
+    readonly property bool usbCTop: chassis.y >= usbCReceptacle.height - .15
     readonly property bool usbCVisible: usbCEnabled && hostVisible && !!sourceScreen
-        && chassis.width >= 96 && chassis.y >= usbCReceptacle.height - .15
+        && chassis.width >= 96 && (usbCTop
+            || chassis.y + chassis.height + usbCReceptacle.height <= sourceScreen.height)
+    readonly property int usbCAngle: usbCTop ? 180 : 0
     readonly property point usbCAnchor: usbCVisible
-        ? Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2, usbCReceptacle.y)
+        ? Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2,
+                   usbCReceptacle.y + (usbCTop ? 0 : usbCReceptacle.height))
         : Qt.point(-1, -1)
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
     property var launcherScreen: null
@@ -82,11 +86,12 @@ PanelWindow {
         height: bay.sourceScreen === bay.deckWindow?.screen
             ? (bay.deckWindow.usbReceptacleHeight ?? 6.48) : 6.48
         x: bay.chassis.x + bay.chassis.width - 35 - width
-        y: bay.chassis.y - height + .15
+        y: bay.usbCTop ? bay.chassis.y - height + .15 : bay.chassis.y + bay.chassis.height - .15
+        rotation: bay.usbCTop ? 0 : 180
         source: visible ? "../assets/icons/hifi-usbc-receptacle.svg" : ""
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Cherry USB-C receptacle (visual only)"
+        Accessible.name: bay.widgetId + " USB-C receptacle (visual only)"
     }
 
     component HeadInputRegion: Region {

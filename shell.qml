@@ -1555,6 +1555,7 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: forestWindow
                     widgetId: "forest"
+        usbCEnabled: true
                     displayName: "FOREST"
                 }
                 screen: shellRoot.screen
@@ -1913,6 +1914,7 @@ PanelWindow {
                     registry: sharedWidgetRegistry
                     owner: messagingWindow
                     widgetId: "social"
+        usbCEnabled: true
                     displayName: "SOCIAL"
                     geometryMode: "social"
                 }

@@ -42,9 +42,19 @@ PanelWindow {
         ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
             margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
     readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
+    readonly property string systemMonitorJackName: mixerTopJack.objectName
     readonly property point systemMonitorLeadMouthPoint: systemMonitorJackPoint.x < 0
         ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
             systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
+    property var systemExternalCordAction: null
+    property var weatherExternalCordAction: null
+    function externalCordActionFor(name) {
+        return name === mixerTopJack.objectName ? systemExternalCordAction
+            : name === weatherRadioJack?.objectName ? weatherExternalCordAction : null;
+    }
+    function retractExternalCordHead(name, point) {
+        return externalCordActionFor(name) ? internalCordAction.retractLooseTo(name, point) : false;
+    }
     property bool systemMonitorLeadDrawn: false
     property bool weatherRadioLeadDrawn: false
     readonly property var px6ChannelSurface: sideMixerReveal.item?.channelSurface ?? null
@@ -2692,7 +2702,8 @@ PanelWindow {
 
     component HiFiJackOutputAccent: MediaDeckJackAccent {
         required property JackPlugDragArea hitTarget
-        pressedPaint: hitTarget.pressed || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
+        pressedPaint: hitTarget.pressed || hitTarget.externalCordAction?.traceActive === true
+            || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
         hoverTint: deck.externalHoverOrange
         visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
     }
@@ -2881,6 +2892,8 @@ PanelWindow {
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
                     ? recorderTopJack.objectName : ""});
         }
+        for (let i = 0; i < receiverSocketCount; ++i)
+            rows.push(receiverLeftSocketBank.patchRow(i));
         if (hifiSpeakerAux.visible) {
             const home = hifiSpeaker.objectName;
             rows.push({id: "hifi:speaker-aux", role: "out", home,
@@ -3045,8 +3058,13 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
-        cordMiddleAvailable: !speaker && internalCordAction.available(housing.objectName)
-        onCordMiddleClicked: internalCordAction.trigger(housing.objectName)
+        readonly property var externalCordAction: deck.externalCordActionFor(housing.objectName)
+        cordMiddleAvailable: !speaker && (externalCordAction?.actionAvailable(false)
+            || internalCordAction.available(housing.objectName))
+        onCordMiddleClicked: {
+            if (externalCordAction?.actionAvailable(false)) externalCordAction.cordAction(false);
+            else internalCordAction.trigger(housing.objectName);
+        }
         property string cordLevelLight: "idle"
         readonly property color cordGlow: speaker ? "transparent"
             : (enabled && (pressed || pulled)) ? Colors.magenta
@@ -3351,6 +3369,7 @@ PanelWindow {
                         anchors.fill: parent
                         pressedPaint: true
                         visible: internalCordAction.tracedHeads.includes(modelData)
+                            || deck.externalCordActionFor(modelData)?.traceActive === true
                     }
                 }
             }
@@ -7906,21 +7925,22 @@ PanelWindow {
     }
 
     readonly property int receiverEmpressInputIndex: receiverSocketCount - 1
+    readonly property string receiverEmpressSocketId: "receiver:empress-in"
+    property string receiverEmpressPatchOccupant: ""
     readonly property string empressPatchSourceId: transportMode === "mpris"
         && empressStream?.ticket && empressStream?.chosen && empressStream?.audio
         ? String(empressStream.chosen.properties?.["object.serial"] ?? "") : ""
-    readonly property point receiverEmpressInputPort: receiverReveal >= .995 && receiverLeftSocketBank.visible
-        ? Qt.point(margins.left + receiverLeftSocketBank.x + receiverLeftSocketBank.width
-            - receiverSocketNativeWidth * receiverSocketBank.socketScale / 2,
-            dragScreenTop + receiverSocketBank.socketCenter(receiverEmpressInputIndex).y) : Qt.point(-1,-1)
-    readonly property real receiverEmpressInputLipX: receiverEmpressInputPort.x
-        - receiverSocketNativeWidth * receiverSocketBank.socketScale * 5 / 12
+    readonly property var receiverEmpressPatchRow: receiverLeftSocketBank.patchRow(receiverEmpressInputIndex)
+    readonly property point receiverEmpressInputPort: receiverEmpressPatchRow.visible
+        ? receiverEmpressPatchRow.point : Qt.point(-1, -1)
+    readonly property real receiverEmpressInputLipX: receiverEmpressPatchRow.visible
+        ? receiverEmpressPatchRow.jointPoint.x : -1
     readonly property rect receiverEmpressRecorderBody: recorderControlsReady
         ? Qt.rect(margins.left + rightSidePanel.x, dragScreenTop + rightSidePanel.y,
             rightSidePanel.width, rightSidePanel.height) : Qt.rect(0,0,0,0)
 
-    // The other Receiver wall gets the same metal bank, reflected across
-    // the case. It has no assigned signals, jack gestures, or drop targets.
+    // The mirrored wall is also a visual patch bank. A seat does not
+    // bind audio: only the existing bottom EMP position has a named purpose.
     Item {
         id: receiverLeftSocketBank
         objectName: "mediaDeckReceiverLeftSocketBank"
@@ -7931,6 +7951,23 @@ PanelWindow {
         visible: receiverSocketBank.visible && width >= 3
         clip: true
         enabled: false
+        readonly property real collarWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
+        function patchRow(index) {
+            const emp = index === deck.receiverEmpressInputIndex;
+            const left = deck.margins.left + x + width - collarWidth;
+            const center = deck.dragScreenTop + receiverSocketBank.socketCenter(index).y;
+            const half = receiverSocketBank.socketHeight / 2;
+            const painted = visible && collarWidth > 0 && width + .01 >= collarWidth
+                && center - half >= deck.dragScreenTop + y - .01
+                && center + half <= deck.dragScreenTop + y + height + .01;
+            return {id: emp ? deck.receiverEmpressSocketId : "receiver:left-" + (index + 1),
+                point: Qt.point(left + collarWidth / 2, center),
+                // The outboard face is half a native pixel inside the SVG.
+                jointPoint: Qt.point(left + collarWidth / 12, center),
+                angle: 90, visible: painted && deck.receiverReveal >= .995, painted,
+                role: emp ? "control" : "unassigned", speakerClear: false,
+                occupant: emp ? deck.receiverEmpressPatchOccupant : ""};
+        }
 
         Repeater {
             model: receiverSocketBank.sockets

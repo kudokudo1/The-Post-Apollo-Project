@@ -97,12 +97,22 @@ ShellRoot {
                 const radSeat=rad.receiverMouth;
                 if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1),
                         "all three patch runs are opaque, including inactive sources")) return;
+                const deckOut = h.find(deck.contentItem, "mediaDeckUnderbodyFreeLead");
+                const deckOutPath = deckOut?.run;
+                const deckOutFreePlug = h.find(deck.contentItem, "mediaDeckUnderbodyFreePlug");
                 if (!h.check(lib.selected && lib.socketId==="receiver:send-1" && lib.inputSlot===1
-                        && !deck.hasContinuousPlugCord("mediaDeckUnderbodyJack"),"Library uses its own send, not Deck Out")) return;
+                        && lib.targetSocketId==="px6:lib-in"
+                        && lib.targetPlugName==="mediaDeckPx6TopInputPlug_3",
+                        "Library uses its dedicated Receiver send and PX-6 LIB input")) return;
+                if (!h.check(deckOut && deckOutFreePlug
+                        && (deck.hifiTailFits ? !!deckOutPath && deckOut.visible && deckOutFreePlug.visible
+                            : !deckOutPath && !deckOutFreePlug.visible),
+                        "Deck Out uses its separate hanging end, only when it fits")) return;
                 deck.catalogSource="radio-browser";
                 if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1)
                         && rad.selected && !lib.selected && rad.socketId==="receiver:send-2"
-                        && rad.inputSlot===2 && rad.receiverMouth===radSeat && lib.receiverMouth===libSeat,
+                        && rad.inputSlot===2 && rad.receiverMouth===radSeat && lib.receiverMouth===libSeat
+                        && deckOut.run===deckOutPath,
                         "Radio changes neither opacity nor patch endpoints")) return;
                 deck.catalogSource="local-mpd";
                 if (!h.check(lib.selected && lib.receiverMouth===libSeat && rad.receiverMouth===radSeat

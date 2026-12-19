@@ -159,7 +159,9 @@ ShellRoot {
                 const gain = h.find(deck.contentItem,"mediaDeckOwnedGain");
                 if (!h.require(engraved && streamFooter && gain
                         && engraved.visible === (mode === "mpd") && streamFooter.visible === (mode === "mpris")
-                        && engraved.text === "SELECT ≠ LOAD ≠ PLAY" && engraved.outerStrength === 0
+                        && engraved.text === (["local-mpd","radio-browser"].includes(deck.catalogSource)
+                            ? "A SELECT + LOAD  /  X SELECT" : "SELECT ≠ LOAD ≠ PLAY")
+                        && engraved.outerStrength === 0
                         && engraved.y + engraved.height === streamFooter.y + streamFooter.height + 3
                         && engraved.mapToItem(frame,0,0).y >= gain.mapToItem(frame,0,gain.height).y
                         && engraved.mapToItem(frame,0,engraved.height).y < frame.height,
@@ -299,14 +301,21 @@ ShellRoot {
                 }
                 const modeRow = h.find(deck.contentItem,"mediaDeckModeRow");
                 const searchRow = h.find(deck.contentItem,"mediaDeckSearchRow");
+                const displayEnd = display.mapToItem(frame,0,display.height).y;
+                const cassetteAt = cassette.mapToItem(frame,0,0);
+                const cassetteEnd = cassetteAt.y + cassette.height;
+                const modeAt = modeRow?.mapToItem(frame,0,0);
                 if (!h.require(modeRow && searchRow && modeRow.y === 11
                         && searchRow.mapToItem(modeRow.parent,0,0).y === 49
                         && !h.find(deck.contentItem,"mediaDeckEngravedControls")
-                        && h.rect(display,frame) === ("14 70 " + (frame.width-28) + " 217")
-                        && h.rect(cassette,frame) === ("14 301 " + (frame.width-28) + " 168")
-                        && Math.round(modeRow.mapToItem(frame,0,0).y) === 504
-                        && frame.height === 910,
-                        "only the inter-screen gap and overall chassis gain four pixels")) return;
+                        && display.mapToItem(frame,0,0).x === 14 && cassetteAt.x === 14
+                        && display.width === frame.width-28 && cassette.width === frame.width-28
+                        && display.height > 0 && cassette.height > 0
+                        && cassetteAt.y - displayEnd === deck.sectionSpacing + 4
+                        && modeAt.y - cassetteEnd === 14 + modeRow.y + deck.sectionSpacing
+                            + deck.receiverBayHeight + deck.receiverBayGap
+                        && frame.height === deck.chassisHeight && frame.height <= deck.screen.height,
+                        "four extra pixels between the screens; Receiver and fitted controls stay inside the case")) return;
                 console.info("HIFI_SCREEN_GAP_FOUR_PASS", mode, frame.width, frame.height,
                     h.rect(display,frame), h.rect(cassette,frame));
                 const lamps = h.find(deck.contentItem,"mediaDeckBrowserViewLamps");
@@ -497,8 +506,35 @@ ShellRoot {
                         keyInput.mouseClick(cycleKey, 1, 1);
                         if (!h.require(deck.navigationZone === 1, "blank shoulder corner cannot hit Y")) return;
                         keyInput.mouseClick(cycleKey, cycleKey.width/2, cycleKey.height/2);
-                        if (!h.require(deck.navigationZone === 2 && viewLamps[2].lit && !keys[2].available
-                                && deck.browserLoadCandidate === null, "Now does not queue a hidden staged item")) return;
+                        const combined = ["local-mpd","radio-browser"].includes(source);
+                        const cueKey = combined ? selectKey : loadKey;
+                        const beforeHiddenAttempt = JSON.stringify([controller.snapshot?.loaded, controller.snapshot?.session]);
+                        if (!h.require(deck.navigationZone === 2 && viewLamps[2].lit && !cueKey.available
+                                && deck.browserLoadCandidate === null && deck.highlightedLoadCandidate === null,
+                                "Now exposes neither a staged nor highlighted load target")) return;
+                        // The old X LOAD key is now X SELECT in Library/Radio.
+                        // Exercise both face controls without treating selection as playback.
+                        let hiddenCue = false;
+                        const observeCue = () => {
+                            if (deck.pendingLoadController || ["load","play"].includes(controller.pendingAction))
+                                hiddenCue = true;
+                        };
+                        deck.pendingLoadControllerChanged.connect(observeCue);
+                        controller.pendingActionChanged.connect(observeCue);
+                        try {
+                            observeCue();
+                            keyInput.mouseClick(selectKey,selectKey.width/2,selectKey.height/2);
+                            keyInput.mouseClick(loadKey,loadKey.width/2,loadKey.height/2);
+                            observeCue();
+                        } finally {
+                            controller.pendingActionChanged.disconnect(observeCue);
+                            deck.pendingLoadControllerChanged.disconnect(observeCue);
+                        }
+                        if (!h.require(!hiddenCue && beforeHiddenAttempt ===
+                                JSON.stringify([controller.snapshot?.loaded, controller.snapshot?.session]),
+                                "Now face keys cannot load or play a hidden result")) return;
+                        console.info("HIFI_NOW_NO_HIDDEN_CUE_PASS");
+                        controller.snapshot = Object.assign({}, stored, {selection: staged});
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
                         if (!h.require(deck.navigationZone === 1 && viewLamps[1].lit && deck.browserLoadCandidate.id === staged.id,
                                 "Back returns to Results and preserves staging")) return;
@@ -507,7 +543,7 @@ ShellRoot {
                                 "A stale selection from another source cannot load")) return;
                         keyInput.mouseClick(keys[1], keys[1].width/2, keys[1].height/2);
                         if (!h.require(deck.navigationZone === 0 && viewLamps[0].lit && deck.browserLoadCandidate === null
-                                && !keys[2].available && deck.catalogSource === source
+                                && !cueKey.available && deck.highlightedLoadCandidate === null && deck.catalogSource === source
                                 && deck.pendingLoadController === null,
                                 "Back preserves source and loading authority")) return;
                         controller.snapshot = stored;
@@ -533,8 +569,15 @@ ShellRoot {
                     if (!h.require(deck.mask.x === frame.x && deck.mask.y === frame.y
                             && deck.mask.width === frame.width && deck.mask.height === frame.height,
                             "cast margins are excluded from input")) return;
-                    console.info("HIFI_CAST_CUT", mode, cast.corner, cast.cornerRise, frame.x, frame.y,
-                                 frame.width, frame.height);
+                    // grabToImage samples the Canvas's local pixels before its
+                    // Loader position/scale, not the deck root's frame position.
+                    const castHull = cast.frame;
+                    if (!h.require(castHull.x === deck.castLeft && castHull.y === frame.y
+                            && castHull.width === frame.width
+                            && castHull.height === deck.reservedReceiverChassisHeight,
+                            "raw cast preserves the mounted frame size and Canvas-relative origin")) return;
+                    console.info("HIFI_CAST_CUT", mode, cast.corner, cast.cornerRise, castHull.x, castHull.y,
+                                 castHull.width, castHull.height);
                     if (!cast.grabToImage(image => {
                         const saved = image.saveToFile(Quickshell.env("HIFI_SCREEN_GLOW_OUT")
                                                     + "/" + mode + "-cast-contact.png");

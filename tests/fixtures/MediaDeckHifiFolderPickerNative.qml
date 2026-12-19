@@ -6,6 +6,9 @@ import "widgets"
 ShellRoot {
     id: root
     property int stage: 0
+    // Time out a stalled transition, not a fixture that keeps progressing
+    // through native process launches and compositor startup on a busy host.
+    onStageChanged: deadline.restart()
     property string initial: Quickshell.env("HIFI_PICKER_INITIAL")
     property string selected: Quickshell.env("HIFI_PICKER_SELECTED")
     property string lastError: ""
@@ -44,8 +47,9 @@ ShellRoot {
         if (!ok) { console.error("HIFI_FOLDER_FAIL",stage,message); Qt.exit(1) }
         return ok
     }
-    Timer { interval: 11000; running: true; onTriggered: root.check(false,"timed out") }
+    Timer { id: deadline; interval: 11000; running: true; onTriggered: root.check(false,"no progress waiting for this lifecycle step") }
     Timer {
+        id: probe
         interval: 80; running: true; repeat: true
         onTriggered: {
             const rail=root.find(deck.contentItem,"mediaDeckHifiSetup")
@@ -100,13 +104,17 @@ ShellRoot {
                 root.invokeFolder(button); root.stage++
             } else if (root.stage===7 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.initial && root.calls===0,"can reopen after cancellation and choose")) return
+                if (!root.check(!deck.libraryFoldersOpen && deck.libraryDirectoryRoot === root.initial,
+                    "the accepted chooser finishes at the original root before re-opening")) return
                 button.leftClicked(null)
+                if (!root.check(deck.libraryFoldersOpen,
+                    "Folder opens the returned chooser root")) return
                 root.stage = 9
             } else if (root.stage === 9) {
                 const folder = deck.libraryFolderRows.findIndex(row => row.title === "Albums café")
                 if (folder < 0) return
-                deck.highlightLibraryFolder(folder)
-                deck.openLibraryFolderRow()
+                if (!root.check(deck.highlightLibraryFolder(folder) && deck.openLibraryFolderRow(),
+                    "the selected nested directory is requested")) return
                 root.stage = 10
             } else if (root.stage === 10) {
                 if (!deck.libraryFolderRows.some(row => row.title === "Vol 1")) return
@@ -116,6 +124,10 @@ ShellRoot {
                     "Show tracks hands off the exact nested directory without issuing Play")) return
                 deck.splitHifiPlayers=false
                 if (!root.check(!rail.canChooseFolder, "the playing legacy owner remains protected")) return
+                // Qt.quit() is asynchronous. Do not replay the accepted action
+                // after its first invocation already closed the browser.
+                probe.stop()
+                deadline.stop()
                 console.info("HIFI_FOLDER_PICKER_MOUNTED_PASS")
                 Qt.quit()
             }

@@ -2188,8 +2188,13 @@ PanelWindow {
 
     // Both sidecars use the same chassis when there is space for the pair.
     property bool mixerShiftLatched: false
+    // A physical Select press; routing and settings owners can bind later.
+    signal mixerSelectActivated()
     // Scope is only the PX-6 FX bank. The mixer has no DSP stage yet.
     property bool mixerFxBypassed: false
+    // Presets belong to the deck, not the asynchronously unloaded PX-6 face.
+    // No audio backend currently consumes them.
+    property var mixerEqPresets: ({})
     property bool sideMixerOpen: false
     property real mixerSlide: sideMixerOpen ? 1 : 0
     Behavior on mixerSlide {
@@ -4136,8 +4141,8 @@ PanelWindow {
         }
     }
 
-    // The lower edge tab is a hinged lever. Only its tip moves down;
-    // no cap retracts into the case. The two positions survive re-opening PX-6.
+    // The wall notch and hit area stay registered. The cap rocks in
+    // depth, with the near facet swapping as the hinge crosses neutral.
     MouseArea {
         id: mixerModeTab
         objectName: "mediaDeckPx6LowerSideTab"
@@ -4155,7 +4160,9 @@ PanelWindow {
         onEnabledChanged: if (!enabled && activeFocus) controlKeys.forceActiveFocus(Qt.OtherFocusReason)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         property point pressOrigin: Qt.point(0, 0)
-        readonly property real leverAngle: deck.mixerFxBypassed ? 13 : 0
+        readonly property real leverAngle: deck.mixerFxBypassed ? 34 : -12
+        readonly property bool interactionFeedback: enabled && (containsMouse || pressed)
+        readonly property color interactionTint: pressed ? Colors.magenta : deck.externalHoverOrange
         Accessible.role: Accessible.CheckBox
         Accessible.name: "PX-6 Effects"
         Accessible.description: deck.mixerFxBypassed ? "FX controls bypassed; settings retained" : "FX controls enabled (no processor assigned)"
@@ -4178,59 +4185,92 @@ PanelWindow {
                 toggleFx();
         }
 
-        // Dark fixed seat establishes the pivot independently of the lever.
+        // This is a mechanical pocket, not a moving button well.
         Rectangle {
+            objectName: "mediaDeckPx6FxHingeSeat"
             x: 0; y: 1
-            width: Math.min(7, parent.width)
+            width: parent.width - 2
             height: parent.height - 2
-            radius: 2
-            color: deck.housingMaterial.recess
+            radius: 3.1
+            color: Qt.darker(deck.housingMaterial.recess, 1.3)
+            border.width: 1
             border.color: deck.housingMaterial.edge
+        }
+        Rectangle {
+            x: 2; y: 3
+            width: parent.width - 6
+            height: parent.height - 6
+            radius: 2.2
+            color: "#1b1522"
         }
         Item {
             id: fxLever
             objectName: "mediaDeckPx6FxTiltLever"
-            y: 2
-            width: mixerModeTab.width - 2
-            height: mixerModeTab.height - 4
+            x: 1; y: 3
+            width: mixerModeTab.width - 4
+            height: mixerModeTab.height - 6
             property real tilt: mixerModeTab.leverAngle
-            Behavior on tilt { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-            transform: Rotation { origin.x: 2; origin.y: fxLever.height / 2; angle: fxLever.tilt }
-            ExternalContactShadow {
-                corner: 2.5
-                offsetX: .8
-                offsetY: 1.45
-                opacity: .52
+            readonly property real facetDepth: 1.25 + 3.1 * Math.abs(Math.sin(tilt * Math.PI / 180))
+            readonly property bool lowerEdgeNear: tilt < 0
+            Behavior on tilt { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
+            transform: Rotation {
+                origin.x: fxLever.width / 2
+                origin.y: fxLever.height / 2
+                axis.x: 1; axis.y: 0; axis.z: 0
+                angle: fxLever.tilt
             }
-            Shape {
-                id: mixerTabMolding
-                width: fxLever.height
-                height: fxLever.width
-                anchors.centerIn: parent
-                rotation: 90
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    strokeWidth: .7
-                    strokeColor: mixerModeTab.activeFocus ? "#bbb0c4" : "#82748d"
-                    fillGradient: LinearGradient {
-                        x1: 0; y1: 0; x2: 0; y2: mixerTabMolding.height
-                        GradientStop { position: 0; color: "#aaa1b3" }
-                        GradientStop { position: .31; color: "#71677d" }
-                        GradientStop { position: .8; color: "#4a4058" }
-                        GradientStop { position: 1; color: "#2a1f32" }
-                    }
-                    PathSvg {
-                        path: "M 3 .5 H " + (mixerTabMolding.width - 3)
-                            + " L " + (mixerTabMolding.width - .5) + " 3 V " + (mixerTabMolding.height - .5)
-                            + " H .5 V 3 Z"
-                    }
-                }
+
+            // The far end darkens as the metal rocks into the pocket. Put
+            // the corresponding bevel above or below the face, not beside it.
+            Rectangle {
+                objectName: "mediaDeckPx6FxHingeNearFacet"
+                x: 1
+                y: fxLever.lowerEdgeNear ? parent.height - 1 : 1 - height
+                width: parent.width - 2
+                height: fxLever.facetDepth
+                radius: 1.15
+                color: fxLever.lowerEdgeNear ? "#62596a" : "#a194a9"
             }
             Rectangle {
-                x: 2; y: 2
-                width: 1
-                height: Math.max(0, parent.height - 4)
-                color: "#a08eab"
+                id: fxHingeFace
+                objectName: "mediaDeckPx6FxHingeFace"
+                anchors.fill: parent
+                radius: 2
+                border.width: .75
+                border.color: mixerModeTab.interactionFeedback
+                    ? Qt.tint("#8a7e90", Qt.alpha(mixerModeTab.interactionTint, mixerModeTab.pressed ? .83 : .70))
+                    : mixerModeTab.activeFocus ? "#d0c2d5" : "#8a7e90"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: fxLever.lowerEdgeNear ? "#74697e" : "#d0c7d2" }
+                    GradientStop { position: .27; color: fxLever.lowerEdgeNear ? "#a398ae" : "#a79bac" }
+                    GradientStop { position: .70; color: fxLever.lowerEdgeNear ? "#9e92a7" : "#82768a" }
+                    GradientStop { position: 1; color: fxLever.lowerEdgeNear ? "#c8bece" : "#595064" }
+                }
+                Item {
+                    anchors.fill: parent
+                    clip: true
+                    ExternalHoverBleed {
+                        objectName: "mediaDeckPx6FxHingeHoverBleed"
+                        corner: fxHingeFace.radius
+                        visible: mixerModeTab.interactionFeedback
+                        pressedPaint: mixerModeTab.pressed
+                        fillFace: false
+                        opacity: .78
+                    }
+                }
+                Rectangle {
+                    // Fine horizontal grip cuts, no lamp or power marking.
+                    anchors.centerIn: parent
+                    width: Math.max(3, parent.width - 8)
+                    height: 1
+                    color: "#776b80"
+                    Rectangle {
+                        objectName: "mediaDeckPx6FxHingeGripLip"
+                        y: 1; width: parent.width; height: 1
+                        color: mixerModeTab.interactionFeedback
+                            ? Qt.tint("#b9adbf", Qt.alpha(mixerModeTab.interactionTint, .78)) : "#b9adbf"
+                    }
+                }
             }
         }
     }
@@ -5826,7 +5866,7 @@ PanelWindow {
                 }
             }
 
-            // The physical dial can turn; its setting is deliberately unassigned.
+            // The outer ring turns; the center has its own axial Select switch.
             Item {
                 id: px6Dial
                 objectName: "mediaDeckPx6SelectorDial"
@@ -5879,6 +5919,7 @@ PanelWindow {
                 // Fixed light direction: the cap casts a narrow crescent onto
                 // the metal behind it. The matte face is never shaded over.
                 Canvas {
+                    opacity: px6DialSelect.engaged ? .44 : 1
                     id: px6DialContact
                     objectName: "mediaDeckPx6SelectorCapCrescent"
                     anchors.centerIn: parent
@@ -5925,6 +5966,30 @@ PanelWindow {
                     }
                 }
 
+                Item {
+                    objectName: "mediaDeckPx6SelectorPushRing"
+                    anchors.centerIn: parent
+                    width: px6Dial.centerDiameter + 3
+                    height: width
+                    readonly property color ink: px6DialSelect.engaged ? Colors.magenta
+                        : px6DialSelect.containsMouse || px6DialSelect.activeFocus ? Colors.yellow : "transparent"
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.color: parent.ink.a ? parent.ink : "#aa302038"
+                        border.width: 1
+                    }
+                    ExternalHoverBleed {
+                        visible: parent.ink.a > 0
+                        corner: parent.width / 2
+                        fillFace: false
+                        opacity: .54
+                        hoverTint: Colors.yellow
+                        pressedPaint: px6DialSelect.engaged
+                    }
+                }
+
                 Rectangle {
                     id: px6DialDish
                     objectName: "mediaDeckPx6SelectorDish"
@@ -5932,8 +5997,26 @@ PanelWindow {
                     width: px6Dial.centerDiameter
                     height: width
                     radius: width / 2
-                    color: deck.recorderSkipCapLight
-                    border.color: Qt.darker(color, 1.24)
+                    scale: px6DialSelect.engaged ? .88 : 1
+                    color: px6DialSelect.engaged ? Qt.darker(deck.recorderSkipCapLight, 1.19) : deck.recorderSkipCapLight
+                    border.color: Qt.darker(color, px6DialSelect.engaged ? 1.55 : 1.24)
+                    Behavior on scale { NumberAnimation { duration: 70; easing.type: Easing.OutCubic } }
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: px6DialSelect.engaged ? "#837788" : "#ede0e9" }
+                        GradientStop { position: .42; color: px6DialSelect.engaged ? "#66596d" : "#c2aabc" }
+                        GradientStop { position: 1; color: px6DialSelect.engaged ? "#504458" : "#746273" }
+                    }
+                    // Separate cap, not a painted highlight on the dial. The
+                    // narrow positive bevel wraps a shallow, matte dish.
+                    Rectangle {
+                        objectName: "mediaDeckPx6SelectorPushFace"
+                        anchors.fill: parent
+                        anchors.margins: px6DialSelect.engaged ? 1.5 : 2.2
+                        radius: width / 2
+                        color: px6DialSelect.engaged ? "#948398" : deck.recorderSkipCapLight
+                        border.color: px6DialSelect.engaged ? "#59485e" : "#958097"
+                        border.width: .7
+                    }
 
                     PlasticGrain {
                         objectName: "mediaDeckPx6SelectorMatteGrain"
@@ -5991,7 +6074,8 @@ PanelWindow {
                     id: px6DialCircle
                     function contains(point: point): bool {
                         const r = px6Dial.width / 2;
-                        return Math.hypot(point.x - r, point.y - r) <= r;
+                        const distance = Math.hypot(point.x - r, point.y - r);
+                        return distance <= r && distance > px6Dial.centerDiameter / 2;
                     }
                 }
                 MouseArea {
@@ -6024,6 +6108,60 @@ PanelWindow {
                     }
                     onReleased: previousAngle = NaN
                     onCanceled: previousAngle = NaN
+                }
+
+                QtObject {
+                    id: px6DialCenterMask
+                    function contains(point: point): bool {
+                        const r = px6Dial.centerDiameter / 2;
+                        return Math.hypot(point.x - r, point.y - r) <= r;
+                    }
+                }
+                MouseArea {
+                    id: px6DialSelect
+                    objectName: "mediaDeckPx6SelectorPush"
+                    anchors.centerIn: parent
+                    width: px6Dial.centerDiameter
+                    height: width
+                    containmentMask: px6DialCenterMask
+                    acceptedButtons: Qt.LeftButton
+                    hoverEnabled: enabled
+                    cursorShape: Qt.PointingHandCursor
+                    activeFocusOnTab: enabled
+                    property point pressAt
+                    property bool moved: false
+                    property bool keyboardHeld: false
+                    readonly property bool engaged: (pressed && !moved) || keyboardHeld
+                    function activate() { if (enabled) deck.mixerSelectActivated(); }
+                    onPressed: event => {
+                        pressAt = Qt.point(event.x, event.y);
+                        moved = false;
+                        px6FaceControls.forceActiveFocus(Qt.MouseFocusReason);
+                    }
+                    onPositionChanged: event => {
+                        if (pressed && Math.hypot(event.x - pressAt.x, event.y - pressAt.y) > 5)
+                            moved = true;
+                    }
+                    onClicked: if (!moved) activate()
+                    onActiveFocusChanged: if (!activeFocus) keyboardHeld = false
+                    onEnabledChanged: if (!enabled) keyboardHeld = false
+                    Keys.onPressed: event => {
+                        if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                        if (!event.isAutoRepeat) keyboardHeld = true;
+                        event.accepted = true;
+                    }
+                    Keys.onReleased: event => {
+                        if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                        if (!event.isAutoRepeat && keyboardHeld) {
+                            keyboardHeld = false;
+                            activate();
+                        }
+                        event.accepted = true;
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "PX-6 Select"
+                    Accessible.description: "Center push button; no setting assigned."
+                    Accessible.onPressAction: activate()
                 }
             }
 
@@ -6229,6 +6367,10 @@ PanelWindow {
                 asynchronous: true
                 sourceComponent: MediaDeckPx6Channels {
                     keepHardwareVisible: true
+                    showEqPresets: true
+                    eqBypassed: deck.mixerFxBypassed
+                    eqPresets: deck.mixerEqPresets
+                    onEqEdited: (key, db) => deck.mixerEqPresets = Object.assign({}, deck.mixerEqPresets, {[key]: db})
                     monitoring: deck.menuOpen && deck.mixerControlsReady
                     libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
                     radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""

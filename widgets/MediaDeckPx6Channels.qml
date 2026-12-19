@@ -9,6 +9,10 @@ Item {
     id: bank
     required property bool monitoring
     property bool keepHardwareVisible: false
+    property bool showEqPresets: false
+    property bool eqBypassed: false
+    property var eqPresets: ({})
+    signal eqEdited(string key, int db)
     readonly property bool showHardware: monitoring || keepHardwareVisible
     property string libraryPeer: ""
     property string radioPeer: ""
@@ -235,6 +239,57 @@ Item {
                 width: bank.jackAligned ? Math.min(42, Math.max(0, bank.jackPitch - 1))
                     : Math.floor(faderDeck.width / bank.channels.length)
                 height: faderDeck.height
+            }
+        }
+    }
+
+    // The TX-6-style rows follow the six jack centers; never move the
+    // meters, rails, or bottom keys to make this optional layer fit.
+    Item {
+        id: eqDeck
+        objectName: "mediaDeckPx6EqPresetBank"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        y: Math.max(19, bank.besideFaderTop)
+        readonly property real meterTop: faderDeck.y + (faderDeck.alignFxTracks && bank.fxMeterTop >= 0
+            ? Math.min(0, bank.fxMeterTop - faderDeck.y) : 0) - (faderDeck.sharedBottomRow ? 5 : 0)
+        readonly property real radiusLimit: Math.min(21, bank.jackPitch - 4)
+        height: Math.max(0, meterTop - y - 4)
+        readonly property real slotHeight: Math.min(25, (height - 10) / 3)
+        visible: bank.showHardware && bank.showEqPresets && bank.jackAligned && slotHeight >= 12 && radiusLimit >= 10
+        enabled: bank.monitoring && visible
+        GohuText {
+            x: Math.max(0, bank.firstJackCenter - eqDeck.radiusLimit / 2)
+            y: 0
+            color: bank.eqBypassed ? "#776b80" : "#a79ab1"
+            font.pixelSize: 7
+            text: bank.eqBypassed ? "EQ PRESET / OFF" : "EQ PRESET / DRY"
+        }
+        Repeater {
+            model: bank.channels
+            Item {
+                required property string modelData
+                readonly property string channel: modelData
+                x: bank.jackCenter(channel) - width / 2
+                width: eqDeck.radiusLimit
+                height: eqDeck.height
+                Repeater {
+                    model: [{id: "high", mark: "#64b9ef"}, {id: "mid", mark: "#ef943d"}, {id: "low", mark: "#e8e3e7"}]
+                    MediaDeckPx6BandDial {
+                        required property int index
+                        required property var modelData
+                        readonly property string key: parent.channel + "/" + modelData.id
+                        objectName: "mediaDeckPx6Eq_" + parent.channel + "_" + modelData.id
+                        width: parent.width
+                        height: eqDeck.slotHeight
+                        y: 10 + index * height
+                        inputAvailable: eqDeck.enabled && !bank.eqBypassed
+                        gain: bank.eqPresets[key] ?? 0
+                        accent: modelData.mark
+                        label: parent.channel + " " + modelData.id + " EQ preset"
+                        onEdited: value => bank.eqEdited(key, value)
+                    }
+                }
             }
         }
     }

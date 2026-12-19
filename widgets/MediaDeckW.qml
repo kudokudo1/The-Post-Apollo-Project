@@ -3676,7 +3676,7 @@ PanelWindow {
         Canvas {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
-            visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
+            visible: moduleFace.showsTransport && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6
@@ -3895,8 +3895,11 @@ PanelWindow {
             id: reelHubFeedback
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
             anchors.fill: takeReel
-            readonly property bool hubDown: reelPointer.pressed && reelPointer.hubTap
-            readonly property bool hubHot: reelPointer.hubHovered && !reelPointer.pressed
+            z: reelTakeScreen.active ? 1 : 0
+            readonly property bool hubDown: (reelPointer.pressed && reelPointer.hubTap)
+                || reelTakeScreen.item?.menuHubPressed === true
+            readonly property bool hubHot: (reelPointer.hubHovered && !reelPointer.pressed)
+                || reelTakeScreen.item?.menuHubHovered === true
             readonly property color rimInk: hubDown ? Colors.magenta : Colors.orange
             visible: takeReel.visible && (hubDown || hubHot)
             onVisibleChanged: if (visible) requestPaint()
@@ -4116,43 +4119,58 @@ PanelWindow {
             active: moduleFace.showsTransport && deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
             visible: active
             sourceComponent: Item {
+                id: takeMenu
                 readonly property var takePort: recorderControls.item
                 readonly property var newestFirst: takePort?.savedTakes?.slice().reverse() || []
-                Rectangle {
+                readonly property real hubRadius: width * 0.15 + 1
+                readonly property bool menuHubPressed: menuHub.pressed
+                readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
+                function closeMenu() { deck.recorderTakeBrowserOpen = false; }
+
+                Canvas {
+                    id: takeAnnulus
+                    objectName: "mediaDeckRecorderTakeAnnulus"
                     anchors.fill: parent
-                    radius: width / 2
-                    color: "#120719"
-                    border.width: 1
-                    border.color: "#7d6789"
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    radius: width / 2
-                    color: "#100617"
-                    border.color: Qt.alpha(Colors.cyan, 0.48)
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        const center = width / 2;
+                        ctx.reset();
+                        if (center < 5 || takeMenu.hubRadius >= center - 4) return;
+                        // Clearing only this canvas leaves the existing metal hub and
+                        // socket visible without punching through the chassis.
+                        ctx.beginPath();
+                        ctx.arc(center, center, center - 0.6, 0, Math.PI * 2);
+                        ctx.closePath();
+                        ctx.fillStyle = "#100617";
+                        ctx.fill();
+                        ctx.strokeStyle = "#7d6789";
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(center, center, takeMenu.hubRadius, 0, Math.PI * 2);
+                        ctx.globalCompositeOperation = "destination-out";
+                        ctx.fill();
+                        ctx.globalCompositeOperation = "source-over";
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(center, center, center - 4, 0, Math.PI * 2);
+                        ctx.strokeStyle = Qt.alpha(Colors.cyan, 0.48);
+                        ctx.stroke();
+                    }
                 }
                 Item {
                     id: safeRows
-                    width: Math.floor(parent.width * 0.68)
-                    height: Math.floor(parent.height * 0.64)
-                    anchors.centerIn: parent
-                    Text {
-                        id: takeHeading
-                        anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
-                        text: "TAKES"
-                        color: Colors.cyan
-                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelTakeScreen.width * 0.06)))
-                        font.weight: Font.DemiBold
-                    }
+                    width: Math.floor(parent.width * 0.62)
+                    y: Math.ceil(parent.height * 0.13)
+                    height: Math.max(0, Math.floor(parent.height / 2 - takeMenu.hubRadius - 3) - y)
+                    anchors.horizontalCenter: parent.horizontalCenter
                     ListView {
                         id: takeRows
                         objectName: "mediaDeckRecorderRoundTakeList"
-                        anchors {
-                            left: parent.left; right: parent.right
-                            top: takeHeading.bottom; topMargin: 3
-                            bottom: takeTrashHint.top; bottomMargin: 3
-                        }
+                        anchors.fill: parent
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: reelTakeScreen.item.newestFirst
@@ -4196,43 +4214,52 @@ PanelWindow {
                         color: "#ac99b4"
                         font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width*0.045)))
                     }
+                }
+                Column {
+                    width: Math.floor(parent.width * 0.62)
+                    y: Math.ceil(parent.height / 2 + takeMenu.hubRadius + 4)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 1
+                    Text {
+                        width: parent.width
+                        text: "SAVED TAKES"
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Colors.cyan
+                        font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelTakeScreen.width * 0.05)))
+                        font.weight: Font.DemiBold
+                    }
                     Text {
                         id: takeTrashHint
                         objectName: "mediaDeckRecorderTakeTrashHint"
-                        anchors { left: parent.left; right: parent.right; bottom: returnToReel.top; bottomMargin: 2 }
-                        height: text.length ? implicitHeight : 0
-                        text: reelTakeScreen.item.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
-                            : sideRecorderCapture.trashStatus
+                        width: parent.width
+                        text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
+                            : sideRecorderCapture.trashStatus || "HUB: BACK"
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
-                        color: reelTakeScreen.item.takePort?.canTrashBrowserSelection ? Colors.orange : Colors.cyan
+                        color: takeMenu.takePort?.canTrashBrowserSelection ? Colors.orange : Colors.cyan
                         font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width * 0.047)))
                     }
-                    Rectangle {
-                        id: returnToReel
-                        objectName: "mediaDeckRecorderBackToReel"
-                        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-                        width: Math.min(parent.width, 71)
-                        height: Math.max(15, Math.min(21, Math.floor(reelTakeScreen.width*0.09)))
-                        radius: 3
-                        color: backPointer.containsMouse ? "#42244c" : "#2a1932"
-                        border.color: "#5b4267"
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Back to the PX-7 reel"
-                        Accessible.onPressAction: deck.recorderTakeBrowserOpen = false
-                        Text {
-                            anchors.centerIn: parent
-                            text: "‹ REEL"
-                            color: Colors.cyan
-                            font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelTakeScreen.width*0.05)))
-                        }
-                        MouseArea {
-                            id: backPointer
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: deck.recorderTakeBrowserOpen = false
+                }
+                MouseArea {
+                    id: menuHub
+                    objectName: "mediaDeckRecorderBackToReel"
+                    readonly property real radius: takeMenu.width * 0.135
+                    width: radius * 2
+                    height: width
+                    anchors.centerIn: parent
+                    containmentMask: QtObject {
+                        function contains(point: point): bool {
+                            return Math.hypot(point.x - menuHub.radius, point.y - menuHub.radius) <= menuHub.radius;
                         }
                     }
+                    hoverEnabled: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Back to the PX-7 reel"
+                    Accessible.onPressAction: takeMenu.closeMenu()
+                    Keys.onReturnPressed: takeMenu.closeMenu()
+                    Keys.onSpacePressed: takeMenu.closeMenu()
+                    onClicked: takeMenu.closeMenu()
                 }
             }
         }

@@ -25,6 +25,8 @@ Row {
             readonly property string action: modelData === "play"
                 && (controls.transport?.playing || (controls.transport?.recording && !controls.transport?.capturePaused))
                 ? "pause" : modelData
+            readonly property bool recordInk: modelData === "record"
+                && (pressed || (controls.transport?.recording && !controls.transport?.capturePaused))
             objectName: "mediaDeckRecorderTransport_" + modelData
             width: controls.slotWidth
             height: controls.height
@@ -57,7 +59,8 @@ Row {
                         objectName: "mediaDeckRecorderPianoCap"
                         anchors.fill: parent
                         readonly property bool cutCorner: key.modelData === "record"
-                        readonly property bool sunk: key.pressed
+                        readonly property bool sunk: key.pressed || key.recordInk
+                        readonly property bool recordInk: key.recordInk
                         readonly property bool lit: key.hovered
                         readonly property int topCut: sunk ? 8 : 5
                         readonly property int rightCut: 4
@@ -69,6 +72,7 @@ Row {
                         onFaceHeightChanged: requestPaint()
                         onAvailableChanged: if (available) requestPaint()
                         onSunkChanged: requestPaint()
+                        onRecordInkChanged: requestPaint()
                         onLitChanged: requestPaint()
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
@@ -112,7 +116,9 @@ Row {
                             // Keep the original keys' vertical sheen
                             // and fine horizontal brush pattern. Only
                             // the underlying color comes from the body.
-                            const metal = Qt.darker(housingInk, 1.16);
+                            const metal = recordInk
+                                ? Qt.tint(Qt.darker(housingInk, 1.16), Qt.alpha(Colors.yellow, .88))
+                                : Qt.darker(housingInk, 1.16);
                             function shine(amount) {
                                 return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
                             }
@@ -139,19 +145,33 @@ Row {
                                 ctx.fillRect(1, row, w - rightCut - 1, 1);
                             }
                             if (sunk) {
-                                ctx.fillStyle = "rgba(0,0,0,0.24)";
+                                ctx.fillStyle = recordInk ? "rgba(0,0,0,0.08)" : "rgba(0,0,0,0.24)";
                                 ctx.fillRect(0, topCut, w, h - topCut);
                             }
                             ctx.restore();
                             ctx.lineWidth = 1;
                             // Keep the top lip quiet; cut the right edge
                             // sharply with a bright chamfer against a dark wall.
-                            const bevelInk = sunk ? "#544360" : lit ? "#a08cb0" : "#82718e";
+                            const bevelInk = recordInk ? Colors.red : sunk ? "#544360" : lit ? "#a08cb0" : "#82718e";
                             const bevel = ctx.createLinearGradient(0, 0, 0, h);
                             bevel.addColorStop(0, bevelInk);
                             bevel.addColorStop(falloff/h, bevelInk);
                             bevel.addColorStop(lighterTail, Qt.alpha(bevelInk, 0.49));
                             bevel.addColorStop(1, Qt.alpha(bevelInk, 0.26));
+                            if (recordInk) {
+                                // Keep the red only near the edge like the
+                                // panel latches: yellow still owns the face.
+                                ctx.beginPath();
+                                ctx.moveTo(leftEdgeInset + 1, topCut + 1);
+                                ctx.lineTo(w - rightCut - 1, topCut + 1);
+                                ctx.lineTo(w - rightCut - 1, h - 3);
+                                for (const band of [[6,.045], [3,.12], [1,.7]]) {
+                                    ctx.lineWidth = band[0];
+                                    ctx.strokeStyle = Qt.alpha(Colors.red, band[1]);
+                                    ctx.stroke();
+                                }
+                                ctx.lineWidth = 1;
+                            }
                             ctx.strokeStyle = bevel;
                             ctx.beginPath();
                             ctx.moveTo(w - rightCut - 0.5, topCut + 0.5);
@@ -170,13 +190,14 @@ Row {
                         }
                     }
                     MediaTransportGlyph {
+                        objectName: "mediaDeckRecorderPianoGlyph_" + key.modelData
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: Math.round(parent.height * 0.21) + (key.pressed ? 3 : 0)
+                        y: Math.round(parent.height * 0.21) + (key.pressed || key.recordInk ? 3 : 0)
                         width: Math.min(parent.width - 5, 18)
                         height: width
                         symbol: key.action
                         ink: key.modelData === "record"
-                            ? (controls.transport?.recording ? Colors.red : "#ffc085") : "#c1b6ca"
+                            ? (key.recordInk ? Colors.red : "#ffc085") : "#c1b6ca"
                         opacity: key.available || controls.transport?.recording ? 1 : 0.76
                     }
                 }

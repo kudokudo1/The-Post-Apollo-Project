@@ -99,6 +99,7 @@ Rectangle {
         : insetPlastic
     readonly property bool nativeHorizontalStep: stepMode && horizontalLayout
     property bool compactVerticalStep: false
+    property real compactVerticalRailInset: 8
     property color focusBorderColor: Colors.cyan
     readonly property bool externalStepReadout: horizontalStep || (stepMode && compactVerticalStep)
     readonly property bool horizontalStep: stepMode && (horizontalStepPresentation || horizontalLayout)
@@ -546,8 +547,8 @@ Rectangle {
             bottom: parent.bottom
             left: parent.left
             right: parent.right
-            topMargin: slider.externalStepReadout ? 8 : 38
-            bottomMargin: slider.externalStepReadout ? 8 : 26
+            topMargin: slider.externalStepReadout ? slider.compactVerticalRailInset : 38
+            bottomMargin: slider.externalStepReadout ? slider.compactVerticalRailInset : 26
             leftMargin: 4
             rightMargin: 4
         }
@@ -629,6 +630,7 @@ Rectangle {
 
         Rectangle {
             id: slot
+            objectName: slider.slimVerticalTrack ? "selectorSlimVerticalRail" : ""
 
             width: slider.slimVerticalTrack ? 5 : 12
             anchors {

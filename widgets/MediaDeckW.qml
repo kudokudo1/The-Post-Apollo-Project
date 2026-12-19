@@ -4043,27 +4043,88 @@ PanelWindow {
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData + " (unassigned)"
                         }
-                        Rectangle {
+                        Canvas {
+                            id: fxBadge
                             objectName: "mediaDeckPx6FxBadge" + fxSlot.modelData
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: fxKey.hiFiCapRest + (fxKey.compactEngaged ? fxKey.hiFiCapTravel : 0)
                                 + Math.floor((fxSlot.height - 2 * fxKey.hiFiCapInset - height) / 2)
                             width: Math.min(30, fxSlot.width - 12)
                             height: Math.max(10, Math.min(15, fxSlot.height - 12))
-                            radius: 2
-                            color: fxSlot.index === 0 ? "#0b080e" : Colors.orange
-                            border.color: fxSlot.index === 0 ? "#3c2e46" : Qt.darker(Colors.orange, 1.28)
-                            ShelfEngravedText {
-                                objectName: "mediaDeckPx6FxBadgeMark" + fxSlot.modelData
-                                anchors.fill: parent
-                                alignment: Text.AlignHCenter
-                                text: fxSlot.modelData
-                                ink: fxSlot.index === 0 ? Colors.white : "#211326"
-                                recess: "#130b1a"
-                                highlight: fxSlot.index === 0 ? "#74697c" : "#ffe3c6"
-                                pixelSize: 10
-                                sharpDeepCut: true
-                                outerStrength: 0
+                            readonly property color color: fxSlot.index === 0 ? "#0b080e" : Colors.orange
+                            readonly property color markInk: fxSlot.index === 0 ? Colors.white : "#211326"
+                            readonly property string markText: fxSlot.modelData
+                            antialiasing: true
+                            onAvailableChanged: if (available) requestPaint()
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
+                            onColorChanged: requestPaint()
+                            onMarkInkChanged: requestPaint()
+
+                            function rounded(ctx, left, top, right, bottom, r) {
+                                ctx.beginPath();
+                                ctx.moveTo(left + r, top);
+                                ctx.lineTo(right - r, top);
+                                ctx.quadraticCurveTo(right, top, right, top + r);
+                                ctx.lineTo(right, bottom - r);
+                                ctx.quadraticCurveTo(right, bottom, right - r, bottom);
+                                ctx.lineTo(left + r, bottom);
+                                ctx.quadraticCurveTo(left, bottom, left, bottom - r);
+                                ctx.lineTo(left, top + r);
+                                ctx.quadraticCurveTo(left, top, left + r, top);
+                                ctx.closePath();
+                            }
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                if (width < 10 || height < 9) return;
+                                const w = width, h = height;
+                                const warmBadge = fxSlot.index === 1;
+
+                                // A cut in the cap, not an applied badge. The inward
+                                // top/right wall is dark; the opposite lip catches light.
+                                const well = ctx.createLinearGradient(w * 0.76, 0, w * 0.24, h);
+                                well.addColorStop(0, "#08040b");
+                                well.addColorStop(0.46, "#2b1b32");
+                                well.addColorStop(1, "#9d8aa9");
+                                rounded(ctx, 0.2, 0.2, w - 0.2, h - 0.2, 2.1);
+                                ctx.fillStyle = well;
+                                ctx.fill();
+                                rounded(ctx, 1.5, 1.5, w - 1.5, h - 1.5, 1.15);
+                                ctx.fillStyle = fxBadge.color;
+                                ctx.fill();
+
+                                // Draw the Roman grooves as vector cuts. All shading
+                                // is clipped inside the letter, with no raised halo.
+                                const n = fxBadge.markText.length;
+                                const serif = Math.min(1.9, w / 8);
+                                const stem = Math.min(1.15, serif - 0.55);
+                                const top = Math.max(2.8, h * 0.24);
+                                const bottom = h - top;
+                                for (let i = 0; i < n; ++i) {
+                                    const x = w / 2 + (i - (n - 1) / 2) * (2 * serif + 1);
+                                    const left = x - serif, right = x + serif;
+                                    ctx.save();
+                                    ctx.beginPath();
+                                    ctx.moveTo(left, top); ctx.lineTo(right, top);
+                                    ctx.lineTo(right, top + 1); ctx.lineTo(x + stem, top + 1);
+                                    ctx.lineTo(x + stem, bottom - 1); ctx.lineTo(right, bottom - 1);
+                                    ctx.lineTo(right, bottom); ctx.lineTo(left, bottom);
+                                    ctx.lineTo(left, bottom - 1); ctx.lineTo(x - stem, bottom - 1);
+                                    ctx.lineTo(x - stem, top + 1); ctx.lineTo(left, top + 1);
+                                    ctx.closePath();
+                                    ctx.clip();
+                                    const groove = ctx.createLinearGradient(right, top, left, bottom);
+                                    groove.addColorStop(0, warmBadge ? "#08050b" : "#302238");
+                                    groove.addColorStop(0.29, warmBadge ? "#110b15" : "#8a7991");
+                                    groove.addColorStop(0.66, fxBadge.markInk);
+                                    groove.addColorStop(1, warmBadge ? "#463344" : "#f1e8f6");
+                                    ctx.fillStyle = groove;
+                                    ctx.fillRect(left, top, 2 * serif, bottom - top);
+                                    ctx.fillStyle = warmBadge ? "rgba(255,222,186,0.56)" : "rgba(255,249,255,0.85)";
+                                    ctx.fillRect(left, bottom - 0.55, 2 * serif, 0.55);
+                                    ctx.restore();
+                                }
                             }
                         }
                     }
@@ -4137,6 +4198,8 @@ PanelWindow {
                     screenHeight: px6Screen.height
                     screenTop: px6Screen.y
                     besideFaderTop: Math.ceil(moduleNameEtch.height + 11)
+                    fxTrackTop: px6FxStack.visible ? px6FxStack.y + px6FxStack.titleHeight + px6FxStack.titleGap : -1
+                    fxTrackBottom: px6FxStack.visible ? px6FxStack.y + px6FxStack.height : -1
                     jackPitch: deck.mixerJackPitch
                     firstJackCenter: deck.mixerJackFirstCenter - px6FaceControls.x
                     outputJackCenter: deck.mixerJackOutCenter - px6FaceControls.x

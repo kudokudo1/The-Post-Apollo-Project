@@ -13,6 +13,7 @@ DeckButton {
     property bool deeperCompactGlyph: false
     property string compactSeekBadge: ""
     property bool compactSeekBadgeLeading: false
+    property real compactGlyphVerticalOffset: 0
     property color compactSeekAccentInk: "transparent"
     property color compactSeekAccentGlow: "transparent"
     readonly property bool compactSeekAccented: compactSeekBadge.length > 0 && compactSeekAccentGlow.a > 0
@@ -339,6 +340,7 @@ DeckButton {
                         id: compactGlyph
                         objectName: "mediaDeckTransportGlyph"
                         anchors.centerIn: parent
+                        anchors.verticalCenterOffset: key.compactGlyphVerticalOffset
                         anchors.horizontalCenterOffset: key.compactSeekBadge ? (key.compactSeekBadgeLeading ? 5 : -5) : 0
                         width: key.compactSmallGlyph ? Math.max(0, Math.min(14, parent.width - 2)) : 27
                         height: key.compactSmallGlyph ? width : 23

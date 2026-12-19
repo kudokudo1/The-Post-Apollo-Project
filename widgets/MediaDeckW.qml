@@ -6981,6 +6981,7 @@ PanelWindow {
             readonly property bool hovering: recorderMicPicker.enabled && recorderMicPicker.containsMouse
             readonly property bool signalReady: liveMic.micReady
             readonly property bool signalActive: liveMic.micActive
+            readonly property bool readyHashActive: signalReady && !signalActive && !engaged && !hovering
             readonly property bool lit: engaged || hovering || signalReady
             readonly property color ink: engaged ? Colors.magenta : hovering ? Colors.orange : Colors.green
             readonly property color raisedFace: engaged
@@ -7057,6 +7058,44 @@ PanelWindow {
                         ctx.fillStyle = "#100713";
                         ctx.fill();
                     }
+                }
+            }
+        }
+
+        // Sample only the ready rim, not the metal face or pinholes.
+        Loader {
+            id: readyMicHash
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7MicReadyHash" : ""
+            active: recorderGrille.visible && recorderGrille.readyHashActive
+            visible: active
+            anchors.fill: recorderGrille
+            z: recorderGrille.z
+            sourceComponent: Item {
+                Canvas {
+                    id: readyMicInk
+                    anchors.fill: parent
+                    onAvailableChanged: if (available) requestPaint()
+                    onWidthChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        const r = width / 2;
+                        if (r < 3) return;
+                        ctx.beginPath();
+                        ctx.arc(r, height / 2, r - 1.75, 0, Math.PI * 2);
+                        ctx.lineWidth = 0.7;
+                        ctx.strokeStyle = Qt.alpha(Colors.green, .24);
+                        ctx.stroke();
+                    }
+                }
+                TextHashGlow {
+                    objectName: "mediaDeckPx7MicReadyHashEffect"
+                    safeSource: readyMicInk
+                    foregroundColor: Colors.green
+                    preferredGlowColor: Colors.green
+                    radius: 2.7
+                    samples: 5
+                    opacity: 0.38
                 }
             }
         }

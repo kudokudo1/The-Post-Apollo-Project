@@ -233,7 +233,7 @@ jobs:
                       key.accessibleLabel === "Play or resume" && !key.buttonText.length &&
                       glyph.symbol === "play" && Qt.colorEqual(glyph.ink, Components.Colors.black) &&
                       Qt.colorEqual(socket.color, Qt.darker(deck.plasticMaterial.recess, 2.6)) &&
-                      Qt.colorEqual(cap.color, Qt.darker(key.compactCapColor, 1.24)) &&
+                      key.compactUnpowered && Qt.colorEqual(cap.color, key.compactCapColor) &&
                       Qt.colorEqual(glyph.engravedCut, key.unavailableInkWall) &&
                       glyph.engravedDepth === 2.25 && socket.chamfer === 3 && cap.chamfer === 2 &&
                       glyph.engravedLip.a > 0.25 && glyph.engravedLip.a < 0.40 &&
@@ -499,7 +499,8 @@ jobs:
                       console.info("HIFI_MPRIS_STREAM_RAIL_PASS");
                       const frame = named(deck.contentItem, "mediaDeckHousingFrame");
                       if (!frame || !deck.visible || frame.radius !== 0 || frame.fillOpacity !== 0 || frame.borderWidth !== 0 ||
-                          frame.width !== deck.panelWidth || frame.height !== deck.panelHeight + deck.managedHeaderHeight) {
+                          frame.width !== deck.panelWidth || frame.height !== deck.chassisHeight ||
+                          frame.height > deck.screen.height - deck.panelTopMargin) {
                           console.error("HIFI_BEVEL_OPEN_FAIL", frame?.width, frame?.height);
                           Qt.quit();
                           return;
@@ -637,8 +638,12 @@ jobs:
                               Math.round(origin.x), Math.round(origin.y), Math.round(pocket.width));
                       }
                       if (!close.hovered || !frame.grabToImage(image => {
-                          if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG")))
+                          if (frame.height !== deck.chassisHeight || frame.height > deck.screen.height - deck.panelTopMargin) {
+                              console.error("HIFI_HOUSING_CAPTURE_BOUNDS_FAIL", frame.height, deck.screen.height);
+                          } else if (image.saveToFile(Quickshell.env("HIFI_HOUSING_PNG"))) {
+                              console.info("HIFI_HOUSING_PIXELS", Math.round(frame.width), Math.round(frame.height));
                               console.info("HIFI_BEVEL_OPEN_PASS");
+                          }
                           Qt.quit();
                       })) Qt.quit();
                   }
@@ -684,8 +689,10 @@ jobs:
           from PIL import Image
 
           image = Image.open(sys.argv[1]).convert("RGBA")
-          assert image.size == (520, 910), image.size
+          dims = re.search(r"HIFI_HOUSING_PIXELS (\d+) (\d+)", open(sys.argv[2]).read())
+          assert dims and image.size == tuple(map(int, dims.groups())), (image.size, dims)
           width, height = image.size
+          assert width == 520 and 480 <= height, image.size
           aligned = re.search(r"HIFI_CHAMFER_CLOSE_ALIGN (\d+)", open(sys.argv[2]).read())
           assert aligned, "Missing mapped visible close cap alignment"
           cap_y = int(aligned.group(1))
@@ -699,13 +706,26 @@ jobs:
           assert all(image.getpixel(pt)[3] < 64 for pt in recessed), [image.getpixel(pt) for pt in recessed]
           assert all(image.getpixel(pt)[3] < 64 for pt in corners), [image.getpixel(pt) for pt in corners]
           assert all(image.getpixel(pt)[3] > 192 for pt in straight_edges), [image.getpixel(pt) for pt in straight_edges]
-          # A planar corner has x+y=15 across its full slope. An arc is solid at (6,6).
-          for x, y in ((6, 6), (9, 3), (3, 9)):
-              assert all(image.getpixel((px, py))[3] < 64
-                         for px, py in ((x,y),(width-1-x,y),(x,height-1-y),(width-1-x,height-1-y)))
-          for x, y in ((9, 9), (12, 6), (6, 12)):
-              assert all(image.getpixel((px, py))[3] > 192
-                         for px, py in ((x,y),(width-1-x,y),(x,height-1-y),(width-1-x,height-1-y)))
+          # Upper corners meet the close cap at its independently verified
+          # rise; the lower cuts are 45 degrees. Test whole regions on either
+          # side of each straight boundary, not the antialiased/stroked pixels.
+          from math import hypot
+          cut = 15  # matched to straightCornerCut in the mounted QML above
+          for right in (False, True):
+              for bottom in (False, True):
+                  rise = cut if bottom else cap_y
+                  outside, inside = [], []
+                  for x in range(cut):
+                      for y in range(rise):
+                          distance = ((x + .5)/cut + (y + .5)/rise - 1) / hypot(1/cut, 1/rise)
+                          px = width-1-x if right else x
+                          py = height-1-y if bottom else y
+                          opacity = image.getpixel((px, py))[3]
+                          if distance <= -3: outside.append(opacity)
+                          if distance >= 3: inside.append(opacity)
+                  assert len(outside) >= 30 and max(outside) == 0, (right,bottom,outside)
+                  assert len(inside) >= 30 and min(inside) == 255, (right,bottom,inside)
+          print("HIFI_CHAMFER_COVERAGE_PASS")
           witness = re.search(r"HIFI_HOVER_CAP_PIXELS (\d+) (\d+) (\d+) (\d+)", open(sys.argv[2]).read())
           assert witness, "Missing actual hover cap sample location"
           x, y, w, h = map(int, witness.groups())

@@ -2132,6 +2132,7 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: socialAudioPatch
         widgetId: "social"
+        bottomLeftOutput: true
         usbCEnabled: true
         launcherScreen: shellRoot.screen
         launcherFace: shellRoot.widgetLauncherFace(sessionsButton, shellRoot, false)

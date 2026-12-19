@@ -4167,6 +4167,9 @@ PanelWindow {
                             compactBrushedMetal: true
                             compactFlatMetal: true
                             compactCircular: true
+                            compactCircularCapInset: 1
+                            // The lower socket edge covers the cap during its press.
+                            clip: true
                             available: deck.mixerControlsReady && px6FxStack.visible
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData + " (unassigned)"

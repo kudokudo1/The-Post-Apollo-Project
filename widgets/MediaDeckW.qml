@@ -7578,6 +7578,7 @@ PanelWindow {
                         // Both items share the bank. The Results lamp's
                         // recess is the reference; give the cap 2px more left clearance.
                         searchKeyCenterX: browserViewLamps.x + browserViewLamps.width / 2 - browserControls.x
+                        listKeyBankTop: modeRow.y - browserControls.y
                         anchors {
                             top: modeRow.bottom; topMargin: 8
                             left: parent.left; right: parent.right

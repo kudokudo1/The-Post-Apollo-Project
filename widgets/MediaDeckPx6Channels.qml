@@ -28,6 +28,7 @@ Item {
     property real fxTrackTop: -1
     property real fxTrackBottom: -1
     property real fxMeterTop: -1
+    property real bottomKeyCenter: -1
     property real firstJackCenter: -1
     property real outputJackCenter: -1
     property real jackPitch: 0
@@ -185,16 +186,23 @@ Item {
         x: !bank.jackAligned && bank.besideScreen ? bank.screenWidth + 8 : 0
         // Keep the original 23px meter's lower edge, with 3px clearance above the rail.
         readonly property int meterAllowance: 26
-        // 37px mute + 11px legend + the two gaps below the rail.
-        readonly property int muteAllowance: 54
+        readonly property bool sharedBottomRow: bank.bottomKeyCenter >= 0
+        readonly property int preferredMuteHeight: sharedBottomRow ? 34 : 37
+        readonly property real preferredBottom: sharedBottomRow
+            ? Math.min(bank.height, bank.bottomKeyCenter + preferredMuteHeight / 2) : bank.height
+        // Mute height + 11px legend + the two gaps below the rail.
+        readonly property int muteAllowance: preferredMuteHeight + 17
         readonly property bool alignFxTracks: bank.jackAligned
             && bank.fxTrackTop - meterAllowance >= 0
             && bank.fxTrackBottom - bank.fxTrackTop >= 36
             && bank.fxTrackBottom + muteAllowance <= bank.height
-        height: alignFxTracks ? bank.fxTrackBottom - bank.fxTrackTop + meterAllowance + muteAllowance
-            : bank.jackAligned ? Math.max(0, Math.min(154, bank.height - topClearance))
+        height: alignFxTracks
+            ? Math.max(bank.fxTrackBottom + muteAllowance, sharedBottomRow ? preferredBottom : 0)
+                - (bank.fxTrackTop - meterAllowance)
+            : bank.jackAligned ? Math.max(0, Math.min(154, preferredBottom - topClearance))
             : Math.max(0, bank.height - topClearance)
-        y: alignFxTracks ? bank.fxTrackTop - meterAllowance : bank.jackAligned ? bank.height - height : topClearance
+        y: alignFxTracks ? bank.fxTrackTop - meterAllowance
+            : bank.jackAligned ? preferredBottom - height : topClearance
         Repeater {
             model: bank.channels
             delegate: ChannelStrip {
@@ -349,9 +357,10 @@ Item {
             id: muteKey
             objectName: "mediaDeckPx6Mute_" + strip.modelData
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            // Grow mostly vertically without taking travel from a compact fader.
-            height: Math.max(19, Math.min(37, Math.floor(strip.height - 72)))
-            width: Math.min(25, height - 6, Math.max(0, strip.width - 1))
+            // Retain the existing width independently of the shallower cap.
+            readonly property int previousHeight: Math.max(19, Math.min(37, Math.floor(strip.height - 72)))
+            height: Math.min(faderDeck.preferredMuteHeight, previousHeight)
+            width: Math.min(25, previousHeight - 6, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
             available: !!target
             enabled: interactive

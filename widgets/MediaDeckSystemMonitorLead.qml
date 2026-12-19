@@ -120,7 +120,7 @@ PanelWindow {
     readonly property bool freeRun: mixerGrip.parked || mixerPlugPulled || sourcePlugLoose || sourcePlugInHand
     readonly property bool directRoute: sourceVisible && (hasFit
         ? (fitted || mixerPlugPulled)
-        : (mixerGrip.parked || mixerPlugPulled
+        : ((mixerOnSource && mixerGrip.parked) || mixerPlugPulled
             || (homeAvailable && mixerOnSource && pointOnSource(mixerPoint)
                 && (deckChassis.width > 0 || freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
                     && (weatherLink || sourcePoint.y >= mixerPoint.y + 12))))))

@@ -168,6 +168,12 @@ PanelWindow {
                 grainObjectName: "apolloMixerSystemPlugGrain"
                 anchors.fill: parent
             }
+            MediaDeckJackAccent {
+                objectName: "apolloMixerPulledSystemPlugAccent"
+                anchors.fill: parent
+                visible: mixerGrip.pressed || overlay.mixerPlugPulled
+                pressedPaint: true
+            }
         }
     }
 

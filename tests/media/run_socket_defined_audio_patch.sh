@@ -8,6 +8,7 @@ case "${1:-}" in
   --library-deck-out) witness=test_library_deck_out_private.py ;;
   --receiver-emp) witness=test_receiver_emp_seated_private.py ;;
   --receiver-emp-speaker) witness=test_receiver_emp_speaker_private.py ;;
+  --receiver-emp-channel-mode) witness=test_receiver_emp_channel_mode_private.py ;;
   *) exit 2 ;;
 esac
 trap 'rm -rf -- "$runtime"' EXIT

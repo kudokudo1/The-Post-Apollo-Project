@@ -2020,6 +2020,15 @@ PanelWindow {
     MediaDeckSystemMonitorLead {
         deckWindow: sharedMediaDock.systemMonitorDeck
         mixerWindow: sharedVolumeDock.mixerWindow
+        dockScreen: shellRoot.backingWindowVisible ? shellRoot.screen : null
+        mixerLauncherFace: sharedVolumeDock.visible
+            ? Qt.rect(shellRoot.margins.left + rightModules.x + sharedVolumeDock.x,
+                shellRoot.margins.top + rightModules.y + sharedVolumeDock.y,
+                sharedVolumeDock.width, sharedVolumeDock.height) : Qt.rect(0, 0, 0, 0)
+        alternateLauncherFace: tasksButton.visible
+            ? Qt.rect(shellRoot.margins.left + leftModules.x + tasksHost.x + tasksButton.x,
+                shellRoot.margins.top + leftModules.y + tasksHost.y + tasksButton.y,
+                tasksButton.width, tasksButton.height) : Qt.rect(0, 0, 0, 0)
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

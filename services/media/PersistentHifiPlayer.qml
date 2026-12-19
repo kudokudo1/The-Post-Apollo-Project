@@ -29,6 +29,17 @@ Scope {
     readonly property bool starting: worker.running && worker.ensureOperation
     readonly property bool canStart: observing && !!OutputPolicy.outputTuple(output)
         && (role === "radio" || !!musicFolder) && state !== "existing-unverified"
+    readonly property bool canStartDeckOut: role === "library" && observing && state === "idle"
+        && !worker.running && !!musicFolder
+    function startDeckOut() {
+        if (!canStartDeckOut) return false;
+        worker.restartOperation = false;
+        worker.ensureOperation = true;
+        worker.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
+            "ensure", "library", "--deck-out", "--folder", musicFolder]);
+        return true;
+    }
     function run(ensure) {
         if (!observing || worker.running || (ensure && !canStart)) return false;
         const args = ["/usr/bin/python3", "-B",

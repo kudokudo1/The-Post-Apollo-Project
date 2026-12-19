@@ -29,6 +29,28 @@ class PlayerManagerTests(unittest.TestCase):
                 self.assertEqual(manager.ensure("radio","output",7)["state"],state)
                 run.assert_not_called()
 
+    def test_deck_out_only_starts_fresh_library_without_a_hardware_target(self):
+        folder = Path(__file__).resolve().parent
+        ready = {"state": "ready", "peer": "7:23"}
+        with patch.object(manager, "runtime", return_value=Path("/tmp/test")), \
+             patch.object(manager, "inspect", side_effect=[{"state": "idle"}, ready]), \
+             patch.object(manager, "process_command", return_value=["python", "--deck-out"]), \
+             patch.object(manager.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(manager.ensure("library", None, None, str(folder), deck_out=True), ready)
+            command = run.call_args.args[0]
+            self.assertIn("--unit=post-apollo-hifi-library", command)
+            self.assertIn("--deck-out", command)
+            self.assertNotIn("--sink-node", command)
+            self.assertNotIn("--sink-serial", command)
+        for state in ("ready", "starting", "existing-unverified"):
+            with patch.object(manager, "inspect", return_value={"state": state}), \
+                 patch.object(manager.subprocess, "run") as run:
+                with self.assertRaisesRegex(RuntimeError, "Existing Library left untouched"):
+                    manager.ensure("library", None, None, str(folder), deck_out=True)
+                run.assert_not_called()
+        with self.assertRaisesRegex(RuntimeError, "new dedicated Library"):
+            manager.ensure("radio", None, None, deck_out=True)
+
     def test_restart_only_signals_exact_radio_owner_and_preserves_output(self):
         peer = {"state": "ready", "peer": "311:510"}
         script = manager.MEDIA / manager.PROFILES["radio"][2]

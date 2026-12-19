@@ -1,0 +1,82 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: patch
+    required property string libraryPeer
+    required property bool open
+    required property bool mayAttach
+    property string socket: ""
+    property string status: ""
+    property string leasePeer: ""
+    // A visual seat is not authority. Only an exact backend reply can retain
+    // this lease after the PanelWindow is hidden.
+    property bool confirmed: false
+    readonly property bool observeWhileHidden: confirmed && !!socket
+    property int ticket: 0
+    function request(destination) {
+        if (!open || !patch.mayAttach || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(libraryPeer)) return false;
+        if (!/^receiver:in-[1-4]$/.test(destination)) return false;
+        patch.clear();
+        socket = destination;
+        leasePeer = libraryPeer;
+        status = "DECK OUT / VERIFYING RECEIVER";
+        launch();
+        return true;
+    }
+    function launch() {
+        if (!socket || !open || leasePeer !== libraryPeer || worker.running) return;
+        worker.ticket = patch.ticket;
+        worker.failureReported = false;
+        worker.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/hifi_deck_out_lease.py"), leasePeer, socket]);
+    }
+    function clear() {
+        ++ticket;
+        confirmed = false;
+        socket = "";
+        leasePeer = "";
+        status = "";
+        worker.running = false;
+    }
+    onOpenChanged: if (!open && !confirmed) clear()
+    onLibraryPeerChanged: if (leasePeer && leasePeer !== libraryPeer) clear()
+
+    Process {
+        id: worker
+        stdinEnabled: true
+        property int ticket: -1
+        property bool failureReported: false
+        stdout: SplitParser {
+            onRead: line => {
+                if (worker.ticket !== patch.ticket) return;
+                let report;
+                try { report = JSON.parse(line); } catch (_) { return; }
+                if (report.state === "failed") {
+                    worker.failureReported = true;
+                    patch.confirmed = false;
+                    patch.status = "DECK OUT / " + (report.message || "PATCH UNAVAILABLE");
+                } else if ((report.state === "linked" || report.state === "waiting")
+                           && report.socket === patch.socket && (patch.open || patch.confirmed)) {
+                    patch.confirmed = true;
+                    patch.status = report.state === "linked" ? "DECK OUT / RECEIVER " + patch.socket.slice(-1)
+                        : "DECK OUT / PATCHED · WAITING FOR LIBRARY PLAYBACK";
+                } else {
+                    patch.clear();
+                }
+            }
+        }
+        onExited: {
+            if (worker.ticket === patch.ticket) {
+                patch.confirmed = false;
+                patch.socket = "";
+                patch.leasePeer = "";
+                if (!worker.failureReported)
+                    patch.status = "DECK OUT / PATCH DISCONNECTED";
+            } else {
+                Qt.callLater(patch.launch);
+            }
+        }
+    }
+}

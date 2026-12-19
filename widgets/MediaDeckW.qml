@@ -3998,44 +3998,78 @@ PanelWindow {
                             border.color: "#65566e"
                         }
                         Rectangle {
-                            anchors.fill: parent
                             id: skipCap
                             objectName: takeSkip.modelData > 0 ? "mediaDeckPx7PlusCap" : "mediaDeckPx7MinusCap"
-                            anchors.topMargin: takeSkip.pressed ? 4 : 2
-                            anchors.leftMargin: 2
-                            anchors.rightMargin: 2
-                            anchors.bottomMargin: 2
+                            x: 2
+                            y: takeSkip.pressed ? 4 : 1
+                            width: parent.width - 4
+                            height: width
                             radius: width / 2
-                            color: Colors.black
-                            readonly property color reactiveInk: takeSkip.pressed ? Colors.magenta
-                                : takeSkip.hovered ? deck.externalHoverOrange : "#887892"
-                            readonly property color symbolInk: takeSkip.available
-                                ? (takeSkip.pressed || takeSkip.hovered ? reactiveInk : "#24172b") : "#54495e"
-                            border.color: reactiveInk
-                            gradient: takeSkip.pressed ? null : skipMetal
-                            Gradient {
-                                id: skipMetal
-                                GradientStop { position: 0; color: "#9c8da5" }
-                                GradientStop { position: 1; color: "#5b4e65" }
+                            readonly property color rimInk: takeSkip.hovered && !takeSkip.pressed
+                                ? deck.externalHoverOrange : takeSkip.pressed ? "#65566e" : "#887892"
+                            border.color: rimInk
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: takeSkip.pressed ? "#8a7c94" : "#9c8da5" }
+                                GradientStop { position: 1; color: takeSkip.pressed ? "#51445b" : "#5b4e65" }
                             }
                             ExternalHoverBleed {
                                 corner: skipCap.radius
-                                pressedPaint: takeSkip.pressed
                                 fillFace: false
-                                visible: takeSkip.available && (takeSkip.hovered || takeSkip.pressed)
+                                visible: takeSkip.hovered && !takeSkip.pressed
                             }
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Math.round(parent.width * 0.49)
-                                height: 1
-                                color: skipCap.symbolInk
-                            }
-                            Rectangle {
-                                visible: takeSkip.modelData > 0
-                                anchors.centerIn: parent
-                                width: 1
-                                height: Math.round(parent.width * 0.49)
-                                color: skipCap.symbolInk
+                            Canvas {
+                                id: skipEngraving
+                                anchors.fill: parent
+                                readonly property bool held: takeSkip.pressed
+                                readonly property bool plus: takeSkip.modelData > 0
+                                readonly property color haloInk: held ? Colors.magenta
+                                    : takeSkip.hovered ? deck.externalHoverOrange : "transparent"
+                                readonly property color grooveInk: held ? Colors.black
+                                    : takeSkip.available ? "#24172b" : "#54495e"
+                                onHaloInkChanged: requestPaint()
+                                onGrooveInkChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onAvailableChanged: if (available) requestPaint()
+
+                                function trace(ctx, x, y, reach) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(x - reach, y);
+                                    ctx.lineTo(x + reach, y);
+                                    if (plus) {
+                                        ctx.moveTo(x, y - reach);
+                                        ctx.lineTo(x, y + reach);
+                                    }
+                                }
+
+                                onPaint: {
+                                    const ctx = getContext("2d");
+                                    ctx.reset();
+                                    const x = width / 2, y = height / 2;
+                                    const reach = Math.max(2, width * 0.21);
+                                    ctx.lineCap = "round";
+                                    if (haloInk.a > 0) {
+                                        trace(ctx, x, y, reach);
+                                        ctx.strokeStyle = haloInk;
+                                        ctx.lineWidth = 5;
+                                        ctx.globalAlpha = 0.19;
+                                        ctx.stroke();
+                                        ctx.lineWidth = 3;
+                                        ctx.globalAlpha = 0.74;
+                                        ctx.stroke();
+                                    } else {
+                                        // Light catches the lower lip of the carved channel.
+                                        trace(ctx, x, y + 0.65, reach);
+                                        ctx.strokeStyle = "#b09eba";
+                                        ctx.lineWidth = 1.4;
+                                        ctx.globalAlpha = 0.65;
+                                        ctx.stroke();
+                                    }
+                                    trace(ctx, x, y, reach);
+                                    ctx.strokeStyle = grooveInk;
+                                    ctx.lineWidth = 1.4;
+                                    ctx.globalAlpha = 1;
+                                    ctx.stroke();
+                                }
                             }
                         }
                     }

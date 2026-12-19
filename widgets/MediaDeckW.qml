@@ -4019,6 +4019,16 @@ PanelWindow {
                 && (plugDragLayer.grab.housing.objectName === targetPlugName
                     || plugDragLayer.grab.housing.objectName === sourcePlugName)
             readonly property point receiverMouth: receiverSendRail.mouth(modelData.seat)
+            readonly property bool tuckedAtMixerCrease: mixerExposed && !receiverExposed
+            readonly property real creaseLeft: deckFrame.x + deckFrame.width
+            readonly property real creaseRight: sideMixerReveal.x
+            // Stagger the three returns in the open space above the upper
+            // slide guide, keeping a short buried tail beneath the Hi-Fi lip.
+            readonly property point creaseSeat: Qt.point(creaseLeft - 8,
+                sideMixerReveal.y + 10 + modelData.seat * 6)
+            contactShadowClip: tuckedAtMixerCrease && !beingPulled && creaseRight > creaseLeft
+                ? Qt.rect(creaseLeft, sideMixerReveal.y, creaseRight - creaseLeft, 28)
+                : Qt.rect(0, 0, 0, 0)
             // All runs are opaque; overlap uses the existing paint order.
             visible: !!run && !(beingPulled && fullScreenPlugPreview.visible)
             z: beingPulled && mixerExposed ? 99 : -0.4
@@ -4032,8 +4042,14 @@ PanelWindow {
                 const to = deck.cablePoint(rest.x + offset.x, rest.y + offset.y);
                 const sendOffset = deck.plugDragOffset(sourcePlugName);
                 const from = deck.cablePoint(receiverMouth.x + sendOffset.x, receiverMouth.y + sendOffset.y);
-                if (!receiverExposed)
-                    return deck.leadIntoCase(to, rest, -1, beingPulled);
+                if (tuckedAtMixerCrease) {
+                    const span = Math.max(0, rest.x - creaseRight);
+                    const lift = Math.min(27, 12 + span * 0.10);
+                    return "M " + deck.cablePair(to) + " C "
+                        + to.x + " " + (to.y - lift) + " "
+                        + (creaseRight + Math.min(28, span * 0.3)) + " " + (creaseSeat.y - 4)
+                        + " " + deck.cablePair(creaseSeat);
+                }
                 if (!mixerExposed) {
                     const seam = deckFrame.x + deckFrame.width - 1;
                     return "M " + deck.cablePair(from) + " C " + (from.x + 18) + " " + from.y

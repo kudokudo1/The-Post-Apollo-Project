@@ -10,6 +10,9 @@ Canvas {
     property color cordRubberEdge: "#16051F"
     property color cordRubberLight: "#432354"
     property real cordStrandWidth: 3
+    // Optional seam-local cast from recessed hardware, not a cord fade.
+    property rect contactShadowClip: Qt.rect(0, 0, 0, 0)
+    onContactShadowClipChanged: requestPaint()
     onStartScaleChanged: requestPaint()
     visible: !!run
 
@@ -82,6 +85,17 @@ Canvas {
             ctx.fillStyle = pigment;
             ctx.fill();
         }
+        const shadowClip = cable.contactShadowClip;
+        if (shadowClip.width > 0 && shadowClip.height > 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(shadowClip.x, shadowClip.y, shadowClip.width, shadowClip.height);
+            ctx.clip();
+            ctx.translate(0, 2);
+            ribbon(-1.2, 1.2, Qt.rgba(32 / 255, 14 / 255, 41 / 255, 0.55));
+            ctx.restore();
+        }
+
         ribbon(-1, 1, cable.cordRubberEdge);
         for (let strand = -1; strand < 1; ++strand) {
             for (let band = 0; band < 6; ++band) {

@@ -27,13 +27,14 @@ ActionButton {
     circularMoldedFace: true
     shadeRoundMoldedFace: true
     roundMoldedRimGlow: true
-    roundMoldedOuterGlowColor: muted ? Colors.red : Colors.green
+    roundMoldedOuterGlowColor: muteFeedback.actualInk
     hideMoldedBottomShadow: true
     deepRoundMoldedSocket: true
     matchMoldedHitShape: true
     moldedStateGlowUsesConfiguredColors: true
-    readonly property color stateInk: shownMuted ? Colors.red : Colors.green
-    readonly property color previewInk: muted ? Colors.green : Colors.red
+    MediaDeckMuteFeedback { id: muteFeedback; muted: muteKey.muted; shownMuted: muteKey.shownMuted }
+    readonly property color stateInk: muteFeedback.stateInk
+    readonly property color previewInk: muteFeedback.previewInk
     property var pressedTicket: null
     property bool pressedMuted: false
     idleContentGlowColor: stateInk

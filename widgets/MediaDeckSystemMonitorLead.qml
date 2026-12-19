@@ -55,8 +55,10 @@ PanelWindow {
     readonly property var patchRegistry: deckWindow?.patchRegistry ?? null
     readonly property string plugKey: weatherLink ? "weather:radio-plug" : "apollo:system-plug"
     readonly property string socketKey: weatherLink ? "weather:radio-out" : "apollo:system-monitor"
-    readonly property var fittedSocket: patchRegistry?.fitted(plugKey) ?? null
-    readonly property bool fitted: fittedSocket?.visible === true
+    readonly property bool hasFit: patchRegistry?.hasFit(plugKey) === true
+    readonly property var fittedSocket: patchRegistry?.liveFit(plugKey) ?? null
+    readonly property bool fitted: !!fittedSocket
+    readonly property var fitRetreat: patchRegistry?.retreatFor(plugKey) ?? null
     readonly property bool homeAvailable: !(patchRegistry?.reservedBy(socketKey) ?? "")
     readonly property real currentAngle: mixerPlugPulled
         ? (patchRegistry?.contactAngle(mixerGrip.magnet, mixerGrip.drawAngle) ?? mixerGrip.drawAngle)
@@ -77,6 +79,8 @@ PanelWindow {
             id: overlay.socketKey, home: overlay.plugKey,
             point: overlay.mixerPoint,
             jointPoint: overlay.mixerJointPoint,
+            retreatPoint: overlay.targetRetreat,
+            retreatAxis: Qt.point(0, 1),
             angle: 90, role: overlay.weatherLink ? "out" : "control",
             visible: overlay.mixerOnSource && overlay.hasMixerPlug && overlay.pointOnSource(overlay.mixerPoint),
             occupant: mixerGrip.parked ? "" : overlay.plugKey
@@ -105,14 +109,16 @@ PanelWindow {
     readonly property bool sourcePlugInHand: weatherLink ? deckWindow?.weatherRadioPlugInHand === true
         : deckWindow?.systemMonitorPlugInHand === true
     readonly property bool freeRun: mixerGrip.parked || mixerPlugPulled || sourcePlugLoose || sourcePlugInHand
-    readonly property bool directRoute: sourceVisible && ((mixerGrip.parked || mixerPlugPulled)
-        || (mixerOnSource && mixerPoint.y >= 4 && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
+    readonly property bool directRoute: sourceVisible && (hasFit
+        ? (fitted || mixerPlugPulled)
+        : ((mixerGrip.parked || mixerPlugPulled)
+        || (homeAvailable && mixerOnSource && mixerPoint.y >= 4 && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
             && (freeRun || (dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22)
-                && (weatherLink || sourcePoint.y >= mixerPoint.y + 12)))))
+                && (weatherLink || sourcePoint.y >= mixerPoint.y + 12))))))
     readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
-        : mixerGrip.parked ? mixerGrip.parkedSeat : homeMixerSeat
+        : hasFit ? Qt.point(-1, -1) : mixerGrip.parked ? mixerGrip.parkedSeat : homeMixerSeat
     readonly property point movingMixerSeat: mixerPlugPulled
         ? (mixerGrip.magnet ? patchRegistry.fittedSeat(mixerGrip.magnet, plugScale, false) : mixerGrip.dragSeat)
         : restingMixerSeat
@@ -153,7 +159,18 @@ PanelWindow {
             return launcher;
         return underside(alternateLauncherFace);
     }
-    readonly property point destinationPoint: directRoute ? movingMixerMouth : fallbackPoint
+    // Provider geometry for a hidden seat must not depend on whether this
+    // provider's own plug happens to be visible or connected.
+    readonly property point targetRetreat: {
+        if (!sourceScreen || dockScreen !== sourceScreen)
+            return Qt.point(-1, -1);
+        const face = mixerLauncherFace.width >= 16 && mixerLauncherFace.height > 0
+            ? mixerLauncherFace : alternateLauncherFace;
+        const mouth = Qt.point(face.x + face.width / 2, face.y + face.height);
+        return face.width >= 16 && face.height > 0 && pointOnSource(mouth) ? mouth : Qt.point(-1, -1);
+    }
+    readonly property point destinationPoint: directRoute ? movingMixerMouth
+        : hasFit ? fitRetreat?.point ?? Qt.point(-1, -1) : fallbackPoint
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
     screen: sourceScreen
@@ -171,13 +188,13 @@ PanelWindow {
         readonly property bool otherAngle: overlay.fitted && overlay.fittedSocket.angle !== 90
         x: Math.floor(mixerGrip.x + (otherAngle ? 0 : 15 * overlay.plugScale))
         y: Math.floor(mixerGrip.y + (otherAngle ? 0 : 3 * overlay.plugScale))
-        width: overlay.mixerPlugVisible ? Math.ceil(otherAngle ? mixerGrip.width : 26 * overlay.plugScale) : 0
-        height: overlay.mixerPlugVisible ? Math.ceil(otherAngle ? mixerGrip.height : 24 * overlay.plugScale) : 0
+        width: mixerGrip.enabled ? Math.ceil(otherAngle ? mixerGrip.width : 26 * overlay.plugScale) : 0
+        height: mixerGrip.enabled ? Math.ceil(otherAngle ? mixerGrip.height : 24 * overlay.plugScale) : 0
         Region {
             x: Math.floor(mixerGrip.x + overlay.plugScale)
             y: Math.floor(mixerGrip.y + 10 * overlay.plugScale)
-            width: overlay.mixerPlugVisible && !plugMask.otherAngle ? Math.ceil(14 * overlay.plugScale) : 0
-            height: overlay.mixerPlugVisible ? Math.ceil(10 * overlay.plugScale) : 0
+            width: mixerGrip.enabled && !plugMask.otherAngle ? Math.ceil(14 * overlay.plugScale) : 0
+            height: mixerGrip.enabled ? Math.ceil(10 * overlay.plugScale) : 0
             intersection: Intersection.Combine
         }
     }
@@ -204,7 +221,8 @@ PanelWindow {
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
         readonly property var geometry: overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis,
-            destinationJoin, overlay.directRoute ? overlay.plugAxis : Qt.point(0, 1)) : null
+            destinationJoin, overlay.directRoute ? overlay.plugAxis
+                : overlay.fitRetreat?.axis ?? Qt.point(0, 1)) : null
         readonly property var extents: CordGeometry.bounds(geometry, 8 + 3 * Math.max(startScale, endScale))
         x: extents.x
         y: extents.y
@@ -259,7 +277,7 @@ PanelWindow {
         y: overlay.restingPose?.y ?? (overlay.restingMixerSeat.y - height / 2)
         width: overlay.restingPose?.width ?? overlay.plugHeadLength
         height: overlay.restingPose?.height ?? overlay.plugHeadWidth
-        enabled: overlay.mixerPlugVisible
+        enabled: overlay.mixerPlugVisible && (!overlay.fitted || overlay.fittedSocket.visible === true)
         pointerSpace: overlay.contentItem
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
         property bool parked: false

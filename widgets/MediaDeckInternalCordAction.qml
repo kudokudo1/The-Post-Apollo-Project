@@ -28,7 +28,7 @@ QtObject {
 
     function isLoose(name) {
         return !!name && (name === freeEnd || !!owner.floatingJacks[name])
-            && owner.patchRegistry.fitted(name)?.visible !== true;
+            && !owner.patchRegistry.hasFit(name);
     }
     function pair(name) {
         if (!name || !owner.looseCordInputHot) return null;

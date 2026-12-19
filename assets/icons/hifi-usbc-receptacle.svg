@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 8">
   <defs>
-    <linearGradient id="metal" x2="0" y2="1">
+    <linearGradient id="metal" x1="1" y1="0" x2="0" y2="0">
       <stop stop-color="#443b4a"/>
       <stop offset=".22" stop-color="#b4aeb8"/>
       <stop offset=".46" stop-color="#e0d9e1"/>
@@ -9,6 +9,6 @@
     </linearGradient>
   </defs>
   <rect x=".6" y=".55" width="32.8" height="6.9" rx="1.65" fill="url(#metal)" stroke="#201726" stroke-width=".8"/>
-  <rect x="2.35" y="2.85" width="29.3" height="2.8" rx=".8" fill="#352b3c"/>
+  <rect x="2.6" y="3" width="28.8" height="2.15" rx=".65" fill="#2e2636"/>
   <path d="M3.3 2.05h27.4" fill="none" stroke="#dfd6dd" stroke-width=".55" opacity=".72"/>
 </svg>

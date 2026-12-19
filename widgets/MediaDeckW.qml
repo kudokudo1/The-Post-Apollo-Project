@@ -2273,15 +2273,15 @@ PanelWindow {
     readonly property int recorderTransportHeight: 104
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderMemoTopStart: sidecarHardwareInset + 46 + 7 + 30 + 4
-    readonly property real usbReceptacleWidth: Math.max(13, 27 * baseJackScale)
-    readonly property real recorderMemoTopRightLimit: rightSidePanelWidth - 9 - usbReceptacleWidth
+    readonly property real usbReceptacleWidth: Math.max(15, 33 * baseJackScale)
+    readonly property real usbReceptacleHeight: Math.max(3.6, 8.1 * baseJackScale)
+    readonly property real recorderMemoTopRightLimit: rightSidePanelWidth - 9 - Math.max(13, 27 * baseJackScale)
     readonly property int recorderMemoTopSpace: Math.floor(recorderMemoTopRightLimit) - recorderMemoTopStart
-    // Make room for USB-C by assigning the two new analog sockets to
-    // the gap before Memo; only the USB-C clearance moves that button.
-    readonly property real recorderTopPatchStart: Math.max(
-        recorderTopJack.x + recorderTopJack.width + 3,
-        (recorderMemoTopHasClearance ? recorderTopMemoKey.x : recorderUsbC.x)
-            - 4 - 60 * sharedJackScale - 5)
+    // Use the freed top rail, starting just after the original Replay jack.
+    readonly property real recorderTopPatchLimit: recorderTopMemoKey.caseLeft + rightSidePanelWidth - 5
+    readonly property real recorderTopPatchGap: Math.max(1.5, Math.min(7,
+        (recorderTopPatchLimit - recorderTopJack.x - 3 * recorderTopJack.width - usbReceptacleWidth) / 3))
+    readonly property real recorderTopPatchStart: recorderTopJack.x + recorderTopJack.width + recorderTopPatchGap
     readonly property bool recorderMemoTopHasClearance: recorderMemoTopSpace >= 20
     readonly property int recorderRockerOverhang: 24
     readonly property color recorderPlatterLight: "#635b70"
@@ -4623,6 +4623,8 @@ PanelWindow {
     RecorderModeKey {
         id: recorderTopMemoKey
         objectName: "mediaDeckRecorderMemoLatch"
+        // Temporarily stowed; leave the Hold/Latch setting and Memo action intact.
+        visible: false
         capName: "mediaDeckRecorderMemoLatchCap"
         shadowName: "mediaDeckPx7MemoLatchContactShadow"
         glowName: "mediaDeckMemoLatchHoverAccent"
@@ -5120,7 +5122,7 @@ PanelWindow {
     component MediaDeckUsbCReceptacle: Image {
         required property string deviceLabel
         width: deck.usbReceptacleWidth
-        height: width * 8 / 34
+        height: deck.usbReceptacleHeight
         z: 1
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
@@ -5133,7 +5135,8 @@ PanelWindow {
         deviceLabel: "PX-6"
         parent: mixerHardwareOrigin
         x: deck.mixerChassisOrigin + (sideMixerReveal.item?.screenCenterX ?? 0) - width / 2
-        y: sideMixerReveal.y + deck.baseJackScale - height
+        // Sit above the chassis paint, with the bottom lip at its top seam.
+        y: sideMixerReveal.y - height + .15
         visible: mixerTopJack.visible && !!sideMixerReveal.item
             && x >= deckFrame.x + deckFrame.width && y + deck.dragScreenTop >= 0
             && x + width + 3 <= deck.mixerChassisOrigin + deck.mixerJackFirstCenter
@@ -5145,10 +5148,9 @@ PanelWindow {
         objectName: "mediaDeckPx7UsbCSocket"
         deviceLabel: "PX-7"
         parent: recorderHardwareOrigin
-        x: deck.recorderMemoTopHasClearance ? recorderTopMemoKey.x + recorderTopMemoKey.width + 4
-            : recorderTopMemoKey.caseLeft + deck.rightSidePanelWidth - 8 - width
-        y: rightSidePanel.y + deck.baseJackScale - height
-        visible: recorderTab.visible && x >= recorderTopJack.x + recorderTopJack.width + 3
+        x: recorderTopPatchTwo.x + recorderTopPatchTwo.width + deck.recorderTopPatchGap
+        y: rightSidePanel.y - height + .15
+        visible: recorderTopPatchTwo.visible && x + width <= deck.recorderTopPatchLimit + .01
             && x + width <= deckFrame.x && y + deck.dragScreenTop >= 0
     }
 
@@ -5173,11 +5175,10 @@ PanelWindow {
         portScale: deck.sharedJackScale
         // The shared collar faces upward on this mounting plane.
         rotation: 180
-        x: deck.recorderTopPatchStart + ordinal * (width + 5)
+        x: deck.recorderTopPatchStart + ordinal * (width + deck.recorderTopPatchGap)
         y: rightSidePanel.y + deck.sharedJackScale - height
         z: 1
-        visible: recorderTab.visible && x >= recorderTopJack.x + recorderTopJack.width + 3
-            && x + width <= (deck.recorderMemoTopHasClearance ? recorderTopMemoKey.x : recorderUsbC.x) - 3
+        visible: recorderTab.visible && x + width <= deck.recorderTopPatchLimit
             && x + width / 2 + 11 * deck.sharedJackScale <= deckFrame.x
             && y + deck.dragScreenTop >= 0
         Accessible.role: Accessible.Graphic

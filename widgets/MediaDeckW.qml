@@ -2752,6 +2752,7 @@ PanelWindow {
         required property JackPlugDragArea hitTarget
         pressedPaint: hitTarget.pressed || hitTarget.externalCordAction?.traceActive === true
             || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
+            || deck.cordMateLightsHead(hitTarget.housing.objectName)
         hoverTint: deck.externalHoverOrange
         visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
     }
@@ -2796,6 +2797,10 @@ PanelWindow {
         }
         HiFiJackPlugFace {
             id: barrel
+            liveExit: assembly.cordLevelLight === "live" && !gesture.parked && !gesture.pulled
+                && !gesture.pressed && !deck.cordMateLightsHead(assembly.housing.objectName)
+                && gesture.externalCordAction?.traceActive !== true
+                && !internalCordAction.tracedHeads.includes(assembly.housing.objectName)
             objectName: assembly.barrelName
             grainObjectName: assembly.grainName
             opacity: gesture.pulled || gesture.remotePark ? 0 : 1
@@ -2834,6 +2839,26 @@ PanelWindow {
         const held = plugDragLayer.grab?.housing.objectName;
         if (!held || !heads) return 0;
         return held === heads[0] ? 1 : held === heads[1] ? -1 : 0;
+    }
+
+    // Treat attached head feedback separately from the longer held-cord
+    // gradient and from the deliberate middle-click trace.
+    function cordMateLightsHead(name) {
+        if (!name || !menuOpen || cordStowMasksHead(name)) return false;
+        const external = externalCordActionFor(name);
+        if (external?.lightsSourceMate === true) return true;
+        const held = plugDragLayer.grab?.housing.objectName;
+        if (!held || held === name) return false;
+        const fit = patchSockets.liveFit(name);
+        const grip = jackGestureFor(name);
+        const home = !patchSockets.hasFit(name) && grip?.housing?.visible && grip.enabled
+            && !grip.parked && name !== hifiFreePlug.objectName;
+        if (!fit && !home) return false;
+        return [hifiDanglingLead, recorderPatchLead].concat(receiverProgramCables).some(lead => {
+            if (!lead?.run || !lead.beingPulled || !lead.stowHeads) return false;
+            const [a, b] = lead.stowHeads;
+            return (a === held && b === name) || (b === held && a === name);
+        });
     }
 
     function plugCordGlow(name) {
@@ -3446,6 +3471,7 @@ PanelWindow {
                         pressedPaint: true
                         visible: internalCordAction.tracedHeads.includes(modelData)
                             || deck.externalCordActionFor(modelData)?.traceActive === true
+                            || deck.cordMateLightsHead(modelData)
                     }
                 }
             }
@@ -8047,6 +8073,7 @@ PanelWindow {
                     MediaDeckJackAccent {
                         anchors.fill: parent
                         pressedPaint: sendGrip.pressed || internalCordAction.tracedHeads.includes(sendPlug.objectName)
+                            || deck.cordMateLightsHead(sendPlug.objectName)
                         visible: pressedPaint || sendGrip.containsMouse
                     }
                 }

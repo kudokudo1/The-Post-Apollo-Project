@@ -6,7 +6,21 @@ Item {
     id: barrel
     property string grainObjectName: ""
     property real naturalHeadHeight: 47
+    // Playback light reaches the two-strand exit, not the plastic face.
+    // Muted is deliberately not a supported exit state.
+    property bool liveExit: false
     readonly property int status: plugArtwork.status
+    Loader {
+        objectName: "mediaDeckJackExitStatus"
+        z: 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: barrel.naturalHeadHeight - 4
+        width: 11
+        height: 6
+        active: barrel.liveExit && barrel.status === Image.Ready
+        visible: active
+        sourceComponent: MediaDeckSocketSeamLight { lamp: Colors.green }
+    }
     Item {
         y: 6
         width: parent.width

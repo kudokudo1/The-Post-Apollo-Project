@@ -3571,12 +3571,15 @@ PanelWindow {
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        readonly property bool capInset: pressed || deck.sideMixerOpen
         Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: deck.sideMixerOpen
         Accessible.name: deck.sideMixerOpen ? "Close Hi-Fi mixer panel" : "Open Hi-Fi mixer panel"
         Accessible.onPressAction: if (enabled) deck.toggleSideMixer()
-        Keys.onReturnPressed: if (enabled) deck.toggleSideMixer()
-        Keys.onEnterPressed: if (enabled) deck.toggleSideMixer()
-        Keys.onSpacePressed: if (enabled) deck.toggleSideMixer()
+        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
+        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
+        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
         onClicked: deck.toggleSideMixer()
 
         Rectangle {
@@ -3584,7 +3587,7 @@ PanelWindow {
             objectName: "mediaDeckSideMixerKeyCap"
             width: parent.width
             height: parent.height
-            x: sideMixerKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
+            x: sideMixerKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
             radius: 3
             readonly property bool hoverAccent: sideMixerKey.enabled && sideMixerKey.containsMouse && !sideMixerKey.pressed
             color: deck.recorderPlatterMid
@@ -3607,7 +3610,7 @@ PanelWindow {
                 height: parent.height - 8
                 radius: 0.5
                 color: deck.recorderPlatterLip
-                opacity: sideMixerKey.pressed ? 0.22 : 0.8
+                opacity: sideMixerKey.capInset ? 0.22 : 0.8
             }
         }
     }
@@ -3628,12 +3631,15 @@ PanelWindow {
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        readonly property bool capInset: pressed || deck.rightSidePanelOpen
         Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: deck.rightSidePanelOpen
         Accessible.name: deck.rightSidePanelOpen ? "Close Hi-Fi recorder panel" : "Open Hi-Fi recorder panel"
         Accessible.onPressAction: if (enabled) deck.toggleRightSidePanel()
-        Keys.onReturnPressed: if (enabled) deck.toggleRightSidePanel()
-        Keys.onEnterPressed: if (enabled) deck.toggleRightSidePanel()
-        Keys.onSpacePressed: if (enabled) deck.toggleRightSidePanel()
+        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleRightSidePanel() }
+        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleRightSidePanel() }
+        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleRightSidePanel() }
         onClicked: deck.toggleRightSidePanel()
 
         Rectangle {
@@ -3641,7 +3647,7 @@ PanelWindow {
             objectName: "mediaDeckRightPanelKeyCap"
             width: parent.width
             height: parent.height
-            x: rightSidePanelKey.pressed ? Math.min(5, deck.sideKeyOverhang) : 0
+            x: rightSidePanelKey.capInset ? Math.min(5, deck.sideKeyOverhang) : 0
             radius: 3
             readonly property bool hoverAccent: rightSidePanelKey.enabled && rightSidePanelKey.containsMouse && !rightSidePanelKey.pressed
             color: deck.recorderPlatterMid
@@ -3664,7 +3670,7 @@ PanelWindow {
                 height: parent.height - 8
                 radius: 0.5
                 color: deck.recorderPlatterLip
-                opacity: rightSidePanelKey.pressed ? 0.22 : 0.8
+                opacity: rightSidePanelKey.capInset ? 0.22 : 0.8
             }
         }
     }

@@ -13,6 +13,8 @@ PanelWindow {
     id: mixer
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
+    readonly property rect audioPatchFace: Qt.rect(viewportWidth - width + frame.x,
+        frame.y, frame.width, frame.height)
     readonly property bool systemMonitorRemovablePlug: true
     property real jackVisualScale: JackDimensions.normalScale
     readonly property point systemMonitorJackPoint: menuOpen

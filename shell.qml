@@ -2166,12 +2166,24 @@ PanelWindow {
         face: hyperVoiceReader.audioPatchFace
         deckWindow: sharedMediaDock.systemMonitorDeck
     }
+    MediaDeckWidgetPatchBay {
+        id: apolloAudioPatch
+        widgetId: "apollo-mixer"
+        speakerOutput: true
+        usbCEnabled: true
+        usbCSideMount: true
+        sourceScreen: sharedVolumeDock.mixerWindow?.screen
+        hostVisible: sharedVolumeDock.mixerWindow?.menuOpen === true
+        face: sharedVolumeDock.mixerWindow?.audioPatchFace ?? Qt.rect(0, 0, 0, 0)
+        topReservation: systemMonitorLead.topReservationFor(sharedVolumeDock.mixerWindow)
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
     Binding {
         target: sharedMediaDock.systemMonitorDeck
         property: "widgetPatchSockets"
         when: !!target
         value: socialAudioPatch.socketRows.concat(cherryAudioPatch.socketRows,
-            forestAudioPatch.socketRows, hospitalAudioPatch.socketRows)
+            forestAudioPatch.socketRows, hospitalAudioPatch.socketRows, apolloAudioPatch.socketRows)
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

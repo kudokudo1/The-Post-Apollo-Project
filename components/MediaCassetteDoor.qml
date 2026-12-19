@@ -1,0 +1,82 @@
+import QtQuick
+
+// A transparent lid on a fixed upper hinge. The X-axis rotation raises
+// the front edge while leaving the two hinge barrels on the chassis.
+Item {
+    id: door
+    property real angle: 0
+    property color plastic: "#211B29"
+    property color edge: "#584363"
+    property color highlight: "#907B9D"
+    property color ink: "#55CFCA"
+    implicitWidth: 280
+    implicitHeight: 165
+    readonly property real hingeY: 9
+    readonly property alias lidFace: face
+
+    Item {
+        id: face
+        objectName: "mediaCassetteClearLid"
+        x: 8; y: door.hingeY; width: 254; height: 148
+        transform: Rotation {
+            origin.x: face.width / 2; origin.y: 0
+            axis.x: 1; axis.y: 0; axis.z: 0
+            angle: -door.angle
+        }
+
+        // Smoked clear lid: no opaque screen or duplicate artwork underneath.
+        Rectangle {
+            anchors.fill: parent; radius: 6
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#27DCF3FA" }
+                GradientStop { position: 0.35; color: "#0755CFCA" }
+                GradientStop { position: 1; color: "#1B907B9D" }
+            }
+            border.color: door.edge; border.width: 3
+        }
+        Rectangle {
+            anchors.fill: parent; anchors.margins: 4; radius: 3
+            color: "transparent"; border.color: Qt.alpha(door.ink, 0.55); border.width: 0.8
+        }
+        Rectangle {
+            x: 10; y: 9; width: 69; height: 1.2
+            color: Qt.alpha("#DCF3FA", 0.62)
+        }
+        Rectangle {
+            x: 10; y: 10; width: 1; height: 13
+            color: Qt.alpha("#DCF3FA", 0.45)
+        }
+        Rectangle {
+            x: parent.width - 62; y: parent.height - 10; width: 52; height: 1
+            color: Qt.alpha(door.ink, 0.44)
+        }
+        Rectangle {
+            x: (parent.width - width) / 2; y: parent.height - 7
+            width: 48; height: 7; radius: 2
+            color: door.plastic; border.color: door.highlight; border.width: 0.8
+            Rectangle {
+                anchors.centerIn: parent; width: 19; height: 1
+                color: Qt.alpha(door.ink, 0.8)
+            }
+        }
+    }
+    // Fixed hinge hardware doesn't move with the clear cover.
+    Repeater {
+        model: [32, 213]
+        delegate: Rectangle {
+            required property int modelData
+            x: modelData; y: door.hingeY - 4; width: 25; height: 8; radius: 3
+            gradient: Gradient {
+                GradientStop { position: 0; color: door.highlight }
+                GradientStop { position: 0.48; color: door.edge }
+                GradientStop { position: 1; color: door.plastic }
+            }
+            border.color: door.edge; border.width: 0.8
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                x: 3; width: parent.width - 6; height: 1
+                color: Qt.alpha("#DCF3FA", 0.48)
+            }
+        }
+    }
+}

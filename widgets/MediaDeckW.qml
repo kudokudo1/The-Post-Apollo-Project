@@ -694,6 +694,7 @@ PanelWindow {
         id: pocket
         required property var housingPalette
         property bool balancedSidewalls: false
+        property bool mechanicalPocket: false
         property var sceneLight: null
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
@@ -714,7 +715,7 @@ PanelWindow {
         Shape {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            visible: pocket.inner > 2
+            visible: !pocket.mechanicalPocket && pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
 
             // The inset lighting lives on the wall polygons, not on the glass.
@@ -776,7 +777,7 @@ PanelWindow {
         Loader {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            active: pocket.inner > 2
+            active: !pocket.mechanicalPocket && pocket.inner > 2
             z: 0.55
             sourceComponent: Shape {
                 id: facets
@@ -819,7 +820,7 @@ PanelWindow {
         Loader {
             parent: pocket.surfaceItem
             anchors.fill: parent
-            active: !!pocket.sceneLight && pocket.inner > 2
+            active: !pocket.mechanicalPocket && !!pocket.sceneLight && pocket.inner > 2
             z: 0.56
             sourceComponent: Shape {
                 objectName: "mediaDeckCassetteInnerReflection"
@@ -849,7 +850,7 @@ PanelWindow {
             parent: pocket.surfaceItem
             anchors.fill: parent
             anchors.margins: pocket.inner
-            active: deck.menuOpen && deck.visible && width > 0 && height > 0
+            active: !pocket.mechanicalPocket && deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
             sourceComponent: HiFiGlassFace {
                 borderInk: pocket.borderColor
@@ -880,7 +881,7 @@ PanelWindow {
                 material: pocket.housingPalette
                 ink: pocket.cyan(modelData.strength)
                 glowActive: deck.menuOpen
-                visible: pocket.inner > 2
+                visible: !pocket.mechanicalPocket && pocket.inner > 2
                 z: 0.75
             }
         }
@@ -1210,6 +1211,11 @@ PanelWindow {
         menuOpen && transportMode === "mpd" && playbackController.permittedRoute
             && playbackController.errorText === "",
         playbackController.routeKey)
+    // A local MP3 bay exists even before a cassette is queued. Loaded radio
+    // and other media retain their original alternate-source display.
+    readonly property bool mechanicalCassetteBay: transportMode === "mpd"
+        && (!!cassetteView || (!playbackController.loaded
+            && (catalogSource === "local-mpd" || libraryFavoritesView)))
     property var pendingLoadController: null
     property var pendingLoadRef: null
     property string pendingLoadRouteKey: ""
@@ -8400,6 +8406,10 @@ PanelWindow {
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
+                mechanicalPocket: deck.mechanicalCassetteBay
+                fillVisible: !mechanicalPocket
+                // The open lid is physically in front of the upper screen.
+                z: mechanicalPocket ? 2 : 0
                 balancedSidewalls: true
                 sceneLight: deck.plasticSceneLight
                 housingPalette: deck.housingMaterial
@@ -8418,6 +8428,7 @@ PanelWindow {
                 HiFiScreenText {
                     id: cassetteBayLabel
                     objectName: "mediaDeckCassetteBayLabel"
+                    visible: !deck.mechanicalCassetteBay
                     anchors.left: parent.left
                     anchors.top: parent.top
                     text: deck.transportMode === "mpd" && deck.cassetteView ? "CASSETTE BAY / MP3" : "CASSETTE BAY"
@@ -8425,24 +8436,22 @@ PanelWindow {
                     font.pixelSize: 16
                 }
 
-                // The existing player owns playback. This Loader only creates
-                // hardware artwork while the MP3 bay is exposed.
+                // One top-loading assembly shares the cassette's coordinate plane.
+                // The artwork retires with the widget; no playback owner changes.
                 Loader {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
                     anchors.fill: parent
-                    anchors.topMargin: 24
-                    active: deck.menuOpen && deck.transportMode === "mpd" && !!deck.cassetteView
+                    anchors.margins: -9
+                    active: deck.menuOpen && deck.mechanicalCassetteBay
                     visible: active
-                    sourceComponent: MediaCassetteArtwork {
-                        cassettePalette: "apollo"
-                        mediaIdentity: deck.cassetteView?.identity || ""
-                        trackTitle: deck.cassetteView?.title || ""
-                        artist: deck.cassetteView?.artist || ""
-                        album: deck.cassetteView?.album || ""
-                        positionSeconds: deck.cassetteView?.positionSeconds ?? -1
-                        durationSeconds: deck.cassetteView?.durationSeconds ?? -1
-                        playing: deck.cassetteView?.playing === true
+                    sourceComponent: MediaCassetteBay {
+                        media: deck.cassetteView
+                        plastic: deck.housingMaterial.base
+                        edge: deck.housingMaterial.edge
+                        highlight: deck.housingMaterial.highlight
+                        recess: deck.housingMaterial.recess
+                        ink: Colors.cyan
                     }
                 }
 
@@ -8455,7 +8464,7 @@ PanelWindow {
                     anchors.top: parent.top
                     anchors.topMargin: 28
                     spacing: 4
-                    visible: deck.transportMode === "mpd" && !deck.cassetteView
+                    visible: deck.transportMode === "mpd" && !deck.mechanicalCassetteBay
                     readonly property bool localOther: deck.playbackController.loaded?.ref?.source === "local-mpd"
 
                     HiFiScreenText {

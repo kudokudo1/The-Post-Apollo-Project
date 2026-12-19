@@ -128,12 +128,35 @@ test('missing times are not invented; observed playing can animate unknown-durat
 test('actual deck uses loaded-only read-only artwork; the separate Empress rail stays in Empress', () => {
     const deck=read('widgets/MediaDeckW.qml');
     assert.match(deck,/CassetteState\.project\(\s*playbackController\.loaded, playbackController\.snapshot\?\.session/);
-    assert.match(deck,/id: loadedMp3Cassette[\s\S]*?active: deck\.menuOpen && deck\.transportMode === "mpd" && !!deck\.cassetteView/);
-    assert.match(deck,/sourceComponent: MediaCassetteArtwork[\s\S]*?playing: deck\.cassetteView\?\.playing === true/);
-    assert.match(deck,/id: radioCassette[\s\S]*?visible: deck\.transportMode === "mpd" && !deck\.cassetteView/);
+    assert.match(deck,/id: loadedMp3Cassette[\s\S]*?active: deck\.menuOpen && deck\.mechanicalCassetteBay/);
+    assert.match(deck,/sourceComponent: MediaCassetteBay[\s\S]*?media: deck\.cassetteView/);
+    assert.match(deck,/id: radioCassette[\s\S]*?visible: deck\.transportMode === "mpd" && !deck\.mechanicalCassetteBay/);
     assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[\s\S]*?visible: deck\.transportMode === "mpris"\s*enabled: visible/);
     const cassetteStart = deck.indexOf('objectName: "mediaDeckCassetteScreenPocket"');
     const railStart = deck.indexOf('id: empressAudioRail');
     assert.ok(railStart > 0 && cassetteStart > railStart);
     assert.doesNotMatch(deck.slice(cassetteStart), /id:\s*empressAudioRail|objectName:\s*"mediaDeckEmpressAudio_/);
+});
+
+test('mechanical transport registers its pins to the approved cassette geometry', () => {
+    const transport = read('components/MediaCassetteTransport.qml');
+    const art = read('components/MediaCassetteArtwork.qml');
+    assert.match(transport,/reelCenters: \[79, 181\]/);
+    assert.match(transport,/reelY: 72/);
+    assert.match(transport,/locatingCenters: \[73, 187\]/);
+    assert.match(transport,/locatingY: 140/);
+    assert.match(art,/model: \[79,181\]/);
+    for (const name of ['MediaCassetteDoor','MediaCassetteTransport','MediaCassetteBay'])
+        assert.ok(read('components/qmldir').includes(name + ' 1.0 ' + name + '.qml'));
+});
+test('lid has a fixed upper hinge, transparent face and observed-only engagement', () => {
+    const door = read('components/MediaCassetteDoor.qml');
+    const bay = read('components/MediaCassetteBay.qml');
+    assert.match(door,/origin\.x: face\.width \/ 2; origin\.y: 0/);
+    assert.match(door,/axis\.x: 1; axis\.y: 0; axis\.z: 0/);
+    assert.match(door,/angle: -door\.angle/);
+    assert.match(bay,/engaged: loaded && playbackActive && lidClosed/);
+    assert.match(bay,/onPlaybackActiveChanged: if \(playbackActive\) lidOpen = false/);
+    assert.match(bay,/playing: bay\.engaged/);
+    assert.doesNotMatch(bay,/Process\s*\{|\.transport\(|Qt\.openUrlExternally/);
 });

@@ -12,6 +12,7 @@ ShellRoot {
     property string testedCastMode: ""
     property string testedFaceMode: ""
     property bool capturing: false
+    property bool dispatchingFixture: false
     property var disabledGlows: []
     property string baselineGeometry: ""
     MediaDeckW { id: deck; menuOpen: false }
@@ -69,7 +70,11 @@ ShellRoot {
         running: true
         repeat: true
         onTriggered: {
-            if (h.capturing || !deck.visible) return;
+            if (h.capturing || h.dispatchingFixture || !deck.visible) return;
+            // QtTest pumps events while synthesizing input. Never run a
+            // second fixture step while a pointer grab is still under test.
+            h.dispatchingFixture = true;
+            try {
             const frame = h.find(deck.contentItem, "mediaDeckHousingFrame");
             const display = h.find(deck.contentItem, "mediaDeckMainScreenPocket");
             const cassette = h.find(deck.contentItem, "mediaDeckCassetteScreenPocket");
@@ -185,12 +190,15 @@ ShellRoot {
                 key.available = true;
                 keyInput.mouseMove(key, -10, -10);
                 const restHeight = cap.height;
-                const softIdle = idleGlow.active && idleGlow.item && idleGlow.item.safeSource === glyph && idleGlow.parent.clip
-                    && idleGlow.item.radius === halo.radius && idleGlow.item.samples === halo.samples
-                    && idleGlow.item.opacity === Components.VisualLanguage.actionContentIdleOpacity
-                    && idleGlow.item.radius === Components.VisualLanguage.actionContentGlowRadius
-                    && Qt.colorEqual(idleGlow.item.color, glyph.ink)
-                    && !halo.requestedVisible && !rim.active && !seamGlow.visible;
+                // The seek controls now use semantic idle accents. Rewind
+                // keeps its yellow engraving and soft halo, not a second glow.
+                const softIdle = key.restingAccent && !idleGlow.active && halo.requestedVisible
+                    && halo.radius === Components.VisualLanguage.actionContentGlowRadius
+                    && halo.samples === Components.VisualLanguage.actionContentGlowSamples
+                    && halo.opacity === Components.VisualLanguage.actionContentIdleOpacity
+                    && Qt.colorEqual(halo.color, Components.Colors.yellow)
+                    && Qt.colorEqual(glyph.ink, Components.Colors.yellow)
+                    && !rim.active && !seamGlow.visible;
                 const appearsEnabled = !key.recessedUnavailable && cap.x === 3 && cap.y === 2
                     && Qt.colorEqual(cap.color, key.compactCapColor)
                     && sameSocket() && (key.hovered || socketLip.opacity === socketLipRest);
@@ -214,9 +222,9 @@ ShellRoot {
                 console.info("HIFI_TRANSPORT_RELEASED", mode, key.pressed, key.hovered, cap.y, cap.height, shade.visible, rim.active, halo.requestedVisible, glyph.ink);
                 const released = !key.pressed && cap.y === 2 && cap.height === restHeight && sameSocket()
                     && !shade.visible && rim.active === key.hovered
-                    && halo.requestedVisible === key.hovered && idleGlow.active !== key.hovered
-                    && Qt.colorEqual(halo.color, Components.Colors.orange)
-                    && Qt.colorEqual(glyph.ink, key.hovered ? Components.Colors.orange : Components.Colors.white);
+                    && halo.requestedVisible && !idleGlow.active
+                    && Qt.colorEqual(halo.color, Components.Colors.yellow)
+                    && Qt.colorEqual(glyph.ink, Components.Colors.yellow);
                 key.available = Qt.binding(() => key.canControl);
                 key.enabled = Qt.binding(() => key.canControl);
                 if (!h.require(appearsEnabled && softIdle && softHover && held && released && !key.canControl
@@ -592,6 +600,9 @@ ShellRoot {
                 console.info("HIFI_SCREEN_DEFAULT_GLOW_NATIVE_PASS");
                 Qt.exit(0);
                 return;
+            }
+            } finally {
+                h.dispatchingFixture = false;
             }
         }
     }

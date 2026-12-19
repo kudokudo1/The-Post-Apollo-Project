@@ -99,7 +99,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-pillow git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 python3-pillow git
       - uses: actions/checkout@v4
       - name: Verify deferred player intents with a mounted disposable CLI
         run: python3 -B tests/media/test_headless_deferred_native.py
@@ -233,7 +233,7 @@ jobs:
                       key.accessibleLabel === "Play or resume" && !key.buttonText.length &&
                       glyph.symbol === "play" && Qt.colorEqual(glyph.ink, Components.Colors.black) &&
                       Qt.colorEqual(socket.color, Qt.darker(deck.plasticMaterial.recess, 2.6)) &&
-                      Qt.colorEqual(cap.color, Qt.darker(deck.plasticMaterial.base, 1.24)) &&
+                      Qt.colorEqual(cap.color, Qt.darker(key.compactCapColor, 1.24)) &&
                       Qt.colorEqual(glyph.engravedCut, key.unavailableInkWall) &&
                       glyph.engravedDepth === 2.25 && socket.chamfer === 3 && cap.chamfer === 2 &&
                       glyph.engravedLip.a > 0.25 && glyph.engravedLip.a < 0.40 &&
@@ -333,17 +333,20 @@ jobs:
                           const {A,B,X,Y} = keys;
                           const facingGap = Math.hypot(B.x + (B.width-A.width)/2-A.x,
                               B.y + (B.height-A.height)/2-A.y) - (A.width+B.width)/2;
-                          return A.x === 0 && A.width > B.width && B.y > A.y
+                          const cluster = A.parent;
+                          return A.x === -cluster.selectCapGrowth / 2 && A.width > B.width && B.y > A.y
                               && [A,B].every(key => key.circularMoldedFace && key.width === key.height &&
                                   key.containmentMask && !key.containmentMask.contains(Qt.point(1,1)))
                               && [X,Y].every(key => key.beanMoldedFace && key.containmentMask &&
                                   key.containmentMask.contains(Qt.point(key.width/2,key.height/2)))
-                              && X.width > X.height && X.y + X.height + 3 === A.y
-                              && Y.beanFacesLeft && Y.height > Y.width && Y.y + Y.height + 4 === B.y
-                              && Y.x >= A.x + A.width + 3 && facingGap >= 1;
+                              && X.width > X.height && X.y + X.height + 3 === A.y + cluster.selectCapGrowth / 2
+                              && Y.beanFacesLeft && Y.height > Y.width && Y.y + Y.height + 9 === B.y
+                              && Y.x >= A.x + A.width + 1 && facingGap >= 1;
                       }
                       const matches = {};
                       keyVariants(deck.contentItem, labels, matches);
+                      matches.LIBRARY = named(deck.contentItem, "mediaDeckCatalogSourceKey");
+                      matches.SEARCH = named(deck.contentItem, "mediaDeckSearchKey");
                       const face = faceKeys(deck);
                       if (!labels.every(label => molded(matches[label])) ||
                           !faceLayout(face) || !faceLayout(faceKeys(compactDeck))) {
@@ -397,32 +400,22 @@ jobs:
                           deck.housingMaterial.recess === finish.recess &&
                           deck.plasticMaterial.base !== finish.base) {
                           deck.transportMode = "mpris";
-                          const mprisLabels = labels.concat(["NEXT PLAYER", "CHOOSE STREAM", "MUTE", "VOLUME"]);
-                          const mprisKeys = {};
-                          keyVariants(deck.contentItem, mprisLabels, mprisKeys);
-                          if (well.backingEnabled || !mprisLabels.every(label => mprisKeys[label] &&
-                              mprisKeys[label].plasticFace &&
-                              Qt.colorEqual(mprisKeys[label].plasticMaterial.base, mprisKeys[label].idleFillColor))) {
-                              console.error("HIFI_MPRIS_KEYS_FAIL", Object.keys(mprisKeys));
+                          // Closed deck owns only upper keys; the lower stream loader
+                          // mounts only while Empress is open, and is checked below.
+                          if (well.backingEnabled || !Object.values(matches).every(molded)) {
+                              console.error("HIFI_MPRIS_CLOSED_KEYS_FAIL");
                               Qt.quit();
                               return;
                           }
                           const mprisFace = faceKeys(deck);
                           if (!faceLayout(mprisFace) ||
-                              !Object.values(mprisFace).concat([mprisKeys.LIBRARY, mprisKeys.SEARCH]).every(key =>
+                              !Object.values(mprisFace).concat([matches.LIBRARY, matches.SEARCH]).every(key =>
                               isUnpowered(key) && !key.enabled) || !transportIsUnpowered() ||
                               !unavailableSeekActions.every(transportIconIsEtchedWhenUnavailable)) {
                               console.error("HIFI_UNPOWERED_MPRIS_FAIL");
                               Qt.quit();
                               return;
                           }
-                          const mprisInk = named(mprisKeys["MUTE"], "actionButtonRenderedLabel");
-                          if (!mprisInk || !isUnpowered(mprisKeys["MUTE"]) || !isUnpowered(mprisKeys["VOLUME"])) {
-                              console.error("HIFI_RENDERED_MPRIS_INK_FAIL");
-                              Qt.quit();
-                              return;
-                          }
-                          console.info("HIFI_RENDERED_WHITE_INK_PASS");
                           console.info("HIFI_UNPOWERED_KEYS_PASS");
                           console.info("HIFI_MPRIS_KEYS_PASS");
                           deck.plasticPreset = "apollo-purple";
@@ -438,34 +431,59 @@ jobs:
               }
               Timer {
                   interval: 350
+                  repeat: true
                   running: deck.menuOpen
+                  property bool awaitingOpenControls: false
                   onTriggered: {
-                      if (!transportLayoutFits(deck) || !transportLayoutFits(compactDeck) ||
-                          deck.panelWidth === compactDeck.panelWidth) {
-                          console.error("HIFI_TRANSPORT_LAYOUT_FAIL");
-                          Qt.quit();
-                          return;
-                      }
-                      console.info("HIFI_TRANSPORT_LAYOUT_PASS");
                       const rail = named(deck.contentItem, "mediaDeckEmpressAudioRail");
                       const trackLabel = named(deck.contentItem, "mediaDeckDisplayTrack");
-                      if (!rail || !trackLabel || rail.visible || !deck.menuOpen || deck.empressStream) {
-                          console.error("HIFI_MPRIS_STREAM_FIXTURE_FAIL");
-                          Qt.quit();
+                      if (!awaitingOpenControls) {
+                          if (!transportLayoutFits(deck) || !transportLayoutFits(compactDeck) ||
+                              deck.panelWidth === compactDeck.panelWidth) {
+                              console.error("HIFI_TRANSPORT_LAYOUT_FAIL");
+                              Qt.quit();
+                              return;
+                          }
+                          console.info("HIFI_TRANSPORT_LAYOUT_PASS");
+                          if (!rail || !trackLabel || rail.visible || !deck.menuOpen || deck.empressStream) {
+                              console.error("HIFI_MPRIS_STREAM_FIXTURE_FAIL");
+                              Qt.quit();
+                              return;
+                          }
+                          awaitingOpenControls = true;
+                          deck.transportMode = "mpris";
                           return;
                       }
-                      deck.transportMode = "mpris";
-                      const buttons = ["choose","mute","volume"].map(action =>
-                          named(rail, "mediaDeckEmpressAudio_" + action));
-                      if (!rail.visible || buttons.some(key => !key || key.available) ||
+                      stop(); // Check lower controls only after their Loader has mounted.
+                      const mute = named(deck.contentItem, "mediaDeckEmpressAudio_mute");
+                      const volume = named(deck.contentItem, "mpris-explicit-volume-slider");
+                      const chooser = named(deck.contentItem, "mpris-explicit-volume-choose");
+                      const player = named(deck.contentItem, "mpris-choose-player");
+                      if (!rail.visible || !mute || !volume || !chooser || !player ||
+                          mute.available || volume.enabledSlider || chooser.available || player.available ||
                           trackLabel.x + trackLabel.width > rail.x - 4 ||
                           rail.x + rail.width > rail.parent.width + 1 ||
-                          buttons.slice(1).some((key,i) => key.y <= buttons[i].y)) {
-                          console.error("HIFI_MPRIS_STREAM_RAIL_FAIL");
+                          mute.x + mute.width + 4 !== volume.x || volume.x >= chooser.x || chooser.x >= player.x ||
+                          named(rail, "mediaDeckEmpressAudio_mute") || named(rail, "mediaDeckEmpressAudio_volume")) {
+                          console.error("HIFI_MPRIS_STREAM_RAIL_FAIL",
+                              rail.visible, !!mute, !!volume, !!chooser, !!player,
+                              mute?.available, volume?.enabledSlider, chooser?.available, player?.available,
+                              trackLabel.x + trackLabel.width, rail.x, rail.width, rail.parent.width,
+                              mute?.x, mute?.width, volume?.x, chooser?.x, player?.x);
                           Qt.quit();
                           return;
                       }
-                      input.mouseClick(buttons[1], buttons[1].width / 2, buttons[1].height / 2);
+                      const mprisInk = named(mute, "mediaDeckHushMuteArtwork");
+                      if (![mute, chooser, player].every(k => k.plasticFace &&
+                              Qt.colorEqual(k.plasticMaterial.base, k.idleFillColor)) ||
+                          !mprisInk || !Qt.colorEqual(mprisInk.ink, Components.Colors.black) ||
+                          !isUnpowered(mute)) {
+                          console.error("HIFI_RENDERED_MPRIS_INK_FAIL");
+                          Qt.quit();
+                          return;
+                      }
+                      console.info("HIFI_RENDERED_WHITE_INK_PASS");
+                      input.mouseClick(mute, mute.width / 2, mute.height / 2);
                       if (!deck.empressStream || deck.empressStream.ticket ||
                           deck.empressAudioStatus !== "SELECT AN EMPRESS PLAYER") {
                           console.error("HIFI_MPRIS_STREAM_ROUTE_FAIL", deck.empressAudioStatus);
@@ -582,7 +600,7 @@ jobs:
                       transport.available = true;
                       input.mousePress(transport, transport.width / 2, transport.height / 2);
                       const held = pointer.pressed && transportCap.y === 6 && socketShade.visible &&
-                          Qt.colorEqual(transportCap.color, deck.plasticMaterial.base) &&
+                          Qt.colorEqual(transportCap.color, transport.compactCapColor) &&
                           Qt.colorEqual(lip.color, Components.Colors.magenta);
                       input.mouseRelease(transport, -10, -10);
                       input.mouseMove(transport, -10, -10);

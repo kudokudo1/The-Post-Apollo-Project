@@ -133,3 +133,36 @@ function svg(route, originX = 0, originY = 0) {
         + " " + pair(part.c1) + " " + pair(part.mid) + " C " + pair(part.c2)
         + " " + pair(part.c3) + " " + pair(part.b)).join("");
 }
+
+// Stable distance along the actual two-cubic cord, starting at its home head.
+// Dense or tucked runs may choose not to expose the switch at all.
+function inlineMount(route, fromStart = 32, minLength = 40) {
+    if (!route || Array.isArray(route)) return null;
+    const halves = [[route.a, route.c0, route.c1, route.mid],
+        [route.mid, route.c2, route.c3, route.b]];
+    const sample = (p, t) => {
+        const s = 1 - t;
+        const blend = k => s*s*s*p[0][k] + 3*s*s*t*p[1][k]
+            + 3*s*t*t*p[2][k] + t*t*t*p[3][k];
+        return {x: blend("x"), y: blend("y")};
+    };
+    const segments = [];
+    let length = 0;
+    for (const half of halves) {
+        let a = half[0];
+        for (let i = 1; i <= 24; i++) {
+            const b = sample(half, i / 24);
+            const span = Math.hypot(b.x - a.x, b.y - a.y);
+            if (span > .001) segments.push({a, b, span, at: length});
+            length += span;
+            a = b;
+        }
+    }
+    if (length < minLength) return null;
+    const target = Math.min(fromStart, length - 18);
+    const hit = segments.find(s => s.at + s.span >= target);
+    if (!hit) return null;
+    const t = (target - hit.at) / hit.span;
+    const dx = hit.b.x - hit.a.x, dy = hit.b.y - hit.a.y;
+    return {x: hit.a.x + t * dx, y: hit.a.y + t * dy, angle: Math.atan2(dy, dx) * 180 / Math.PI};
+}

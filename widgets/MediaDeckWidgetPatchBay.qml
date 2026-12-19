@@ -8,6 +8,8 @@ import "MediaDeckCordGeometry.js" as Cord
 // A visual bay for ordinary widgets. No service, device, or audio authority.
 PanelWindow {
     id: bay
+    // One analog cord per bay; keep its mode as heads move or the host tucks.
+    property string channelMode: "stereo"
     required property string widgetId
     required property var sourceScreen
     required property bool hostVisible
@@ -84,6 +86,14 @@ PanelWindow {
         HeadInputRegion { head: microphone }
         HeadInputRegion { head: output }
         HeadInputRegion { head: tail }
+        Region {
+            readonly property rect hit: modeSwitch.pointerBounds
+            x: Math.floor(hit.x)
+            y: Math.floor(hit.y)
+            width: Math.ceil(hit.width)
+            height: Math.ceil(hit.height)
+            intersection: Intersection.Combine
+        }
     }
 
     Image {
@@ -180,6 +190,17 @@ PanelWindow {
         heldEnd: output.pulled ? 1 : tail.pulled ? -1 : 0
         startGlow: output.pulled ? Colors.magenta : "transparent"
         endGlow: tail.pulled ? Colors.magenta : "transparent"
+    }
+    MediaDeckInlineMode {
+        id: modeSwitch
+        objectName: bay.widgetId + "PatchCordChannelMode"
+        route: bay.cord
+        exposed: bay.shown && !bay.launcherVisible && !bay.speakerOutput
+            && !output.pulled && !tail.pulled && !output.pressed && !tail.pressed
+        occluder: bay.chassis
+        outputSize: Qt.size(bay.sourceScreen?.width ?? 0, bay.sourceScreen?.height ?? 0)
+        channelMode: bay.channelMode
+        onSwitchRequested: mode => bay.channelMode = mode
     }
     PatchHead {
         id: microphone

@@ -4200,6 +4200,7 @@ PanelWindow {
                     besideFaderTop: Math.ceil(moduleNameEtch.height + 11)
                     fxTrackTop: px6FxStack.visible ? px6FxStack.y + px6FxStack.titleHeight + px6FxStack.titleGap : -1
                     fxTrackBottom: px6FxStack.visible ? px6FxStack.y + px6FxStack.height : -1
+                    fxMeterTop: px6FxStack.visible ? Math.round(px6Dial.y + px6Dial.height / 2) : -1
                     jackPitch: deck.mixerJackPitch
                     firstJackCenter: deck.mixerJackFirstCenter - px6FaceControls.x
                     outputJackCenter: deck.mixerJackOutCenter - px6FaceControls.x

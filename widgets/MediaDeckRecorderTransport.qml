@@ -5,6 +5,14 @@ import "../components"
 Item {
     id: recorder
     property bool panelOpen: false
+    property bool takeBrowserOpen: false
+    property string browserSelection: ""
+    readonly property bool trashBusy: recordPort?.trashBusy === true
+    readonly property bool canTrashBrowserSelection: takeBrowserOpen && panelOpen
+        && !recording && !captureBusy && !playing && !replayPaused && !scrubbing
+        && !pendingPlayTake && !!browserSelection && browserSelection === String(take)
+        && recordPort?.canTrashTake(browserSelection) === true
+    onTakeBrowserOpenChanged: browserSelection = ""
     property var material: null
     property color capColor: Colors.black
     property real panelFaceHeight: height
@@ -132,13 +140,14 @@ Item {
 
     readonly property bool canSeekKey: canScrub && !scrubbing
     function chooseTakeFromBrowser(uri) {
-        if (!panelOpen || recording || captureBusy || scrubbing || !savedTakes.includes(uri))
+        if (!panelOpen || recording || captureBusy || trashBusy || scrubbing || !savedTakes.includes(uri))
             return false;
         if (String(take) !== uri) {
             pendingPlayTake = "";
             player.stop();
             selectedTake = uri;
         }
+        browserSelection = uri;
         return true;
     }
 
@@ -159,7 +168,7 @@ Item {
 
     function skipTarget(delta) {
         const next = takeIndex + delta;
-        return panelOpen && !recording && !captureBusy && !scrubbing && takeIndex >= 0
+        return panelOpen && !recording && !captureBusy && !trashBusy && !scrubbing && takeIndex >= 0
             && next >= 0 && next < savedTakes.length ? savedTakes[next] : "";
     }
 
@@ -196,13 +205,14 @@ Item {
     }
 
     function canAct(action) {
-        if (!panelOpen) return false;
+        if (!panelOpen || trashBusy) return false;
         if (scrubbing) return action === "stop";
         switch (action) {
         case "record": return !recording && !captureBusy && recordPort?.canRecord === true;
         case "play": return recording ? capturePaused : !captureBusy && hasTake && !playing;
         case "pause": return recording ? !capturePaused && recordPort?.canPause === true : playing;
-        case "stop": return recording || captureBusy || playing || replayPaused || pendingPlayTake !== "";
+        case "stop": return recording || captureBusy || playing || replayPaused || pendingPlayTake !== ""
+            || canTrashBrowserSelection;
         default: return false;
         }
     }
@@ -221,6 +231,12 @@ Item {
             if (recording) return recordPort.pauseCapture();
             player.pause(); return true;
         case "stop":
+            if (canTrashBrowserSelection) {
+                const uri = browserSelection;
+                if (!recordPort.trashTake(uri)) return false;
+                browserSelection = "";
+                return true;
+            }
             endScrub(false, false);
             pendingPlayTake = "";
             if (recording || captureBusy) return recordPort.stopCapture();
@@ -249,14 +265,16 @@ Item {
                 height: controls.height
                 accessibleLabel: modelData === "record" ? "Record a new take"
                     : action === "pause" ? "Pause recorder"
-                    : modelData === "play" ? "Play or resume recording" : "Stop recorder"
+                    : modelData === "play" ? "Play or resume recording"
+                    : recorder.canTrashBrowserSelection ? "Move selected take to Trash" : "Stop recorder"
                 available: recorder.canAct(action)
                 enabled: available
                 pinActivation: true
                 activationContext: available ? Object.freeze({
                     command:action, port:recorder.recordPort, take:String(recorder.take),
                     recording:recorder.recording, paused:recorder.capturePaused,
-                    replay:player.playbackState
+                    replay:player.playbackState, browser:recorder.takeBrowserOpen,
+                    browserSelection:recorder.browserSelection
                 }) : null
                 onContextTriggered: context => {
                     if (context && context === activationContext)

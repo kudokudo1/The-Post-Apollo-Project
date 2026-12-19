@@ -2745,6 +2745,49 @@ PanelWindow {
         }
     }
 
+    // Five physical input positions are reserved to the left of PX-6 OUT.
+    // The output jack keeps its placement and is the only live route here.
+    Repeater {
+        model: 5
+        delegate: Item {
+            id: mixerInputPlug
+            required property int index
+            objectName: "mediaDeckPx6TopInputPlug_" + index
+            readonly property int spacing: 2
+            readonly property int leftMargin: 7
+            readonly property int availableWidth: Math.floor(mixerTopJack.x - sideMixerReveal.x
+                - leftMargin - spacing * 5)
+            readonly property real scaleFactor: width / mixerTopJack.width
+            width: Math.max(0, Math.min(mixerTopJack.width, Math.floor(availableWidth / 5)))
+            height: mixerTopJack.height * scaleFactor
+            x: mixerTopJack.x - (index + 1) * (width + spacing)
+            y: sideMixerReveal.y + scaleFactor - height
+            z: mixerTopJack.z
+            visible: mixerTopJack.visible && width >= 5
+
+            Item {
+                width: mixerTopJack.width
+                height: mixerTopJack.height
+                transformOrigin: Item.TopLeft
+                scale: mixerInputPlug.scaleFactor
+                Item {
+                    anchors.fill: parent
+                    rotation: 180
+                    SidecarTopJackShadow {}
+                    HiFiJackTwinCord {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: deck.jackHeadHeight - 1
+                        height: mixerTopJack.cordLength > 0 ? mixerTopJack.cordLength + 1 : 0
+                    }
+                    HiFiJackPlugFace {
+                        anchors { left: parent.left; right: parent.right; top: parent.top }
+                        height: deck.jackHeadHeight
+                    }
+                }
+            }
+        }
+    }
+
     // Same plug art; this jack opens only the saved-take player's output picker.
     Item {
         id: recorderTopJack

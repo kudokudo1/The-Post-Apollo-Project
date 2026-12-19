@@ -4929,7 +4929,7 @@ PanelWindow {
         Canvas {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
-            visible: moduleFace.showsTransport && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
+            visible: moduleFace.showsTransport
             rotation: reelPointer.phase
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6
@@ -5148,11 +5148,11 @@ PanelWindow {
             id: reelHubFeedback
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
             anchors.fill: takeReel
-            z: reelTakeScreen.active ? 1 : 0
+            z: reelTakeScreen.active || pickerRing.visible ? 1 : 0
             readonly property bool hubDown: (reelPointer.pressed && reelPointer.hubTap)
-                || reelTakeScreen.item?.menuHubPressed === true
+                || reelTakeScreen.item?.menuHubPressed === true || pickerHub.pressed
             readonly property bool hubHot: (reelPointer.hubHovered && !reelPointer.pressed)
-                || reelTakeScreen.item?.menuHubHovered === true
+                || reelTakeScreen.item?.menuHubHovered === true || (pickerHub.containsMouse && !pickerHub.pressed)
             readonly property color rimInk: hubDown ? Colors.magenta : Colors.orange
             visible: takeReel.visible && (hubDown || hubHot)
             onVisibleChanged: if (visible) requestPaint()
@@ -5517,6 +5517,72 @@ PanelWindow {
             }
         }
 
+        Canvas {
+            id: pickerRing
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderPickerAnnulus" : ""
+            anchors.fill: takeReel
+            visible: moduleFace.showsTransport && (deck.recorderInputPickerOpen || deck.recorderOutputPickerOpen)
+            readonly property real hubRadius: width * 0.15 + 1
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const c = width / 2;
+                if (c <= hubRadius + 4) return;
+                ctx.beginPath();
+                ctx.arc(c, c, c - 0.6, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.fillStyle = "#100617";
+                ctx.fill();
+                ctx.strokeStyle = "#7d6789";
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(c, c, hubRadius, 0, Math.PI * 2);
+                ctx.globalCompositeOperation = "destination-out";
+                ctx.fill();
+                ctx.globalCompositeOperation = "source-over";
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(c, c, c - 4, 0, Math.PI * 2);
+                ctx.strokeStyle = Qt.alpha(Colors.cyan, 0.48);
+                ctx.stroke();
+            }
+        }
+
+        MouseArea {
+            id: pickerHub
+            objectName: moduleFace.showsTransport ? "mediaDeckRecorderBackFromPicker" : ""
+            readonly property real radius: takeReel.width * 0.135
+            width: radius * 2
+            height: width
+            anchors.centerIn: takeReel
+            z: 1
+            visible: pickerRing.visible
+            enabled: visible && deck.recorderControlsReady
+            containmentMask: QtObject {
+                function contains(point: point): bool {
+                    return Math.hypot(point.x - pickerHub.radius, point.y - pickerHub.radius) <= pickerHub.radius;
+                }
+            }
+            hoverEnabled: enabled
+            activeFocusOnTab: enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: "Back to the PX-7 reel"
+            Accessible.onPressAction: closePicker()
+            Keys.onReturnPressed: closePicker()
+            Keys.onEnterPressed: closePicker()
+            Keys.onSpacePressed: closePicker()
+            onClicked: closePicker()
+            function closePicker() {
+                deck.recorderInputPickerOpen = false;
+                deck.recorderOutputPickerOpen = false;
+            }
+        }
+
         Loader {
             id: reelOutputScreen
             objectName: moduleFace.showsTransport ? "mediaDeckPx7RoundOutputScreen" : ""
@@ -5524,20 +5590,16 @@ PanelWindow {
             active: moduleFace.showsTransport && deck.recorderOutputPickerOpen
             visible: active
             sourceComponent: Item {
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "#100617"
-                    border.color: Qt.alpha(Colors.cyan, 0.56)
-                }
                 Column {
-                    anchors.centerIn: parent
-                    width: Math.floor(parent.width * 0.67)
-                    height: Math.floor(parent.height * 0.62)
+                    y: Math.round(parent.height * 0.12)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.floor(parent.width * 0.63)
+                    height: Math.max(0, parent.height / 2 - pickerRing.hubRadius - y - 2)
                     spacing: 2
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
+                        id: outputTitle
                         text: "PX-7 OUTPUT"
                         color: Colors.cyan
                         font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelOutputScreen.width * 0.063)))
@@ -5545,7 +5607,7 @@ PanelWindow {
                     ListView {
                         objectName: "mediaDeckPx7OutputChoices"
                         width: parent.width
-                        height: Math.max(20, parent.height - 36)
+                        height: Math.max(0, parent.height - outputTitle.height - parent.spacing)
                         clip: true
                         spacing: 2
                         boundsBehavior: Flickable.StopAtBounds
@@ -5580,24 +5642,26 @@ PanelWindow {
                             }
                         }
                     }
-                    Text {
-                        objectName: "mediaDeckPx7OutputPickerBack"
-                        width: parent.width
-                        height: Math.max(14, paintedHeight + 2)
-                        text: "‹ BACK"
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelOutputScreen.width * 0.053)))
-                        color: Colors.cyan
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Close PX-7 output picker"
-                        Accessible.onPressAction: deck.recorderOutputPickerOpen = false
-                        Keys.onReturnPressed: deck.recorderOutputPickerOpen = false
-                        Keys.onSpacePressed: deck.recorderOutputPickerOpen = false
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: deck.recorderOutputPickerOpen = false
-                        }
+                }
+                Text {
+                    objectName: "mediaDeckPx7OutputPickerBack"
+                    width: Math.floor(parent.width * 0.62)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.ceil(parent.height / 2 + pickerRing.hubRadius + 4)
+                    height: Math.max(14, paintedHeight + 2)
+                    text: "‹ BACK"
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelOutputScreen.width * 0.053)))
+                    color: Colors.cyan
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close PX-7 output picker"
+                    Accessible.onPressAction: deck.recorderOutputPickerOpen = false
+                    Keys.onReturnPressed: deck.recorderOutputPickerOpen = false
+                    Keys.onSpacePressed: deck.recorderOutputPickerOpen = false
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: deck.recorderOutputPickerOpen = false
                     }
                 }
             }
@@ -5610,26 +5674,20 @@ PanelWindow {
             active: moduleFace.showsTransport && deck.recorderInputPickerOpen
             visible: active
             sourceComponent: Item {
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "#120719"
-                    border.color: "#7d6789"
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    radius: width / 2
-                    color: "#100617"
-                    border.color: Qt.alpha(Colors.cyan, 0.48)
-                }
-                Column {
+                Item {
                     id: inputChoices
                     width: Math.floor(parent.width * 0.61)
-                    spacing: Math.max(2, Math.floor(parent.height * 0.024))
-                    anchors.centerIn: parent
+                    height: parent.height
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    readonly property int gap: 2
+                    readonly property int titleTop: Math.floor(height * 0.11)
+                    readonly property int belowHub: Math.ceil(height / 2 + pickerRing.hubRadius + 3)
+                    readonly property int rowHeight: Math.max(9, Math.min(25, Math.floor(
+                        (height / 2 - pickerRing.hubRadius - inputTitle.y - inputTitle.height - 3 * gap) / 2)))
                     Text {
                         width: parent.width
+                        id: inputTitle
+                        y: inputChoices.titleTop
                         text: "RECORD INPUT"
                         horizontalAlignment: Text.AlignHCenter
                         color: Colors.cyan
@@ -5643,7 +5701,10 @@ PanelWindow {
                             required property string modelData
                             objectName: "mediaDeckRecorderInputChoice_" + index
                             width: inputChoices.width
-                            height: Math.max(17, Math.min(25, Math.floor(reelInputScreen.height * 0.125)))
+                            height: inputChoices.rowHeight
+                            y: index < 2
+                                ? inputTitle.y + inputTitle.height + inputChoices.gap + index * (height + inputChoices.gap)
+                                : inputChoices.belowHub
                             radius: 2
                             readonly property bool current: deck.recorderInputPosition === index
                             color: current ? "#492852" : inputClick.containsMouse ? "#362141" : "#211129"
@@ -5677,6 +5738,7 @@ PanelWindow {
                     }
                     Text {
                         objectName: "mediaDeckRecorderInputPickerBack"
+                        y: inputChoices.belowHub + inputChoices.rowHeight + inputChoices.gap
                         width: parent.width
                         height: Math.max(16, paintedHeight + 3)
                         horizontalAlignment: Text.AlignHCenter
@@ -5980,40 +6042,69 @@ PanelWindow {
             id: recorderGrille
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderMicrophoneGrille" : ""
             visible: moduleFace.showsTransport
+            // Keep the physical mic in front when a round menu covers this edge.
+            z: Math.max(reelTakeScreen.z, reelInputScreen.z, reelOutputScreen.z) + 1
             width: Math.max(16, Math.min(31, Math.round(moduleFace.width * 0.108)))
             height: width
             x: Math.round(moduleFace.width * 0.12 - width / 2)
             y: Math.round(moduleFace.height * 0.69 - height / 2)
+            readonly property bool inset: recorderMicPicker.pressed
+            readonly property color ink: inset || deck.recorderInputPickerOpen ? Colors.magenta : Colors.orange
             onWidthChanged: requestPaint()
+            onInkChanged: requestPaint()
+            onInsetChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
                 const r = width / 2;
-                ctx.beginPath();
-                ctx.arc(r, r, r - 0.5, 0, Math.PI * 2);
+                const center = r + (inset ? 0.65 : 0);
+                const litRadius = r - (inset ? 2.2 : 1.75);
+                function circle(x, y, radius) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, radius, 0, Math.PI * 2);
+                }
+
+                // The shell seat remains fixed; the grille drops deeper into it.
                 const lip = ctx.createLinearGradient(0, 0, 0, height);
                 lip.addColorStop(0, "#100616");
                 lip.addColorStop(1, "#5e4a69");
+                circle(r, r, r - 0.5);
                 ctx.fillStyle = lip;
                 ctx.fill();
-                ctx.beginPath();
-                ctx.arc(r, r, r - 1.25, 0, Math.PI * 2);
-                ctx.fillStyle = "#3b2d42";
+
+                circle(r, center, litRadius);
+                ctx.fillStyle = inset ? "#08050b" : "#3b2d42";
                 ctx.fill();
+
+                // A narrow pool of reflected light, not a colored face fill.
+                const spill = ctx.createRadialGradient(r, center, litRadius - 2.5,
+                                                       r, center, litRadius + 1.4);
+                spill.addColorStop(0, Qt.alpha(ink, 0));
+                spill.addColorStop(0.65, Qt.alpha(ink, inset ? 0.52 : 0.38));
+                spill.addColorStop(1, Qt.alpha(ink, 0));
+                circle(r, center, litRadius + 1.4);
+                ctx.fillStyle = spill;
+                ctx.fill();
+                circle(r, center, litRadius);
+                ctx.strokeStyle = Qt.alpha(ink, inset ? 0.94 : 0.78);
+                ctx.lineWidth = 0.85;
+                ctx.stroke();
+
                 const pitch = Math.max(2.4, width / 6.8);
                 const hole = Math.max(0.55, width * 0.036);
                 let row = 0;
-                for (let y = r - pitch * 3; y <= r + pitch * 3; y += pitch, ++row) {
-                    for (let x = r - pitch * 3 + (row % 2) * pitch / 2; x <= r + pitch * 3; x += pitch) {
-                        if (Math.hypot(x - r, y - r) > r - 2.3) continue;
-                        ctx.beginPath();
-                        ctx.arc(x, y + 0.38, hole, 0, Math.PI * 2);
-                        ctx.fillStyle = "#715d7c";
-                        ctx.fill();
-                        ctx.beginPath();
-                        ctx.arc(x, y, hole, 0, Math.PI * 2);
-                        ctx.fillStyle = "#110817";
+                for (let y = -pitch * 3; y <= pitch * 3; y += pitch, ++row) {
+                    for (let x = -pitch * 3 + (row % 2) * pitch / 2; x <= pitch * 3; x += pitch) {
+                        if (Math.hypot(x, y) > litRadius - 1.1) continue;
+                        // Leave each pinhole hollow, catching light only on its lip.
+                        if (!inset) {
+                            circle(r + x, center + y + 0.48, hole + 0.22);
+                            ctx.fillStyle = Qt.alpha(ink, 0.85);
+                            ctx.fill();
+                        }
+                        circle(r + x, center + y, hole);
+                        ctx.fillStyle = "#100713";
                         ctx.fill();
                     }
                 }
@@ -6022,6 +6113,7 @@ PanelWindow {
 
         GohuText {
             visible: recorderGrille.visible
+            z: recorderGrille.z
             anchors.top: recorderGrille.bottom
             anchors.topMargin: 2
             anchors.horizontalCenter: recorderGrille.horizontalCenter
@@ -6031,9 +6123,11 @@ PanelWindow {
         }
 
         MouseArea {
+            id: recorderMicPicker
             anchors.fill: recorderGrille
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderMicPickerButton" : ""
             visible: recorderGrille.visible
+            z: recorderGrille.z
             enabled: deck.recorderControlsReady
                 && ((recorderTab.enabled && !moduleFace.takeTransport?.scrubbing)
                     || deck.recorderInputPickerOpen)

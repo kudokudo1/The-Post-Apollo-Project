@@ -1468,6 +1468,20 @@ PanelWindow {
 
     // Both sidecars use the same chassis when there is space for the pair.
     property bool sideMixerOpen: false
+    property real mixerSlide: sideMixerOpen ? 1 : 0
+    Behavior on mixerSlide {
+        enabled: deck.menuOpen && deck.sideMixerCanOpen
+        NumberAnimation {
+            duration: deck.sideMixerOpen ? 140 : 190
+            easing.type: deck.sideMixerOpen ? Easing.OutCubic : Easing.InOutCubic
+        }
+    }
+    readonly property bool mixerSurfaceReserved: sideMixerCanOpen && (sideMixerOpen || mixerSlide > 0)
+    readonly property bool mixerControlsReady: sideMixerOpen && mixerSlide >= 1
+    readonly property int mixerTuckedEdge: 10
+    readonly property int mixerRevealWidth: sideMixerCanOpen
+        ? Math.round(mixerTuckedEdge + (sideMixerWidth - mixerTuckedEdge) * mixerSlide) : 0
+    readonly property int mixerRevealGap: Math.round(sideMixerGap * mixerSlide)
     property bool rightSidePanelOpen: false
     // Reveal one physical rail in both directions; the covered face is clipped.
     property real recorderSlide: rightSidePanelOpen ? 1 : 0
@@ -1535,8 +1549,8 @@ PanelWindow {
     readonly property int rightSidePanelWidth: pairedSideWidth >= 116 ? pairedSideWidth
         : Math.max(0, Math.min(preferredSidecarWidth, controlSection.width, recorderChassisLeft - recorderPad))
     readonly property bool rightSidePanelCanOpen: menuOpen && sideKeyOverhang > 0 && rightSidePanelWidth >= 116
-    readonly property int surfaceRight: Math.max(castRight, sideMixerOpen
-        ? sideMixerWidth + sideMixerGap + sideMixerShadowLeft : 0)
+    readonly property int surfaceRight: Math.max(castRight, sideMixerCanOpen
+        ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft) : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
         recorderTakeBrowserOpen = false;
@@ -1608,6 +1622,20 @@ PanelWindow {
         JackInputBand { flipped: true; inset: 11; start: 40; length: 4 }
         JackInputBand { flipped: true; inset: 12; start: 44; length: 3 }
         Region {
+            x: mixerHangingMic.x + 2
+            y: mixerHangingMic.y + 7
+            width: mixerHangingMic.visible ? Math.max(0, mixerHangingMic.width - 4) : 0
+            height: Math.max(0, mixerHangingMic.height - 9)
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: mixerHangingMic.x + Math.ceil(mixerHangingMic.width * 0.17)
+            y: mixerHangingMic.y
+            width: mixerHangingMic.visible ? Math.floor(mixerHangingMic.width * 0.66) : 0
+            height: 7
+            intersection: Intersection.Combine
+        }
+        Region {
             x: recorderHangingMic.x + 2
             y: recorderHangingMic.y + 7
             width: recorderHangingMic.visible ? Math.max(0, recorderHangingMic.width - 4) : 0
@@ -1654,15 +1682,15 @@ PanelWindow {
         Region {
             x: sideMixerReveal.x
             y: sideMixerReveal.y + 10
-            width: deck.sideMixerOpen ? sideMixerReveal.width : 0
-            height: deck.sideMixerOpen ? sideMixerReveal.height - 20 : 0
+            width: deck.mixerControlsReady ? sideMixerReveal.width : 0
+            height: deck.mixerControlsReady ? sideMixerReveal.height - 20 : 0
             intersection: Intersection.Combine
         }
         Region {
             x: sideMixerReveal.x + 10
             y: sideMixerReveal.y
-            width: deck.sideMixerOpen ? sideMixerReveal.width - 20 : 0
-            height: deck.sideMixerOpen ? sideMixerReveal.height : 0
+            width: deck.mixerControlsReady ? sideMixerReveal.width - 20 : 0
+            height: deck.mixerControlsReady ? sideMixerReveal.height : 0
             intersection: Intersection.Combine
         }
     }
@@ -2008,7 +2036,8 @@ PanelWindow {
     DeckSideCast {
         objectName: "mediaDeckSideMixerCast"
         modulePanel: sideMixerReveal
-        active: deck.sideMixerOpen
+        mixerRail: true
+        active: deck.sideMixerCanOpen
     }
     DeckSideCast {
         objectName: "mediaDeckRightPanelCast"
@@ -2020,20 +2049,24 @@ PanelWindow {
         id: sideCast
         required property Item modulePanel
         property bool recorderRail: false
-        x: modulePanel.x - deck.sideMixerShadowLeft
+        property bool mixerRail: false
+        readonly property real seamFeather: Math.min(deck.sideMixerShadowLeft,
+            mixerRail ? deck.mixerRevealGap : deck.recorderRevealGap)
+        x: modulePanel.x - (mixerRail ? seamFeather : deck.sideMixerShadowLeft)
         readonly property int topLift: 5
         y: modulePanel.y - topLift
-        readonly property real paintWidth: (recorderRail ? deck.rightSidePanelWidth : modulePanel.width)
-            + deck.sideMixerShadowLeft * 2
+        readonly property real paintWidth: (mixerRail ? deck.sideMixerWidth
+            : recorderRail ? deck.rightSidePanelWidth : modulePanel.width) + deck.sideMixerShadowLeft * 2
         width: modulePanel.width + deck.sideMixerShadowLeft
-            + (recorderRail ? Math.min(deck.sideMixerShadowLeft, deck.recorderRevealGap) : deck.sideMixerShadowLeft)
+            + (recorderRail || mixerRail ? seamFeather : deck.sideMixerShadowLeft)
         height: modulePanel.height + topLift + 10
-        clip: recorderRail
+        clip: recorderRail || mixerRail
 
         sourceComponent: Item {
             Canvas {
                 objectName: "mediaDeckSideMixerCastInk"
-                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                anchors { top: parent.top; bottom: parent.bottom }
+                x: sideCast.mixerRail ? sideCast.width - width : 0
                 width: sideCast.paintWidth
                 readonly property color ink: deck.housingMaterial.recess
                 onInkChanged: requestPaint()
@@ -2086,17 +2119,18 @@ PanelWindow {
     Loader {
         id: sideMixerReveal
         objectName: "mediaDeckSideMixerPanel"
-        width: deck.sideMixerWidth
+        width: deck.mixerRevealWidth
         height: controlSection.height
-        x: deckFrame.x + deckFrame.width + deck.sideMixerGap
+        x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
         y: deckFrame.y + deckFrame.height - deck.contentInset - height
         clip: true
-        active: deck.sideMixerOpen
+        active: deck.sideMixerCanOpen
         sourceComponent: Item {
             anchors.fill: parent
             DeckSidePanelFace {
                 objectName: "mediaDeckSideMixerChassis"
-                width: parent.width
+                x: parent.width - width
+                width: deck.sideMixerWidth
                 height: parent.height
                 heading: "PX-6"
                 rightFacing: true
@@ -2106,25 +2140,28 @@ PanelWindow {
 
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
-        model: 4
+        model: 8
         delegate: Item {
             id: recorderSlideLink
             required property int index
-            readonly property bool lower: index >= 2
+            readonly property bool mixerSide: index >= 4
+            readonly property Item panel: mixerSide ? sideMixerReveal : rightSidePanel
+            readonly property int gap: mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
+            readonly property bool lower: index % 4 >= 2
             readonly property bool companion: index % 2 === 1
             readonly property int mainThickness: 20
             readonly property int mainInset: 29
-            objectName: (lower ? "mediaDeckPx7LowerSlideLink" : "mediaDeckPx7UpperSlideLink")
-                + (companion ? "Companion" : "")
+            objectName: (mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
+                + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
             readonly property int edgeInset: companion ? mainInset - height - 3 : mainInset
-            x: rightSidePanel.x + rightSidePanel.width - seatOverlap
-            y: rightSidePanel.y + (!lower ? edgeInset : rightSidePanel.height - edgeInset - height)
-            width: deck.recorderRevealGap + seatOverlap * 2
+            x: (mixerSide ? panel.x - gap : panel.x + panel.width) - seatOverlap
+            y: panel.y + (!lower ? edgeInset : panel.height - edgeInset - height)
+            width: gap + seatOverlap * 2
             height: companion ? 8 : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
-            visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
-                && deck.recorderRevealGap > 0 && rightSidePanel.height >= 2 * (mainThickness + mainInset) + 4
+            visible: panel.status === Loader.Ready && gap > 0
+                && panel.height >= 2 * (mainThickness + mainInset) + 4
             Rectangle {
                 x: 0
                 y: 2
@@ -2181,7 +2218,7 @@ PanelWindow {
 
     // A separate stepped mic housing. It draws outside the chassis and
     // opens the source picker without directly arming or routing audio.
-    Canvas {
+    SidecarMicHousing {
         id: recorderHangingMic
         objectName: "mediaDeckRecorderMicrophoneGrille"
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
@@ -2232,6 +2269,38 @@ PanelWindow {
             cursorShape: Qt.PointingHandCursor
             onClicked: recorderHangingMic.openOrClosePicker()
         }
+    }
+
+    // Physical housing only; the mixer does not acquire a recorder input.
+    SidecarMicHousing {
+        id: mixerHangingMic
+        objectName: "mediaDeckPx6MicrophoneGrille"
+        x: sideMixerReveal.x + Math.round(deck.sideMixerWidth * 0.075)
+        y: sideMixerReveal.y + sideMixerReveal.height - 1
+        width: Math.max(18, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
+        height: Math.max(0, Math.min(42, deck.implicitHeight - y - 2))
+        visible: deck.mixerControlsReady && sideMixerReveal.status === Loader.Ready && height >= 13
+        ExternalContactShadow {
+            corner: 4
+            offsetX: 0.8
+            offsetY: 1.65
+            opacity: 0.58
+        }
+        HoverHandler { id: mixerMicHover; blocking: false }
+        PointHandler { id: mixerMicPress; acceptedButtons: Qt.LeftButton }
+        ExternalHoverBleed {
+            objectName: "mediaDeckPx6MicHoverBleed"
+            anchors.topMargin: 6.5 - falloff
+            anchors.bottomMargin: 1 - falloff
+            anchors.leftMargin: 1 - falloff
+            anchors.rightMargin: 1 - falloff
+            corner: 4
+            pressedPaint: mixerMicPress.active
+            visible: mixerMicHover.hovered || pressedPaint
+        }
+    }
+
+    component SidecarMicHousing: Canvas {
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -2880,20 +2949,27 @@ PanelWindow {
         property bool rightFacing: false
         property bool showsTransport: false
         readonly property bool recorderPanelPressed: showsTransport
-            && (rightSidePanelKey.pressed || micPickHit.pressed || thumbPointer.pressed
+            ? (rightSidePanelKey.pressed || micPickHit.pressed || thumbPointer.pressed
                 || recorderLatchKey.pressed || recorderRocker.directionPressed !== 0
                 || reelPointer.pressed || reelPointer.coasting || memoBadge.memoPointerHeld
                 || memoBadge.physicalKeyHeld || recorderControls.item?.transportKeyPressed === true)
+            : sideMixerKey.pressed || mixerFacePress.active || mixerMicPress.active
         readonly property bool recorderPanelHovered: showsTransport
-            && (recorderChassisHover.hovered || rightSidePanelKey.containsMouse
+            ? (recorderChassisHover.hovered || rightSidePanelKey.containsMouse
                 || micPickHit.containsMouse || thumbPointer.containsMouse || recorderLatchKey.hovered)
+            : recorderChassisHover.hovered || sideMixerKey.containsMouse || mixerMicHover.hovered
         readonly property bool recorderPanelLit: recorderPanelPressed || recorderPanelHovered
         readonly property color recorderPanelInk: recorderPanelPressed ? Colors.magenta
             : recorderPanelHovered ? deck.externalHoverOrange : Colors.cyan
         HoverHandler {
             id: recorderChassisHover
-            enabled: moduleFace.showsTransport && deck.rightSidePanelOpen
+            enabled: moduleFace.showsTransport ? deck.rightSidePanelOpen : deck.mixerControlsReady
             blocking: false
+        }
+        PointHandler {
+            id: mixerFacePress
+            enabled: !moduleFace.showsTransport && deck.mixerControlsReady
+            acceptedButtons: Qt.LeftButton
         }
 
         Canvas {
@@ -2960,12 +3036,13 @@ PanelWindow {
 
         Canvas {
             id: recorderTuckShade
-            objectName: "mediaDeckPx7TuckedFaceShadow"
-            width: Math.min(13, rightSidePanel.width)
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7TuckedFaceShadow" : "mediaDeckPx6TuckedFaceShadow"
+            readonly property real revealWidth: moduleFace.showsTransport ? rightSidePanel.width : sideMixerReveal.width
+            width: Math.min(13, revealWidth)
             height: moduleFace.height
-            x: rightSidePanel.width - width
-            opacity: Math.pow(1 - deck.recorderSlide, 1.6)
-            visible: moduleFace.showsTransport && deck.rightSidePanelCanOpen && width > 0 && opacity > 0
+            x: moduleFace.showsTransport ? revealWidth - width : moduleFace.width - revealWidth
+            opacity: Math.pow(1 - (moduleFace.showsTransport ? deck.recorderSlide : deck.mixerSlide), 1.6)
+            visible: width > 0 && opacity > 0
             onXChanged: if (visible) requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -2983,7 +3060,8 @@ PanelWindow {
                 mixerFace.outline(ctx, moduleFace.width, moduleFace.height, 0);
                 ctx.clip();
                 ctx.translate(x, 0);
-                const shade = ctx.createLinearGradient(0, 0, width, 0);
+                const shade = ctx.createLinearGradient(moduleFace.showsTransport ? 0 : width, 0,
+                    moduleFace.showsTransport ? width : 0, 0);
                 shade.addColorStop(0, Qt.rgba(.04, .02, .06, .06));
                 shade.addColorStop(.47, Qt.rgba(.035, .017, .055, .23));
                 shade.addColorStop(1, Qt.rgba(.025, .012, .04, .67));
@@ -2995,11 +3073,11 @@ PanelWindow {
 
         Loader {
             anchors.fill: parent
-            active: moduleFace.showsTransport && moduleFace.visible && deck.rightSidePanelOpen
+            active: moduleFace.visible && (moduleFace.showsTransport ? deck.rightSidePanelOpen : deck.sideMixerOpen)
             sourceComponent: Item {
                 Canvas {
                     id: recorderRimInk
-                    objectName: "mediaDeckPx7HashRimSource"
+                    objectName: moduleFace.showsTransport ? "mediaDeckPx7HashRimSource" : "mediaDeckPx6HashRimSource"
                     anchors.fill: parent
                     readonly property color ink: moduleFace.recorderPanelInk
                     readonly property real inkStrength: moduleFace.recorderPanelLit ? 0.86 : 0.58
@@ -3019,18 +3097,12 @@ PanelWindow {
                     }
                 }
                 TextHashGlow {
-                    objectName: "mediaDeckPx7ChassisHashGlow"
+                    objectName: moduleFace.showsTransport ? "mediaDeckPx7ChassisHashGlow" : "mediaDeckPx6ChassisHashGlow"
                     safeSource: recorderRimInk
                     foregroundColor: recorderRimInk.ink
                     opacity: moduleFace.recorderPanelLit ? VisualLanguage.textHashOpacity : 0.42
                 }
             }
-        }
-
-        NumberAnimation on x {
-            from: moduleFace.showsTransport ? 0 : moduleFace.rightFacing ? -34 : 34; to: 0
-            duration: 170
-            easing.type: Easing.OutCubic
         }
 
         ShelfEngravedText {
@@ -3040,7 +3112,7 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
             text: moduleFace.heading
             ink: moduleFace.recorderPanelInk
-            outerStrength: !moduleFace.showsTransport ? 0.24 : moduleFace.recorderPanelLit ? 0.74 : 0.38
+            outerStrength: moduleFace.recorderPanelLit ? 0.74 : 0.38
             clip: !moduleFace.recorderPanelLit
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight

@@ -158,11 +158,38 @@ TAKE_NAME = re.compile(r"(?:Hi-Fi Take|PX-7 Memo) [0-9]{4}-[0-9]{2}-[0-9]{2} [0-
 MAX_LISTED_TAKES = 500
 
 
+def take_identity(info):
+    return ":".join(str(value) for value in (
+        info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    ))
+
+
+def is_private_take(info):
+    return (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+            and not info.st_mode & 0o077 and info.st_size > 44)
+
+
+def trash_saved_take(directory, uri, identity):
+    folder = private_folder(directory, create=False)
+    name = Path(unquote(urlsplit(uri).path)).name
+    candidate = folder / name
+    if not TAKE_NAME.fullmatch(name) or candidate.as_uri() != uri:
+        raise ValueError("NOT A PX-7 TAKE")
+    info = candidate.lstat()
+    if not is_private_take(info) or take_identity(info) != identity:
+        raise ValueError("TAKE CHANGED // SELECT IT AGAIN")
+    # Desktop Trash only. Never fall back to unlink or force.
+    subprocess.run(["/usr/bin/gio", "trash", "--", str(candidate)], check=True,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, timeout=4)
+    emit(state="trashed", take=uri)
+
+
 def recent_takes(path):
     try:
         folder = private_folder(path, create=False)
     except FileNotFoundError:
-        return []
+        return [], {}
 
     def saved_files():
         with os.scandir(folder) as entries:
@@ -173,12 +200,12 @@ def recent_takes(path):
                     info = item.stat(follow_symlinks=False)
                 except FileNotFoundError:
                     continue
-                if (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
-                        and not info.st_mode & 0o077 and info.st_size > 44):
-                    yield info.st_mtime_ns, item.name
+                if is_private_take(info):
+                    yield info.st_mtime_ns, item.name, take_identity(info)
 
-    newest = nlargest(MAX_LISTED_TAKES, saved_files())
-    return [(folder / name).as_uri() for _, name in reversed(newest)]
+    newest = [((folder / name).as_uri(), identity)
+              for _, name, identity in reversed(nlargest(MAX_LISTED_TAKES, saved_files()))]
+    return [uri for uri, _ in newest], dict(newest)
 
 
 def main():
@@ -188,6 +215,8 @@ def main():
     mode.add_argument("--mic-memo", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
     mode.add_argument("--meter-take")
+    mode.add_argument("--trash-take")
+    parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
     args = parser.parse_args()
     if args.meter_take is not None:
@@ -195,9 +224,17 @@ def main():
             return meter_saved_take(args.directory, args.meter_take)
         except (OSError, ValueError, EOFError, wave.Error):
             return 1
+    if args.trash_take is not None:
+        try:
+            trash_saved_take(args.directory, args.trash_take, args.take_identity)
+            return 0
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            emit(state="trash-error", reason=str(exc) if isinstance(exc, ValueError) else "TRASH UNAVAILABLE")
+            return 1
     if args.list_takes:
         try:
-            emit(state="takes", takes=recent_takes(args.directory))
+            takes, identities = recent_takes(args.directory)
+            emit(state="takes", takes=takes, identities=identities)
             return 0
         except (OSError, ValueError):
             emit(state="takes", takes=[])

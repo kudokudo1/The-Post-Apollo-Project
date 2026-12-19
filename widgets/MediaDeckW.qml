@@ -1725,10 +1725,11 @@ PanelWindow {
         readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
         readonly property bool usable: mixer ? mixerTopJackOutputHit.enabled
             : flipped ? recorderTopJackOutputHit.enabled : deck.jackOutputUsable
-        x: housingItem.x + inset
-        y: housingItem.y + (flipped ? housingItem.height - start - length : start)
-        width: usable ? housingItem.width - 2 * inset : 0
-        height: usable ? length : 0
+        readonly property real paintScale: mixer ? mixerTopJack.scaleFactor : 1
+        x: housingItem.x + Math.floor(inset * paintScale)
+        y: housingItem.y + (flipped ? Math.floor(housingItem.height - (start + length) * paintScale) : start)
+        width: usable ? housingItem.width - 2 * Math.floor(inset * paintScale) : 0
+        height: usable ? Math.ceil(length * paintScale) : 0
         intersection: Intersection.Combine
     }
     color: "transparent"
@@ -2689,65 +2690,77 @@ PanelWindow {
         }
     }
 
-    readonly property int mixerJackFirstCenter: 13
-    readonly property real mixerJackOutCenter: sideMixerReveal.width - mixerTopJack.width / 2 - mixerTopJack.rightInset
-    readonly property real mixerJackSpan: Math.max(0, mixerJackOutCenter - mixerJackFirstCenter)
-    readonly property real mixerJackPitch: Math.max(0,
-        (mixerJackSpan - Math.max(24, mixerJackSpan / 5)) / 4)
+    // One compact, evenly spaced bank. The spare jack is the leftmost position.
+    readonly property real mixerJackOutCenter: sideMixerReveal.width - 17
+    readonly property int mixerScreenWidth: Math.min(76, Math.max(38, Math.round(sideMixerReveal.width * 0.28)))
+    readonly property real mixerJackPitch: Math.max(0, Math.min(30,
+        (mixerJackOutCenter - (10 + mixerScreenWidth + 3)) / 4.5))
+    readonly property real mixerJackFirstCenter: mixerJackOutCenter - 5 * mixerJackPitch
+    readonly property real mixerJackPaintWidth: Math.max(0, Math.min(mixerTopJack.naturalWidth, Math.floor(mixerJackPitch - 2)))
 
     // PX-6 mixes the deck's channels; this plug shares Hi-Fi's output owner.
     Item {
         id: mixerTopJack
         objectName: "mediaDeckPx6TopJack35mm"
-        width: 30
+        readonly property int naturalWidth: 30
+        readonly property real scaleFactor: width / naturalWidth
         readonly property real seatY: sideMixerReveal.y + 1
         readonly property int cordLength: Math.max(0, Math.min(18, seatY - deck.jackHeadHeight))
-        readonly property int rightInset: Math.min(16 + recorderTab.width + 7,
-            Math.floor((sideMixerReveal.width - width) * 0.44),
-            Math.max(6, sideMixerReveal.width - width / 2 - 95))
-        height: deck.jackHeadHeight + cordLength
-        x: sideMixerReveal.x + sideMixerReveal.width - width - rightInset
-        y: seatY - height
-        rotation: 180
+        readonly property real naturalHeight: deck.jackHeadHeight + cordLength
+        width: deck.mixerJackPaintWidth
+        height: naturalHeight * scaleFactor
+        x: sideMixerReveal.x + deck.mixerJackOutCenter - width / 2
+        y: sideMixerReveal.y + scaleFactor - height
         z: 1
-        visible: deck.mixerControlsReady && sideMixerReveal.status === Loader.Ready
+        visible: width >= 5 && deck.mixerControlsReady && sideMixerReveal.status === Loader.Ready
 
-        SidecarTopJackShadow { objectName: "mediaDeckPx6JackContactShadow" }
-        HiFiJackTwinCord {
-            objectName: "mediaDeckPx6TopJackCord"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: deck.jackHeadHeight - 1
-            height: mixerTopJack.cordLength > 0 ? mixerTopJack.cordLength + 1 : 0
-        }
-        HiFiJackPlugFace {
-            id: mixerJackPlug
-            objectName: "mediaDeckPx6TopJackPlug"
-            grainObjectName: "mediaDeckPx6TopJackGrain"
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: deck.jackHeadHeight
-        }
-        HiFiJackOutputAccent {
-            objectName: "mediaDeckPx6JackOutputHoverAccent"
-            anchors.fill: mixerJackPlug
-            hitTarget: mixerTopJackOutputHit
-        }
-        MouseArea {
-            id: mixerTopJackOutputHit
-            objectName: "mediaDeckPx6OutputJack"
-            anchors.fill: mixerJackPlug
-            enabled: mixerTopJack.visible && mixerJackPlug.status === Image.Ready && deck.hifiOutputCanOpen
-            activeFocusOnTab: enabled || activeFocus
-            onEnabledChanged: if (!enabled && activeFocus) focus = false
-            hoverEnabled: enabled
-            acceptedButtons: Qt.LeftButton
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            Accessible.role: Accessible.Button
-            Accessible.name: "Choose dedicated Hi-Fi output from PX-6"
-            Accessible.onPressAction: if (enabled) deck.toggleHifiOutput()
-            Keys.onReturnPressed: if (enabled) deck.toggleHifiOutput()
-            Keys.onEnterPressed: if (enabled) deck.toggleHifiOutput()
-            Keys.onSpacePressed: if (enabled) deck.toggleHifiOutput()
-            onClicked: deck.toggleHifiOutput()
+        Item {
+            width: mixerTopJack.naturalWidth
+            height: mixerTopJack.naturalHeight
+            transformOrigin: Item.TopLeft
+            scale: mixerTopJack.scaleFactor
+
+            Item {
+                anchors.fill: parent
+                rotation: 180
+                SidecarTopJackShadow { objectName: "mediaDeckPx6JackContactShadow" }
+                HiFiJackTwinCord {
+                    objectName: "mediaDeckPx6TopJackCord"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: deck.jackHeadHeight - 1
+                    height: mixerTopJack.cordLength > 0 ? mixerTopJack.cordLength + 1 : 0
+                }
+                HiFiJackPlugFace {
+                    id: mixerJackPlug
+                    objectName: "mediaDeckPx6TopJackPlug"
+                    grainObjectName: "mediaDeckPx6TopJackGrain"
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    height: deck.jackHeadHeight
+                }
+                HiFiJackOutputAccent {
+                    objectName: "mediaDeckPx6JackOutputHoverAccent"
+                    anchors.fill: mixerJackPlug
+                    hitTarget: mixerTopJackOutputHit
+                }
+                MouseArea {
+                    id: mixerTopJackOutputHit
+                    objectName: "mediaDeckPx6OutputJack"
+                    anchors.fill: mixerJackPlug
+                    enabled: mixerTopJack.visible && mixerJackPlug.status === Image.Ready && deck.hifiOutputCanOpen
+                    activeFocusOnTab: enabled || activeFocus
+                    onEnabledChanged: if (!enabled && activeFocus) focus = false
+                    hoverEnabled: enabled
+                    acceptedButtons: Qt.LeftButton
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Choose dedicated Hi-Fi output from PX-6"
+                    Accessible.onPressAction: if (enabled) deck.toggleHifiOutput()
+                    Keys.onReturnPressed: if (enabled) deck.toggleHifiOutput()
+                    Keys.onEnterPressed: if (enabled) deck.toggleHifiOutput()
+                    Keys.onSpacePressed: if (enabled) deck.toggleHifiOutput()
+                    onClicked: deck.toggleHifiOutput()
+                }
+            }
         }
     }
 
@@ -2759,17 +2772,17 @@ PanelWindow {
             id: mixerInputPlug
             required property int index
             objectName: "mediaDeckPx6TopInputPlug_" + index
-            readonly property real scaleFactor: width / mixerTopJack.width
-            width: Math.max(0, Math.min(24, Math.floor(deck.mixerJackPitch - 2)))
-            height: mixerTopJack.height * scaleFactor
+            readonly property real scaleFactor: mixerTopJack.scaleFactor
+            width: deck.mixerJackPaintWidth
+            height: mixerTopJack.height
             x: sideMixerReveal.x + deck.mixerJackFirstCenter + (4 - index) * deck.mixerJackPitch - width / 2
             y: sideMixerReveal.y + scaleFactor - height
             z: mixerTopJack.z
             visible: mixerTopJack.visible && width >= 5
 
             Item {
-                width: mixerTopJack.width
-                height: mixerTopJack.height
+                width: mixerTopJack.naturalWidth
+                height: mixerTopJack.naturalHeight
                 transformOrigin: Item.TopLeft
                 scale: mixerInputPlug.scaleFactor
                 Item {
@@ -3371,8 +3384,8 @@ PanelWindow {
                 objectName: "mediaDeckSideMixerScreen"
                 anchors.left: parent.left
                 y: Math.max(0, Math.ceil(moduleNameEtch.y + moduleNameEtch.height + 7 - px6FaceControls.y))
-                width: Math.min(76, Math.max(52, Math.round(parent.width * 0.43)))
-                height: Math.max(0, Math.min(parent.height - y, width + 16))
+                width: deck.mixerScreenWidth
+                height: Math.max(0, Math.min(parent.height - y, Math.max(64, width + 16)))
 
                 Canvas {
                     anchors.fill: parent

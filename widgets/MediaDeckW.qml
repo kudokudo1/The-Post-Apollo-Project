@@ -4220,14 +4220,15 @@ PanelWindow {
             }
             Rectangle {
                 objectName: "mediaDeckPx7MeterCrossLine"
-                // Register the groove's lower highlight to both meter cuts'
-                // bottom lips, then extend it over the bare chassis.
+                // Keep the extended ends, but register the groove to the
+                // first LED division at or below the original reference.
                 readonly property real leftEnd: Math.max(px7LevelMeters.keysRight + 1,
                     px7LevelMeters.x - 6)
                 readonly property real rightEnd: Math.min(moduleFace.width - 4,
                     px7LevelMeters.x + px7LevelMeters.width + 6)
                 x: leftEnd - px7LevelMeters.x
-                y: px7LevelMeters.height
+                readonly property int divisionFromTop: Math.ceil(px7LevelMeters.segmentCount * 2 / 9)
+                y: Math.round(divisionFromTop * px7LevelMeters.pitch)
                 width: Math.max(0, rightEnd - leftEnd)
                 z: -1
                 height: 2

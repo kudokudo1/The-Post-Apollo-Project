@@ -30,11 +30,19 @@ PanelWindow {
     readonly property bool paintsFromMouth: useMouth && canReach && backingWindowVisible
     readonly property bool mixerOnSource: !!sourceScreen && mixerWindow?.screen === sourceScreen
         && mixerWindow?.menuOpen === true
+    readonly property int plugHeadLength: 47
+    readonly property int plugHeadWidth: 30
+    readonly property bool hasMixerPlug: mixerWindow?.systemMonitorRemovablePlug === true
+    readonly property point dockedMixerMouth: Qt.point(mixerPoint.x - (hasMixerPlug ? plugHeadLength - 1 : 0), mixerPoint.y)
     // When the jack can be approached from the left, retain the actual Mixer endpoint.
     readonly property bool directRoute: sourceVisible && mixerOnSource
-        && mixerPoint.x >= sourcePoint.x + 22 && mixerPoint.y >= 4
+        && dockedMixerMouth.x >= sourcePoint.x + (hasMixerPlug ? 12 : 22) && mixerPoint.y >= 4
         && sourcePoint.y >= mixerPoint.y + 12
         && mixerPoint.x < sourceScreen.width && mixerPoint.y < sourceScreen.height
+    readonly property bool mixerPlugVisible: directRoute && hasMixerPlug
+    readonly property bool mixerPlugPulled: mixerGrip.pulled
+    readonly property point movingMixerSeat: Qt.point(mixerPoint.x + mixerGrip.offset.x, mixerPoint.y + mixerGrip.offset.y)
+    readonly property point movingMixerMouth: Qt.point(dockedMixerMouth.x + mixerGrip.offset.x, dockedMixerMouth.y + mixerGrip.offset.y)
 
     function underside(face) {
         if (!sourceVisible || dockScreen !== sourceScreen || face.width < 16 || face.height <= 0)
@@ -57,7 +65,7 @@ PanelWindow {
             return launcher;
         return underside(alternateLauncherFace);
     }
-    readonly property point destinationPoint: directRoute ? mixerPoint : fallbackPoint
+    readonly property point destinationPoint: directRoute ? movingMixerMouth : fallbackPoint
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
     screen: sourceScreen
@@ -68,14 +76,29 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    mask: Region {}
+    mask: Region {
+        // The cable and its soft bends remain entirely click-through. Only
+        // the open Mixer plug's original plastic silhouette is interactive.
+        x: Math.floor(mixerGrip.x + 15)
+        y: Math.floor(mixerGrip.y + 3)
+        width: overlay.mixerPlugVisible ? 26 : 0
+        height: overlay.mixerPlugVisible ? 24 : 0
+        Region {
+            x: Math.floor(mixerGrip.x + 1)
+            y: Math.floor(mixerGrip.y + 10)
+            width: overlay.mixerPlugVisible ? 14 : 0
+            height: overlay.mixerPlugVisible ? 10 : 0
+            intersection: Intersection.Combine
+        }
+    }
 
     MediaDeckRubberLead {
         objectName: "mediaDeckSystemMonitorCablePaint"
-        x: Math.min(overlay.sourcePoint.x, overlay.destinationPoint.x) - 4
-        y: overlay.destinationPoint.y - 4
+        readonly property real pullMargin: overlay.mixerPlugPulled ? 68 : 0
+        x: Math.min(overlay.sourcePoint.x, overlay.destinationPoint.x) - 4 - pullMargin
+        y: Math.min(overlay.sourcePoint.y, overlay.destinationPoint.y) - 4 - pullMargin
         width: Math.max(0, Math.max(overlay.sourcePoint.x, overlay.destinationPoint.x) - x + 4)
-        height: Math.max(0, overlay.sourcePoint.y - y + 3)
+        height: Math.max(0, Math.max(overlay.sourcePoint.y, overlay.destinationPoint.y) - y + 3)
         startScale: overlay.deckWindow?.systemMonitorJackScale ?? 1
         endScale: 1
         run: {
@@ -83,10 +106,17 @@ PanelWindow {
             const sx = overlay.sourcePoint.x - x;
             const sy = overlay.sourcePoint.y - y;
             const dx = overlay.destinationPoint.x - x;
+            const dy = overlay.destinationPoint.y - y;
+            if (overlay.mixerPlugPulled) {
+                // The cable leaves SYS upward, and enters the back of the
+                // horizontal Mixer barrel even when carried past the source.
+                return "M " + sx + " " + sy + " C " + sx + " " + (sy - 55)
+                    + " " + (dx - 55) + " " + dy + " " + dx + " " + dy;
+            }
             if (overlay.directRoute) {
-                const bend = Math.min(16, sy - 6, width - 12);
-                return "M " + sx + " " + sy + " V " + (4 + bend)
-                    + " Q " + sx + " 4 " + (sx + bend) + " 4 H " + dx;
+                const bend = Math.min(16, sy - dy - 2, dx - sx);
+                return "M " + sx + " " + sy + " V " + (dy + bend)
+                    + " Q " + sx + " " + dy + " " + (sx + bend) + " " + dy + " H " + dx;
             }
             // Approach the underside vertically so the rubber lead disappears
             // flush at the dock face without covering any of the launcher.
@@ -94,5 +124,74 @@ PanelWindow {
             return "M " + sx + " " + sy + " C " + sx + " " + (sy - bend)
                 + " " + dx + " " + (4 + bend) + " " + dx + " 4";
         }
+    }
+
+    Item {
+        id: mixerPlug
+        objectName: "apolloMixerRemovableSystemPlug"
+        width: overlay.plugHeadLength
+        height: overlay.plugHeadWidth
+        x: overlay.movingMixerSeat.x - width
+        y: overlay.movingMixerSeat.y - height / 2
+        visible: overlay.mixerPlugVisible
+        Item {
+            width: overlay.plugHeadWidth
+            height: overlay.plugHeadLength
+            anchors.centerIn: parent
+            rotation: 90
+            Rectangle {
+                objectName: "apolloMixerPulledSystemPlugContactPin"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 4
+                height: 9
+                radius: 1.2
+                color: "#bfb5c7"
+                border.color: "#50465b"
+                visible: overlay.mixerPlugPulled
+            }
+            MediaDeckJackBarrel {
+                objectName: "apolloMixerSystemPlugBarrel"
+                grainObjectName: "apolloMixerSystemPlugGrain"
+                anchors.fill: parent
+            }
+        }
+    }
+
+    MouseArea {
+        id: mixerGrip
+        objectName: "apolloMixerSystemPlugDrag"
+        x: overlay.mixerPoint.x - width
+        y: overlay.mixerPoint.y - height / 2
+        width: overlay.plugHeadLength
+        height: overlay.plugHeadWidth
+        enabled: overlay.mixerPlugVisible
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+        cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        Accessible.name: "Apollo Mixer system-monitor plug"
+        property point pressPoint: Qt.point(0, 0)
+        property point offset: Qt.point(0, 0)
+        property bool pulled: false
+        function movePlug(dx, dy) {
+            if (!pulled && dx * dx + dy * dy < 25) return;
+            const screen = overlay.sourceScreen;
+            if (!screen) return;
+            const anchor = overlay.mixerPoint;
+            offset = Qt.point(Math.min(screen.width - 1, Math.max(width + 1, anchor.x + dx)) - anchor.x,
+                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, anchor.y + dy)) - anchor.y);
+            pulled = true;
+        }
+        function reseat() {
+            pulled = false;
+            offset = Qt.point(0, 0);
+        }
+        onPressed: mouse => { pressPoint = Qt.point(mouse.x, mouse.y); }
+        onPositionChanged: mouse => {
+            if (pressed) movePlug(mouse.x - pressPoint.x, mouse.y - pressPoint.y);
+        }
+        onReleased: reseat()
+        onCanceled: reseat()
+        onEnabledChanged: if (!enabled) reseat()
     }
 }

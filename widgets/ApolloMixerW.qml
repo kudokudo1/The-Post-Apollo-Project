@@ -11,8 +11,10 @@ PanelWindow {
     id: mixer
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
+    readonly property bool systemMonitorRemovablePlug: true
     readonly property point systemMonitorJackPoint: menuOpen
-        ? Qt.point(viewportWidth - width + frame.x + 1, frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
+        ? Qt.point(viewportWidth - width + frame.x + systemMonitorJack.x + 6.5,
+            frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
         : Qt.point(-1, -1)
     property int sizeTick: 0
     readonly property int chassisTopInset: 9
@@ -182,17 +184,20 @@ PanelWindow {
             onManagedCloseRequested: mixer.menuOpen = false
 
             // The shared monitor link is a control reference, never a signal input.
-            Rectangle {
+            Image {
                 id: systemMonitorJack
                 objectName: "apolloMixerSystemMonitorSocket"
-                x: 0
-                y: Math.min(frame.height - 12, mixer.managedSocketOffset)
-                width: 9
-                height: 11
-                radius: 2
-                color: "#180c20"
-                border.width: 1
-                border.color: "#9a8aa7"
+                // Same 6×22 collar and orientation as a horizontal plug
+                // entering this chassis from the left.
+                x: Math.max(-3, -frame.x)
+                y: Math.max(0, Math.min(frame.height - height,
+                    mixer.managedSocketOffset + 5 - height / 2))
+                width: 6
+                height: 22
+                source: "../assets/icons/hifi-fixed-jack-socket.svg"
+                sourceSize: Qt.size(width * 2, height * 2)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
                 enabled: false
                 Accessible.name: "System monitor control link"
             }

@@ -87,6 +87,12 @@ ShellRoot {
         function toggleMute() { if (!canMute) return false; audio.muted = !audio.muted; return true; }
         function setGain(next) { audio.volume = next / 100; }
     }
+    MediaDeckRecorderTransport {
+        id: recorderOwner
+        panelOpen: true
+        onMixerGainRequested: percent => mixerGainPercent = percent
+        onMixerMuteRequested: muted => mixerMuted = muted
+    }
     FloatingWindow {
         visible: true
         implicitWidth: 155
@@ -96,8 +102,11 @@ ShellRoot {
             anchors.fill: parent
             monitoring: true
             screenWidth: 38
-            jackPitch: 19
-            firstJackCenter: 60
+            hasRecorderChannel: true
+            recorderPort: recorderOwner
+            recorderPlaybackPeak: recorderOwner.mixerMuted ? 0 : .65 * recorderOwner.mixerGainPercent / 100
+            jackPitch: 17
+            firstJackCenter: 51
             outputJackCenter: 136
             insetPlastic: ({base:"#24182f",edge:"#503b60",highlight:"#765c87",recess:"#100916",
                 shallowSliderBevel:true,deeperInnerCornerFacets:true,solidUnpowered:true})
@@ -143,7 +152,7 @@ ShellRoot {
         running: true
         interval: 350
         onTriggered: {
-            if (!scene.check(pane.channels.join(",") === "library,radio,weather,empress,system","inventory")) return;
+            if (!scene.check(pane.channels.join(",") === "recorder,library,radio,weather,empress,system","inventory")) return;
             if (!scene.check(pane.ownedNode(pane.libraryNodes,pane.libraryPeer) === libraryNode
                     && pane.ownedNode(pane.libraryNodes,pane.radioPeer) === null
                     && pane.ownedNode([libraryNode,libraryNode],pane.libraryPeer) === null,"exact PID and ambiguity")) return;
@@ -172,10 +181,10 @@ ShellRoot {
                     && empressGain.volume===.39,"weather isolation")) return;
             const sys = scene.find(pane,"mediaDeckPx6Fader_system");
             if (!scene.check(sys?.enabledSlider && sys.mapToItem(pane,sys.width/2,0).x===136
-                    && lib.mapToItem(pane,lib.width/2,0).x===60
-                    && rad.mapToItem(pane,rad.width/2,0).x===79
-                    && emp.mapToItem(pane,emp.width/2,0).x===117
-                    && wx.mapToItem(pane,wx.width/2,0).x===98,"fixed jack centers")) return;
+                    && lib.mapToItem(pane,lib.width/2,0).x===68
+                    && rad.mapToItem(pane,rad.width/2,0).x===85
+                    && emp.mapToItem(pane,emp.width/2,0).x===119
+                    && wx.mapToItem(pane,wx.width/2,0).x===102,"fixed jack centers")) return;
             sys.valueRequested(44);
             if (!scene.check(systemGain.volume===.44 && systemGain.muted && localGain.volume===.50
                     && radioGain.volume===.61 && weatherAudio.volume===.56 && empressGain.volume===.39,
@@ -202,6 +211,32 @@ ShellRoot {
                         && !localGain.muted && !radioGain.muted && !weatherAudio.muted && !empressGain.muted && systemGain.muted,
                         "unmute preserves all gains and other mutes "+name)) return;
             }
+            const rec = scene.find(pane,"mediaDeckPx6Fader_recorder");
+            const recKey = scene.find(pane,"mediaDeckPx6Mute_recorder");
+            const recMeter = scene.find(pane,"mediaDeckPx6Peak_recorder");
+            const audioOutput = recorderOwner.data.find(o => o.objectName === "mediaDeckPx7TakeAudioOutput");
+            if (!scene.check(rec?.enabledSlider && audioOutput && recKey?.interactive
+                    && rec.mapToItem(pane,rec.width/2,0).x===51
+                    && rec.mapToItem(pane,0,0).x > pane.screenWidth
+                    && recMeter.currentPeak === .65, "recorder layout and take meter")) return;
+            rec.valueRequested(30);
+            if (!scene.check(recorderOwner.mixerGainPercent === 30 && Math.abs(audioOutput.volume - .30) < .0001
+                    && Math.abs(recMeter.currentPeak - .195) < .0001
+                    && localGain.volume===.50 && radioGain.volume===.61 && weatherAudio.volume===.56
+                    && empressGain.volume===.39 && systemGain.volume===.44 && systemGain.muted,
+                    "recorder gain is isolated at its native AudioOutput")) return;
+            const ticket = recKey.target;
+            recKey.toggleRequested(ticket, false);
+            if (!scene.check(recorderOwner.mixerMuted && audioOutput.muted && recMeter.currentPeak === 0
+                    && recorderOwner.mixerGainPercent === 30 && !empressGain.muted,
+                    "recorder mute gates only its level, not its fader")) return;
+            recKey.toggleRequested(ticket, true);
+            if (!scene.check(!recorderOwner.mixerMuted, "unmute recorder only")) return;
+            recorderOwner.panelOpen = false;
+            if (!scene.check(!rec.enabledSlider && !recKey.interactive
+                    && !recorderOwner.requestMixerGain(60, ticket)
+                    && !recorderOwner.requestMixerMute(ticket, false) && recorderOwner.mixerGainPercent === 30,
+                    "closed recorder rejects old control gestures")) return;
             weatherPort.gainTicket=null;
             if (!scene.check(!pane.channels.includes("weather"),"weather disconnect")) return;
             fakeBackend.defaultAudioSink=null;

@@ -2800,6 +2800,97 @@ PanelWindow {
             // Reproduce the small engraved M's position on the reference
             // platter (not the orange memo key on the housing).
             readonly property point brandStarCenter: Qt.point(width * 0.755, height * 0.755)
+            // The unlit recess and active mask use the very same cuts.
+            function paintReelEtching(ctx, c, ink) {
+                const lit = ink !== undefined;
+                // Two halves of the etched diagonal terminate at the hub.
+                const seamAngle = -Math.PI / 4;
+                ctx.save();
+                ctx.translate(c, c);
+                ctx.rotate(seamAngle);
+                function seam(y, ink, weight) {
+                    const lip = c - 10;
+                    const hubGap = c * 0.34;
+                    ctx.beginPath();
+                    ctx.moveTo(-lip, y);
+                    ctx.lineTo(-hubGap, y);
+                    ctx.moveTo(hubGap, y);
+                    ctx.lineTo(lip, y);
+                    ctx.strokeStyle = ink;
+                    ctx.lineWidth = weight;
+                    ctx.stroke();
+                }
+                if (!lit) seam(0.9, "rgba(208,195,223,0.50)", 1);
+                seam(0, lit ? ink : "#302538", 1.25);
+                ctx.restore();
+
+                // Engravings catch light on the lower wall of the cut.
+                ctx.save();
+                const engravingY = c * 0.54;
+                const engravingAngle = Math.PI / 4;
+                ctx.translate(c * 0.54, engravingY);
+                ctx.rotate(engravingAngle);
+                ctx.font = Math.max(7, Math.round(c * 0.103)) + "px monospace";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                if (!lit) {
+                    ctx.fillStyle = "rgba(214,202,225,0.75)";
+                    ctx.fillText("PA//2008", 0, 0.85);
+                }
+                ctx.fillStyle = lit ? ink : "#211828";
+                ctx.fillText("PA//2008", 0, 0);
+                ctx.restore();
+
+                const starX = brandStarCenter.x, starY = brandStarCenter.y;
+                const ray = Math.max(4, c * 0.064);
+                function star(drop, ink) {
+                    ctx.beginPath();
+                    for (let j = 0; j < 8; ++j) {
+                        const ang = engravingAngle + j * Math.PI / 4 - Math.PI / 2;
+                        const radius = j % 2 === 0 ? ray : ray * 0.34;
+                        const x = starX + Math.cos(ang) * radius;
+                        const y = starY + drop + Math.sin(ang) * radius;
+                        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = ink;
+                    ctx.fill();
+                }
+                if (!lit) star(0.9, "rgba(214,202,225,0.70)");
+                star(0, lit ? ink : "#211828");
+
+            }
+
+            Loader {
+                anchors.fill: parent
+                active: takeReel.visible && reelPointer.enabled
+                    && (reelPointer.containsMouse && (reelPointer.rimHovered || reelPointer.hubHovered)
+                        || reelPointer.pressed || reelPointer.coasting)
+                sourceComponent: Item {
+                    Canvas {
+                        id: activeEtch
+                        objectName: "mediaDeckRecorderReelEngravingLight"
+                        anchors.fill: parent
+                        readonly property color ink: reelPointer.pressed || reelPointer.coasting
+                            ? Colors.magenta : deck.externalHoverOrange
+                        onInkChanged: requestPaint()
+                        onAvailableChanged: if (available) requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.reset();
+                            if (width >= 20) takeReel.paintReelEtching(ctx, width / 2, ink);
+                        }
+                    }
+                    TextHashGlow {
+                        objectName: "mediaDeckRecorderReelEngravingHash"
+                        safeSource: activeEtch
+                        foregroundColor: activeEtch.ink
+                        opacity: 0.62
+                    }
+                }
+            }
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -2838,59 +2929,7 @@ PanelWindow {
                 }
                 ctx.restore();
 
-                // Two halves of the etched diagonal terminate at the hub.
-                const seamAngle = -Math.PI / 4;
-                ctx.save();
-                ctx.translate(c, c);
-                ctx.rotate(seamAngle);
-                function seam(y, ink, weight) {
-                    const lip = c - 10;
-                    const hubGap = c * 0.34;
-                    ctx.beginPath();
-                    ctx.moveTo(-lip, y);
-                    ctx.lineTo(-hubGap, y);
-                    ctx.moveTo(hubGap, y);
-                    ctx.lineTo(lip, y);
-                    ctx.strokeStyle = ink;
-                    ctx.lineWidth = weight;
-                    ctx.stroke();
-                }
-                seam(0.9, "rgba(208,195,223,0.50)", 1);
-                seam(0, "#302538", 1.25);
-                ctx.restore();
-
-                // Engravings catch light on the lower wall of the cut.
-                ctx.save();
-                const engravingY = c * 0.54;
-                const engravingAngle = Math.PI / 4;
-                ctx.translate(c * 0.54, engravingY);
-                ctx.rotate(engravingAngle);
-                ctx.font = Math.max(7, Math.round(c * 0.103)) + "px monospace";
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.fillStyle = "rgba(214,202,225,0.75)";
-                ctx.fillText("PA//2008", 0, 0.85);
-                ctx.fillStyle = "#211828";
-                ctx.fillText("PA//2008", 0, 0);
-                ctx.restore();
-
-                const starX = brandStarCenter.x, starY = brandStarCenter.y;
-                const ray = Math.max(4, c * 0.064);
-                function star(drop, ink) {
-                    ctx.beginPath();
-                    for (let j = 0; j < 8; ++j) {
-                        const ang = engravingAngle + j * Math.PI / 4 - Math.PI / 2;
-                        const radius = j % 2 === 0 ? ray : ray * 0.34;
-                        const x = starX + Math.cos(ang) * radius;
-                        const y = starY + drop + Math.sin(ang) * radius;
-                        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                    }
-                    ctx.closePath();
-                    ctx.fillStyle = ink;
-                    ctx.fill();
-                }
-                star(0.9, "rgba(214,202,225,0.70)");
-                star(0, "#211828");
+                paintReelEtching(ctx, c);
 
                 disc(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
                 disc(c * 0.27, [[0,"#aaa2b5"],[0.32,"#7c728c"],[0.55,"#584f64"],[1,"#3f354b"]], "#a297ae");

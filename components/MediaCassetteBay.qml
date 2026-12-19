@@ -23,7 +23,7 @@ Item {
     readonly property alias transportItem: transport
     readonly property alias doorItem: door
     readonly property alias cassetteItem: cassetteLoader.item
-    readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + (rearEdgeY >= 0 ? 245 : 262) * fitScale
+    readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + (rearEdgeY >= 0 ? 254 : 262) * fitScale
     implicitWidth: 280
     implicitHeight: 165
 
@@ -47,9 +47,32 @@ Item {
         // clearance for the perspective expansion of the outward-swinging lid.
         readonly property real spareWidth: Math.max(0, bay.width - width * scale)
         x: bay.insetFromLeft
-            ? Math.min(10, spareWidth / 2) - width * (1 - scale) / 2
+            ? Math.min(bay.rearEdgeY >= 0 ? 4 : 10, spareWidth / 2) - width * (1 - scale) / 2
             : (bay.width - width) / 2
         scale: bay.fitScale
+
+        // Stationary clear-plastic side seats let the moving lid keep the
+        // tape's proportions while the left edge reaches the glass recess.
+        Repeater {
+            model: bay.rearEdgeY >= 0 ? 2 : 0
+            delegate: Rectangle {
+                required property int index
+                objectName: index === 0 ? "mediaCassetteGlassFlangeLeft" : "mediaCassetteGlassFlangeRight"
+                x: index === 0 ? 6 : 244
+                y: door.hingeY
+                width: 10
+                height: Math.max(0, 151 - y)
+                radius: 2
+                border.width: 0.7
+                border.color: Qt.alpha(bay.highlight, 0.48)
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(bay.highlight, index === 0 ? 0.24 : 0.10) }
+                    GradientStop { position: 0.48; color: Qt.alpha(bay.ink, 0.07) }
+                    GradientStop { position: 1; color: Qt.alpha(bay.highlight, index === 0 ? 0.10 : 0.24) }
+                }
+            }
+        }
 
         MediaCassetteTransport {
             id: transport

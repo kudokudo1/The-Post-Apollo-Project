@@ -55,6 +55,7 @@ Item {
         if (outputMode) return enabled && (letter === "B"
             || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
         if (queueMode) return enabled && (letter === "B" || letter === "Y"
+            || (letter === "X" && !!deckHost.canRemoveQueuedStation)
             || (letter === "A" && browserRows.length > 0 && typeof deckHost.highlightDeckQueue === "function"));
         if (!localBrowser) return false;
         switch (letter) {
@@ -76,6 +77,7 @@ Item {
             if (letter === "B") deckHost.toggleDeckQueue();
             else if (letter === "Y") deckHost.deckQueueViewZone = (deckHost.deckQueueViewZone + 1) % 3;
             else if (letter === "A") highlightBrowserRow(Math.max(0, browserIndex));
+            else if (letter === "X" && deckHost.canRemoveQueuedStation) deckHost.removeQueuedStation();
             return true;
         }
         switch (letter) {
@@ -189,7 +191,8 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible && !bay.deckHost.splitRadioView
+            available: bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible
+                && bay.deckHost.transportMode === "mpd"
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
             raisedUnavailableMoldedCap: true
@@ -202,7 +205,8 @@ Item {
             selected: !!bay.deckHost.deckQueueOpen
             showLabel: false
             Accessible.role: Accessible.Button
-            Accessible.name: selected ? "Close music queue" : "Open music queue"
+            Accessible.name: (selected ? "Close " : "Open ")
+                + (bay.deckHost.splitRadioView ? "station queue" : "music queue")
             onTriggered: bay.deckHost.toggleDeckQueue()
             Image {
                 anchors.centerIn: parent
@@ -313,6 +317,40 @@ Item {
                 width: Math.min(miniStar.artworkFaceWidth, miniStar.artworkFaceHeight) - 2
                 height: width
                 opacity: miniStar.available ? (miniStar.saved ? 1 : 0.86) : 0.38
+            }
+        }
+
+        ActionButton {
+            id: addQueueKey
+            objectName: "mediaDeckAddQueueKey"
+            anchors { top: miniStar.bottom; topMargin: 4; horizontalCenter: miniStar.horizontalCenter }
+            width: miniStar.width
+            height: width
+            z: 1
+            visible: typeof bay.deckHost.addHighlightedToQueue === "function"
+            available: visible && bay.enabled && !bay.outputMode && !bay.queueMode
+                && !!bay.deckHost.queueAddTicket
+            idleFillColor: bay.roundFaceCapColor
+            idleBorderColor: bay.plasticMaterial.edge
+            plasticMaterial: bay.moldedKeys ? bay.plasticMaterial : null
+            raisedUnavailableMoldedCap: true
+            circularMoldedFace: true
+            shadeRoundMoldedFace: true
+            moldedInkStates: bay.moldedKeys
+            matchMoldedHitShape: true
+            idleForegroundColor: Colors.cyan
+            idleContentGlowColor: Colors.cyan
+            showLabel: true
+            label: "+"
+            property string pressedTicket: ""
+            onPressedChanged: if (pressed) pressedTicket = bay.deckHost.queueAddTicket || ""
+            Accessible.role: Accessible.Button
+            Accessible.name: bay.deckHost.splitRadioView ? "Add highlighted station to queue" : "Add highlighted item to queue"
+            Accessible.description: "Adds without loading or playing the highlighted item"
+            onTriggered: mouseEvent => {
+                const ticket = mouseEvent ? pressedTicket : bay.deckHost.queueAddTicket;
+                pressedTicket = "";
+                if (ticket && ticket === bay.deckHost.queueAddTicket) bay.deckHost.addHighlightedToQueue(ticket);
             }
         }
 

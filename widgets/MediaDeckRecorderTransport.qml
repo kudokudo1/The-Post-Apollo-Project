@@ -93,16 +93,14 @@ Item {
     property var material: null
     property color capColor: Colors.black
     property real panelFaceHeight: height
-    readonly property int keyRowEnd: 3 * controls.slotWidth
+    property var pianoOwner: null
+    readonly property int pianoPlaybackState: player.playbackState
+    readonly property int keyRowEnd: 3 * (Math.floor(width / 4) + 2)
     property var recordPort: null
     readonly property bool recording: recordPort?.recording === true
     readonly property bool capturePaused: recordPort?.paused === true
     readonly property bool captureBusy: recordPort?.busy === true
-    readonly property bool transportKeyPressed: {
-        for (let i = 0; i < transportKeys.count; ++i)
-            if (transportKeys.itemAt(i)?.pressed) return true;
-        return false;
-    }
+    readonly property bool transportKeyPressed: (pianoOwner || localPianoLoader.item)?.transportKeyPressed === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property real takePlaybackRate: player.mediaStatus === MediaPlayer.StalledMedia
         || player.mediaStatus === MediaPlayer.LoadingMedia ? 0 : player.playbackRate
@@ -328,184 +326,14 @@ Item {
         }
     }
 
-    Row {
-        id: controls
-        objectName: "mediaDeckRecorderPianoRow"
+    Loader {
+        id: localPianoLoader
         anchors.fill: parent
-        spacing: 0
-        readonly property int slotWidth: Math.floor(width / 4) + 2
-        Repeater {
-            id: transportKeys
-            model: ["record", "play", "stop"]
-            DeckButton {
-                id: key
-                required property string modelData
-                readonly property string action: modelData === "play"
-                    && (recorder.playing || (recorder.recording && !recorder.capturePaused))
-                    ? "pause" : modelData
-                objectName: "mediaDeckRecorderTransport_" + modelData
-                width: controls.slotWidth
-                height: controls.height
-                accessibleLabel: modelData === "record" ? (recorder.recordPort?.recordSource === "mic"
-                    ? "Record a microphone take" : "Record Hi-Fi playback")
-                    : action === "pause" ? "Pause recorder"
-                    : modelData === "play" ? "Play or resume recording"
-                    : recorder.canTrashBrowserSelection ? "Move selected take to Trash" : "Stop recorder"
-                available: recorder.canAct(action)
-                enabled: available
-                pinActivation: true
-                activationContext: available ? Object.freeze({
-                    command:action, port:recorder.recordPort, take:String(recorder.take),
-                    recordSource: action === "record" ? recorder.recordPort?.recordSource : null,
-                    recordSerial: action === "record" && recorder.recordPort?.recordSource === "hi-fi"
-                        ? recorder.recordPort.sourceSerial : null,
-                    recording:recorder.recording, paused:recorder.capturePaused,
-                    replay:player.playbackState, browser:recorder.takeBrowserOpen,
-                    browserSelection:recorder.browserSelection
-                }) : null
-                onContextTriggered: context => {
-                    if (context && context === activationContext)
-                        recorder.issue(context.command);
-                }
-                alternateFace: Component {
-                    Item {
-                        anchors.fill: parent
-                        Canvas {
-                            id: cap
-                            objectName: "mediaDeckRecorderPianoCap"
-                            anchors.fill: parent
-                            readonly property bool cutCorner: key.modelData === "record"
-                            readonly property bool sunk: key.pressed
-                            readonly property bool lit: key.hovered
-                            readonly property int topCut: sunk ? 8 : 5
-                            readonly property int rightCut: 4
-                            readonly property int shadowTailLength: 10
-                            readonly property int leftEdgeInset: cutCorner ? 1 : 0
-                            readonly property color housingInk: recorder.capColor
-                            readonly property real faceHeight: recorder.panelFaceHeight
-                            onHousingInkChanged: requestPaint()
-                            onFaceHeightChanged: requestPaint()
-                            onAvailableChanged: if (available) requestPaint()
-                            onSunkChanged: requestPaint()
-                            onLitChanged: requestPaint()
-                            onWidthChanged: requestPaint()
-                            onHeightChanged: requestPaint()
-                            onPaint: {
-                                const ctx = getContext("2d");
-                                ctx.reset();
-                                const w = width, h = height;
-                                if (w < 7 || h < 12) return;
-                                function face(top, left, right) {
-                                    ctx.beginPath();
-                                    ctx.moveTo(left, top);
-                                    ctx.lineTo(w - right, top);
-                                    ctx.lineTo(w - right, h);
-                                    if (cutCorner) {
-                                        ctx.lineTo(10 + left, h);
-                                        ctx.lineTo(left, h - 10 - left);
-                                    } else {
-                                        ctx.lineTo(left, h);
-                                    }
-                                    ctx.closePath();
-                                }
-                                // Dark cut along the top and right of each
-                                // inset key, not a tint on the plastic cap.
-                                face(0, leftEdgeInset, 0);
-                                const falloff = h - shadowTailLength;
-                                const lighterTail = (falloff + 3) / h;
-                                const well = ctx.createLinearGradient(0, 0, 0, h);
-                                well.addColorStop(0, Qt.darker(housingInk, 1.22));
-                                well.addColorStop(0.018, "#09050d");
-                                well.addColorStop(falloff / h, "#0b0611");
-                                // Open out to the underlying brushed housing,
-                                // leaving a much lighter cast at the key tips.
-                                well.addColorStop(lighterTail, "rgba(10,5,15,0.38)");
-                                well.addColorStop(1, "rgba(10,5,15,0.10)");
-                                ctx.fillStyle = well;
-                                ctx.fill();
-
-                                face(topCut, leftEdgeInset, rightCut);
-                                ctx.save();
-                                ctx.clip();
-                                // Keep the original keys' vertical sheen
-                                // and fine horizontal brush pattern. Only
-                                // the underlying color comes from the body.
-                                const metal = Qt.darker(housingInk, 1.16);
-                                function shine(amount) {
-                                    return Qt.tint(metal, Qt.rgba(0.66, 0.59, 0.72, amount));
-                                }
-                                const g = ctx.createLinearGradient(0, topCut, w * 0.30, h);
-                                g.addColorStop(0, shine(sunk ? 0.05 : lit ? 0.18 : 0.13));
-                                g.addColorStop(0.15, shine(sunk ? 0.02 : 0.07));
-                                g.addColorStop(0.82, shine(sunk ? 0 : 0.03));
-                                g.addColorStop(1, shine(sunk ? 0.02 : 0.09));
-                                ctx.fillStyle = g;
-                                ctx.fillRect(0, topCut, w, h - topCut);
-                                // Light rolls down into the key rather than
-                                // tracing a flat stroke along the outer cut.
-                                const roll = ctx.createLinearGradient(0, topCut, 0, topCut + 11);
-                                roll.addColorStop(0, "rgba(12,6,17,0.42)");
-                                roll.addColorStop(0.17, Qt.rgba(0.83, 0.74, 0.89, sunk ? 0.16 : lit ? 0.47 : 0.35));
-                                roll.addColorStop(0.40, Qt.rgba(0.74, 0.64, 0.82, sunk ? 0.07 : 0.13));
-                                roll.addColorStop(0.72, "rgba(16,8,21,0.19)");
-                                roll.addColorStop(1, "transparent");
-                                ctx.fillStyle = roll;
-                                ctx.fillRect(0, topCut, w - rightCut, 11);
-
-                                for (let row = topCut + 2; row < h - 1; row += 2) {
-                                    ctx.fillStyle = Qt.rgba(0.94, 0.92, 1, (row * 17 % 43) / 650);
-                                    ctx.fillRect(1, row, w - rightCut - 1, 1);
-                                }
-                                if (sunk) {
-                                    ctx.fillStyle = "rgba(0,0,0,0.24)";
-                                    ctx.fillRect(0, topCut, w, h - topCut);
-                                }
-                                ctx.restore();
-                                ctx.lineWidth = 1;
-                                // Keep the top lip quiet; cut the right edge
-                                // sharply with a bright chamfer against a dark wall.
-                                const bevelInk = sunk ? "#544360" : lit ? "#a08cb0" : "#82718e";
-                                const bevel = ctx.createLinearGradient(0, 0, 0, h);
-                                bevel.addColorStop(0, bevelInk);
-                                bevel.addColorStop(falloff/h, bevelInk);
-                                bevel.addColorStop(lighterTail, Qt.alpha(bevelInk, 0.49));
-                                bevel.addColorStop(1, Qt.alpha(bevelInk, 0.26));
-                                ctx.strokeStyle = bevel;
-                                ctx.beginPath();
-                                ctx.moveTo(w - rightCut - 0.5, topCut + 0.5);
-                                ctx.lineTo(w - rightCut - 0.5, h - 0.5);
-                                ctx.stroke();
-                                const wall = ctx.createLinearGradient(0, 0, 0, h);
-                                wall.addColorStop(0, "#08040c");
-                                wall.addColorStop(falloff/h, "#08040c");
-                                wall.addColorStop(lighterTail, "rgba(8,4,12,0.43)");
-                                wall.addColorStop(1, "rgba(8,4,12,0.15)");
-                                ctx.strokeStyle = wall;
-                                ctx.beginPath();
-                                ctx.moveTo(w - rightCut + 0.5, topCut + 1);
-                                ctx.lineTo(w - rightCut + 0.5, h - 0.5);
-                                ctx.stroke();
-                            }
-                        }
-                        MediaTransportGlyph {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: Math.round(parent.height * 0.21) + (key.pressed ? 3 : 0)
-                            width: Math.min(parent.width - 5, 18)
-                            height: width
-                            symbol: key.action
-                            ink: key.modelData === "record"
-                                ? (recorder.recording ? Colors.red : "#ffc085") : "#c1b6ca"
-                            opacity: key.available || recorder.recording ? 1 : 0.76
-                        }
-                    }
-                }
-            }
-        }
-        // Reserved width only: no extra key, focus target or input area.
-        Item {
-            objectName: "mediaDeckRecorderReservedKeySpace"
-            width: Math.max(0, controls.width - 3 * controls.slotWidth)
-            height: controls.height
+        active: !recorder.pianoOwner
+        sourceComponent: MediaDeckRecorderPianoRow {
+            transport: recorder
+            capColor: recorder.capColor
+            panelFaceHeight: recorder.panelFaceHeight
         }
     }
 }

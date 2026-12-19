@@ -8,6 +8,8 @@ import "../services/media/MprisExactStreamSelection.js" as Exact
 Item {
     id: bank
     required property bool monitoring
+    property bool keepHardwareVisible: false
+    readonly property bool showHardware: monitoring || keepHardwareVisible
     property string libraryPeer: ""
     property string radioPeer: ""
     property var weatherPort: null
@@ -132,7 +134,7 @@ Item {
     }
 
     // Strip identities follow the hardware positions, not the currently available sources.
-    readonly property var channels: monitoring
+    readonly property var channels: showHardware
         ? (hasRecorderChannel ? ["recorder", "library", "radio", "weather", "empress", "system"]
             : ["library", "radio", "weather", "empress", "system"]) : []
     readonly property real screenRowHeight: readout.height / (channels.length + 1)
@@ -150,7 +152,7 @@ Item {
         y: Math.round(bank.channels.length * bank.screenRowHeight)
         width: parent.width
         height: parent.height - y
-        visible: bank.monitoring && height >= 8
+        visible: bank.showHardware && height >= 8
         clip: true
         Accessible.role: Accessible.Indicator
         Accessible.name: "Microphone input: " + bank.microphoneStatus
@@ -371,7 +373,7 @@ Item {
             readonly property real rowHeight: bank.screenRowHeight
             y: Math.round(strip.index * rowHeight)
             height: Math.round(rowHeight * (strip.index + 1)) - y
-            visible: bank.monitoring && height >= 8
+            visible: bank.showHardware && height >= 8
             clip: true
 
             GohuText {

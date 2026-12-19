@@ -7995,10 +7995,17 @@ PanelWindow {
         id: rightSidePanelKey
         objectName: "mediaDeckRightPanelKey"
         x: deckFrame.x - deck.sideKeyOverhang
-        // Align to the printed name, independently of the reveal panel.
+        // Retain the original nameplate baseline independently of the
+        // right-hand status text and independent of the receiver reveal.
+        GohuText {
+            id: cassetteLegacyLabelMetric
+            visible: false
+            text: "CASSETTE BAY"
+            font.pixelSize: 16
+        }
         y: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
-                      + cassetteSection.contentItem.y + cassetteBayLabel.y
-                      + (cassetteBayLabel.height - height) / 2)
+                      + cassetteSection.contentItem.y
+                      + (cassetteLegacyLabelMetric.implicitHeight - height) / 2)
         width: deck.sideKeyOverhang + 4
         height: 42
         visible: deck.menuOpen && deck.sideKeyOverhang > 0

@@ -1988,8 +1988,17 @@ PanelWindow {
     readonly property int castBottom: Math.min(21, bottomClearance)
     readonly property int jackHeadHeight: 47
     readonly property int jackOverlap: 2
-    readonly property int sidecarSpeakerHeight: 42
-    readonly property int hifiSpeakerDepth: 30
+    readonly property int speakerFullHeight: 42
+    readonly property int speakerMinimumHeight: 26
+    readonly property int speakerModuleWidth: Math.max(30, Math.min(38, Math.round(
+        (pairedSideWidth >= 116 ? pairedSideWidth : preferredSidecarWidth) * 0.13)))
+    readonly property real speakerScreenBottom: shadowOutputHeight > 0
+        ? Math.min(implicitHeight, shadowOutputHeight - dragScreenTop) : implicitHeight
+    // Size all three housings together. On a short display the Hi-Fi
+    // transport is the lowest mount; never stretch only that speaker.
+    readonly property real speakerModuleHeight: Math.max(0, Math.min(speakerFullHeight,
+        speakerScreenBottom - 2, Math.max(speakerMinimumHeight,
+            speakerScreenBottom - hifiSpeaker.mountY - 2)))
     readonly property int straightTailGap: 8
     readonly property real spaceBelowBase: shadowOutputHeight - panelTopMargin - baseChassisHeight
     readonly property real tailHeightLimit: (spaceBelowBase + jackOverlap - straightTailGap - 1)
@@ -2008,9 +2017,9 @@ PanelWindow {
         (bottomClearance - jackBelowChassis) / sharedJackScale)))
     function receiverSurfaceBottomFor(chassis) {
         const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
-        const sidecarSpeakerOverhang = Math.max(0, sidecarSpeakerHeight - contentInset + 1);
+        const sidecarSpeakerOverhang = Math.max(0, speakerFullHeight - contentInset + 1);
         // Keep speakers visible without reserving space outside the display.
-        return Math.max(Math.min(Math.max(21, sidecarSpeakerOverhang, hifiSpeakerDepth), clearance),
+        return Math.max(Math.min(Math.max(21, sidecarSpeakerOverhang, speakerFullHeight), clearance),
             clearance >= tailBelowChassis
             ? tailBelowChassis : clearance < jackBelowChassis ? 0
             : jackBelowChassis + Math.min(Math.ceil(24 * sharedJackScale), clearance - jackBelowChassis));
@@ -3243,22 +3252,19 @@ PanelWindow {
         }
     }
 
-    // The separate, empty auxiliary collar is reflected across the
-    // chassis from Deck Out. The speaker hangs beneath that collar.
-    Item {
+    readonly property Item hifiSpeakerAux: hifiSpeaker.fixedSocket
+
+    // Exactly the same body and jack as PX-6/PX-7; only the mounting
+    // coordinates differ. The auxiliary jack still mirrors Deck Out and
+    // carries no audio until the Hi-Fi speaker is assigned a route.
+    SidecarSpeakerModule {
         id: hifiSpeaker
         objectName: "mediaDeckHiFiSpeaker"
         z: -0.2
         readonly property real socketInset: jackHousing.x - deckFrame.x + jackHousing.width / 2
         readonly property real auxCenter: deckFrame.x + deckFrame.width - socketInset
-        readonly property real screenEdge: deck.shadowOutputHeight > 0
-            ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop)
-            : deck.implicitHeight
-        readonly property real preferredWidth: Math.min(70, 2 * socketInset - 4)
-        readonly property real centeredX: auxCenter - preferredWidth / 2
+        readonly property real centeredX: auxCenter - width / 2
         readonly property real collarMount: jackHousing.y - 1
-        // If the compact transport extends below the case, the right speaker
-        // can step around it without moving the mirrored auxiliary collar.
         readonly property real controlTop: deckFrame.y + deckSections.y
             + controlSection.y + controlSection.topInset + controlKeys.y
         readonly property real transportBottom: controlTop + transportGrid.y + transportGrid.height
@@ -3270,23 +3276,28 @@ PanelWindow {
         readonly property real rightLimit: deck.mixerControlsReady && mixerHangingSpeaker.visible
             ? mixerHangingSpeaker.x - 2 : deck.width - 2
 
-        width: Math.max(0, rightPocket ? Math.min(preferredWidth, rightLimit - x) : preferredWidth)
+        mountY: Math.max(collarMount, transportGrid.visible ? transportBottom + 2 : collarMount)
+        // Unlike the sidecars, lifting the body would cover the transport.
+        y: mountY
         x: rightPocket ? gainRight + 2 : centeredX
-        y: Math.max(collarMount, transportGrid.visible ? transportBottom + 2 : collarMount)
-        height: Math.max(0, Math.min(deck.hifiSpeakerDepth + 3, screenEdge - y - 1))
-        visible: deck.menuOpen && width >= 35 && height >= 21
+        visible: deck.menuOpen && height >= 21 && y + height + 1 <= deck.speakerScreenBottom
+            && x + width <= rightLimit
+        socketName: "mediaDeckHiFiSpeakerAux"
+        socketMount: deck.contentItem
+        socketX: auxCenter - x
+        socketY: jackHousing.y - y
+        shadowName: "mediaDeckHiFiSpeakerContactShadow"
         Accessible.role: Accessible.Graphic
         Accessible.name: "Hi-Fi speaker with unpatched auxiliary socket"
 
         Rectangle {
-            id: hifiSpeakerMount
             objectName: "mediaDeckHiFiSpeakerMount"
-            readonly property real run: parent.width / 2 - (hifiSpeaker.auxCenter - hifiSpeaker.x)
+            readonly property real run: parent.width / 2 - hifiSpeaker.socketX
             readonly property real drop: 12 - y
             z: -1
-            width: hifiSpeaker.rightPocket ? 11 : Math.max(hifiSpeakerAux.width - 2, parent.width * 0.38)
-            x: hifiSpeaker.auxCenter - hifiSpeaker.x - width / 2
-            y: hifiSpeaker.collarMount - hifiSpeaker.y + 3
+            width: 11
+            x: hifiSpeaker.socketX - width / 2
+            y: hifiSpeaker.socketY + 2
             height: Math.hypot(run, drop)
             transformOrigin: Item.Top
             rotation: -Math.atan2(run, drop) * 180 / Math.PI
@@ -3295,29 +3306,6 @@ PanelWindow {
             border.color: "#1d1422"
             border.width: 1
             radius: 2
-        }
-
-        SidecarSpeakerHousing { anchors.fill: parent }
-    }
-
-    MediaDeckJackSocket {
-        id: hifiSpeakerAux
-        objectName: "mediaDeckHiFiSpeakerAux"
-        z: 1
-        horizontal: true
-        visible: hifiSpeaker.visible
-        width: jackHousing.width
-        height: 6 * deck.sharedJackScale
-        x: hifiSpeaker.auxCenter - width / 2
-        y: jackHousing.y
-
-        // The dark recess makes this read as an empty port, not a plug.
-        Rectangle {
-            width: parent.width * 0.29
-            height: parent.height * 0.43
-            radius: height / 2
-            anchors.centerIn: parent
-            color: "#100913"
         }
     }
 
@@ -3795,7 +3783,6 @@ PanelWindow {
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
         mountY: rightSidePanel.y + rightSidePanel.height - 1
-        width: Math.max(30, Math.min(38, Math.round(deck.rightSidePanelWidth * 0.13)))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
         dragAvailable: deck.recorderControlsReady
         pickerAvailable: dragAvailable && !rightSidePanel.item?.transport?.scrubbing
@@ -3813,7 +3800,6 @@ PanelWindow {
         z: -0.2
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         mountY: sideMixerReveal.y + sideMixerReveal.height - 1
-        width: Math.max(30, Math.min(38, Math.round(deck.sideMixerWidth * 0.13)))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
         dragAvailable: deck.mixerControlsReady
         pickerLabel: "PX-6 speaker module (mixer output not connected)"
@@ -3824,13 +3810,13 @@ PanelWindow {
     component SidecarSpeakerModule: Item {
         id: speakerModule
         required property real mountY
-        readonly property real screenBottom: deck.shadowOutputHeight > 0
-            ? Math.min(deck.implicitHeight, deck.shadowOutputHeight - deck.dragScreenTop) : deck.implicitHeight
-        // Keep a complete small silhouette on a crowded output. Only lift
-        // the mount if the screen can't fit that minimum at the normal edge.
-        height: Math.max(0, Math.min(deck.sidecarSpeakerHeight, screenBottom - 2,
-            Math.max(26, screenBottom - mountY - 2)))
-        y: Math.max(0, Math.min(mountY, screenBottom - height - 2))
+        width: deck.speakerModuleWidth
+        height: deck.speakerModuleHeight
+        y: Math.max(0, Math.min(mountY, deck.speakerScreenBottom - height - 2))
+        property Item socketMount: speakerModule
+        property real socketX: width / 2
+        property real socketY: 0
+        property string socketName: "mediaDeckFixedJackCollar"
         property bool dragAvailable: false
         property bool pickerAvailable: false
         property string pickerLabel: ""
@@ -3839,6 +3825,7 @@ PanelWindow {
         property string shadowName: ""
         property string levelLight: "idle"
         readonly property alias hitArea: speakerHit
+        readonly property alias fixedSocket: speakerSocket
         signal pickOutput()
 
         SidecarSpeakerHousing {
@@ -3853,10 +3840,15 @@ PanelWindow {
             }
         }
         HiFiJackFixedCollar {
+            id: speakerSocket
+            parent: speakerModule.socketMount
+            objectName: speakerModule.socketName
             levelLight: speakerModule.levelLight
-            z: speakerModule.levelLight === "idle" ? 0 : 1
+            z: parent !== speakerModule || levelLight !== "idle" ? 1 : 0
             width: 30
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: speakerModule.socketX - width / 2 + (parent === speakerModule ? 0 : speakerModule.x)
+            y: speakerModule.socketY + (parent === speakerModule ? 0 : speakerModule.y)
+            visible: speakerModule.visible
         }
         ExternalHoverBleed {
             objectName: speakerModule.glowName

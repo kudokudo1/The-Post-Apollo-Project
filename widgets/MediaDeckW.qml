@@ -2257,7 +2257,15 @@ PanelWindow {
     readonly property int recorderTransportHeight: 104
     readonly property int recorderModeKeyOverhang: 8
     readonly property int recorderMemoTopStart: sidecarHardwareInset + 46 + 7 + 30 + 4
-    readonly property int recorderMemoTopSpace: rightSidePanelWidth - recorderMemoTopStart - 5
+    readonly property real usbReceptacleWidth: Math.max(13, 27 * sharedJackScale)
+    readonly property real recorderMemoTopRightLimit: rightSidePanelWidth - 9 - usbReceptacleWidth
+    readonly property int recorderMemoTopSpace: Math.floor(recorderMemoTopRightLimit) - recorderMemoTopStart
+    // Make room for USB-C by assigning the two new analog sockets to
+    // the gap before Memo; only the USB-C clearance moves that button.
+    readonly property real recorderTopPatchStart: Math.max(
+        recorderTopJack.x + recorderTopJack.width + 3,
+        (recorderMemoTopHasClearance ? recorderTopMemoKey.x : recorderUsbC.x)
+            - 4 - 60 * sharedJackScale - 5)
     readonly property bool recorderMemoTopHasClearance: recorderMemoTopSpace >= 20
     readonly property int recorderRockerOverhang: 24
     readonly property color recorderPlatterLight: "#635b70"
@@ -2947,6 +2955,14 @@ PanelWindow {
                 jointPoint: Qt.point(margins.left + hifiSpeakerAux.x + hifiSpeakerAux.width / 2,
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
                 angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
+        }
+        for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
+            if (!socket.visible) continue;
+            const center = socket.x + socket.width / 2 + margins.left;
+            rows.push({id: socket.patchId, role: "unassigned", angle: 180,
+                point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
+                jointPoint: Qt.point(center, socket.y + socket.height * .10 + dragScreenTop),
+                visible: recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut]) {
             if (!socket.visible) continue;
@@ -4105,6 +4121,7 @@ PanelWindow {
         sourceComponent: Item {
             anchors.fill: parent
             readonly property real screenCenterY: mixerFacePanel.px6ScreenCenterY
+            readonly property real screenCenterX: mixerFacePanel.px6ScreenCenterX
             readonly property var channelSurface: mixerFacePanel.channelSurface
             DeckSidePanelFace {
                 id: mixerFacePanel
@@ -4551,7 +4568,7 @@ PanelWindow {
         width: deck.recorderMemoTopHasClearance ? Math.min(45, deck.recorderMemoTopSpace) : 36
         height: 10
         x: caseLeft + (deck.recorderMemoTopHasClearance
-            ? Math.max(deck.recorderMemoTopStart, Math.min(deck.rightSidePanelWidth - 5 - width, screenCenter - width / 2))
+            ? Math.max(deck.recorderMemoTopStart, Math.min(deck.recorderMemoTopRightLimit - width, screenCenter - width / 2))
             : screenCenter - width / 2)
         y: rightSidePanel.y + (deck.recorderMemoTopHasClearance ? -height : 4)
         latched: deck.recorderMemoLatch
@@ -5033,6 +5050,74 @@ PanelWindow {
         }
     }
 
+    // USB-C is visual only, never a 3.5 mm magnetic target.
+    component MediaDeckUsbCReceptacle: Image {
+        required property string deviceLabel
+        width: deck.usbReceptacleWidth
+        height: width * 8 / 34
+        z: 1
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: deviceLabel + " USB-C receptacle (visual only)"
+    }
+
+    MediaDeckUsbCReceptacle {
+        objectName: "mediaDeckPx6UsbCSocket"
+        deviceLabel: "PX-6"
+        parent: mixerHardwareOrigin
+        x: deck.mixerChassisOrigin + (sideMixerReveal.item?.screenCenterX ?? 0) - width / 2
+        y: sideMixerReveal.y + deck.sharedJackScale - height
+        visible: mixerTopJack.visible && !!sideMixerReveal.item
+            && x >= deckFrame.x + deckFrame.width && y + deck.dragScreenTop >= 0
+            && x + width + 3 <= deck.mixerChassisOrigin + deck.mixerJackFirstCenter
+                - 11 * deck.sharedJackScale
+    }
+
+    MediaDeckUsbCReceptacle {
+        id: recorderUsbC
+        objectName: "mediaDeckPx7UsbCSocket"
+        deviceLabel: "PX-7"
+        parent: recorderHardwareOrigin
+        x: deck.recorderMemoTopHasClearance ? recorderTopMemoKey.x + recorderTopMemoKey.width + 4
+            : recorderTopMemoKey.caseLeft + deck.rightSidePanelWidth - 8 - width
+        y: rightSidePanel.y + deck.sharedJackScale - height
+        visible: recorderTab.visible && x >= recorderTopJack.x + recorderTopJack.width + 3
+            && x + width <= deckFrame.x && y + deck.dragScreenTop >= 0
+    }
+
+    RecorderTopPatchCollar {
+        id: recorderTopPatchOne
+        objectName: "mediaDeckPx7TopPatchOne"
+        patchId: "px7:patch-1"
+        ordinal: 0
+    }
+    RecorderTopPatchCollar {
+        id: recorderTopPatchTwo
+        objectName: "mediaDeckPx7TopPatchTwo"
+        patchId: "px7:patch-2"
+        ordinal: 1
+    }
+
+    component RecorderTopPatchCollar: HiFiJackFixedCollar {
+        required property string patchId
+        required property int ordinal
+        parent: recorderHardwareOrigin
+        width: recorderTopJack.width
+        height: 6 * deck.sharedJackScale
+        // The shared collar faces upward on this mounting plane.
+        rotation: 180
+        x: deck.recorderTopPatchStart + ordinal * (width + 5)
+        y: rightSidePanel.y + deck.sharedJackScale - height
+        z: 1
+        visible: recorderTab.visible && x >= recorderTopJack.x + recorderTopJack.width + 3
+            && x + width <= (deck.recorderMemoTopHasClearance ? recorderTopMemoKey.x : recorderUsbC.x) - 3
+            && x + width / 2 + 11 * deck.sharedJackScale <= deckFrame.x
+            && y + deck.dragScreenTop >= 0
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "PX-7 unassigned patch socket " + (ordinal + 1)
+    }
+
     // Same plug art; this jack opens only the saved-take player's output picker.
     Item {
         id: recorderTopJack
@@ -5349,6 +5434,7 @@ PanelWindow {
         readonly property var takeTransport: recorderControls.item
         readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
         readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2
+        readonly property real px6ScreenCenterX: px6FaceControls.x + px6Screen.x + px6Screen.width / 2
         required property string heading
         property bool rightFacing: false
         property bool showsTransport: false

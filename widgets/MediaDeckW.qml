@@ -2099,6 +2099,51 @@ PanelWindow {
         }
     }
 
+    // Two noninteractive slide guides, with their ends buried under both shells.
+    Repeater {
+        model: 2
+        delegate: Item {
+            id: recorderSlideLink
+            required property int index
+            objectName: index === 0 ? "mediaDeckPx7UpperSlideLink" : "mediaDeckPx7LowerSlideLink"
+            readonly property int seatOverlap: 4
+            readonly property int edgeInset: 20
+            x: rightSidePanel.x + rightSidePanel.width - seatOverlap
+            y: rightSidePanel.y + (index === 0 ? edgeInset : rightSidePanel.height - edgeInset - height)
+            width: deck.recorderRevealGap + seatOverlap * 2
+            height: 13
+            // The gap closes over the hardware. It never joins the input mask.
+            visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
+                && deck.recorderRevealGap > 0 && rightSidePanel.height >= 2 * (height + edgeInset)
+            Rectangle {
+                x: 0
+                y: 2
+                width: parent.width
+                height: parent.height
+                radius: 2
+                color: "#200e29"
+                opacity: 0.55
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: 2
+                border.color: "#42354e"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#9e91a8" }
+                    GradientStop { position: 0.28; color: "#685c76" }
+                    GradientStop { position: 0.70; color: "#3e334d" }
+                    GradientStop { position: 1; color: "#21172c" }
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                    height: 2
+                    color: "#231830"
+                    opacity: 0.8
+                }
+            }
+        }
+    }
+
     Loader {
         id: rightSidePanel
         objectName: "mediaDeckRightSidePanel"

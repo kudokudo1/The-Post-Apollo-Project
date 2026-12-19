@@ -11,6 +11,7 @@ Column {
     property bool active: visible
     property bool managedMode: false
     property bool outputView: false
+    property string indexedFolder: ""
     readonly property bool outputChoiceAvailable: active && !!owner && !owner.running
     readonly property var outputOptions: owner?.outputOptions || []
     function outputName(node) {
@@ -34,29 +35,37 @@ Column {
     property bool launchAfterDiscovery: false
     property int pickerGeneration: -1
     property var pickerOwner: null
+    property bool pickerManagedMode: false
     property bool pickerPending: false
     property bool pickerOutputDone: false
     property bool pickerExited: false
     property bool pickerSuccess: false
     property string pickerResult: ""
-    readonly property bool canChooseFolder: active && !!owner && !owner.running && !pickerPending && !folderPicker.running
+    // The split Library has an ownership-checked folder switch of its own.
+    // The legacy player still has to be stopped before its folder can change.
+    readonly property bool folderChoiceAllowed: active && !!owner && (managedMode || !owner.running)
+    readonly property bool canChooseFolder: folderChoiceAllowed && !pickerPending && !folderPicker.running
+    readonly property bool pickerIsCurrent: folderChoiceAllowed && owner === pickerOwner
+        && managedMode === pickerManagedMode && pickerGeneration === generation
     signal folderSelected(string path)
+    signal folderPickerFailed(string reason)
     spacing: 4
     function chooseFolder() {
         if (!canChooseFolder) return
         pickerPending=true
         pickerGeneration=generation
         pickerOwner=owner
+        pickerManagedMode=managedMode
         pickerOutputDone=false
         pickerExited=false
         pickerSuccess=false
         pickerResult=""
         folderPicker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
-                           folder || owner.savedFolder || ""])
+                           indexedFolder || folder || owner.savedFolder || ""])
     }
     function finishFolderPicker() {
         if (!pickerPending || !pickerOutputDone || !pickerExited) return
-        const current=active && owner && owner===pickerOwner && !owner.running && pickerGeneration===generation
+        const current=pickerIsCurrent
         pickerPending=false
         pickerOwner=null
         if (current && pickerSuccess) {
@@ -126,10 +135,12 @@ Column {
             }
         }
         onExited: function(code,status) {
-            const current=rail.active && rail.owner && rail.owner===rail.pickerOwner && !rail.owner.running
-                && rail.pickerGeneration===rail.generation
-            if (current && status===0 && code===69)
-                rail.owner.failure="HI-FI FOLDER PICKER UNAVAILABLE"
+            if (rail.pickerIsCurrent && (status !== 0 || (code !== 0 && code !== 1))) {
+                const reason = status === 0 && code === 65 ? "CHOOSE A READABLE MUSIC SUBFOLDER"
+                    : "HI-FI FOLDER PICKER UNAVAILABLE";
+                rail.owner.failure = reason;
+                rail.folderPickerFailed(reason);
+            }
             rail.pickerSuccess=status===0 && code===0
             rail.pickerExited=true
             rail.finishFolderPicker()

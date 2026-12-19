@@ -13,6 +13,8 @@ PanelWindow {
     objectName: "appControlReceiverEmpressLead"
     required property var deckWindow
     required property var appWindow
+    // Visual intent only; a future explicit route action can consume it.
+    property string channelMode: "stereo"
     property var dockScreen: null
     property real dockTopReservation: 0
     property rect deckLauncherFace: Qt.rect(0,0,0,0)
@@ -206,6 +208,14 @@ PanelWindow {
             height: lead.fullPatch ? Math.ceil(receiverGrip.height) : 0
             intersection: Intersection.Combine
         }
+        Region {
+            readonly property rect hit: modeSwitch.pointerBounds
+            x: Math.floor(hit.x)
+            y: Math.floor(hit.y)
+            width: Math.ceil(hit.width)
+            height: Math.ceil(hit.height)
+            intersection: Intersection.Combine
+        }
     }
 
     readonly property rect deckChassis: deckWindow?.externalCordChassis ?? Qt.rect(0,0,0,0)
@@ -240,6 +250,20 @@ PanelWindow {
         heldEnd: appGrip.pulled ? 1 : receiverGrip.pulled ? -1 : 0
         startGlow: appGrip.pulled ? Colors.magenta : "transparent"
         endGlow: receiverGrip.pulled ? Colors.magenta : "transparent"
+    }
+
+    MediaDeckInlineMode {
+        id: modeSwitch
+        objectName: "appControlEmpressCordChannelMode"
+        // The first portion starts at the App Control head, even when the
+        // rest of the analog lead bends underneath the Hi-Fi chassis.
+        route: Array.isArray(lead.cordRoute) ? lead.cordRoute[0] : lead.cordRoute
+        exposed: lead.fullPatch && !appGrip.parked && !receiverGrip.parked
+            && !appGrip.pressed && !receiverGrip.pressed && !appGrip.pulled && !receiverGrip.pulled
+        occluder: lead.deckChassis
+        outputSize: Qt.size(lead.sourceScreen?.width ?? 0, lead.sourceScreen?.height ?? 0)
+        channelMode: lead.channelMode
+        onSwitchRequested: mode => lead.channelMode = mode
     }
 
     LinkedEmpressPlug {

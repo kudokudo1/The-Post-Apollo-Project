@@ -1473,7 +1473,10 @@ PanelWindow {
     property real recorderSlide: rightSidePanelOpen ? 1 : 0
     Behavior on recorderSlide {
         enabled: deck.menuOpen && deck.rightSidePanelCanOpen
-        NumberAnimation { duration: 190; easing.type: Easing.InOutCubic }
+        NumberAnimation {
+            duration: deck.rightSidePanelOpen ? 140 : 190
+            easing.type: deck.rightSidePanelOpen ? Easing.OutCubic : Easing.InOutCubic
+        }
     }
     readonly property bool recorderSurfaceReserved: rightSidePanelCanOpen
         && (rightSidePanelOpen || recorderSlide > 0)
@@ -1742,7 +1745,9 @@ PanelWindow {
             objectName: "mediaDeckContinuousCast"
             anchors.fill: parent
             readonly property color ink: deck.housingMaterial.recess
-            readonly property rect frame: Qt.rect(deckFrame.x - castShadow.x, deckFrame.y, deckFrame.width, deckFrame.height)
+            // The cast moves with the deck. Use its stable local offset so
+            // the surface translation cannot invalidate this expensive paint.
+            readonly property rect frame: Qt.rect(deck.castLeft, deckFrame.y, deckFrame.width, deckFrame.height)
             readonly property real corner: housing.cut
             readonly property real cornerRise: housing.topRise
             onInkChanged: requestPaint()
@@ -4368,7 +4373,10 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                       leftMargin: 0; rightMargin: 0; bottomMargin: 2 }
             height: deck.recorderTransportHeight
-            active: moduleFace.showsTransport && deck.rightSidePanelOpen
+            // First reveal the hardware, then incubate the transport off the
+            // click path. Closing still releases it without keeping audio warm.
+            active: moduleFace.showsTransport && deck.rightSidePanelOpen && deck.recorderSlide >= 0.35
+            asynchronous: true
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"

@@ -2187,6 +2187,8 @@ PanelWindow {
 
     // Both sidecars use the same chassis when there is space for the pair.
     property bool mixerShiftLatched: false
+    // Scope is only the PX-6 FX bank. The mixer has no DSP stage yet.
+    property bool mixerFxBypassed: false
     property bool sideMixerOpen: false
     property real mixerSlide: sideMixerOpen ? 1 : 0
     Behavior on mixerSlide {
@@ -2440,6 +2442,13 @@ PanelWindow {
         SpeakerInputMask { module: hifiSpeaker }
         MixerUpperKeyMask { key: mixerUpperEdgeKey }
         MixerUpperKeyMask { key: mixerLowerEdgeKey }
+        Region {
+            x: Math.ceil(mixerModeTab.x + 2)
+            y: Math.floor(mixerModeTab.y)
+            width: mixerModeTab.enabled ? Math.floor(mixerModeTab.width - 2) : 0
+            height: mixerModeTab.height
+            intersection: Intersection.Combine
+        }
         ReceiverSendMask { slot: 0 }
         ReceiverSendMask { slot: 1 }
         ReceiverSendMask { slot: 2 }
@@ -4113,46 +4122,94 @@ PanelWindow {
         }
     }
 
-    // The lower PX-6 tab is the selector's molded profile turned sideways.
-    // Its seat overlaps the case and follows the outer edge throughout travel.
-    Item {
+    // The lower edge tab is a hinged lever. Only its tip moves down;
+    // no cap retracts into the case. The two positions survive re-opening PX-6.
+    MouseArea {
         id: mixerModeTab
         objectName: "mediaDeckPx6LowerSideTab"
         x: sideMixerReveal.x + sideMixerReveal.width - 2
-        // Hold the original top edge; the taller face grows downward.
         y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight + 26.5)
         width: deck.mixerTabOverhang + 2
         height: 36
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready
             && deck.mixerTabOverhang >= 6
-
-        ExternalContactShadow {
-            corner: 2.5
-            offsetX: 0.8
-            offsetY: 1.45
-            opacity: 0.52
+        enabled: visible && deck.mixerControlsReady
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+        hoverEnabled: enabled
+        activeFocusOnTab: true
+        onEnabledChanged: if (!enabled && activeFocus) controlKeys.forceActiveFocus(Qt.OtherFocusReason)
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        property point pressOrigin: Qt.point(0, 0)
+        readonly property real leverAngle: deck.mixerFxBypassed ? 13 : 0
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: "PX-6 Effects"
+        Accessible.description: deck.mixerFxBypassed ? "FX controls bypassed; settings retained" : "FX controls enabled (no processor assigned)"
+        Accessible.checked: !deck.mixerFxBypassed
+        Accessible.onPressAction: if (enabled) toggleFx()
+        function toggleFx() { deck.mixerFxBypassed = !deck.mixerFxBypassed; }
+        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) toggleFx(); }
+        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) toggleFx(); }
+        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) toggleFx(); }
+        onPressed: mouse => {
+            forceActiveFocus(Qt.MouseFocusReason);
+            pressOrigin = Qt.point(mouse.x, mouse.y);
         }
-        Shape {
-            id: mixerTabMolding
-            width: mixerModeTab.height
-            height: mixerModeTab.width
-            anchors.centerIn: parent
-            rotation: 90
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: 0.7
-                strokeColor: "#82748d"
-                fillGradient: LinearGradient {
-                    x1: 0; y1: 0; x2: 0; y2: mixerTabMolding.height
-                    GradientStop { position: 0; color: "#aaa1b3" }
-                    GradientStop { position: 0.31; color: "#71677d" }
-                    GradientStop { position: 0.8; color: "#4a4058" }
-                    GradientStop { position: 1; color: "#2a1f32" }
-                }
-                PathSvg {
-                    path: "M 3 .5 H " + (mixerTabMolding.width - 3)
-                        + " L " + (mixerTabMolding.width - .5) + " 3 V " + (mixerTabMolding.height - .5)
-                        + " H .5 V 3 Z"
+        onReleased: mouse => {
+            const dx = mouse.x - pressOrigin.x;
+            const dy = mouse.y - pressOrigin.y;
+            if (Math.abs(dy) >= 6 && Math.abs(dy) > Math.abs(dx))
+                deck.mixerFxBypassed = dy > 0;
+            else if (Math.hypot(dx, dy) < 6 && containsMouse)
+                toggleFx();
+        }
+
+        // Dark fixed seat establishes the pivot independently of the lever.
+        Rectangle {
+            x: 0; y: 1
+            width: Math.min(7, parent.width)
+            height: parent.height - 2
+            radius: 2
+            color: deck.housingMaterial.recess
+            border.color: deck.housingMaterial.edge
+        }
+        Item {
+            id: fxLever
+            objectName: "mediaDeckPx6FxTiltLever"
+            y: 2
+            width: mixerModeTab.width - 2
+            height: mixerModeTab.height - 4
+            property real tilt: mixerModeTab.leverAngle
+            Behavior on tilt { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+            transform: Rotation { origin.x: 2; origin.y: fxLever.height / 2; angle: fxLever.tilt }
+            ExternalContactShadow {
+                corner: 2.5
+                offsetX: .8
+                offsetY: 1.45
+                opacity: .52
+            }
+            Shape {
+                id: mixerTabMolding
+                width: fxLever.height
+                height: fxLever.width
+                anchors.centerIn: parent
+                rotation: 90
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: .7
+                    strokeColor: mixerModeTab.activeFocus ? "#bbb0c4" : "#82748d"
+                    fillGradient: LinearGradient {
+                        x1: 0; y1: 0; x2: 0; y2: mixerTabMolding.height
+                        GradientStop { position: 0; color: "#aaa1b3" }
+                        GradientStop { position: .31; color: "#71677d" }
+                        GradientStop { position: .8; color: "#4a4058" }
+                        GradientStop { position: 1; color: "#2a1f32" }
+                    }
+                    PathSvg {
+                        path: "M 3 .5 H " + (mixerTabMolding.width - 3)
+                            + " L " + (mixerTabMolding.width - .5) + " 3 V " + (mixerTabMolding.height - .5)
+                            + " H .5 V 3 Z"
+                    }
                 }
             }
             Rectangle {
@@ -6119,9 +6176,10 @@ PanelWindow {
                             compactCircularCapInset: 1
                             // The lower socket edge covers the cap during its press.
                             clip: true
-                            available: deck.mixerControlsReady && px6FxStack.visible
+                            available: deck.mixerControlsReady && px6FxStack.visible && !deck.mixerFxBypassed
                             enabled: available
-                            accessibleLabel: "PX-6 FX " + fxSlot.modelData + " (unassigned)"
+                            accessibleLabel: "PX-6 FX " + fxSlot.modelData
+                                + (deck.mixerFxBypassed ? " (bypassed)" : " (unassigned)")
                         }
                         Canvas {
                             id: fxBadge

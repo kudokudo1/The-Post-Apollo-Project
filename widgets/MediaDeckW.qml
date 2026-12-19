@@ -164,18 +164,34 @@ PanelWindow {
     readonly property string deckQueuePlayTicket: deckQueueCanPlay
         ? JSON.stringify([playbackController.routeKey, stationQueueMode ? null : playbackController.deckQueue.stamp,
             deckQueueSelection]) : ""
-    readonly property var queueAddCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen || libraryFoldersOpen
+    readonly property var queueAddIdentityCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen || libraryFoldersOpen
         || weatherBrowserVisible || transportMode !== "mpd" || (libraryUpdateRunning && splitLibraryView) ? null
         : splitRadioView ? (highlightedItem?.ref?.source === "radio-browser"
             && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id)
             && radioStationQueue.canAppend(highlightedItem) ? highlightedItem : null)
-        : splitLibraryView && ownedMpd.permittedRoute && !ownedMpd.activeRequest
+        : splitLibraryView && ownedMpd.permittedRoute
             && (!libraryFavoritesView || highlightedItem?.folder === libraryFolderState?.activeFolder)
             && highlightedItem?.ref?.source === "local-mpd" && highlightedItem.ref.kind === "track"
             ? highlightedItem : null
-    readonly property string queueAddTicket: queueAddCandidate
-        ? JSON.stringify([catalogSource, queueAddCandidate.ref.source, queueAddCandidate.ref.id,
+    readonly property string queueAddIdentity: queueAddIdentityCandidate
+        ? JSON.stringify([catalogSource, queueAddIdentityCandidate.ref.source, queueAddIdentityCandidate.ref.id,
             splitRadioView ? "" : ownedMpd.routeKey]) : ""
+    readonly property var queueAddCandidate: splitRadioView || !ownedMpd.activeRequest
+        ? queueAddIdentityCandidate : null
+    readonly property string queueAddTicket: queueAddCandidate ? queueAddIdentity : ""
+    // Read-only polling may keep the last verified appearance, never the
+    // action ticket. A new selection/owner must earn its own verification.
+    readonly property bool queueAddReadOnlyRefresh: {
+        const read = ownedMpd.activeRequest;
+        return splitLibraryView && !!read && read.route === ownedMpd.routeKey
+            && read.generation === ownedMpd.routeGeneration
+            && (read.action === "snapshot" || (read.action === "queue" && read.quiet === true));
+    }
+    property string queueAddLastReadyLook: ""
+    onQueueAddIdentityChanged: queueAddLastReadyLook = queueAddTicket
+    onQueueAddTicketChanged: if (queueAddTicket) queueAddLastReadyLook = queueAddTicket
+    readonly property bool queueAddLooksReady: !!queueAddTicket || (queueAddReadOnlyRefresh
+        && !!queueAddIdentity && queueAddIdentity === queueAddLastReadyLook)
     readonly property bool canRemoveQueuedSong: deckQueueOpen && !stationQueueMode
         && playbackController === ownedMpd && !!deckQueueSelected && ownedMpd.canRemoveDeckQueueTrack(deckQueueSelected)
     readonly property bool ownedMusicQueueKnown: !!ownedMpd.deckQueue
@@ -1868,6 +1884,11 @@ PanelWindow {
             : deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
         onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
+        onActiveRequestChanged: {
+            const read = activeRequest;
+            if (read && read.action !== "snapshot" && !(read.action === "queue" && read.quiet === true))
+                deck.queueAddLastReadyLook = "";
+        }
         onDeckQueueAddFinished: (accepted, reason) => {
             deck.browserStatus = accepted ? "TRACK ADDED TO QUEUE" : "QUEUE ADD FAILED / " + reason;
         }

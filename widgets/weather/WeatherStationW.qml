@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../../components"
+import ".." as DeckHardware
 import "../../services/weather" as WeatherServices
 import "../../services/media" as MediaServices
 import "../../services/tesseract/ResizeCurve.js" as ResizeCurve
@@ -158,6 +159,10 @@ PanelWindow {
                              chassisTopInset, chassisBottomGap, chassisRightMargin)
     readonly property int frameWidth: chassisFrame.width
     readonly property int frameHeight: chassisFrame.height
+    readonly property point weatherRadioPatchJackPoint: weatherRadioPatchSocket.visible
+        ? Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherRadioPatchSocket.x + 6.5,
+            margins.top + stationBackground.y + weatherRadioPatchSocket.y + weatherRadioPatchSocket.height / 2)
+        : Qt.point(-1, -1)
 
     function requestChassisSize(level) {
         if (!menuOpen || ChassisSize.levels.indexOf(level) < 0
@@ -990,6 +995,22 @@ PanelWindow {
         wideGlowSpread: 14
         wideGlowOpacity: relationshipFocusModeActive
                          ? (relationshipFocused ? 0.20 : 0.02) : 0.10
+
+        // A fixed socket on the outside edge of the chassis, not a rail row.
+        DeckHardware.MediaDeckJackSocket {
+            id: weatherRadioPatchSocket
+            objectName: "weatherStationRadioPatchSocket"
+            readonly property real toolsBottom: subjectNavigator.indexOpen
+                ? subjectRailColumn.toolsBottom : workspaceFamilyRailColumn.toolsBottom
+            x: 0
+            y: modeRail.y + toolsBottom + 8
+            width: 6
+            height: 22
+            z: 101
+            visible: weatherStation.menuOpen && toolsBottom >= 0 && y + height <= stationBackground.height
+            enabled: false
+            Accessible.name: "Weather Radio patch socket"
+        }
 
         StationChassisCutout {
             id: terminalChassisCutout

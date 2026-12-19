@@ -8,13 +8,17 @@ Column {
     id: subjectRail
     property var navigator: null
     spacing: 6
+    property Item toolsButton: null
+    readonly property real toolsBottom: toolsButton ? y + toolsButton.y + toolsButton.height : -1
 
     Repeater {
         // HOME is a W1 workspace, not a seventh M0 deep subject node.
         // Render it on the INDEX rail without changing SubjectRoutes.SUBJECTS.
         model: [{id:"home",label:"HOME"}].concat(SubjectRoutes.SUBJECTS)
         delegate: ModeButton {
+            id: familyButton
             required property var modelData
+            Component.onCompleted: if (modelData.id === "tools") subjectRail.toolsButton = familyButton
             width: subjectRail.width
             height: 48
             textOnly: true

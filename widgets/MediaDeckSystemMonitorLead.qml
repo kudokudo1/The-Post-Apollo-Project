@@ -58,14 +58,17 @@ PanelWindow {
     readonly property var fittedSocket: patchRegistry?.fitted(plugKey) ?? null
     readonly property bool fitted: fittedSocket?.visible === true
     readonly property bool homeAvailable: !(patchRegistry?.reservedBy(socketKey) ?? "")
-    readonly property real currentAngle: mixerPlugPulled ? mixerGrip.drawAngle : fitted ? fittedSocket.angle : 90
+    readonly property real currentAngle: mixerPlugPulled
+        ? (patchRegistry?.contactAngle(mixerGrip.magnet, mixerGrip.drawAngle) ?? mixerGrip.drawAngle)
+        : fitted ? fittedSocket.angle : 90
     readonly property point plugAxis: patchRegistry?.normal(currentAngle) ?? Qt.point(-1, 0)
     readonly property point sourceAxis: (weatherLink ? deckWindow?.weatherRadioPlugAxis
         : deckWindow?.systemMonitorPlugAxis) ?? Qt.point(0, -1)
     readonly property var restingPose: patchRegistry?.pose({point: restingMixerSeat,
         angle: fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
     readonly property var movingPose: patchRegistry?.pose({point: movingMixerSeat,
-        angle: mixerPlugPulled ? mixerGrip.magnet?.angle ?? 90 : fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
+        angle: patchRegistry.contactAngle(mixerPlugPulled ? mixerGrip.magnet : fitted ? fittedSocket : null, 90)},
+        plugHeadWidth, plugHeadLength) ?? null
     Binding {
         target: overlay.deckWindow
         property: overlay.weatherLink ? "weatherPatchSocket" : "apolloPatchSocket"
@@ -318,7 +321,8 @@ PanelWindow {
             nativeSeat = next;
             handPointer = pointer;
             neckGuideActive = !!patch;
-            seatTip = magnet?.point ?? (atHome ? socket : null);
+            seatTip = magnet ? patch.fittedSeat(magnet, overlay.plugScale, false)
+                : atHome ? overlay.homeMixerSeat : null;
             aimTarget = magnet?.angle ?? (atHome ? 90 : angle);
         }
         onPullEnded: (position, dropped) => {

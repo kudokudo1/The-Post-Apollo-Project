@@ -3038,26 +3038,35 @@ PanelWindow {
         readonly property var preview: fullScreenPlugPreview
     }
 
-    // The speaker’s own connector stop sits against the painted metal lip.
-    // Its housing begins farther out; the 3.5 mm tip disappears into the port.
-    component FittedSpeakerShoulder: Rectangle {
+    // The overlay is above the deck's socket. Mask the inserted end so the
+    // painted collar stays in front, without fading or changing the stop
+    // where it emerges below the lip.
+    component FittedSpeakerShoulder: Item {
         objectName: "mediaDeckFittedSpeakerShoulder"
-        x: (parent.width - width) / 2
-        y: -0.5
-        z: -1
         width: Math.min(11, parent.width * 0.37)
-        height: 7.2
-        radius: 1.1
-        color: "#827889"
-        border.color: "#3b3242"
-        border.width: 0.7
+        x: (parent.width - width) / 2
+        // The authored collar extends another pixel beyond the magnetic
+        // contact: leave the antialiased metal edge in the foreground too.
+        y: 1.1
+        height: 6.7 - y
+        z: -1
+        clip: true
         Rectangle {
-            x: 2
-            width: 1
-            y: 1
-            height: parent.height - 2
-            color: "#b8adbf"
-            opacity: 0.8
+            y: -0.5 - parent.y
+            width: parent.width
+            height: 7.2
+            radius: 1.1
+            color: "#827889"
+            border.color: "#3b3242"
+            border.width: 0.7
+            Rectangle {
+                x: 2
+                width: 1
+                y: 1
+                height: parent.height - 2
+                color: "#b8adbf"
+                opacity: 0.8
+            }
         }
     }
 
@@ -3252,7 +3261,11 @@ PanelWindow {
                         Rotation {
                             origin.x: paint.width / 2
                             origin.y: 0
-                            angle: plugDragLayer.drawAngle
+                            // Once a speaker is held at a socket, its stop
+                            // must be normal to the port, not mid-rotation
+                            // over the front of the metal.
+                            angle: paint.parent.speaker && movingPlugAssembly.pose
+                                ? movingPlugAssembly.pose.angle : plugDragLayer.drawAngle
                         }
                     ]
                     MediaDeckJackContactPin {

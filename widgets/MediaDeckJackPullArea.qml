@@ -11,7 +11,7 @@ MouseArea {
     readonly property bool pulled: contact.pulled
     signal pullArmed()
     signal pullMoved(point delta)
-    signal pullEnded()
+    signal pullEnded(point position, bool dropped)
     signal pickOutput()
 
     QtObject {
@@ -25,11 +25,12 @@ MouseArea {
     preventStealing: true
     cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
-    function finish() {
+    function finish(position, release) {
         if (!contact.held) return;
+        const wasPulled = contact.pulled;
         contact.held = false;
         contact.pulled = false;
-        pullEnded();
+        pullEnded(position ?? Qt.point(0, 0), release === true && wasPulled);
     }
     onPressed: mouse => {
         if (mouse.button !== Qt.LeftButton) return;
@@ -49,7 +50,9 @@ MouseArea {
         pullMoved(Qt.point(dx, dy));
         contact.pulled = true;
     }
-    onReleased: mouse => { if (mouse.button === Qt.LeftButton) finish(); }
+    onReleased: mouse => {
+        if (mouse.button === Qt.LeftButton) finish(mapToItem(pointerSpace, mouse.x, mouse.y), true);
+    }
     onCanceled: finish()
     onEnabledChanged: { if (!enabled) finish(); }
     onClicked: mouse => { if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput(); }

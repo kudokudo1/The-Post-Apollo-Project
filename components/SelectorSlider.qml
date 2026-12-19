@@ -58,10 +58,8 @@ Rectangle {
     readonly property real verticalGripPositionFraction: verticalHandlePaintHeightScale !== 1 && handleTravel() > 0
         ? Math.max(0, Math.min(1, thumb.y / handleTravel())) : 0.5
     property bool energizedValueFill: false
-    readonly property real hardwareThumbWidth: slimVerticalTrack ? Math.min(14, Math.max(8, width - 2))
-        : responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28
-    readonly property real hardwareThumbLength: slimVerticalTrack ? hardwareThumbWidth
-        : responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52
+    readonly property real hardwareThumbWidth: responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28
+    readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52
     readonly property real liveFillFraction: numericMode && handleTravel()>0
         ? Math.max(0,Math.min(1,1-thumb.y/handleTravel())) : 0
     // Opt-in palette only: Git/Hospital and every existing consumer keep
@@ -721,7 +719,7 @@ Rectangle {
             // This is not a claim that an external operation completed.
             Rectangle {
                 id: valueFill
-                visible: !slider.slimVerticalTrack && slider.numericMode && !slider.unpoweredMoldedSlider
+                visible: slider.numericMode && !slider.unpoweredMoldedSlider && !slider.slimVerticalTrack
                 objectName: "selectorNumericFill"
                 width: slider.energizedValueFill ? Math.max(4,slot.width-4) : 4
                 x: (parent.width - width) / 2
@@ -843,8 +841,9 @@ Rectangle {
                 id: thumb
 
                 objectName: "selectorHardwareThumb"
-                width: slider.hardwareThumbWidth
-                height: slider.hardwareThumbLength
+                width: slider.slimVerticalTrack ? Math.min(14, Math.max(8, slider.width - 2))
+                    : slider.hardwareThumbWidth
+                height: slider.slimVerticalTrack ? width : slider.hardwareThumbLength
                 radius: slider.slimVerticalTrack ? width / 2 : 3
                 anchors.horizontalCenter: parent.horizontalCenter
                 z: 3

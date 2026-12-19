@@ -311,7 +311,11 @@ Item {
         ShelfEngravedText {
             id: faderLabel
             objectName: "mediaDeckPx6ChannelEngraving_" + strip.modelData
-            anchors { bottom: muteKey.top; bottomMargin: 3; horizontalCenter: parent.horizontalCenter }
+            anchors {
+                bottom: muteKey.top
+                bottomMargin: faderDeck.alignFxTracks && faderDeck.sharedBottomRow ? 5 : 3
+                horizontalCenter: parent.horizontalCenter
+            }
             width: strip.width
             height: 11
             alignment: Text.AlignHCenter
@@ -328,7 +332,7 @@ Item {
             id: fader
             objectName: "mediaDeckPx6Fader_" + strip.modelData
             anchors.horizontalCenter: parent.horizontalCenter
-            y: faderDeck.alignFxTracks ? faderDeck.meterAllowance : bar.y + bar.height + 1
+            y: faderDeck.alignFxTracks ? faderDeck.meterAllowance : bar.restingTop + bar.height + 1
             height: faderDeck.alignFxTracks ? bank.fxTrackBottom - bank.fxTrackTop
                 : Math.max(0, faderLabel.y - y - 3)
             compactVerticalRailInset: faderDeck.alignFxTracks ? 0 : 8
@@ -352,6 +356,22 @@ Item {
                 strip.heldSerial = stepGestureActive ? strip.serial : "";
             }
             onValueRequested: value => strip.requestVolume(value)
+        }
+        // A small engraved registration dot, not another live meter or control.
+        Rectangle {
+            objectName: "mediaDeckPx6ChannelIndexDot_" + strip.modelData
+            anchors.horizontalCenter: faderLabel.horizontalCenter
+            readonly property real railEnd: fader.y + fader.height
+            readonly property real gap: faderLabel.y - railEnd
+            y: Math.round(railEnd + (gap - height) / 2)
+            width: 3
+            height: width
+            radius: width / 2
+            visible: faderDeck.sharedBottomRow && fader.visible && gap >= 8
+            antialiasing: true
+            color: bank.insetPlastic?.recess ?? "#0B0610"
+            border.width: 1
+            border.color: Qt.alpha(bank.insetPlastic?.highlight ?? "#907B9D", 0.58)
         }
         PlaybackTransportKey {
             id: muteKey
@@ -396,10 +416,12 @@ Item {
             width: dotDiameter
             readonly property int dotDiameter: 3
             readonly property int restingHeight: 23
-            // Extend up from the original bottom; don't move the rails or the fader deck.
-            y: faderDeck.alignFxTracks && bank.fxMeterTop >= 0
+            readonly property int lift: faderDeck.sharedBottomRow ? 5 : 0
+            readonly property real restingTop: faderDeck.alignFxTracks && bank.fxMeterTop >= 0
                 ? Math.min(0, bank.fxMeterTop - faderDeck.y) : 0
-            height: restingHeight - y
+            // Lift the whole seven-dot row without moving the rail or changing its pitch.
+            y: restingTop - lift
+            height: restingHeight - restingTop
             readonly property int segments: 7
 
             Accessible.role: Accessible.Indicator

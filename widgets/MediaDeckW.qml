@@ -2422,6 +2422,14 @@ PanelWindow {
         }
 
         Repeater {
+            id: rockerPads
+            onItemAdded: (index, item) => {
+                const peer = rockerPads.itemAt(index ^ 1);
+                if (peer) {
+                    item.pairedPad = peer;
+                    peer.pairedPad = item;
+                }
+            }
             model: [
                 {action: "forward", label: "Fast-forward take", delta: 5000, lower: false, fine: false},
                 {action: "forwardFine", label: "Forward take at half scrub speed", delta: 2500, lower: false, fine: true},
@@ -2431,6 +2439,9 @@ PanelWindow {
             DeckButton {
                 id: takeSeekKey
                 required property var modelData
+                property var pairedPad: null
+                readonly property bool pairedPressed: pairedPad?.available === true && pairedPad.pressed
+                readonly property bool pairedHovered: pairedPad?.available === true && pairedPad.hovered
                 readonly property var transport: rightSidePanel.item?.transport
                 property bool repeated: false
                 property var repeatContext: null
@@ -2491,8 +2502,24 @@ PanelWindow {
                             width: Math.max(0, takeSeekKey.width - 2)
                             height: Math.max(0, takeSeekKey.height - 2)
                             radius: 6
-                            readonly property bool hoverAccent: takeSeekKey.available && takeSeekKey.hovered && !takeSeekKey.pressed
+                            readonly property bool hoverAccent: takeSeekKey.available && takeSeekKey.hovered
+                                && !takeSeekKey.pressed && !takeSeekKey.pairedPressed
                             color: takeSeekKey.pressed ? "#550c0510" : "transparent"
+                            Rectangle {
+                                id: pairedWash
+                                objectName: "mediaDeckRecorderRockerSpill_" + takeSeekKey.modelData.action
+                                anchors.fill: parent
+                                radius: parent.radius
+                                readonly property color ink: takeSeekKey.pairedPressed ? Colors.magenta : deck.externalHoverOrange
+                                readonly property real nearAlpha: takeSeekKey.pairedPressed ? 0.17 : 0.13
+                                readonly property real farAlpha: takeSeekKey.pairedPressed ? 0.055 : 0.035
+                                visible: takeSeekKey.available && !takeSeekKey.pressed && !parent.hoverAccent
+                                    && (takeSeekKey.pairedPressed || takeSeekKey.pairedHovered)
+                                gradient: Gradient {
+                                    GradientStop { position: 0; color: Qt.alpha(pairedWash.ink, takeSeekKey.secondHalf ? pairedWash.nearAlpha : pairedWash.farAlpha) }
+                                    GradientStop { position: 1; color: Qt.alpha(pairedWash.ink, takeSeekKey.secondHalf ? pairedWash.farAlpha : pairedWash.nearAlpha) }
+                                }
+                            }
                             ExternalHoverBleed {
                                 corner: parent.radius
                                 pressedPaint: takeSeekKey.pressed
@@ -3593,8 +3620,13 @@ PanelWindow {
             readonly property int gapFromReel: 5
             function keyCenter(direction) {
                 const angle = direction > 0 ? 0.68 : 0.97;
-                return Qt.point(takeReel.x + takeReel.width / 2 + Math.cos(angle) * arm,
-                    takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm + gapFromReel);
+                const x = takeReel.x + takeReel.width / 2 + Math.cos(angle) * arm;
+                const y = takeReel.y + takeReel.height / 2 + Math.sin(angle) * arm + gapFromReel;
+                if (direction > 0) return Qt.point(x, y);
+                // Include the full rotated seat, not just the circular minus cap.
+                const clearance = Math.ceil(seatWidth * 0.72) + 6;
+                return Qt.point(Math.min(x + 8, moduleFace.width - clearance),
+                    Math.min(y + 10, recorderControls.y - clearance));
             }
             readonly property point upperCenter: keyCenter(1)
             readonly property point lowerCenter: keyCenter(-1)
@@ -3758,12 +3790,14 @@ PanelWindow {
         Item {
             id: px7LevelMeters
             objectName: moduleFace.showsTransport ? "mediaDeckPx7StereoMeters" : ""
-            visible: moduleFace.showsTransport && height >= 24
-            width: 29
-            height: Math.max(0, Math.min(46, bottomEdge - takeSkipSeat.y - takeSkipSeat.height - 3))
-            x: parent.width - width - 8
-            y: bottomEdge - height
-            readonly property real bottomEdge: recorderControls.y - 5
+            visible: moduleFace.showsTransport
+            // The fourth piano slot has no key. Keep the meters in that
+            // clear column instead of hiding them when the space above folds.
+            readonly property real keysRight: 3 * (Math.floor(recorderControls.width / 4) + 2)
+            width: Math.min(29, Math.max(1, parent.width - keysRight - 8))
+            height: 46
+            x: Math.round((keysRight + parent.width - width) / 2)
+            y: recorderControls.y + Math.round((recorderControls.height - height) / 2)
             readonly property int segmentCount: 9
             readonly property real pitch: height / segmentCount
             Accessible.name: "PX-7 left and right audio peaks"
@@ -3791,8 +3825,8 @@ PanelWindow {
                     readonly property real peak: index === 0 ? sideRecorderCapture.meterLeft : sideRecorderCapture.meterRight
                     readonly property int lit: px7LevelMeters.litSegments(peak)
                     objectName: index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
-                    x: 7 + index * 10
-                    width: 5
+                    x: Math.round(px7LevelMeters.width * (index + 1) / 3 - width / 2)
+                    width: Math.min(5, Math.max(3, Math.floor(px7LevelMeters.width / 5)))
                     height: parent.height
 
                     Rectangle {
@@ -3834,8 +3868,8 @@ PanelWindow {
         Loader {
             id: recorderControls
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                      leftMargin: 0; rightMargin: 0; bottomMargin: 0 }
-            height: 90
+                      leftMargin: 0; rightMargin: 0; bottomMargin: 2 }
+            height: 104
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls

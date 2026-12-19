@@ -1474,11 +1474,25 @@ PanelWindow {
         receiverBayOpen = !receiverBayOpen;
         return true;
     }
-    readonly property int receiverBayHeight: receiverBayOpen ? Math.min(receiverPreferredHeight,
-        Math.max(48, receiverGrowthRoom - sectionSpacing)) : 0
-    readonly property int receiverBayGap: receiverBayHeight > 0 ? sectionSpacing : 0
+    readonly property int receiverBayOpenHeight: Math.min(receiverPreferredHeight,
+        Math.max(48, receiverGrowthRoom - sectionSpacing))
+    property real receiverReveal: receiverBayOpen ? 1 : 0
+    Behavior on receiverReveal {
+        enabled: deck.menuOpen && deck.receiverBayOpenHeight > 0
+        NumberAnimation {
+            duration: deck.receiverBayOpen ? 140 : 190
+            easing.type: deck.receiverBayOpen ? Easing.OutCubic : Easing.InOutCubic
+        }
+    }
+    readonly property bool receiverSurfaceReserved: receiverBayOpen || receiverReveal > 0
+    readonly property int receiverBayHeight: Math.round(receiverBayOpenHeight * receiverReveal)
+    readonly property int receiverBayGap: receiverBayOpenHeight > 0
+        ? Math.round(sectionSpacing * receiverReveal) : 0
     readonly property int chassisHeight: baseChassisHeight
         + Math.min(receiverBayHeight + receiverBayGap, receiverGrowthRoom)
+    readonly property int reservedReceiverChassisHeight: baseChassisHeight
+        + (receiverSurfaceReserved && receiverBayOpenHeight > 0
+            ? Math.min(receiverBayOpenHeight + sectionSpacing, receiverGrowthRoom) : 0)
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
     readonly property int shadowOutputHeight: selectedOutput?.height ?? deckFrame.Screen.height
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
@@ -1490,8 +1504,11 @@ PanelWindow {
     readonly property int jackOverlap: 2
     readonly property int jackBelowChassis: jackHeadHeight - jackOverlap
     readonly property int jackCordLength: Math.max(0, Math.min(24, bottomClearance - jackBelowChassis))
-    readonly property int surfaceBottom: Math.max(castBottom, bottomClearance < jackBelowChassis
-        ? 0 : jackBelowChassis + jackCordLength)
+    function receiverSurfaceBottomFor(chassis) {
+        const clearance = Math.max(0, shadowOutputHeight - panelTopMargin - chassis);
+        return Math.max(Math.min(21, clearance), clearance < jackBelowChassis
+            ? 0 : jackBelowChassis + Math.min(24, clearance - jackBelowChassis));
+    }
 
     // Both sidecars use the same chassis when there is space for the pair.
     property bool sideMixerOpen: false
@@ -1616,7 +1633,9 @@ PanelWindow {
 
     visible: menuOpen
     implicitWidth: panelWidth + surfaceLeft + surfaceRight
-    implicitHeight: chassisHeight + castTop + surfaceBottom
+    // Size the layer once at the start of an opening, then animate only
+    // the visible chassis until it is safe to retire the extra surface.
+    implicitHeight: reservedReceiverChassisHeight + castTop + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
     mask: Region {
         x: deck.framePaintLeft
         y: deck.castTop
@@ -1824,6 +1843,13 @@ PanelWindow {
         x: deck.framePaintLeft - deck.castLeft
         width: deck.panelWidth + deck.castLeft + deck.castRight
         height: parent.height
+        // Stretch the cached cast with the chassis during motion. Repainting
+        // its per-pixel distance field every frame stalls the reveal.
+        transform: Scale {
+            origin.y: deckFrame.y
+            yScale: deck.reservedReceiverChassisHeight > 0
+                ? deckFrame.height / deck.reservedReceiverChassisHeight : 1
+        }
         active: deck.menuOpen && (deck.castLeft || deck.castTop || deck.castRight || deck.castBottom)
         sourceComponent: Canvas {
             id: cast
@@ -1832,7 +1858,7 @@ PanelWindow {
             readonly property color ink: deck.housingMaterial.recess
             // The cast moves with the deck. Use its stable local offset so
             // the surface translation cannot invalidate this expensive paint.
-            readonly property rect frame: Qt.rect(deck.castLeft, deckFrame.y, deckFrame.width, deckFrame.height)
+            readonly property rect frame: Qt.rect(deck.castLeft, deckFrame.y, deckFrame.width, deck.reservedReceiverChassisHeight)
             readonly property real corner: housing.cut
             readonly property real cornerRise: housing.topRise
             onInkChanged: requestPaint()
@@ -5206,7 +5232,7 @@ PanelWindow {
             }
             BayCrease {
                 objectName: "mediaDeckReceiverCrease"
-                visible: deck.receiverBayOpen && deck.receiverBayHeight > 0
+                visible: deck.receiverBayHeight > 0
                     && y >= housing.topRise && y + height <= housing.height - housing.cut
                 y: deckSections.y + receiverSection.y + receiverSection.height + deck.receiverBayGap
             }
@@ -5624,7 +5650,7 @@ PanelWindow {
                     id: receiverSocketBank
                     objectName: "mediaDeckReceiverSocketBank"
                     parent: receiverSection
-                    anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: 5; top: parent.top; topMargin: 6 }
                     readonly property int sockets: 6
                     readonly property int columns: height >= 112 ? 1 : 2
                     readonly property int rows: Math.ceil(sockets / columns)
@@ -5633,7 +5659,7 @@ PanelWindow {
                         Math.max(4, Math.floor((height - 6 - (rows - 1) * spacing) / rows)))
                     readonly property int socketWidth: Math.max(4, Math.round(socketHeight * 22 / 26))
                     width: 8 + columns * socketWidth + (columns - 1) * spacing
-                    height: Math.max(0, receiverSection.height - 12)
+                    height: Math.max(0, deck.receiverBayOpenHeight - 12)
                     visible: receiverSection.visible && height >= 20
                     enabled: false
                     radius: 3

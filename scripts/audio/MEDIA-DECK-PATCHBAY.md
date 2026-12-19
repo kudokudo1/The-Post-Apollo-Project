@@ -34,5 +34,10 @@ Change visibility independently of assignments.
   When the mix is enabled, SYS should contain desktop playback not already
   assigned to another strip; don't tap the default sink monitor, which could
   count those streams twice or feed the mixer output back into itself.
-- The current SYS control still adjusts the desktop sink. A dedicated PX-6
-  mix, SYS stream membership, and safe output provisioning are not yet wired.
+- The ordinary SYS control still adjusts the desktop sink. The private PX-6
+  pilot instead provisions six independent stereo returns into one speaker bus
+  and binds the faders to exact loopback IDs published by its disposable host.
+  Its native tests witness a mixed REC/LIB/SYS output, lower SYS alone, mute SYS
+  while REC/LIB remain, and play SYS alone; the desktop default is unchanged.
+  No production capture, source assignment, mix monitor, or hardware output
+  activation is enabled by this pilot.

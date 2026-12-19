@@ -43,6 +43,8 @@ Item {
     }
     readonly property Item readout: readoutHost || standaloneReadout
     readonly property bool besideScreen: width - screenWidth - 8 >= Math.max(57, 27 * channels.length + 8)
+    MediaDeckPx6PrivateSpeakerMix { id: speakerMix }
+    readonly property bool mixing: backend === Pipewire && speakerMix.requested
     property var backend: Pipewire
     // Production uses the existing ownership-checked MPD gain command; a
     // disposable fixture can provide fake readback without touching audio.
@@ -224,37 +226,39 @@ Item {
         readonly property bool empress: modelData === "empress"
         readonly property bool radio: modelData === "radio"
         readonly property bool weather: modelData === "weather"
-        readonly property string label: system ? "SYSTEM OUTPUT" : recorder ? "PX-7 RECORDER" : empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
+        readonly property string label: system ? (bank.mixing ? "SYSTEM MIX INPUT" : "SYSTEM OUTPUT") : recorder ? "PX-7 RECORDER" : empress ? "EMPRESS" : weather ? "WEATHER RADIO" : radio ? "RADIO" : "LIBRARY"
         readonly property string shortLabel: system ? "SYS" : recorder ? "REC" : empress ? "EMP" : weather ? "WX" : radio ? "RAD" : "LIB"
         readonly property string peer: system || recorder ? "" : weather ? bank.weatherPeer : radio ? bank.radioPeer : bank.libraryPeer
-        readonly property var node: recorder ? null : system ? bank.systemNode : empress ? bank.empressNode
+        readonly property var node: bank.mixing ? speakerMix.nodeFor(modelData) : recorder ? null : system ? bank.systemNode : empress ? bank.empressNode
             : bank.ownedNode(weather ? bank.weatherNodes : radio ? bank.radioNodes : bank.libraryNodes, peer, modelData)
         readonly property var audio: node?.ready ? node.audio : null
         readonly property string serial: Exact.serial(node?.properties?.["object.serial"])
-        readonly property var owner: recorder ? bank.recorderPort : system ? node : empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
-        readonly property var ticket: recorder ? owner?.mixerTicket : system ? node : empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
-        readonly property real volume: recorder ? owner?.mixerGainPercent ?? -1 : system ? (bank.systemReady ? (audio?.volume ?? -0.01) * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
+        readonly property var owner: bank.mixing ? node : recorder ? bank.recorderPort : system ? node : empress ? bank.empressOwner : weather ? bank.weatherPort : ownedGain.item
+        readonly property var ticket: bank.mixing ? node : recorder ? owner?.mixerTicket : system ? node : empress ? owner?.ticket : weather ? owner?.gainTicket : owner?.epoch
+        readonly property real volume: bank.mixing ? (audio?.volume ?? -0.01) * 100 : recorder ? owner?.mixerGainPercent ?? -1 : system ? (bank.systemReady ? (audio?.volume ?? -0.01) * 100 : -1) : empress ? (owner?.audio?.volume ?? -0.01) * 100
             : weather ? owner?.gainPercent ?? -1 : owner?.gain ?? -1
-        readonly property bool canSet: bank.monitoring && (recorder ? !!ticket : system ? bank.systemReady && !!serial : empress
+        readonly property bool canSet: bank.monitoring && (bank.mixing ? !!serial && !!audio && volume >= 0 : recorder ? !!ticket : system ? bank.systemReady && !!serial : empress
             ? !!node && !!ticket && !!serial && owner?.canSetVolume === true
             : weather ? !!ticket && volume >= 0 : owner?.available === true)
-        readonly property var muteTarget: recorder ? (canSet ? ticket : null)
+        readonly property var muteTarget: bank.mixing
+            ? (canSet && typeof audio?.muted === "boolean" ? {node, audio, serial, ticket} : null)
+            : recorder ? (canSet ? ticket : null)
             : canSet && !!serial && typeof audio?.muted === "boolean"
             && (system ? node === bank.systemNode && node.properties?.["media.class"] === "Audio/Sink"
                 : empress ? !!ticket && owner?.audio === audio && bank.audioNodes.includes(node)
                 : !!peer)
             ? {node, audio, serial, ticket} : null
-        readonly property bool muted: recorder ? owner?.mixerMuted === true : muteTarget?.audio.muted === true
-        readonly property bool canToggleMute: canSet && !!muteTarget && (!empress || owner?.canMute === true)
+        readonly property bool muted: recorder && !bank.mixing ? owner?.mixerMuted === true : muteTarget?.audio.muted === true
+        readonly property bool canToggleMute: canSet && !!muteTarget && (bank.mixing || !empress || owner?.canMute === true)
         function toggleMute(target, previousMuted) {
-            if (recorder)
+            if (recorder && !bank.mixing)
                 return canToggleMute && target === ticket && owner.requestMixerMute(target, previousMuted);
             if (!canToggleMute || target !== muteTarget || target.node !== node
                     || !node.ready || node.audio !== target.audio || target.audio.muted !== previousMuted
                     || Exact.serial(node.properties?.["object.serial"]) !== target.serial)
                 return false;
             // Empress keeps its existing bus-owner revalidation for external apps.
-            if (empress) return owner.toggleMute();
+            if (empress && !bank.mixing) return owner.toggleMute();
             target.audio.muted = !previousMuted;
             return true;
         }
@@ -269,6 +273,11 @@ Item {
                     || (fader.stepGestureActive
                         && (heldTicket !== ticket || heldPeer !== peer || heldSerial !== serial)))
                 return;
+            if (bank.mixing) {
+                if (node === speakerMix.nodeFor(modelData) && next >= 0 && next <= 100)
+                    audio.volume = next / 100;
+                return;
+            }
             if (system) {
                 // Same default sink as the system volume bar. Never select or unmute it.
                 if (node === bank.systemNode && node.ready && node.audio
@@ -284,7 +293,7 @@ Item {
 
         Loader {
             id: ownedGain
-            active: bank.monitoring && !!strip.peer && !strip.weather
+            active: bank.monitoring && !bank.mixing && !!strip.peer && !strip.weather
             sourceComponent: bank.ownedGainFactory
         }
         Binding { target: ownedGain.item; property: "dedicatedOwnerPeer"; value: strip.peer; when: !!ownedGain.item }
@@ -302,9 +311,9 @@ Item {
 
         LivePeak {
             id: peak
-            sinkMonitor: strip.system
+            sinkMonitor: strip.system && !bank.mixing
             desiredSerial: bank.backend === Pipewire && bank.monitoring && strip.canSet && strip.audio?.muted === false
-                && (!strip.system || strip.node?.properties?.["media.class"] === "Audio/Sink") ? strip.serial : ""
+                && (bank.mixing || !strip.system || strip.node?.properties?.["media.class"] === "Audio/Sink") ? strip.serial : ""
             desiredNode: strip.node
         }
 
@@ -346,7 +355,7 @@ Item {
             horizontalLayout: false
             responsiveHardware: true
             minimumValue: 0
-            maximumValue: strip.empress || strip.system ? Math.max(100, Math.ceil(strip.volume)) : 100
+            maximumValue: !bank.mixing && (strip.empress || strip.system) ? Math.max(100, Math.ceil(strip.volume)) : 100
             currentValue: Math.max(0, strip.volume)
             enabledSlider: strip.canSet
             valueStep: 1
@@ -401,7 +410,8 @@ Item {
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
             accessibleLabel: (strip.muted ? "Unmute " : "Mute ") + strip.label
-            Accessible.description: strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
+            Accessible.description: bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
+                : strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 
             pinActivation: true
             activationContext: interactive ? Object.freeze({target: target, muted: strip.muted}) : null
@@ -427,7 +437,7 @@ Item {
 
             Accessible.role: Accessible.Indicator
             Accessible.name: strip.label + " live signal peak"
-            readonly property real currentPeak: strip.recorder ? bank.recorderPlaybackPeak : peak.currentPeak
+            readonly property real currentPeak: strip.recorder && !bank.mixing ? bank.recorderPlaybackPeak : peak.currentPeak
             readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(segments *
                 Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
             Repeater {

@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'widgets/MediaDeckHifiSetup.qml'
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckBrowserControls.qml'
+      - 'widgets/MediaDeckLibraryFolders.qml'
+      - 'scripts/media/hifi_list_library_folders.py'
       - 'scripts/media/hifi_choose_directory.py'
       - 'tests/fixtures/MediaDeckHifiFolderPickerNative.qml'
       - 'tests/media/hifi_folder_picker_stub.py'
@@ -29,7 +33,7 @@ jobs:
           chmod 755 "$work"
           sway_pid=""
           trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
-          mkdir -p "$work"/{scene,home,runtime} "$work/music original" "$work/selected # café  "
+          mkdir -p "$work"/{scene,home,runtime} "$work/music original/Albums café/Vol 1" "$work/selected # café  "
           chmod 700 "$work/runtime"
           git -c safe.directory="$PWD" archive HEAD | tar -x -C "$work/scene"
           cp "$work/scene/scripts/media/hifi_choose_directory.py" "$work/actual.py"

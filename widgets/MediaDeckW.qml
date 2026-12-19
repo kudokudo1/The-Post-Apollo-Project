@@ -64,6 +64,7 @@ PanelWindow {
     function toggleHifiOutput() {
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
         if (!hifiOutputCanOpen) return false;
+        libraryFolders.opened = false;
         hifiOutputOpen = true;
         const currentIndex = hifiOutputRows.indexOf(hifiSetup.output);
         highlightHifiOutput(currentIndex >= 0 ? currentIndex : 0);
@@ -78,6 +79,7 @@ PanelWindow {
     }
 
     function dismissHifiScreenOrMenus() {
+        if (libraryFolders.opened) return libraryFolders.back();
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
         if (deckFrame.dismissMenus()) return true;
         if (rightSidePanelOpen) { rightSidePanelOpen = false; return true; }
@@ -105,7 +107,7 @@ PanelWindow {
     readonly property string deckQueuePlayTicket: deckQueueCanPlay
         ? JSON.stringify([playbackController.routeKey, stationQueueMode ? null : playbackController.deckQueue.stamp,
             deckQueueSelection]) : ""
-    readonly property var queueAddCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen
+    readonly property var queueAddCandidate: !menuOpen || deckQueueOpen || hifiOutputOpen || libraryFoldersOpen
         || weatherBrowserVisible || transportMode !== "mpd" ? null
         : splitRadioView ? (highlightedItem?.ref?.source === "radio-browser"
             && highlightedItem.ref.kind === "station" && validFavoriteId(highlightedItem.ref.id) ? highlightedItem : null)
@@ -204,9 +206,10 @@ PanelWindow {
     }
     function toggleDeckQueue() {
         if (!menuOpen || transportMode !== "mpd" || weatherBrowserVisible) return;
+        libraryFolders.opened = false;
         deckQueueOpen = !deckQueueOpen;
     }
-    onTransportModeChanged: deckQueueOpen = false
+    onTransportModeChanged: { deckQueueOpen = false; libraryFolders.opened = false; }
     onPlaybackControllerChanged: deckQueueOpen = false
 
     readonly property bool hifiEjectCheckAllowed: menuOpen && transportMode === "mpd"
@@ -735,6 +738,38 @@ PanelWindow {
     readonly property bool splitLibraryView: splitHifiPlayers && (catalogSource === "local-mpd" || libraryFavoritesView)
     property var pendingManagedSearch: null
     property bool pendingManagedLaunch: false
+    property string libraryDirectoryRoot: ""
+    readonly property bool libraryFoldersOpen: libraryFolders.opened
+    readonly property var libraryFolderRows: libraryFolders.rows
+    readonly property int libraryFolderIndex: libraryFolders.index
+    function highlightLibraryFolder(i) { return libraryFolders.highlight(i); }
+    function openLibraryFolderRow() { return libraryFolders.activate(); }
+    function backLibraryFolder() { return libraryFolders.back(); }
+    function toggleLibraryFolders() {
+        if (libraryFolders.opened) { libraryFolders.opened = false; return; }
+        deckQueueOpen = false;
+        if (!libraryDirectoryRoot)
+            libraryDirectoryRoot = libraryFolderState?.activeFolder
+                || hifiSetup.folder || dedicatedSetupOwner?.savedFolder || "";
+        libraryFolders.open(libraryDirectoryRoot);
+        controlKeys.forceActiveFocus(Qt.OtherFocusReason);
+    }
+    MediaDeckLibraryFolders {
+        id: libraryFolders
+        onChooseRoot: hifiSetup.chooseFolder()
+        onBrowseTracks: path => {
+            opened = false;
+            browserControls.queryText = "";
+            browseIndex = 0;
+            navigationZone = 1;
+            if (path !== deck.libraryFolderState?.activeFolder) {
+                if (deck.switchLibraryFolder(path)) return;
+                hifiSetup.folder = path;
+            }
+            deck.searchLibrary();
+        }
+    }
+
     property string queuedLibraryFolder: ""
     property string requestedLibraryFolder: ""
     property double libraryFolderRequestDeadline: 0
@@ -792,6 +827,7 @@ PanelWindow {
     }
 
     onCatalogSourceChanged: {
+        libraryFolders.opened = false;
         pendingManagedSearch = null;
         if (weatherBrowserVisible) deckQueueOpen = false;
     }
@@ -1298,7 +1334,7 @@ PanelWindow {
     }
 
     function searchLibrary() {
-        if (weatherBrowserVisible || favoritesView || libraryFavoritesView || !menuOpen || transportMode !== "mpd") return;
+        if (libraryFolders.opened || weatherBrowserVisible || favoritesView || libraryFavoritesView || !menuOpen || transportMode !== "mpd") return;
         if (splitLibraryView && hifiEjectStatus === "PLAYER EJECTED // SEARCH LIBRARY") hifiEjectStatus = "";
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
@@ -1348,6 +1384,7 @@ PanelWindow {
     }
 
     function selectHighlighted() {
+        if (libraryFolders.opened) { libraryFolders.activate(); return; }
         const item = highlightedItem;
         if (!item || !item.ref) {
             browserStatus = "NO RESULT TO SELECT";
@@ -1573,7 +1610,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; sideMixerOpen = false; rightSidePanelOpen = false; }
+        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; }
         else favoritePreferencesStarted = true;
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
@@ -6474,7 +6511,7 @@ PanelWindow {
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "HI-FI / WEATHER RADIO"
                             : deck.hifiOutputOpen ? "HI-FI / OUTPUT"
-                            : deck.deckQueueOpen ? (deck.stationQueueMode ? "HI-FI / STATION QUEUE" : "HI-FI / MUSIC QUEUE") : "HI-FI / MUSIC BROWSER")
+                            : deck.deckQueueOpen ? (deck.stationQueueMode ? "HI-FI / STATION QUEUE" : "HI-FI / MUSIC QUEUE") : deck.libraryFoldersOpen ? "HI-FI / LIBRARY FOLDERS" : "HI-FI / MUSIC BROWSER")
                         : "DISPLAY / EXTERNAL PLAYER"
                     color: Colors.cyan
                     font.pixelSize: 16
@@ -6516,6 +6553,7 @@ PanelWindow {
                     text: deck.transportMode === "mpd"
                         ? (deck.weatherBrowserVisible ? "LOWER KEYS / WEATHER PLAY · PAUSE · STOP"
                            : deck.hifiOutputOpen ? "OUTPUTS / " + deck.hifiOutputRows.length
+                           : deck.libraryFoldersOpen ? "LIBRARY / CHOOSE A FOLDER"
                            : "RESULTS / " + deck.catalogSource.toUpperCase()
                            + " / " + deck.browseItems.length)
                         : "CONTROLS THE CHOSEN STREAM"
@@ -6536,9 +6574,14 @@ PanelWindow {
                     managedMode: deck.splitHifiPlayers
                     indexedFolder: deck.splitLibraryView ? (deck.libraryFolderState?.activeFolder ?? "") : ""
                     outputView: deck.hifiOutputOpen
-                    onFolderPickerFailed: reason => { deck.browserStatus = reason; }
+                    onFolderPickerFailed: reason => {
+                        deck.browserStatus = reason;
+                        if (libraryFolders.opened) libraryFolders.pickerError = reason;
+                    }
                     onFolderSelected: path => {
                         if (!deck.splitLibraryView) return;
+                        deck.libraryDirectoryRoot = path;
+                        libraryFolders.opened = false;
                         if (deck.switchLibraryFolder(path)) return;
                         browserControls.queryText = "";
                         deck.searchLibrary();
@@ -6583,7 +6626,8 @@ PanelWindow {
                     visible: deck.transportMode === "mpd" && !deck.weatherBrowserVisible
                     clip: true
                     readonly property int activeIndex: deck.hifiOutputOpen ? deck.hifiOutputIndex
-                        : deck.deckQueueOpen ? deck.deckQueueIndex : deck.browseIndex
+                        : deck.deckQueueOpen ? deck.deckQueueIndex
+                        : deck.libraryFoldersOpen ? deck.libraryFolderIndex : deck.browseIndex
                     onActiveIndexChanged: scrollToActive()
                     function scrollToActive() {
                         if (!visible || activeIndex < 0) return;
@@ -6601,7 +6645,8 @@ PanelWindow {
                         spacing: 2
                         Repeater {
                             model: deck.hifiOutputOpen ? deck.hifiOutputRows
-                                : deck.deckQueueOpen ? deck.deckQueueRows : deck.browseItems
+                                : deck.deckQueueOpen ? deck.deckQueueRows
+                                : deck.libraryFoldersOpen ? deck.libraryFolderRows : deck.browseItems
                             Rectangle {
                                 id: resultRow
                                 objectName: (deck.hifiOutputOpen ? "mediaDeckHifiOutputRow_" : "mediaDeckResultRow_") + index
@@ -6641,11 +6686,14 @@ PanelWindow {
                                     font.pixelSize: 11
                                 }
                                 TapHandler {
-                                    enabled: deck.deckQueueOpen || deck.hifiOutputOpen
+                                    enabled: deck.deckQueueOpen || deck.hifiOutputOpen || deck.libraryFoldersOpen
                                     onTapped: {
                                         if (deck.hifiOutputOpen) {
                                             deck.highlightHifiOutput(resultRow.index);
                                             deck.chooseHifiOutput(resultRow.modelData);
+                                        } else if (deck.libraryFoldersOpen) {
+                                            deck.highlightLibraryFolder(resultRow.index);
+                                            deck.openLibraryFolderRow();
                                         } else deck.highlightDeckQueue(resultRow.index);
                                     }
                                 }
@@ -6672,6 +6720,7 @@ PanelWindow {
                                             : (deck.deckQueueOpen ? (resultRow.index + 1) + "  " : "")
                                               + (deck.deckQueueOpen && resultRow.streamItem
                                                   ? "LIVE STREAM" : String(resultRow.modelData.title || "(UNTITLED)"))
+                                              + (deck.libraryFoldersOpen && resultRow.modelData.kind === "dir" ? "  ›" : "")
                                               + (resultRow.modelData.artist ? " / " + String(resultRow.modelData.artist) : ""))
                                     color: resultRow.savedStation ? Colors.magenta
                                         : resultRow.index === resultViewport.activeIndex ? Colors.orange : Colors.white
@@ -6700,6 +6749,7 @@ PanelWindow {
                         ? (deck.weatherBrowserVisible ? "WEATHER VOLUME IN WEATHER STATION"
                            : deck.hifiOutputOpen ? (deck.hifiOutputRows.length
                                ? "B BACK / CHOOSE HI-FI OUTPUT" : "B BACK / NO PHYSICAL OUTPUTS FOUND")
+                           : deck.libraryFoldersOpen ? libraryFolders.status
                            : deck.stationQueueMode ? (deck.pendingStationQueuePlay ? deck.browserStatus
                                : deck.deckQueueRows.length ? "PLAY STATION / X REMOVE" : "NO STATIONS / ADD FROM BROWSER")
                            : deck.deckQueueOpen ? (deck.playbackController.errorText || (deck.deckQueueRows.length
@@ -6969,6 +7019,19 @@ PanelWindow {
                             }
                             return;
                         }
+                        if (deck.libraryFoldersOpen) {
+                            if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                const step = event.key === Qt.Key_Down ? 1 : -1;
+                                deck.highlightLibraryFolder(Math.max(0, Math.min(deck.libraryFolderRows.length - 1,
+                                    deck.libraryFolderIndex + step)));
+                            } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) {
+                                deck.backLibraryFolder();
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Right) {
+                                deck.openLibraryFolderRow();
+                            } else return;
+                            event.accepted = true;
+                            return;
+                        }
                         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                             deck.highlightRow(deck.browseIndex
                                 + (event.key === Qt.Key_Down ? 1 : -1));
@@ -7138,6 +7201,7 @@ PanelWindow {
 
                     MediaDeckBrowserControls {
                         id: browserControls
+                        objectName: "mediaDeckBrowserControls"
                         arrowKeyDirection: controlKeys.arrowDirection
                         roundFaceCapColor: deckFrame.managedHeaderPlasticMaterial.base
                         searchGlassTexture: HiFiGlassFace { backing: Colors.dark }
@@ -7292,14 +7356,16 @@ PanelWindow {
                         insetPlastic: deck.sliderPlastic
                         objectName: "mediaDeckOwnedGain"
                         rightActionVisible: deck.weatherBrowserVisible || hifiSetup.visible
-                        rightActionAvailable: deck.menuOpen && !deck.hifiOutputOpen
-                            && (deck.weatherBrowserVisible || hifiSetup.canChooseFolder)
+                        rightActionAvailable: deck.menuOpen && !deck.hifiOutputOpen && !hifiSetup.pickerPending
+                            && (deck.weatherBrowserVisible || deck.splitLibraryView || hifiSetup.canChooseFolder)
                         rightActionObjectName: deck.weatherBrowserVisible ? "mediaDeckOpenWeatherRadio" : "hifi-select-folder"
-                        rightActionLabel: deck.weatherBrowserVisible ? "OPEN WEATHER RADIO" : "FOLDER"
-                        rightActionAccessibleName: deck.weatherBrowserVisible ? "Open Weather Radio" : "Choose the Hi-Fi Library folder"
+                        rightActionLabel: deck.weatherBrowserVisible ? "OPEN WEATHER RADIO" : deck.libraryFoldersOpen ? "TRACKS" : "FOLDER"
+                        rightActionAccessibleName: deck.weatherBrowserVisible ? "Open Weather Radio"
+                            : deck.splitLibraryView ? "Browse Hi-Fi Library folders" : "Choose the Hi-Fi Library folder"
                         rightActionPreferredWidth: deck.weatherBrowserVisible ? 120 : 0
                         onRightActionRequested: {
                             if (deck.weatherBrowserVisible) deck.openWeatherRadio();
+                            else if (deck.splitLibraryView) deck.toggleLibraryFolders();
                             else hifiSetup.chooseFolder();
                         }
                         anchors {

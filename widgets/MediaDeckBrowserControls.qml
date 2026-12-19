@@ -68,13 +68,17 @@ Item {
     readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
     readonly property bool queueMode: !!deckHost.deckQueueOpen
     readonly property bool outputMode: !!deckHost.hifiOutputOpen
+    readonly property bool folderMode: !!deckHost.libraryFoldersOpen
     readonly property var browserRows: outputMode ? (deckHost.hifiOutputRows || [])
-        : queueMode ? (deckHost.deckQueueRows || []) : deckHost.browseItems
+        : queueMode ? (deckHost.deckQueueRows || [])
+        : folderMode ? (deckHost.libraryFolderRows || []) : deckHost.browseItems
     readonly property int browserIndex: outputMode ? (deckHost.hifiOutputIndex ?? -1)
-        : queueMode ? (deckHost.deckQueueIndex ?? -1) : deckHost.browseIndex
+        : queueMode ? (deckHost.deckQueueIndex ?? -1)
+        : folderMode ? (deckHost.libraryFolderIndex ?? -1) : deckHost.browseIndex
     function highlightBrowserRow(index) {
         if (outputMode) return !!deckHost.highlightHifiOutput?.(index);
         if (queueMode) return !!deckHost.highlightDeckQueue?.(index);
+        if (folderMode) return !!deckHost.highlightLibraryFolder?.(index);
         return deckHost.highlightRow(index);
     }
     readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
@@ -85,6 +89,8 @@ Item {
         if (queueMode) return enabled && (letter === "B" || letter === "Y"
             || (letter === "X" && !!deckHost.canRemoveQueuedStation)
             || (letter === "A" && browserRows.length > 0 && typeof deckHost.highlightDeckQueue === "function"));
+        if (folderMode) return enabled && (letter === "B"
+            || ((letter === "A" || letter === "X") && browserRows.length > 0));
         if (!localBrowser) return false;
         switch (letter) {
         case "A": return !!deckHost.highlightedItem?.ref && !controller.busy;
@@ -108,6 +114,7 @@ Item {
             else if (letter === "X" && deckHost.canRemoveQueuedStation) deckHost.removeQueuedStation();
             return true;
         }
+        if (folderMode) return letter === "B" ? deckHost.backLibraryFolder() : deckHost.openLibraryFolderRow();
         switch (letter) {
         case "A": deckHost.selectHighlighted(); break;
         case "B": deckHost.navigationZone--; break;
@@ -522,7 +529,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
             available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
-                       && !bay.outputMode && !bay.queueMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
+                       && !bay.outputMode && !bay.queueMode && !bay.folderMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
                        && !bay.deckHost.weatherBrowserVisible
             onClicked: bay.deckHost.searchLibrary()
             Image {
@@ -773,15 +780,15 @@ Item {
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
                     - socketLayoutRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
-                    && bay.browserRows.length > 0 && (bay.outputMode || bay.queueMode || !bay.controller.busy)
+                    && bay.browserRows.length > 0 && (bay.outputMode || bay.queueMode || bay.folderMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {
                     if (!interactive) return
                     if (vertical) bay.highlightBrowserRow(Math.max(0, bay.browserIndex + vertical))
                     if (horizontal && bay.queueMode) bay.deckHost.deckQueueViewZone = Math.max(0, Math.min(2, bay.deckHost.deckQueueViewZone + horizontal))
-                    else if (horizontal && !bay.outputMode) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
+                    else if (horizontal && !bay.outputMode && !bay.folderMode) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
                 }
                 onRotated: function(steps) {
-                    if (interactive && (bay.outputMode || bay.queueMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
+                    if (interactive && (bay.outputMode || bay.queueMode || bay.folderMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
                     else if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
                 }
                 onFlicked: function(x, y) {
@@ -792,7 +799,7 @@ Item {
                     }
                 }
                 onSelectionRequested: {
-                    if (interactive && (bay.outputMode || bay.queueMode)) bay.activateFaceKey("A");
+                    if (interactive && (bay.outputMode || bay.queueMode || bay.folderMode)) bay.activateFaceKey("A");
                     else if (interactive) bay.deckHost.selectHighlighted();
                 }
             }

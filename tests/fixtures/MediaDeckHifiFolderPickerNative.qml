@@ -36,7 +36,9 @@ ShellRoot {
         return null
     }
     function invokeFolder(button) {
-        button.leftClicked(null);
+        if (!deck.libraryFoldersOpen) button.leftClicked(null);
+        const change = deck.libraryFolderRows.findIndex(row => row.kind === "choose");
+        return change >= 0 && deck.highlightLibraryFolder(change) && deck.openLibraryFolderRow();
     }
     function check(ok,message) {
         if (!ok) { console.error("HIFI_FOLDER_FAIL",stage,message); Qt.exit(1) }
@@ -54,10 +56,30 @@ ShellRoot {
                 rail.folder=root.initial
                 if (!root.check(deck.splitHifiPlayers && owner.running && button.available,
                     "managed Folder stays available without stopping the running owner")) return
+                button.leftClicked(null)
+                if (!root.check(deck.libraryFoldersOpen && !rail.pickerPending,
+                    "FOLDER opens the in-deck list, not an external chooser")) return
+                root.stage = -1
+            } else if (root.stage === -1) {
+                const folder = deck.libraryFolderRows.findIndex(row => row.title === "Albums café")
+                if (folder < 0) return
+                const controls = root.find(deck.contentItem, "mediaDeckBrowserControls")
+                if (!root.check(deck.highlightLibraryFolder(folder) && controls.activateFaceKey("A"),
+                    "A enters a highlighted directory")) return
+                root.stage = -2
+            } else if (root.stage === -2) {
+                if (!deck.libraryFolderRows.some(row => row.title === "Vol 1")) return
+                const controls = root.find(deck.contentItem, "mediaDeckBrowserControls")
+                if (!root.check(controls.activateFaceKey("B") && !rail.pickerPending
+                    && rail.folder === root.initial && root.calls === 0,
+                    "B browses back without changing playback or the selected library")) return
+                root.stage = -3
+            } else if (root.stage === -3) {
+                if (!deck.libraryFolderRows.some(row => row.title === "Albums café")) return
+                if (!root.check(root.invokeFolder(button) && rail.pickerPending,
+                    "Change Library Folder starts the external chooser")) return
                 root.invokeFolder(button)
-                if (!root.check(rail.pickerPending && !button.available,"FOLDER click starts one child")) return
-                root.invokeFolder(button)
-                root.stage++
+                root.stage = 1
             } else if (root.stage===1 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.initial,"nonzero exit with valid stdout must not be accepted")) return
                 root.invokeFolder(button); root.stage++
@@ -78,6 +100,20 @@ ShellRoot {
                 root.invokeFolder(button); root.stage++
             } else if (root.stage===7 && !rail.pickerPending) {
                 if (!root.check(rail.folder===root.initial && root.calls===0,"can reopen after cancellation and choose")) return
+                button.leftClicked(null)
+                root.stage = 9
+            } else if (root.stage === 9) {
+                const folder = deck.libraryFolderRows.findIndex(row => row.title === "Albums café")
+                if (folder < 0) return
+                deck.highlightLibraryFolder(folder)
+                deck.openLibraryFolderRow()
+                root.stage = 10
+            } else if (root.stage === 10) {
+                if (!deck.libraryFolderRows.some(row => row.title === "Vol 1")) return
+                const show = deck.libraryFolderRows.findIndex(row => row.kind === "tracks")
+                if (!root.check(show >= 0 && deck.highlightLibraryFolder(show) && deck.openLibraryFolderRow()
+                    && !deck.libraryFoldersOpen && rail.folder === root.initial + "/Albums café" && root.calls === 0,
+                    "Show tracks hands off the exact nested directory without issuing Play")) return
                 deck.splitHifiPlayers=false
                 if (!root.check(!rail.canChooseFolder, "the playing legacy owner remains protected")) return
                 console.info("HIFI_FOLDER_PICKER_MOUNTED_PASS")

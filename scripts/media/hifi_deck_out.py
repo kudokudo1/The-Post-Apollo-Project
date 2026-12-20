@@ -3,11 +3,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import re
 import secrets
 import subprocess
 import time
+from uuid import uuid4
 
 
 CATALOGUE = Path(__file__).resolve().parents[1] / "audio/media_deck_patch_sockets.json"
@@ -109,7 +111,7 @@ class Graph:
 @contextmanager
 def deck_bus(graph, *, bus_name=DECK_OUT):
     """A separate, non-lingering lossless stereo sink; never set a default."""
-    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx"):
+    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx", "post-apollo-hifi-optical-line-out"):
         raise ValueError("Unknown managed Deck Out bus")
     if any(props(item).get("node.name") == bus_name for item in graph.snapshot()):
         raise ValueError("Deck Out bus name is already in use")
@@ -133,6 +135,26 @@ def deck_bus(graph, *, bus_name=DECK_OUT):
         raise ValueError("Dedicated Deck Out bus could not be verified")
     finally:
         stop(cli)
+
+
+@contextmanager
+def publish_owned_audio_output(path, port, node):
+    """Export an exact virtual sink while its already-held owner lock is live."""
+    epoch = uuid4().hex
+    temporary = path.with_name("." + path.name + "." + epoch)
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            json.dump({"version": 1, "audioOutputs": {port: {
+                "epoch": epoch, "kind": "stereo-sink-monitor", "name": props(node)["node.name"],
+                "serial": str(serial(node)), "id": node["id"]}}}, out)
+        os.link(temporary, path)
+        try:
+            yield epoch
+        finally:
+            path.unlink()
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 class LibraryDeckOut:

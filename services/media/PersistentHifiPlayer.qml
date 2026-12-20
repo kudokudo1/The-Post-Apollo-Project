@@ -10,6 +10,7 @@ Scope {
     property var output: null
     property string musicFolder: ""
     property string peer: ""
+    property string audioEpoch: ""
     property string message: ""
     property string state: "idle"
     readonly property bool restarting: worker.running && worker.restartOperation
@@ -44,8 +45,9 @@ Scope {
         return true;
     }
     readonly property bool starting: worker.running && worker.ensureOperation
-    readonly property bool canStart: observing && !!OutputPolicy.outputTuple(output)
-        && (role === "radio" || !!musicFolder) && state !== "existing-unverified"
+    readonly property bool canStart: observing && state !== "existing-unverified"
+        && (role === "optical" ? state === "idle" && !!musicFolder && !worker.running
+                              : !!OutputPolicy.outputTuple(output) && (role === "radio" || !!musicFolder))
     readonly property bool canStartDeckOut: role === "library" && observing && state === "idle"
         && !worker.running && !!musicFolder
     function startDeckOut(librarySpeaker = false) {
@@ -64,7 +66,9 @@ Scope {
         const args = ["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
             ensure ? "ensure" : "probe", role];
-        if (ensure) {
+        if (ensure && role === "optical") {
+            args.push("--folder", musicFolder);
+        } else if (ensure) {
             const target = OutputPolicy.outputTuple(output);
             args.push("--sink",target.name,"--serial",String(target.serial));
             if (role === "library") args.push("--folder",musicFolder);
@@ -76,7 +80,7 @@ Scope {
         worker.exec(args);
         return true;
     }
-    onObservingChanged: if (!observing) { peer = ""; librarySpeakerPeer = ""; state = "idle"; }
+    onObservingChanged: if (!observing) { peer = ""; audioEpoch = ""; librarySpeakerPeer = ""; state = "idle"; }
     Timer {
         interval: 1800
         repeat: true
@@ -102,6 +106,7 @@ Scope {
             try { if (exitCode === 0 && exitStatus === 0) data = JSON.parse(reply.text); } catch (_) {}
             const peer = String(data?.peer || "");
             player.peer = data?.state === "ready" && /^[0-9]+:[0-9]+$/.test(peer) ? peer : "";
+            player.audioEpoch = player.peer && /^[a-f0-9]{32}$/.test(data?.audioEpoch || "") ? data.audioEpoch : "";
             player.librarySpeakerPeer = player.role === "library" && data?.librarySpeaker === true ? player.peer : "";
             if (radioDeckOutOperation && player.peer) player.radioDeckOutPeer = player.peer;
             else if (player.peer !== player.radioDeckOutPeer) player.radioDeckOutPeer = "";

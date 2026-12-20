@@ -45,7 +45,9 @@ def main() -> int:
     endpoint = parser.add_mutually_exclusive_group()
     endpoint.add_argument("--socket", type=Path, default=None)
     endpoint.add_argument("--owned-hifi", action="store_true")
+    endpoint.add_argument("--owned-optical", action="store_true")
     endpoint.add_argument("--owned-deck-radio", action="store_true")
+    parser.add_argument("--owned-optical-peer", help="Require the exact Optical PID and birth ticks")
     parser.add_argument("--owned-deck-radio-peer", help="Require the exact Hi-Fi Radio PID and birth ticks")
     parser.add_argument("--owned-hifi-peer", help="Require the Deck-launched process PID and birth ticks")
 
@@ -162,8 +164,8 @@ def main() -> int:
             "ref": ref(args.expect_media_id, args.expect_source)}
 
     if args.optical_seat:
-        if not args.owned_hifi or op not in ("load", "play", "pause", "stop", "seek_relative"):
-            parser.error("Optical transport requires the existing owned Hi-Fi Library route")
+        if not (args.owned_hifi or args.owned_optical) or op not in ("load", "play", "pause", "stop", "seek_relative"):
+            parser.error("Optical transport requires an exact owned local player route")
         if "expectedController" not in data or (op != "load" and "expectedLoaded" not in data):
             parser.error("Optical transport requires its exact controller and WAV identity")
         data["opticalSeat"] = True
@@ -174,7 +176,12 @@ def main() -> int:
         parser.error("--owned-hifi-peer requires --owned-hifi")
     if args.owned_deck_radio != bool(args.owned_deck_radio_peer):
         parser.error("--owned-deck-radio requires its exact --owned-deck-radio-peer")
-    if args.owned_deck_radio:
+    if args.owned_optical != bool(args.owned_optical_peer):
+        parser.error("--owned-optical requires its exact --owned-optical-peer")
+    if args.owned_optical:
+        destination = default_socket().with_name("owned-optical.sock")
+        owner_peer = args.owned_optical_peer
+    elif args.owned_deck_radio:
         destination = default_socket().with_name("owned-deck-radio.sock")
         owner_peer = args.owned_deck_radio_peer
     else:

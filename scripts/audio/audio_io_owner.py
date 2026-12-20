@@ -34,17 +34,33 @@ def secure_read(path):
         os.close(fd)
 
 
-def owner_manifest():
+# Fixed provider identities, not output-to-destination pairs. A consumer does
+# not need to know what created the port it was patched to.
+OUTPUT_PROVIDERS = {
+    "px6:main-mix-out": ("post-apollo-px6", "owner", "mix.json"),
+    "optical:line-out": ("post-apollo-media", "owned-optical.lock", "owned-optical.audio.json"),
+}
+
+
+def owner_manifest(port):
+    provider = OUTPUT_PROVIDERS.get(port)
+    if not provider:
+        raise ValueError("UNKNOWN PATCH OUTPUT")
+    directory, lock_name, manifest = provider
     if os.environ.get("PA_PATCHBAY_PRIVATE") == "1":
         assert_private_graph()
-        return Path(os.environ["XDG_RUNTIME_DIR"]) / "mix.json"
-    # Same session admission as the process that owns the mixer nodes.
-    from px6_speaker_session import UserGraph
-    session = UserGraph()
-    info = session.directory.lstat()
+        runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+        if port == "px6:main-mix-out":
+            return runtime / "mix.json"
+    else:
+        # Same session admission as the process that owns the mixer nodes.
+        from px6_speaker_session import UserGraph
+        runtime = UserGraph().runtime
+    directory = runtime / directory
+    info = directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
         raise ValueError("UNVERIFIED AUDIO OWNER DIRECTORY")
-    fd = os.open(session.directory / "owner", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = os.open(directory / lock_name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         lock = os.fstat(fd)
         if not stat.S_ISREG(lock.st_mode) or lock.st_uid != os.getuid() or stat.S_IMODE(lock.st_mode) != 0o600:
@@ -52,7 +68,7 @@ def owner_manifest():
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return session.directory / "mix.json"
+            return directory / manifest
         raise ValueError("AUDIO OWNER NOT RUNNING")
     finally:
         os.close(fd)
@@ -60,7 +76,7 @@ def owner_manifest():
 
 def resolve_output(entries, port, epoch):
     try:
-        data = json.loads(secure_read(owner_manifest()))
+        data = json.loads(secure_read(owner_manifest(port)))
         if not isinstance(data, dict) or data.get("version") != 1 or not re.fullmatch(r"[a-f0-9]{32}", epoch):
             raise ValueError("UNVERIFIED AUDIO OWNER")
         row = data["audioOutputs"][port]

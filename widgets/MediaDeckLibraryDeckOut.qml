@@ -5,6 +5,8 @@ import Quickshell.Io
 Scope {
     id: patch
     required property string libraryPeer
+    property bool radio: false
+    readonly property string label: radio ? "RADIO → PX-6 RAD" : "DECK OUT"
     required property bool open
     required property bool mayAttach
     property string socket: ""
@@ -21,7 +23,7 @@ Scope {
         patch.clear();
         socket = destination;
         leasePeer = libraryPeer;
-        status = "DECK OUT / VERIFYING RECEIVER";
+        status = label + " / VERIFYING RECEIVER";
         launch();
         return true;
     }
@@ -29,13 +31,15 @@ Scope {
         if (!socket || !open || leasePeer !== libraryPeer || worker.running) return;
         worker.ticket = patch.ticket;
         worker.failureReported = false;
-        worker.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/media/hifi_deck_out_lease.py"), leasePeer, socket]);
+        const args = ["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/hifi_deck_out_lease.py"), leasePeer, socket];
+        if (radio) args.push("--radio");
+        worker.exec(args);
     }
     function seatIdentity() {
         if (!confirmed || !socket || !leasePeer || leasePeer !== libraryPeer
                 || !worker.running || worker.ticket !== ticket) return null;
-        return {owner: "library-deck-out", socket, epoch: ticket, peer: leasePeer};
+        return {owner: radio ? "radio-deck-out" : "library-deck-out", socket, epoch: ticket, peer: leasePeer};
     }
     function matchesSeat(expected) {
         const now = seatIdentity();
@@ -71,12 +75,12 @@ Scope {
                 if (report.state === "failed") {
                     worker.failureReported = true;
                     patch.confirmed = false;
-                    patch.status = "DECK OUT / " + (report.message || "PATCH UNAVAILABLE");
+                    patch.status = patch.label + " / " + (report.message || "PATCH UNAVAILABLE");
                 } else if ((report.state === "linked" || report.state === "waiting")
                            && report.socket === patch.socket && (patch.open || patch.confirmed)) {
                     patch.confirmed = true;
-                    patch.status = report.state === "linked" ? "DECK OUT / RECEIVER " + patch.socket.slice(-1)
-                        : "DECK OUT / PATCHED · WAITING FOR LIBRARY PLAYBACK";
+                    patch.status = report.state === "linked" ? patch.label + " / RECEIVER " + patch.socket.slice(-1)
+                        : patch.label + " / PATCHED · WAITING FOR PLAYBACK";
                 } else {
                     patch.clear();
                 }
@@ -88,7 +92,7 @@ Scope {
                 patch.socket = "";
                 patch.leasePeer = "";
                 if (!worker.failureReported)
-                    patch.status = "DECK OUT / PATCH DISCONNECTED";
+                    patch.status = patch.label + " / PATCH DISCONNECTED";
             } else {
                 Qt.callLater(patch.launch);
             }

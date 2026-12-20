@@ -26,8 +26,10 @@ from px6_speaker_session import exact_sink, LIVE_PREFIX
 
 RECEIVER = "post_apollo_receiver_emp_in"
 
-def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False):
-    """Resolve only the foreground session’s EMP strip and assigned output."""
+def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False, strip="emp"):
+    """Resolve only a pinned strip in the foreground speaker session."""
+    if strip not in ('emp', 'rad'):
+        raise ValueError('Unknown speaker strip')
     info = manifest.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
         raise ValueError("An owned PX-6 speaker session is required")
@@ -36,14 +38,14 @@ def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False):
     if contract.get("version") != 1 or contract.get("prefix") != prefix or not contract.get("output"):
         raise ValueError("Choose an explicit PX-6 speaker before seating EMP")
     chosen = exact_sink(entries, int(contract["output"]), fixture=fixture)
-    emp = sink(entries, prefix + "emp")
+    emp = sink(entries, prefix + strip)
     mix = sink(entries, prefix + "speaker")
-    levels = node(entries, prefix + "emp-playback", "Stream/Output/Audio")
+    levels = node(entries, prefix + strip + "-playback", "Stream/Output/Audio")
     def pin(entry, ticket):
         return signature(entry) == (ticket["id"], int(ticket["serial"]))
-    if not pin(emp, contract["inputs"]["emp"]) or not pin(levels, contract["strips"]["emp"]):
+    if not pin(emp, contract["inputs"][strip]) or not pin(levels, contract["strips"][strip]):
         raise ValueError("The exact PX-6 EMP strip changed")
-    channel = node(entries, prefix + "emp-capture", "Stream/Input/Audio")
+    channel = node(entries, prefix + strip + "-capture", "Stream/Input/Audio")
     last_capture = node(entries, prefix + "speaker-device-capture", "Stream/Input/Audio")
     last_send = node(entries, prefix + "speaker-device-send", "Stream/Output/Audio")
     def wired(source, target, monitor=False):

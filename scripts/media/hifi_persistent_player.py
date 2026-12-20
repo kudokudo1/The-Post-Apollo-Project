@@ -84,10 +84,12 @@ def inspect(role):
     return {"state": "ready", "peer": token, "message": "Dedicated player ready"}
 
 
-def ensure(role, sink, serial, folder=None, deck_out=False):
+def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False):
     if deck_out and (role != "library" or sink is not None or serial is not None):
         raise RuntimeError("Deck Out is available only for a new dedicated Library")
-    if not deck_out and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
+    if radio_patch and (role != 'radio' or sink is not None or serial is not None or folder or deck_out):
+        raise RuntimeError('Radio PX-6 mode requires an explicit fresh Radio start')
+    if not deck_out and not radio_patch and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
         raise RuntimeError("Choose a verified audio output before starting")
     if role == "library":
         if not folder:
@@ -98,6 +100,8 @@ def ensure(role, sink, serial, folder=None, deck_out=False):
     elif folder:
         raise RuntimeError("Radio does not accept a Library folder")
     current = inspect(role)
+    if radio_patch and current["state"] != "idle":
+        raise RuntimeError("Existing Radio left untouched; start patch mode only when Radio is idle")
     if deck_out and current["state"] != "idle":
         raise RuntimeError("Existing Library left untouched; Deck Out requires a fresh Library start")
     if current["state"] in ("ready", "existing-unverified"):
@@ -109,7 +113,8 @@ def ensure(role, sink, serial, folder=None, deck_out=False):
                    f"--setenv=XDG_RUNTIME_DIR={runtime()}",
                    "/usr/bin/python3", "-B", str(MEDIA / script),
                    "--run"]
-        command.extend(["--deck-out"] if deck_out else ["--sink-node", sink, "--sink-serial", str(serial)])
+        command.extend(["--deck-out"] if deck_out else ["--px6-deck-out"] if radio_patch
+                       else ["--sink-node", sink, "--sink-serial", str(serial)])
         if role == "library":
             command.extend(["--music-directory", str(directory)])
         result = subprocess.run(command, text=True, capture_output=True, timeout=5)
@@ -122,6 +127,9 @@ def ensure(role, sink, serial, folder=None, deck_out=False):
             if deck_out and (current["state"] != "ready" or "--deck-out" not in
                              process_command(int(current["peer"].split(":")[0]))):
                 raise RuntimeError("Another Library started; its output was left untouched")
+            if radio_patch and (current["state"] != "ready" or "--px6-deck-out" not in
+                                process_command(int(current["peer"].split(":")[0]))):
+                raise RuntimeError("Another Radio started; its route was left untouched")
             return current
         time.sleep(0.10)
     return {"state": "unavailable", "message": "Dedicated player did not become ready"}
@@ -184,15 +192,18 @@ def main():
     parser.add_argument("--folder")
     parser.add_argument("--deck-out", action="store_true")
     parser.add_argument("--expected-peer")
+    parser.add_argument("--px6-deck-out", action="store_true")
     args = parser.parse_args()
     try:
+        if args.px6_deck_out and args.action != "ensure":
+            raise RuntimeError("Radio PX-6 mode is explicit start only")
         if args.action == "restart":
             if args.role != "radio" or args.sink or args.serial or args.folder or args.deck_out:
                 raise RuntimeError("RESTART ONLY ADMITS THE VERIFIED RADIO PLAYER")
             result = restart_radio(args.expected_peer)
         else:
             result = (inspect(args.role) if args.action == "probe"
-                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out))
+                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         result = {"state": "unavailable",
                   "message": str(error) if type(error) is RuntimeError else "Dedicated player could not be verified"}

@@ -18,11 +18,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("peer")
     parser.add_argument("socket")
+    parser.add_argument("--radio", action="store_true")
     options = parser.parse_args()
     if not re.fullmatch(r"[1-9][0-9]*:[1-9][0-9]*", options.peer):
         return 2
     ticket = secrets.token_hex(16)
-    address = default_socket().with_name("owned-hifi.sock")
+    address = default_socket().with_name("owned-deck-radio.sock" if options.radio else "owned-hifi.sock")
 
     def end(*_):
         raise KeyboardInterrupt
@@ -31,7 +32,7 @@ def main():
     signal.signal(signal.SIGINT, end)
 
     def exchange(action, **fields):
-        result = send(address, "library_deck_out", {"action": action, "ticket": ticket, **fields},
+        result = send(address, "radio_deck_out" if options.radio else "library_deck_out", {"action": action, "ticket": ticket, **fields},
                       owner_peer=options.peer)
         if not result.get("ok"):
             raise RuntimeError(result.get("error", {}).get("reason", "No Deck Out reply"))
@@ -44,7 +45,8 @@ def main():
             raise RuntimeError("Deck Out requires its shell lifetime pipe")
         if select.select([sys.stdin], [], [], 0)[0]:
             return 0
-        previous = exchange("attach", socket=options.socket)
+        proof = {"send": "receiver:send-2", "strip": "px6:rad-in"} if options.radio else {}
+        previous = exchange("attach", socket=options.socket, **proof)
         print(json.dumps(previous), flush=True)
         while True:
             if select.select([sys.stdin], [], [], .45)[0]:

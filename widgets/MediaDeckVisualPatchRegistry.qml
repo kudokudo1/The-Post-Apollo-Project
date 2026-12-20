@@ -184,6 +184,23 @@ QtObject {
         return enabled ? nearest(plug, contact, contact, limit, kind) : null;
     }
 
+    // Recover a short missed frame only for the already guided socket.
+    // Never widen direct capture or infer selection from a rotation alone.
+    function sweptGrabCandidate(plug, guide, previous, contact, move, kind, retained) {
+        const row = current(guide?.id);
+        if (!row || !available(row, plug, kind) || !previous || !contact || !move) return null;
+        const near = Math.hypot(contact.x-row.point.x, contact.y-row.point.y);
+        if (near > 18) return null;
+        if (retained === row.id) return row;
+        const dx = contact.x-previous.x, dy = contact.y-previous.y;
+        const travel = Math.hypot(dx,dy);
+        if (travel < 4 || travel > 34 || Math.hypot(move.x,move.y) < 4
+                || Math.hypot(dx-move.x,dy-move.y) > 8) return null;
+        const t = ((row.point.x-previous.x)*dx + (row.point.y-previous.y)*dy) / (travel*travel);
+        if (t <= 0 || t >= 1) return null;
+        return Math.hypot(previous.x+dx*t-row.point.x, previous.y+dy*t-row.point.y) < 13 ? row : null;
+    }
+
     function guidedAngle(motionAngle, guide, pointer, tip) {
         if (!guide) return motionAngle;
         const fraction = Math.max(0, Math.min(1, (58 - proximity(guide, pointer, tip)) / 44));

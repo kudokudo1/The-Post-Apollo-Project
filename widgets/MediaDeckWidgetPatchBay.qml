@@ -321,6 +321,9 @@ PanelWindow {
         property point pulledSeat
         property point pressSeat
         property var magnet: null
+        property point previousGrabContact
+        property bool havePreviousGrabContact: false
+        property bool sweptMagnet: false
         property var homePreview: null
         property var motion: null
         property var guide: null
@@ -430,6 +433,8 @@ PanelWindow {
             pressSeat = base;
             pulledSeat = base;
             handPointer = pullOrigin;
+            havePreviousGrabContact = false;
+            sweptMagnet = false;
             magnet = null;
             homePreview = null;
             guide = null;
@@ -440,6 +445,7 @@ PanelWindow {
         onPullMoved: delta => {
             pulledSeat = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
             let probe = pulledSeat;
+            const previousHand = handPointer;
             if (!microphone && !speaker && motion) {
                 handPointer = confined(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
                 const state = tracker.stepGrab(motion, delta, handPointer, {
@@ -455,7 +461,16 @@ PanelWindow {
             const returning = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x, pulledSeat.y - homeRow.point.y) <= 13;
             homePreview = returning && !microphone && !speaker ? homeRow : null;
-            magnet = bay.registry?.grabCandidate(plugId, probe, 13, fitKind, away && !returning) ?? null;
+            const canGrab = away && !returning;
+            const direct = bay.registry?.grabCandidate(plugId, probe, 13, fitKind, canGrab) ?? null;
+            const swept = !direct && canGrab && !microphone && !speaker && havePreviousGrabContact
+                ? bay.registry?.sweptGrabCandidate(plugId, guide, previousGrabContact, probe,
+                    Qt.point(handPointer.x - previousHand.x, handPointer.y - previousHand.y), fitKind,
+                    sweptMagnet ? magnet?.id : null) : null;
+            magnet = direct ?? swept ?? null;
+            sweptMagnet = !!swept;
+            previousGrabContact = probe;
+            havePreviousGrabContact = true;
         }
         onPullEnded: (position,dropped) => {
             // Snapshot the eased joint as one pose before any fit, parking
@@ -467,7 +482,9 @@ PanelWindow {
                 parkedDisplay = bay.paintScreen;
                 const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                     && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
-                const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind))
+                const releaseStillNear = !sweptMagnet
+                    || Math.hypot(position.x - handPointer.x, position.y - handPointer.y) <= 8;
+                const fitted = !!(magnet && releaseStillNear && bay.registry?.attach(plugId,magnet.id,fitKind))
                     || (!back && !magnet && bay.registry?.attachClosedLauncher(plugId, position, fitKind) === true);
                 if (!fitted) bay.registry?.detach(plugId);
                 if (launcherHandle && bay.launcherVisible && !fitted) {

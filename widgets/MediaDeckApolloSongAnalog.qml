@@ -40,10 +40,7 @@ MediaDeckApolloSongCord {
         if (Math.hypot(point.x - row.point.x, point.y - row.point.y) > limit) return null;
         return descriptor(row);
     }
-    allowFactoryWithoutContact: !homeRow
     launcherPreference: homeLauncherPreference
-    defaultLooseLauncher: homeRow && !secondHomeRow && !homePainted && endpointA.hasClaim && endpointA.coveredEvidence
-        ? Cord.launcherTail(homeRow.closedLauncherRect, sourceScreen, homeLauncherPreference === "top") : null
     policyRows: registry?.rows ?? []
     headWidth: JackDimensions.barrelSpan
     headLength: JackDimensions.barrelLength
@@ -69,7 +66,8 @@ MediaDeckApolloSongCord {
         return {key:row.id, angle:row.angle,
             previewStandOff: verticalSidecar ? (7 + 6 + .45) * scaleFactor : 0,
             seat:registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row),
-            launcherFace:row.closedLauncherRect, coveredContact:row.coveredContact};
+            launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
+            coveredContact:row.coveredContact};
     }
     portPolicy: ({
         row: key => analog.descriptor(analog.ownDescriptor(key) ?? analog.registry?.current(key)),

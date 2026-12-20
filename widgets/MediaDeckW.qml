@@ -15,6 +15,10 @@ import "MediaDeckCordGeometry.js" as CordGeometry
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
+    property string opticalDiscKind: ""
+    property Component opticalDiscArtwork
+    property real opticalSpindleAngle: 0
+    readonly property alias opticalSpindleSeat: opticalSpindle
     property var weatherRadioStatus: null
     property var weatherRadioTransport: null
     signal weatherRadioOpenRequested()
@@ -117,6 +121,7 @@ PanelWindow {
         if (libraryFolders.opened) return libraryFolders.back();
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
         if (deckFrame.dismissMenus()) return true;
+        if (opticalOpen) { opticalOpen = false; return true; }
         if (rightSidePanelOpen) { rightSidePanelOpen = false; return true; }
         if (sideMixerOpen) { sideMixerOpen = false; return true; }
         return false;
@@ -1966,7 +1971,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; }
+        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else favoritePreferencesStarted = true;
         if (menuOpen && resizePreferencesEnabled)
             resizePreferencesStarted = true;
@@ -2317,7 +2322,32 @@ PanelWindow {
         ? Math.min(52, receiverRightRoom) : 0
     readonly property int receiverSocketOverhang: receiverSurfaceReserved && receiverBayOpenHeight >= 32
         ? receiverSocketEdgeRoom : 0
-    readonly property int surfaceRight: Math.max(castRight, mixerKeyOverhang, receiverSocketOverhang, receiverSendOverhang, sideMixerCanOpen
+    // A separate bay above the Receiver's patch mouths and the PX-6.
+    property bool opticalOpen: false
+    readonly property int opticalCableClearance: Math.ceil(47 * sharedJackScale) + 8
+    readonly property int opticalWidth: Math.min(sideMixerWidth,
+        Math.max(0,receiverRightRoom - sideMixerGap - opticalCableClearance))
+    readonly property real opticalTop: deckFrame.y + Math.ceil(46 * baseJackScale) + 13
+    readonly property real opticalBottom: Math.min(receiverSocketBank.y - 18,
+        sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8)
+    readonly property int opticalHeight: Math.max(0,Math.floor(Math.min(sidecarChassisHeight,
+        opticalBottom - opticalTop)))
+    readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
+        && opticalWidth >= 148 && opticalHeight >= 144
+    readonly property int opticalSurfaceRoom: opticalCanOpen && (opticalOpen || opticalMotion.progress > 0)
+        ? sideMixerGap + opticalWidth + opticalCableClearance : 0
+    onOpticalCanOpenChanged: if (!opticalCanOpen) opticalOpen = false
+    function toggleOpticalBay() {
+        if (!opticalCanOpen) return false;
+        opticalOpen = !opticalOpen;
+        return true;
+    }
+    MediaDeckPhysicalSlide {
+        id: opticalMotion
+        open: deck.opticalOpen
+        animate: deck.opticalCanOpen
+    }
+    readonly property int surfaceRight: Math.max(opticalSurfaceRoom, castRight, mixerKeyOverhang, receiverSocketOverhang, receiverSendOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
@@ -2358,6 +2388,18 @@ PanelWindow {
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
 
+        Region {
+            x: opticalKey.x + 4; y: opticalKey.y
+            width: opticalKey.enabled ? deck.mixerKeyOverhang : 0
+            height: opticalKey.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: opticalReveal.x; y: opticalReveal.y + deck.usbReceptacleHeight
+            width: opticalMotion.ready ? deck.opticalWidth : 0
+            height: deck.opticalHeight
+            intersection: Intersection.Combine
+        }
         // Only the rendered hardware head joins the shell input region.
         Region {
             x: rightSidePanelKey.x
@@ -2797,6 +2839,17 @@ PanelWindow {
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
+        if (opticalCanOpen) {
+            const x = opticalReveal.x + opticalBoard.x + opticalLineOut.x;
+            const p = Qt.point(margins.left + x, dragScreenTop + opticalReveal.y
+                + opticalBoard.y + opticalLineOut.y + opticalLineOut.height / 2);
+            const painted = opticalMotion.ready && opticalReveal.visible;
+            rows.push({id:"optical:line-out",role:"out",angle:-90,visible:painted,painted,
+                home:"",occupant:"",speakerClear:false,point:p,
+                jointPoint:Qt.point(p.x + opticalLineOut.width * (4.7/6),p.y),
+                retreatPoint:Qt.point(margins.left + deckFrame.x + deckFrame.width - 4,p.y),
+                retreatAxis:Qt.point(1,0)});
+        }
         const ownedRows = rows.map(row => Object.assign({}, row, {coverProvider: deck}));
         if (apolloPatchSocket) ownedRows.push(apolloPatchSocket);
         if (weatherPatchSocket) ownedRows.push(weatherPatchSocket);
@@ -4586,6 +4639,11 @@ PanelWindow {
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
+            .concat(deck.opticalCanOpen ? [{
+                key:"optical:usb-c",kind:"usb-c",visible:deck.opticalOpen && opticalMotion.ready,
+                seat:Qt.point(deck.margins.left + opticalReveal.x + opticalBoard.x + opticalUsbC.x + opticalUsbC.width / 2,
+                    deck.dragScreenTop + opticalReveal.y + opticalBoard.y + opticalUsbC.y + .7), angle:180
+            }] : [])
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -7514,6 +7572,106 @@ PanelWindow {
                 objectName: cap.faceId + "NotchGlow"
                 visible: cap.openInk
             }
+        }
+    }
+
+    Item {
+        id: opticalReveal
+        objectName: "mediaDeckOpticalSidecar"
+        x: deckFrame.x + deckFrame.width + deck.sideMixerGap
+        y: deck.opticalTop - deck.usbReceptacleHeight
+        width: Math.round((deck.opticalWidth + deck.opticalCableClearance) * opticalMotion.progress)
+        height: deck.opticalHeight + deck.usbReceptacleHeight
+        visible: deck.opticalCanOpen && opticalMotion.progress > 0
+        clip: true
+
+        Item {
+            id: opticalBoard
+            x: opticalReveal.width - (deck.opticalWidth + deck.opticalCableClearance)
+            width: deck.opticalWidth
+            height: opticalReveal.height
+
+            PlasticTopDeck {
+                objectName: "mediaDeckOpticalSidecarHousing"
+                x: 0; y: deck.usbReceptacleHeight
+                width: opticalBoard.width; height: deck.opticalHeight
+                straightCornerCut: 10
+                stableGrainHeight: deck.opticalHeight
+                plastic: deck.housingMaterial.base
+                plasticEdge: deck.housingMaterial.edge
+                plasticHighlight: deck.housingMaterial.highlight
+                recessShadow: deck.housingMaterial.recess
+                sceneLight: deck.plasticSceneLight
+
+                ShelfEngravedText {
+                    x: 13; y: 12
+                    text: "OPTICAL"
+                    ink: Colors.cyan
+                    recess: deck.housingMaterial.recess
+                    highlight: deck.housingMaterial.highlight
+                    pixelSize: 14
+                    sharpDeepCut: true
+                }
+                MediaDeckOpticalSpindle {
+                    id: opticalSpindle
+                    x: 8; y: 30
+                    width: Math.max(0,parent.width-16)
+                    height: Math.max(0,parent.height-40)
+                    discKind: deck.opticalDiscKind
+                    discArtwork: deck.opticalDiscArtwork
+                    spindleAngle: deck.opticalSpindleAngle
+                    plastic: deck.housingMaterial.base
+                    edge: deck.housingMaterial.edge
+                    highlight: deck.housingMaterial.highlight
+                    recess: deck.housingMaterial.recess
+                    ink: Colors.cyan
+                }
+            }
+
+            MediaDeckUsbCReceptacle {
+                id: opticalUsbC
+                objectName: "mediaDeckOpticalUsbC"
+                deviceLabel: "Optical sidecar"
+                x: 15; y: .15
+            }
+            MediaDeckJackSocket {
+                id: opticalLineOut
+                objectName: "mediaDeckOpticalLineOut"
+                x: opticalBoard.width - 1
+                y: opticalBoard.height * .68 - height / 2
+                portScale: deck.sharedJackScale
+            }
+        }
+    }
+
+    MouseArea {
+        id: opticalKey
+        objectName: "mediaDeckOpticalOpener"
+        x: deckFrame.x + deckFrame.width - 4
+        y: deckFrame.y + deck.managedHeaderHeight + 13
+        width: deck.mixerKeyOverhang + 4; height: 42
+        transform: Scale { origin.x: opticalKey.width / 2; xScale: -1 }
+        visible: deck.menuOpen && deck.opticalCanOpen
+        enabled: visible
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.PointingHandCursor
+        readonly property bool capInset: pressed || deck.opticalOpen
+        Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: deck.opticalOpen
+        Accessible.name: deck.opticalOpen ? "Close optical sidecar" : "Open optical sidecar"
+        Accessible.onPressAction: if (enabled) deck.toggleOpticalBay()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
+        onClicked: deck.toggleOpticalBay()
+        SidecarOpenerCap {
+            opener: opticalKey
+            faceId: "mediaDeckOpticalSideKey"
+            overhang: deck.mixerKeyOverhang
+            latched: deck.opticalOpen
         }
     }
 

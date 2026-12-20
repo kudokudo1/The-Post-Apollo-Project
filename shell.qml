@@ -2255,13 +2255,16 @@ PanelWindow {
         topReservation: systemMonitorLead.topReservationFor(cpuPlusWindow)
         deckWindow: sharedMediaDock.systemMonitorDeck
     }
+    // Keep one owner collection for both connector standards. A generic bay
+    // with enabled USB hardware publishes it automatically, whether or not
+    // that widget comes with a factory cord.
+    readonly property var widgetAudioPatchBays: [socialAudioPatch, cherryAudioPatch,
+        forestAudioPatch, hospitalAudioPatch, apolloAudioPatch, cpuPlusAudioPatch]
     Binding {
         target: sharedMediaDock.systemMonitorDeck
         property: "widgetPatchSockets"
         when: !!target
-        value: socialAudioPatch.socketRows.concat(cherryAudioPatch.socketRows,
-            forestAudioPatch.socketRows, hospitalAudioPatch.socketRows, apolloAudioPatch.socketRows,
-            cpuPlusAudioPatch.socketRows)
+        value: shellRoot.widgetAudioPatchBays.reduce((rows, bay) => rows.concat(bay.socketRows), [])
     }
 
     Binding {
@@ -2272,31 +2275,12 @@ PanelWindow {
     Scope {
         id: externalUsbCLeads
         readonly property var deck: sharedMediaDock.systemMonitorDeck
-        function bayPort(bay) {
-            const a = bay.usbCAngle;
-            return {id:bay.widgetId + ":usb-c", connector:"usb-c", screen:bay.sourceScreen,
-                point:bay.usbCAnchor, visible:bay.usbCVisible,
-                outward:Qt.point(a === -90 ? 1 : a === 90 ? -1 : 0, a === 180 ? -1 : a === 0 ? 1 : 0)};
-        }
-        function closedOwnerFace(port) {
-            if (!port?.id) return Qt.rect(0,0,0,0);
-            const onTop = port.screen === shellRoot.screen
-                || (!!port.screen?.name && port.screen.name === shellRoot.screen?.name);
-            const onBottom = port.screen === bottomCenterTrayWindow.screen
-                || (!!port.screen?.name && port.screen.name === bottomCenterTrayWindow.screen?.name);
-            switch (port.id) {
-            case "camera:usb-c": return onTop ? shellRoot.widgetLauncherFace(cameraDock, shellRoot, false) : null;
-            case "app-control:usb-c": return onTop
-                ? shellRoot.widgetLauncherFace(appLauncherButton, shellRoot, false) : null;
-            case "weather:usb-c": return onTop
-                ? shellRoot.widgetLauncherFace(weatherButton, shellRoot, false) : null;
-            case "apollo-mixer:usb-c": return onTop ? systemMonitorLead.mixerLauncherFace : null;
-            case "social:usb-c": return onTop ? socialAudioPatch.launcherFace : null;
-            case "cpu-plus:usb-c": return onTop ? cpuPlusAudioPatch.launcherFace : null;
-            case "shelf:usb-c": return onBottom
-                ? shellRoot.widgetLauncherFace(shelfDock, bottomCenterTrayWindow, true) : null;
-            }
-            return null;
+        function modulePort(port, launcherScreen, face) {
+            if (!port) return null;
+            const output = port.screen ?? launcherScreen;
+            const same = output && launcherScreen && (output === launcherScreen
+                || (!!output.name && output.name === launcherScreen.name));
+            return Object.assign({}, port, {screen: output, launcherFace: same ? face : null});
         }
         function supportsScreen(port) {
             return !!port?.screen && !!deck?.screen && (port.screen === deck.screen
@@ -2309,10 +2293,25 @@ PanelWindow {
             return {id:"app-control:usb-c", connector:"usb-c", screen:output,
                 point:Qt.point(-1,-1), visible:false, outward:Qt.point(0,-1)};
         }
-        readonly property var ports: [cameraWindow.usbCPatchPort, shelfWindow.usbCPatchPort,
-            appControlHost.window?.usbCPatchPort?.screen ? appControlHost.window.usbCPatchPort : unopenedAppPort,
-            bayPort(cpuPlusAudioPatch), bayPort(apolloAudioPatch), bayPort(socialAudioPatch),
-            weatherStationWindow.usbCPatchPort].filter(p => !!p).map(p => Object.assign({}, p, {launcherFace: closedOwnerFace(p)}))
+        // Dedicated mounts export the same descriptor as generic bays. This
+        // is the socket roster, not the factory-cord roster below.
+        readonly property var nativePorts: [
+            modulePort(cameraWindow.usbCPatchPort, shellRoot.screen,
+                shellRoot.widgetLauncherFace(cameraDock, shellRoot, false)),
+            modulePort(shelfWindow.usbCPatchPort, bottomCenterTrayWindow.screen,
+                shellRoot.widgetLauncherFace(shelfDock, bottomCenterTrayWindow, true)),
+            modulePort(appControlHost.window?.usbCPatchPort?.screen
+                    ? appControlHost.window.usbCPatchPort : unopenedAppPort, shellRoot.screen,
+                shellRoot.widgetLauncherFace(appLauncherButton, shellRoot, false)),
+            modulePort(weatherStationWindow.usbCPatchPort, shellRoot.screen,
+                shellRoot.widgetLauncherFace(weatherButton, shellRoot, false)),
+            modulePort(tasksWindow.usbCPatchPort, shellRoot.screen,
+                shellRoot.widgetLauncherFace(tasksButton, shellRoot, false)),
+            modulePort(trashWindow.usbCPatchPort, bottomCenterTrayWindow.screen,
+                shellRoot.widgetLauncherFace(trashWindow.dockButtonItem, bottomCenterTrayWindow, true))
+        ]
+        readonly property var ports: nativePorts.concat(
+            shellRoot.widgetAudioPatchBays.map(bay => bay.usbCPatchPort)).filter(p => !!p)
         Binding {
             target: externalUsbCLeads.deck
             property: "externalUsbCPorts"

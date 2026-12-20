@@ -2627,7 +2627,15 @@ PanelWindow {
     // holes can accept a drop; closing one does not discard a parked end.
     MediaDeckVisualPatchRegistry {
         id: patchSockets
-        rows: deck.visiblePatchSockets()
+    }
+    Binding {
+        target: patchSockets
+        property: "rows"
+        value: deck.visiblePatchSockets()
+        // Publish one coherent snapshot after the layout's child anchors
+        // settle, rather than re-solving every attached cord between writes.
+        // Outside the slide, pointer/drop consumers still update immediately.
+        delayed: Math.abs(deck.receiverReveal - (deck.receiverBayOpen ? 1 : 0)) > .000001
     }
     function patchSocketId(housing) {
         if (housing === jackHousing) return "hifi:deck-out";

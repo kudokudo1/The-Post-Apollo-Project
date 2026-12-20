@@ -139,6 +139,20 @@ function ownedLauncherPaint(face, ownerScreen, screen, matePoint, mateFace) {
     return mouth ? {point: mouth.point, axis: mouth.outward} : null;
 }
 
+// mapToItem returns the right point when called, but Qt bindings do not
+// observe the transforms traversed inside that C++ call. Observe the mounted
+// item's chain first, so a slide/restage can never leave a cached screen lip.
+function mountedPoint(item, ancestor, x, y) {
+    if (!item || !ancestor) return null;
+    let node = item;
+    while (node && node !== ancestor) {
+        if (![node.x, node.y, node.width, node.height, node.rotation, node.scale,
+               node.transformOrigin].every(Number.isFinite)) return null;
+        node = node.parent;
+    }
+    return node === ancestor ? item.mapToItem(ancestor, x, y) : null;
+}
+
 function routeStartAxis(route) {
     const x = route.c0.x - route.a.x, y = route.c0.y - route.a.y;
     const length = Math.hypot(x, y) || 1;

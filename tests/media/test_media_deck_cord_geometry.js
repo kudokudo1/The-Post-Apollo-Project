@@ -215,3 +215,25 @@ test("a cold stock endpoint can paint only at its real same-output launcher's ed
     const bottom = {x: 792, y: 720, width: 68, height: 30};
     near(context.ownedLauncherPaint(bottom, screen, screen, p(811, 300), null).axis, p(0, -1));
 });
+
+test("mounted collar coordinates observe every moving ancestor before mapping", () => {
+    const root = {};
+    const touched = new Set();
+    const moving = (name, parent) => {
+        const item = {parent};
+        for (const property of ["x","y","width","height","rotation","scale","transformOrigin"])
+            Object.defineProperty(item, property, {get() { touched.add(name + "." + property); return 1; }});
+        return item;
+    };
+    const mount = moving("mount", root);
+    const collar = moving("collar", mount);
+    collar.mapToItem = (target, x, y) => {
+        assert.equal(target, root);
+        for (const name of ["mount","collar"])
+            for (const property of ["x","y","width","height","rotation","scale","transformOrigin"])
+                assert.ok(touched.has(name + "." + property));
+        return p(x + 90,y + 27);
+    };
+    near(context.mountedPoint(collar,root,15,6.4),p(105,33.4));
+    assert.equal(context.mountedPoint(collar,{},15,6.4),null);
+});

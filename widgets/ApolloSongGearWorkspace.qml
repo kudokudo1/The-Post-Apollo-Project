@@ -47,17 +47,16 @@ Scope {
     }
     Variants {
         model: workspace.units.filter(unit => unit.head === "analog")
-        MediaDeckWidgetPatchBay {
+        MediaDeckApolloSongAnalog {
             required property var modelData
-            widgetId: modelData.id
+            cordId: modelData.id
             sourceScreen: modelData.screen
-            hostVisible: true
-            face: Qt.rect(0, 0, 0, 0)
-            detachedCord: true
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.sharedJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.patchRegistry : null
+            cordsVisible: workspace.deck?.cordsVisible !== false
             inlineSwitchEnabled: modelData.inlineMode
-            detachedA: Qt.point(modelData.position.x + 12, modelData.position.y)
-            detachedB: Qt.point(modelData.position.x + 72, modelData.position.y)
-            deckWindow: workspace.deck
+            initialA: Qt.point(modelData.position.x + 12, modelData.position.y)
+            initialB: Qt.point(modelData.position.x + 72, modelData.position.y)
         }
     }
     Variants {

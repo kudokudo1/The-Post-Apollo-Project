@@ -1,0 +1,292 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "../components"
+import "MediaDeckCordGeometry.js" as Cord
+
+// One owner per cable: both endpoints, their active capture, registry
+// custody, remembered real contact, parked pose, and common rendering.
+// Connector adapters supply physical art and exact typed port operations.
+PanelWindow {
+    id: lead
+    required property var sourceScreen
+    required property string cordId
+    required property var portPolicy
+    required property var policyRows
+    property Component plugArt
+    property string ropeName: "apolloSongCord"
+    property string endpointLabel: "ApolloSong plug"
+    property string firstId: cordId + ":a"
+    property string secondId: cordId + ":b"
+    property string firstName: firstId
+    property string secondName: secondId
+    property string switchName: cordId + "PatchCordChannelMode"
+    property real headWidth: 27
+    property real headLength: 62
+    property real pointerDepth: headLength - 3
+    property real drawDepth: headLength - 5
+    property real artPivot: 1
+    property real artAngleOffset: -180
+    property bool rigidDrag: true
+    property real firstLooseAngle: 180
+    property real secondLooseAngle: 180
+    property real minimumScale: .6
+    property bool inlineSwitchEnabled: false
+    property string channelMode: "stereo"
+    property string initialSocket: ""
+    property var initialA: null
+    property var initialB: null
+    // Layer-shell width/height may be zero until this overlay is mapped.
+    readonly property real outputWidth: sourceScreen?.width ?? 0
+    readonly property real outputHeight: sourceScreen?.height ?? 0
+    readonly property var endpointA: a
+    readonly property var endpointB: b
+    property bool stockReservationResolved: false
+    property bool stockDenied: false
+    function reserveInitialSocket() {
+        if (stockReservationResolved || !initialSocket || !a?.headId || !portPolicy?.row(initialSocket)) return;
+        // Try once after the typed port exists; later intentional unplugs stay unplugged.
+        stockReservationResolved = true;
+        portPolicy.reserve(initialSocket, a.headId);
+        stockDenied = !portPolicy.owns(initialSocket, a.headId);
+    }
+    Component.onCompleted: reserveInitialSocket()
+    onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
+    onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
+    Component.onDestruction: {
+        portPolicy?.release(firstId);
+        portPolicy?.release(secondId);
+        portPolicy?.setActive(firstId, false);
+        portPolicy?.setActive(secondId, false);
+    }
+    required property real hardwareScale
+    readonly property real scaleFactor: Math.max(minimumScale, hardwareScale)
+    property Item captured: null
+    property bool cordsVisible: true
+    readonly property bool paintHeads: cordsVisible || !!captured
+    readonly property var factoryLauncher: {
+        if (!initialSocket || !sourceScreen) return null;
+        const row = portPolicy?.row(initialSocket);
+        // Source rows are output-filtered, and only the owning stock head can
+        // use the closed mouth before a real socket has ever been painted.
+        return Cord.closedLauncherContact(row?.launcherFace, sourceScreen, sourceScreen,
+            portPolicy?.owns(initialSocket, a.headId) === true, null, true, false);
+    }
+    function known(end) {
+        const p = end?.point;
+        return p && p.x >= 0 && p.y >= 0 && p.x < outputWidth && p.y < outputHeight;
+    }
+    screen: sourceScreen
+    visible: !stockDenied && !!sourceScreen && paintHeads && (a.visible || b.visible || (cordsVisible && !!route))
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    focusable: false
+    color: "transparent"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    mask: Region {
+        HeadRegion { head: a }
+        HeadRegion { head: b }
+        Region {
+            readonly property rect box: modeSwitch.pointerBounds
+            x: Math.floor(box.x); y: Math.floor(box.y)
+            width: Math.ceil(box.width); height: Math.ceil(box.height)
+            intersection: Intersection.Combine
+        }
+    }
+    component HeadRegion: Region {
+        required property Item head
+        x: Math.floor(head.x)
+        y: Math.floor(head.y)
+        width: head.enabled && head.visible ? Math.ceil(head.width) : 0
+        height: head.enabled && head.visible ? Math.ceil(head.height) : 0
+        intersection: Intersection.Combine
+    }
+    MediaDeckVisualPatchRegistry { id: steering }
+    // A covered socket hides its head, not the attached cable or its claim.
+    readonly property var route: a.cordEnd && b.cordEnd
+        && (a.visible || b.visible || (known(a.cordEnd) && known(b.cordEnd)))
+        ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis) : null
+    MediaDeckRubberLead {
+        objectName: lead.ropeName
+        cordsVisible: lead.cordsVisible
+        z: -1
+        readonly property var crop: Cord.bounds(lead.route, 5)
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        run: Cord.svg(lead.route,x,y)
+        startScale: lead.scaleFactor; endScale: startScale
+        heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
+    }
+    MediaDeckInlineMode {
+        id: modeSwitch
+        objectName: lead.switchName
+        route: lead.route
+        exposed: lead.inlineSwitchEnabled && lead.cordsVisible && !lead.captured
+            && a.visible && b.visible
+        outputSize: Qt.size(lead.outputWidth, lead.outputHeight)
+        channelMode: lead.channelMode
+        onSwitchRequested: mode => lead.channelMode = mode
+    }
+    Plug { id: a; objectName: lead.firstName
+        socketKey: lead.initialSocket; isFirst: true; looseHome: lead.initialA }
+    Plug { id: b; objectName: lead.secondName; looseHome: lead.initialB }
+    component Plug: MediaDeckJackPullArea {
+        id: plug
+        z: pressed || pulled ? 3 : 0
+        readonly property string headId: isFirst ? lead.firstId : lead.secondId
+        property var looseHome: null
+        property bool isFirst: false
+        property string socketKey: ""
+        property var lastProbe: null
+        property var lastHand: null
+        property bool sweptContact: false
+        MediaDeckCordGrip { id: grip }
+        readonly property bool parked: !!grip.parkedOn(headId, lead.sourceScreen)
+        property var lastCoveredEnd: null
+        readonly property bool hasClaim: !!socketKey && lead.portPolicy?.owns(socketKey, headId) === true
+        function socketAngle(row) { return row?.angle ?? (isFirst ? lead.firstLooseAngle : lead.secondLooseAngle); }
+        function rememberFitted() {
+            if (!fitted || pulled) return;
+            const axis = steering.normal(socketAngle(fitted));
+            lastCoveredEnd = {key:socketKey, screen:lead.sourceScreen,
+                point:Qt.point(fitted.seat.x + axis.x*2, fitted.seat.y + axis.y*2), axis};
+        }
+        onFittedChanged: rememberFitted()
+        Component.onCompleted: { rememberFitted(); rememberLooseHome(); }
+        readonly property var coveredEvidence: hasClaim && lastCoveredEnd?.key === socketKey
+            && lastCoveredEnd.screen === lead.sourceScreen && lead.known(lastCoveredEnd)
+            ? lastCoveredEnd : null
+        readonly property var launcherMouth: {
+            if (fitted) return null;
+            if (isFirst && socketKey === lead.initialSocket && lead.factoryLauncher)
+                return lead.factoryLauncher;
+            if (!coveredEvidence) return null;
+            const row = lead.portPolicy?.row(socketKey);
+            const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
+            return Cord.closedLauncherContact(row?.launcherFace, coveredEvidence.screen, lead.sourceScreen,
+                true, mate?.point ?? null, lead.cordsVisible, grip.active);
+        }
+        // A closed owner contributes only its actual launcher mouth. Do not
+        // render or expose the seated sleeve past that border.
+        readonly property var closedCordEnd: launcherMouth
+            ? {point: launcherMouth.point, axis: launcherMouth.outward} : coveredEvidence
+        readonly property var cordEnd: grip.endpoint(visible, {point: tail, axis},
+            lead.portPolicy?.retreated(headId) ?? closedCordEnd)
+        readonly property var fitted: lead.portPolicy?.seated(socketKey, headId) ?? null
+        readonly property var initial: lead.portPolicy?.firstOpen(lead.initialSocket) ?? null
+        readonly property var factoryLooseMouth: !isFirst ? lead.factoryLauncher : null
+        onFactoryLooseMouthChanged: rememberLooseHome()
+        property var savedLooseHome: null
+        function rememberLooseHome() {
+            const origin = factoryLooseMouth?.point ?? initial?.seat;
+            if (!looseHome && !savedLooseHome && origin && !socketKey)
+                savedLooseHome = Qt.point(Math.max(16, Math.min(lead.outputWidth - 24,
+                    origin.x + (origin.x > lead.outputWidth*.5 ? -1 : 1)*60*lead.scaleFactor)),
+                    Math.max(sleeveLength+5, Math.min(lead.outputHeight-5,
+                        origin.y + (factoryLooseMouth?.outward.y ?? -1)*36*lead.scaleFactor)));
+        }
+        onInitialChanged: rememberLooseHome()
+        readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
+            : looseHome ?? savedLooseHome ?? (initial
+                ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
+                : Qt.point(-1,-1)))
+        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle : socketAngle(fitted)
+        readonly property point seat: pulled ? grip.tip : restSeat
+        readonly property real drawAngle: pulled ? grip.angle : restAngle
+        readonly property point axis: steering.normal(drawAngle)
+        // Join a few painted pixels inside the overmold; rotating head and
+        // rope use one transformed tip/axis instead of disconnected offsets.
+        readonly property real sleeveWidth: lead.headWidth * lead.scaleFactor
+        readonly property real sleeveLength: lead.headLength * lead.scaleFactor
+        readonly property real reliefJoin: lead.pointerDepth * lead.scaleFactor
+        // Same five-unit painted overlap as the analog barrel, independently
+        // of pointer depth and the exact typed insertion point.
+        readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
+        readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
+        // The Qt/Wayland box follows the rotated parked barrel and stays
+        // anchored to the original pickup frame while Qt owns the drag.
+        readonly property point hitTip: grip.context?.tip ?? restSeat
+        readonly property real hitAngle: grip.context?.angle ?? drawAngle
+        readonly property rect hitBox: grip.bounds(hitTip, hitAngle, sleeveWidth, sleeveLength)
+        x: hitBox.x
+        y: hitBox.y
+        width: hitBox.width
+        height: hitBox.height
+        visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
+        readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
+            && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
+        enabled: visible
+        pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.portPolicy?.busy()
+        pointerSpace: lead.contentItem
+        Accessible.role: Accessible.Graphic
+        Accessible.name: lead.endpointLabel + " " + (isFirst ? "one" : "two")
+        onPullArmed: {
+            if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
+                    tip:restSeat, angle:drawAngle}, steering)) return;
+            lastProbe = null;
+            lastHand = null;
+            sweptContact = false;
+            lead.captured = plug;
+            lead.portPolicy?.setActive(headId, true);
+        }
+        onPullMoved: delta => {
+            if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
+            const pressedSeat = grip.context.tip;
+            const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
+            // The connector policy supplies the exact contact tip. A free
+            // analog head turns at the hand; the wider sleeve stays rigid.
+            const raw = Qt.point(Math.max(sleeveWidth/2,Math.min(lead.outputWidth-sleeveWidth/2,pressedSeat.x+delta.x)),
+                Math.max(4,Math.min(lead.outputHeight-4,pressedSeat.y+delta.y)));
+            const state = grip.sample(delta, point, {depth:reliefJoin,
+                rigidTip:lead.rigidDrag ? raw : null, canFit:false});
+            const probe = lead.rigidDrag ? raw : state.contact;
+            const approach = lead.portPolicy?.nearest(probe, headId, 26) ?? null;
+            const direct = lead.portPolicy?.nearest(probe, headId, 13) ?? null;
+            const motion = lastHand ? Qt.point(point.x - lastHand.x, point.y - lastHand.y) : null;
+            const swept = !direct && approach && lastProbe && motion
+                ? lead.portPolicy?.swept?.(headId, approach.key, lastProbe, probe, motion,
+                    sweptContact ? grip.candidate?.id : null) : null;
+            const magnet = direct ?? swept;
+            const candidate = magnet ? {id:magnet.key, angle:socketAngle(magnet)} : null;
+            sweptContact = !!swept;
+            lastProbe = probe;
+            lastHand = point;
+            grip.aim({point, rigidTip:lead.rigidDrag ? raw : null,
+                depth:reliefJoin, seatTip:magnet?.seat ?? null,
+                angle:approach ? socketAngle(approach) : state.angle, candidate});
+        }
+        onPullEnded: (_position,dropped) => {
+            const release = grip.finish(headId, lead.sourceScreen, dropped);
+            if (release) {
+                grip.settle(release, {commit: candidate => {
+                    const retained = !sweptContact || (lastHand
+                        && Math.hypot(_position.x - lastHand.x, _position.y - lastHand.y) <= 8);
+                    socketKey = lead.portPolicy?.commit(retained ? candidate?.id ?? "" : "",
+                        headId, _position) ?? "";
+                    return !!socketKey;
+                }});
+                rememberFitted();
+            }
+            if (lead.captured===plug) lead.captured=null;
+            lead.portPolicy?.setActive(headId, false);
+        }
+        Loader {
+            readonly property var endpoint: plug
+            readonly property real connectorScale: lead.scaleFactor
+            readonly property bool pinSeated: plug.contacting
+            readonly property bool gripPressed: plug.pressed
+            readonly property bool gripHovered: plug.containsMouse
+            x: plug.seat.x - plug.x - width / 2
+            y: plug.seat.y - plug.y - height * lead.artPivot
+            width: plug.sleeveWidth
+            height: plug.sleeveLength
+            transform: Rotation {
+                origin.x: plug.sleeveWidth / 2
+                origin.y: plug.sleeveLength * lead.artPivot
+                angle: plug.drawAngle + lead.artAngleOffset
+            }
+            sourceComponent: lead.plugArt
+        }
+    }
+}

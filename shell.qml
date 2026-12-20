@@ -2213,12 +2213,25 @@ PanelWindow {
         topReservation: systemMonitorLead.topReservationFor(sharedVolumeDock.mixerWindow)
         deckWindow: sharedMediaDock.systemMonitorDeck
     }
+    MediaDeckWidgetPatchBay {
+        id: cpuPlusAudioPatch
+        widgetId: "cpu-plus"
+        separateSpeaker: true
+        launcherScreen: shellRoot.screen
+        launcherFace: shellRoot.widgetLauncherFace(cpuButton, shellRoot, false)
+        sourceScreen: cpuPlusWindow.screen
+        hostVisible: cpuPlusWindow.menuOpen
+        face: cpuPlusWindow.audioPatchFace
+        topReservation: systemMonitorLead.topReservationFor(cpuPlusWindow)
+        deckWindow: sharedMediaDock.systemMonitorDeck
+    }
     Binding {
         target: sharedMediaDock.systemMonitorDeck
         property: "widgetPatchSockets"
         when: !!target
         value: socialAudioPatch.socketRows.concat(cherryAudioPatch.socketRows,
-            forestAudioPatch.socketRows, hospitalAudioPatch.socketRows, apolloAudioPatch.socketRows)
+            forestAudioPatch.socketRows, hospitalAudioPatch.socketRows, apolloAudioPatch.socketRows,
+            cpuPlusAudioPatch.socketRows)
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

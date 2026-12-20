@@ -5294,10 +5294,19 @@ PanelWindow {
             && y + deck.dragScreenTop >= 0
     }
 
+    property var externalUsbCPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
+            .concat(deck.externalUsbCPorts
+                .filter(port => port?.connector === "usb-c" && port.id && port.screen
+                    && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
+                .map(port => ({key:port.id, kind:"usb-c", visible:port.visible,
+                    seat:port.point, angle:digitalCordBankAngle(port.outward)})))
+        function digitalCordBankAngle(axis) {
+            return axis?.x > .5 ? -90 : axis?.x < -.5 ? 90 : axis?.y > .5 ? 0 : 180;
+        }
     }
     function digitalCordPort(socket, key) {
         return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible,

@@ -65,7 +65,7 @@ PanelWindow {
             id: "shelf:usb-c", connector: "usb-c", screen: root.screen,
             point: shown ? Qt.point(viewportWidth - margins.right - width + local.x,
                 viewportHeight - margins.bottom - height + local.y) : Qt.point(-1, -1),
-            outward: Qt.point(-1, 0), visible: shown
+            outward: Qt.point(0, -1), visible: shown
         };
     }
 
@@ -76,15 +76,13 @@ PanelWindow {
         objectName: "shelfUsbCPatchSocket"
         width: 33
         height: width * 8 / 34
-        x: panel.x - (width + height) / 2 + 1
-        y: panel.y + panel.height - Math.max(43, bottomHousing.height / 2) - height / 2
-        readonly property point paintedMouth: Qt.point(x + width / 2 - (7.85 / 8 - .5) * height,
-            y + height / 2)
-        rotation: 90
+        x: panel.x + panel.width - 66 - width
+        y: panel.y - height + .15
+        readonly property point paintedMouth: Qt.point(x + width / 2, y + .4 * height)
         z: 1
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
-        visible: root.menuOpen && panel.height >= width + 58 && panel.x >= height
+        visible: root.menuOpen && panel.width >= 135
         enabled: false
         Accessible.role: Accessible.Graphic
         Accessible.name: "Shelf USB-C receptacle (visual only)"

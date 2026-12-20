@@ -15,7 +15,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from media_deck_patch import assert_private_graph, command, graph, links, props
+from media_deck_patch import Endpoint, assert_private_graph, command, graph, links, props
 
 STRIPS = ("rec", "lib", "rad", "wx", "emp", "sys")
 PREFIX = "pa-patch-fixture-px6-"
@@ -106,6 +106,16 @@ class SpeakerMix:
 
     def __exit__(self, *_):
         self.stack.close()
+
+    def mix_endpoint(self):
+        """Return the exact post-fader bus, not the playback device."""
+        snapshot = self.graph()
+        if (self.speaker is None
+                or signature(node(snapshot, self.speaker_name, "Audio/Sink")) != self.speaker
+                or not all(self._wired(snapshot, key) for key in STRIPS)):
+            raise RuntimeError("exact PX-6 mix output unavailable")
+        return Endpoint(self.speaker_name, self.speaker[1], monitor=True, fanout=True,
+                        upstream=tuple(ref[1] for ref in self.capture.values()))
 
     def _publish(self, *, output=None):
         manifest = (self.session.directory / "mix.json" if self.session else

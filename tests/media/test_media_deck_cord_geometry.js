@@ -87,15 +87,15 @@ test("carries both real neck tangents through a continuous, padded under-case wa
     }
 });
 
-test("closed endpoints use real dock lips and leave through the underside when both are closed", () => {
+test("closed endpoints use actual dock faces and choose a usable vertical edge", () => {
     const screen = {width:600,height:400};
     const left = {x:50,y:8,width:45,height:36}, right = {x:430,y:8,width:41,height:36};
     const side = context.launcherMouth(left,p(420,18),screen);
-    near(side.point,p(94,18)); near(side.outward,p(1,0));
+    near(side.point,p(87,43)); near(side.outward,p(0,1));
     const bottom = context.launcherMouth(left,p(60,200),screen);
     near(bottom.point,p(60,43)); near(bottom.outward,p(0,1));
     const joined = context.launcherRun(left,right,screen);
-    near(joined.a,p(88,43)); near(joined.b,p(437,43));
+    near(joined.a,p(87,43)); near(joined.b,p(438,43));
     near(normalize(minus(joined.c0,joined.a)),p(0,1));
     near(normalize(minus(joined.c3,joined.b)),p(0,1));
     assert.equal(context.launcherRun(left,{x:590,y:8,width:4,height:36},screen),null);
@@ -108,7 +108,7 @@ test("a loose launcher tail stays short and uses the side when the bottom is cli
     near(normal.a,p(115,49));
     assert.ok(norm(minus(normal.b,normal.a)) < 30);
     const low = context.launcherTail({x:90,y:351,width:50,height:48},screen);
-    near(low.a,p(139,375));
+    near(low.a,p(115,352));
     assert.ok(low.b.x > low.a.x && low.b.y < low.a.y && low.b.y < screen.height);
     assert.equal(context.launcherTail({x:90,y:8,width:0,height:0},screen),null);
 });
@@ -123,79 +123,61 @@ test("a missing visual mate makes a bounded point, never a guessed socket", () =
     near(context.unknownEnd(p(400,350),800,600,-200,-100).point,p(414,374));
 });
 
-test("first Weather grab retains visual refuge without reopening its provider", () => {
-    const source = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckSystemMonitorLead.qml"), "utf8");
-    const expr = source.split("readonly property var hiddenHeldEnd: ")[1]
-        .split("\n    readonly property var tuckedEdge:")[0];
-    const route = new Function("weatherLink","sourceVisible","sourcePlugInHand","sourcePlugLoose","directRoute","hasFit","fitRetreat",
-        "homeAvailable","pointOnSource","targetRetreat","CordGeometry","sourcePoint","sourceScreen","Qt","mixerGrip","mixerPlugPulled","return "+expr);
-    const src=p(500,100), dock=p(420,58), fit={point:p(200,210),axis:p(1,0)};
-    const testRoute=(held,fitRoute,available,validHome,parked=false)=>route(true,true,held,parked,false,!!fitRoute,fitRoute,available,
-        ()=>validHome,dock,context,src,{width:1366,height:980},{point:p},{parked:false,launcherParked:false},false);
-    assert.equal(testRoute(false,null,true,true),null);
-    near(testRoute(true,null,true,true).point,dock);
-    near(testRoute(false,null,true,true,true).point,dock);
-    assert.equal(testRoute(true,fit,true,true),fit);
-    near(testRoute(true,null,false,true).point,p(514,124)); // occupied home is not an alternate target
+test("covered grip uses real exact-owner same-screen contact, preserving an active grab when hidden", () => {
+    const screen = {width:800,height:640}, other = {width:800,height:640};
+    const face = {x:320,y:5,width:100,height:35}, mate=p(550,200);
+    const found=context.closedLauncherContact(face,screen,screen,true,mate,true,false);
+    near(found.point,p(412,39));
+    assert.equal(found.angle,0);
+    assert.equal(context.closedLauncherContact(face,other,screen,true,mate,true,false),null);
+    assert.equal(context.closedLauncherContact(face,screen,screen,false,mate,true,false),null);
+    assert.equal(context.closedLauncherContact(face,screen,screen,true,mate,false,false),null);
+    const held=context.closedLauncherContact(face,screen,screen,true,mate,false,true);
+    assert.equal(held.angle,found.angle);
+    near(held.point,found.point);
+    assert.equal(context.returnedToLauncher(held.point,held),true);
+    assert.equal(context.returnedToLauncher(p(740,510),held),false);
 });
 
-test("tucked PX-6 preserves real targets without creating a new handle", () => {
-    const overlay = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckSystemMonitorLead.qml"), "utf8");
-    const deck = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckW.qml"), "utf8");
-    const edgeExpr = overlay.split("readonly property var tuckedEdge: ")[1]
-        .split("\n    readonly property point destinationPoint:")[0];
-    const edge = new Function("tuckedSource","directRoute","hasFit","homeAvailable","fallbackPoint","sourceScreen","sourcePoint","Qt","return "+edgeExpr);
-    const run = (tucked, direct, fit, available, fallback) =>
-        edge(tucked,direct,fit,available,p(fallback,20),{width:1200},p(800,220),{point:p});
-    near(run(true,false,false,true,-1).point,p(1199,220));
-    assert.equal(run(true,false,false,true,900),null);
-    assert.equal(run(true,false,true,true,-1),null);
-    assert.equal(run(true,false,false,false,-1),null);
-    assert.equal(run(false,false,false,true,-1),null);
-    const tuckedSeat = overlay.split("readonly property bool tuckedRemoteSeat: ")[1]
-        .split("\n    readonly property bool directRoute:")[0];
-    const realMate = new Function("tuckedSource","mixerPlugPulled","mixerGrip","pointOnSource","return "+tuckedSeat);
-    const mate = (lamp, parked, pulled) => realMate(true,pulled,{launcherParked:lamp,parked,
-        launcherSeat:p(100,100),beltSeat:p(130,130)},q=>q.x>=0);
-    assert.ok(mate(true,false,false) && mate(false,true,false) && mate(false,false,true));
-    assert.equal(mate(false,false,false),false);
-    assert.match(overlay,/sourceVisible \|\| tuckedSource/);
-    assert.match(overlay,/!canReach && !tuckedSource/);
-    assert.match(deck,/if \(patchSockets\.hasFit\(name\)\) return patchSockets\.retreatFor\(name\)/);
-    assert.match(deck,/!mixerExposed && recorderExposed[\s\S]*?mixerSeamPoint/);
-    assert.match(deck,/!mixerExposed && receiverExposed[\s\S]*?mixerSeamPoint/);
+test("one ApolloSong instance owns both grips; providers never paint or implement independent cable gestures", () => {
+    const load = n => fs.readFileSync(path.join(__dirname, "../../widgets", n+".qml"),"utf8");
+    const core=load("MediaDeckApolloSongCord");
+    assert.match(core,/Plug \{ id: a/);
+    assert.match(core,/Plug \{ id: b/);
+    assert.match(core,/MediaDeckRubberLead/);
+    assert.match(core,/coveredEvidence[\s\S]*?lastCoveredEnd.screen === lead.sourceScreen/);
+    assert.match(core,/portPolicy\?\.commit/);
+    assert.match(core,/const returnsToLauncher = pickupContact/);
+    for(const operation of ["begin","sample","aim","finish","settle"])
+        assert.ok(core.includes("grip."+operation+"("));
+    for(const name of ["MediaDeckSystemMonitorLead","MediaDeckAppEmpressLead",
+        "MediaDeckApolloSongLibrary","MediaDeckApolloSongRecorder","MediaDeckUsbCLead"]) {
+        assert.match(load(name),/MediaDeckApolloSong(?:Analog|Cord)/);
+        assert.doesNotMatch(load(name),/MediaDeckRubberLead|onPullArmed|onPullMoved|onPullEnded/);
+    }
+    const deck=load("MediaDeckW");
+    assert.match(deck,/delegate: MediaDeckApolloSongAnalog/);
+    assert.match(deck,/MediaDeckApolloSongLibrary/);
+    assert.match(deck,/MediaDeckApolloSongRecorder/);
+    assert.doesNotMatch(deck,/persistentCordFrames|recorderPatchLead|hifiDanglingLead|receiverProgramCables/);
 });
 
-test("Deck Out's first grab and App Control's visual layer are independent of route authorization", () => {
-    const deck = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckW.qml"), "utf8");
-    const empress = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckAppEmpressLead.qml"), "utf8");
-    assert.match(deck,/heldByOwner: plugDragLayer\.owner\?\.housing === hifiFreePlug/);
-    assert.match(deck,/fullScreenDraggedCord\.localLead === hifiDanglingLead && !!fullScreenDraggedCord\.run/);
-    assert.match(deck,/!deck\.hifiTailFits && !heldByOwner && !desktopPaint/);
-    assert.match(empress,/visualHandOrPark: appGrip\.pressed \|\| receiverGrip\.pressed/);
-    assert.match(empress,/cordGrip\.parkedOn\(plugId, lead\.sourceScreen\)/);
-    assert.match(empress,/if \(!fullPatch \|\| !seatedForAudio \|\| !liveStream \|\| audioWorker\.running\) return false/);
-    assert.match(empress,/if \(!launcherAtPickup && !parked && lead\.fullPatch\) lead\.tryAudioReseat\(\)/);
+test("audio providers require exact source and destination evidence; the shared renderer cannot grant a lease", () => {
+    const load = n => fs.readFileSync(path.join(__dirname, "../../widgets", n+".qml"),"utf8");
+    const app=load("MediaDeckAppEmpressLead"), library=load("MediaDeckApolloSongLibrary");
+    const recorder=load("MediaDeckApolloSongRecorder");
+    assert.match(app,/if \(!fullPatch \|\| !seatedForAudio \|\| !liveStream \|\| audioWorker.running\) return false/);
+    assert.match(app,/socket === own && !launcherPickup && lead.seatedForAudio/);
+    assert.match(library,/matchesSeat\?\.\(expected\)/);
+    assert.match(library,/detachClosedSeat\(expected\)/);
+    assert.match(recorder,/sourceAttached && epoch && endpointB.socketKey === epoch.socket/);
+    assert.match(recorder,/reservations\?\.\[secondId\] !== destination/);
+    assert.match(recorder,/owner.detachClosedReceiverSeat\(proof\)/);
 });
 
-test("stock/spawned, Weather, Deck Out and EMP use one held-contact solver", () => {
-    const names = ["MediaDeckWidgetPatchBay", "MediaDeckSystemMonitorLead", "MediaDeckW",
-        "MediaDeckAppEmpressLead", "MediaDeckUsbCLead"];
+test("shared held-contact steering respects typed home and exact collision rules", () => {
     const load = n => fs.readFileSync(path.join(__dirname, "../../widgets", n+".qml"),"utf8");
     assert.match(load("MediaDeckCordGrip"), /registry\?\.stepGrab\?\.\(motion, delta,/);
-    for (const item of names) {
-        const host = load(item);
-        assert.match(host, /MediaDeckCordGrip/);
-        for (const step of ["begin", "sample", "aim", "finish"])
-            assert.ok(host.includes("." + step + "("), item + " delegates " + step);
-        assert.doesNotMatch(host, /\.stepGrab\(motion, delta,/);
-    }
-    const audio = load("MediaDeckAppEmpressLead");
-    assert.match(audio, /tryAudioReseat/);
-    const usb = load("MediaDeckUsbCLead");
-    assert.match(usb, /commit\(candidate\?\.id \?\? "", "usb-c", headId\)/);
-    for (const item of names.slice(0,3)) assert.match(load(item),/\.grabCandidate\(/);
-    assert.match(load("MediaDeckAppEmpressLead"),/depth: neckDepth, home: homeGuide, kind: "cable"/);
     const registry = load("MediaDeckVisualPatchRegistry");
     const step = registry.split("function stepGrab")[1].split("    function guidedAngle")[0];
     const home={id:"exact-home"};

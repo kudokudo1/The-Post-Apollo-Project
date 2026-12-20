@@ -1923,244 +1923,7 @@ PanelWindow {
     }
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
-    // Paint-only lifecycle. Reversals start at the current progress; the
-    // saved patch/parking maps and audio menu lifetimes are not touched.
-    property bool cordMotionDeployed: menuOpen
-    property real cordDeployment: cordMotionDeployed ? 1 : 0
-    Timer {
-        id: deployLooseCords
-        interval: 64
-        onTriggered: if (deck.menuOpen) deck.cordMotionDeployed = true
-    }
-    Behavior on cordDeployment {
-        NumberAnimation { duration: 145; easing.type: Easing.InOutCubic }
-    }
-    MediaDeckInternalCordAction {
-        id: internalCordAction
-        objectName: "mediaDeckInternalCordAction"
-        owner: deck
-        leads: [recorderPatchLead]
-        freeEnd: hifiFreePlug.objectName
-    }
-    property var cordStowFrames: []
-    property string cordStowScreen: ""
-    readonly property bool cordStowActive: cordStowFrames.length > 0 && cordStowScreen === screen?.name
-        && (menuOpen ? cordDeployment < 1 : cordDeployment > 0)
-    readonly property bool looseCordInputHot: menuOpen && cordDeployment >= 1
-    readonly property var visibleCordStowFrames: menuOpen && cordDeployment >= 1
-        ? captureCordStowFrames() : null
-    onVisibleCordStowFramesChanged: if (visibleCordStowFrames !== null) {
-        cordStowFrames = visibleCordStowFrames;
-        cordStowScreen = screen?.name ?? "";
-    }
-
-    function cordStowMasks(lead) {
-        return cordStowActive && cordStowFrames.some(row => row.id === lead?.objectName);
-    }
-    function cordStowMasksHead(name) {
-        return cordStowActive && cordStowFrames.some(row => row.a.head?.name === name || row.b.head?.name === name);
-    }
-    property var persistentCordFrames: []
-    property var persistentCordScreen: null
-    readonly property var currentPersistentCordFrames: menuOpen && cordDeployment >= 1
-        ? captureCordStowFrames(true) : null
-    onCurrentPersistentCordFramesChanged: if (currentPersistentCordFrames !== null) {
-        const fresh = currentPersistentCordFrames.slice();
-        if (persistentCordScreen === screen) {
-            // Retain backend-proven Library/Recorder seats while they fold.
-            // Ordinary visual program cords now own their own contact history.
-            for (const old of persistentCordFrames) {
-                if (!matchesAudioSeat(old.audioSeat)) continue;
-                const index = fresh.findIndex(frame => frame.id === old.id);
-                if (index < 0) fresh.push(old);
-                else if (!fresh[index].audioSeat)
-                    fresh[index] = old;
-            }
-        }
-        persistentCordFrames = fresh;
-        persistentCordScreen = screen;
-    }
-    function matchesAudioSeat(evidence) {
-        if (!evidence || patchSockets.reservations[evidence.head] !== evidence.socket
-            || patchSockets.reservedBy(evidence.socket) !== evidence.head) return false;
-        if (evidence.owner === "px7-receiver-replay")
-            return evidence.head === recorderTopJack.objectName && receiverReplayPatch.matchesReceiverSeat(evidence);
-        return false;
-    }
-
-    function observedAudioSeat(lead) {
-        if (lead !== recorderPatchLead) return null;
-        const head = recorderTopJack.objectName;
-        const identity = receiverReplayPatch.receiverSeatIdentity();
-        const socket = identity && patchSockets.liveFit(head);
-        const evidence = identity ? Object.assign({}, identity, {head}) : null;
-        // These renderer branches have the movable end at b. Never
-        // infer the lease from the Recorder/PX-6 stowHeads alias.
-        return socket?.id === evidence?.socket && socket?.visible === true && matchesAudioSeat(evidence)
-            ? evidence : null;
-    }
-
-    function closedAudioContact(name) {
-        if (menuOpen || !screen || persistentCordScreen !== screen
-            || (!cordsVisible && plugDragLayer.owner?.housing.objectName !== name)) return null;
-        const route = persistentCordFrames.find(frame => frame.audioSeat?.head === name);
-        const evidence = route?.audioSeat;
-        if (!matchesAudioSeat(evidence)
-            || (evidence.owner === "px7-receiver-replay" && (!receiverReplayPatch.transportPanelClosed
-                || receiverReplayPatch.replay))) return null;
-        const end = route.b;
-        const face = closedCordLauncherFace;
-        const offset = evidence.owner === "library-deck-out" ? .30 : .70;
-        const hint = Qt.point(face.x + face.width * offset, screen.height - 6);
-        // If the six catalog plugs already occupy this face, the exact
-        // previously painted contact is the safe same-output fallback.
-        const proxy = receiverApolloSongLinks.every(link => !link?.endpointA?.launcherHandle && !link?.endpointB?.launcherHandle)
-            ? CordGeometry.closedLauncherContact(face, persistentCordScreen, screen, true, hint,
-                cordsVisible, plugDragLayer.owner?.housing.objectName === name) : null;
-        if (proxy) return Object.assign({}, proxy, {audioSeat: evidence});
-        const point = Qt.point(end.point.x - end.axis.x * end.depth,
-            end.point.y - end.axis.y * end.depth);
-        const grip = jackGestureFor(name);
-        if (!grip || point.x < 8 || point.y < 8 || point.x >= screen.width - 8 || point.y >= screen.height - 8)
-            return null;
-        const angle = Math.atan2(-end.axis.x, end.axis.y) * 180 / Math.PI;
-        return {point, angle, outward: end.axis, audioSeat: evidence};
-    }
-
-    function closedSeatedContact(name) {
-        return closedAudioContact(name);
-    }
-
-    function closedSeatedProxyNames() {
-        return persistentCordFrames.map(frame => frame.audioSeat?.head ?? "")
-            .filter(name => name && !!closedAudioContact(name));
-    }
-
-    function detachClosedAudioSeat(expected) {
-        if (menuOpen || !matchesAudioSeat(expected)) return false;
-        const detached = receiverReplayPatch.detachClosedReceiverSeat(expected);
-        if (!detached) return false;
-        // Only after the authoritative owner accepts detach do we remove
-        // the matching reservation; the visual loose end remains the same.
-        if (patchSockets.reservations[expected.head] === expected.socket) patchSockets.detach(expected.head);
-        persistentCordFrames = persistentCordFrames.map(frame =>
-            frame.audioSeat?.head === expected.head ? Object.assign({}, frame, {audioSeat: null,
-                b: Object.assign({}, frame.b, {claim: "", head: {name: expected.head}})}) : frame);
-        return true;
-    }
-
-    function closedInternalGrip(name) {
-        if (closedSeatedContact(name)) return true;
-        if (menuOpen || !screen || persistentCordScreen !== screen || !name
-            || (!cordsVisible && plugDragLayer.owner?.housing.objectName !== name)
-            || patchSockets.hasFit(name) || !floatingHere(name)
-            || ((name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
-                && (receiverReplayPatch.slot >= 0 || receiverReplayPatch.recorderInput))) return false;
-        return persistentCordFrames.some(row => (row.a.name === name && !!row.a.head)
-            || (row.b.name === name && !!row.b.head));
-    }
-
-    function resolveClosedCable(frame) {
-        if (persistentCordScreen !== screen || !screen
-                || (frame.audioSeat && !matchesAudioSeat(frame.audioSeat))) return null;
-        const valid = p => p && p.x >= 0 && p.x < screen.width && p.y >= 0 && p.y < screen.height;
-        function endpoint(end, mate) {
-            if (end.name && end.claim !== String(patchSockets.reservations[end.name] ?? "")) return null;
-            if (frame.audioSeat?.head === end.name) {
-                const held = plugDragLayer.grab?.housing.objectName === end.name ? plugDragLayer.grab : null;
-                const visible = closedAudioContact(end.name);
-                const tip = held?.lifecycle.tip ?? visible?.point;
-                if (tip) {
-                    const axis = held ? patchSockets.normal(held.lifecycle.angle) : visible.outward;
-                    return {point: Qt.point(tip.x + axis.x * end.depth, tip.y + axis.y * end.depth), axis};
-                }
-            }
-            if (end.claim) {
-                const row = patchSockets.liveFit(end.name);
-                if (row) {
-                    const axis = patchSockets.normal(row.angle);
-                    const tip = patchSockets.fittedSeat(row, end.scale, false);
-                    return {point: Qt.point(tip.x + axis.x * end.depth, tip.y + axis.y * end.depth), axis};
-                }
-                return patchSockets.retreatFor(end.name) ?? {point: end.point, axis: end.axis};
-            }
-            const original = end.name ? jackGestureFor(end.name) : null;
-            const hand = plugDragLayer.grab?.housing.objectName === end.name ? plugDragLayer.grab : null;
-            const pose = hand ? {tip: hand.lifecycle.tip, angle: hand.lifecycle.angle}
-                : plugParkedPose(original);
-            if (pose) {
-                const axis = patchSockets.normal(pose.angle);
-                return {point: Qt.point(pose.tip.x + axis.x * end.depth,
-                    pose.tip.y + axis.y * end.depth), axis};
-            }
-            if (end.head) return {point: end.point, axis: end.axis};
-            if (!end.name) return {point: end.point, axis: end.axis};
-            const mouth = CordGeometry.launcherMouth(closedCordLauncherFace, mate.point, screen);
-            return mouth ? {point: mouth.point, axis: mouth.outward} : {point: end.point, axis: end.axis};
-        }
-        let a = endpoint(frame.a, frame.b), b = endpoint(frame.b, frame.a);
-        if (!valid(a?.point) || !valid(b?.point)) return null;
-        if (Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) < 18) {
-            // Two sidecars may share a launcher. Preserve the proven
-            // pair rather than synthesizing a second launcher or jack.
-            a = frame.a;
-            if (!frame.audioSeat) b = frame.b;
-            if (!valid(a.point) || !valid(b.point)) return null;
-        }
-        return CordGeometry.solve(a.point, a.axis, b.point, b.axis);
-    }
-
-    function captureCordStowFrames(includeSeated = false) {
-        if (!screen) return [];
-        return [recorderPatchLead].map(lead => {
-            const text = lead?.run ?? "";
-            if (!text || lead.beingPulled) return null;
-            const audioSeat = includeSeated ? observedAudioSeat(lead) : null;
-            const keys = audioSeat ? [audioSeat.owner === "library-deck-out" ? jackHousing.objectName : "", audioSeat.head]
-                : lead.stowHeads ?? [];
-            const aGrip = jackGestureFor(keys[0] ?? ""), bGrip = jackGestureFor(keys[1] ?? "");
-            const loose = name => (name === hifiFreePlug.objectName || !!floatingJacks[name])
-                && !patchSockets.hasFit(name);
-            function head(grip, name) {
-                return grip && loose(name) ? {name, angle: grip.homeAngle, scale: grip.paintScale,
-                    depth: grip.neckDepth, home: grip.visualHomeTip} : null;
-            }
-            const aHead = head(aGrip, keys[0]), bHead = head(bGrip, keys[1]);
-            if (!aHead && !bHead && !audioSeat && (!includeSeated || !aGrip || !bGrip)) return null;
-            // All full runs are serialized by CordGeometry with these exact
-            // endpoint/tangent positions. Snapshot while still on screen.
-            const terms = text.split(" ");
-            if (terms.length !== 17) return null;
-            function pair(index) {
-                return Qt.point(Number(terms[index]) + margins.left, Number(terms[index + 1]) + dragScreenTop);
-            }
-            function end(index, handle, cap, name, grip) {
-                const point = pair(index), control = pair(handle);
-                const dx = control.x - point.x, dy = control.y - point.y;
-                const norm = Math.hypot(dx,dy) || 1;
-                const home = grip && patchSockets.current(patchSocketId(grip.housing));
-                return {point, axis: Qt.point(dx / norm, dy / norm), head: cap,
-                    name: grip ? name : "", claim: String(patchSockets.reservations[name] ?? ""),
-                    homeId: home?.visible && home.home === name && home.occupant === name ? home.id : "",
-                    depth: grip?.neckDepth ?? 0, scale: grip?.paintScale ?? 1};
-            }
-            return {id: lead.objectName, audioSeat, a: end(1,4,aHead,keys[0],aGrip), b: end(15,13,bHead,keys[1],bGrip),
-                startScale: lead.startScale, endScale: lead.endScale,
-                startGlow: lead.startGlow, endGlow: lead.endGlow};
-        }).filter(row => !!row);
-    }
-
     onMenuOpenChanged: {
-        deployLooseCords.stop();
-        // Give a newly mapped chassis its first layout before paying out
-        // the cord. A mid-retraction reversal, unlike a cold open, is instant.
-        if (!menuOpen) {
-            internalCordAction.finish();
-            internalCordAction.clearTrace();
-            cordMotionDeployed = false;
-        }
-        else if (cordDeployment > 0 || !cordStowFrames.length) cordMotionDeployed = true;
-        else deployLooseCords.restart();
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; }
         else favoritePreferencesStarted = true;
         if (menuOpen && resizePreferencesEnabled)
@@ -2416,18 +2179,8 @@ PanelWindow {
         replay: rightSidePanel.item?.transport ?? null
         recorderInput: deck.px6ChannelSurface?.exactRecorderInput ?? null
         transportPanelClosed: !deck.menuOpen && !rightSidePanel.item
-        recorderCableClosed: !deck.recorderLiveMode && !deck.unpluggedJacks[recorderTopJack.objectName]
-            && !deck.unpluggedJacks["mediaDeckPx6TopInputPlug_4"]
-            && !deck.unpluggedJacks[mixerHangingSpeaker.objectName]
-            && (!plugDragLayer.grab || ![recorderTopJack, mixerHangingSpeaker,
-                  deck.jackGestureFor("mediaDeckPx6TopInputPlug_4")?.housing]
-                    .includes(plugDragLayer.grab.housing))
-    }
-    function dropRecorderReplayOnReceiver(point) {
-        if (!receiverReplayPatch.armed || receiverReveal < 0.995 || !receiverSocketBank.visible)
-            return false;
-        const index = receiverSocketBank.dropIndex(point);
-        return index >= 0 && receiverReplayPatch.attach(index);
+        recorderCableClosed: recorderApolloCord.directPair && !recorderApolloCord.captured
+            && plugDragLayer.grab?.housing !== mixerHangingSpeaker
     }
     // Keep these choices while the recorder face incubates or closes.
     property int recorderMixerGain: 100
@@ -2442,22 +2195,18 @@ PanelWindow {
     function chooseRecorderOutput(id) {
         const owner = rightSidePanel.item?.transport;
         if (!recorderOutputPickerOpen || !owner) return false;
+        const cableSocket = recorderApolloCord.endpointB.socketKey;
         const routedFit = receiverReplayPatch.slot >= 0
-            && patchSockets.reservations[recorderTopJack.objectName] === "receiver:in-" + (receiverReplayPatch.slot + 1);
+            && cableSocket === "receiver:in-" + (receiverReplayPatch.slot + 1)
+            && patchSockets.reservations[recorderApolloCord.secondId] === cableSocket;
         if (id === receiverReplayPatch.unplugChoice) {
             if (!receiverReplayPatch.unplug()) return false;
-            if (routedFit) {
-                patchSockets.detach(recorderTopJack.objectName);
-                deck.setJackUnplugged(recorderTopJack.objectName, false);
-            }
+            if (routedFit) recorderApolloCord.releaseKnownSeat(recorderApolloCord.secondId, cableSocket);
             recorderOutputPickerOpen = false;
             return true;
         }
         if (owner.canSelectPlaybackOutput(id) !== true || !receiverReplayPatch.useNormalOutput()) return false;
-        if (routedFit) {
-            patchSockets.detach(recorderTopJack.objectName);
-            deck.setJackUnplugged(recorderTopJack.objectName, false);
-        }
+        if (routedFit) recorderApolloCord.releaseKnownSeat(recorderApolloCord.secondId, cableSocket);
         recorderOutputDeviceId = id;
         recorderOutputPickerOpen = false;
         return true;
@@ -2568,14 +2317,6 @@ PanelWindow {
         height: deck.menuOpen ? deckFrame.height : 0
 
         // Only the rendered hardware head joins the shell input region.
-        JackInputBand { inset: 7; start: 2; length: 4 }
-        JackInputBand { inset: 5; start: 6; length: 3 }
-        JackInputBand { inset: 3; start: 9; length: 18 }
-        JackInputBand { inset: 5; start: 27; length: 2 }
-        JackInputBand { inset: 7; start: 29; length: 4 }
-        JackInputBand { inset: 10; start: 33; length: 7 }
-        JackInputBand { inset: 11; start: 40; length: 4 }
-        JackInputBand { inset: 12; start: 44; length: 3 }
         Region {
             x: rightSidePanelKey.x
             y: rightSidePanelKey.y
@@ -2597,32 +2338,6 @@ PanelWindow {
             height: 10
             intersection: Intersection.Combine
         }
-        JackInputBand { flipped: true; inset: 7; start: 2; length: 4 }
-        JackInputBand { flipped: true; inset: 5; start: 6; length: 3 }
-        JackInputBand { flipped: true; inset: 3; start: 9; length: 18 }
-        JackInputBand { flipped: true; inset: 5; start: 27; length: 2 }
-        JackInputBand { flipped: true; inset: 7; start: 29; length: 4 }
-        JackInputBand { flipped: true; inset: 10; start: 33; length: 7 }
-        JackInputBand { flipped: true; inset: 11; start: 40; length: 4 }
-        JackInputBand { flipped: true; inset: 12; start: 44; length: 3 }
-        JackInputBand { flipped: true; mixer: true; inset: 7; start: 2; length: 4 }
-        JackInputBand { flipped: true; mixer: true; inset: 5; start: 6; length: 3 }
-        JackInputBand { flipped: true; mixer: true; inset: 3; start: 9; length: 18 }
-        JackInputBand { flipped: true; mixer: true; inset: 5; start: 27; length: 2 }
-        JackInputBand { flipped: true; mixer: true; inset: 7; start: 29; length: 4 }
-        JackInputBand { flipped: true; mixer: true; inset: 10; start: 33; length: 7 }
-        JackInputBand { flipped: true; mixer: true; inset: 11; start: 40; length: 4 }
-        JackInputBand { flipped: true; mixer: true; inset: 12; start: 44; length: 3 }
-        MixerSourceJackMask { plugIndex: 0 }
-        MixerSourceJackMask { plugIndex: 0; relief: true }
-        MixerSourceJackMask { plugIndex: 1 }
-        MixerSourceJackMask { plugIndex: 1; relief: true }
-        MixerSourceJackMask { plugIndex: 2 }
-        MixerSourceJackMask { plugIndex: 2; relief: true }
-        MixerSourceJackMask { plugIndex: 3 }
-        MixerSourceJackMask { plugIndex: 3; relief: true }
-        MixerSourceJackMask { plugIndex: 4 }
-        MixerSourceJackMask { plugIndex: 4; relief: true }
         SpeakerInputMask { module: mixerHangingSpeaker }
         SpeakerInputMask { module: recorderHangingSpeaker }
         SpeakerInputMask { module: hifiSpeaker }
@@ -2708,38 +2423,6 @@ PanelWindow {
         y: recorderRocker.y + (lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2)
         width: deck.recorderControlsReady && recorderRocker.visible ? recorderRocker.width - 11 : 0
         height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
-        intersection: Intersection.Combine
-    }
-    component MixerSourceJackMask: Region {
-        required property int plugIndex
-        property bool relief: false
-        // itemAt() alone isn't an observable binding. The registry is updated
-        // at creation/removal, so the compositor gets the real input regions.
-        readonly property Item plug: deck.mixerSourcePlugItems[plugIndex] ?? null
-        readonly property real factor: plug?.scaleFactor ?? 1
-        readonly property real left: (plug?.x ?? 0) + (relief ? 10 : 4) * factor
-        readonly property int exposedLeft: Math.ceil(Math.max(left, deckFrame.x + deckFrame.width))
-        objectName: "mediaDeckPx6SourceJackRegion_" + plugIndex + (relief ? "_relief" : "_body")
-        x: exposedLeft
-        y: Math.floor((plug?.y ?? 0) + (plug?.height ?? 0) - (relief ? 46 : 33) * factor)
-        width: plug?.movableJack?.enabled ? Math.max(0, Math.ceil(left + (relief ? 10 : 22) * factor) - x) : 0
-        height: plug?.movableJack?.enabled ? Math.ceil((relief ? 14 : 27) * factor) : 0
-        intersection: Intersection.Combine
-    }
-    component JackInputBand: Region {
-        required property int inset
-        required property int start
-        required property int length
-        property bool flipped: false
-        property bool mixer: false
-        readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
-        readonly property bool usable: !mixer && flipped && recorderJackAssembly.hitArea.enabled
-        readonly property real paintScale: deck.sharedJackScale
-        x: housingItem.x + Math.floor(inset * paintScale)
-        y: housingItem.y
-            + (flipped ? Math.floor(housingItem.height - (start + length) * paintScale) : Math.floor(start * paintScale))
-        width: usable ? housingItem.width - 2 * Math.floor(inset * paintScale) : 0
-        height: usable ? Math.ceil(length * paintScale) : 0
         intersection: Intersection.Combine
     }
     color: "transparent"
@@ -2902,179 +2585,11 @@ PanelWindow {
     readonly property color cordRubberEdge: "#16051F"
     readonly property color cordRubberLight: "#432354"
     readonly property real cordStrandWidth: 3
-    component HiFiJackTwinCord: Item {
-        id: stub
-        property color glow: "transparent"
-        width: 2 * deck.cordStrandWidth
-        visible: height > 0
-
-        Repeater {
-            model: 2
-            Rectangle {
-                required property int index
-                x: index * width
-                width: deck.cordStrandWidth
-                height: parent.height
-                radius: 0.8
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: deck.cordRubberEdge }
-                    GradientStop { position: 0.5; color: deck.cordRubberLight }
-                    GradientStop { position: 1; color: deck.cordRubberEdge }
-                }
-            }
-        }
-        Rectangle {
-            width: parent.width
-            height: parent.height * .37
-            visible: stub.glow.a > 0
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.alpha(stub.glow, .56) }
-                GradientStop { position: .45; color: Qt.alpha(stub.glow, .18) }
-                GradientStop { position: 1; color: Qt.alpha(stub.glow, 0) }
-            }
-        }
-    }
-
     component HiFiJackFixedCollar: MediaDeckJackSocket {
         objectName: "mediaDeckFixedJackCollar"
         width: parent.width
         height: JackDimensions.collarDepth * portScale
         horizontal: true
-    }
-
-    component HiFiJackPlugFace: MediaDeckJackBarrel {
-        naturalHeadHeight: deck.jackHeadHeight
-    }
-
-    component HiFiJackOutputAccent: MediaDeckJackAccent {
-        required property JackPlugDragArea hitTarget
-        pressedPaint: hitTarget.pressed
-            || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
-            || deck.cordMateLightsHead(hitTarget.housing.objectName)
-        hoverTint: deck.externalHoverOrange
-        visible: hitTarget.enabled && !hitTarget.pulled && (hitTarget.containsMouse || pressedPaint)
-    }
-
-    // One physical assembly, independent of the device that mounts it.
-    component HiFiJackAssembly: Item {
-        id: assembly
-        required property Item housing
-        property bool flipped: false
-        property string levelLight: "idle"
-        property string cordLevelLight: levelLight
-        property real paintScale: 1
-        property int cordLength: 0
-        property bool dragAvailable: false
-        property bool pickerAvailable: false
-        property string barrelName: ""
-        property string cordName: ""
-        property string grainName: ""
-        property string glowName: ""
-        property string hitName: ""
-        property string shadowName: ""
-        property string pickerLabel: ""
-        readonly property alias status: barrel.status
-        readonly property alias hitArea: gesture
-        signal pickOutput()
-        readonly property bool headPresented: CordGeometry.cordHeadPresented(
-            deck.cordsVisible, false, gesture.pressed || gesture.pulled)
-
-        HiFiJackFixedCollar {
-            id: assemblySocket
-            levelLight: gesture.parked || gesture.pulled ? "idle" : assembly.levelLight
-            z: levelLight === "idle" ? 0 : 1
-        }
-        SidecarTopJackShadow {
-            objectName: assembly.shadowName
-            visible: assembly.headPresented && assembly.flipped && !gesture.pulled && !gesture.parked
-        }
-        HiFiJackTwinCord {
-            objectName: assembly.cordName
-            glow: gesture.cordGlow
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: deck.jackHeadHeight - 1
-            height: assembly.cordLength > 0 ? assembly.cordLength + 1 : 0
-            visible: deck.cordsVisible && height > 0 && !gesture.pulled && !gesture.remotePark && !deck.hasContinuousPlugCord(assembly.housing.objectName)
-        }
-        HiFiJackPlugFace {
-            id: barrel
-            liveExit: assembly.cordLevelLight === "live" && !gesture.parked && !gesture.pulled
-                && !gesture.pressed && !deck.cordMateLightsHead(assembly.housing.objectName)
-                && !internalCordAction.tracedHeads.includes(assembly.housing.objectName)
-            objectName: assembly.barrelName
-            grainObjectName: assembly.grainName
-            opacity: !assembly.headPresented || gesture.pulled || gesture.remotePark ? 0 : 1
-            width: parent.width
-            height: deck.jackHeadHeight
-        }
-        HiFiJackOutputAccent {
-            objectName: assembly.glowName
-            anchors.fill: barrel
-            hitTarget: gesture
-        }
-        JackPlugDragArea {
-            id: gesture
-            objectName: assembly.hitName
-            canPark: true
-            anchors.fill: barrel
-            housing: assembly.housing
-            fixedCollar: assemblySocket
-            flipped: assembly.flipped
-            paintScale: assembly.paintScale
-            cordLength: assembly.cordLength
-            cordLevelLight: assembly.cordLevelLight
-            hardwareInputAvailable: assembly.dragAvailable && barrel.status === Image.Ready && !remotePark
-            enabled: assembly.headPresented && hardwareInputAvailable
-            pickerAvailable: assembly.pickerAvailable
-            activeFocusOnTab: enabled && pickerAvailable
-            Accessible.role: Accessible.Button
-            Accessible.name: assembly.pickerLabel
-            Accessible.onPressAction: if (enabled && pickerAvailable) assembly.pickOutput()
-            Keys.onReturnPressed: if (enabled && pickerAvailable) assembly.pickOutput()
-            Keys.onEnterPressed: if (enabled && pickerAvailable) assembly.pickOutput()
-            Keys.onSpacePressed: if (enabled && pickerAvailable) assembly.pickOutput()
-            onPickOutput: assembly.pickOutput()
-        }
-    }
-
-    function cordHeldEnd(heads) {
-        const held = plugDragLayer.grab?.housing.objectName;
-        if (!held || !heads) return 0;
-        return held === heads[0] ? 1 : held === heads[1] ? -1 : 0;
-    }
-
-    // Treat attached head feedback separately from the longer held-cord
-    // gradient and from the deliberate middle-click trace.
-    function cordMateLightsHead(name) {
-        if (!name || !menuOpen || cordStowMasksHead(name)) return false;
-        const held = plugDragLayer.grab?.housing.objectName;
-        if (!held || held === name) return false;
-        const fit = patchSockets.liveFit(name);
-        const grip = jackGestureFor(name);
-        const home = !patchSockets.hasFit(name) && grip?.housing?.visible && grip.enabled
-            && !grip.parked && name !== hifiFreePlug.objectName;
-        if (!fit && !home) return false;
-        return [recorderPatchLead].some(lead => {
-            if (!lead?.run || !lead.beingPulled || !lead.stowHeads) return false;
-            const [a, b] = lead.stowHeads;
-            return (a === held && b === name) || (b === held && a === name);
-        });
-    }
-
-    function plugCordGlow(name) {
-        if (!name) return "transparent";
-        if (plugDragLayer.grab?.housing.objectName === name
-                || plugDragLayer.owner?.housing.objectName === name)
-            return Colors.magenta;
-        return jackGestureFor(name)?.cordGlow ?? "transparent";
-    }
-
-    function hasContinuousPlugCord(name) {
-        if (name === mixerTopJack.objectName || name === weatherRadioJack?.objectName) return true;
-        if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
-            return !!recorderPatchLead.run;
-        return false;
     }
 
     // Screen-space parking lets a loose end remain pickable outside the
@@ -3139,8 +2654,7 @@ PanelWindow {
     }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
-        const rows = jackGestures().filter(grip => grip.housing !== hifiFreePlug
-            && grip.housing !== hifiSpeaker)
+        const rows = jackGestures().filter(grip => grip.housing !== hifiSpeaker)
             .map(grip => {
                 const home = grip.housing.objectName;
                 const visible = deck.patchSocketExposed(grip);
@@ -3169,6 +2683,14 @@ PanelWindow {
             if (row) rows.push(Object.assign({}, row,
                 {occupant: (weather ? wxApolloSongHomeOccupied : sysApolloSongHomeOccupied) ? row.home : ""}));
         }
+        if (recorderApolloCord.homeRow) rows.push(Object.assign({},recorderApolloCord.homeRow, {
+            occupant: recorderApolloCord.endpointA.socketKey === recorderApolloCord.initialSocket
+                ? recorderApolloCord.firstId : ""
+        }));
+        if (recorderApolloCord.secondHomeRow) rows.push(Object.assign({},recorderApolloCord.secondHomeRow, {
+            occupant: recorderApolloCord.endpointB.socketKey === recorderApolloCord.secondInitialSocket
+                ? recorderApolloCord.secondId : ""
+        }));
         for (const link of receiverApolloSongLinks) {
             if (link?.homeRow) rows.push(Object.assign({}, link.homeRow, {
                 occupant: link.endpointA.socketKey === link.initialSocket ? link.firstId : ""
@@ -3188,7 +2710,7 @@ PanelWindow {
                 angle: -90, visible: receiverReveal >= .995 && painted, painted, role: "in",
                 retreatPoint: retreat.point, retreatAxis: retreat.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
-                    ? recorderTopJack.objectName : libraryDeckOut.socket === "receiver:in-" + (i + 1)
+                    ? recorderApolloCord.secondId : libraryDeckOut.socket === "receiver:in-" + (i + 1)
                         ? hifiFreePlug.objectName : ""});
         }
         for (let i = 0; i < receiverSocketCount; ++i)
@@ -3230,9 +2752,7 @@ PanelWindow {
     property var unpluggedJacks: ({})
     property var floatingJacks: ({})
     function jackGestures() {
-        return [recorderJackAssembly.hitArea]
-            .concat([recorderHangingSpeaker.hitArea, mixerHangingSpeaker.hitArea, hifiSpeaker.hitArea],
-                    mixerSourcePlugItems.map(item => item?.movableJack ?? null))
+        return [recorderHangingSpeaker.hitArea, mixerHangingSpeaker.hitArea, hifiSpeaker.hitArea]
             .filter(item => !!item);
     }
     function externalApolloSongSocket(weather) {
@@ -3283,7 +2803,7 @@ PanelWindow {
         if (!parked || !floatingJacks[name]) return null;
         const original = grip.lifecycle.bounds(parked.tip, parked.angle, 30 * grip.paintScale,
             (deck.jackHeadHeight + grip.cordLength) * grip.paintScale);
-        const at = internalCordAction.position(name) ?? floatingJacks[name];
+        const at = floatingJacks[name];
         return {width: original.width, height: original.height, angle: parked.angle,
             tip: Qt.point(parked.tip.x + at.x - original.x, parked.tip.y + at.y - original.y)};
     }
@@ -3297,7 +2817,7 @@ PanelWindow {
         // A temporary absence of geometry is not an invitation to return
         // to the last free parking spot.
         return patchSockets.hasFit(name) || !floatingHere(name) ? null
-            : (internalCordAction.position(name) ?? floatingJacks[name]);
+            : floatingJacks[name];
     }
     function plugEndpointVisible(name, originalVisible) {
         return plugDragLayer.grab?.housing.objectName === name
@@ -3318,65 +2838,14 @@ PanelWindow {
         return point ? Qt.point(point.x - (deck.margins.left + housing.x),
                                 point.y - (deck.dragScreenTop + housing.y)) : Qt.point(0, 0);
     }
-    function plugExitVector(name) {
-        const original = jackGestureFor(name);
-        const inHand = plugDragLayer.grab?.housing.objectName === name;
-        const socket = inHand ? plugDragLayer.magnet : patchSockets.fitted(name);
-        return patchSockets.normal(inHand ? plugDragLayer.paintAngle
-            : socket?.visible ? socket.angle : plugParkedPose(original)?.angle ?? original?.homeAngle ?? 0);
-    }
-    function plugDragOffset(name) {
-        const grip = jackGestureFor(name);
-        if (!grip) return Qt.point(0, 0);
-        const inHand = plugDragLayer.grab?.housing.objectName === name;
-        const dock = inHand ? plugDragLayer.magnet : patchSockets.fitted(name);
-        const parked = !inHand && !dock?.visible ? plugParkedPose(grip) : null;
-        if (inHand || dock?.visible || parked) {
-            // Offsets are used to position the cord end, not the rotating
-            // barrel. Follow the actual strain-relief during eased rotation.
-            const axis = patchSockets.normal(grip.homeAngle);
-            const targetAxis = patchSockets.normal(inHand ? plugDragLayer.paintAngle : parked?.angle ?? dock.angle);
-            const tip = inHand ? plugDragLayer.aimTip : parked?.tip ?? patchSockets.fittedSeat(dock, grip.paintScale, grip.speaker);
-            const depth = (deck.jackHeadHeight - 1) * grip.paintScale;
-            // A Receiver send's drop point is inset into its plug rectangle.
-            // The wire was measured from the rectangle's physical tip, not
-            // that magnet point. Keep the two references separate.
-            const home = grip.visualHomeTip;
-            return Qt.point(tip.x - home.x + (targetAxis.x - axis.x) * depth,
-                            tip.y - home.y + (targetAxis.y - axis.y) * depth);
-        }
-        return inHand ? plugDragLayer.offset
-            : floatingJacks[name] ? jackParkingOffset(grip.housing) : Qt.point(0, 0);
-    }
-    function plugRetractionDock(gesture) {
-        const name = gesture.housing.objectName;
-        let mate = "";
-        if (name === recorderTopJack.objectName && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = "mediaDeckPx6TopInputPlug_4";
-        else if (name === "mediaDeckPx6TopInputPlug_4" && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = recorderTopJack.objectName;
-        const mount = mate && !unpluggedJacks[mate] ? jackGestureFor(mate)?.housing : null;
-        if (mount?.visible && jackGestureFor(mate)?.hardwareInputAvailable) {
-            return Qt.point(deck.margins.left + mount.x + mount.width / 2,
-                            deck.dragScreenTop + mount.y + mount.height / 2);
-        }
-        return Qt.point(-1, -1);
-    }
     function parkPlug(gesture, position, offset, release) {
         const mount = gesture.housing;
         const origin = Qt.point(deck.margins.left + mount.x, deck.dragScreenTop + mount.y);
-        const dock = plugRetractionDock(gesture);
-        const canRetract = dock.x >= 0 && Math.hypot(position.x + deck.margins.left - dock.x,
-            position.y + deck.dragScreenTop - dock.y) <= 31;
         const pose = release && !gesture.speaker
             ? gesture.lifecycle.bounds(release.tip, release.angle,
                 30 * gesture.paintScale, (deck.jackHeadHeight + gesture.cordLength) * gesture.paintScale) : null;
         let x = pose?.x ?? (origin.x + offset.x), y = pose?.y ?? (origin.y + offset.y);
         const width = pose?.width ?? mount.width, height = pose?.height ?? mount.height;
-        if (canRetract) {
-            // Preserve intentional reeling without stacking independent heads.
-            x = dock.x + width * .55 + 5;
-            if (x + width + 9 > deck.screen.width) x = dock.x - width * 1.6 - 5;
-            y = dock.y - height / 2;
-        }
         x = Math.max(8, Math.min(deck.screen.width - width - 8, x));
         y = Math.max(8, Math.min(deck.screen.height - height - 8, y));
         if (pose) gesture.lifecycle.park(Object.assign({}, release, {
@@ -3402,12 +2871,6 @@ PanelWindow {
         property bool canPark: false
         property bool hardwareInputAvailable: enabled
         property bool floating: false
-        property bool closedPickAtArm: false
-        property var closedProxy: null
-        property var closedProxyAtArm: null
-        readonly property rect closedProxyBounds: closedProxy
-            ? lifecycle.bounds(closedProxy.point, closedProxy.angle, 30 * paintScale,
-                (deck.jackHeadHeight + cordLength) * paintScale) : Qt.rect(0,0,0,0)
         readonly property bool remotePark: !!deck.floatingJacks[housing.objectName]
         readonly property point parking: floating ? deck.jackParkingOffset(housing) : Qt.point(0, 0)
         readonly property int homeAngle: sideRotation || (flipped ? 180 : 0)
@@ -3418,14 +2881,6 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
-        cordMiddleAvailable: !speaker && internalCordAction.available(housing.objectName)
-        onCordMiddleClicked: internalCordAction.trigger(housing.objectName)
-        property string cordLevelLight: "idle"
-        readonly property color cordGlow: speaker ? "transparent"
-            : (enabled && (pressed || pulled)) ? Colors.magenta
-            : (enabled && containsMouse) ? deck.externalHoverOrange
-            : (housing.visible && !parked && !remotePark && cordLevelLight === "live") ? Colors.green
-            : "transparent"
         readonly property real neckDepth: (deck.jackHeadHeight - 1) * paintScale
         readonly property bool parked: canPark && deck.unpluggedJacks[housing.objectName] === true
         readonly property var currentDock: patchSockets.fitted(housing.objectName)
@@ -3439,7 +2894,6 @@ PanelWindow {
                 || housing === recorderTopJack || deck.mixerSourcePlugItems.includes(housing)) ? visualHomeTip : null;
         }
         function nearHome(p) {
-            if (housing === hifiFreePlug) return false;
             const x = housing.x + (sideRotation ? 5 * paintScale : housing.width / 2);
             const y = housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0);
             const capX = x + (sideRotation ? 22 * paintScale : 0);
@@ -3451,19 +2905,15 @@ PanelWindow {
         pickupMinY: sideRotation !== 0 ? 0 : 6
         pickupAllowed: plugDragLayer.owner === null
         onPullArmed: {
-            closedPickAtArm = floating && deck.closedInternalGrip(housing.objectName);
-            closedProxyAtArm = closedPickAtArm ? closedProxy : null;
-            if (internalCordAction.trip?.name === housing.objectName) internalCordAction.finish();
             // The source owns input; the preview is ready before leaving it.
             mountAtPress = Qt.point(housing.x + parking.x, housing.y + parking.y);
             plugDragLayer.offset = Qt.point(0, 0);
             const dock = floating && currentDock?.visible ? currentDock : null;
             const loose = floating ? deck.plugParkedPose(jackGesture) : null;
             tipAtPress = dock ? patchSockets.fittedSeat(dock, paintScale, speaker)
-                : closedProxyAtArm ? Qt.point(closedProxyAtArm.point.x, closedProxyAtArm.point.y)
                 : loose?.tip ?? Qt.point(homeSeat.x + parking.x, homeSeat.y + parking.y);
             if (!lifecycle.begin({key: housing.objectName, screen: deck.screen, origin: pullOrigin,
-                    tip: tipAtPress, angle: dock?.angle ?? closedProxyAtArm?.angle ?? loose?.angle ?? homeAngle}, patchSockets)) return;
+                    tip: tipAtPress, angle: dock?.angle ?? loose?.angle ?? homeAngle}, patchSockets)) return;
             plugDragLayer.owner = jackGesture;
         }
         onPullMoved: delta => {
@@ -3482,10 +2932,10 @@ PanelWindow {
                 home: homeRow, kind: fittingKind, canFit: canPark
             });
             const approachAngle = state.angle, contact = state.contact;
-            const atHome = !closedPickAtArm && !homeBlocked && housing !== hifiFreePlug
+            const atHome = !homeBlocked
                 && (Math.hypot(dx, dy) <= 12 || nearHome(p) || (homeRow?.visible
                     && patchSockets.proximity(homeRow, contact, contact) <= 12));
-            const candidate = patchSockets.grabCandidate(housing.objectName, contact, 14, fittingKind, canPark && !closedPickAtArm && !atHome);
+            const candidate = patchSockets.grabCandidate(housing.objectName, contact, 14, fittingKind, canPark && !atHome);
             const seatedSocket = candidate ?? (canPark && atHome ? homeRow : null);
             const physicalHome = platedSidecarHome(seatedSocket);
             lifecycle.aim({point: pointer, rigidTip: speaker ? rigidTip : null, depth: neckDepth,
@@ -3499,51 +2949,17 @@ PanelWindow {
             const offset = plugDragLayer.offset;
             const release = lifecycle.finish(housing.objectName, deck.screen, dropped);
             const target = release?.candidate;
-            const proxyAtPress = closedProxyAtArm;
-            closedProxyAtArm = null;
             plugDragLayer.owner = null;
-            if (release && canPark) {
-                const local = deckPosition(position);
-                if (closedPickAtArm) {
-                    // A known loose head can be repositioned without opening
-                    // the panel. Never acquire a route or seat an invisible jack.
-                    if (CordGeometry.returnedToLauncher(position, proxyAtPress)) return;
-                    if (proxyAtPress?.audioSeat && !deck.detachClosedAudioSeat(proxyAtPress.audioSeat)) return;
-                    deck.setJackUnplugged(housing.objectName, true,
-                        deck.parkPlug(jackGesture, local, offset, release));
-                    return;
-                }
-                const recorder = housing === recorderTopJack;
-                const name = housing.objectName;
-                const recorderMate = name === "mediaDeckPx6TopInputPlug_4";
-                const recorderSpeaker = housing === mixerHangingSpeaker;
-                const homeOccupant = patchSockets.reservedBy(deck.patchSocketId(housing));
-                const seated = !target && (!homeOccupant || homeOccupant === name) && housing !== hifiFreePlug
-                    && (Math.hypot(offset.x, offset.y) <= 12 || nearHome(local));
-                const receiverDrop = target?.id?.startsWith("receiver:in-")
-                    ? Qt.point(target.point.x - deck.margins.left, target.point.y - deck.dragScreenTop)
-                    : local;
-                const routeInput = target?.id?.startsWith("receiver:in-")
-                    && patchSockets.available(target, name, "cable");
-                if (recorder && routeInput && deck.dropRecorderReplayOnReceiver(receiverDrop)) {
-                    // A backend route must not reset the rendered plug to
-                    // its original upward-facing PX-7 home. Use the same
-                    // side-port contact and angle as any other fitted cable.
-                    if (patchSockets.attach(name, target.id, fittingKind))
-                        deck.setJackUnplugged(name, true, deck.parkPlug(jackGesture, local, offset, release));
-                } else if (!recorder || receiverReplayPatch.slot < 0 || (!seated && receiverReplayPatch.unplug())) {
-                    const fitted = target && patchSockets.attach(name, target.id, fittingKind);
-                    if (!fitted) patchSockets.detach(name);
-                    deck.setJackUnplugged(name, !seated,
-                        seated ? null : deck.parkPlug(jackGesture, local, offset, release));
-                    if (recorder || recorderMate || recorderSpeaker) {
-                        if (!seated) receiverReplayPatch.unplugRecorderInput();
-                        else if ((recorder || recorderMate) && receiverReplayPatch.slot < 0
-                                && receiverReplayPatch.recorderInput)
-                            receiverReplayPatch.attachRecorderInput();
-                    }
-                }
-            }
+            if (!release || !canPark) return;
+            const local = deckPosition(position);
+            const name = housing.objectName;
+            const occupant = patchSockets.reservedBy(deck.patchSocketId(housing));
+            const seated = !target && (!occupant || occupant === name)
+                && (Math.hypot(offset.x, offset.y) <= 12 || nearHome(local));
+            const fitted = target && patchSockets.attach(name,target.id,fittingKind);
+            if (!fitted) patchSockets.detach(name);
+            deck.setJackUnplugged(name,!seated,seated ? null : deck.parkPlug(jackGesture,local,offset,release));
+            if (housing === mixerHangingSpeaker && !seated) receiverReplayPatch.unplugRecorderInput();
         }
     }
 
@@ -3558,7 +2974,6 @@ PanelWindow {
         readonly property var magnet: owner?.lifecycle.candidate ?? null
         readonly property point aimTip: owner?.lifecycle.tip ?? Qt.point(0, 0)
         readonly property real paintAngle: owner?.lifecycle.angle ?? 0
-        readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead : null
         readonly property var preview: fullScreenPlugPreview
     }
 
@@ -3603,14 +3018,10 @@ PanelWindow {
         required property int slot
         readonly property string name: fullScreenPlugPreview.parkedNames[slot] ?? ""
         readonly property var original: name ? deck.jackGestureFor(name) : null
-        readonly property var proxy: deck.closedSeatedContact(name)
-        readonly property var proxyBounds: proxy && original ? original.lifecycle.bounds(proxy.point, proxy.angle,
-            30 * original.paintScale, (deck.jackHeadHeight + original.cordLength) * original.paintScale) : null
-        readonly property point position: proxyBounds ? Qt.point(proxyBounds.x, proxyBounds.y)
-            : deck.plugRestingPosition(name) ?? Qt.point(0, 0)
-        readonly property var pose: proxyBounds ?? deck.plugFittedPose(original) ?? deck.plugParkedPose(original)
-        readonly property bool exposed: !!original && (!!proxy || deck.parkedPlugCanReceiveInput(name))
-        readonly property bool acceptsInput: exposed && deck.floatingHeadPresented(name) && !deck.cordStowMasksHead(name) && (deck.looseCordInputHot || deck.closedInternalGrip(name))
+        readonly property point position: deck.plugRestingPosition(name) ?? Qt.point(0,0)
+        readonly property var pose: deck.plugFittedPose(original) ?? deck.plugParkedPose(original)
+        readonly property bool exposed: !!original && deck.parkedPlugCanReceiveInput(name)
+        readonly property bool acceptsInput: exposed && deck.menuOpen && deck.floatingHeadPresented(name)
         x: Math.floor(position.x)
         y: Math.floor(position.y)
         width: !acceptsInput ? 0 : pose ? Math.ceil(pose.width)
@@ -3625,12 +3036,8 @@ PanelWindow {
         id: fullScreenPlugPreview
         objectName: "mediaDeckFullScreenPlugPreview"
         screen: deck.screen
-        readonly property var parkedNames: Array.from(new Set(
-            Object.keys(deck.floatingJacks).concat(deck.closedSeatedProxyNames())))
-        visible: !!deck.screen && (deck.cordStowActive || !!plugDragLayer.owner?.closedPickAtArm
-            || (!deck.menuOpen && deck.cordsVisible && deck.persistentCordScreen === deck.screen
-                && deck.persistentCordFrames.length > 0)
-            || (deck.menuOpen && (plugDragLayer.owner !== null || parkedNames.length > 0)))
+        readonly property var parkedNames: Object.keys(deck.floatingJacks)
+        visible: !!deck.screen && (plugDragLayer.owner !== null || (deck.menuOpen && parkedNames.length > 0))
         anchors { top: true; left: true; bottom: true; right: true }
         color: "transparent"
         focusable: false
@@ -3667,17 +3074,11 @@ PanelWindow {
             delegate: JackPlugDragArea {
                 required property string modelData
                 readonly property var original: deck.jackGestureFor(modelData)
-                readonly property point position: closedProxy
-                    ? Qt.point(closedProxyBounds.x, closedProxyBounds.y)
-                    : deck.plugRestingPosition(modelData) ?? Qt.point(-1, -1)
+                readonly property point position: deck.plugRestingPosition(modelData) ?? Qt.point(-1,-1)
                 readonly property var pose: deck.plugFittedPose(original)
-                readonly property var loosePose: closedProxy ? {
-                    tip: closedProxy.point, angle: closedProxy.angle,
-                    width: closedProxyBounds.width, height: closedProxyBounds.height
-                } : deck.plugParkedPose(original)
+                readonly property var loosePose: deck.plugParkedPose(original)
                 sharedGrip: original?.lifecycle ?? null
-                closedProxy: deck.closedSeatedContact(modelData)
-                housing: original?.housing ?? hifiFreePlug
+                housing: original?.housing ?? mixerHangingSpeaker
                 objectName: "mediaDeckFloatingPlugGrip_" + modelData
                 x: position.x
                 y: position.y
@@ -3690,12 +3091,9 @@ PanelWindow {
                 sideRotation: original?.sideRotation ?? 0
                 paintScale: original?.paintScale ?? 1
                 cordLength: original?.cordLength ?? 0
-                visible: deck.floatingHeadPresented(modelData)
-                    && (deck.menuOpen || deck.closedInternalGrip(modelData))
-                    && !deck.cordStowMasksHead(modelData)
-                    && (!!closedProxy || deck.plugEndpointVisible(modelData, false))
-                enabled: !!original && visible && (deck.looseCordInputHot || deck.closedInternalGrip(modelData))
-                    && (!!closedProxy || deck.parkedPlugCanReceiveInput(modelData))
+                visible: deck.menuOpen && deck.floatingHeadPresented(modelData)
+                    && deck.plugEndpointVisible(modelData,false)
+                enabled: !!original && visible && deck.parkedPlugCanReceiveInput(modelData)
                 pickerAvailable: original?.pickerAvailable ?? false
                 onPickOutput: original?.pickOutput()
                 Accessible.name: (pose ? "Patched " : "Loose ") + modelData
@@ -3717,155 +3115,11 @@ PanelWindow {
                         visible: !parent.parent.pose
                     }
                 }
-                Item {
-                    id: parkedBarrel
-                    readonly property var grip: parent
-                    x: grip.loosePose ? grip.loosePose.tip.x - grip.x - width / 2 : (parent.width - width) / 2
-                    y: grip.loosePose ? grip.loosePose.tip.y - grip.y : (parent.height - height) / 2
-                    width: 30
-                    height: deck.jackHeadHeight + grip.cordLength
-                    transform: [
-                        Scale { origin.x: parkedBarrel.width / 2; origin.y: grip.loosePose ? 0 : parkedBarrel.height / 2
-                            xScale: grip.paintScale; yScale: xScale },
-                        Rotation { origin.x: parkedBarrel.width / 2; origin.y: grip.loosePose ? 0 : parkedBarrel.height / 2
-                            angle: grip.loosePose?.angle ?? grip.pose?.angle ?? grip.homeAngle }
-                    ]
-                    visible: !grip.speaker && !grip.pulled
-                    MediaDeckJackContactPin {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: -7
-                        visible: !parent.grip.pose && !parent.grip.closedProxy
-                    }
-                    HiFiJackTwinCord {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: deck.jackHeadHeight - 1
-                        height: parent.grip.cordLength + 1
-                        visible: deck.cordsVisible && height > 1 && !deck.closedInternalGrip(modelData) && !deck.hasContinuousPlugCord(modelData)
-                    }
-                    HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
-                    MediaDeckJackAccent {
-                        anchors.fill: parent
-                        pressedPaint: true
-                        visible: internalCordAction.tracedHeads.includes(modelData)
-                                            || deck.cordMateLightsHead(modelData)
-                    }
-                }
             }
-        }
-        Repeater {
-            model: !deck.menuOpen && !deck.cordStowActive && deck.cordsVisible
-                && deck.persistentCordScreen === deck.screen ? deck.persistentCordFrames : []
-            delegate: MediaDeckRubberLead {
-                required property var modelData
-                objectName: "mediaDeckClosedPersistentCord_" + modelData.id
-                anchors.fill: parent
-                z: -1
-                run: CordGeometry.svg(deck.resolveClosedCable(modelData))
-                cordsVisible: deck.cordsVisible
-                startScale: modelData.startScale
-                endScale: modelData.endScale
-                cordRubberEdge: deck.cordRubberEdge
-                cordRubberLight: deck.cordRubberLight
-                cordStrandWidth: deck.cordStrandWidth
-            }
-        }
-        Repeater {
-            model: deck.cordStowActive ? deck.cordStowFrames : []
-            delegate: Item {
-                id: stow
-                required property var modelData
-                objectName: "mediaDeckRetractingCord_" + modelData.id
-                anchors.fill: parent
-                opacity: Math.min(1, deck.cordDeployment * 4)
-                function next(end, mate) {
-                    if (!end.head) return end.point;
-                    const target = mate.head ? end.head.home : mate.point;
-                    const t = deck.cordDeployment;
-                    return Qt.point(target.x + (end.point.x - target.x) * t,
-                        target.y + (end.point.y - target.y) * t);
-                }
-                readonly property point start: next(modelData.a, modelData.b)
-                readonly property point finish: next(modelData.b, modelData.a)
-                MediaDeckRubberLead {
-                    anchors.fill: parent
-                    run: CordGeometry.svg(CordGeometry.solve(stow.start, stow.modelData.a.axis,
-                        stow.finish, stow.modelData.b.axis))
-                    startScale: stow.modelData.startScale
-                    endScale: stow.modelData.endScale
-                    cordsVisible: deck.cordsVisible
-                    startGlow: stow.modelData.startGlow
-                    endGlow: stow.modelData.endGlow
-                    cordRubberEdge: deck.cordRubberEdge
-                    cordRubberLight: deck.cordRubberLight
-                    cordStrandWidth: deck.cordStrandWidth
-                }
-                Repeater {
-                    model: [stow.modelData.a, stow.modelData.b]
-                    delegate: Item {
-                        id: stowingHead
-                        required property var modelData
-                        required property int index
-                        readonly property var head: modelData.head
-                        readonly property point neck: index === 0 ? stow.start : stow.finish
-                        visible: deck.cordsVisible && !!head
-                        width: 30
-                        height: deck.jackHeadHeight
-                        x: neck.x - modelData.axis.x * (head?.depth ?? 0) - width / 2
-                        y: neck.y - modelData.axis.y * (head?.depth ?? 0)
-                        transform: [
-                            Scale { origin.x: 15; origin.y: 0; xScale: stowingHead.head?.scale ?? 1; yScale: xScale },
-                            Rotation { origin.x: 15; origin.y: 0; angle: stowingHead.head?.angle ?? 0 }
-                        ]
-                        HiFiJackPlugFace { anchors.fill: parent }
-                        MediaDeckJackContactPin { anchors.horizontalCenter: parent.horizontalCenter; y: -7 }
-                    }
-                }
-            }
-        }
-        Repeater {
-            model: deck.menuOpen ? [recorderPatchLead]
-                .filter(lead => lead?.desktopPaint && !!lead.run && lead !== plugDragLayer.cableInHand
-                    && !deck.cordStowMasks(lead)) : []
-            delegate: MediaDeckRubberLead {
-                required property var modelData
-                objectName: "mediaDeckFloatingCord_" + modelData.objectName
-                anchors.fill: parent
-                z: -1
-                run: modelData.run
-                pathShift: Qt.point(deck.margins.left, deck.dragScreenTop)
-                startScale: modelData.startScale
-                endScale: modelData.endScale
-                startGlow: modelData.startGlow
-                endGlow: modelData.endGlow
-                heldEnd: modelData.heldEnd
-                cordsVisible: deck.cordsVisible
-                traceMagenta: modelData.traceMagenta
-                cordRubberEdge: deck.cordRubberEdge
-                cordRubberLight: deck.cordRubberLight
-                cordStrandWidth: deck.cordStrandWidth
-            }
-        }
-        MediaDeckRubberLead {
-            id: fullScreenDraggedCord
-            objectName: "mediaDeckFullScreenDraggedCord"
-            anchors.fill: parent
-            readonly property var localLead: plugDragLayer.cableInHand
-            run: deck.menuOpen ? localLead?.run ?? "" : ""
-            pathShift: Qt.point(deck.margins.left, deck.dragScreenTop)
-            startScale: localLead?.startScale ?? 1
-            endScale: localLead?.endScale ?? 1
-            startGlow: localLead?.startGlow ?? "transparent"
-            endGlow: localLead?.endGlow ?? "transparent"
-            heldEnd: localLead?.heldEnd ?? 0
-            cordsVisible: deck.cordsVisible
-            cordRubberEdge: deck.cordRubberEdge
-            cordRubberLight: deck.cordRubberLight
-            cordStrandWidth: deck.cordStrandWidth
         }
         Loader {
             id: movingPlugAssembly
-            active: !!plugDragLayer.grab && (deck.menuOpen
-                || deck.closedInternalGrip(plugDragLayer.grab.housing.objectName))
+            active: !!plugDragLayer.grab && deck.menuOpen
             readonly property var grab: plugDragLayer.grab
             readonly property var pose: plugDragLayer.magnet
                 ? deck.plugFittedPose(grab, plugDragLayer.magnet) : null
@@ -3915,26 +3169,7 @@ PanelWindow {
                         fittedNeck: !!movingPlugAssembly.pose
                         FittedSpeakerShoulder { visible: parent.fittedNeck }
                     }
-                    HiFiJackTwinCord {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: deck.jackHeadHeight - 1
-                        height: (paint.parent.hand?.cordLength ?? 0) + 1
-                        glow: Colors.magenta
-                        visible: deck.cordsVisible && !paint.parent.speaker && height > 1
-                            && !deck.hasContinuousPlugCord(paint.parent.hand?.housing.objectName ?? "")
-                    }
-                    HiFiJackPlugFace {
-                        id: movingBarrel
-                        width: parent.width
-                        height: deck.jackHeadHeight
-                        visible: !paint.parent.speaker
-                    }
-                    MediaDeckJackAccent {
-                        objectName: "mediaDeckPulledJackAccent"
-                        anchors.fill: movingBarrel
-                        pressedPaint: true
-                        visible: movingBarrel.visible
-                    }
+
                 }
             }
         }
@@ -4024,6 +3259,7 @@ PanelWindow {
         }
     }
 
+    readonly property alias deckOutCord: hifiLibraryCord
     MediaDeckApolloSongLibrary {
         id: hifiLibraryCord
         sourceScreen: deck.screen
@@ -5111,8 +4347,7 @@ PanelWindow {
             id: mixerInputPlug
             required property int index
             objectName: "mediaDeckPx6TopInputPlug_" + index
-            readonly property bool sharedCable: index !== 4
-            readonly property var movableJack: legacyJack.item?.hitArea ?? null
+            readonly property bool sharedCable: true
             readonly property var externalCollar: sharedCollar.item?.socket ?? null
             readonly property real scaleFactor: mixerTopJack.scaleFactor
             width: deck.mixerJackPaintWidth
@@ -5139,27 +4374,12 @@ PanelWindow {
                         HiFiJackFixedCollar {
                             id: fixedWeatherCollar
                             levelLight: mixerInputPlug.index !== deck.weatherJackDelegate || deck.wxApolloSongHomeOccupied
-                                ? deck.px6SocketLevel(["empress","weather","radio","library"][mixerInputPlug.index])
+                                ? deck.px6SocketLevel(["empress","weather","radio","library","recorder"][mixerInputPlug.index])
                                 : "idle"
                         }
                     }
                 }
-                Loader {
-                    id: legacyJack
-                    active: !mixerInputPlug.sharedCable
-                    anchors.fill: parent
-                    sourceComponent: HiFiJackAssembly {
-                        rotation: 180
-                        housing: mixerInputPlug
-                        levelLight: deck.px6SocketLevel(["empress","weather","radio","library","recorder"][mixerInputPlug.index])
-                        flipped: true
-                        paintScale: mixerInputPlug.scaleFactor
-                        cordLength: mixerTopJack.cordLength
-                        dragAvailable: mixerInputPlug.pullable
-                        hitName: "mediaDeckPx6SourceJackDrag_" + mixerInputPlug.index
-                        pickerLabel: "PX-6 input " + (5 - mixerInputPlug.index)
-                    }
-                }
+
             }
         }
     }
@@ -5167,59 +4387,6 @@ PanelWindow {
     // The cord artwork connects the same hardware endpoints as the labels.
     // Draw behind the cases, so the lead can pass underneath a chassis on
     // tight layouts without adding surface/input space or touching routing.
-    component SidecarCable: Item {
-        id: localLead
-        anchors.fill: parent
-        property var geometry: null
-        readonly property string run: CordGeometry.svg(geometry)
-        readonly property var crop: CordGeometry.bounds(geometry,
-            8 + 3 * Math.max(startScale, endScale))
-        property color cordRubberEdge: deck.cordRubberEdge
-        property color cordRubberLight: deck.cordRubberLight
-        property real cordStrandWidth: deck.cordStrandWidth
-        property color startGlow: "transparent"
-        property color endGlow: "transparent"
-        property real startScale: 1
-        property real endScale: 1
-        property int heldEnd: 0
-        property bool traceMagenta: internalCordAction.tracedCord === objectName
-        property rect contactShadowClip: Qt.rect(0, 0, 0, 0)
-        z: -0.4
-
-        // Only rasterize the cord's bounding box, not the full deck and
-        // reservation surface. Solving and repainting a moving curve stays
-        // live; neither endpoint nor the click/mask/stow path is simplified.
-        MediaDeckRubberLead {
-            x: localLead.crop.x
-            y: localLead.crop.y
-            width: localLead.crop.width
-            height: localLead.crop.height
-            run: CordGeometry.svg(localLead.geometry, x, y)
-            startScale: localLead.startScale
-            endScale: localLead.endScale
-            heldEnd: localLead.heldEnd
-            cordsVisible: deck.cordsVisible
-            traceMagenta: localLead.traceMagenta
-            startGlow: localLead.startGlow
-            endGlow: localLead.endGlow
-            cordRubberEdge: localLead.cordRubberEdge
-            cordRubberLight: localLead.cordRubberLight
-            cordStrandWidth: localLead.cordStrandWidth
-            contactShadowClip: Qt.rect(localLead.contactShadowClip.x - x,
-                localLead.contactShadowClip.y - y, localLead.contactShadowClip.width,
-                localLead.contactShadowClip.height)
-        }
-    }
-
-    function cablePoint(x, y) { return Qt.point(x, y); }
-    function cablePair(p) { return p.x + " " + p.y; }
-
-    // The moving neck is the endpoint until the body hides it. Hold it a
-    // few pixels inside the painted lip thereafter, not in the hidden room.
-    function mixerCordNeck(point, floating) {
-        return floating ? point : Qt.point(Math.max(deckFrame.x + deckFrame.width - 8, point.x), point.y);
-    }
-
     function mixerSeamPoint(y) {
         return Qt.point(deckFrame.x + deckFrame.width - 7,
             Math.max(deckFrame.y + 13, Math.min(deckFrame.y + deckFrame.height - 13, y)));
@@ -5244,100 +4411,39 @@ PanelWindow {
         return best;
     }
 
-    function leadIntoMissingFit(name, from, axis) {
-        const retreat = patchSockets.retreatFor(name);
-        if (retreat) {
-            const mouth = Qt.point(retreat.point.x - margins.left, retreat.point.y - dragScreenTop);
-            return CordGeometry.solve(from, axis, mouth, retreat.axis);
+    MediaDeckApolloSongRecorder {
+        id: recorderApolloCord
+        sourceScreen: deck.screen
+        hardwareScale: deck.sharedJackScale
+        registry: patchSockets
+        deckOpen: deck.menuOpen
+        dockFace: deck.closedCordLauncherFace
+        replayOwner: receiverReplayPatch
+        liveMode: deck.recorderLiveMode
+        speakerAttached: !deck.unpluggedJacks[mixerHangingSpeaker.objectName]
+        homePainted: recorderTopJack.visible && deck.menuOpen
+            && recorderTopJack.x + recorderTopJack.width / 2 < deckFrame.x
+        homeRow: ({
+            id:initialSocket, home:firstId, angle:180, role:"out", painted:homePainted,
+            visible:homePainted && deck.recorderControlsReady,
+            point:Qt.point(deck.margins.left + recorderTopJack.x + recorderTopJack.width / 2,
+                deck.dragScreenTop + recorderTopJack.y + recorderTopJack.height),
+            jointPoint:deck.paintedJackLip(recorderReplayCollar),
+            coveredContact:deck.menuOpen && !homePainted
+                ? deck.localRetreatPoint(Qt.point(deck.margins.left + recorderTopJack.x + recorderTopJack.width / 2,
+                    deck.dragScreenTop + recorderTopJack.y + recorderTopJack.height)) : null,
+            closedLauncherRect:dockSide(false)
+        })
+        secondHomeRow: {
+            const mount = deck.mixerSourcePlugItems[4];
+            const row = deck.px6VisualSocket(mount,mount?.externalCollar,"in");
+            return row ? Object.assign({},row,{closedLauncherRect:dockSide(true)}) : null;
         }
-        return leadIntoCase(from, axis, from, false);
-    }
-
-    function leadIntoCase(from, fromAxis, rest, inHand) {
-        const lip = nearestCableSeam(rest);
-        const depth = inHand ? 0 : 9;
-        // Keep the selected surface tied to the mount, not to the pointer.
-        // An inward screen point and its outward normal describe the lip.
-        const mouth = Qt.point(lip.x + lip.nx * depth, lip.y + lip.ny * depth);
-        return CordGeometry.solve(from, fromAxis, mouth, Qt.point(-lip.nx, -lip.ny));
-    }
-
-    SidecarCable {
-        id: recorderPatchLead
-        objectName: "mediaDeckPx7ToPx6Cable"
-        heldEnd: deck.cordHeldEnd(stowHeads)
-        startGlow: deck.plugCordGlow(recorderExposed ? recorderTopJack.objectName
-            : mixerExposed && !receiverReplayPatch.requiresSocket ? "mediaDeckPx6TopInputPlug_4" : "")
-        endGlow: recorderExposed && mixerExposed && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRouteReady)
-            ? deck.plugCordGlow("mediaDeckPx6TopInputPlug_4") : "transparent"
-        readonly property bool desktopPaint: !!deck.floatingJacks[recorderTopJack.objectName]
-            || !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
-        readonly property var stowHeads: recorderExposed
-            ? [recorderTopJack.objectName, mixerExposed && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute) ? "mediaDeckPx6TopInputPlug_4" : ""]
-            : ["mediaDeckPx6TopInputPlug_4", ""]
-        visible: !!run && !desktopPaint && !deck.cordStowMasks(recorderPatchLead)
-            && !(beingPulled && fullScreenPlugPreview.visible)
-        readonly property real recorderX: recorderTopJack.x + recorderTopJack.width / 2
-        readonly property real mixerX: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
-        readonly property bool recorderExposed: deck.plugEndpointVisible(recorderTopJack.objectName,
-            recorderTopJack.visible && recorderX < deckFrame.x)
-        readonly property bool mixerExposed: deck.plugEndpointVisible("mediaDeckPx6TopInputPlug_4",
-            mixerTopJack.visible && mixerX >= deckFrame.x + deckFrame.width)
-        readonly property bool beingPulled: plugDragLayer.grab?.housing.objectName === recorderTopJack.objectName
-            || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_4"
-        z: beingPulled && recorderExposed && mixerExposed ? 99 : -0.4
-        startScale: deck.sharedJackScale
-        endScale: deck.sharedJackScale
-        geometry: {
-            if (receiverReplayPatch.slot >= 0 && !receiverReplayPatch.recorderRoute
-                    && patchSockets.hasFit(recorderTopJack.objectName)) {
-                // The routed cord comes out of the physical PX-7 home and
-                // ends at the strain relief of the side-seated movable head.
-                const grip = deck.jackGestureFor(recorderTopJack.objectName);
-                if (!grip) return null;
-                const from = deck.cablePoint(recorderX,
-                    recorderTopJack.y + (recorderTopJack.cordLength + 1) * deck.sharedJackScale);
-                const homeAxis = patchSockets.normal(grip.homeAngle);
-                const inHand = plugDragLayer.grab === grip || plugDragLayer.grab?.housing === recorderTopJack;
-                const socket = patchSockets.liveFit(recorderTopJack.objectName);
-                if (!socket && !inHand)
-                    return deck.leadIntoMissingFit(recorderTopJack.objectName, from, homeAxis);
-                const tip = inHand ? plugDragLayer.aimTip : patchSockets.fittedSeat(socket, grip.paintScale, false);
-                const axis = patchSockets.normal(inHand ? plugDragLayer.paintAngle : socket.angle);
-                const neck = deck.cablePoint(tip.x - deck.margins.left + axis.x * grip.neckDepth,
-                    tip.y - deck.dragScreenTop + axis.y * grip.neckDepth);
-                return CordGeometry.solve(from, homeAxis, neck, axis);
-            }
-            if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute && !recorderExposed) return null;
-            if (!recorderExposed && !mixerExposed && deck.mixerSlide <= 0) return null;
-            const start = deck.plugDragOffset(recorderTopJack.objectName);
-            const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
-            const recorderY = recorderTopJack.y + (recorderTopJack.cordLength + 1) * deck.sharedJackScale;
-            const mixerY = mixerTopJack.y + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor;
-            const from = deck.cablePoint(recorderX + start.x, recorderY + start.y);
-            const to = deck.mixerCordNeck(deck.cablePoint(mixerX + end.x, mixerY + end.y),
-                !!deck.floatingJacks["mediaDeckPx6TopInputPlug_4"]
-                || plugDragLayer.grab?.housing.objectName === "mediaDeckPx6TopInputPlug_4");
-            const fromAxis = deck.plugExitVector(recorderTopJack.objectName);
-            const toAxis = deck.plugExitVector("mediaDeckPx6TopInputPlug_4");
-            if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute) {
-                if (receiverReplayPatch.slot < 0) return null;
-                if (!receiverSocketBank.visible || deck.receiverReveal < 0.95)
-                    return deck.leadIntoCase(from, fromAxis, Qt.point(recorderX, recorderY), beingPulled);
-                const receiver = receiverSocketBank.socketCenter(receiverReplayPatch.slot);
-                return CordGeometry.solve(from, fromAxis, receiver, Qt.point(1, 0));
-            }
-            if (!mixerExposed && patchSockets.hasFit("mediaDeckPx6TopInputPlug_4"))
-                return deck.leadIntoMissingFit("mediaDeckPx6TopInputPlug_4", from, fromAxis);
-            if (!mixerExposed && recorderExposed)
-                return CordGeometry.solve(from, fromAxis,
-                    deck.mixerSeamPoint(mixerY), Qt.point(1, 0));
-            if (!recorderExposed)
-                return patchSockets.hasFit(recorderTopJack.objectName)
-                    ? deck.leadIntoMissingFit(recorderTopJack.objectName, to, toAxis)
-                    : deck.leadIntoCase(to, toAxis, Qt.point(mixerX, mixerY), beingPulled);
-            return CordGeometry.solve(from, fromAxis, to, toAxis);
-        }
+        firstOutputPicker: deck.recorderControlsReady && !!rightSidePanel.item?.transport
+        onPickFirstOutput: deck.toggleRecorderOutputPicker()
+        cordsVisible: deck.cordsVisible
+        routeOccluder: deck.externalCordChassis
+        routeOccluderCorner: deck.externalCordChassisCorner
     }
 
     MediaDeckReceiverSourcePatches { id: receiverSourcePatches }
@@ -5508,27 +4614,15 @@ PanelWindow {
         z: 1
         visible: recorderTab.visible
 
-        HiFiJackAssembly {
+        Item {
             width: 30
             height: deck.jackHeadHeight + recorderTopJack.cordLength
             transformOrigin: Item.TopLeft
             scale: deck.sharedJackScale
-            paintScale: deck.sharedJackScale
-            id: recorderJackAssembly
-            levelLight: deck.px7PlaybackSocketLevel
-            housing: recorderTopJack
-            flipped: true
-            cordLength: recorderTopJack.cordLength
-            dragAvailable: deck.recorderControlsReady && recorderTopJack.visible
-            pickerAvailable: !!rightSidePanel.item?.transport
-            barrelName: "mediaDeckRecorderTopJackPlug"
-            grainName: "mediaDeckRecorderTopJackGrain"
-            cordName: "mediaDeckRecorderTopJackCord"
-            shadowName: "mediaDeckPx7JackContactShadow"
-            glowName: "mediaDeckPx7JackOutputHoverAccent"
-            hitName: "mediaDeckPx7OutputJack"
-            pickerLabel: "Choose PX-7 playback output"
-            onPickOutput: deck.toggleRecorderOutputPicker()
+            HiFiJackFixedCollar {
+                id: recorderReplayCollar
+                levelLight: recorderApolloCord.sourceAttached ? deck.px7PlaybackSocketLevel : "idle"
+            }
         }
     }
 

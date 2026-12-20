@@ -87,6 +87,7 @@ Item {
             clip: cassette.frontOn
             Image {
                 width: face.width; height: face.height
+                objectName: "mediaCassetteFrontShell"
                 visible: cassette.frontOn
                 source: !cassette.frontOn ? "" : Qt.resolvedUrl(cassette.cassettePalette === "retro-apollo"
                     ? "../assets/media/mp3-retro-apollo-cassette-front.svg" : "../assets/media/mp3-apollo-cassette-front.svg")
@@ -111,20 +112,42 @@ Item {
                 sourceSize: Qt.size(512,512)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                cache: false
-                visible: status === Image.Ready
+                cache: cassette.frontOn
+                visible: !cassette.frontOn && status === Image.Ready
+            }
+            // Draw front-on sleeve art around, not across, the real aperture.
+            // These four clipped views share the same cached local source and scale.
+            Repeater {
+                model: cassette.frontOn && cassette.artworkReady ? [
+                    Qt.rect(0, 0, 202, 29.7), Qt.rect(0, 55.3, 202, 35.7),
+                    Qt.rect(0, 29.7, 70.7, 25.6), Qt.rect(131.3, 29.7, 70.7, 25.6)
+                ] : []
+                delegate: Item {
+                    required property rect modelData
+                    x: modelData.x; y: modelData.y
+                    width: modelData.width; height: modelData.height
+                    clip: true
+                    Image {
+                        x: -parent.modelData.x; y: -parent.modelData.y
+                        width: 202; height: 91
+                        source: cover.source
+                        sourceSize: cover.sourceSize
+                        fillMode: Image.PreserveAspectCrop
+                    }
+                }
             }
         }
         // Preserve all approved hardware and printed markings above custom art.
         Image {
             anchors.fill: parent
-            source: Qt.resolvedUrl("../assets/media/mp3-cassette-label-hardware.svg")
+            source: Qt.resolvedUrl(cassette.frontOn ? "../assets/media/mp3-cassette-label-hardware-front.svg"
+                : "../assets/media/mp3-cassette-label-hardware.svg")
             visible: cassette.artworkReady
         }
         // The window clips the actual two wound rolls, not fake linear bars.
         Rectangle {
             x: 99.7; y: 58.7; width: 60.6; height: 25.6
-            color: "#e8e4eb"
+            color: cassette.frontOn ? "transparent" : "#e8e4eb"
             clip: true
             Repeater {
                 model: [cassette.supplyRadius, cassette.takeupRadius]

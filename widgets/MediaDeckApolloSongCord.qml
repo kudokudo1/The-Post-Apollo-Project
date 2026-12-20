@@ -268,7 +268,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     focusable: false
     color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
+    // Let the compositor put true fullscreen above cord paint and input.
+    WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadRegion { head: a }

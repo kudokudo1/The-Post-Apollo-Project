@@ -17,6 +17,7 @@ MediaDeckPxNativeDetachWindow {
     property rect accessoryThroat: Qt.rect(0,0,0,0)
     readonly property int faceTop: upperBand
     readonly property alias accessoryHost: accessories
+    readonly property alias shadowHost: backdrop
     implicitWidth: Math.max(1,panelWidth) + leftBand + rightBand
     implicitHeight: Math.max(1,panelHeight) + nameplateHeight + upperBand + lowerBand
     property var body: null
@@ -65,6 +66,13 @@ MediaDeckPxNativeDetachWindow {
     Binding { target: host.faceHost; property: "anchors.bottomMargin"; value: host.lowerBand }
     color: "transparent"
 
+    // Native casts live under the physical face and outside its input mask.
+    Item {
+        id: backdrop
+        parent: host.faceHost.parent
+        anchors.fill: parent
+        z: -1
+    }
     Item {
         id: accessories
         anchors.fill: parent

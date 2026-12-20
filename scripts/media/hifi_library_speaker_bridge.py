@@ -1,4 +1,4 @@
-"""Disposable-only bridge: exact Receiver monitor into a private PX-6 LIB strip."""
+"""Disposable-only bridge: exact Receiver monitor into a private PX-6 strip strip."""
 import os
 
 from hifi_deck_out import CHANNELS, LINK, PORT, process_client, serial, sink
@@ -18,23 +18,25 @@ class PrivateLibrarySpeakerBridge:
             raise ValueError("Choose an explicit speaker in the private PX-6 session")
         self.mix, self.speaker = mix, speaker
 
+    strip = "lib"
+
     def plan(self, entries, receiver):
         mix, speaker = self.mix, self.speaker
         if (speaker.process.poll() is not None
-                or mix.processes["lib"].poll() is not None):
-            raise ValueError("PX-6 LIB or speaker owner stopped")
+                or mix.processes[self.strip].poll() is not None):
+            raise ValueError("PX-6 strip or speaker owner stopped")
         target = exact_sink(entries, speaker.serial, fixture=True)
-        lib = sink(entries, mix.input_name("lib"))
+        lib = sink(entries, mix.input_name(self.strip))
         bus = sink(entries, mix.speaker_name)
-        capture = node(entries, mix.input_name("lib") + "-capture", "Stream/Input/Audio")
-        send = node(entries, mix.input_name("lib") + "-playback", "Stream/Output/Audio")
+        capture = node(entries, mix.input_name(self.strip) + "-capture", "Stream/Input/Audio")
+        send = node(entries, mix.input_name(self.strip) + "-playback", "Stream/Output/Audio")
         final_cap = node(entries, speaker.recv_name, "Stream/Input/Audio")
         final_send = node(entries, speaker.send_name, "Stream/Output/Audio")
-        if (not all(process_client(entries, n, mix.processes["lib"].pid) for n in (capture, send))
+        if (not all(process_client(entries, n, mix.processes[self.strip].pid) for n in (capture, send))
                 or not all(process_client(entries, n, speaker.process.pid) for n in (final_cap, final_send))
-                or signature(lib) != mix.capture["lib"] or signature(bus) != mix.speaker
-                or signature(send) != mix.playback["lib"] or signature(target) != speaker.dest):
-            raise ValueError("Exact PX-6 LIB or chosen speaker identity changed")
+                or signature(lib) != mix.capture[self.strip] or signature(bus) != mix.speaker
+                or signature(send) != mix.playback[self.strip] or signature(target) != speaker.dest):
+            raise ValueError("Exact PX-6 strip or chosen speaker identity changed")
 
         def wired(src, dst, monitor=False):
             a = ports(entries, src["id"], "out", monitor=monitor)
@@ -43,7 +45,7 @@ class PrivateLibrarySpeakerBridge:
             touched = [pair for pair in edges if pair[0] in a.values()
                        or (monitor and pair[1] in b.values())]
             if len(touched) != 2 or set(touched) != wanted:
-                raise ValueError("LIB does not reach the pinned speaker exclusively")
+                raise ValueError("PX-6 strip does not reach the pinned speaker exclusively")
             return set(a.values()) | set(b.values())
 
         edges = [(e["info"]["output-port-id"], e["info"]["input-port-id"])

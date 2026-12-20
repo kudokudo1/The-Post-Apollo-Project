@@ -2303,8 +2303,15 @@ PanelWindow {
             return !!port?.screen && !!deck?.screen && (port.screen === deck.screen
                 || (!!port.screen.name && port.screen.name === deck.screen.name));
         }
+        // The lazy App Control window does not publish its socket until first
+        // mount. This row gives only its own launcher a closed visual mouth.
+        readonly property var unopenedAppPort: {
+            const output = appControlMountBindings.output ?? shellRoot.screen;
+            return {id:"app-control:usb-c", connector:"usb-c", screen:output,
+                point:Qt.point(-1,-1), visible:false, outward:Qt.point(0,-1)};
+        }
         readonly property var ports: [cameraWindow.usbCPatchPort, shelfWindow.usbCPatchPort,
-            appControlHost.window?.usbCPatchPort,
+            appControlHost.window?.usbCPatchPort?.screen ? appControlHost.window.usbCPatchPort : unopenedAppPort,
             bayPort(cpuPlusAudioPatch), bayPort(apolloAudioPatch), bayPort(socialAudioPatch),
             weatherStationWindow.usbCPatchPort].filter(p => !!p).map(p => Object.assign({}, p, {launcherFace: closedOwnerFace(p)}))
         Binding {

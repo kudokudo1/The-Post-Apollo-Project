@@ -743,6 +743,7 @@ Item {
                         hideMoldedBottomShadow: circularMoldedFace
                         deepRoundMoldedSocket: circularMoldedFace
                         moldedSemanticPress: circularMoldedFace
+                        redDismissPress: backKey
                         beanMoldedFace: !circularMoldedFace
                         beanFacesLeft: modelData.key === "Y"
                         beanArcAroundNeighbor: beanMoldedFace

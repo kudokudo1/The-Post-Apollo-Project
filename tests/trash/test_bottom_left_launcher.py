@@ -494,7 +494,7 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
             'label: "×"', 'destructive: false',
             'idleFillColor: Colors.black', 'hoverFillColor: Colors.yellow',
             'hoverForegroundColor: Colors.red',
-            'pressedFillColor: Colors.red', 'pressedForegroundColor: Colors.black',
+            'pressedFillColor: Colors.magenta', 'pressedForegroundColor: Colors.black',
             'idleSoftGlowColor: Colors.red', 'hoverSoftGlowColor: Colors.red',
             'idleWideGlowColor: Colors.red', 'hoverWideGlowColor: Colors.red',
             'contentGlowPressedOpacity: 1.0',

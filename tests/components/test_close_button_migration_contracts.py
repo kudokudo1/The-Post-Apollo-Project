@@ -59,7 +59,7 @@ assert "id: removeButton" in identity and 'label: "X"' in identity
 for key in (
     'label: "×"', "height: width * 16 / 17",
     "hoverFillColor: Colors.yellow", "hoverForegroundColor: Colors.red",
-    "pressedFillColor: Colors.red", "pressedForegroundColor: Colors.black",
+    "pressedFillColor: Colors.magenta", "pressedForegroundColor: Colors.black",
     "contentGlowPressedOpacity: 1.0",
     "softGlowPressedOpacity: 1.0",
     "wideGlowPressedOpacity: 1.0",

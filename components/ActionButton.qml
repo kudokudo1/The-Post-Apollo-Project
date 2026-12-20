@@ -82,7 +82,7 @@ Rectangle {
     property bool circularMoldedFace: false
     property bool shadeRoundMoldedFace: false
     property bool roundMoldedRimGlow: false
-    property color roundMoldedOuterGlowColor: activeBorderColor
+    property color roundMoldedOuterGlowColor: redDismissHeld ? Colors.red : activeBorderColor
     property bool hideMoldedBottomShadow: false
     property color moldedLeftSocketLip: "transparent"
     property bool moldedLeftSocketHoverFollowsRim: false
@@ -134,6 +134,10 @@ Rectangle {
     // Red actions have their own filled-state recipe. Close × and specialized
     // controls may explicitly opt out; normal-face selectors stay separate.
     property bool redActionFace: !normalFace && Qt.colorEqual(accentColor, Colors.red)
+    // A non-destructive dismiss gesture travels in magenta but emits red.
+    // Opt in by action, never by the label or exterior hue.
+    property bool redDismissPress: false
+    readonly property bool redDismissHeld: redDismissPress && !destructive && available && pressed
     // Ordinary actions sample an outline, never a filled shadow surface.
     // Red actions and explicitly wide/composite recipes retain their original
     // broad halos by default. Specialized callers may explicitly opt out.
@@ -296,7 +300,7 @@ Rectangle {
         : idleFillColor
 
     readonly property color foregroundColor:
-        moldedKeyUnpowered || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
+        moldedKeyUnpowered || redDismissHeld || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
         : keepAvailableLabelInks && available ? idleForegroundColor
         : pressed
         ? (moldedInksActive ? (destructive ? destructiveColor : Colors.black) : pressedForegroundColor)
@@ -309,7 +313,8 @@ Rectangle {
         : idleForegroundColor
 
     readonly property color activeBorderColor:
-        moldedSemanticPress && moldedRimFeedbackActive ? contentGlowColor
+        redDismissHeld && moldedSemanticPress ? pressedFillColor
+        : moldedSemanticPress && moldedRimFeedbackActive ? contentGlowColor
         : pressed
         ? pressedBorderColor
         : cursorPrimaryNotActivated
@@ -332,7 +337,8 @@ Rectangle {
         : idleBorderWidth
 
     readonly property color stateContentGlowColor:
-        pressed
+        redDismissHeld ? Colors.red
+        : pressed
         ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (destructive ? destructiveColor : Colors.magenta) : pressedContentGlowColor)
         : cursorPrimaryNotActivated
         ? keyboardSelectedContentGlowColor
@@ -342,7 +348,8 @@ Rectangle {
         ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
 
-    readonly property color contentGlowColor: keepAvailableLabelInks && available
+    readonly property color contentGlowColor: redDismissHeld ? Colors.red
+        : keepAvailableLabelInks && available
         ? idleContentGlowColor : stateContentGlowColor
 
     readonly property real stateContentGlowOpacity:
@@ -363,7 +370,8 @@ Rectangle {
         : stateContentGlowOpacity
 
     readonly property color softGlowColor:
-        pressed
+        redDismissHeld ? Colors.red
+        : pressed
         ? pressedSoftGlowColor
         : cursorPrimaryNotActivated
         ? keyboardSelectedSoftGlowColor
@@ -391,7 +399,8 @@ Rectangle {
         : stateSoftGlowOpacity
 
     readonly property color wideGlowColor:
-        pressed
+        redDismissHeld ? Colors.red
+        : pressed
         ? pressedWideGlowColor
         : cursorPrimaryNotActivated
         ? keyboardSelectedWideGlowColor
@@ -595,7 +604,9 @@ Rectangle {
                     objectName: "moldedActionKeyFace"
                     radius: actionButton.circularMoldedFace ? width/2 : 0
                     antialiasing: actionButton.circularMoldedFace
-                    color: !actionButton.moldedMaterialLocked
+                    color: actionButton.redDismissHeld && actionButton.moldedSemanticPress
+                        ? Qt.tint(actionButton.plasticMaterial.base, Qt.alpha(actionButton.pressedFillColor, 0.36))
+                        : !actionButton.moldedMaterialLocked
                         && (actionButton.selected || actionButton.hovered || actionButton.pressed)
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
                     // Shade the surface from the same color as the cap.

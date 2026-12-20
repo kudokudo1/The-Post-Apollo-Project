@@ -267,6 +267,7 @@ Item {
                     label: "CANCEL"
                     labelPixelSize: 10
                     accentColor: Colors.red
+                    redDismissPress: true
                     onLeftClicked: ZellijScrollSettings.cancel()
                 }
                 GohuText {

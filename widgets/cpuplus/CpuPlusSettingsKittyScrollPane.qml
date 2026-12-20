@@ -253,6 +253,7 @@ Item {
                     label: "CANCEL"
                     labelPixelSize: 10
                     accentColor: Colors.red
+                    redDismissPress: true
                     onLeftClicked: KittyScrollSettings.cancel()
                 }
                 GohuText {

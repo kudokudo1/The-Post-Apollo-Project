@@ -441,6 +441,7 @@ Item {
                     label: "CANCEL"
                     labelPixelSize: 9
                     accentColor: Colors.red
+                    redDismissPress: true
                     trackLabelGlowLocally: true
                     available: !categoryPane.busy
                     onLeftClicked: categoryPane.clearDraft()

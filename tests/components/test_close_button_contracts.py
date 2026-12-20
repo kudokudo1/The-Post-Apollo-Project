@@ -52,8 +52,8 @@ assert "RectangularShadow {" not in CLOSE
 expected_colors = {
     "idleFillColor": "Colors.black",
     "hoverFillColor": "Colors.yellow",
-    "pressedFillColor": "Colors.red",
-    "idleForegroundColor": "Colors.red",
+    "pressedFillColor": "Colors.magenta",
+    "idleForegroundColor": "Colors.white",
     "hoverForegroundColor": "Colors.red",
     "pressedForegroundColor": "Colors.black",
     "idleBorderColor": "Colors.red",

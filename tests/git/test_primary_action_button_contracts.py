@@ -241,7 +241,7 @@ for token in (
     "hoverFillColor: Colors.yellow",
     "hoverForegroundColor: Colors.red",
     "hoverBorderColor: Colors.red",
-    "pressedFillColor: Colors.red",
+    "pressedFillColor: Colors.magenta",
     "pressedForegroundColor: Colors.black",
     "pressedBorderColor: Colors.black",
     "trackLabelGlowLocally: true",

@@ -273,6 +273,7 @@ Item {
                     label: "CANCEL"
                     labelPixelSize: 10
                     accentColor: Colors.red
+                    redDismissPress: true
                     onLeftClicked: ScrollModeSettings.cancel()
                 }
                 GohuText {

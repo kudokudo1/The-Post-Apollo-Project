@@ -7,6 +7,34 @@ QtObject {
     property var rows: []
     property var reservations: ({})
 
+    // Rebuilding a descriptor allocates a new JS object even when its seat,
+    // role and owner have not changed. Only publish real geometry changes:
+    // the consumers may read that same geometry when computing their poses.
+    function publishGeometry(next) {
+        const count = next.length;
+        if (rows.length === count) {
+            let equal = true;
+            for (let i = 0; i < count && equal; ++i) {
+                const old = rows[i], incoming = next[i];
+                if (old === incoming) continue;
+                if (!old || !incoming) { equal = false; break; }
+                const keys = Object.keys(incoming);
+                if (Object.keys(old).length !== keys.length) { equal = false; break; }
+                for (const key of keys) {
+                    if (!Object.prototype.hasOwnProperty.call(old,key)) { equal = false; break; }
+                    const a = old[key], b = incoming[key];
+                    if (a === b) continue;
+                    if (key === "coveredContact" && a && b && a.point === b.point && a.axis === b.axis)
+                        continue;
+                    equal = false;
+                    break;
+                }
+            }
+            if (equal) return;
+        }
+        rows = next;
+    }
+
     // Audio uses accepted two-head claims, never an approach snap or cursor state.
     property var audioCableClaims: ({})
     function publishAudioCable(id, token, a, b) {

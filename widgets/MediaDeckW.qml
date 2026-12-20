@@ -2869,14 +2869,20 @@ PanelWindow {
     MediaDeckVisualPatchRegistry {
         id: patchSockets
     }
+    QtObject {
+        id: patchGeometry
+        property var candidate: []
+        onCandidateChanged: patchSockets.publishGeometry(candidate)
+    }
     Binding {
-        target: patchSockets
-        property: "rows"
+        target: patchGeometry
+        property: "candidate"
         value: deck.visiblePatchSockets()
         // Publish one coherent snapshot after the layout's child anchors
         // settle, rather than re-solving every attached cord between writes.
-        // Outside the slide, pointer/drop consumers still update immediately.
-        delayed: Math.abs(deck.receiverReveal - (deck.receiverBayOpen ? 1 : 0)) > .000001
+        // The final frame invalidates the same anchors as the slide. Wait
+        // through its layout pass too; only publish ordered, real changes.
+        delayed: true
     }
     function patchSocketId(housing) {
         if (housing === jackHousing) return "hifi:deck-out";

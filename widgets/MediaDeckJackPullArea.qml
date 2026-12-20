@@ -6,6 +6,7 @@ MouseArea {
     property Item pointerSpace: parent
     property bool pickerAvailable: false
     property bool cordMiddleAvailable: false
+    property bool cordMiddleDoubleAvailable: false
     property bool pickupAllowed: true
     property real pickupMinY: 0
     property real pullThreshold: 5
@@ -16,6 +17,7 @@ MouseArea {
     signal pullEnded(point position, bool dropped)
     signal pickOutput()
     signal cordMiddleClicked()
+    signal cordMiddleDoubleClicked()
 
     QtObject {
         id: contact
@@ -59,6 +61,12 @@ MouseArea {
     }
     onCanceled: finish()
     onEnabledChanged: { if (!enabled) finish(); }
+    onDoubleClicked: mouse => {
+        // Leave existing left/right behavior alone; accept only the cable
+        // double-middle gesture so it does not emit another single click.
+        mouse.accepted = mouse.button === Qt.MiddleButton && cordMiddleAvailable && cordMiddleDoubleAvailable;
+        if (mouse.accepted) cordMiddleDoubleClicked();
+    }
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput();
         else if (mouse.button === Qt.MiddleButton && cordMiddleAvailable) cordMiddleClicked();

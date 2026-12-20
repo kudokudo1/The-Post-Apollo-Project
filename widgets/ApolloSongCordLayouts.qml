@@ -19,6 +19,7 @@ Scope {
     property var rosterTransaction: null
     property int rosterWaits: 0
     property var rosterAdded: []
+    property bool rosterAttached: false
     property bool loading: worker.running || !!rosterTransaction
     property string notice: ""
     property var preview: null
@@ -54,11 +55,14 @@ Scope {
         try {
             const roster = Inventory.planRoster(preview, screens);
             if (roster) {
+                if (roster.attached && gearWorkspace?.attachedRestoreSafe !== true)
+                    throw Error("Attached restores require idle audio. Nothing moved.");
                 rosterTransaction = gearWorkspace?.beginLooseRoster(roster,screens) ?? null;
-                if (!rosterTransaction) throw Error("Saved loose cords don't fit this output; nothing moved");
+                if (!rosterTransaction) throw Error("A saved socket is occupied, protected, or unavailable; nothing moved");
                 rosterWaits=0;
                 rosterAdded=roster.add.map(cord => cord.id);
-                notice="RESTORING LOOSE CORDS…";
+                rosterAttached=roster.attached;
+                notice="RESTORING CORDS…";
                 settlement.start();
                 return true;
             }
@@ -74,9 +78,9 @@ Scope {
         }
     }
 
-    // Startup applies only a complete saved loose roster from My Default.
-    // Protected stock must already match. No auto-seat, monitor substitution,
-    // gear creation after a user action, or any write to the saved store.
+    // Protected stock must already match. Attached additions are limited to
+    // exact passive idle-audio reservations. No monitor substitution, gear
+    // creation after a user action, or writes to the saved store.
     Timer {
         id: startupRead
         interval: 600
@@ -130,13 +134,15 @@ Scope {
         interval: 50
         repeat: true
         onTriggered: {
-            const done = Inventory.rosterMatches(layouts.preview, layouts.screens, layouts.rosterAdded);
-            if (!done && ++layouts.rosterWaits < 24) return;
+            const safe = !layouts.rosterAttached || layouts.gearWorkspace?.attachedRestoreSafe === true;
+            const done = safe && Inventory.rosterMatches(layouts.preview, layouts.screens, layouts.rosterAdded);
+            if (!done && safe && ++layouts.rosterWaits < 24) return;
             stop();
             layouts.rosterTransaction.finish(done);
             layouts.rosterTransaction=null;
             layouts.rosterAdded=[];
-            layouts.notice=done ? "Loose cable roster restored" : "Could not restore the exact roster; layout was rolled back";
+            layouts.rosterAttached=false;
+            layouts.notice=done ? "Cable roster restored" : "Could not restore the exact roster; layout was rolled back";
             if (layouts.startupSettling) {
                 layouts.startupSettling=false;
                 layouts.startupNotice=done ? "My Default restored" : "My Default could not be restored exactly. Startup layout kept.";

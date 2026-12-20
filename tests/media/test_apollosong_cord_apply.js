@@ -74,7 +74,12 @@ test("Factory and named rosters may add or remove only exact unconnected spawned
         assert.deepEqual([...named.remove],[loose.cordId]);
         assert.equal(named.add[0].id,absent.id);
         const wired={...absent,ends:[{head:absent.ends[0].head,socket:"input",status:"ready"},absent.ends[1]]};
-        assert.throws(()=>c.planRoster(preview(stock.rec,wired),[screen]),/attached or unavailable/);
+        assert.throws(()=>c.planRoster(preview(stock.rec,wired),[screen]),/separately/);
+        const append=c.planRoster(preview(stock.rec,loose.rec,wired),[screen]);
+        assert.equal(append.attached,true);
+        assert.equal(append.add[0].id,wired.id);
+        const hidden={...wired,ends:[{...wired.ends[0],status:"covered-socket"},wired.ends[1]]};
+        assert.throws(()=>c.planRoster(preview(stock.rec,loose.rec,hidden),[screen]),/unavailable/);
         loose.rec={...loose.rec,ends:[{head:loose.rec.ends[0].head,socket:"input",status:"ready"},loose.rec.ends[1]]};
         assert.throws(()=>c.planRoster(preview(stock.rec),[screen]),/Unplug the extra/);
         assert.equal(stock.commits+loose.commits,0);

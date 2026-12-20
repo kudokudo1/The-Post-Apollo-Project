@@ -105,7 +105,7 @@ function restrictReach(anchor, moving, length) {
 
 // Re-drape the same slack between the unmodified outlets. Preserve both
 // initial tangent handles and use a shared tangent at the shifted midpoint.
-function drape(route, length, width, height) {
+function drape(route, length, width, height, preferredSide = 0) {
     if (!route || !(length > 0)) return route;
     const measured = routeLength(route);
     if (Math.abs(measured-length) <= .6) return route;
@@ -134,9 +134,13 @@ function drape(route, length, width, height) {
         return at(hi);
     }
     let x = -dy/span, y = dx/span;
-    if (y < -.18 || (Math.abs(y) <= .18 && ((route.mid.x < width/2) !== (x > 0)))) {
-        x = -x; y = -y;
-    }
+    const naturallyLeft = y < -.18 || (Math.abs(y) <= .18
+        && ((route.mid.x < width/2) !== (x > 0)));
+    // A continuous physical lay should not change sides as the chord crosses
+    // the gravity heuristic. Existing callers can still request a fresh lay.
+    let side = preferredSide || (naturallyLeft ? -1 : 1);
+    x *= side;
+    y *= side;
     const room = v => {
         const rx = Math.abs(x)<.001 ? Infinity : ((x*v>0 ? width-4 : 4)-route.mid.x)/(x*v);
         const ry = Math.abs(y)<.001 ? Infinity : ((y*v>0 ? height-4 : 4)-route.mid.y)/(y*v);
@@ -144,11 +148,11 @@ function drape(route, length, width, height) {
     };
     let high = Math.min(length,room(1));
     if (high < (length-span)*.45 && room(-1) > high) {
-        high = Math.min(length,room(-1)); x = -x; y = -y;
+        high = Math.min(length,room(-1)); x = -x; y = -y; side = -side;
     }
     const at = offset => {
         const shift = p => ({x:p.x+x*offset,y:p.y+y*offset});
-        return Object.assign({},route,{c1:shift(route.c1),mid:shift(route.mid),c2:shift(route.c2)});
+        return Object.assign({},route,{c1:shift(route.c1),mid:shift(route.mid),c2:shift(route.c2),slackSide:side});
     };
     if (high <= .01) return route;
     if (routeLength(at(high)) < length) return at(high);

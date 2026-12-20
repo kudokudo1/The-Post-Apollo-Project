@@ -140,6 +140,7 @@ Scope {
     readonly property var receiverRow: ({
         id:receiverSocketKey, home:receiverPlugKey, point:receiverPoint, jointPoint:receiverLip,
         angle:90, role:"control", visible:receiverExposed, speakerClear:false,
+        coverProvider:deckWindow,
         closedLauncherRect:dockOnSource && !deckOpen ? deckLauncherFace : null,
         coveredContact:!receiverExposed
             ? Cord.ownedLauncherPaint(deckLauncherFace, dockScreen, sourceScreen,

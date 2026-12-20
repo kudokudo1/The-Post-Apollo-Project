@@ -145,8 +145,13 @@ PanelWindow {
     // Docked PX-6 hardware retracts under the real right-hand deck seam.
     // This is a paint-only host declaration; it creates no closed socket.
     function cordCoverFor(socketId) {
-        if (!menuOpen || sideMixerOpen || px6Detached || !screen
-                || !socketId.startsWith("px6:") || externalCordChassis.width <= 0) return null;
+        if (!menuOpen || !screen || externalCordChassis.width <= 0) return null;
+        if (socketId.startsWith("receiver:")) {
+            if (receiverReveal >= .995) return null;
+            return {owner: deck, screen, face: externalCordChassis, edge: "bottom",
+                    corner: externalCordChassisCorner};
+        }
+        if (sideMixerOpen || px6Detached || !socketId.startsWith("px6:")) return null;
         const bottomMounted = [mixerAuxOut.patchId, mixerCueOut.patchId,
             mixerMixOut.patchId, mixerPatchIn.patchId].includes(socketId);
         return {owner: deck, screen, face: externalCordChassis, edge: bottomMounted ? "bottom" : "right",

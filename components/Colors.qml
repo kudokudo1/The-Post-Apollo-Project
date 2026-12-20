@@ -16,6 +16,22 @@ QtObject {
     readonly property color black: "#1B0623"
     readonly property color dark: "#16051F"
 
+    // Shared volume glow ramp. The dock reads actual amplified percent;
+    // a local control can map its own travel to this color-only domain.
+    function volumeGlow(percent) {
+        if (percent <= 125) return cyan;
+        if (percent <= 165) return mixVolumeInk(cyan, orange, (percent - 125) / 40);
+        if (percent <= 250) return mixVolumeInk(orange, magenta, (percent - 165) / 85);
+        if (percent <= 300) return mixVolumeInk(magenta, red, (percent - 250) / 50);
+        return red;
+    }
+
+    function mixVolumeInk(low, high, t) {
+        return Qt.rgba(low.r + (high.r - low.r) * t,
+            low.g + (high.g - low.g) * t,
+            low.b + (high.b - low.b) * t, 1);
+    }
+
     // Shared molded finish for Shelf and the default Media Deck housing.
     readonly property color joystickFaceGray: "#777a80"
     readonly property var shelfPlastic: ({base:"#301C3A", edge:"#584363", highlight:"#907B9D", recess:"#0B0610"})

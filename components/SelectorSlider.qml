@@ -22,6 +22,10 @@ Rectangle {
     property bool standardInteractionInk: true
     // Opt-in from the PX-6 bank only; do not restyle other sliders.
     property bool quietVerticalGripLight: false
+    readonly property real px6TravelLevel: !quietVerticalGripLight || maximumValue <= minimumValue ? 0
+        : (clampedValue(stepPreviewActive ? pendingStepValue : currentValue) - minimumValue)
+            / (maximumValue - minimumValue)
+    readonly property color px6LevelInk: Colors.volumeGlow(px6TravelLevel * 300)
     property color interactionHoverColor: Colors.yellow
     function gripInk(hovered, pressed, resting, oldPress) {
         if (!standardInteractionInk) return pressed ? oldPress : resting;
@@ -722,7 +726,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: Math.max(0, slot.radius - 2)
-                visible: slider.enabledSlider && slider.verticalGrooveGlowColor.a > 0
+                visible: slider.enabledSlider && !slider.quietVerticalGripLight && slider.verticalGrooveGlowColor.a > 0
                 color: slider.verticalGrooveGlowColor
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
@@ -732,6 +736,21 @@ Rectangle {
                     GradientStop { position: 0.74; color: Qt.alpha(verticalGrooveLight.color, 0.34) }
                     GradientStop { position: 1; color: Qt.alpha(verticalGrooveLight.color, 0.08) }
                 }
+            }
+
+            // PX-6 paint follows the visible gain thumb, not the meter.
+            // The recessed metal stays visible on both sides of this narrow line.
+            Rectangle {
+                objectName: "selectorPx6TrackLevel"
+                width: Math.max(0, slot.width - 2.5)
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.min(slot.height - 1.5, Math.max(1.5, thumb.y + thumb.height / 2))
+                height: Math.max(0, slot.height - y - 1.5)
+                radius: width / 2
+                color: slider.px6LevelInk
+                opacity: .28 + .72 * slider.px6TravelLevel
+                visible: slider.quietVerticalGripLight && slider.slimVerticalTrack && slider.enabledSlider
+                    && slider.px6TravelLevel > 0
             }
 
             RectangularShadow {
@@ -877,8 +896,7 @@ Rectangle {
             RectangularShadow {
                 id: thumbGlow
                 objectName: "selectorVerticalHandleGlow"
-                visible: !slider.unpoweredMoldedSlider
-                    && (!slider.quietVerticalGripLight || slider.enabledSlider)
+                visible: !slider.unpoweredMoldedSlider && !slider.quietVerticalGripLight
                 readonly property bool gripEngaged: dragArea.pressed || dragArea.containsMouse
 
                 x: thumb.x
@@ -892,14 +910,10 @@ Rectangle {
                 }
                 z: 2
                 readonly property bool illuminatedTrack: slider.verticalGrooveGlowColor.a > 0
-                spread: slider.quietVerticalGripLight ? (gripEngaged ? 4 : 2)
-                    : illuminatedTrack ? (dragArea.pressed ? 7 : 5) : (dragArea.pressed ? 3 : 5)
-                opacity: slider.quietVerticalGripLight ? (gripEngaged ? .26 : .18)
-                    : illuminatedTrack ? (dragArea.pressed ? 0.86 : dragArea.containsMouse ? 0.78 : 0.43)
+                spread: illuminatedTrack ? (dragArea.pressed ? 7 : 5) : (dragArea.pressed ? 3 : 5)
+                opacity: illuminatedTrack ? (dragArea.pressed ? 0.86 : dragArea.containsMouse ? 0.78 : 0.43)
                     : (dragArea.pressed ? 0.42 : 0.62)
-                color: slider.quietVerticalGripLight
-                    ? slider.gripInk(dragArea.containsMouse, dragArea.pressed, Colors.cyan, Colors.magenta)
-                    : illuminatedTrack ? (dragArea.pressed ? slider.handlePressedGlowColor
+                color: illuminatedTrack ? (dragArea.pressed ? slider.handlePressedGlowColor
                         : dragArea.containsMouse ? slider.interactionHoverColor : slider.handleGlowColor)
                     : slider.handlePressedGlowColor.a > 0
                         ? (dragArea.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor)
@@ -945,10 +959,15 @@ Rectangle {
                 scale: dragArea.pressed ? 0.97 : 1.0
                 readonly property color restingInk: slider.handleGradientEnabled
                     ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
-                color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.yellow)
+                // PX-6 feedback is confined to the physical thumb. The level-colored
+                // edge also carries keyboard focus instead of a track-sized box.
+                readonly property bool poweredIdle: slider.quietVerticalGripLight
+                    && slider.enabledSlider && !thumbGlow.gripEngaged
+                color: slider.gripInk(dragArea.containsMouse, dragArea.pressed,
+                    poweredIdle ? Qt.tint(restingInk, Qt.alpha(slider.px6LevelInk, .29)) : restingInk, Colors.yellow)
                 border.width: 1
-                border.color: slider.quietVerticalGripLight && slider.enabledSlider && !thumbGlow.gripEngaged
-                    ? Qt.tint(restingInk, Qt.alpha(Colors.cyan, .26))
+                border.color: poweredIdle
+                    ? Qt.tint(restingInk, Qt.alpha(slider.px6LevelInk, slider.activeFocus ? 1 : .91))
                     : slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.orange)
 
                 gradient: slider.facetedJoystickGrip ? finish : null
@@ -1530,7 +1549,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         z: 12
-        visible: !slider.rangeMode
+        visible: !slider.rangeMode && !slider.quietVerticalGripLight
             && (slider.indexPilot || slider.numericMode)
             && slider.activeFocus && !slider.unpoweredMoldedSlider
         color: "transparent"

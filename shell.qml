@@ -1967,6 +1967,7 @@ PanelWindow {
                 // Bind the Settings format buttons to the already-mounted
                 // dock Clock rather than duplicating the format preference.
                 dockClock: clockDock
+                usbCPatchTopReservation: systemMonitorLead.topReservationFor(timewWindow)
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 keyboardActive: !relationshipFocus.active
                 relationshipFocusModeActive: relationshipFocus.active
@@ -2296,6 +2297,8 @@ PanelWindow {
         // Dedicated mounts export the same descriptor as generic bays. This
         // is the socket roster, not the factory-cord roster below.
         readonly property var nativePorts: [
+            modulePort(timewWindow.usbCPatchPort, shellRoot.screen,
+                shellRoot.widgetLauncherFace(clockDock, shellRoot, false)),
             modulePort(cameraWindow.usbCPatchPort, shellRoot.screen,
                 shellRoot.widgetLauncherFace(cameraDock, shellRoot, false)),
             modulePort(shelfWindow.usbCPatchPort, bottomCenterTrayWindow.screen,

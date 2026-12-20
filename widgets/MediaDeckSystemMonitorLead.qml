@@ -65,10 +65,10 @@ PanelWindow {
     readonly property var fitRetreat: patchRegistry?.retreatFor(plugKey) ?? null
     readonly property bool homeAvailable: !(patchRegistry?.reservedBy(socketKey) ?? "")
     readonly property bool restsAtLauncher: !hasFit && mixerGrip.launcherParked
-        && (tuckedRemoteSeat || !!providerLooseTail)
+        && (tuckedRemoteSeat || !!providerLooseTail || closedLauncherHead)
     readonly property real restingAngle: fitted ? fittedSocket.angle
         : restsAtLauncher ? mixerGrip.dockPark.angle
-        : providerLooseTail ? 90 : mixerGrip.physicalPark?.angle ?? 90
+        : closedLauncherHead ? closedMixerContact.angle : providerLooseTail ? 90 : mixerGrip.physicalPark?.angle ?? 90
     readonly property real currentAngle: mixerPlugPulled
         ? (patchRegistry?.contactAngle(mixerGrip.magnet, mixerGrip.drawAngle) ?? mixerGrip.drawAngle)
         : restingAngle
@@ -201,11 +201,20 @@ PanelWindow {
     property string lastPairOutput: ""
     onVerifiedHomePairChanged: if (verifiedHomePair) lastPairOutput = sourceScreen?.name ?? ""
     readonly property bool sameDockOutput: !!sourceScreen && dockScreen === sourceScreen
-    readonly property var closedPairRoute: deckWindow?.menuOpen !== true && mixerWindow?.menuOpen !== true
-        && hasMixerPlug && homeAvailable && !hasFit && !freeRun && sameDockOutput
+    readonly property bool closedPairProven: deckWindow?.menuOpen !== true && mixerWindow?.menuOpen !== true
+        && hasMixerPlug && homeAvailable && !hasFit && !sourcePlugLoose && !sourcePlugInHand
+        && (!mixerGrip.parked || mixerGrip.pressed) && sameDockOutput
         && (!mixerWindow?.screen || mixerWindow.screen === sourceScreen)
         && lastPairOutput !== "" && lastPairOutput === sourceScreen?.name
+    readonly property var closedPairRoute: closedPairProven
         ? CordGeometry.launcherRun(deckLauncherFace, mixerLauncherFace, sourceScreen) : null
+    readonly property var closedMixerContact: CordGeometry.closedLauncherContact(
+        mixerLauncherFace, dockScreen, sourceScreen, !!closedPairRoute, closedPairRoute?.a ?? null,
+        deckWindow?.cordsVisible !== false, mixerGrip.pressed || mixerPlugPulled)
+    readonly property bool closedLauncherHead: !!closedMixerContact
+    readonly property var closedHeadRun: closedLauncherHead && closedPairRoute
+        ? CordGeometry.solve(closedPairRoute.a, CordGeometry.routeStartAxis(closedPairRoute),
+            movingMixerMouth, plugAxis) : null
 
     // A seated head does not move when Hi-Fi closes. Only its far run
     // disappears under the launcher. A loose head visually retracts on close
@@ -243,10 +252,13 @@ PanelWindow {
     }
     readonly property bool paintsClosed: closingToHost && pointOnSource(closedSource)
     readonly property bool paintsPlug: mixerPlugVisible || paintsClosed
-    readonly property bool mixerPlugVisible: (directRoute || !!providerLooseTail) && hasMixerPlug
+    readonly property bool mixerPlugVisible: (directRoute || !!providerLooseTail || closedLauncherHead) && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
-        : hasFit ? Qt.point(-1, -1) : tuckedRemoteSeat && mixerGrip.launcherParked
+        : hasFit ? Qt.point(-1, -1) : closedLauncherHead
+            ? (mixerGrip.launcherParked ? mixerGrip.launcherSeat
+                : Qt.point(closedMixerContact.point.x, closedMixerContact.point.y))
+            : tuckedRemoteSeat && mixerGrip.launcherParked
             ? mixerGrip.launcherSeat : providerLooseTail
             ? (mixerGrip.launcherParked ? mixerGrip.launcherSeat
                 : Qt.point(providerLooseTail.b.x + mixerGrip.neckDepth, providerLooseTail.b.y))
@@ -392,7 +404,7 @@ PanelWindow {
                 overlay.movingMixerMouth.y - 4 * endScale * overlay.plugAxis.y) : overlay.destinationPoint
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
-        readonly property var geometry: overlay.closedPairRoute ?? (overlay.providerLooseTail
+        readonly property var geometry: overlay.closedHeadRun ?? overlay.closedPairRoute ?? (overlay.providerLooseTail
             ? CordGeometry.solve(overlay.providerLooseTail.a, overlay.providerLooseTail.launcherOutward,
                 overlay.movingMixerMouth, overlay.plugAxis) : null) ?? (overlay.underOpenDeck
             ? CordGeometry.underCase(sourceJoin, overlay.sourceAxis, destinationJoin, overlay.plugAxis, overlay.deckChassis)
@@ -434,7 +446,7 @@ PanelWindow {
                 objectName: overlay.weatherLink ? "weatherStationPulledRadioPlugContactPin" : "apolloMixerPulledSystemPlugContactPin"
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -7
-                visible: (overlay.mixerPlugPulled || mixerGrip.parked || !!overlay.providerLooseTail)
+                visible: (overlay.mixerPlugPulled || mixerGrip.parked || (overlay.closedLauncherHead && mixerGrip.launcherParked) || !!overlay.providerLooseTail)
                     && !mixerGrip.magnet && !overlay.fitted
             }
             MediaDeckJackBarrel {
@@ -522,7 +534,9 @@ PanelWindow {
             return Qt.point(Math.min(screen.width - tipClearance - 1, Math.max(parkingWidth + 1, x)),
                 Math.min(screen.height - parkingHeight / 2 - 1, Math.max(parkingHeight / 2 + 1, y)));
         }
+        property var grabbedLauncherContact: null
         onPullArmed: {
+            grabbedLauncherContact = overlay.closedMixerContact;
             traceTimer.stop();
             finishReturn();
             lifecycle.begin({
@@ -556,9 +570,16 @@ PanelWindow {
         }
         onPullEnded: (position, dropped) => {
             const release = lifecycle.finish(overlay.plugKey, overlay.sourceScreen, dropped);
+            const dockContact = grabbedLauncherContact;
+            grabbedLauncherContact = null;
             if (!release) return;
             const tip = release.tip;
             const candidate = release.candidate;
+            if (dockContact && !candidate) {
+                if (CordGeometry.returnedToLauncher(position, dockContact)) launcherParking.clearParking();
+                else launcherParking.park(release);
+                return;
+            }
             if (overlay.providerLooseTail && !candidate) {
                 const face = overlay.mixerLauncherFace;
                 const stays = tip.y > face.y + face.height + 10

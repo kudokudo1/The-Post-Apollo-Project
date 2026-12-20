@@ -50,10 +50,13 @@ PanelWindow {
         return !!paintScreen && !!point && Number.isFinite(point.x) && Number.isFinite(point.y)
             && point.x >= 0 && point.y >= 0 && point.x < paintScreen.width && point.y < paintScreen.height;
     }
+    readonly property bool launcherCordFromTop: widgetId === "cherry"
+    readonly property point launcherCordAxis: Qt.point(0, launcherCordFromTop ? -1 : 1)
     readonly property point launcherRetreat: {
         if (!launcherOnDeckScreen) return Qt.point(-1, -1);
         const face = launcherFace;
-        const mouth = Cord.launcherMouth(face, {x: face.x + face.width / 2,
+        const mouth = launcherCordFromTop ? Cord.launcherTopMouth(face, launcherScreen)
+            : Cord.launcherMouth(face, {x: face.x + face.width / 2,
             y: face.y + face.height}, launcherScreen, true);
         return mouth ? Qt.point(mouth.point.x, mouth.point.y) : Qt.point(-1, -1);
     }
@@ -102,7 +105,7 @@ PanelWindow {
         ? deckWindow.patchRegistry : null
     function withRetreat(row) {
         const adoptable = !hostVisible && launcherOnDeckScreen && launcherRetreat.x >= 0;
-        return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: Qt.point(0, 1),
+        return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: launcherCordAxis,
             closedLauncherOwner: adoptable ? widgetId : "",
             closedLauncherRect: adoptable ? launcherFace : null});
     }
@@ -209,7 +212,7 @@ PanelWindow {
         speakerClear: bay.speakerOutput
     }
 
-    readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen) : null
+    readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen, launcherCordFromTop) : null
     readonly property bool launcherFreeHead: !!launcherTail && output.attached
         && !tail.hasForeignSeat && !tail.parked
     // Hidden geometry is presentation only; reservations survive this layer.
@@ -345,7 +348,7 @@ PanelWindow {
             if (!socketIdentity || !bay.paintScreen) return null;
             const retreat = hasForeignSeat ? bay.registry?.retreatFor?.(plugId)
                 : !bay.hostVisible && bay.launcherRetreat.x >= 0
-                    ? {point: bay.launcherRetreat, axis: Qt.point(0, 1)} : null;
+                    ? {point: bay.launcherRetreat, axis: bay.launcherCordAxis} : null;
             const socket = seated;
             const d = socket ? direction(socket.angle) : null;
             const p = socket ? contact(socket) : null;

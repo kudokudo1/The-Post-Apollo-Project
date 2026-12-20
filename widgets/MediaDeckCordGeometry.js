@@ -87,7 +87,21 @@ function launcherMouth(face, toward, screen, bottomOnly = false) {
 }
 
 // A loose cable peeks out below the launcher, not from an invented jack.
-function launcherTail(face, screen) {
+function launcherTopMouth(face, screen) {
+    if (!screen || !face || face.width < 14 || face.height < 12) return null;
+    const point = {x: face.x + face.width / 2, y: face.y + 1};
+    return point.x >= 4 && point.x < screen.width - 4 && point.y >= 24 && point.y < screen.height - 4
+        ? {point, outward: {x: 0, y: -1}} : null;
+}
+
+function launcherTail(face, screen, fromTop = false) {
+    if (fromTop) {
+        const lip = launcherTopMouth(face, screen);
+        if (!lip) return null;
+        const side = lip.point.x + 16 < screen.width - 4 ? 1 : -1;
+        return solve(lip.point, lip.outward,
+            {x: lip.point.x + 16 * side, y: lip.point.y - 20}, {x: -side, y: 0});
+    }
     const mouth = launcherMouth(face, {x: face.x + face.width / 2, y: face.y + face.height}, screen, true);
     if (!screen || !face || face.width < 14 || face.height < 12) return null;
     const x = face.x + face.width / 2, y = face.y + face.height;

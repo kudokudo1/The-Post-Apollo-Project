@@ -106,3 +106,35 @@ function commitApply(entries) {
     }
     return entries.length;
 }
+
+function planRoster(preview, screens) {
+    if (!preview?.visualOnly || !Array.isArray(preview.cords))
+        throw Error("Preview a layout before applying it");
+    const snapshot = collect(false,screens).layout.cords;
+    const existing = new Map(snapshot.map(c => [c.id,c]));
+    const desired = new Map(preview.cords.map(c => [c.id,c]));
+    if (existing.size !== snapshot.length || desired.size !== preview.cords.length)
+        throw Error("Cord IDs must be unique");
+    const remove = snapshot.filter(c => !desired.has(c.id));
+    const add = preview.cords.filter(c => !existing.has(c.id));
+    if (!remove.length && !add.length) return null;
+    const loose = e => !e.socket && !e.unplaced && [e.x,e.y,e.angle].every(Number.isFinite);
+    if (remove.some(c => c.origin !== "spawned" || !c.ends.every(loose)))
+        throw Error("Unplug the extra spawned cord before replacing this layout; nothing moved");
+    if (add.some(c => c.origin !== "spawned" || c.ends.length !== 2
+            || !c.ends.every(e => loose(e) && e.status === "ready")))
+        throw Error("Saved attached or unavailable cords require a separate restore; nothing moved");
+    // Revalidate every retained cable with the exact same transaction
+    // checker. Roster edits cannot combine with an in-place reseat yet.
+    const retained = preview.cords.filter(c => existing.has(c.id));
+    if (prepareApply({visualOnly:true,cords:[...retained,...remove]},screens).length)
+        throw Error("Restore the loose roster separately from changing existing seats; nothing moved");
+    return {remove:remove.map(c => c.id), add, outputKey};
+}
+
+function rosterMatches(preview, screens, added) {
+    try {
+        return prepareApply(preview,screens).length === 0 && added.every(id =>
+            [...live].some(cord => cord.cordId === id && cord.layoutNewLooseFits()));
+    } catch (_) { return false; }
+}

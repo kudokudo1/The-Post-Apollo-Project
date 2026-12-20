@@ -4,10 +4,11 @@
 Factory, My Default or saved presets. The inventory reads actual claims and
 parked poses. It flags a stock loose end with no observed pose as unplaced.
 **Apply Preview** can restore seats and parked poses (and ST/MONO) on the same
-existing spawned cord inventory. The entire operation is refused for a moving
-cord, a changed stock/audio cord, a different inventory or output, or a
-conflicting/unknown changed seat. An exact unchanged stock/audio seat stays
-untouched. No playback, capture, or audio route is started by applying.
+spawned cord inventory. It can also recreate saved loose wires or remove loose
+extra wires, including Factory's original roster. Changing a roster and moving
+retained cords are separate transactions. An exact unchanged stock/audio seat
+stays untouched; a changed one, missing display, active drag or conflict
+prevents the entire transaction. Applying never starts audio.
 
 - **Factory Layout** is an immutable stock snapshot exported by the shared
   ApolloSong owner. It is not a writable label, file or preset in this store.
@@ -27,13 +28,14 @@ The shared owner re-reads actual cord/port identities immediately before Apply.
 It rolls back the full visual change if any exact typed reservation fails.
 The operation does not dispatch the plug release signal or call route owners.
 
-Automatic My Default startup restore is deliberately not enabled here. Startup
-must safely recreate the selected saved gear roster, identify the exact output
-and validate actual socket availability and ownership without waiting forever
-for a panel that may stay closed. Factory and named previews already work
-independently. Changing the number/types of owned cords, or re-patching stock
-audio sockets, remains a separate operation rather than silently replacing an
-existing route or writing over My Default.
+On startup only explicitly saved **My Default** is considered. The controller
+waits for actual output and stock ownership evidence. It can recreate a loose
+spawned roster, never attach a saved cable, claim an absent display, take over
+an existing gear session, or move a stock contact. If evidence does not arrive
+before the readiness deadline, the startup layout is kept and the Mixer
+reports why it did not restore. With no saved My Default, no startup write or
+restore is attempted. A saved selection and its named presets are never
+rewritten by a load or fallback.
 
 Portable store/preview verification:
 

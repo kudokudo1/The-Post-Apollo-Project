@@ -141,9 +141,14 @@ PanelWindow {
     // Only the visual Gear workspace opts in. Stock/audio owners are
     // allowed to match a preview unchanged, never modified by Apply.
     property bool layoutCanRestore: false
+    property bool layoutRosterFrozen: false
     property var layoutCanFit: null
     property var layoutClaimsSnapshot: null
     property var layoutRestoreClaims: null
+    function layoutNewLooseFits() {
+        return [a,b].every(plug => !plug.socketKey && known({point:plug.restSeat})
+            && plug.layoutParkingFits(plug.restSeat,plug.restAngle));
+    }
     function layoutMotionActive() { return a.layoutMoving || b.layoutMoving; }
     function makeVisualRestore(mode, ends) {
         if (!layoutCanRestore || captured || layoutMotionActive() || !sourceScreen) return null;
@@ -529,7 +534,7 @@ PanelWindow {
         readonly property bool pickedOrPaintable: pulled || (parked || launcherHandle || !!looseHome || !!savedLoosePose || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
-        pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.portPolicy?.busy()
+        pickupAllowed: lead.cordsVisible && !lead.layoutRosterFrozen && lead.captured===null && !lead.portPolicy?.busy()
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
         cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
         onPickOutput: lead.pickFirstOutput()

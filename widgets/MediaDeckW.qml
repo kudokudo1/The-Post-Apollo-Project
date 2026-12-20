@@ -8177,8 +8177,12 @@ PanelWindow {
                         : deck.opticalDiscKind
                     discArtwork: opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
                     spindleAngle: deck.opticalSpindleAngle
-                    spinning: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
-                        && opticalTransport.activeSeat && opticalMpd.playbackState === "play"
+                    motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                    motorSeatKey: opticalTransport.seat
+                        ? JSON.stringify([opticalTransport.seat.route, opticalTransport.seat.epoch,
+                            opticalTransport.seat.queueId, opticalTransport.seat.ref.id]) : ""
+                    motorMode: opticalTransport.ejecting ? "eject"
+                        : opticalTransport.activeSeat ? opticalMpd.playbackState : "stop"
                     Component {
                         id: seatedOpticalArtwork
                         MediaFormatIcon {

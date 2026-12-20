@@ -3794,8 +3794,8 @@ PanelWindow {
         }
     }
 
-    // Keep the original under-face stacking slot on return. The four
-    // Optical guide objects move as one set, not a second drawn dock rail.
+    // Optical rails stay in the Hi-Fi under-face dock slot. The opener,
+    // not the guide hardware, travels with the detached case.
     Item { id: opticalDockGuides }
     // One physical profile: this same dimensions object paints each module's
     // paired guides and determines whether that chassis can be accepted.
@@ -3814,13 +3814,10 @@ PanelWindow {
             readonly property bool mixerSide: index >= 4 && !opticalSide
             readonly property bool extendsRight: mixerSide || opticalSide
             readonly property Item panel: opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
-            readonly property var opticalHost: opticalSide && deck.opticalDetached ? opticalNativeHost.item : null
-            readonly property bool carried: !!opticalHost?.shadowHost
-            parent: carried ? opticalHost.shadowHost : opticalSide ? opticalDockGuides : deck.contentItem
-            readonly property int gap: opticalSide ? (carried ? deck.sideMixerGap : deck.opticalRevealGap)
+            parent: opticalSide ? opticalDockGuides : deck.contentItem
+            readonly property int gap: opticalSide ? deck.opticalRevealGap
                 : mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
-            readonly property real bodyTop: carried ? opticalHost.faceTop
-                : opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
+            readonly property real bodyTop: opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
             readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
             readonly property bool lower: index % 4 >= 2
             readonly property bool companion: index % 2 === 1
@@ -3832,31 +3829,13 @@ PanelWindow {
             readonly property int companionThickness: deck.nativeDockGuideProfile.companion
             readonly property int pairGap: deck.nativeDockGuideProfile.gap
             readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
-            x: (carried ? opticalHost.leftBand - gap
-                : extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
+            x: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
             y: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - height)
             width: gap + seatOverlap * 2
             height: companion ? companionThickness : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
-            visible: (opticalSide ? (carried ? opticalHost.visible : panel.visible && !deck.opticalDetached)
-                : panel.status === Loader.Ready)
+            visible: (opticalSide ? panel.visible : panel.status === Loader.Ready)
                 && !!deck.nativeDockGuideFit(gap, bodyHeight)
-            // A dark receiving slot marks the true dock lip. The metal
-            // itself is on the detached case; this mark has no input region.
-            Rectangle {
-                parent: opticalSide ? deckFrame.contentItem : null
-                objectName: opticalSide ? recorderSlideLink.objectName + "DockRecess" : ""
-                x: parent ? parent.width - width : 0
-                y: deck.opticalTop - deckFrame.y + (!recorderSlideLink.lower ? recorderSlideLink.edgeInset
-                    : deck.opticalHeight - recorderSlideLink.edgeInset - height)
-                width: 4
-                height: recorderSlideLink.height
-                radius: 1.5
-                visible: recorderSlideLink.carried && recorderSlideLink.visible
-                color: deck.housingMaterial.recess
-                border.width: 1
-                border.color: Qt.alpha(deck.housingMaterial.highlight, .44)
-            }
             Rectangle {
                 x: 0
                 y: 2

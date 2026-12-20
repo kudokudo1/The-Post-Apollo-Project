@@ -5372,17 +5372,22 @@ PanelWindow {
                     }
                 }
 
-                // A shallow seat wraps the fixed-diameter Select cap.
-                // Keep the shoulder quiet so the outer rotary still reads separately.
+                // Fixed metal foot around the axial cap. Keep its footprint
+                // inside the old seat so the rotary ring retains its clearance.
                 Rectangle {
+                    id: px6DialPedestal
                     objectName: "mediaDeckPx6SelectorCapCrescent"
                     anchors.centerIn: parent
                     width: px6Dial.centerDiameter + 2.5
                     height: width
                     radius: width / 2
-                    color: "#1b111f"
-                    border.width: .55
-                    border.color: "#6a536d"
+                    border.width: .65
+                    border.color: "#5f4b63"
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#89758b" }
+                        GradientStop { position: .37; color: "#453449" }
+                        GradientStop { position: 1; color: "#201623" }
+                    }
                 }
 
                 Item {
@@ -5414,28 +5419,39 @@ PanelWindow {
                     }
                 }
 
-                Rectangle {
+                Item {
                     id: px6DialDish
                     objectName: "mediaDeckPx6SelectorDish"
                     anchors.centerIn: parent
                     width: px6Dial.centerDiameter
                     height: width
-                    radius: width / 2
                     property real axialTravel: px6DialSelect.engaged ? 1 : 0
+                    readonly property real proudHeight: 1.8 - .9 * axialTravel
                     Behavior on axialTravel { NumberAnimation { duration: 70; easing.type: Easing.OutCubic } }
-                    color: "#3b2b3f"
-                    gradient: Gradient {
-                        // Keep the seam narrow; pressure deepens it instead of
-                        // shrinking either the pale face or its hit target.
-                        GradientStop { position: 0; color: Qt.rgba(.24, .17, .26, .9 + .1 * px6DialDish.axialTravel) }
-                        GradientStop { position: .52; color: "#25182a" }
-                        GradientStop { position: 1; color: "#5a465d" }
+
+                    // Fixed sidewall shows below the cap at rest and remains
+                    // visible when the cap makes its short press stroke.
+                    Rectangle {
+                        objectName: "mediaDeckPx6SelectorCapWall"
+                        x: (parent.width - width) / 2
+                        y: 1.25
+                        width: pushFace.width
+                        height: width
+                        radius: width / 2
+                        border.width: .65
+                        border.color: "#392b3d"
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#65556a" }
+                            GradientStop { position: .68; color: "#53435a" }
+                            GradientStop { position: 1; color: "#28202f" }
+                        }
                     }
 
                     Rectangle {
+                        id: pushFace
                         objectName: "mediaDeckPx6SelectorPushFace"
                         x: (parent.width - width) / 2
-                        y: (parent.height - height) / 2 + .6 * px6DialDish.axialTravel
+                        y: (parent.height - height) / 2 - px6DialDish.proudHeight
                         width: Math.max(0, parent.width - 1.6)
                         height: width
                         radius: width / 2
@@ -5444,16 +5460,16 @@ PanelWindow {
                         border.color: Qt.tint("#9d879f", Qt.rgba(.21, .12, .24,
                             .16 + .38 * px6DialDish.axialTravel))
                         border.width: .55
-                    }
 
-                    PlasticGrain {
-                        objectName: "mediaDeckPx6SelectorMatteGrain"
-                        anchors.fill: parent
-                        anchors.margins: 1.2
-                        circularClip: true
-                        strength: 0.10
-                        density: 0.075
-                        mottleStrength: 0.02
+                        PlasticGrain {
+                            objectName: "mediaDeckPx6SelectorMatteGrain"
+                            anchors.fill: parent
+                            anchors.margins: .5
+                            circularClip: true
+                            strength: 0.10
+                            density: 0.075
+                            mottleStrength: 0.02
+                        }
                     }
                 }
 

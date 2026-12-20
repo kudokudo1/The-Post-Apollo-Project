@@ -2219,6 +2219,7 @@ PanelWindow {
     MediaDeckWidgetPatchBay {
         id: cpuPlusAudioPatch
         widgetId: "cpu-plus"
+        usbCEnabled: true
         separateSpeaker: true
         launcherScreen: shellRoot.screen
         launcherFace: shellRoot.widgetLauncherFace(cpuButton, shellRoot, false)
@@ -2235,6 +2236,50 @@ PanelWindow {
         value: socialAudioPatch.socketRows.concat(cherryAudioPatch.socketRows,
             forestAudioPatch.socketRows, hospitalAudioPatch.socketRows, apolloAudioPatch.socketRows,
             cpuPlusAudioPatch.socketRows)
+    }
+
+    Binding {
+        target: weatherStationWindow
+        property: "usbCPatchTopReservation"
+        value: systemMonitorLead.topReservationFor(weatherStationWindow)
+    }
+    Scope {
+        id: externalUsbCLeads
+        readonly property var deck: sharedMediaDock.systemMonitorDeck
+        function bayPort(bay) {
+            const a = bay.usbCAngle;
+            return {id:bay.widgetId + ":usb-c", connector:"usb-c", screen:bay.sourceScreen,
+                point:bay.usbCAnchor, visible:bay.usbCVisible,
+                outward:Qt.point(a === -90 ? 1 : a === 90 ? -1 : 0, a === 180 ? -1 : a === 0 ? 1 : 0)};
+        }
+        function supportsScreen(port) {
+            return !!port?.screen && !!deck?.screen && (port.screen === deck.screen
+                || (!!port.screen.name && port.screen.name === deck.screen.name));
+        }
+        readonly property var ports: [cameraWindow.usbCPatchPort, shelfWindow.usbCPatchPort,
+            appControlHost.window?.usbCPatchPort,
+            bayPort(cpuPlusAudioPatch), bayPort(apolloAudioPatch), bayPort(socialAudioPatch),
+            weatherStationWindow.usbCPatchPort].filter(p => !!p)
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "externalUsbCPorts"
+            when: !!target
+            value: externalUsbCLeads.ports
+        }
+        // Fixed delegates keyed by ID: toggling a host never duplicates or recreates its lead.
+        Variants {
+            model: ["camera:usb-c","shelf:usb-c","app-control:usb-c","cpu-plus:usb-c",
+                "apollo-mixer:usb-c","social:usb-c","weather:usb-c"]
+            MediaDeckUsbCLead {
+                required property string modelData
+                readonly property var port: externalUsbCLeads.ports.find(p=>p.id===modelData)
+                cordId: "factory-" + modelData
+                sourceScreen: externalUsbCLeads.supportsScreen(port) ? externalUsbCLeads.deck.screen : null
+                registry: sourceScreen ? externalUsbCLeads.deck.digitalCordRegistry : null
+                hardwareScale: externalUsbCLeads.deck?.baseJackScale ?? .8
+                initialSocket: modelData
+            }
+        }
     }
 
     // ===== BOTTOM-CENTER SYSTEM TRAY + SHELF DOCK ================

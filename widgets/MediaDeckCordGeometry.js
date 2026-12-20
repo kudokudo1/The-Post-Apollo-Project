@@ -16,7 +16,19 @@ function looseHang(origin, screen, sleeve, span) {
     return {tip:{x,y:Math.max(6,Math.min(screen.height-sleeve-6,origin.y-Math.max(26,sleeve*.6)))},angle:0};
 }
 
-function solve(a, aOut, b, bOut) {
+function smoothUnit(value) {
+    const t = Math.max(0, Math.min(1, value));
+    return t*t*(3-2*t);
+}
+function snapTension(distance) {
+    return smoothUnit((26-distance)/13);
+}
+function cordTension(a,b,seating) {
+    const stretch = smoothUnit((Math.hypot(a.x-b.x,a.y-b.y)-420)/780);
+    return 1-(1-Math.max(0,Math.min(1,seating)))*(1-stretch);
+}
+
+function solve(a, aOut, b, bOut, tension = 0) {
     if (!a || !b || ![a.x, a.y, b.x, b.y].every(Number.isFinite))
         return null;
     const dx = b.x - a.x, dy = b.y - a.y;
@@ -41,13 +53,15 @@ function solve(a, aOut, b, bOut) {
     const gravity = Math.min(13, Math.abs(dx) * 0.058, distance * 0.11);
     const rawBow = (dot(u, normal) + dot(v, normal)) * lift * 0.7 + normal.y * gravity;
     const bound = Math.min(45, distance * 0.32);
-    const bow = Math.max(-bound, Math.min(bound, rawBow));
+    const stiffness = Math.max(0, Math.min(1, tension));
+    const bow = Math.max(-bound, Math.min(bound, rawBow)) * (1-.82*stiffness);
     const mid = offset({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}, normal, bow);
 
     // When a connector faces away, honor its tangent without projecting a
     // long loop behind the plug. Both cubic halves share the exact center
     // tangent and handle length, so there's no kink as the cord moves.
-    const endHandle = alignment => Math.min(57, distance * (0.245 + 0.085 * alignment));
+    const endHandle = alignment => Math.min(57, distance * (0.245 + 0.085 * alignment))
+        * (1-.64*stiffness*(1-alignment)/2);
     const middleHandle = Math.min(63, distance * 0.16);
     const c0 = offset(a, u, endHandle(dot(u, axis)));
     const c1 = offset(mid, axis, -middleHandle);

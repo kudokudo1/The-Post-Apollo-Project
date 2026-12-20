@@ -28,6 +28,7 @@ Scope {
         ApolloSongLooseGear {
             required property var modelData
             unit: modelData
+            deckWindow: workspace.deck
         }
     }
     Variants {

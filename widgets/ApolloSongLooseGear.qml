@@ -52,12 +52,15 @@ PanelWindow {
         }
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent; anchors.topMargin: grip.bodyOrigin
+            held: grip.pressed
+            hovered: grip.containsMouse
             visible: gear.unit.head === "speaker"
         }
         MediaDeckDetachableMicHousing {
             anchors.fill: parent; anchors.topMargin: grip.bodyOrigin
             collarShoulder: 5.8 * grip.pinScale
             held: grip.pressed
+            hovered: grip.containsMouse
             visible: gear.unit.head === "microphone"
         }
     }

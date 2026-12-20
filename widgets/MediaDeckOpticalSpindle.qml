@@ -14,6 +14,14 @@ Item {
     property string discKind: ""
     property Component discArtwork
     property real spindleAngle: 0
+    property bool spinning: false
+    readonly property real displayedAngle: spindleAngle + spinPhase
+    property real spinPhase: 0
+    // Bounded visual rotation; pause holds the exact phase, no hidden animation.
+    FrameAnimation {
+        running: bay.spinning && discPlane.active && bay.visible
+        onTriggered: bay.spinPhase = (bay.spinPhase + Math.min(frameTime, .1) * 200) % 360
+    }
     readonly property real scalePerMillimetre: fullDiameter / 120
     // The current mount is inset below the status/title. Use the actual
     // surrounding chassis for BC-1 proportions while preserving that header
@@ -165,12 +173,13 @@ Item {
         active: bay.visible && !!bay.discArtwork && bay.seatedDiscRect.width > 0
         x: bay.seatedDiscRect.x; y: bay.seatedDiscRect.y
         width: bay.seatedDiscRect.width; height: bay.seatedDiscRect.height
+        rotation: bay.displayedAngle
         sourceComponent: bay.discArtwork
     }
 
     Rectangle {
         objectName: "mediaDeckOpticalCenterSpindle"
-        rotation: bay.spindleAngle
+        rotation: bay.displayedAngle
         x: bay.spindleCenter.x - width / 2
         y: bay.spindleCenter.y - height / 2
         width: Math.max(0,bay.centerHoleDiameter * .94); height: width

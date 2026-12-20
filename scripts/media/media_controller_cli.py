@@ -167,7 +167,7 @@ def main() -> int:
         if not (args.owned_hifi or args.owned_optical) or op not in ("load", "play", "pause", "stop", "seek_relative"):
             parser.error("Optical transport requires an exact owned local player route")
         if "expectedController" not in data or (op != "load" and "expectedLoaded" not in data):
-            parser.error("Optical transport requires its exact controller and WAV identity")
+            parser.error("Optical transport requires its exact controller and media identity")
         data["opticalSeat"] = True
     elif op != "play" and "expectedLoaded" in data:
         parser.error("Exact non-Play targets require the optical seat guard")

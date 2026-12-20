@@ -1,0 +1,43 @@
+name: Media format artwork and optical seating
+on:
+  pull_request:
+    paths:
+      - 'assets/media/*-apollo-disc.svg'
+      - 'assets/icons/*-apollo-disc-mini.svg'
+      - 'assets/media/*-apollo-minidisc.svg'
+      - 'assets/media/*-apollo-record.svg'
+      - 'assets/icons/*-apollo-*-mini.svg'
+      - 'components/MediaFormat*'
+      - 'components/qmldir'
+      - 'widgets/MediaDeckOptical*'
+      - 'widgets/MediaDeckW.qml'
+      - 'services/media/HeadlessMediaController.qml'
+      - 'scripts/media/media_controller*.py'
+      - 'tests/components/optical_native/**'
+      - 'tests/components/test_media_format_artwork.cjs'
+      - 'tests/media/test_headless_controller.py'
+      - '.github/workflows/media-format-artwork.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/components/test_media_format_artwork.cjs
+      - run: python3 tests/media/test_headless_controller.py
+  native:
+    runs-on: ubuntu-latest
+    container: { image: 'fedora:44' }
+    timeout-minutes: 10
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg
+      - uses: actions/checkout@v4
+      - env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          set -eu
+          runner="$(find /usr -name qmltestrunner -type f -print -quit)"
+          test -n "$runner"
+          "$runner" -input tests/components/optical_native

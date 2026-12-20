@@ -14,6 +14,14 @@ FloatingWindow {
     property bool bareChassis: false
     property rect moveGrip: Qt.rect(0, 0, 0, 0)
     property rect dockSeat: Qt.rect(0, 0, 0, 0)
+    // Only the PX-6 supplies measured paired guide geometry.
+    property var dockGuideCapture: null
+    readonly property int dockReturnVerticalReach: dockGuideCapture
+        ? Math.max(16, dockGuideCapture.inset + dockGuideCapture.main
+            + dockGuideCapture.gap + dockGuideCapture.companion - dockGuideCapture.contact + 2) : 16
+    readonly property bool nativeDockPreview: !!dockGuideCapture && nativeDockTracking && lostPointer
+        && witnessId > 0 && observedNativeBody?.id === witnessId
+        && SwayBody.matchesDock(observedNativeBody, moveTicket.seat, dockGuideCapture)
     readonly property int nameplateHeight: bareChassis ? 0 : 40
     readonly property bool canTrackNativeDock: bareChassis && visible && !!Quickshell.env("SWAYSOCK")
         && !!screen?.name && dockSeat.width > 0 && dockSeat.height > 0
@@ -60,7 +68,8 @@ FloatingWindow {
             const start = nativeStartBody();
             if (start?.output === moveTicket.output && start.width === dockSeat.width
                     && start.height === dockSeat.height && Number.isInteger(start.id)
-                    && Math.max(Math.abs(start.x-dockSeat.x),Math.abs(start.y-dockSeat.y)) >= 30)
+                    && Math.max(Math.abs(start.x-dockSeat.x),Math.abs(start.y-dockSeat.y)) >= 30
+                    && !SwayBody.matchesDock(start, dockSeat, dockGuideCapture))
                 witnessId = start.id;
             dockDeadline.restart();
         }
@@ -118,17 +127,21 @@ FloatingWindow {
             observedNativeBody = body;
             const distance = Math.max(Math.abs(body.x - moveTicket.seat.x),
                                       Math.abs(body.y - moveTicket.seat.y));
-            if (!request.afterReturn && !returned && distance >= 30 && !witnessId)
+            const matches = SwayBody.matchesDock(body, moveTicket.seat, dockGuideCapture);
+            if (!request.afterReturn && !returned && distance >= 30 && !matches && !witnessId)
                 witnessId = body.id;
             if (request.afterReturn) {
-                const dock = witnessId === body.id && distance <= 15;
+                const dock = witnessId === body.id && matches;
                 cancelTracking();
                 if (dock) dockRequested();
                 return;
             }
-        } else if (request.afterReturn) {
-            cancelTracking();
-            return;
+        } else {
+            observedNativeBody = null;
+            if (request.afterReturn) {
+                cancelTracking();
+                return;
+            }
         }
         // Steer around a geometry read that started before the return edge.
         if (returned) Qt.callLater(readNativeBody);

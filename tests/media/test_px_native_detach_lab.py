@@ -48,7 +48,10 @@ class NativeDetachLabContract(unittest.TestCase):
         self.assertIn('compositorGeometry.exec(["swaymsg", "-r", "-t", "get_tree"])', native)
         self.assertIn("Qt.FramelessWindowHint", native)
         self.assertIn("if (!moveTicket || !lostPointer || returned) return;", native)
-        self.assertIn("witnessId === body.id && distance <= 15", native)
+        self.assertIn("witnessId === body.id && matches", native)
+        self.assertIn("SwayBody.matchesDock(body, moveTicket.seat, dockGuideCapture)", native)
+        self.assertIn('objectName: "mediaDeckPx6ExactDockPreview"', deck)
+        self.assertEqual(deck.count("dockGuideCapture: deck.mixerRevealGap"), 1)
         self.assertIn("PORTS STAY ON THE DECK", native)
         self.assertIn("maximumSize: minimumSize", native)
 

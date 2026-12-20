@@ -3773,6 +3773,8 @@ PanelWindow {
         }
     }
 
+    // These are also the measured docking seat bands for the PX-6.
+    readonly property var px6GuideCapture: ({inset: 29, main: 20, gap: 7, companion: 8, contact: 4})
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
         model: 12
@@ -3789,13 +3791,13 @@ PanelWindow {
             readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
             readonly property bool lower: index % 4 >= 2
             readonly property bool companion: index % 2 === 1
-            readonly property int mainThickness: 20
-            readonly property int mainInset: 29
+            readonly property int mainThickness: mixerSide ? deck.px6GuideCapture.main : 20
+            readonly property int mainInset: mixerSide ? deck.px6GuideCapture.inset : 29
             objectName: (opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
-            readonly property int companionThickness: 8
-            readonly property int pairGap: 7
+            readonly property int companionThickness: mixerSide ? deck.px6GuideCapture.companion : 8
+            readonly property int pairGap: mixerSide ? deck.px6GuideCapture.gap : 7
             readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
             x: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
             y: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - height)
@@ -4102,9 +4104,11 @@ PanelWindow {
         readonly property rect gripBox: nativeHost?.dockGrip ?? nativeHost?.moveGrip ?? Qt.rect(0, 0, 0, 0)
         visible: nativeHost?.nativeDockTracking ?? false
         x: gripBox.x - 16
-        y: Math.max(0, gripBox.y - 16)
+        readonly property int verticalReach: nativeHost?.dockReturnVerticalReach ?? 16
+        y: Math.max(0, gripBox.y - verticalReach)
         width: gripBox.width + 32
-        height: gripBox.height + 32
+        height: nativeHost?.dockGuideCapture ? gripBox.y + gripBox.height + verticalReach - y
+            : gripBox.height + 32
         HoverHandler {
             blocking: false
             onHoveredChanged: if (hovered) parent.nativeHost?.notifyDockPointerReturn()
@@ -4120,6 +4124,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-6"
             bareChassis: true
+            dockGuideCapture: deck.mixerRevealGap > 0 ? deck.px6GuideCapture : null
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.ceil(Math.max(deck.usbReceptacleHeight, 7 * deck.sharedJackScale)) + 2
             lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
@@ -4249,6 +4254,17 @@ PanelWindow {
             readonly property var routeMenu: mixerFacePanel.px6RouteMenu
             readonly property rect nativeMoveGrip: mixerFacePanel.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px6NativeHost.item }
+            Rectangle {
+                objectName: "mediaDeckPx6ExactDockPreview"
+                anchors.fill: parent
+                anchors.margins: 1
+                visible: deck.px6Detached && (px6NativeHost.item?.nativeDockPreview ?? false)
+                color: "transparent"
+                radius: 8
+                border.width: 1
+                border.color: Colors.yellow
+                opacity: 0.75
+            }
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"

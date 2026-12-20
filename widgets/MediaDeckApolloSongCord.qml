@@ -136,6 +136,50 @@ PanelWindow {
                         : knownClaim || "")};
             });
     }
+    // Only the visual Gear workspace opts in. Stock/audio owners are
+    // allowed to match a preview unchanged, never modified by Apply.
+    property bool layoutCanRestore: false
+    property var layoutCanFit: null
+    property var layoutClaimsSnapshot: null
+    property var layoutRestoreClaims: null
+    function layoutMotionActive() { return a.layoutMoving || b.layoutMoving; }
+    function makeVisualRestore(mode, ends) {
+        if (!layoutCanRestore || captured || layoutMotionActive() || !sourceScreen) return null;
+        if (layoutHasInlineMode ? mode !== "stereo" && mode !== "mono" : mode !== null) return null;
+        const plugs = [a,b];
+        const changes = [];
+        for (let i = 0; i < plugs.length; ++i) {
+            const plug = plugs[i], selected = ends[i];
+            if (selected.unchanged) continue;
+            const end = selected.target;
+            if (end.status !== "ready" || end.unplaced) return null;
+            if (end.socket) {
+                if (layoutCanFit?.(end.socket, plug.headId) !== true) return null;
+            } else {
+                const tip = Qt.point(end.x,end.y);
+                if (!known({point:tip}) || !Number.isFinite(end.angle)
+                        || !plug.layoutParkingFits(tip,end.angle)) return null;
+            }
+            changes.push({plug,end,before:plug.layoutCheckpoint()});
+        }
+        const beforeMode = channelMode;
+        const claimState = layoutClaimsSnapshot?.();
+        return {
+            commit: () => {
+                if (lead.captured || lead.layoutMotionActive()) return false;
+                for (const change of changes) {
+                    if (!change.plug.installVisualLayout(change.end)) return false;
+                }
+                if (lead.layoutHasInlineMode) lead.channelMode = mode;
+                return true;
+            },
+            rollback: () => {
+                if (claimState) lead.layoutRestoreClaims?.(claimState);
+                for (const change of changes) change.plug.restoreVisualCheckpoint(change.before);
+                lead.channelMode = beforeMode;
+            }
+        };
+    }
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(minimumScale, hardwareScale)
     function releaseKnownSeat(head, socket) {
@@ -345,6 +389,36 @@ PanelWindow {
             id: reelMotion
             target: plug; property: "reelProgress"; from: 0; to: 1
             duration: 130; easing.type: Easing.OutCubic
+        }
+        readonly property bool layoutMoving: grip.active || reelMotion.running || pressed
+        function layoutParkingFits(point, angle) {
+            const box = grip.bounds(point, angle, sleeveWidth, sleeveLength);
+            return box.x >= 0 && box.y >= 0 && box.x + box.width <= lead.outputWidth
+                && box.y + box.height <= lead.outputHeight;
+        }
+        function layoutCheckpoint() {
+            return {key:socketKey, park:grip.parkedOn(headId,lead.sourceScreen), covered:lastCoveredEnd};
+        }
+        function restoreVisualCheckpoint(before) {
+            socketKey = before.key;
+            if (before.park) grip.park(before.park);
+            else grip.clearParking();
+            lastCoveredEnd = before.covered;
+        }
+        function installVisualLayout(end) {
+            if (end.socket) {
+                if (lead.layoutCanFit?.(end.socket,headId) !== true) return false;
+                if (lead.portPolicy.commit(end.socket,headId,null) !== end.socket) return false;
+                socketKey = end.socket;
+                grip.clearParking();
+                rememberFitted();
+                return hasClaim && !!fitted;
+            }
+            const position = Qt.point(end.x,end.y);
+            if (!layoutParkingFits(position,end.angle)) return false;
+            lead.portPolicy.release(headId);
+            socketKey = "";
+            return grip.park({key:headId,screen:lead.sourceScreen,tip:position,angle:end.angle});
         }
         function parkKnownSeat() {
             const known = fitted || launcherHandle ? restSeat : coveredEvidence?.point;

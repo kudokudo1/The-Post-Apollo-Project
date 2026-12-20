@@ -3,8 +3,11 @@
 **Mixer → Cord Layouts** saves the current common-cord inventory and previews
 Factory, My Default or saved presets. The inventory reads actual claims and
 parked poses. It flags a stock loose end with no observed pose as unplaced.
-Preview is not Apply: no startup restore, socket claimant, PipeWire/audio
-route, microphone or playback owner is changed here.
+**Apply Preview** can restore seats and parked poses (and ST/MONO) on the same
+existing spawned cord inventory. The entire operation is refused for a moving
+cord, a changed stock/audio cord, a different inventory or output, or a
+conflicting/unknown changed seat. An exact unchanged stock/audio seat stays
+untouched. No playback, capture, or audio route is started by applying.
 
 - **Factory Layout** is an immutable stock snapshot exported by the shared
   ApolloSong owner. It is not a writable label, file or preset in this store.
@@ -18,21 +21,22 @@ route, microphone or playback owner is changed here.
   ST/MONO mode, exact output token and output-local parked pose. No device
   handles, process IDs, stream nodes, credentials, sessions or live leases.
 
-## Next integration
+## Apply and startup boundary
 
-1. Runtime inventory registration and Mixer Save/Preview are implemented.
-   The shell handles intents; Mixer never owns cables. There is deliberately
-   no Load or Apply button until the current visual and audio owners can be
-   checked and committed safely.
-2. At confirmation revalidate every typed endpoint, current owner and
-   stable output. A preview is not a lease, and missing/covered/conflicting
-   positions must not evict a current claimant or get an invented substitute.
-3. Apply only through a separate visual-settle path in the shared cord runtime.
-   Never synthesize a mouse-up, route request, signal-ready flag or audio grant.
-   A changed active audio owner must be treated as blocked until an explicit
-   deliberate disconnect. Preserve sound and current live seats on failure.
-   Remember the largest actual spawned serial to keep future IDs distinct.
+The shared owner re-reads actual cord/port identities immediately before Apply.
+It rolls back the full visual change if any exact typed reservation fails.
+The operation does not dispatch the plug release signal or call route owners.
+
+Automatic My Default startup restore is deliberately not enabled here. Startup
+must safely recreate the selected saved gear roster, identify the exact output
+and validate actual socket availability and ownership without waiting forever
+for a panel that may stay closed. Factory and named previews already work
+independently. Changing the number/types of owned cords, or re-patching stock
+audio sockets, remains a separate operation rather than silently replacing an
+existing route or writing over My Default.
 
 Portable store/preview verification:
 
     python3 -B tests/media/test_apollosong_cord_layouts.py
+
+    node --test tests/media/test_apollosong_cord_apply.js

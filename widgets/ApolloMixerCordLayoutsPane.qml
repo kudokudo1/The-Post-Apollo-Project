@@ -66,6 +66,13 @@ Controls.ScrollView {
                 Accessible.description: "Replace the selected saved preset with the current visual cord layout."
             }
         }
+        Controls.Button {
+            text: "Apply Preview"
+            visible: !!pane.controller?.preview
+            enabled: pane.ready
+            onClicked: pane.controller.applyPreview()
+            Accessible.description: "Apply the preview to compatible visual cords without changing audio."
+        }
         Controls.Label {
             text: pane.controller?.notice || "Visual layouts only. Previews do not move plugs or start audio."
             width: parent.width

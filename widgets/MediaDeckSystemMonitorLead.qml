@@ -285,14 +285,18 @@ PanelWindow {
         const mouth = Qt.point(face.x + face.width / 2, face.y + face.height);
         return face.width >= 16 && face.height > 0 && pointOnSource(mouth) ? mouth : Qt.point(-1, -1);
     }
-    readonly property var weatherHeldEnd: weatherLink && sourceVisible && (sourcePlugInHand || sourcePlugLoose) && !directRoute
+    // An absent provider must not mint a new dangling handle when the
+    // deck-side plug is lifted. Keep the run at its hidden launcher (or
+    // screen edge); an explicitly parked/held Apollo mate is still real.
+    readonly property var hiddenHeldEnd: sourceVisible && (sourcePlugInHand || sourcePlugLoose) && !directRoute
+        && (weatherLink || !(mixerGrip.parked || mixerGrip.launcherParked || mixerPlugPulled))
         ? hasFit && fitRetreat ? fitRetreat
             : !hasFit && homeAvailable && pointOnSource(targetRetreat)
                 ? {point: targetRetreat, axis: Qt.point(0, 1)}
                 : CordGeometry.unknownEnd(sourcePoint, sourceScreen.width, sourceScreen.height)
         : null
     readonly property point destinationPoint: directRoute ? movingMixerMouth
-        : weatherHeldEnd ? Qt.point(weatherHeldEnd.point.x, weatherHeldEnd.point.y)
+        : hiddenHeldEnd ? Qt.point(hiddenHeldEnd.point.x, hiddenHeldEnd.point.y)
         : hasFit ? fitRetreat?.point ?? Qt.point(-1, -1) : fallbackPoint
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
@@ -362,7 +366,7 @@ PanelWindow {
                     destinationJoin, overlay.plugAxis)
                 : overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis, destinationJoin,
                     overlay.directRoute ? overlay.plugAxis
-                        : overlay.weatherHeldEnd?.axis ?? overlay.fitRetreat?.axis ?? overlay.providerDockMouth?.outward ?? Qt.point(0, 1)) : null)
+                        : overlay.hiddenHeldEnd?.axis ?? overlay.fitRetreat?.axis ?? overlay.providerDockMouth?.outward ?? Qt.point(0, 1)) : null)
         readonly property var extents: CordGeometry.bounds(geometry, 8 + 3 * Math.max(startScale, endScale))
         x: extents.x
         y: extents.y

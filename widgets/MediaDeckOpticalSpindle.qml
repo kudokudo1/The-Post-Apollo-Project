@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // Exposed spindle presentation only. A caller supplies typed, square disc art;
 // it owns pickup/drop and media state. No drive, transport or input area here.
@@ -14,15 +15,24 @@ Item {
     property Component discArtwork
     property real spindleAngle: 0
     readonly property real scalePerMillimetre: fullDiameter / 120
+    // The current mount is inset below the status/title. Use the actual
+    // surrounding chassis for BC-1 proportions while preserving that header
+    // and the deck's 30-pixel bottom control row on short outputs.
+    readonly property real chassisWidth: parent?.width ?? width
+    readonly property real chassisHeight: parent?.height ?? height
+    readonly property real rightClearance: Math.max(4, chassisWidth * .03)
+    readonly property real bottomControlKeepout: 34
     readonly property real fullDiameter: Math.max(0, Math.floor(Math.min(
-        2 * Math.min(spindleCenter.x - 7, width - spindleCenter.x - 7),
-        2 * Math.min(spindleCenter.y - 7, height - spindleCenter.y - 7))))
+        chassisWidth * .675, chassisHeight - y - bottomControlKeepout)))
     readonly property real miniDiameter: fullDiameter * (80 / 120)
     readonly property real centerHoleDiameter: fullDiameter * (15 / 120)
-    readonly property point spindleCenter: Qt.point(width * .56, height * .45)
+    readonly property point spindleCenter: Qt.point(
+        Math.max(chassisWidth * .64, Math.min(chassisWidth * .69,
+            chassisWidth - rightClearance - fullDiameter / 2)) - x,
+        Math.max(fullDiameter / 2, Math.min(chassisHeight - y - bottomControlKeepout - fullDiameter / 2,
+            chassisHeight * .35 - y)))
     readonly property rect seatedDiscRect: discRectFor(discKind)
     visible: fullDiameter >= 40
-    clip: true
 
     function discRectFor(kind) {
         const size = kind === "mini-cd" ? miniDiameter
@@ -30,91 +40,122 @@ Item {
         return Qt.rect(spindleCenter.x - size / 2, spindleCenter.y - size / 2, size, size);
     }
 
-    Item {
-        id: well
-        width: bay.fullDiameter
+    // Two cutouts in the case, not a round tray under the disc. They remain
+    // visible at diagonal tangents when the full-size disc is seated.
+    component FingerPocket: Rectangle {
+        width: bay.fullDiameter * .202
         height: width
-        x: bay.spindleCenter.x - width / 2
-        y: bay.spindleCenter.y - height / 2
-
-        // Shadow, lower shell and rolled metal lip. Leave the disc plane
-        // open without drawing a cover, drawer, or generic disc artwork.
-        Rectangle {
-            anchors.centerIn: parent; anchors.verticalCenterOffset: 2
-            width: parent.width + 6; height: width
-            radius: width / 2
-            color: Qt.alpha(bay.recess, .86)
+        radius: width / 2
+        antialiasing: true
+        border.width: 1
+        border.color: Qt.alpha(bay.highlight,.34)
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.darker(bay.recess,1.25) }
+            GradientStop { position: .24; color: bay.recess }
+            GradientStop { position: .78; color: Qt.tint(bay.plastic,Qt.alpha(bay.highlight,.17)) }
+            GradientStop { position: 1; color: Qt.tint(bay.plastic,Qt.alpha(bay.highlight,.46)) }
         }
-        Rectangle {
-            objectName: "mediaDeckOpticalFullDiameterWell"
-            anchors.centerIn: parent
-            width: parent.width + 4; height: width
-            radius: width / 2
-            border.width: 1
-            border.color: Qt.tint(bay.edge, Qt.alpha(bay.highlight,.22))
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.darker(bay.plastic,1.56) }
-                GradientStop { position: .55; color: bay.recess }
-                GradientStop { position: 1; color: Qt.tint(bay.plastic,Qt.alpha(bay.highlight,.18)) }
+    }
+    FingerPocket {
+        objectName: "mediaDeckOpticalUpperFingerPocket"
+        x: bay.spindleCenter.x + bay.fullDiameter * .376 - width / 2
+        y: bay.spindleCenter.y - bay.fullDiameter * .382 - height / 2
+    }
+    FingerPocket {
+        objectName: "mediaDeckOpticalLowerFingerPocket"
+        x: bay.spindleCenter.x - bay.fullDiameter * .375 - width / 2
+        y: bay.spindleCenter.y + bay.fullDiameter * .374 - height / 2
+    }
+
+    // BC-1's irregular black top plate: low left shelf, high raised
+    // shoulder, then a short right chamfer ending above the hub.
+    Item {
+        id: mechanism
+        objectName: "mediaDeckOpticalSteppedMechanism"
+        readonly property real d: bay.fullDiameter
+        x: bay.spindleCenter.x - d * .626
+        y: bay.spindleCenter.y - d * .367
+        width: d * .775
+        height: d * .512
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: "#09080b"
+                strokeWidth: 2
+                joinStyle: ShapePath.RoundJoin
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: mechanism.width * .70; y2: mechanism.height
+                    GradientStop { position: 0; color: "#28252c" }
+                    GradientStop { position: .43; color: "#211e25" }
+                    GradientStop { position: 1; color: "#141217" }
+                }
+                startX: mechanism.d * .028; startY: mechanism.height
+                PathLine { x: 0; y: mechanism.d * .474 }
+                PathLine { x: 0; y: mechanism.d * .242 }
+                PathLine { x: mechanism.d * .097; y: mechanism.d * .143 }
+                PathLine { x: mechanism.d * .327; y: mechanism.d * .143 }
+                PathLine { x: mechanism.d * .327; y: mechanism.d * .013 }
+                PathQuad { x: mechanism.d * .342; y: 0; controlX: mechanism.d * .330; controlY: 0 }
+                PathLine { x: mechanism.d * .565; y: 0 }
+                PathLine { x: mechanism.d * .681; y: mechanism.d * .113 }
+                PathLine { x: mechanism.d * .681; y: mechanism.d * .224 }
+                PathLine { x: mechanism.width; y: mechanism.d * .361 }
+                PathLine { x: mechanism.d * .675; y: mechanism.height }
+                PathLine { x: mechanism.d * .028; y: mechanism.height }
             }
         }
         Rectangle {
-            anchors.centerIn: parent
-            width: parent.width - 5; height: width
-            radius: width / 2
-            color: Qt.darker(bay.plastic,1.4)
-            border.width: 1
-            border.color: Qt.alpha(bay.recess,.88)
-        }
-        Rectangle {
-            objectName: "mediaDeckOpticalMiniLandingEtch"
-            anchors.centerIn: parent
-            width: bay.miniDiameter; height: width
-            radius: width / 2
-            color: "transparent"
-            border.width: 1
-            border.color: Qt.alpha(bay.highlight,.28)
-        }
-
-        // BC–1's exposed opening approaches the hub from the left.
-        // Our subdued guide and lens model are visual, not drive circuitry.
-        Rectangle {
+            id: slot
             objectName: "mediaDeckOpticalPickupAperture"
-            x: parent.width * .05
-            y: (parent.height - height) / 2
-            width: parent.width * .45
-            height: Math.max(8,parent.height * .14)
-            radius: Math.min(3,height / 4)
-            color: bay.recess
+            x: mechanism.d * .029; y: mechanism.d * .332
+            width: mechanism.d * .480; height: Math.max(3,mechanism.d * .071)
+            color: "#0b0b12"
             border.width: 1
-            border.color: Qt.alpha(bay.highlight,.29)
-            Rectangle {
-                x: parent.width * .11; y: parent.height * .23
-                width: parent.width * .67; height: 1
-                color: Qt.alpha(bay.highlight,.40)
+            border.color: "#3e3946"
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#0c0b11" }
+                GradientStop { position: .55; color: "#171a27" }
+                GradientStop { position: 1; color: "#111218" }
             }
             Rectangle {
-                x: parent.width * .11; y: parent.height * .73
-                width: parent.width * .67; height: 1
-                color: Qt.alpha(bay.highlight,.24)
+                x: 1; y: Math.max(1,parent.height - 2)
+                width: Math.max(0,parent.width-2); height: 1
+                color: "#363440"
             }
             Rectangle {
-                x: parent.width * .46 - width / 2
+                x: parent.width * .64
+                width: parent.width * .26; height: parent.height - 1
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.height * .66; height: width
-                radius: width / 2
-                color: Qt.tint(bay.plastic,Qt.alpha(bay.ink,.25))
+                color: "#343039"
                 border.width: 1
-                border.color: bay.edge
+                border.color: "#514954"
+                Rectangle {
+                    objectName: "mediaDeckOpticalPickupLens"
+                    anchors.centerIn: parent
+                    width: Math.max(2,parent.height * .72); height: width
+                    radius: width / 2
+                    color: "#333949"
+                    border.width: 1
+                    border.color: "#7a808b"
+                    Rectangle { anchors.centerIn: parent; width: parent.width * .28; height: width; radius: width / 2; color: "#b4b9c7" }
+                }
             }
         }
+    }
+
+    Rectangle {
+        objectName: "mediaDeckOpticalSpindleLanding"
+        width: bay.fullDiameter * .286; height: width
+        x: bay.spindleCenter.x - width / 2; y: bay.spindleCenter.y - height / 2
+        radius: width / 2
+        antialiasing: true
+        color: "#18151b"
+        border.width: 1.5
+        border.color: "#08070a"
         Rectangle {
-            anchors.centerIn: parent
-            width: bay.fullDiameter * (30 / 120); height: width
-            radius: width / 2
-            color: bay.recess
-            border.width: 1
-            border.color: bay.edge
+            anchors.fill: parent; anchors.margins: 3
+            radius: width / 2; color: "transparent"
+            border.width: 1; border.color: "#403a44"
         }
     }
 

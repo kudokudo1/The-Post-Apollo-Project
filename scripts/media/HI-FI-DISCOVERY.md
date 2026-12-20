@@ -1,6 +1,6 @@
 # Hi-Fi discovery
 
-Discovery is a third top-level browsing face beside Hi-Fi and Empress. It never acquires a player, changes the selected source, or adds a track to a playback queue. It is not a streaming player, cache or offline mirror.
+Discovery opens a source directory inside the same recessed Hi-Fi display. The existing Source key cycles the Discovery providers without changing the underlying Library/Radio source; Search and Back reuse the physical controls. It never acquires a player, changes the selected source, or adds a track to a playback queue. It is not a streaming player, cache or offline mirror.
 
 - **No registration configured:** OPEN JAMENDO opens the official site in the default browser. Search reports that an app client ID is needed; no network call is made.
 - **Personal, noncommercial catalog:** configure the registered Post Apollo app's own Jamendo client ID as `POST_APOLLO_JAMENDO_CLIENT_ID` in Quickshell's environment. Do not share that ID, add keys to this repository, or use a sample/another app's ID. Review [registration and API terms](https://devportal.jamendo.com/api_terms_of_use) first.
@@ -11,3 +11,5 @@ Discovery is a third top-level browsing face beside Hi-Fi and Empress. It never 
 Provider contract: [Jamendo Tracks API](https://developer.jamendo.com/v3.0/tracks).
 
 **SoundCloud** is an official browser handoff. Search opens the SoundCloud track search page with the entered query URL-encoded. The widget sends no API requests to SoundCloud and provides no in-deck playback or download for it. On the official site, use [Download file when an uploader offers it](https://help.soundcloud.com/hc/en-us/articles/115003448787-Downloading-tracks). [Direct API registration requires SoundCloud Artist Pro](https://developers.soundcloud.com/docs/api/register-app).
+
+The catalog also offers official-site handoffs for Bandcamp, Internet Archive Live Music Archive, Free Music Archive, Musopen, 8bitpeoples and the Library of Congress Citizen DJ. These are directory entries, not embedded web pages or in-deck results. Search reads authorized Jamendo data when configured; SoundCloud Search hands the query to the browser.

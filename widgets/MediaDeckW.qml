@@ -8682,6 +8682,10 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
+                Item {
+                    anchors.fill: parent
+                    visible: !modeRow.discovering
+
                 HiFiScreenText {
                     anchors { left: parent.left; top: parent.top }
                     text: deck.transportMode === "mpd"
@@ -8987,11 +8991,20 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
 
+                }
+
+                MediaDeckDiscoveryPane {
+                    id: discoveryPane
+                    anchors.fill: parent
+                    active: modeRow.discovering && deck.menuOpen
+                    onDismiss: modeRow.discovering = false
+                }
+
                 MediaDeckVideoScreen {
                     id: tinyVideo
                     objectName: "mediaDeckTinyVideo"
                     anchors.fill: parent
-                    visible: tinyVideo.selected && deckOpen
+                    visible: !modeRow.discovering && tinyVideo.selected && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
                     z: 12
                 }
@@ -9195,12 +9208,23 @@ PanelWindow {
                         // Esc works in MPD and MPRIS. Only navigation below
                         // remains MPD-specific and search-edit guarded.
                         if (event.key === Qt.Key_Escape) {
-                            if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
+                            if (modeRow.discovering) discoveryPane.back();
+                            else if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
                             event.accepted = true;
                             return;
                         }
-                        if (modeRow.discovering || deck.transportMode !== "mpd")
+                        if (modeRow.discovering) {
+                            if (browserControls.searchEditing || event.modifiers !== Qt.NoModifier) return;
+                            if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                discoveryPane.highlight(Math.max(0, Math.min(discoveryPane.rows.length - 1,
+                                    discoveryPane.selectedIndex + (event.key === Qt.Key_Down ? 1 : -1))));
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                if (!event.isAutoRepeat) discoveryPane.activate();
+                            } else return;
+                            event.accepted = true;
                             return;
+                        }
+                        if (deck.transportMode !== "mpd") return;
                         if (event.key === Qt.Key_Shift) {
                             shiftCandidate = standaloneShiftVerified
                                 && !browserControls.searchEditing
@@ -9443,12 +9467,6 @@ PanelWindow {
                         }
                     }
 
-                    MediaDeckDiscoveryPane {
-                        anchors.fill: browserControls
-                        z: 2
-                        visible: modeRow.discovering && deck.menuOpen
-                    }
-
                     MediaDeckBrowserControls {
                         id: browserControls
                         objectName: "mediaDeckBrowserControls"
@@ -9469,8 +9487,8 @@ PanelWindow {
                         controller: headless
                         moldedKeys: deck.moldedTransportControls
                         unavailableDecorationOpacity: 0.30
-                        visible: !modeRow.discovering
-                        enabled: visible && deck.transportMode === "mpd"
+                        discovery: modeRow.discovering ? discoveryPane : null
+                        enabled: modeRow.discovering || deck.transportMode === "mpd"
                     }
 
                     component ControlBayCrease: EngravedPlasticDivider {

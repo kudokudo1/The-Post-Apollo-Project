@@ -7,6 +7,7 @@ Item {
     id: bay
     required property var deckHost
     required property var controller
+    property var discovery: null
     property bool moldedKeys: false
     property color roundFaceCapColor: plasticMaterial.base
     property Component searchGlassTexture
@@ -22,10 +23,11 @@ Item {
     property string searchEnterMode: ""
 
     readonly property real searchControlsBottom: searchRow.y + searchRow.height
+    readonly property bool searchPowered: enabled && (!discovery || discovery.canEdit)
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
-    readonly property bool searchEditing: searchInput.activeFocus
-    readonly property alias searchFocusEditor: searchInput
+    readonly property Item searchFocusEditor: discovery ? discoveryInput : searchInput
+    readonly property bool searchEditing: searchFocusEditor.activeFocus
     readonly property alias searchFocusRegion: queryBezel
 
     readonly property var plasticMaterial: deckHost.plasticMaterial || Colors.forestPlastic("post-apollo-black")
@@ -72,26 +74,30 @@ Item {
     }
 
     readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
-    readonly property bool queueMode: !!deckHost.deckQueueOpen
-    readonly property bool outputMode: !!deckHost.hifiOutputOpen
-    readonly property bool folderMode: !!deckHost.libraryFoldersOpen
-    readonly property var browserRows: outputMode ? (deckHost.hifiOutputRows || [])
+    readonly property bool queueMode: !discovery && !!deckHost.deckQueueOpen
+    readonly property bool outputMode: !discovery && !!deckHost.hifiOutputOpen
+    readonly property bool folderMode: !discovery && !!deckHost.libraryFoldersOpen
+    readonly property var browserRows: discovery ? discovery.rows : outputMode ? (deckHost.hifiOutputRows || [])
         : queueMode ? (deckHost.deckQueueRows || [])
         : folderMode ? (deckHost.libraryFolderRows || []) : deckHost.browseItems
-    readonly property int browserIndex: outputMode ? (deckHost.hifiOutputIndex ?? -1)
+    readonly property int browserIndex: discovery ? discovery.selectedIndex : outputMode ? (deckHost.hifiOutputIndex ?? -1)
         : queueMode ? (deckHost.deckQueueIndex ?? -1)
         : folderMode ? (deckHost.libraryFolderIndex ?? -1) : deckHost.browseIndex
     function highlightBrowserRow(index) {
+        if (discovery) return discovery.highlight(index);
         if (outputMode) return !!deckHost.highlightHifiOutput?.(index);
         if (queueMode) return !!deckHost.highlightDeckQueue?.(index);
         if (folderMode) return !!deckHost.highlightLibraryFolder?.(index);
         return deckHost.highlightRow(index);
     }
-    readonly property bool localBrowser: enabled && deckHost.transportMode === "mpd"
+    readonly property bool localBrowser: !discovery && enabled && deckHost.transportMode === "mpd"
         && !deckHost.weatherBrowserVisible && !deckHost.deckQueueOpen
     readonly property bool combinedBrowserKeys: ["local-mpd", "radio-browser"].includes(deckHost.catalogSource)
 
     function canActivateFaceKey(letter) {
+        if (discovery) return enabled && (letter === "B" || letter === "Y"
+            || letter === "A" && (!discovery.directory || browserIndex >= 0)
+            || letter === "X" && discovery.canSave);
         if (outputMode) return enabled && (letter === "B"
             || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
         if (queueMode) return enabled && (letter === "B" || letter === "Y"
@@ -115,6 +121,12 @@ Item {
 
     function activateFaceKey(letter) {
         if (!canActivateFaceKey(letter)) return false;
+        if (discovery) {
+            if (letter === "B") return discovery.back();
+            if (letter === "Y") return discovery.cycle();
+            if (letter === "X") return discovery.enqueue();
+            return discovery.activate();
+        }
         if (outputMode) {
             if (letter === "B") return deckHost.toggleHifiOutput();
             return deckHost.chooseHifiOutput(deckHost.hifiOutputHighlight);
@@ -172,7 +184,7 @@ Item {
             }
             width: searchKey.width
             height: searchKey.height
-            readonly property string modeName: bay.deckHost.catalogSource === "youtube" ? "YouTube"
+            readonly property string modeName: bay.discovery ? bay.discovery.sourceName : bay.deckHost.catalogSource === "youtube" ? "YouTube"
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
                 : bay.deckHost.catalogSource === "favorites" ? "Favorites"
                 : bay.deckHost.catalogSource === "library-favorites" ? "Library Favorites"
@@ -191,12 +203,12 @@ Item {
             readonly property url modeIcon: libraryMode ? "../assets/icons/hifi-library-shelf.svg"
                 : modeName === "YouTube" ? "../assets/icons/hifi-youtube-red.svg"
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
-            label: modeName.charAt(0)
-            labelPixelSize: 16
+            label: bay.discovery ? bay.discovery.sourceLabel : modeName.charAt(0)
+            labelPixelSize: bay.discovery ? 9 : 16
             showLabel: !favoriteMode && !String(modeIcon).length
             Accessible.role: Accessible.Button
             Accessible.name: modeName
-            Accessible.description: "Cycle the Hi-Fi browser source"
+            Accessible.description: bay.discovery ? "Cycle the Discovery source" : "Cycle the Hi-Fi browser source"
             Binding {
                 when: sourceKey.semanticMode
                 sourceKey.idleContentGlowColor: sourceKey.modeLight
@@ -232,7 +244,10 @@ Item {
             }
             available: !bay.outputMode && (!bay.moldedKeys || bay.enabled)
             // Ordinary ActionButton: no specialized/latched selection face.
-            onTriggered: bay.deckHost.toggleCatalogSource()
+            onTriggered: {
+                if (bay.discovery) bay.discovery.cycle();
+                else bay.deckHost.toggleCatalogSource();
+            }
         }
 
 
@@ -243,7 +258,7 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible
+            available: !bay.discovery && bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible
                 && bay.deckHost.transportMode === "mpd"
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
@@ -279,8 +294,8 @@ Item {
             height: sourceKey.height
             visible: bay.hasQueue
             readonly property string ejectTicket: bay.deckHost.deckEjectTicket ?? bay.deckHost.hifiEjectTicket ?? ""
-            available: bay.enabled && !!ejectTicket
-            keepVerifiedMoldedGlow: bay.enabled && !!bay.deckHost.deckEjectRetainLight
+            available: !bay.discovery && bay.enabled && !!ejectTicket
+            keepVerifiedMoldedGlow: !bay.discovery && bay.enabled && !!bay.deckHost.deckEjectRetainLight
             hoverWhenUnavailable: keepVerifiedMoldedGlow
             readonly property bool lit: available || keepVerifiedMoldedGlow
             readonly property bool restartWarning: !!bay.deckHost.radioRecoveryArmed
@@ -434,7 +449,7 @@ Item {
             anchors { top: bay.showAddQueueKey ? addQueueKey.bottom : miniStar.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
             z: 1
             visible: bay.showRemoveListKey
-            available: visible && bay.enabled && !!bay.deckHost.listRemoveTicket
+            available: !bay.discovery && visible && bay.enabled && !!bay.deckHost.listRemoveTicket
             idleForegroundColor: Colors.yellow
             idleContentGlowColor: Colors.yellow
             Rectangle {
@@ -467,19 +482,17 @@ Item {
             objectName: "mediaDeckOuterSearchBevel"
             anchors.fill: queryBezel
             anchors.margins: -5
-            opacity: bay.decorationOpacity
             material: bay.plasticMaterial
-            ink: Colors.magenta
+            ink: bay.searchPowered ? Colors.magenta : bay.plasticMaterial.recess
             notchedOuterFacet: true
             innerCornerFacets: true
             deeperInnerCornerFacets: true
-            lipWidth: searchInput.activeFocus ? 2 : 1
+            lipWidth: bay.searchPowered && bay.searchEditing ? 2 : 1
         }
 
         Rectangle {
             id: queryBezel
             objectName: "mediaDeckSearchBezel"
-            opacity: bay.decorationOpacity
             // The outer bevel is a sibling; clip only the glass and its contents.
             clip: true
             anchors {
@@ -508,6 +521,15 @@ Item {
                 active: bay.visible && !!bay.searchGlassTexture
             }
 
+            Rectangle {
+                objectName: "mediaDeckSearchPowerShade"
+                anchors.fill: parent
+                anchors.margins: searchCut.lipWidth + 2
+                color: "black"
+                opacity: bay.searchPowered ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: 100 } }
+            }
+
             TextInput {
                 id: searchInput
                 objectName: "mediaDeckSearchInput"
@@ -519,8 +541,9 @@ Item {
                 font.pixelSize: 12
                 clip: true
                 autoScroll: true
-                activeFocusOnTab: true
-                visible: !bay.outputMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
+                enabled: bay.searchPowered
+                activeFocusOnTab: enabled
+                visible: bay.searchPowered && !bay.discovery && !bay.outputMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
                 readOnly: bay.outputMode || bay.queueMode || (bay.deckHost.catalogSource === "favorites" || bay.deckHost.libraryFavoritesView)
                     || !!bay.deckHost.weatherBrowserVisible
                 Keys.priority: Keys.BeforeItem
@@ -546,6 +569,27 @@ Item {
                 onActiveFocusChanged: if (!activeFocus) bay.searchEnterDown = false
                 onReadOnlyChanged: if (readOnly) bay.searchEnterDown = false
             }
+            TextInput {
+                id: discoveryInput
+                objectName: "mediaDeckDiscoveryQuery"
+                anchors.fill: searchInput
+                visible: bay.searchPowered && !!bay.discovery
+                enabled: bay.searchPowered
+                readOnly: !bay.discovery?.canEdit
+                text: bay.discovery?.query ?? ""
+                color: Colors.magenta
+                selectionColor: Colors.magenta
+                selectedTextColor: Colors.black
+                cursorDelegate: Item { width: 0; height: 0; visible: false }
+                font.pixelSize: 12
+                clip: true
+                autoScroll: true
+                maximumLength: 120
+                activeFocusOnTab: visible && !readOnly
+                Accessible.name: bay.discovery?.directory ? "Filter Discovery sources" : "Discovery search"
+                onTextEdited: if (bay.discovery) bay.discovery.query = text
+                onAccepted: if (bay.discovery) bay.discovery.search()
+            }
             // The Post Apollo writing hand follows the insertion point.
             // Limit the decorative tail to the bezel, not the neighbor keys.
             Item {
@@ -553,8 +597,8 @@ Item {
                 clip: true
                 AnimatedTextCursor {
                     objectName: "mediaDeckSearchWritingCaret"
-                    input: searchInput
-                    visible: searchInput.activeFocus && searchInput.enabled && !searchInput.readOnly
+                    input: bay.searchFocusEditor
+                    visible: bay.searchFocusEditor.activeFocus && bay.searchFocusEditor.enabled && !bay.searchFocusEditor.readOnly
                 }
             }
 
@@ -566,9 +610,12 @@ Item {
                     verticalCenter: parent.verticalCenter
                 }
                 elide: Text.ElideRight
-                visible: bay.outputMode || (bay.deckHost.catalogSource === "favorites" || bay.deckHost.libraryFavoritesView)
-                    || (!searchInput.text.length && !searchInput.activeFocus)
-                text: bay.outputMode ? "OUTPUT / MOVE TO CHOOSE"
+                visible: bay.searchPowered && (bay.discovery ? (!discoveryInput.text.length && !discoveryInput.activeFocus)
+                    : bay.outputMode || (bay.deckHost.catalogSource === "favorites" || bay.deckHost.libraryFavoritesView)
+                    || (!searchInput.text.length && !searchInput.activeFocus))
+                text: bay.discovery ? (bay.discovery.directory ? "FILTER DISCOVERY SOURCES"
+                    : "ARTIST / TRACK / GENRE")
+                    : bay.outputMode ? "OUTPUT / MOVE TO CHOOSE"
                     : bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
                     : bay.deckHost.libraryFavoritesView ? "LIBRARY FAVORITES / CHOOSE A SAVED SONG"
                     : bay.deckHost.catalogSource === "favorites" ? "FAVORITES / CHOOSE A SAVED STATION"
@@ -606,10 +653,10 @@ Item {
             showLabel: false
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
-            available: (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
+            available: bay.discovery ? bay.discovery.canSearch : (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
                        && !bay.outputMode && !bay.queueMode && !bay.folderMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
                        && !bay.deckHost.weatherBrowserVisible
-            onClicked: bay.deckHost.searchLibrary()
+            onClicked: { if (bay.discovery) bay.discovery.search(); else bay.deckHost.searchLibrary(); }
             Image {
                 id: telescopeArt
                 objectName: "mediaDeckRemoteSearchArtwork"
@@ -875,16 +922,17 @@ Item {
                 // socket paint is drawn closer to its center.
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
                     - socketLayoutRight + resultSlider.insetOuterOverhang
-                interactive: bay.enabled && bay.deckHost.transportMode === "mpd"
-                    && bay.browserRows.length > 0 && (bay.outputMode || bay.queueMode || bay.folderMode || !bay.controller.busy)
+                interactive: bay.enabled && (bay.discovery || bay.deckHost.transportMode === "mpd")
+                    && bay.browserRows.length > 0 && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {
                     if (!interactive) return
                     if (vertical) bay.highlightBrowserRow(Math.max(0, bay.browserIndex + vertical))
+                    if (bay.discovery) return;
                     if (horizontal && bay.queueMode) bay.deckHost.deckQueueViewZone = Math.max(0, Math.min(2, bay.deckHost.deckQueueViewZone + horizontal))
                     else if (horizontal && !bay.outputMode && !bay.folderMode) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
                 }
                 onRotated: function(steps) {
-                    if (interactive && (bay.outputMode || bay.queueMode || bay.folderMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
+                    if (interactive && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
                     else if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
                 }
                 onFlicked: function(x, y) {
@@ -895,7 +943,7 @@ Item {
                     }
                 }
                 onSelectionRequested: {
-                    if (interactive && (bay.outputMode || bay.queueMode || bay.folderMode)) bay.activateFaceKey("A");
+                    if (interactive && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode)) bay.activateFaceKey("A");
                     else if (interactive) bay.deckHost.selectHighlighted();
                 }
             }

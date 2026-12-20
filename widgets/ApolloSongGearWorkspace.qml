@@ -25,10 +25,23 @@ Scope {
         return true;
     }
     Variants {
-        model: workspace.units.filter(unit => unit.type === "microphone" || unit.type === "speaker")
+        model: workspace.units.filter(unit => unit.type === "speaker")
         ApolloSongLooseGear {
             required property var modelData
             unit: modelData
+            deckWindow: workspace.deck
+        }
+    }
+    Variants {
+        model: workspace.units.filter(unit => unit.type === "microphone")
+        MediaDeckWidgetPatchBay {
+            required property var modelData
+            widgetId: modelData.id
+            sourceScreen: modelData.screen
+            hostVisible: true
+            face: Qt.rect(0, 0, 0, 0)
+            detachedMicrophone: true
+            detachedA: Qt.point(modelData.position.x + speakerWidth / 2, modelData.position.y + 7)
             deckWindow: workspace.deck
         }
     }

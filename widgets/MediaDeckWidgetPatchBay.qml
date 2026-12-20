@@ -101,7 +101,10 @@ PanelWindow {
     readonly property var registry: paintScreen && paintScreen === deckWindow?.screen
         ? deckWindow.patchRegistry : null
     function withRetreat(row) {
-        return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: Qt.point(0, 1)});
+        const adoptable = !hostVisible && launcherOnDeckScreen && launcherRetreat.x >= 0;
+        return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: Qt.point(0, 1),
+            closedLauncherOwner: adoptable ? widgetId : "",
+            closedLauncherRect: adoptable ? launcherFace : null});
     }
     readonly property var socketRows: detachedCord ? [] : [withRetreat(micSocket.row), withRetreat(outSocket.row)]
     property Item capturedHead: null
@@ -440,7 +443,8 @@ PanelWindow {
                 parkedDisplay = bay.paintScreen;
                 const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                     && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
-                const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind));
+                const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind))
+                    || (!back && !magnet && bay.registry?.attachClosedLauncher(plugId, position, fitKind) === true);
                 if (!fitted) bay.registry?.detach(plugId);
                 if (launcherHandle && bay.launcherVisible && !fitted) {
                     const origin = bay.launcherFace;

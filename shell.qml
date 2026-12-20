@@ -3,6 +3,7 @@ import Quickshell
 import QtQuick
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Services.Pipewire
 
 import "modules"
 import "components"
@@ -2027,7 +2028,24 @@ PanelWindow {
         }
     }
 
-    ApolloSongGearWorkspace { id: apolloSongGear; deck: sharedMediaDock.systemMonitorDeck }
+    ApolloSongGearWorkspace {
+        id: apolloSongGear
+        deck: sharedMediaDock.systemMonitorDeck
+        attachedRestoreSafe: Pipewire.ready && !!Pipewire.nodes?.values
+            && !Pipewire.nodes.values.some(node => node?.isStream === true)
+            && !deck?.deckOutLeaseOwner?.socket && !deck?.empressCableKeepsSelection
+    }
+    ApolloSongCordLayouts {
+        id: apolloSongLayouts
+        gearWorkspace: apolloSongGear
+        restoreMyDefaultAtStartup: true
+    }
+    Binding {
+        target: sharedVolumeDock.mixerWindow
+        property: "cordLayouts"
+        when: !!target
+        value: apolloSongLayouts
+    }
     Connections {
         target: sharedVolumeDock.mixerWindow
         function onGearRequested(gearType, landing) {

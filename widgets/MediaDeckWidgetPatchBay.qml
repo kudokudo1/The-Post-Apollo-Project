@@ -233,10 +233,12 @@ PanelWindow {
         occupant: bay.speakerOutput ? localSpeaker.parked ? "" : homePlug
             : stockCord.endpointA.socketKey === socketId ? homePlug : ""
         speakerClear: bay.speakerOutput
+        layoutPassive: !bay.speakerOutput && !bay.detachedHardware && bay.widgetId !== "cpu-plus"
     }
 
     MediaDeckApolloSongAnalog {
         id: stockCord
+        layoutCatalogued: !bay.speakerOutput && !bay.detachedHardware
         sourceScreen: bay.speakerOutput || bay.detachedHardware ? null : bay.paintScreen
         hardwareScale: bay.componentScale
         cordId: bay.widgetId
@@ -249,6 +251,7 @@ PanelWindow {
         initialB: bay.shown ? bay.looseSeat : null
         secondLooseAngle: 180
         cordsVisible: bay.deckWindow?.cordsVisible !== false
+        layoutHasInlineMode: bay.inlineSwitchEnabled
         inlineSwitchEnabled: bay.inlineSwitchEnabled && bay.shown && !bay.capturedHead
         switchOccluder: bay.chassis
     }

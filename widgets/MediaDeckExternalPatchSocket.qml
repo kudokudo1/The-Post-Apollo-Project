@@ -12,8 +12,9 @@ QtObject {
     property string role: "out"
     property real angle: -90
     property bool speakerClear: true
+    property bool layoutPassive: false
     readonly property var row: ({
         id: socketId, home: homePlug, point: anchor, jointPoint: paintedLip,
-        angle, role, speakerClear, visible: available, occupant
+        angle, role, speakerClear, layoutPassive, visible: available, occupant
     })
 }

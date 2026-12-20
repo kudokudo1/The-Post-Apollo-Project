@@ -126,6 +126,28 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(M.preview(snap, FACTORY, sockets, out)["cords"][1]["ends"][1]["status"],
                          "parking-outside-output")
 
+    def test_mixer_protocol_previews_without_moving_or_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "owned" / "layouts.json"
+            store = M.CordLayouts(path)
+            self.assertEqual(M.request(store, {"action":"list"}), {"ok":True,"names":[],"hasDefault":False})
+            self.assertFalse(path.exists())
+            factory = copy.deepcopy(FACTORY)
+            factory["cords"][0]["ends"][1] = dict(head="mediaDeckUnderbodyFreePlug", unplaced=True)
+            env = dict(factory=factory, outputs={"HDMI-A-1":(1000,750)},
+                       sockets={"hifi:deck-out":socket()})
+            result = M.request(store, dict(env, action="preview-factory"))
+            self.assertEqual(result["preview"]["cords"][0]["ends"][1]["status"], "unplaced-stock-end")
+            self.assertFalse(path.exists())
+            M.request(store, {"action":"save-default","layout":FACTORY})
+            M.request(store, {"action":"save-named","name":"Bench","layout":layout(spawn(2,"usb-c"))})
+            before = path.read_bytes()
+            self.assertTrue(M.request(store, dict(env, action="preview-default"))["preview"]["ready"])
+            self.assertTrue(M.request(store, dict(env, action="preview-named", name="Bench"))["preview"]["visualOnly"])
+            self.assertEqual(path.read_bytes(), before)
+            with self.assertRaises(ValueError):
+                M.request(store, dict(env, action="apply"))
+
     def test_symlink_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "layouts.json"

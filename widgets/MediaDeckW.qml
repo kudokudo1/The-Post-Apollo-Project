@@ -3642,7 +3642,12 @@ PanelWindow {
         property point pressOrigin: Qt.point(0, 0)
         readonly property real leverAngle: deck.mixerFxBypassed ? 36 : -31
         readonly property bool interactionFeedback: enabled && (containsMouse || pressed)
-        readonly property color interactionTint: pressed ? Colors.magenta : deck.externalHoverOrange
+        function metal(base) {
+            if (!interactionFeedback)
+                return activeFocus ? Qt.lighter(base, 1.07) : base;
+            return Qt.tint(base, Qt.alpha(pressed ? Colors.magenta : deck.externalHoverOrange,
+                pressed ? .25 : .14));
+        }
         Accessible.role: Accessible.CheckBox
         Accessible.name: "PX-6 Effects"
         Accessible.description: deck.mixerFxBypassed ? "FX controls bypassed; settings retained" : "FX controls enabled (no processor assigned)"
@@ -3665,120 +3670,72 @@ PanelWindow {
                 toggleFx();
         }
 
-        // This is a mechanical pocket, not a moving button well.
-        Rectangle {
-            objectName: "mediaDeckPx6FxHingeSeat"
-            x: 0; y: 1
-            width: parent.width - 2
-            height: parent.height - 2
-            radius: 3.1
-            color: Qt.darker(deck.housingMaterial.recess, 1.3)
-            border.width: 1
-            border.color: deck.housingMaterial.edge
-        }
-        Rectangle {
-            x: 2; y: 3
-            width: parent.width - 6
-            height: parent.height - 6
-            radius: 2.2
-            color: "#1b1522"
-        }
-        ExternalContactShadow {
-            corner: 2.5
-            offsetX: .8
-            offsetY: 1.45
-            opacity: .52
-        }
+        // The cap fills the old plate's paint envelope without growing the
+        // grip area or letting tilted metal intrude on either neighbor.
         Item {
-            id: fxLever
-            objectName: "mediaDeckPx6FxTiltLever"
-            x: 1; y: 3
-            width: mixerModeTab.width - 4
-            height: mixerModeTab.height - 6
-            property real tilt: mixerModeTab.leverAngle
-            readonly property real facetDepth: 1.25 + 3.1 * Math.abs(Math.sin(tilt * Math.PI / 180))
-            readonly property bool lowerEdgeNear: tilt < 0
-            Behavior on tilt { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
-            transform: Rotation {
-                origin.x: fxLever.width / 2
-                origin.y: fxLever.height / 2
-                axis.x: 1; axis.y: 0; axis.z: 0
-                angle: fxLever.tilt
-            }
-
-            // The far end darkens as the metal rocks into the pocket. Put
-            // the corresponding bevel above or below the face, not beside it.
-            Rectangle {
-                objectName: "mediaDeckPx6FxHingeNearFacet"
-                x: 1
-                y: fxLever.lowerEdgeNear ? parent.height - 1 : 1 - height
-                width: parent.width - 2
-                height: fxLever.facetDepth
-                radius: 1.15
-                color: fxLever.lowerEdgeNear ? "#62596a" : "#a194a9"
-            }
+            objectName: "mediaDeckPx6FxMetalEnvelope"
+            x: 0; y: 1
+            width: mixerModeTab.width
+            height: mixerModeTab.height - 2
+            clip: true
             Item {
-                id: fxHingeFace
-                objectName: "mediaDeckPx6FxHingeFace"
-                anchors.fill: parent
-                readonly property real radius: 2.5
-
-                // Old cap profile, expressed in its mounted coordinates:
-                // two chamfered outer corners and a face that darkens into the shell.
-                Shape {
-                    id: fxCapMetal
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeWidth: .7
-                        strokeColor: mixerModeTab.interactionFeedback
-                            ? Qt.tint("#82748d", Qt.alpha(mixerModeTab.interactionTint, mixerModeTab.pressed ? .83 : .70))
-                            : mixerModeTab.activeFocus ? "#d0c2d5" : "#82748d"
-                        fillGradient: LinearGradient {
-                            x1: fxCapMetal.width; y1: 0; x2: 0; y2: 0
-                            GradientStop { position: 0; color: "#aaa1b3" }
-                            GradientStop { position: .31; color: "#71677d" }
-                            GradientStop { position: .80; color: "#4a4058" }
-                            GradientStop { position: 1; color: "#2a1f32" }
-                        }
-                        PathSvg {
-                            path: "M " + (fxCapMetal.width - .5) + " 3 V "
-                                + (fxCapMetal.height - 3) + " L " + (fxCapMetal.width - 3)
-                                + " " + (fxCapMetal.height - .5) + " H .5 V .5 H "
-                                + (fxCapMetal.width - 3) + " Z"
-                        }
-                    }
+                id: fxLever
+                objectName: "mediaDeckPx6FxTiltLever"
+                x: 1
+                width: mixerModeTab.width - 4
+                // Account for foreshortening and leave room for the near facet.
+                readonly property real facetExtension: Math.max(0, facetDepth - 1)
+                readonly property real hingeCos: Math.cos(tilt * Math.PI / 180)
+                height: Math.max(0, parent.height / Math.max(.75, hingeCos) - facetExtension)
+                y: (parent.height - height + (lowerEdgeNear ? -facetExtension : facetExtension)) / 2
+                property real tilt: mixerModeTab.leverAngle
+                readonly property real facetDepth: 1.25 + 3.1 * Math.abs(Math.sin(tilt * Math.PI / 180))
+                readonly property bool lowerEdgeNear: tilt < 0
+                Behavior on tilt { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
+                transform: Rotation {
+                    origin.x: fxLever.width / 2
+                    origin.y: fxLever.parent.height / 2 - fxLever.y
+                    axis.x: 1; axis.y: 0; axis.z: 0
+                    angle: fxLever.tilt
                 }
+
+                // The far end darkens as the metal rocks into the case. Put
+                // the corresponding bevel above or below the face, not beside it.
                 Rectangle {
-                    x: 2
-                    y: 2
-                    width: Math.max(0, parent.width - 4)
-                    height: 1
-                    color: "#a08eab"
+                    objectName: "mediaDeckPx6FxHingeNearFacet"
+                    x: 1
+                    y: fxLever.lowerEdgeNear ? parent.height - 1 : 1 - height
+                    width: parent.width - 2
+                    height: fxLever.facetDepth
+                    radius: 1.15
+                    color: mixerModeTab.metal(fxLever.lowerEdgeNear ? "#62596a" : "#a194a9")
                 }
                 Item {
+                    id: fxHingeFace
+                    objectName: "mediaDeckPx6FxHingeFace"
                     anchors.fill: parent
-                    clip: true
-                    ExternalHoverBleed {
-                        objectName: "mediaDeckPx6FxHingeHoverBleed"
-                        corner: fxHingeFace.radius
-                        visible: mixerModeTab.interactionFeedback
-                        pressedPaint: mixerModeTab.pressed
-                        fillFace: false
-                        opacity: .78
-                    }
-                }
-                Rectangle {
-                    // Fine horizontal grip cuts, no lamp or power marking.
-                    anchors.centerIn: parent
-                    width: Math.max(3, parent.width - 8)
-                    height: 1
-                    color: "#776b80"
-                    Rectangle {
-                        objectName: "mediaDeckPx6FxHingeGripLip"
-                        y: 1; width: parent.width; height: 1
-                        color: mixerModeTab.interactionFeedback
-                            ? Qt.tint("#b9adbf", Qt.alpha(mixerModeTab.interactionTint, .78)) : "#b9adbf"
+                    // Old cap profile, expressed in its mounted coordinates:
+                    // two chamfered outer corners and a face that darkens into the shell.
+                    Shape {
+                        id: fxCapMetal
+                        anchors.fill: parent
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeWidth: -1
+                            fillGradient: LinearGradient {
+                                x1: fxCapMetal.width; y1: 0; x2: 0; y2: 0
+                                GradientStop { position: 0; color: mixerModeTab.metal("#aaa1b3") }
+                                GradientStop { position: .31; color: mixerModeTab.metal("#71677d") }
+                                GradientStop { position: .80; color: mixerModeTab.metal("#4a4058") }
+                                GradientStop { position: 1; color: mixerModeTab.metal("#2a1f32") }
+                            }
+                            PathSvg {
+                                path: "M " + (fxCapMetal.width - .5) + " 3 V "
+                                    + (fxCapMetal.height - 3) + " L " + (fxCapMetal.width - 3)
+                                    + " " + (fxCapMetal.height - .5) + " H .5 V .5 H "
+                                    + (fxCapMetal.width - 3) + " Z"
+                            }
+                        }
                     }
                 }
             }

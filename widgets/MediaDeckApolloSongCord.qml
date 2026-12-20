@@ -8,6 +8,8 @@ import "MediaDeckCordOutputProjection.js" as OutputProjection
 // One owner per cable: both endpoints, their active capture, registry
 // custody, remembered real contact, parked pose, and common rendering.
 // Connector adapters supply physical art and exact typed port operations.
+import "ApolloSongCordInventory.js" as LayoutInventory
+
 PanelWindow {
     id: lead
     required property var sourceScreen
@@ -30,6 +32,8 @@ PanelWindow {
     property real drawDepth: headLength - 5
     property real artPivot: 1
     property real artAngleOffset: -180
+    // Optional material overlap behind the metal collar; not a seat offset.
+    property real seatedArtInset: 0
     property real firstLooseAngle: 180
     property real secondLooseAngle: 180
     property real minimumScale: .6
@@ -81,14 +85,106 @@ PanelWindow {
         if (secondInitialSocket) portPolicy.reserve(secondInitialSocket, b.headId);
         stockDenied = !portPolicy.owns(initialSocket, a.headId);
     }
-    Component.onCompleted: reserveInitialSocket()
+    Component.onCompleted: {
+        reserveInitialSocket();
+        LayoutInventory.register(lead);
+    }
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
     onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
     Component.onDestruction: {
+        LayoutInventory.unregister(lead);
         portPolicy?.release(firstId);
         portPolicy?.release(secondId);
         portPolicy?.setActive(firstId, false);
         portPolicy?.setActive(secondId, false);
+    }
+    // Snapshot accepted seats or explicit same-output resting poses. A
+    // launcher mouth is never used as a parked destination.
+    property bool layoutCatalogued: true
+    property string layoutConnector: "usb-c"
+    property bool layoutHasInlineMode: false
+    property var layoutOccupant: row => row.occupant ?? ""
+    function layoutRecord(factory, output) {
+        if (!layoutCatalogued || !output || (!factory && captured)) return null;
+        const modeCapable = layoutConnector === "analog" && layoutHasInlineMode;
+        const isSpawned = /^apollosong-gear-[1-9][0-9]{0,8}$/.test(cordId);
+        const unplaced = plug => !isSpawned ? {head:plug.headId, unplaced:true} : null;
+        function snapshot(plug, key, origin, angle) {
+            if (factory) {
+                if (key) return {head:plug.headId, socket:key};
+                return known({point:origin}) ? {head:plug.headId, x:origin.x, y:origin.y, angle} : unplaced(plug);
+            }
+            if (plug.socketKey) return plug.hasClaim ? {head:plug.headId, socket:plug.socketKey} : null;
+            const pose = plug.parked ? plug.restSeat : origin ?? plug.savedLoosePose?.tip;
+            return known({point:pose}) ? {head:plug.headId, x:pose.x, y:pose.y, angle:plug.restAngle} : unplaced(plug);
+        }
+        const aRow = snapshot(a, initialSocket, initialA, firstLooseAngle);
+        const bRow = snapshot(b, secondInitialSocket, initialB, secondLooseAngle);
+        if (!aRow || !bRow) return null;
+        return {id:cordId, origin:isSpawned ? "spawned" : "stock",
+            kind:modeCapable ? "analog-mode" : layoutConnector,
+            mode:modeCapable ? (factory ? "stereo" : channelMode) : null, output, ends:[aRow,bRow]};
+    }
+    function layoutSockets(output) {
+        if (!output) return [];
+        const rows = policyRows ?? [];
+        return rows.filter(row => (layoutConnector === "usb-c" ? row.kind === "usb-c" : !!row.id))
+            .map(row => {
+                const id = row.id ?? row.key;
+                const knownClaim = layoutOccupant(row);
+                return {id, connector:layoutConnector, output, exposed:row.visible === true,
+                    occupant:(portPolicy.owns(id, firstId) ? firstId : portPolicy.owns(id,secondId) ? secondId
+                        : knownClaim || "")};
+            });
+    }
+    // Only the visual Gear workspace opts in. Stock/audio owners are
+    // allowed to match a preview unchanged, never modified by Apply.
+    property bool layoutCanRestore: false
+    property bool layoutRosterFrozen: false
+    property var layoutCanFit: null
+    property var layoutClaimsSnapshot: null
+    property var layoutRestoreClaims: null
+    function layoutNewRosterFits() {
+        return [a,b].every(plug => plug.socketKey ? plug.hasClaim && !!plug.fitted
+            : known({point:plug.restSeat}) && plug.layoutParkingFits(plug.restSeat,plug.restAngle));
+    }
+    function layoutMotionActive() { return a.layoutMoving || b.layoutMoving; }
+    function makeVisualRestore(mode, ends) {
+        if (!layoutCanRestore || captured || layoutMotionActive() || !sourceScreen) return null;
+        if (layoutHasInlineMode ? mode !== "stereo" && mode !== "mono" : mode !== null) return null;
+        const plugs = [a,b];
+        const changes = [];
+        for (let i = 0; i < plugs.length; ++i) {
+            const plug = plugs[i], selected = ends[i];
+            if (selected.unchanged) continue;
+            const end = selected.target;
+            if (end.status !== "ready" || end.unplaced) return null;
+            if (end.socket) {
+                if (layoutCanFit?.(end.socket, plug.headId) !== true) return null;
+            } else {
+                const tip = Qt.point(end.x,end.y);
+                if (!known({point:tip}) || !Number.isFinite(end.angle)
+                        || !plug.layoutParkingFits(tip,end.angle)) return null;
+            }
+            changes.push({plug,end,before:plug.layoutCheckpoint()});
+        }
+        const beforeMode = channelMode;
+        const claimState = layoutClaimsSnapshot?.();
+        return {
+            commit: () => {
+                if (lead.captured || lead.layoutMotionActive()) return false;
+                for (const change of changes) {
+                    if (!change.plug.installVisualLayout(change.end)) return false;
+                }
+                if (lead.layoutHasInlineMode) lead.channelMode = mode;
+                return true;
+            },
+            rollback: () => {
+                if (claimState) lead.layoutRestoreClaims?.(claimState);
+                for (const change of changes) change.plug.restoreVisualCheckpoint(change.before);
+                lead.channelMode = beforeMode;
+            }
+        };
     }
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(minimumScale, hardwareScale)
@@ -119,9 +215,7 @@ PanelWindow {
             held: lead.captured?.pulled ? lead.captured : null
             route: lead.route
             art: lead.plugArt
-            connectorScale: lead.scaleFactor
-            artPivot: lead.artPivot
-            artAngleOffset: lead.artAngleOffset
+            connectorScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor
             cordsVisible: lead.cordsVisible
             heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         }
@@ -170,29 +264,33 @@ PanelWindow {
     }
     MediaDeckVisualPatchRegistry { id: steering }
     // A covered socket hides its head, not the attached cable or its claim.
-    // One real closed chassis needs no external loop drawn back into itself.
     // Owner identity is authored by the ports, not inferred from lane bounds.
     readonly property bool insideOneLauncher: !captured && !!a.closedLauncherOwner
         && a.closedLauncherOwner === b.closedLauncherOwner
-    readonly property bool routeAvailable: !insideOneLauncher && !!a.cordEnd && !!b.cordEnd
-        && (a.paintHead || b.paintHead || (known(a.cordEnd) && known(b.cordEnd)))
-    // Paint state is disposable: it must not enter capture/registration.
-    // Give equal positions an equal key instead of a fresh object identity.
-    readonly property string paintPoseKey: routeAvailable && paintHeads
-        ? [a.cordEnd.point.x,a.cordEnd.point.y,a.cordEnd.axis.x,a.cordEnd.axis.y,
-           b.cordEnd.point.x,b.cordEnd.point.y,b.cordEnd.axis.x,b.cordEnd.axis.y,
-           Math.min(a.tension,b.tension)].join("|") : ""
-    property var paintRoute: null
+    // The render commit is disposable; it never grants capture or a socket.
+    function routeKey(first, second, tension) {
+        return !insideOneLauncher && first && second && paintHeads
+            && (a.paintHead || b.paintHead || (known(first) && known(second)))
+            ? [first.point.x,first.point.y,first.axis.x,first.axis.y,
+               second.point.x,second.point.y,second.axis.x,second.axis.y,tension].join("|")
+            : "";
+    }
+    readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
+    property var presentedFrame: null
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
-    function solveCurrentRoute() {
-        const aEnd = a.cordEnd, bEnd = b.cordEnd;
-        return Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-            Cord.cordTension(aEnd.point,bEnd.point,Math.min(a.tension,b.tension)));
-    }
     function rebuildPaintRoute() {
-        paintRoute = paintPoseKey && routeAvailable ? solveCurrentRoute() : null;
+        // Sample each art frame once, and build the rope from those same
+        // samples (or the real case retreat for an unpainted head).
+        const first = a.headFrame, second = b.headFrame;
+        const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
+        const tension = Math.min(a.tension,b.tension);
+        const key = routeKey(aEnd,bEnd,tension);
+        const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
+            : Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
+                Cord.cordTension(aEnd.point,bEnd.point,tension));
+        presentedFrame = {key, first, second, route: path};
     }
-    readonly property var route: paintPoseKey ? paintRoute : null
+    readonly property var route: paintPoseKey ? presentedFrame?.route ?? null : null
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible
@@ -200,7 +298,7 @@ PanelWindow {
         readonly property var crop: Cord.bounds(lead.route, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.route,x,y)
-        startScale: lead.scaleFactor; endScale: startScale
+        startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         traceMagenta: cordTrace.running || (lead.traceRequested && a.hasClaim && b.hasClaim)
         hiddenByCase: !a.pulled && !b.pulled && a.hasClaim && b.hasClaim && lead.routeOccluder.width > 0
@@ -285,10 +383,12 @@ PanelWindow {
         readonly property var closedCordEnd: launcherMouth
             ? {point: launcherMouth.point, axis: launcherMouth.outward}
             : lead.known(declaredCover) ? declaredCover : coveredEvidence
-        // The visible plug and its input mask go away with the socket.
-        // The verified launcher/last contact remains a paint-only cord end.
-        readonly property var cordEnd: grip.endpoint(paintHead, {point: tail, axis},
-            lead.portPolicy?.retreated(headId) ?? closedCordEnd)
+        function endForFrame(frame) {
+            return grip.endpoint(paintHead,
+                {point: frame.junction, axis: frame.axis},
+                lead.portPolicy?.retreated(headId) ?? closedCordEnd);
+        }
+        readonly property var cordEnd: endForFrame(headFrame)
         property point reelFrom
         property point reelTo
         property real reelProgress: 0
@@ -301,6 +401,36 @@ PanelWindow {
             id: reelMotion
             target: plug; property: "reelProgress"; from: 0; to: 1
             duration: 130; easing.type: Easing.OutCubic
+        }
+        readonly property bool layoutMoving: grip.active || reelMotion.running || pressed
+        function layoutParkingFits(point, angle) {
+            const box = grip.bounds(point, angle, sleeveWidth, sleeveLength);
+            return box.x >= 0 && box.y >= 0 && box.x + box.width <= lead.outputWidth
+                && box.y + box.height <= lead.outputHeight;
+        }
+        function layoutCheckpoint() {
+            return {key:socketKey, park:grip.parkedOn(headId,lead.sourceScreen), covered:lastCoveredEnd};
+        }
+        function restoreVisualCheckpoint(before) {
+            socketKey = before.key;
+            if (before.park) grip.park(before.park);
+            else grip.clearParking();
+            lastCoveredEnd = before.covered;
+        }
+        function installVisualLayout(end) {
+            if (end.socket) {
+                if (lead.layoutCanFit?.(end.socket,headId) !== true) return false;
+                if (lead.portPolicy.commit(end.socket,headId,null) !== end.socket) return false;
+                socketKey = end.socket;
+                grip.clearParking();
+                rememberFitted();
+                return hasClaim && !!fitted;
+            }
+            const position = Qt.point(end.x,end.y);
+            if (!layoutParkingFits(position,end.angle)) return false;
+            lead.portPolicy.release(headId);
+            socketKey = "";
+            return grip.park({key:headId,screen:lead.sourceScreen,tip:position,angle:end.angle});
         }
         function parkKnownSeat() {
             const known = fitted ? restSeat : coveredEvidence?.point;
@@ -354,7 +484,6 @@ PanelWindow {
             return Qt.point(free.x + (pilot.x - free.x) * insertionBlend,
                             free.y + (pilot.y - free.y) * insertionBlend);
         }
-        readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
         readonly property real sleeveWidth: lead.headWidth * lead.scaleFactor
@@ -363,7 +492,28 @@ PanelWindow {
         // Same five-unit painted overlap as the analog barrel, independently
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
-        readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
+        // One material frame for the rigid head, rear pickup, and flexible
+        // rope. The physical socket tip stays separate from the paint inset.
+        readonly property var headFrame: {
+            const angle = drawAngle;
+            const tangent = steering.normal(angle);
+            const scale = lead.scaleFactor;
+            const inset = contacting ? lead.seatedArtInset * scale : 0;
+            const depth = paintedCordJoin;
+            const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
+            return {
+                front, axis: tangent, angle: angle + lead.artAngleOffset, seated: contacting, scale, depth,
+                span: sleeveWidth, length: sleeveLength, pivot: sleeveLength * lead.artPivot,
+                junction: Qt.point(front.x + tangent.x * depth,
+                                   front.y + tangent.y * depth)
+            };
+        }
+        readonly property var presentedHeadFrame: (isFirst ? lead.presentedFrame?.first
+            : lead.presentedFrame?.second) ?? headFrame
+        onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
+        onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
+        readonly property point axis: headFrame.axis
+        readonly property point tail: headFrame.junction
         readonly property bool contacting: pulled ? !!grip.candidate && !insertionGuide : !!fitted
         property real previewTension: 0
         readonly property real tension: pulled ? previewTension : fitted ? 1 : 0
@@ -376,15 +526,14 @@ PanelWindow {
         y: hitBox.y
         width: hitBox.width
         height: hitBox.height
-        // Parent-window visibility is inherited by Item.visible. Decide
-        // whether to remap the window from paint intent, not inherited state.
+        // Remap based on paint intent, not inherited Qt window visibility.
         readonly property bool paintHead: lead.paintHeads
             && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
         visible: paintHead
         readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLoosePose || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
-        pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.portPolicy?.busy()
+        pickupAllowed: lead.cordsVisible && !lead.layoutRosterFrozen && lead.captured===null && !lead.portPolicy?.busy()
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
         cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
         onPickOutput: lead.pickFirstOutput()
@@ -409,7 +558,8 @@ PanelWindow {
                     tip:restSeat, angle:drawAngle}, steering)) return;
             // Remember the material cord junction before moving either art
             // or hit geometry. That same junction follows the hand as it turns.
-            grabNeckOffset = Qt.point(tail.x-pullOrigin.x, tail.y-pullOrigin.y);
+            const junction = presentedHeadFrame.junction;
+            grabNeckOffset = Qt.point(junction.x-pullOrigin.x, junction.y-pullOrigin.y);
             lastRawHand = null;
             insertionGuide = null;
             insertionBlend = 0;
@@ -494,23 +644,15 @@ PanelWindow {
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
-        Loader {
+        MediaDeckApolloSongHead {
             readonly property var endpoint: plug
-            readonly property real connectorScale: lead.scaleFactor
-            readonly property bool pinSeated: plug.contacting
-            readonly property bool gripPressed: plug.pressed
-            readonly property bool gripHovered: plug.containsMouse
-            readonly property bool mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
+            frame: plug.presentedHeadFrame
+            localOrigin: Qt.point(plug.x, plug.y)
+            pinSeated: !!frame?.seated
+            gripPressed: plug.pressed
+            gripHovered: plug.containsMouse
+            mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
                 || cordTrace.running
-            x: plug.seat.x - plug.x - width / 2
-            y: plug.seat.y - plug.y - height * lead.artPivot
-            width: plug.sleeveWidth
-            height: plug.sleeveLength
-            transform: Rotation {
-                origin.x: plug.sleeveWidth / 2
-                origin.y: plug.sleeveLength * lead.artPivot
-                angle: plug.drawAngle + lead.artAngleOffset
-            }
             sourceComponent: lead.plugArt
         }
     }

@@ -6,6 +6,11 @@ import "MediaDeckCordGeometry.js" as Cord
 // belongs to the socket owner, never the ApolloSong gear instance.
 MediaDeckApolloSongCord {
     id: analog
+    layoutConnector: "analog"
+    layoutOccupant: row => registry?.reservedBy(row.id) || row.occupant || ""
+    layoutCanFit: (key,head) => !!registry?.available(registry.current(key),head,"cable")
+    layoutClaimsSnapshot: () => registry ? Object.assign({},registry.reservations) : null
+    layoutRestoreClaims: claims => { if (registry) registry.reservations = claims; }
     property var registry: null
     // The host provides the physical socket, not the cable's seat state.
     property var homeRow: null
@@ -47,6 +52,8 @@ MediaDeckApolloSongCord {
     drawDepth: JackDimensions.barrelLength - 5
     artPivot: 0
     artAngleOffset: 0
+    // Cover the fractional bevel with the entire welded head and join.
+    seatedArtInset: .55
     firstLooseAngle: 0
     secondLooseAngle: 0
     minimumScale: .24
@@ -124,9 +131,7 @@ MediaDeckApolloSongCord {
         Item {
             id: sleeve
             MediaDeckMovingCableHead {
-                // Cover the fractional painted collar bevel, without moving
-                // either the typed seat or the fixed metal ring.
-                tip: Qt.point(sleeve.width / 2, sleeve.parent.pinSeated ? -.55 * sleeve.parent.connectorScale : 0)
+                tip: Qt.point(sleeve.width / 2, 0)
                 angle: 0
                 barrelScale: sleeve.parent.connectorScale
                 tipVisible: !sleeve.parent.pinSeated

@@ -2516,13 +2516,19 @@ PanelWindow {
     readonly property int opticalCableClearance: Math.ceil(47 * sharedJackScale) + 8
     readonly property int opticalWidth: Math.min(sideMixerWidth,
         Math.max(0,receiverRightRoom - sideMixerGap - opticalCableClearance))
-    // Register this sidecar to the screen and cassette, not the Receiver
-    // or the header clip. Keep a small mechanical lip around the media bay.
-    readonly property real opticalTop: deckFrame.y + deckSections.y + displaySection.y
+    // Register Optical to the display and cassette. When the folded Receiver
+    // brings PX-6 up, move the same dock up before giving any height away.
+    readonly property real opticalRestTop: deckFrame.y + deckSections.y + displaySection.y
         - Math.round(contentInset * JackDimensions.normalScale / Math.max(.4, baseJackScale))
-    readonly property real opticalBottom: Math.min(
-        deckFrame.y + deckSections.y + cassetteSection.y + cassetteSection.height - contentInset,
+    readonly property real opticalRestBottom: deckFrame.y + deckSections.y + cassetteSection.y
+        + cassetteSection.height - contentInset
+    readonly property real opticalBottom: Math.min(opticalRestBottom,
         sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8)
+    readonly property real opticalUnobstructedHeight: Math.min(sidecarChassisHeight,
+        Math.max(0, opticalRestBottom - opticalRestTop))
+    readonly property real opticalTop: opticalRestTop - Math.min(
+        Math.max(0, opticalRestTop - usbReceptacleHeight - 1),
+        Math.max(0, opticalUnobstructedHeight - (opticalBottom - opticalRestTop)))
     readonly property int opticalHeight: Math.max(0,Math.floor(Math.min(sidecarChassisHeight,
         opticalBottom - opticalTop)))
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5

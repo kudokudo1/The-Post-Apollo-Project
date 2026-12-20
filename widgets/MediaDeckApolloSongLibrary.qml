@@ -36,10 +36,11 @@ MediaDeckApolloSongAnalog {
             && registry?.reservations?.[secondId] === expected.socket
             && registry?.reservedBy(expected.socket) === secondId ? expected : null;
     }
-    pickupEvidence: _head => !library.deckOpen ? {
-        hidden: true, heldLease: library.verifiedLease()
-    } : null
+    pickupEvidence: _head => ({
+        owner: library.audioOwner, hidden: !library.deckOpen, heldLease: library.verifiedLease()
+    })
     allowDrop: (_head, _candidate, evidence) => {
+        if (evidence?.owner !== library.audioOwner && library.audioOwner?.socket) return false;
         if (!evidence?.hidden || !evidence.heldLease) {
             // Do not let a newly appeared or changed audio owner be
             // affected by an older grip begun without its exact proof.
@@ -54,10 +55,11 @@ MediaDeckApolloSongAnalog {
         return true;
     }
     onCableHeadMoved: (_head,evidence) => {
-        if (!evidence?.hidden && deckOpen && audioOwner?.socket) audioOwner.clear();
+        if (!evidence?.hidden && evidence.owner === audioOwner
+                && deckOpen && audioOwner?.socket) audioOwner.clear();
     }
-    onCableHeadReleased: (head, socket, launcherPickup) => {
-        if (head !== secondId || launcherPickup || !deckOpen || !sourceAttached
+    onCableHeadReleased: (head, socket, launcherPickup, evidence) => {
+        if (evidence?.owner !== audioOwner || head !== secondId || launcherPickup || !deckOpen || !sourceAttached
                 || !/^receiver:in-[1-4]$/.test(socket)
                 || registry?.reservations?.[secondId] !== socket
                 || registry?.current(socket)?.visible !== true) return;

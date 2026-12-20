@@ -31,12 +31,16 @@ PanelWindow {
     property var hifiOutputHighlight: null
     readonly property var hifiDeckOutChoice: ({nickname: "START LIBRARY IN DECK OUT MODE"})
     readonly property bool hifiDeckOutCanStart: splitLibraryView && managedLibrary.canStartDeckOut
-    readonly property var hifiOutputRows: hifiDeckOutCanStart
-        ? hifiSetup.outputOptions.concat([hifiDeckOutChoice]) : hifiSetup.outputOptions
+    readonly property var radioDeckOutChoice: ({nickname: "START RADIO IN PX-6 PATCH MODE"})
+    readonly property bool radioDeckOutCanStart: splitRadioView && managedRadio.canStartRadioDeckOut
+        && !libraryDeckOut.socket
+    readonly property var hifiOutputRows: hifiSetup.outputOptions.concat(
+        hifiDeckOutCanStart ? [hifiDeckOutChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [])
     readonly property int hifiOutputIndex: hifiOutputRows.indexOf(hifiOutputHighlight)
     readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice
-        ? hifiDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
-    readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && hifiSetup.outputChoiceAvailable
+        ? hifiDeckOutCanStart : hifiOutputHighlight === radioDeckOutChoice
+            ? radioDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
+    readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && (hifiSetup.outputChoiceAvailable || radioDeckOutCanStart)
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
@@ -93,6 +97,12 @@ PanelWindow {
             if (!hifiDeckOutCanStart || !managedLibrary.startDeckOut()) return false;
             hifiOutputOpen = false;
             browserStatus = "DECK OUT / STARTING LIBRARY · SILENT UNTIL PATCHED";
+            return true;
+        }
+        if (node === radioDeckOutChoice) {
+            if (!radioDeckOutCanStart || !managedRadio.startRadioDeckOut()) return false;
+            hifiOutputOpen = false;
+            browserStatus = "RADIO / STARTING PX-6 PATCH MODE · SILENT UNTIL PATCHED";
             return true;
         }
         if (!hifiSetup.requestOutput(node)) return false;
@@ -1118,18 +1128,32 @@ PanelWindow {
         mayAttach: open && deck.splitLibraryView && deck.transportMode === "mpd"
             && hifiLibraryCord.sourceAttached
     }
+    readonly property var radioProgramCord: receiverApolloSongLinks.find(c =>
+        c?.initialSocket === "receiver:send-2" && c.secondInitialSocket === "px6:rad-in") ?? null
+    MediaDeckRadioDeckOut {
+        id: radioDeckOut
+        program: deck.radioProgramCord
+        deckOutAttached: hifiLibraryCord.sourceAttached
+        radioSelected: deck.splitRadioView && deck.transportMode === "mpd"
+        libraryInUse: !!libraryDeckOut.socket
+        open: deck.menuOpen && deck.splitHifiPlayers
+        libraryPeer: managedRadio.radioDeckOutReady ? managedRadio.peer : ""
+    }
+    readonly property var deckOutLeaseOwner: libraryDeckOut.socket ? libraryDeckOut
+        : radioDeckOut.socket || (splitRadioView && managedRadio.radioDeckOutReady) ? radioDeckOut : libraryDeckOut
     Connections {
         target: patchSockets
         function onReservationsChanged() {
-            if (libraryDeckOut.socket
-                    && patchSockets.reservations[hifiFreePlug.objectName] !== libraryDeckOut.socket)
-                libraryDeckOut.clear();
+            for (const owner of [libraryDeckOut,radioDeckOut]) {
+                if (owner.socket && patchSockets.reservations[hifiLibraryCord.secondId] !== owner.socket)
+                    owner.clear();
+            }
         }
     }
     PersistentHifiPlayer {
         id: managedRadio
         role: "radio"
-        observing: deck.splitHifiPlayers && deck.menuOpen
+        observing: deck.splitHifiPlayers && (deck.menuOpen || radioDeckOut.observeWhileHidden || !!radioDeckOut.socket)
         output: managedLibrary.output
     }
     Timer {
@@ -2710,7 +2734,7 @@ PanelWindow {
                 angle: -90, visible: receiverReveal >= .995 && painted, painted, role: "in",
                 retreatPoint: retreat.point, retreatAxis: retreat.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
-                    ? recorderApolloCord.secondId : libraryDeckOut.socket === "receiver:in-" + (i + 1)
+                    ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
                         ? hifiFreePlug.objectName : ""});
         }
         for (let i = 0; i < receiverSocketCount; ++i)
@@ -3267,7 +3291,7 @@ PanelWindow {
         hardwareScale: deck.sharedJackScale
         deckOpen: deck.menuOpen
         dockFace: deck.closedCordLauncherFace
-        audioOwner: libraryDeckOut
+        audioOwner: deck.deckOutLeaseOwner
         firstOutputPicker: deck.jackOutputUsable
         onPickFirstOutput: deck.toggleHifiOutput()
         cordsVisible: deck.cordsVisible
@@ -7966,7 +7990,7 @@ PanelWindow {
                               right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? (deck.hifiOutputOpen ? (deck.hifiOutputHighlight === deck.hifiDeckOutChoice
+                        ? (deck.hifiOutputOpen ? ((deck.hifiOutputHighlight === deck.hifiDeckOutChoice || deck.hifiOutputHighlight === deck.radioDeckOutChoice)
                            ? "SILENT UNTIL PATCHED TO RECEIVER" : "THIS DOES NOT CHANGE SYSTEM SOUND")
                            : (deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
                            + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))
@@ -8354,9 +8378,9 @@ PanelWindow {
                 GohuText {
                     objectName: "mediaDeckReceiverPatchStatus"
                     anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }
-                    visible: libraryDeckOut.status !== "" || ((receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
+                    visible: libraryDeckOut.status !== "" || radioDeckOut.status !== "" || ((receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
                         || deck.px6ChannelSurface?.exactRecorderInput) && receiverReplayPatch.message !== "")
-                    text: libraryDeckOut.status || (receiverReplayPatch.slot >= 0
+                    text: libraryDeckOut.status || radioDeckOut.status || (receiverReplayPatch.slot >= 0
                         && receiverReplayPatch.replay?.outputRouteReady !== true
                         ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message)
                     color: Colors.cyan

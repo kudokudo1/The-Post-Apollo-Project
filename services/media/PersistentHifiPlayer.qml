@@ -15,10 +15,24 @@ Scope {
     readonly property bool restarting: worker.running && worker.restartOperation
     readonly property bool ready: observing && !restarting && state === "ready" && peer !== ""
     property string recoveryNotice: ""
+    property string radioDeckOutPeer: ""
+    readonly property bool radioDeckOutReady: role === "radio" && ready && radioDeckOutPeer === peer
+    readonly property bool canStartRadioDeckOut: role === "radio" && observing && state === "idle" && !worker.running
+    function startRadioDeckOut() {
+        if (!canStartRadioDeckOut) return false;
+        worker.restartOperation = false;
+        worker.ensureOperation = true;
+        worker.radioDeckOutOperation = true;
+        worker.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
+            "ensure", "radio", "--px6-deck-out"]);
+        return true;
+    }
     readonly property bool canRestartRadio: role === "radio" && ready && !worker.running
     function restartRadio(expectedPeer) {
         if (!canRestartRadio || expectedPeer !== peer) return false;
         recoveryNotice = "";
+        worker.radioDeckOutOperation = false;
         worker.restartOperation = true;
         worker.ensureOperation = true;
         worker.exec(["/usr/bin/python3", "-B",
@@ -33,6 +47,7 @@ Scope {
         && !worker.running && !!musicFolder
     function startDeckOut() {
         if (!canStartDeckOut) return false;
+        worker.radioDeckOutOperation = false;
         worker.restartOperation = false;
         worker.ensureOperation = true;
         worker.exec(["/usr/bin/python3", "-B",
@@ -51,6 +66,7 @@ Scope {
             if (role === "library") args.push("--folder",musicFolder);
         }
         worker.restartOperation = false;
+        worker.radioDeckOutOperation = false;
         worker.ensureOperation = ensure;
         worker.exec(args);
         return true;
@@ -71,6 +87,7 @@ Scope {
     Process {
         id: worker
         property bool ensureOperation: false
+        property bool radioDeckOutOperation: false
         property bool restartOperation: false
         stdout: StdioCollector { id: reply }
         onExited: (exitCode, exitStatus) => {
@@ -79,6 +96,8 @@ Scope {
             try { if (exitCode === 0 && exitStatus === 0) data = JSON.parse(reply.text); } catch (_) {}
             const peer = String(data?.peer || "");
             player.peer = data?.state === "ready" && /^[0-9]+:[0-9]+$/.test(peer) ? peer : "";
+            if (radioDeckOutOperation && player.peer) player.radioDeckOutPeer = player.peer;
+            else if (player.peer !== player.radioDeckOutPeer) player.radioDeckOutPeer = "";
             player.state = player.peer ? "ready" : data?.state === "ready" ? "unavailable" : (data?.state || "unavailable");
             player.message = String(data?.message || "Dedicated player could not be verified");
             if (restartOperation) {

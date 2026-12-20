@@ -47,7 +47,7 @@ PanelWindow {
     property var pickupEvidence: null
     property var allowDrop: null
     signal cableHeadMoved(string head, var evidence)
-    signal cableHeadReleased(string head, string socket, bool launcherPickup)
+    signal cableHeadReleased(string head, string socket, bool launcherPickup, var evidence)
     Timer { id: cordTrace; interval: 760 }
     function middleAvailable(own, mate) {
         return cordsVisible && !captured && own.visible && mate.visible
@@ -385,6 +385,7 @@ PanelWindow {
             let commitDrop = !!release && !returnsToLauncher;
             if (commitDrop && lead.allowDrop)
                 commitDrop = lead.allowDrop(headId, release.candidate?.id ?? "", evidenceAtPickup) === true;
+            const pickup = evidenceAtPickup;
             evidenceAtPickup = null;
             if (commitDrop) {
                 grip.settle(release, {commit: candidate => {
@@ -398,7 +399,7 @@ PanelWindow {
             }
             if (lead.captured===plug) lead.captured=null;
             lead.portPolicy?.setActive(headId, false);
-            if (commitDrop) lead.cableHeadReleased(headId, socketKey, launcherPickup);
+            if (commitDrop) lead.cableHeadReleased(headId, socketKey, launcherPickup, pickup);
         }
         Loader {
             readonly property var endpoint: plug

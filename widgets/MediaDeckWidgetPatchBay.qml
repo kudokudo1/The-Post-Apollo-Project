@@ -311,6 +311,7 @@ PanelWindow {
         }
         property bool parked: false
         property point parkedSeat
+        property real parkedAngle: 0
         property var parkedDisplay: null
         readonly property bool parkedHere: parked && !!bay.paintScreen && parkedDisplay === bay.paintScreen
             && bay.onPaintScreen(parkedSeat)
@@ -324,7 +325,9 @@ PanelWindow {
         property real aimTarget: fallbackAngle
         property real drawAngle: aimTarget
         Behavior on drawAngle {
-            enabled: head.pressed && head.motion !== null
+            // Keep the visibly eased angle until the release handler has
+            // captured it; MouseArea.pressed can clear before pullEnded.
+            enabled: head.motion !== null
             RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
         }
         readonly property var tracker: bay.registry ?? standaloneMotion
@@ -361,9 +364,11 @@ PanelWindow {
                 && bay.onPaintScreen(lastContact.point)) return lastContact;
             return null;
         }
-        readonly property point base: seated ? contact(seated) : onLauncher ? launcherSeat
-            : parked ? parkedSeat : fallbackSeat
-        readonly property real angle: pulled ? tracker.contactAngle(magnet ?? homePreview, (microphone || speaker) ? baseAngle : drawAngle)
+        readonly property point base: seated ? contact(seated) : parkedHere ? parkedSeat
+            : onLauncher ? launcherSeat : parked ? parkedSeat : fallbackSeat
+        readonly property real freeCableAngle: tracker.contactAngle(magnet ?? homePreview, drawAngle)
+        readonly property real angle: pulled
+            ? (microphone || speaker ? tracker.contactAngle(magnet ?? homePreview, baseAngle) : freeCableAngle)
             : baseAngle
         readonly property point movingTip: magnet || homePreview ? contact(magnet ?? homePreview) : (microphone || speaker) ? pulledSeat
             : tracker.tipForNeck(handPointer, drawAngle, neckDepth)
@@ -388,11 +393,25 @@ PanelWindow {
                 ?? Qt.point(row.jointPoint.x - direction(row.angle).x * (speaker ? 0 : 6 * bay.componentScale),
                     row.jointPoint.y - direction(row.angle).y * (speaker ? 0 : 6 * bay.componentScale));
         }
-        readonly property real baseAngle: seated?.angle ?? (onLauncher ? launcherAngle : fallbackAngle)
-        width: Math.abs(baseAngle) === 90 ? length : diameter
-        height: Math.abs(baseAngle) === 90 ? diameter : length
-        x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
-        y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
+        readonly property bool keepsParkedAngle: !microphone && !speaker && parkedHere && !seated
+        readonly property real baseAngle: seated?.angle
+            ?? (keepsParkedAngle ? parkedAngle : onLauncher ? launcherAngle : fallbackAngle)
+        readonly property rect parkedBounds: keepsParkedAngle
+            ? rotatedParkedBounds(base, baseAngle, diameter, length) : Qt.rect(0, 0, 0, 0)
+        // Both MouseArea and the Wayland input region use the parked barrel's
+        // rotated envelope rather than the old upright body's rectangle.
+        function rotatedParkedBounds(seat, facing, span, depth) {
+            const v = direction(facing);
+            const dx = Math.abs(v.y) * span / 2;
+            const dy = Math.abs(v.x) * span / 2;
+            return Qt.rect(seat.x + Math.min(0, v.x * depth) - dx,
+                seat.y + Math.min(0, v.y * depth) - dy,
+                2 * dx + Math.abs(v.x) * depth, 2 * dy + Math.abs(v.y) * depth);
+        }
+        width: keepsParkedAngle ? parkedBounds.width : Math.abs(baseAngle) === 90 ? length : diameter
+        height: keepsParkedAngle ? parkedBounds.height : Math.abs(baseAngle) === 90 ? diameter : length
+        x: keepsParkedAngle ? parkedBounds.x : base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
+        y: keepsParkedAngle ? parkedBounds.y : base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
         visible: available && (
             (!microphone && !speaker && !hasForeignSeat && parkedHere)
             || ((bay.shown || bay.launcherVisible)
@@ -436,6 +455,10 @@ PanelWindow {
             magnet = bay.registry?.grabCandidate(plugId, probe, 13, fitKind, away && !returning) ?? null;
         }
         onPullEnded: (position,dropped) => {
+            // Snapshot the eased joint as one pose before any fit, parking
+            // or animation update. Release coordinates aren't a new drag.
+            const releaseTip = dropped ? movingTip : null;
+            const releaseAngle = dropped ? freeCableAngle : 0;
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (dropped) {
                 parkedDisplay = bay.paintScreen;
@@ -450,12 +473,14 @@ PanelWindow {
                         || pulledSeat.y > origin.y + origin.height + 12;
                     movedAtLauncher = clearOfTopRail && !(pulledSeat.x >= origin.x - 12 && pulledSeat.x <= origin.x + origin.width + 12
                         && pulledSeat.y >= origin.y - 12 && pulledSeat.y <= origin.y + origin.height + 12);
-                    launcherParkedSeat = movingTip;
+                    launcherParkedSeat = releaseTip;
+                    if (!microphone && !speaker) parkedAngle = releaseAngle;
                     parked = movedAtLauncher;
                     parkedSeat = launcherParkedSeat;
                 } else {
                     parked = !back;
-                    parkedSeat = movingTip;
+                    parkedSeat = releaseTip;
+                    if (!microphone && !speaker) parkedAngle = releaseAngle;
                 }
             }
             magnet = null;

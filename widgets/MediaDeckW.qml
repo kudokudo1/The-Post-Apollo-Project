@@ -20,7 +20,7 @@ PanelWindow {
     property real opticalSpindleAngle: 0
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
-    readonly property bool opticalTransportFocus: opticalTransport.selected && catalogSource === "local-mpd"
+    readonly property bool opticalTransportFocus: opticalOpen && opticalTransport.selected && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
     readonly property var opticalWavCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
@@ -28,7 +28,28 @@ PanelWindow {
         && ownedMpd.isOpticalWav(highlightedItem?.ref) ? highlightedItem : null
     MediaDeckOpticalTransport {
         id: opticalTransport
-        player: ownedMpd
+        player: opticalMpd
+    }
+    PersistentHifiPlayer {
+        id: managedOptical
+        role: "optical"
+        // Once explicitly prepared, keep export observations alive while
+        // folded, detached, or switching Library views.
+        observing: deck.opticalOpen || deck.opticalOwnerProbed
+        musicFolder: deck.libraryFolderState?.activeFolder || ""
+    }
+    property bool opticalOwnerProbed: false
+    readonly property bool opticalSameCatalog: !!managedOptical.musicFolder
+        && opticalMpd.snapshot?.libraryFolder?.activeFolder === managedOptical.musicFolder
+    HeadlessMediaController {
+        id: opticalMpd
+        ownedHifiRoute: true
+        ownedOpticalRoute: true
+        requireOwnedPeer: true
+        ownedHifiPeer: managedOptical.peer
+        routeReady: managedOptical.ready
+        polling: routeReady && (deck.opticalOpen || opticalTransport.selected)
+        onLoadFinished: ref => opticalTransport.takeLoadReceipt(ref)
     }
     property var weatherRadioStatus: null
     property var weatherRadioTransport: null
@@ -1392,8 +1413,6 @@ PanelWindow {
             pendingStationQueuePlay = Object.assign({}, queuedStation, {phase: "loaded", stageId: accepted.stageId});
             return;
         }
-        if (controller === ownedMpd && expected?.source === "local-mpd")
-            opticalTransport.ordinaryLoadStarted();
         browserStatus = "LOADED / PRESS PLAY";
     }
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
@@ -1910,7 +1929,7 @@ PanelWindow {
         routeReady: deck.splitHifiPlayers ? managedLibrary.ready
             : deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
-        onLoadFinished: ref => { if (!opticalTransport.takeLoadReceipt(ref)) deck.finishBrowserLoad(ownedMpd,ref); }
+        onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
         onActiveRequestChanged: {
             const read = activeRequest;
             if (read && read.action !== "snapshot" && !(read.action === "queue" && read.quiet === true))
@@ -1997,11 +2016,11 @@ PanelWindow {
     }
 
     function runTransport(action) {
-        if (libraryUpdateRunning && playbackController === ownedMpd) return;
         if (opticalTransportFocus) {
             if (!opticalTransport.run(action)) browserStatus = opticalTransport.status;
             return;
         }
+        if (libraryUpdateRunning && playbackController === ownedMpd) return;
         if (deckQueueOpen && action === "play") {
             if (stationQueueMode) playQueuedStation();
             else if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
@@ -2920,6 +2939,7 @@ PanelWindow {
             const p = outputSocketPoint(opticalLineOut,0,opticalLineOut.height / 2);
             const painted = !!p && opticalMotion.ready && opticalReveal.visible;
             rows.push({id:"optical:line-out",role:"out",angle:-90,visible:painted,painted,
+                audioSignal:"stereo",audioEpoch:managedOptical.audioEpoch,
                 home:"",occupant:"",speakerClear:false,point:p ?? Qt.point(-1,-1),
                 jointPoint:outputSocketPoint(opticalLineOut,opticalLineOut.width * (4.7/6),opticalLineOut.height / 2),
                 retreatPoint: p && !opticalDetached
@@ -7912,7 +7932,10 @@ PanelWindow {
                 HiFiScreenText {
                     x: 76; y: 14
                     width: Math.max(0,parent.width-x-10)
-                    text: opticalTransport.status
+                    text: managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"
+                        : !managedOptical.ready ? (managedOptical.message || "LINE OUT NOT PREPARED")
+                        : !deck.opticalSameCatalog && !opticalTransport.seat ? "CHECKING OPTICAL LIBRARY FOLDER"
+                        : opticalTransport.status
                     font.pixelSize: 9
                     color: Colors.cyan
                     elide: Text.ElideRight
@@ -7924,14 +7947,26 @@ PanelWindow {
                         id: opticalSeatKey
                         objectName: "mediaDeckOpticalSeatWav"
                         width: parent.width - parent.spacing - 54; height: parent.height
-                        label: "SEAT WAV"; labelPixelSize: 9
-                        interactive: !!deck.opticalWavCandidate && !opticalTransport.pending && !opticalTransport.ejecting
-                            && ownedMpd.canCueOpticalWav(deck.opticalWavCandidate.ref)
+                        label: managedOptical.ready ? "SEAT WAV" : "PREPARE LINE OUT"; labelPixelSize: 9
+                        interactive: managedOptical.ready
+                            ? deck.opticalSameCatalog && !!deck.opticalWavCandidate
+                                && !opticalTransport.pending && !opticalTransport.ejecting
+                                && opticalMpd.canCueOpticalWav(deck.opticalWavCandidate.ref)
+                            : managedOptical.canStart
                         property string picked: ""
-                        onPressStateChanged: down => { if (down) picked = deck.opticalWavCandidate?.ref.id ?? ""; }
+                        onPressStateChanged: down => {
+                            if (down) picked = managedOptical.ready ? deck.opticalWavCandidate?.ref.id ?? ""
+                                : "prepare:" + managedOptical.musicFolder;
+                        }
                         onClicked: {
                             const item = deck.opticalWavCandidate;
-                            if (item && picked === item.ref.id) opticalTransport.seatWav(item.ref,item.title);
+                            if (!managedOptical.ready) {
+                                if (picked === "prepare:" + managedOptical.musicFolder && managedOptical.canStart) {
+                                    deck.opticalOwnerProbed = true;
+                                    managedOptical.run(true);
+                                }
+                            } else if (deck.opticalSameCatalog && item && picked === item.ref.id)
+                                opticalTransport.seatWav(item.ref,item.title);
                             picked = "";
                         }
                     }
@@ -7941,7 +7976,7 @@ PanelWindow {
                         width: 54; height: parent.height
                         label: "EJECT"; labelPixelSize: 9
                         interactive: !!opticalTransport.seat && !opticalTransport.pending
-                            && !opticalTransport.ejecting && !ownedMpd.activeRequest
+                            && !opticalTransport.ejecting && !opticalMpd.activeRequest
                         property string picked: ""
                         onPressStateChanged: down => { if (down) picked = opticalTransport.seat?.queueId ?? ""; }
                         onClicked: {

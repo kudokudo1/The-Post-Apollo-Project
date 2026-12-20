@@ -128,7 +128,9 @@ test('missing times are not invented; observed playing can animate unknown-durat
 test('deck keeps the bay and source readout mounted but only loads real cassette artwork', () => {
     const deck = read('widgets/MediaDeckW.qml');
     const bay = read('components/MediaCassetteBay.qml');
-    assert.match(deck,/CassetteState\.project\(\s*playbackController\.loaded, playbackController\.snapshot\?\.session/);
+    assert.match(deck,/cassetteOwner: splitHifiPlayers \? ownedMpd/);
+    assert.match(deck,/CassetteState\.project\(\s*cassetteOwner\.loaded, cassetteOwner\.snapshot\?\.session/);
+    assert.match(deck,/transportMode === "mpd" && playbackController === cassetteOwner/);
     const cassetteStart = deck.indexOf('objectName: "mediaDeckCassetteScreenPocket"');
     const cassetteEnd = deck.indexOf('objectName: "mediaDeckReceiverBay"', cassetteStart);
     const railStart = deck.indexOf('id: empressAudioRail');

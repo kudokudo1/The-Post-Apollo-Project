@@ -297,12 +297,12 @@ ShellRoot {
         const railX = railRim.mapToItem(browser,0,0).x;
         const stickX = socket.mapToItem(browser,socket.width,0).x;
         const stickCenter = socket.mapToItem(browser,socket.width/2,0).x;
-        // The old backing registered this center using its 60.5px radius.
+        // Mirror the real backing and the track bevel.
         const mirroredEdge = browser.width - railX;
         if (!verify(socket.width === 117 && socket.height === 117
-                    && Math.abs(stickCenter + 60.5 - mirroredEdge) <= 0.5
-                    && stickX - stickCenter === 58.5 && Math.abs(stickX + 2 - mirroredEdge) <= 0.5,
-                    "original socket center mirrors rail; backing is exactly 2px inset")) return false;
+                    && Math.abs(stickCenter + 58.5 - mirroredEdge) <= 0.5
+                    && stickX - stickCenter === 58.5 && Math.abs(stickX - mirroredEdge) <= 0.5,
+                    "painted backing mirrors the rail without resizing the socket")) return false;
         if (!verify(gap >= 6 && gap <= 8 && a.mapToItem(picker,0,0).x - picker.width >= 4 && right <= -6 && alignment < 1
                     && Math.abs(legend.mapToItem(diamond,legend.width/2,0).x - diamond.width/2) < 1,
                     "left-aligned diamond and legend clear the unchanged track and thumbstick")) return false;

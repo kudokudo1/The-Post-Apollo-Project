@@ -6,6 +6,9 @@ var collarSpan = 22;
 var barrelSpan = 30;
 var barrelLength = 47;
 var normalScale = .8;
+// At a separate mounted face, keep the nose within the collar depth,
+// not painted over the host window during magnetic alignment.
+var mountedPreviewOutset = 9;
 
 function occupiedDepth(scale, overlap, tailGap, availableHeight) {
     var tail = Math.ceil((2 * barrelLength + 7) * scale + tailGap - overlap);

@@ -86,6 +86,7 @@ MediaDeckApolloSongCord {
         const seat = registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row);
         return {key:row.id, angle:row.angle, seat,
             insertionLip: row.jointPoint ?? null,
+            previewOutset: row.previewOutset ?? 0,
             // One thin bevel overlap, along the real insertion axis and
             // only after the typed socket accepts the plug.
             extraSeatedOverlap: row.jointPoint

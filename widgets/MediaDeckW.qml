@@ -2590,9 +2590,12 @@ PanelWindow {
             height: opticalKey.height
             intersection: Intersection.Combine
         }
+        // An empty dock must not intercept the native nameplate below.
+        // Restore the passive return surface only during a real native move.
         Region {
             x: opticalReveal.x; y: opticalReveal.y + deck.usbReceptacleHeight
-            width: opticalMotion.ready ? deck.opticalWidth : 0
+            width: opticalMotion.ready && (!deck.opticalDetached || opticalNativeHost.item?.nativeDockTracking)
+                ? deck.opticalWidth : 0
             height: deck.opticalHeight
             intersection: Intersection.Combine
         }
@@ -2652,14 +2655,14 @@ PanelWindow {
         Region {
             x: rightSidePanel.x
             y: rightSidePanel.y + 10
-            width: deck.recorderControlsReady ? rightSidePanel.width : 0
+            width: deck.recorderControlsReady && (!deck.px7Detached || px7NativeHost.item?.nativeDockTracking) ? rightSidePanel.width : 0
             height: deck.rightSidePanelOpen ? rightSidePanel.height - 20 : 0
             intersection: Intersection.Combine
         }
         Region {
             x: rightSidePanel.x + 10
             y: rightSidePanel.y
-            width: deck.recorderControlsReady ? rightSidePanel.width - 20 : 0
+            width: deck.recorderControlsReady && (!deck.px7Detached || px7NativeHost.item?.nativeDockTracking) ? rightSidePanel.width - 20 : 0
             height: deck.rightSidePanelOpen ? rightSidePanel.height : 0
             intersection: Intersection.Combine
         }
@@ -2680,14 +2683,14 @@ PanelWindow {
         Region {
             x: sideMixerReveal.x
             y: sideMixerReveal.y + 10
-            width: deck.mixerControlsReady ? sideMixerReveal.width : 0
+            width: deck.mixerControlsReady && (!deck.px6Detached || px6NativeHost.item?.nativeDockTracking) ? sideMixerReveal.width : 0
             height: deck.mixerControlsReady ? sideMixerReveal.height - 20 : 0
             intersection: Intersection.Combine
         }
         Region {
             x: sideMixerReveal.x + 10
             y: sideMixerReveal.y
-            width: deck.mixerControlsReady ? sideMixerReveal.width - 20 : 0
+            width: deck.mixerControlsReady && (!deck.px6Detached || px6NativeHost.item?.nativeDockTracking) ? sideMixerReveal.width - 20 : 0
             height: deck.mixerControlsReady ? sideMixerReveal.height : 0
             intersection: Intersection.Combine
         }

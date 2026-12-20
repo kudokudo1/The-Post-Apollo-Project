@@ -55,3 +55,18 @@ test("reference treatments survive at both icon and carrier sizes", () => {
     assert.doesNotMatch(read("assets/media/"+wave+".svg"), /Take 01/i);
     assert.match(read("widgets/MediaDeckW.qml"), /fillText\("Take "\+String\(number\)/);
 });
+
+test("gold CD-R keeps its dark band and leaves the size to real metadata", () => {
+    for (const p of ["assets/media/mp3-apollo-disc.svg", "assets/icons/mp3-apollo-disc-mini.svg"]) {
+        const svg = read(p);
+        assert.match(svg, /#8C723C/);
+        assert.match(svg, /#302921/);
+        assert.doesNotMatch(svg, />700 MB</);
+    }
+    assert.equal(formats.fileSizeLabel(-1), "");
+    assert.equal(formats.fileSizeLabel(null), "");
+    assert.equal(formats.fileSizeLabel(Infinity), "");
+    assert.equal(formats.fileSizeLabel(0), "0 B");
+    assert.equal(formats.fileSizeLabel(6_500_000), "6.5 MB");
+    assert.equal(formats.fileSizeLabel(999_999_999), "1 GB");
+});

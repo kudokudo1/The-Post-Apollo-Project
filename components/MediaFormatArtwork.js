@@ -34,3 +34,16 @@ function spindleKind(format) {
 function audioSeatAllowed(name) {
     return ["mp3","flac","wav","ogg","oga"].includes(extension(name));
 }
+
+// Presentation only: unknown size stays unprinted; media access stays with the caller.
+function fileSizeLabel(bytes) {
+    if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return "";
+    const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+    let step = 0;
+    let scaled = bytes;
+    while (scaled >= 999.95 && step < units.length - 1) {
+        scaled /= 1000;
+        step++;
+    }
+    return Number(scaled.toFixed(step ? 1 : 0)) + " " + units[step];
+}

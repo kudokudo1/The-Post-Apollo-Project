@@ -95,6 +95,18 @@
       "direction": "control",
       "signal": "stream-control",
       "label": "PX-6 Empress control"
+    },
+    {
+      "id": "px6:main-mix-out",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "PX-6 post-fader Main Mix Out"
+    },
+    {
+      "id": "px7:patch-1",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "PX-7 Record In"
     }
   ],
   "visualPatches": [

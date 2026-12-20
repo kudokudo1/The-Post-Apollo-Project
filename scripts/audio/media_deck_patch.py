@@ -34,6 +34,9 @@ class Socket:
 class Endpoint:
     name: str
     serial: int
+    monitor: bool = False
+    fanout: bool = False
+    upstream: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,7 +105,7 @@ def graph() -> list[dict]:
 def resolve_node(entries: list[dict], endpoint: Endpoint, socket: Socket) -> int:
     if not endpoint.name.startswith(PREFIX):
         raise ValueError("only fixture-owned endpoints may be patched")
-    expected = ("Audio/Sink" if socket.direction == "in" or socket.id == "hifi:deck-out"
+    expected = ("Audio/Sink" if socket.direction == "in" or endpoint.monitor or socket.id == "hifi:deck-out"
                 else "Stream/Output/Audio")
     exact = [x for x in entries if x["type"] == "PipeWire:Interface:Node"
              and props(x).get("node.name") == endpoint.name
@@ -137,40 +140,59 @@ def links(entries: list[dict]) -> dict[int, tuple[int, int]]:
 
 
 class StereoPatchbay:
-    def __init__(self, bindings: dict[str, Endpoint]):
+    def __init__(self, bindings: dict[str, Endpoint], *, sockets=None):
         assert_private_graph()
-        self.sockets = read_sockets()
+        self.sockets = dict(read_sockets() if sockets is None else sockets)
         self.bindings = dict(bindings)
         self.active: dict[str, tuple[Cable, dict[int, tuple[int, int]]]] = {}
 
     def attach(self, wire: str, a: str, b: str) -> Cable:
         cable = match(self.sockets, a, b)
+        output = self.bindings.get(cable.output.id)
         if (not wire or wire in self.active or any(
-                cable.output.id == other.output.id or cable.input.id == other.input.id
+                (cable.output.id == other.output.id and not (output and output.fanout))
+                or cable.input.id == other.input.id
                 for other, _ in self.active.values())):
             raise ValueError("unplug the existing wire first")
-        output = self.bindings.get(cable.output.id)
         input_ = self.bindings.get(cable.input.id)
         if not output or not input_:
             raise ValueError("socket is declared but has no live fixture binding")
         snapshot = graph()
         out_node = resolve_node(snapshot, output, cable.output)
         in_node = resolve_node(snapshot, input_, cable.input)
-        if out_node == in_node:
+        if out_node == in_node or input_.serial in output.upstream:
             raise ValueError("a socket cannot feed its own bus")
         # Deck Out is a stable stereo bus, not the current MPD stream.
         # Repatching its monitor ports leaves the owned player and its queue alone.
-        out_ports = ports(snapshot, out_node, "out", monitor=cable.output.id == "hifi:deck-out")
+        out_ports = ports(snapshot, out_node, "out", monitor=output.monitor or cable.output.id == "hifi:deck-out")
         in_ports = ports(snapshot, in_node, "in")
         pairs = {(out_ports[ch], in_ports[ch]) for ch in CHANNELS}
         before = links(snapshot)
-        if any(x in out_ports.values() or y in in_ports.values() for x, y in before.values()):
+        if any(y in in_ports.values() or (not output.fanout and x in out_ports.values())
+               for x, y in before.values()):
             raise ValueError("an existing connection already owns these ports")
+        downstream = {}
+        for item in snapshot:
+            if item["type"] == "PipeWire:Interface:Link":
+                info = item.get("info") or {}
+                downstream.setdefault(info.get("output-node-id"), set()).add(info.get("input-node-id"))
+        pending, seen = [in_node], set()
+        while pending:
+            current = pending.pop()
+            if current == out_node:
+                raise ValueError("patch would create feedback")
+            if current not in seen:
+                seen.add(current)
+                pending.extend(downstream.get(current, ()))
         try:
             for channel in CHANNELS:
                 command("pw-link", str(out_ports[channel]), str(in_ports[channel]))
             owned = self._new_links(before, pairs)
-            if len(owned) != 2 or set(owned.values()) != pairs:
+            current = graph()
+            if (len(owned) != 2 or set(owned.values()) != pairs
+                    or resolve_node(current, output, cable.output) != out_node
+                    or resolve_node(current, input_, cable.input) != in_node
+                    or any(links(current).get(link) != pair for link, pair in owned.items())):
                 raise RuntimeError("stereo patch did not verify")
         except (ValueError, RuntimeError, subprocess.SubprocessError):
             self._remove(self._new_links(before, pairs))

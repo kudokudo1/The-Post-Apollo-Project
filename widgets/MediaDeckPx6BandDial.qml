@@ -15,6 +15,31 @@ Item {
         if (inputAvailable) edited(Math.max(minGain, Math.min(maxGain, Math.round(value))));
     }
 
+    // The wall and its ink floor use the same continuous cut shape.
+    component DialMarkerContour: ShapePath {
+        id: cut
+        required property real cx
+        required property real cy
+        required property real dotRadius
+        required property real stemHalf
+        required property real stemTop
+        readonly property real joinY: cy - Math.sqrt(dotRadius * dotRadius - stemHalf * stemHalf)
+        strokeWidth: -1
+        startX: cx - stemHalf
+        startY: stemTop
+        PathLine { x: cut.cx - cut.stemHalf; y: cut.joinY }
+        PathArc {
+            x: cut.cx + cut.stemHalf
+            y: cut.joinY
+            radiusX: cut.dotRadius
+            radiusY: cut.dotRadius
+            useLargeArc: true
+            direction: PathArc.Counterclockwise
+        }
+        PathLine { x: cut.cx + cut.stemHalf; y: cut.stemTop }
+        PathLine { x: cut.cx - cut.stemHalf; y: cut.stemTop }
+    }
+
     MediaDeckControlLight {
         id: ringLight
         available: dial.inputAvailable
@@ -84,24 +109,46 @@ Item {
                 readonly property real joinY: height / 2
                     - Math.sqrt(dotRadius * dotRadius - stemHalf * stemHalf)
 
-                // One contour, one ink: the stem opens straight into the
-                // circle, with no transverse stroke or dark center between them.
-                ShapePath {
-                    fillColor: dial.accent
-                    strokeWidth: -1
-                    startX: marker.center - marker.stemHalf
-                    startY: marker.stemTop
-                    PathLine { x: marker.center - marker.stemHalf; y: marker.joinY }
-                    PathArc {
-                        x: marker.center + marker.stemHalf
-                        y: marker.joinY
-                        radiusX: marker.dotRadius
-                        radiusY: marker.dotRadius
-                        useLargeArc: true
-                        direction: PathArc.Counterclockwise
+                readonly property real inset: Math.max(.29, Math.min(.46, width * .036))
+                // Counter-rotate the lamp vector so the recess catches the
+                // same upper-right light as the fixed cap at every setting.
+                readonly property real lampAngle: (-48 - rotation) * Math.PI / 180
+                readonly property real lampX: Math.cos(lampAngle) * width * .42
+                readonly property real lampY: Math.sin(lampAngle) * height * .42
+
+                DialMarkerContour {
+                    cx: marker.center
+                    cy: marker.height / 2
+                    dotRadius: marker.dotRadius
+                    stemHalf: marker.stemHalf
+                    stemTop: marker.stemTop
+                    fillGradient: LinearGradient {
+                        x1: marker.center + marker.lampX
+                        y1: marker.height / 2 + marker.lampY
+                        x2: marker.center - marker.lampX
+                        y2: marker.height / 2 - marker.lampY
+                        GradientStop { position: 0; color: "#281d2b" }
+                        GradientStop { position: .55; color: "#443748" }
+                        GradientStop { position: 1; color: "#af9ab3" }
                     }
-                    PathLine { x: marker.center + marker.stemHalf; y: marker.stemTop }
-                    PathLine { x: marker.center - marker.stemHalf; y: marker.stemTop }
+                }
+                DialMarkerContour {
+                    cx: marker.center
+                    cy: marker.height / 2
+                    dotRadius: marker.dotRadius - marker.inset
+                    stemHalf: marker.stemHalf - marker.inset
+                    stemTop: marker.stemTop + marker.inset
+                    fillColor: dial.accent
+                    fillGradient: LinearGradient {
+                        x1: marker.center + marker.lampX
+                        y1: marker.height / 2 + marker.lampY
+                        x2: marker.center - marker.lampX
+                        y2: marker.height / 2 - marker.lampY
+                        GradientStop { position: 0; color: Qt.darker(dial.accent, 1.75) }
+                        GradientStop { position: .48; color: Qt.darker(dial.accent, 1.15) }
+                        GradientStop { position: .76; color: dial.accent }
+                        GradientStop { position: 1; color: Qt.lighter(dial.accent, 1.10) }
+                    }
                 }
             }
         }

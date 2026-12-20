@@ -606,6 +606,11 @@ PanelWindow {
             : (isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame
         onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
+        readonly property var nativeSeat: hasClaim && !pulled && paintHead ? fitted?.nativeHeadSeat : null
+        readonly property var nativeHeadFrame: nativeSeat ? Object.assign({},headFrame,{
+            front:Qt.point(nativeSeat.point.x + headFrame.front.x-fitted.seat.x,
+                           nativeSeat.point.y + headFrame.front.y-fitted.seat.y)
+        }) : null
         readonly property point axis: headFrame.axis
         readonly property point tail: headFrame.junction
         readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
@@ -652,12 +657,30 @@ PanelWindow {
         readonly property bool floatingEnd: !hasClaim && !socketKey && paintHead
         function captureTow() {
             reelMotion.stop();
-            return {parking: grip.parkedOn(headId,lead.sourceScreen), angle: restAngle};
+            return {parking: grip.parkedOn(headId,lead.sourceScreen)};
         }
-        function towTip(distanceX, distanceY, angle) {
+        function towJunction(junction, pull) {
             if (!floatingEnd || grip.active) return false;
-            const tip = grip.constrainFreeTip(Qt.point(restSeat.x+distanceX,restSeat.y+distanceY),angle);
-            if (Math.hypot(tip.x-restSeat.x,tip.y-restSeat.y)<.2) return false;
+            const travel = Math.hypot(junction.x-tail.x,junction.y-tail.y);
+            if (travel < .2) return false;
+            // Follow the taut strand, not the mate's grip rotation. Turning
+            // about the rear joint keeps that joint on the same length budget.
+            const bearing = Math.atan2(junction.x-pull.x,pull.y-junction.y) * 180 / Math.PI;
+            const difference = ((bearing-restAngle+540) % 360 + 360) % 360-180;
+            const response = 1-Math.exp(-travel / Math.max(4,sleeveLength * 1.2));
+            const turn = Math.max(-48,Math.min(48,difference*response));
+            let angle = ((restAngle+turn+540) % 360 + 360) % 360-180;
+            let desired = steering.tipForNeck(junction,angle,paintedCordJoin);
+            let tip = grip.constrainFreeTip(desired,angle);
+            if (Math.hypot(tip.x-desired.x,tip.y-desired.y) > .2) {
+                // Preserve the existing edge translation if the swivel would
+                // stick part of the head out past the available output.
+                angle = restAngle;
+                desired = steering.tipForNeck(junction,angle,paintedCordJoin);
+                tip = grip.constrainFreeTip(desired,angle);
+            }
+            if (Math.hypot(tip.x-restSeat.x,tip.y-restSeat.y)<.2
+                    && Math.abs(angle-restAngle)<.2) return false;
             return grip.park({key:headId,screen:lead.sourceScreen,tip,angle});
         }
         function restoreTow(start) {
@@ -698,9 +721,6 @@ PanelWindow {
             if (anchored) {
                 const limited = Cord.restrictReach(mate.tail,point,dragLeadLength);
                 point = Qt.point(limited.x,limited.y);
-            } else if (towStart && floatingEnd && mate.floatingEnd && pointerOnOutput(rawHand)) {
-                const next = Cord.restrictReach(point,mate.tail,dragLeadLength);
-                towMoved = mate.towTip(next.x-mate.tail.x,next.y-mate.tail.y,towStart.angle) || towMoved;
             }
             const state = grip.sample(delta, point, {depth:reliefJoin, canFit:false});
             const probe = state.contact;
@@ -733,6 +753,19 @@ PanelWindow {
             grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
+            if (towStart && floatingEnd && mate.floatingEnd && inOutput) {
+                const bearing = steering.normal(grip.angle);
+                const offset = magnet
+                    ? ((insertionGuide?.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor : 0;
+                const depth = paintedCordJoin+offset;
+                const pull = Qt.point(grip.tip.x+bearing.x*depth,grip.tip.y+bearing.y*depth);
+                // A free follower can use a couple of pixels of its existing
+                // length to turn out of the strain relief instead of forcing
+                // a zero-radius change in direction at the taut endpoint.
+                const bendRoom = Math.min(2.5*lead.scaleFactor,dragLeadLength*.08);
+                const junction = Cord.restrictReach(pull,mate.tail,dragLeadLength-bendRoom);
+                towMoved = mate.towJunction(junction,pull) || towMoved;
+            }
         }
         onPullEnded: (_position,dropped) => {
             const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
@@ -773,8 +806,28 @@ PanelWindow {
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
         readonly property color headSeamInk: cordArt.seamInk
+        // The physical native window moves independently of its global
+        // position witness. This copy is paint only and disappears on pickup;
+        // the shared output grip, route and pickers remain authoritative.
+        Loader {
+            id: mountedArt
+            parent: plug.nativeSeat?.host ?? plug
+            z: 2
+            active: !!plug.nativeHeadFrame
+            visible: active && status === Loader.Ready
+            sourceComponent: MediaDeckApolloSongHead {
+                frame: plug.nativeHeadFrame
+                localOrigin: Qt.point(0,0)
+                pinSeated: true
+                gripPressed: plug.pressed
+                gripHovered: plug.containsMouse
+                mateInHand: cordArt.mateInHand
+                sourceComponent: lead.plugArt
+            }
+        }
         MediaDeckApolloSongHead {
             id: cordArt
+            visible: !mountedArt.visible
             readonly property var endpoint: plug
             frame: plug.presentedHeadFrame
             localOrigin: Qt.point(plug.x, plug.y)

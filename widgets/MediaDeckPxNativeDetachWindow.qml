@@ -14,7 +14,7 @@ FloatingWindow {
     property bool bareChassis: false
     property rect moveGrip: Qt.rect(0, 0, 0, 0)
     property rect dockSeat: Qt.rect(0, 0, 0, 0)
-    // Only the PX-6 supplies measured paired guide geometry.
+    // The deck supplies measured geometry only when both guide pairs fit.
     property var dockGuideCapture: null
     readonly property int dockReturnVerticalReach: dockGuideCapture
         ? Math.max(16, dockGuideCapture.inset + dockGuideCapture.main

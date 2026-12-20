@@ -2316,6 +2316,23 @@ PanelWindow {
         const point = CordGeometry.mountedPoint(item, deck.contentItem, x, y);
         return point ? Qt.point(point.x + margins.left, point.y + dragScreenTop) : null;
     }
+    // Seated art uses the physical host's transform, not the global
+    // tree poll. Optical and external widgets keep their existing behavior.
+    function nativeCordSeat(item, x, y) {
+        const host = nativeAccessory(item);
+        if (!host || (host !== px6NativeHost.item && host !== px7NativeHost.item)) return null;
+        const point = CordGeometry.mountedPoint(item,host.accessoryHost,x,y);
+        return point ? {host:host.accessoryHost,point} : null;
+    }
+    function nativeAnalogCordSeat(collar) {
+        return collar ? nativeCordSeat(collar,collar.width/2,collar.paintedBottomLip) : null;
+    }
+    // Keep the complete connector inside its window's transparent accessory
+    // band; this is constant for a model/scale, never dependent on occupancy.
+    readonly property int nativeCordUpperBand: Math.ceil(Math.max(
+        JackDimensions.barrelLength * sharedJackScale, 62 * baseJackScale)) + 8
+    readonly property int nativeCordLowerBand: Math.ceil(JackDimensions.barrelLength * sharedJackScale) + 8
+
     function px6SocketPublished() {
         return !px6Detached || px6NativeHost.item?.hasExactOriginOn(deck.screen) === true;
     }
@@ -2569,7 +2586,7 @@ PanelWindow {
 
         Region {
             x: opticalKey.x; y: opticalKey.y
-            width: opticalKey.enabled ? opticalKey.width : 0
+            width: opticalKey.enabled && !opticalKey.carried ? opticalKey.width : 0
             height: opticalKey.height
             intersection: Intersection.Combine
         }
@@ -3038,6 +3055,7 @@ PanelWindow {
             rows.push({id: socket.patchId, role: socket === recorderTopPatchOne ? "in" : "unassigned", angle: 180,
                 audioSignal: socket === recorderTopPatchOne ? "stereo" : "",
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
+                nativeHeadSeat: nativeAnalogCordSeat(socket),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
@@ -3055,6 +3073,7 @@ PanelWindow {
                 audioEpoch: socket === mixerMixOut ? deck.px6ChannelSurface?.audioOutputEpoch(socket.patchId) || "" : "",
                 point: actual ?? Qt.point(-1,-1),
                 jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
+                nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
@@ -3062,6 +3081,7 @@ PanelWindow {
             const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
             rows.push({id:mixerPatchIn.patchId,role:"in",angle:0,audioSignal:"stereo",
                 point: actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(mixerPatchIn),
+                nativeHeadSeat:nativeAnalogCordSeat(mixerPatchIn),
                 visible:!!actual && mixerPatchIn.visible && mixerControlsReady,
                 painted:!!actual && mixerPatchIn.visible, occupant:""});
         }
@@ -3107,6 +3127,7 @@ PanelWindow {
         return {id: patchSocketId(mount), home: mount.objectName,
             launcherOwner: px6Detached ? null : deck.internalCordLauncherOwner,
             point, jointPoint: paintedJackLip(collar), angle: 180, painted,
+            nativeHeadSeat: nativeAnalogCordSeat(collar),
             // Only the six factory sockets across the docked PX-6 top.
             // Settle the rubber shoulder into the collar; logical contact
             // and the pin-visible grasp position stay at the exact lip.
@@ -3773,8 +3794,16 @@ PanelWindow {
         }
     }
 
-    // These are also the measured docking seat bands for the PX-6.
-    readonly property var px6GuideCapture: ({inset: 29, main: 20, gap: 7, companion: 8, contact: 4})
+    // Keep the original under-face stacking slot on return. The four
+    // Optical guide objects move as one set, not a second drawn dock rail.
+    Item { id: opticalDockGuides }
+    // One physical profile: this same dimensions object paints each module's
+    // paired guides and determines whether that chassis can be accepted.
+    readonly property var nativeDockGuideProfile: ({inset: 29, main: 20, gap: 7, companion: 8, contact: 4})
+    function nativeDockGuideFit(revealGap, height) {
+        const p = nativeDockGuideProfile;
+        return revealGap > 0 && height >= 2 * (p.inset + p.main + p.gap + p.companion) + 4 ? p : null;
+    }
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
         model: 12
@@ -3785,27 +3814,49 @@ PanelWindow {
             readonly property bool mixerSide: index >= 4 && !opticalSide
             readonly property bool extendsRight: mixerSide || opticalSide
             readonly property Item panel: opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
-            readonly property int gap: opticalSide ? deck.opticalRevealGap
+            readonly property var opticalHost: opticalSide && deck.opticalDetached ? opticalNativeHost.item : null
+            readonly property bool carried: !!opticalHost?.shadowHost
+            parent: carried ? opticalHost.shadowHost : opticalSide ? opticalDockGuides : deck.contentItem
+            readonly property int gap: opticalSide ? (carried ? deck.sideMixerGap : deck.opticalRevealGap)
                 : mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
-            readonly property real bodyTop: opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
+            readonly property real bodyTop: carried ? opticalHost.faceTop
+                : opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
             readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
             readonly property bool lower: index % 4 >= 2
             readonly property bool companion: index % 2 === 1
-            readonly property int mainThickness: mixerSide ? deck.px6GuideCapture.main : 20
-            readonly property int mainInset: mixerSide ? deck.px6GuideCapture.inset : 29
+            readonly property int mainThickness: deck.nativeDockGuideProfile.main
+            readonly property int mainInset: deck.nativeDockGuideProfile.inset
             objectName: (opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
-            readonly property int companionThickness: mixerSide ? deck.px6GuideCapture.companion : 8
-            readonly property int pairGap: mixerSide ? deck.px6GuideCapture.gap : 7
+            readonly property int companionThickness: deck.nativeDockGuideProfile.companion
+            readonly property int pairGap: deck.nativeDockGuideProfile.gap
             readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
-            x: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
+            x: (carried ? opticalHost.leftBand - gap
+                : extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
             y: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - height)
             width: gap + seatOverlap * 2
             height: companion ? companionThickness : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
-            visible: (opticalSide ? panel.visible && !deck.opticalDetached : panel.status === Loader.Ready)
-                && gap > 0 && bodyHeight >= 2 * (mainInset + mainThickness + pairGap + companionThickness) + 4
+            visible: (opticalSide ? (carried ? opticalHost.visible : panel.visible && !deck.opticalDetached)
+                : panel.status === Loader.Ready)
+                && !!deck.nativeDockGuideFit(gap, bodyHeight)
+            // A dark receiving slot marks the true dock lip. The metal
+            // itself is on the detached case; this mark has no input region.
+            Rectangle {
+                parent: opticalSide ? deckFrame.contentItem : null
+                objectName: opticalSide ? recorderSlideLink.objectName + "DockRecess" : ""
+                x: parent ? parent.width - width : 0
+                y: deck.opticalTop - deckFrame.y + (!recorderSlideLink.lower ? recorderSlideLink.edgeInset
+                    : deck.opticalHeight - recorderSlideLink.edgeInset - height)
+                width: 4
+                height: recorderSlideLink.height
+                radius: 1.5
+                visible: recorderSlideLink.carried && recorderSlideLink.visible
+                color: deck.housingMaterial.recess
+                border.width: 1
+                border.color: Qt.alpha(deck.housingMaterial.highlight, .44)
+            }
             Rectangle {
                 x: 0
                 y: 2
@@ -4115,6 +4166,17 @@ PanelWindow {
         }
     }
 
+    component NativeSidecarDockPreview: Rectangle {
+        required property var nativeHost
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: nativeHost?.nativeDockPreview ?? false
+        color: "transparent"
+        radius: 8
+        border.width: 1
+        border.color: Colors.yellow
+        opacity: 0.75
+    }
     MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item] }
 
     Loader {
@@ -4124,10 +4186,10 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-6"
             bareChassis: true
-            dockGuideCapture: deck.mixerRevealGap > 0 ? deck.px6GuideCapture : null
+            dockGuideCapture: deck.nativeDockGuideFit(deck.mixerRevealGap, deck.sidecarChassisHeight)
             dockOccluders: deck.sidecarDockOccluders
-            upperBand: Math.ceil(Math.max(deck.usbReceptacleHeight, 7 * deck.sharedJackScale)) + 2
-            lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
+            upperBand: Math.max(deck.nativeCordUpperBand, Math.ceil(deck.usbReceptacleHeight) + 2)
+            lowerBand: Math.max(deck.nativeCordLowerBand, Math.ceil(deck.speakerModuleHeight) + 2)
             leftBand: deck.sideMixerShadowLeft
             rightBand: Math.max(deck.sideMixerShadowLeft, deck.mixerTabOverhang + 2)
             extraInput: [
@@ -4166,9 +4228,10 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-7"
             bareChassis: true
+            dockGuideCapture: deck.nativeDockGuideFit(deck.recorderRevealGap, deck.sidecarChassisHeight)
             dockOccluders: deck.sidecarDockOccluders
-            upperBand: 28
-            lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
+            upperBand: Math.max(28,deck.nativeCordUpperBand)
+            lowerBand: Math.max(deck.nativeCordLowerBand, Math.ceil(deck.speakerModuleHeight) + 2)
             leftBand: Math.ceil(Math.max(deck.recorderRockerOverhang,deck.recorderModeKeyOverhang)) + 2
             rightBand: deck.sideMixerShadowLeft
             moveGrip: {
@@ -4214,12 +4277,15 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Optical"
             bareChassis: true
+            dockGuideCapture: deck.nativeDockGuideFit(deck.opticalRevealGap, deck.opticalHeight)
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.ceil(deck.usbReceptacleHeight) + 2
-            rightBand: Math.ceil(6 * deck.sharedJackScale) + 2
+            leftBand: deck.sideMixerGap + 4
+            rightBand: Math.max(deck.mixerKeyOverhang, Math.ceil(6 * deck.sharedJackScale) + 2)
+            extraInput: [deck.accessoryRect(opticalKey,shadowHost,opticalKey.carried && opticalKey.enabled)]
             moveGrip: {
                 const g = opticalHousing.nativeMoveGrip;
-                return Qt.rect(g.x,g.y + faceTop,g.width,g.height);
+                return Qt.rect(g.x + leftBand,g.y + faceTop,g.width,g.height);
             }
             dockSeat: deck.screen && opticalMotion.ready && opticalReveal.visible
                 ? Qt.rect(deck.screen.x + deck.margins.left + opticalReveal.x + opticalBoard.x,
@@ -4254,17 +4320,7 @@ PanelWindow {
             readonly property var routeMenu: mixerFacePanel.px6RouteMenu
             readonly property rect nativeMoveGrip: mixerFacePanel.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px6NativeHost.item }
-            Rectangle {
-                objectName: "mediaDeckPx6ExactDockPreview"
-                anchors.fill: parent
-                anchors.margins: 1
-                visible: deck.px6Detached && (px6NativeHost.item?.nativeDockPreview ?? false)
-                color: "transparent"
-                radius: 8
-                border.width: 1
-                border.color: Colors.yellow
-                opacity: 0.75
-            }
+            NativeSidecarDockPreview { nativeHost: px6NativeHost.item }
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -4296,6 +4352,7 @@ PanelWindow {
             readonly property var transport: recorderFace.takeTransport
             readonly property rect nativeMoveGrip: recorderFace.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px7NativeHost.item }
+            NativeSidecarDockPreview { nativeHost: px7NativeHost.item }
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
@@ -4994,6 +5051,7 @@ PanelWindow {
             visible:homePainted && deck.recorderControlsReady,
             point:replayPoint ?? Qt.point(-1,-1),
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
+            nativeHeadSeat:deck.nativeAnalogCordSeat(recorderReplayCollar),
             coveredContact:deck.menuOpen && !deck.px7Detached && !homePainted && replayPoint
                 ? deck.localRetreatPoint(replayPoint) : null,
             launcherOwner: deck.px7Detached ? null : deck.internalCordLauncherOwner,
@@ -5130,7 +5188,7 @@ PanelWindow {
         return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
-            seat: actual ?? Qt.point(-1,-1)};
+            seat: actual ?? Qt.point(-1,-1), nativeHeadSeat: deck.nativeCordSeat(socket,socket.width/2,.7)};
     }
     MediaDeckUsbCLead {
         cordId: "stock-px-usbc"
@@ -8078,6 +8136,7 @@ PanelWindow {
                 width: opticalBoard.width
                 height: deck.opticalHeight
                 NativeSidecarDockReturn { nativeHost: opticalNativeHost.item }
+                NativeSidecarDockPreview { nativeHost: opticalNativeHost.item }
             }
 
             PlasticTopDeck {
@@ -8194,6 +8253,7 @@ PanelWindow {
             Item {
                 id: opticalAccessoryMount
                 parent: deck.opticalNativeHardware ?? opticalBoard
+                x: deck.opticalNativeHardware ? opticalNativeHost.item.leftBand : 0
                 y: deck.opticalNativeHardware ? opticalNativeHost.item.faceTop - deck.usbReceptacleHeight : 0
             }
             MediaDeckUsbCReceptacle {
@@ -8219,12 +8279,16 @@ PanelWindow {
     MouseArea {
         id: opticalKey
         objectName: "mediaDeckOpticalOpener"
-        // Use the outer face, not the reveal width (which includes space
-        // for the cable). Keep this same dock-side tab for native return.
+        // One physical cap at the outer edge of either mounted chassis.
+        // Reparent the hit area with its paint; the dock no longer owns it.
+        readonly property var nativeOwner: deck.opticalDetached ? opticalNativeHost.item : null
+        readonly property bool carried: !!nativeOwner?.shadowHost
         readonly property int underlap: 4
-        x: opticalReveal.x + opticalBoard.x + opticalBoard.width
-        z: opticalReveal.z - .1
-        y: Math.round(deck.opticalTop + (deck.opticalHeight - height) / 2)
+        parent: carried ? nativeOwner.shadowHost : deck.contentItem
+        x: carried ? nativeOwner.leftBand + nativeOwner.panelWidth
+            : opticalReveal.x + opticalBoard.x + opticalBoard.width
+        z: carried ? -.1 : opticalReveal.z - .1
+        y: Math.round((carried ? nativeOwner.faceTop : deck.opticalTop) + (deck.opticalHeight - height) / 2)
         width: deck.mixerKeyOverhang; height: 42
         visible: deck.menuOpen && deck.opticalCanOpen
         enabled: visible

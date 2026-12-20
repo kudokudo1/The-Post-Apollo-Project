@@ -3151,6 +3151,7 @@ Rectangle {
                                 label: "CANCEL"
                                 labelPixelSize: 10
                                 accentColor: Colors.red
+                                redDismissPress: true
                                 onTriggered: {
                                     phonePane.callsConfirmDial = false;
                                     phonePane.callsPendingDial = "";

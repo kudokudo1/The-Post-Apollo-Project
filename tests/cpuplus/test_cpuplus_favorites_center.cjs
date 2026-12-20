@@ -1619,7 +1619,7 @@ test("U8a CPU++ red X closes through the established lifecycle while glow probe 
   assert.match(shared,/idleFillColor: Colors\.black/);
   assert.match(shared,/hoverFillColor: Colors\.yellow/);
   assert.match(shared,/hoverForegroundColor: Colors\.red/);
-  assert.match(shared,/pressedFillColor: Colors\.red/);
+  assert.match(shared,/pressedFillColor: Colors\.magenta/);
   assert.match(shared,/pressedForegroundColor: Colors\.black/);
   assert.match(shared,/contentGlowPressedOpacity: 1\.0/);
   assert.match(shared,/softGlowPressedOpacity: 1\.0/);

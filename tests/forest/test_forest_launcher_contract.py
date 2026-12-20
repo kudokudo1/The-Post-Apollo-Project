@@ -1125,7 +1125,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("? Colors.black", view)
         # Expanded state follows the actual standard red CloseButton
         # identity without substituting an × for coffee.
-        self.assertIn('idleForegroundColor: Colors.red', close)
+        self.assertIn('idleForegroundColor: Colors.white', close)
         self.assertIn('idleBorderColor: Colors.red', close)
         self.assertIn('hoverFillColor: Colors.yellow', close)
         self.assertIn("root.reasoningRailExpanded", view)

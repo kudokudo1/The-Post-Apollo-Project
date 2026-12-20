@@ -60,31 +60,31 @@ for scope in ("widgets", "modules", "components"):
             assert not re.search(r"(?m)^\s*label\s*:", block), (
                 f"{path.relative_to(ROOT)}: per-caller glyph override")
 
-# Stock red recipe plus exactly two override groups: the hover glyph, and the
-# red-button press colors. Pressed glyph (stock black) and every opacity stay
-# stock, and Close is never marked destructive.
+# Pin the dismiss gesture independently from the red identity halos.
+# Opacities and destructive policy are left to the shared controls.
 allowed = {
     "accentColor": "Colors.red",
     "redActionFace": "!useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)",
     "idleForegroundColor": "useStandardActionFace || redActionFace ? Colors.white : accentColor",
     "hoverForegroundColor": "Colors.red",
     "keyboardSelectedForegroundColor": "useStandardActionFace ? Colors.white : hoverForegroundColor",
-    "pressedForegroundColor": "useStandardActionFace ? Colors.white : Colors.black",
+    "redDismissPress": "true",
+    "pressedForegroundColor": "Colors.black",
     "selectedForegroundColor": "useStandardActionFace ? Colors.white : redActionFace ? Colors.red : Colors.magenta",
     "perimeterGlowEnabled": "(!useStandardActionFace || cursorPrimaryNotActivated)",
     "idleContentGlowColor": "useStandardActionFace ? Colors.red : accentColor",
     "hoverContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.orange",
     "selectedContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.magenta",
     "keyboardSelectedContentGlowColor": "useStandardActionFace || redActionFace ? Colors.red : Colors.orange",
-    "pressedFillColor": "useStandardActionFace ? Colors.magenta : Colors.red",
+    "pressedFillColor": "Colors.magenta",
     "pressedBorderColor": "useStandardActionFace ? Colors.magenta : Colors.black",
     "pressedContentGlowColor": "Colors.red",
-    "pressedSoftGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
-    "pressedWideGlowColor": "useStandardActionFace ? Colors.magenta : Colors.red",
+    "pressedSoftGlowColor": "Colors.red",
+    "pressedWideGlowColor": "Colors.red",
 }
 color_or_glow = re.compile(
     r"(?m)^\s*(\w*(?:Color|Opacity|Enabled|Spread|Margin|Radius|Samples|BorderWidth)"
-    r"|redActionFace|normalFace|destructive|trackLabelGlowLocally)\s*:\s*(.*?)\s*$"
+    r"|redActionFace|redDismissPress|normalFace|destructive|trackLabelGlowLocally)\s*:\s*(.*?)\s*$"
 )
 has("property bool useStandardActionFace: false")
 found = color_or_glow.findall(CROSS)

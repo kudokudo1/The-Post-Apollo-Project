@@ -30,16 +30,17 @@ ActionButton {
 
     destructive: false
     redActionFace: false
+    redDismissPress: true
     accentColor: Colors.red
 
     // Surface and foreground remain separate from the permanent red glow.
     idleFillColor: Colors.black
     hoverFillColor: Colors.yellow
-    pressedFillColor: Colors.red
+    pressedFillColor: Colors.magenta
     selectedFillColor: Colors.yellow
     keyboardSelectedFillColor: Colors.yellow
 
-    idleForegroundColor: Colors.red
+    idleForegroundColor: Colors.white
     hoverForegroundColor: Colors.red
     pressedForegroundColor: Colors.black
     selectedForegroundColor: Colors.red

@@ -106,4 +106,4 @@ assert "property bool managedCloseBlackBacking: true" in COMPONENT
 assert "closeBlackBacking: panelFrame.managedCloseBlackBacking" in COMPONENT
 assert "property bool closeBlackBacking: true" in (ROOT / "components/WidgetChrome.qml").read_text()
 assert "useStandardActionFace: root.closeBlackBacking" in (ROOT / "components/WidgetChrome.qml").read_text()
-assert "pressedFillColor: useStandardActionFace ? Colors.magenta : Colors.red" in (ROOT / "components/CrossCloseButton.qml").read_text()
+assert "pressedFillColor: Colors.magenta" in (ROOT / "components/CrossCloseButton.qml").read_text()

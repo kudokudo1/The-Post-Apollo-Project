@@ -163,7 +163,7 @@ close = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 for item in ("pressedFillColor: accentColor", "pressedForegroundColor: Colors.black",
              'direction === "right" ? "⮞"', 'direction === "up" ? "⮝"'):
     assert item in shared, item
-for item in ('label: "×"', "pressedFillColor: Colors.red",
+for item in ('label: "×"', "pressedFillColor: Colors.magenta",
              "pressedForegroundColor: Colors.black"):
     assert item in close, item
 

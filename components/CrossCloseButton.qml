@@ -9,9 +9,8 @@ import QtQuick
 //  - hover glyph: red instead of the stock white, which washes out on the
 //    yellow hover fill. keyboardSelected inherits it through ActionButton's
 //    keyboardSelectedForegroundColor binding.
-//  - press colors: the stock recipe presses magenta (its non-destructive
-//    default); red-button rules press red with a black border and red glows.
-//    This matches the look only; Close is NOT destructive.
+//  - press colors: a non-destructive magenta press, black glyph, and
+//    separate red glow. Close is NOT destructive.
 //
 // Contract copied from CloseButton (sizing, gaps, label metrics, input,
 // signal). Its color/glow overrides are deliberately NOT copied.
@@ -62,11 +61,12 @@ ActionButton {
     // red as the semantic accent, without the legacy red-face press recipe.
     property bool useStandardActionFace: false
     accentColor: Colors.red
+    redDismissPress: true
     redActionFace: !useStandardActionFace && !normalFace && Qt.colorEqual(accentColor, Colors.red)
     idleForegroundColor: useStandardActionFace || redActionFace ? Colors.white : accentColor
     hoverForegroundColor: Colors.red
     keyboardSelectedForegroundColor: useStandardActionFace ? Colors.white : hoverForegroundColor
-    pressedForegroundColor: useStandardActionFace ? Colors.white : Colors.black
+    pressedForegroundColor: Colors.black
     selectedForegroundColor: useStandardActionFace ? Colors.white : redActionFace ? Colors.red : Colors.magenta
 
     // The sampled artwork is the cross itself. Keep its red light on the
@@ -78,11 +78,11 @@ ActionButton {
     selectedContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.magenta
     keyboardSelectedContentGlowColor: useStandardActionFace || redActionFace ? Colors.red : Colors.orange
 
-    pressedFillColor: useStandardActionFace ? Colors.magenta : Colors.red
+    pressedFillColor: Colors.magenta
     pressedBorderColor: useStandardActionFace ? Colors.magenta : Colors.black
     pressedContentGlowColor: Colors.red
-    pressedSoftGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
-    pressedWideGlowColor: useStandardActionFace ? Colors.magenta : Colors.red
+    pressedSoftGlowColor: Colors.red
+    pressedWideGlowColor: Colors.red
 
     // A close request is not authority to destroy records or kill processes.
     signal closeRequested()

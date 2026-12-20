@@ -40,10 +40,13 @@ PanelWindow {
     property bool firstOutputPicker: false
     property bool traceRequested: false
     property bool allowCoveredPickup: false
+    property var coveredLauncherFor: null
     property rect routeOccluder: Qt.rect(0, 0, 0, 0)
     property real routeOccluderCorner: 0
     signal pickFirstOutput()
-    signal cableHeadMoved(string head)
+    property var pickupEvidence: null
+    property var allowDrop: null
+    signal cableHeadMoved(string head, var evidence)
     signal cableHeadReleased(string head, string socket, bool launcherPickup)
     Timer { id: cordTrace; interval: 760 }
     function middleAvailable(own, mate) {
@@ -176,6 +179,8 @@ PanelWindow {
         property var lastHand: null
         property bool sweptContact: false
         property bool launcherPickup: false
+        property var pickupContact: null
+        property var evidenceAtPickup: null
         MediaDeckCordGrip { id: grip }
         readonly property bool parked: !!grip.parkedOn(headId, lead.sourceScreen)
         property var lastCoveredEnd: null
@@ -198,11 +203,12 @@ PanelWindow {
                 return lead.factoryLauncher;
             if (!coveredEvidence) return null;
             const row = lead.portPolicy?.row(socketKey);
+            const face = row?.launcherFace ?? lead.coveredLauncherFor?.(socketKey, headId) ?? null;
             const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
             const evidence = mate?.point ?? (isFirst ? b.restSeat : a.restSeat);
             if (lead.launcherPreference)
-                return Cord.launcherMouth(row?.launcherFace, evidence, lead.sourceScreen, lead.launcherPreference);
-            return Cord.closedLauncherContact(row?.launcherFace, coveredEvidence.screen, lead.sourceScreen,
+                return Cord.launcherMouth(face, evidence, lead.sourceScreen, lead.launcherPreference);
+            return Cord.closedLauncherContact(face, coveredEvidence.screen, lead.sourceScreen,
                 true, evidence, lead.cordsVisible, grip.active);
         }
         // A closed owner contributes only its actual launcher mouth. Do not
@@ -311,6 +317,8 @@ PanelWindow {
             reelMotion.stop();
             cordTrace.stop();
             launcherPickup = launcherHandle;
+            pickupContact = launcherHandle ? launcherMouth : null;
+            evidenceAtPickup = lead.pickupEvidence?.(headId) ?? null;
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
             lastProbe = null;
@@ -321,7 +329,7 @@ PanelWindow {
         }
         onPullMoved: delta => {
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
-            lead.cableHeadMoved(headId);
+            lead.cableHeadMoved(headId, evidenceAtPickup);
             const pressedSeat = grip.context.tip;
             const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             // The connector policy supplies the exact contact tip. A free
@@ -350,7 +358,14 @@ PanelWindow {
         }
         onPullEnded: (_position,dropped) => {
             const release = grip.finish(headId, lead.sourceScreen, dropped);
-            if (release) {
+            const returnsToLauncher = pickupContact && !release?.candidate
+                && Cord.returnedToLauncher(_position, pickupContact);
+            pickupContact = null;
+            let commitDrop = !!release && !returnsToLauncher;
+            if (commitDrop && lead.allowDrop)
+                commitDrop = lead.allowDrop(headId, release.candidate?.id ?? "", evidenceAtPickup) === true;
+            evidenceAtPickup = null;
+            if (commitDrop) {
                 grip.settle(release, {commit: candidate => {
                     const retained = !sweptContact || (lastHand
                         && Math.hypot(_position.x - lastHand.x, _position.y - lastHand.y) <= 8);
@@ -362,7 +377,7 @@ PanelWindow {
             }
             if (lead.captured===plug) lead.captured=null;
             lead.portPolicy?.setActive(headId, false);
-            if (release) lead.cableHeadReleased(headId, socketKey, launcherPickup);
+            if (commitDrop) lead.cableHeadReleased(headId, socketKey, launcherPickup);
         }
         Loader {
             readonly property var endpoint: plug

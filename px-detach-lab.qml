@@ -2,11 +2,11 @@ import QtQuick
 import Quickshell
 import "widgets"
 
-// Explicit separate config; the normal shell never opts in.
+// Optional reduced test config; the main Hi-Fi entrypoint also exposes detach.
 ShellRoot {
     MediaDeckW {
         menuOpen: true
-        pxNativeDetachLab: true
+        pxNativeDetachAvailable: true
         selectedOutput: Quickshell.screens[0] ?? null
         anchors { top: true; left: true }
     }

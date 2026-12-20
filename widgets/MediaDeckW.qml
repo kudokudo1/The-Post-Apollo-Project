@@ -2443,27 +2443,32 @@ PanelWindow {
     // Presets belong to the deck, not the asynchronously unloaded PX-6 face.
     // No audio backend currently consumes them.
     property var mixerEqPresets: ({})
-    // Isolated detachment lab only. The normal shell never enables this.
-    property bool pxNativeDetachLab: false
-    property bool px6LabDetached: false
-    property bool px7LabDetached: false
-    function toggleNativeDetachLab(recorder) {
-        if (!pxNativeDetachLab || !menuOpen) return;
+    // Native hosts are created only after a detach request.
+    property bool pxNativeDetachAvailable: false
+    property bool px6Detached: false
+    property bool px7Detached: false
+    property bool px6NativeHostRequested: false
+    property bool px7NativeHostRequested: false
+    function toggleNativeSidecarDetach(recorder) {
+        if (!pxNativeDetachAvailable || !menuOpen || plugDragLayer.owner) return;
         if (recorder) {
-            if (px7LabDetached) { px7LabDetached = false; return; }
-            if (!rightSidePanelCanOpen || !px7NativeHost.item) return;
+            if (px7Detached) { px7Detached = false; return; }
+            if (!rightSidePanelCanOpen) return;
             rightSidePanelOpen = true;
-            px7LabDetached = true;
+            px7NativeHostRequested = true;
+            if (px7NativeHost.status === Loader.Error) return;
+            px7Detached = true;
         } else {
-            if (px6LabDetached) { px6LabDetached = false; return; }
-            if (!sideMixerCanOpen || !px6NativeHost.item) return;
+            if (px6Detached) { px6Detached = false; return; }
+            if (!sideMixerCanOpen) return;
             sideMixerOpen = true;
-            px6LabDetached = true;
+            px6NativeHostRequested = true;
+            if (px6NativeHost.status === Loader.Error) return;
+            px6Detached = true;
         }
     }
-    onPxNativeDetachLabChanged: if (!pxNativeDetachLab) { px6LabDetached = false; px7LabDetached = false; }
-    onRightSidePanelOpenChanged: if (!rightSidePanelOpen) px7LabDetached = false
-    onSideMixerOpenChanged: if (!sideMixerOpen) px6LabDetached = false
+    onPxNativeDetachAvailableChanged: if (!pxNativeDetachAvailable) { px6Detached = false; px7Detached = false; }
+    onSideMixerOpenChanged: if (!sideMixerOpen) px6Detached = false
     property bool sideMixerOpen: false
     MediaDeckPhysicalSlide {
         id: mixerMotion
@@ -2622,6 +2627,7 @@ PanelWindow {
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
+        px7Detached = false;
         recorderLiveMode = false;
         recorderTakeBrowserOpen = false;
         recorderInputPickerOpen = false;
@@ -4664,27 +4670,29 @@ PanelWindow {
 
     Loader {
         id: px6NativeHost
-        active: deck.pxNativeDetachLab
+        active: deck.pxNativeDetachAvailable && deck.px6NativeHostRequested
+        onStatusChanged: if (status === Loader.Error) deck.px6Detached = false
         sourceComponent: MediaDeckPxNativeDetachWindow {
             moduleName: "PX-6"
             panelWidth: deck.sideMixerWidth
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
-            visible: deck.menuOpen && deck.px6LabDetached && deck.mixerControlsReady
-            onDockRequested: deck.px6LabDetached = false
+            visible: deck.menuOpen && deck.px6Detached && deck.mixerControlsReady
+            onDockRequested: deck.px6Detached = false
         }
     }
 
     Loader {
         id: px7NativeHost
-        active: deck.pxNativeDetachLab
+        active: deck.pxNativeDetachAvailable && deck.px7NativeHostRequested
+        onStatusChanged: if (status === Loader.Error) deck.px7Detached = false
         sourceComponent: MediaDeckPxNativeDetachWindow {
             moduleName: "PX-7"
             panelWidth: deck.rightSidePanelWidth
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
-            visible: deck.menuOpen && deck.px7LabDetached && deck.recorderControlsReady
-            onDockRequested: deck.px7LabDetached = false
+            visible: deck.menuOpen && deck.px7Detached && deck.recorderControlsReady
+            onDockRequested: deck.px7Detached = false
         }
     }
 
@@ -4709,7 +4717,7 @@ PanelWindow {
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
-                parent: deck.pxNativeDetachLab && deck.px6LabDetached && px6NativeHost.item
+                parent: deck.pxNativeDetachAvailable && deck.px6Detached && px6NativeHost.item
                     ? px6NativeHost.item.faceHost : mixerFaceDock
                 x: parent === mixerFaceDock ? parent.width - width : 0
                 width: deck.sideMixerWidth
@@ -4738,7 +4746,7 @@ PanelWindow {
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
-                parent: deck.pxNativeDetachLab && deck.px7LabDetached && px7NativeHost.item
+                parent: deck.pxNativeDetachAvailable && deck.px7Detached && px7NativeHost.item
                     ? px7NativeHost.item.faceHost : recorderFaceDock
                 width: deck.rightSidePanelWidth
                 enabled: deck.recorderControlsReady
@@ -8579,7 +8587,7 @@ PanelWindow {
         enabled: deck.sideMixerCanOpen
         activeFocusOnTab: enabled
         hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachLab ? Qt.RightButton : Qt.NoButton)
+        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         readonly property bool capInset: pressed || deck.sideMixerOpen
         Accessible.role: Accessible.Button
@@ -8591,7 +8599,7 @@ PanelWindow {
         Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
         Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
         onClicked: mouse => {
-            if (mouse.button === Qt.RightButton) deck.toggleNativeDetachLab(false);
+            if (mouse.button === Qt.RightButton) deck.toggleNativeSidecarDetach(false);
             else deck.toggleSideMixer();
         }
 
@@ -8658,7 +8666,7 @@ PanelWindow {
         enabled: deck.rightSidePanelCanOpen
         activeFocusOnTab: enabled
         hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachLab ? Qt.RightButton : Qt.NoButton)
+        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         readonly property bool capInset: pressed || deck.rightSidePanelOpen
         Accessible.role: Accessible.Button
@@ -8670,7 +8678,7 @@ PanelWindow {
         Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleRightSidePanel() }
         Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleRightSidePanel() }
         onClicked: mouse => {
-            if (mouse.button === Qt.RightButton) deck.toggleNativeDetachLab(true);
+            if (mouse.button === Qt.RightButton) deck.toggleNativeSidecarDetach(true);
             else deck.toggleRightSidePanel();
         }
 

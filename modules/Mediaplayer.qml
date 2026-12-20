@@ -767,6 +767,7 @@ Item {
         automaticSetupAllowed: !deckPanel.splitHifiPlayers && !deckPanel.passiveLibraryReturn
     }
     MediaDeckW {
+        pxNativeDetachAvailable: true
         id: deckPanel
         resizePreferencesEnabled: true
         dedicatedSetupOwner: dedicatedSetup

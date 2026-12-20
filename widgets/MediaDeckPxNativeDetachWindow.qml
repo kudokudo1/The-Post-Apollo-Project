@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Test-only xdg-toplevel. Nothing in this wrapper owns the face or applies
+// Native xdg-toplevel. Nothing in this wrapper owns the face or applies
 // compositor placement commands. The supplied face remains owned by its dock.
 FloatingWindow {
     id: detached
@@ -9,13 +9,14 @@ FloatingWindow {
     required property int panelWidth
     required property int panelHeight
     readonly property alias faceHost: faceTray
+    readonly property int nameplateHeight: 40
     signal dockRequested()
 
-    title: moduleName + " Native Detach Lab"
+    title: moduleName + " | Post Apollo"
     visible: false
     color: "#16051f"
     implicitWidth: Math.max(1, panelWidth)
-    implicitHeight: Math.max(1, panelHeight) + 28
+    implicitHeight: Math.max(1, panelHeight) + nameplateHeight
     minimumSize: Qt.size(implicitWidth, implicitHeight)
     maximumSize: minimumSize
 
@@ -24,20 +25,30 @@ FloatingWindow {
         Item {
             id: faceTray
             anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom }
-            anchors.topMargin: 28
+            anchors.topMargin: detached.nameplateHeight
             clip: true
         }
         Rectangle {
-            height: 28
+            height: detached.nameplateHeight
             anchors { left: parent.left; right: parent.right; top: parent.top }
             color: "#282130"
             Text {
                 anchors.left: parent.left
                 anchors.leftMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 5
                 text: detached.moduleName + " / DRAG TO MOVE"
                 color: "#92ecfc"
                 font.pixelSize: 11
+            }
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 8
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 5
+                text: "PORTS STAY ON THE DECK"
+                color: "#e8bb8f"
+                font.pixelSize: 10
             }
             MouseArea {
                 anchors { left: parent.left; right: dockButton.left; top: parent.top; bottom: parent.bottom }
@@ -45,7 +56,7 @@ FloatingWindow {
                 cursorShape: Qt.SizeAllCursor
                 onPressed: (mouse) => {
                     if (!detached.startSystemMove())
-                        console.warn("PX detach lab: compositor refused native move");
+                        console.warn("PX sidecar: compositor refused native move");
                 }
             }
             Rectangle {

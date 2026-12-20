@@ -7,14 +7,22 @@ deck = (ROOT / "widgets/MediaDeckW.qml").read_text()
 native = (ROOT / "widgets/MediaDeckPxNativeDetachWindow.qml").read_text()
 lab = (ROOT / "px-detach-lab.qml").read_text()
 shell = (ROOT / "shell.qml").read_text()
+ordinary = (ROOT / "modules/Mediaplayer.qml").read_text()
 
 
 class NativeDetachLabContract(unittest.TestCase):
-    def test_normal_shell_cannot_detach(self):
-        self.assertIn("property bool pxNativeDetachLab: false", deck)
-        self.assertNotIn("pxNativeDetachLab: true", shell)
-        self.assertIn("pxNativeDetachLab: true", lab)
-        self.assertEqual(deck.count("Qt.LeftButton | (deck.pxNativeDetachLab ? Qt.RightButton : Qt.NoButton)"), 2)
+    def test_normal_hifi_enters_docked_and_lazy(self):
+        self.assertIn("property bool pxNativeDetachAvailable: false", deck)
+        self.assertEqual(ordinary.count("MediaDeckW {"), 1)
+        self.assertIn("MediaDeckW {\n        pxNativeDetachAvailable: true", ordinary)
+        self.assertNotIn("px-detach-lab.qml", shell)
+        self.assertIn("pxNativeDetachAvailable: true", lab)
+        self.assertEqual(deck.count("Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)"), 2)
+        for n in (6, 7):
+            self.assertIn(f"property bool px{n}Detached: false", deck)
+            self.assertIn(f"property bool px{n}NativeHostRequested: false", deck)
+            self.assertIn(f"active: deck.pxNativeDetachAvailable && deck.px{n}NativeHostRequested", deck)
+            self.assertIn(f"onStatusChanged: if (status === Loader.Error) deck.px{n}Detached = false", deck)
         self.assertIn("else deck.toggleSideMixer();", deck)
         self.assertIn("else deck.toggleRightSidePanel();", deck)
 
@@ -23,11 +31,21 @@ class NativeDetachLabContract(unittest.TestCase):
                                    (7, "recorderFace", "recorderFaceDock")):
             self.assertEqual(deck.count(f"id: {face}\n"), 1)
             self.assertIn(f"? px{number}NativeHost.item.faceHost : {dock}", deck)
-            self.assertIn(f"onDockRequested: deck.px{number}LabDetached = false", deck)
+            self.assertIn(f"onDockRequested: deck.px{number}Detached = false", deck)
         self.assertIn("FloatingWindow {", native)
         self.assertIn("detached.startSystemMove()", native)
         self.assertNotIn("drag.target:", native)
         self.assertNotIn("swaymsg", native)
+        self.assertIn("PORTS STAY ON THE DECK", native)
+        self.assertIn("maximumSize: minimumSize", native)
+
+    def test_single_close_handlers_preserve_existing_reset(self):
+        self.assertEqual(deck.count("onRightSidePanelOpenChanged:"), 1)
+        self.assertEqual(deck.count("onSideMixerOpenChanged:"), 1)
+        self.assertEqual(deck.count("onPxNativeDetachAvailableChanged:"), 1)
+        self.assertNotIn("onPxNativeDetachLabChanged:", deck)
+        self.assertIn("if (!rightSidePanelOpen) {\n        px7Detached = false;\n        recorderLiveMode = false;", deck)
+        self.assertIn("|| plugDragLayer.owner) return;", deck)
 
     def test_existing_audio_owners_not_forked_in_lab(self):
         self.assertEqual(lab.count("MediaDeckW {"), 1)

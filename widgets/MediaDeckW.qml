@@ -2151,7 +2151,16 @@ PanelWindow {
     }
     readonly property real receiverReveal: receiverMotion.progress
     readonly property bool receiverSurfaceReserved: receiverBayOpen || receiverReveal > 0
-    readonly property int receiverBayHeight: Math.round(receiverBayOpenHeight * receiverReveal)
+    // Use the same integer frame budget in the housing and the channel bay.
+    // On wide outputs the entire bay grows outside the media budget, so
+    // independent rounding must not resize the screen and cassette by 1px.
+    readonly property int receiverOuterGrowth: Math.round(
+        (fullyOpenReceiverChassisHeight - baseChassisHeight) * receiverReveal)
+    readonly property int receiverInteriorSpend: Math.round(Math.max(0,
+        receiverBayOpenHeight + (receiverBayOpenHeight > 0 ? sectionSpacing : 0)
+        - (fullyOpenReceiverChassisHeight - baseChassisHeight)) * receiverReveal)
+    readonly property int receiverBayHeight: Math.max(0,
+        receiverOuterGrowth + receiverInteriorSpend - receiverBayGap)
     readonly property int receiverBayGap: receiverBayOpenHeight > 0
         ? Math.round(sectionSpacing * receiverReveal) : 0
     readonly property int fullyOpenReceiverChassisHeight: baseChassisHeight
@@ -2159,7 +2168,7 @@ PanelWindow {
     // Allocate the compact ceiling once at the endpoint. Applying min()
     // after interpolation makes the shell sit still until mid-slide.
     readonly property int chassisHeight: baseChassisHeight
-        + Math.round((fullyOpenReceiverChassisHeight - baseChassisHeight) * receiverReveal)
+        + receiverOuterGrowth
     readonly property int reservedReceiverChassisHeight: receiverSurfaceReserved
         ? fullyOpenReceiverChassisHeight : baseChassisHeight
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
@@ -8876,8 +8885,11 @@ PanelWindow {
             anchors.margins: deck.contentInset
             anchors.topMargin: deck.contentInset + deck.managedHeaderHeight
             // Keep the classic display, cassette and controls in their own budget.
-            readonly property real sectionHeightBudget: Math.max(0, height - 2 * deck.sectionSpacing
-                - deck.extraScreenGap - deck.receiverBayHeight - deck.receiverBayGap)
+            // Compute the media budget directly, not via independently
+            // updated child heights. A full outside reveal leaves it stable.
+            readonly property real sectionHeightBudget: Math.max(0, deck.baseChassisHeight
+                - deck.managedHeaderHeight - 2 * deck.contentInset - 2 * deck.sectionSpacing
+                - deck.extraScreenGap - deck.receiverInteriorSpend)
             // Only shorten the display and cassette if the fixed-size controls
             // physically need that space. Never let the footer overlap gain or
             // leave the right-side picker outside the input surface.

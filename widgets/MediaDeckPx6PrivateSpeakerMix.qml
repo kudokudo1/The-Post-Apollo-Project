@@ -21,7 +21,7 @@ Item {
     readonly property bool requested: privateFixture || liveManifest
     property bool liveManifest: false
     readonly property var shortNames: ({recorder: "rec", library: "lib", radio: "rad",
-                                        weather: "wx", empress: "emp", system: "sys"})
+                                        weather: "wx", empress: "emp", system: "sys", patch: "patch"})
     property var manifest: ({})
     property var recInputTicket: null
     property string outputSerial: ""
@@ -99,11 +99,16 @@ Item {
         const row = manifestOutputs[id];
         if (!requested || !/^[a-f0-9]{32}$/.test(row?.epoch || "")
                 || row.kind !== "stereo-sink-monitor" || !Exact.serial(row.serial)
-                || Object.keys(liveNodes).length !== Object.keys(shortNames).length) return "";
+                || Object.keys(shortNames).some(key => key !== "patch" && !liveNodes[key])) return "";
         const nodes = routeSinks.filter(n => n.ready && n.id === row.id
             && Exact.serial(n.properties?.["object.serial"]) === Exact.serial(row.serial)
             && n.properties?.["node.name"] === row.name);
         return nodes.length === 1 ? row.epoch : "";
+    }
+    readonly property string patchTicket: {
+        const n = liveNodes.patch;
+        return n && requested && Exact.serial(outputSerial)
+            ? JSON.stringify([n.id, Exact.serial(n.properties?.["object.serial"]), outputSerial]) : "";
     }
     function nodeFor(channel) { return liveNodes[channel] ?? null; }
 }

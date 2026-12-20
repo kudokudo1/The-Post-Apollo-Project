@@ -257,7 +257,13 @@ Item {
             ? Math.min(0, bank.fxMeterTop - faderDeck.y) : 0) - (faderDeck.sharedBottomRow ? 5 : 0)
         readonly property real radiusLimit: Math.min(21, bank.jackPitch - 4)
         height: Math.max(0, meterTop - y - 4)
-        readonly property real slotHeight: Math.min(25, (height - 10) / 3)
+        readonly property int labelGap: 10
+        readonly property real slotHeight: Math.min(25, (height - labelGap) / 3)
+        // Width still determines the painted cap. Only consume spare vertical
+        // space between the fixed first row and the protected meter boundary.
+        readonly property real preferredRowPitch: Math.round(bank.height / 8)
+        readonly property real maxRowPitch: (height - labelGap - slotHeight) / 2
+        readonly property real rowPitch: Math.max(slotHeight, Math.min(preferredRowPitch, maxRowPitch))
         visible: bank.showHardware && bank.showEqPresets && bank.jackAligned && slotHeight >= 12 && radiusLimit >= 10
         enabled: bank.monitoring && visible
         GohuText {
@@ -284,7 +290,7 @@ Item {
                         objectName: "mediaDeckPx6Eq_" + parent.channel + "_" + modelData.id
                         width: parent.width
                         height: eqDeck.slotHeight
-                        y: 10 + index * height
+                        y: eqDeck.labelGap + index * eqDeck.rowPitch
                         inputAvailable: eqDeck.enabled && !bank.eqBypassed
                         gain: bank.eqPresets[key] ?? 0
                         accent: modelData.mark

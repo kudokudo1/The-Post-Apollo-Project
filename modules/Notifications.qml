@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import "../components"
 import qs.services.notifications
 import qs.services.time
@@ -403,6 +404,42 @@ PanelWindow {
                         ? notificationsWindow.localSiteArtwork(notificationCard.websiteHost)
                         : nativeImageSource !== "" ? nativeImageSource
                         : notificationCard.appIcon !== "" ? Quickshell.iconPath(notificationCard.appIcon, true) : ""
+
+                    property bool archiveAttempted: false
+                    onStatusChanged: if (status === Image.Ready) Qt.callLater(archiveVisibleArtwork)
+                    function archiveVisibleArtwork() {
+                        const ns = nativeImageSource;
+                        const id = notificationCard.notificationId;
+                        const runtime = Quickshell.env("XDG_RUNTIME_DIR");
+                        if (archiveAttempted || !visible || status !== Image.Ready
+                                || !NotificationsService.historyEnabled
+                                || !NotificationsService.liveExternalNotifications[id]
+                                || !/^apollo-[0-9]{10,15}-[0-9]{1,12}$/.test(id)
+                                || !runtime.startsWith("/") || String(source) !== String(Qt.resolvedUrl(ns))
+                                || !NotificationNativeIcon.allowedCapture(ns)) return;
+                        archiveAttempted = true;
+                        const token = id + "-" + Math.floor(Math.random() * 0x100000000)
+                            .toString(16).padStart(8, "0");
+                        const target = runtime + "/post-apollo-notification-" + token + ".png";
+                        grabToImage(result => {
+                            if (!result || !result.saveToFile(target)) return;
+                            thumbImporter.archiveId = id;
+                            thumbImporter.archiveSource = ns;
+                            thumbImporter.exec(["/usr/bin/python3", "-B",
+                                Quickshell.shellPath("scripts/notification_history_thumbnail.py"), token]);
+                        }, Qt.size(40, 40));
+                    }
+                    Process {
+                        id: thumbImporter
+                        property string archiveId: ""
+                        property string archiveSource: ""
+                        stdout: StdioCollector { id: thumbnailResult }
+                        onExited: code => {
+                            if (code === 0)
+                                NotificationsService.saveNativeImagePreview(
+                                    archiveId, archiveSource, thumbnailResult.text.trim());
+                        }
+                    }
 
                     // Preserve the exact site image pixels. Some opaque
                     // favicon/image payloads became solid magenta/black tiles

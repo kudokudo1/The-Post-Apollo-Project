@@ -36,12 +36,14 @@ FloatingWindow {
     property bool lostPointer: false
     property bool returned: false
     property int witnessId: 0
+    property var moveOrigin: null
     property int gestureSerial: 0
     function cancelTracking() {
         moveTicket = null;
         returned = false;
         lostPointer = false;
         witnessId = 0;
+        moveOrigin = null;
         observedNativeBody = null;
         dockDeadline.stop();
     }
@@ -68,9 +70,8 @@ FloatingWindow {
             const start = nativeStartBody();
             if (start?.output === moveTicket.output && start.width === dockSeat.width
                     && start.height === dockSeat.height && Number.isInteger(start.id)
-                    && Math.max(Math.abs(start.x-dockSeat.x),Math.abs(start.y-dockSeat.y)) >= 30
-                    && !SwayBody.matchesDock(start, dockSeat, dockGuideCapture))
-                witnessId = start.id;
+                    && Number.isFinite(start.x) && Number.isFinite(start.y))
+                moveOrigin = start;
             dockDeadline.restart();
         }
         if (!startSystemMove()) {
@@ -128,7 +129,13 @@ FloatingWindow {
             const distance = Math.max(Math.abs(body.x - moveTicket.seat.x),
                                       Math.abs(body.y - moveTicket.seat.y));
             const matches = SwayBody.matchesDock(body, moveTicket.seat, dockGuideCapture);
-            if (!request.afterReturn && !returned && distance >= 30 && !matches && !witnessId)
+            // A chassis can already be floating within the guides after a
+            // failed return. Real movement from its verified starting pose
+            // also arms docking; a stationary grip click never does.
+            const movedFromOrigin = moveOrigin?.id === body.id
+                && Math.max(Math.abs(body.x - moveOrigin.x), Math.abs(body.y - moveOrigin.y)) >= 5;
+            if (!witnessId && (movedFromOrigin || (!moveOrigin && !request.afterReturn
+                    && !returned && distance >= 30 && !matches)))
                 witnessId = body.id;
             if (request.afterReturn) {
                 const dock = witnessId === body.id && matches;

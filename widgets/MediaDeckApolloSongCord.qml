@@ -504,49 +504,9 @@ PanelWindow {
         readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle
             : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
         property var insertionGuide: null
-        property string insertionTarget: ""
-        property real insertionTravel: 0
-        NumberAnimation {
-            id: enterLip
-            target: plug; property: "insertionTravel"
-            to: 0; duration: 64; easing.type: Easing.OutCubic
-        }
-        function clearInsertionTravel() {
-            enterLip.stop();
-            insertionTarget = "";
-            insertionTravel = 0;
-        }
-        function approachInsertion(magnet, point) {
-            const key = magnet?.insertionLip ? magnet.key : "";
-            if (key === insertionTarget) return;
-            clearInsertionTravel();
-            if (!key) return;
-            insertionTarget = key;
-            const axis = steering.normal(magnet.angle);
-            const free = steering.tipForNeck(point, magnet.angle, reliefJoin);
-            const axial = (free.x-magnet.seat.x)*axis.x + (free.y-magnet.seat.y)*axis.y;
-            insertionTravel = Math.max(0, Math.min(axial, 10 * lead.scaleFactor));
-            if (insertionTravel > .05) enterLip.restart();
-        }
         readonly property point seat: !pulled ? restSeat : lead.handIsOnOtherOutput(lastRawHand) && lastHand
-            ? steering.tipForNeck(lastHand, grip.angle, reliefJoin)
-            : insertionTravel > 0 && insertionGuide && grip.candidate
-                ? Qt.point(grip.tip.x + steering.normal(insertionGuide.angle).x*insertionTravel,
-                           grip.tip.y + steering.normal(insertionGuide.angle).y*insertionTravel)
-                : grip.tip
+            ? steering.tipForNeck(lastHand, grip.angle, reliefJoin) : grip.tip
         readonly property real drawAngle: pulled ? grip.angle : restAngle
-        function visiblePinCut(front, axis, scale) {
-            const lip = pulled ? insertionGuide?.insertionLip : null;
-            if (!lip || !scale) return -7;
-            const normal = steering.normal(insertionGuide.angle);
-            const facing = normal.x * axis.x + normal.y * axis.y;
-            const dx = front.x - lip.x, dy = front.y - lip.y;
-            const across = dx * normal.y - dy * normal.x;
-            if (facing < .98 || Math.abs(across) > sleeveWidth * .22) return -7;
-            // local Y increases from the tip into the barrel. The clip
-            // keeps only pin material on the outside of this metal plane.
-            return Math.max(-7, Math.min(7, -(dx*normal.x+dy*normal.y)/(scale*facing)));
-        }
         function clearRejectedInsertion(guide) {
             const lip = guide?.insertionLip;
             if (!lip || !lastHand) return null;
@@ -581,7 +541,9 @@ PanelWindow {
             const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
             return {
                 front, axis: tangent, angle: angle + lead.artAngleOffset, seated: contacting, scale, depth,
-                pinClipY: visiblePinCut(front,tangent,scale),
+                // A magnet can align the upright head, but only an accepted
+                // release buries its pin. Held art is never clipped at the lip.
+                uprightPreview: pulled && !!insertionGuide,
                 span: sleeveWidth, length: sleeveLength, pivot: sleeveLength * lead.artPivot,
                 junction: Qt.point(front.x + tangent.x * depth,
                                    front.y + tangent.y * depth)
@@ -593,7 +555,7 @@ PanelWindow {
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
         readonly property point axis: headFrame.axis
         readonly property point tail: headFrame.junction
-        readonly property bool contacting: pulled ? !!grip.candidate && insertionTravel <= .05 : !!fitted
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
         property real previewTension: 0
         readonly property real tension: pulled ? previewTension : fitted ? 1 : 0
         // The Qt/Wayland box follows the rotated parked barrel and stays
@@ -641,7 +603,6 @@ PanelWindow {
             grabNeckOffset = Qt.point(junction.x-pullOrigin.x, junction.y-pullOrigin.y);
             lastRawHand = null;
             insertionGuide = null;
-            clearInsertionTravel();
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
@@ -674,7 +635,6 @@ PanelWindow {
             lastRawHand = rawHand;
             const guide = magnet ?? approach;
             insertionGuide = guide?.insertionLip ? guide : null;
-            approachInsertion(magnet,point);
             grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
@@ -691,7 +651,6 @@ PanelWindow {
             // A rejected upright drop shows a clear, exposed pin rather than
             // looking attached at the uncommitted preview position.
             insertionGuide = null;
-            clearInsertionTravel();
             previewTension = 0;
             let commitDrop = !!release;
             if (commitDrop && lead.allowDrop)

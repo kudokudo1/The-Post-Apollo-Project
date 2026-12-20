@@ -3289,16 +3289,18 @@ PanelWindow {
                 && patchSockets.reservedBy(homeRow.id) !== housing.objectName;
             const pointer = Qt.point(p.x + deck.margins.left, p.y + deck.dragScreenTop);
             const rigidTip = Qt.point(tipAtPress.x + delta.x, tipAtPress.y + delta.y);
-            motion = patchSockets.followMotion(motion, delta);
-            const freeTip = speaker ? rigidTip : patchSockets.tipForNeck(pointer, motion.angle, neckDepth);
-            guide = canPark ? patchSockets.approach(housing.objectName, pointer, freeTip, homeRow, guide, fittingKind) : null;
-            const approachAngle = patchSockets.guidedAngle(motion.angle, guide, pointer, freeTip);
-            const contact = speaker ? rigidTip : patchSockets.tipForNeck(pointer, approachAngle, neckDepth);
+            const state = patchSockets.stepGrab(motion, delta, pointer, {
+                depth: neckDepth, rigidTip: speaker ? rigidTip : null,
+                plug: housing.objectName, home: homeRow, previousGuide: guide,
+                kind: fittingKind, canFit: canPark
+            });
+            motion = state.motion;
+            guide = state.guide;
+            const approachAngle = state.angle, contact = state.contact;
             const atHome = !homeBlocked && housing !== hifiFreePlug
                 && (Math.hypot(dx, dy) <= 12 || nearHome(p) || (homeRow?.visible
                     && patchSockets.proximity(homeRow, contact, contact) <= 12));
-            plugDragLayer.magnet = canPark && !atHome
-                ? patchSockets.nearest(housing.objectName, contact, contact, 14, fittingKind) : null;
+            plugDragLayer.magnet = patchSockets.grabCandidate(housing.objectName, contact, 14, fittingKind, canPark && !atHome);
             const seatedSocket = plugDragLayer.magnet ?? (canPark && atHome ? homeRow : null);
             plugDragLayer.handPointer = pointer;
             plugDragLayer.freeTip = rigidTip;

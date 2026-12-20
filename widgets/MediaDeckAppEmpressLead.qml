@@ -386,9 +386,11 @@ PanelWindow {
         onPullMoved: delta => {
             movingPointer = Qt.point(lead.range(pullOrigin.x + delta.x, 5, lead.sourceScreen.width - 5),
                 lead.range(pullOrigin.y + delta.y, 5, lead.sourceScreen.height - 5));
-            motion = tracker.followMotion(motion, delta);
-            const freeTip = tracker.tipForNeck(movingPointer, motion.angle, neckDepth);
-            aimTarget = tracker.guidedAngle(motion.angle, homeGuide, movingPointer, freeTip);
+            const state = tracker.stepGrab(motion, delta, movingPointer, {
+                depth: neckDepth, guidedHome: homeGuide
+            });
+            motion = state.motion;
+            aimTarget = state.angle;
             if (lead.leasedStream) lead.stopAudio();
             movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),

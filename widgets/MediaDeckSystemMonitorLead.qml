@@ -503,18 +503,20 @@ PanelWindow {
             const patch = overlay.patchRegistry;
             let contact = next, angle = 90;
             if (patch && motion) {
-                motion = patch.followMotion(motion, delta);
-                const freeTip = patch.tipForNeck(pointer, motion.angle, neckDepth);
-                guide = patch.approach(overlay.plugKey, pointer, freeTip, patch.current(overlay.socketKey),
-                    guide, "cable");
-                angle = patch.guidedAngle(motion.angle, guide, pointer, freeTip);
-                contact = patch.tipForNeck(pointer, angle, neckDepth);
+                const state = patch.stepGrab(motion, delta, pointer, {
+                    depth: neckDepth, plug: overlay.plugKey, home: patch.current(overlay.socketKey),
+                    previousGuide: guide, kind: "cable", canFit: true
+                });
+                motion = state.motion;
+                guide = state.guide;
+                angle = state.angle;
+                contact = state.contact;
             }
             const atHome = overlay.mixerOnSource && overlay.homeAvailable
                 && (Math.hypot(contact.x - socket.x, contact.y - socket.y) <= 9
                     || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9
                     || Math.hypot(next.x - socket.x, next.y - socket.y) <= 9);
-            magnet = atHome ? null : patch?.nearest(overlay.plugKey, contact, contact, 14, "cable") ?? null;
+            magnet = patch?.grabCandidate(overlay.plugKey, contact, 14, "cable", !atHome) ?? null;
             nativeSeat = next;
             handPointer = pointer;
             neckGuideActive = !!patch;

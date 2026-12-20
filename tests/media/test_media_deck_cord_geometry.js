@@ -150,3 +150,32 @@ test("Deck Out's first grab and App Control's visual layer are independent of ro
     assert.match(empress,/if \(!fullPatch \|\| !seatedForAudio \|\| !liveStream \|\| audioWorker\.running\) return false/);
     assert.match(empress,/if \(!parked && lead\.fullPatch\) lead\.tryAudioReseat\(\)/);
 });
+
+test("stock/spawned, Weather, Deck Out and EMP use one held-contact solver", () => {
+    const names = ["MediaDeckWidgetPatchBay", "MediaDeckSystemMonitorLead", "MediaDeckW", "MediaDeckAppEmpressLead"];
+    const load = n => fs.readFileSync(path.join(__dirname, "../../widgets", n+".qml"),"utf8");
+    for (const item of names) assert.match(load(item),/\.stepGrab\(motion, delta,/);
+    for (const item of names.slice(0,3)) assert.match(load(item),/\.grabCandidate\(/);
+    assert.match(load("MediaDeckAppEmpressLead"),/guidedHome: homeGuide/);
+    const registry = load("MediaDeckVisualPatchRegistry");
+    const step = registry.split("function stepGrab")[1].split("    function guidedAngle")[0];
+    const home={id:"exact-home"};
+    let observations=[];
+    const functions={followMotion:()=>({angle:90}), tipForNeck:(_p,a,d)=>p(a,d),
+        approach:()=>{observations.push("foreign guide");return {id:"foreign"};},
+        guidedAngle:(_a,g)=>g?.id==="exact-home"?0:70,
+        nearest:()=>{observations.push("nearest");return {id:"foreign"};}};
+    const result=new Function(...Object.keys(functions),"function stepGrab"+step+";return {stepGrab,grabCandidate};")
+        (...Object.values(functions));
+    const exact=result.stepGrab({},p(6,8),p(70,30),{depth:38,guidedHome:home});
+    assert.equal(exact.angle,0);
+    near(exact.contact,p(0,38));
+    assert.deepEqual(observations,[]);
+    const common=result.stepGrab({},p(6,8),p(70,30),{depth:38,canFit:true});
+    assert.equal(common.guide.id,"foreign");
+    near(common.contact,p(70,38));
+    near(result.stepGrab({},p(6,8),p(70,30),{depth:38,rigidTip:p(10,50)}).contact,p(10,50));
+    assert.equal(result.grabCandidate("plug",common.contact,13,"cable",false),null);
+    assert.equal(result.grabCandidate("plug",common.contact,13,"cable",true).id,"foreign");
+    assert.deepEqual(observations,["foreign guide","nearest"]);
+});

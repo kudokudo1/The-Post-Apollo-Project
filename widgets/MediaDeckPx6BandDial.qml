@@ -14,6 +14,12 @@ Item {
         if (inputAvailable) edited(Math.max(minGain, Math.min(maxGain, Math.round(value))));
     }
 
+    MediaDeckControlLight {
+        id: ringLight
+        available: dial.inputAvailable
+        hovered: mouse.containsMouse
+        held: mouse.pressed
+    }
     readonly property real diameter: Math.floor(Math.min(width - 2, height - 2))
     Rectangle {
         anchors.centerIn: parent
@@ -21,7 +27,8 @@ Item {
         height: width
         radius: width / 2
         color: "#1c1522"
-        border.color: mouse.pressed ? Colors.magenta : mouse.containsMouse || dial.activeFocus ? "#e9be7b" : "#7f6c86"
+        objectName: "mediaDeckPx6BandDialRim"
+        border.color: ringLight.rim("#7f6c86", dial.activeFocus ? .42 : .27)
         Rectangle {
             anchors.fill: parent
             anchors.margins: 2

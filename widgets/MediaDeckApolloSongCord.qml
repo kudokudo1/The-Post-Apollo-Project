@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "MediaDeckCordGeometry.js" as Cord
+import "MediaDeckCordOutputProjection.js" as OutputProjection
 
 // One owner per cable: both endpoints, their active capture, registry
 // custody, remembered real contact, parked pose, and common rendering.
@@ -96,6 +97,35 @@ PanelWindow {
         const plug = head === firstId ? a : head === secondId ? b : null;
         if (!plug || captured || plug.socketKey !== socket || !plug.hasClaim) return false;
         return plug.parkKnownSeat();
+    }
+    // Opt-in, one visual stock cord only. Other outputs never own capture,
+    // socket claims or parked state. They project this surface's paint.
+    readonly property bool previewAcrossOutputs: cordId === "stock-receiver-emp"
+        && Quickshell.env("POST_APOLLO_EXPERIMENT_CORD_OUTPUTS") === "1"
+    readonly property var previewOutputs: previewAcrossOutputs
+        ? Quickshell.screens.filter(target => !!OutputProjection.frame(sourceScreen,target)) : []
+    function handIsOnOtherOutput(hand) {
+        return hand && previewOutputs.some(target => {
+            const box = OutputProjection.frame(sourceScreen,target);
+            return box && hand.x >= box.x && hand.y >= box.y
+                && hand.x < box.x+box.width && hand.y < box.y+box.height;
+        });
+    }
+    Variants {
+        model: lead.previewOutputs
+        MediaDeckCordOutputPreview {
+            required property var modelData
+            sourceOutput: lead.sourceScreen
+            targetOutput: modelData
+            held: lead.captured?.pulled ? lead.captured : null
+            route: lead.route
+            art: lead.plugArt
+            connectorScale: lead.scaleFactor
+            artPivot: lead.artPivot
+            artAngleOffset: lead.artAngleOffset
+            cordsVisible: lead.cordsVisible
+            heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
+        }
     }
     property Item captured: null
     property bool cordsVisible: true
@@ -293,7 +323,8 @@ PanelWindow {
             : looseHome ?? (savedLoosePose ? Qt.point(savedLoosePose.tip.x,savedLoosePose.tip.y) : Qt.point(-1,-1)))
         readonly property real restAngle: launcherHandle ? launcherAngle : !fitted && parked ? grip.parkedPose.angle
             : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
-        readonly property point seat: pulled ? grip.tip : restSeat
+        readonly property point seat: !pulled ? restSeat : lead.handIsOnOtherOutput(lastRawHand) && lastHand
+            ? steering.tipForNeck(lastHand, grip.angle, reliefJoin) : grip.tip
         readonly property real drawAngle: pulled ? grip.angle : restAngle
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and

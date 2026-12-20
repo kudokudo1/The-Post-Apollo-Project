@@ -2227,7 +2227,12 @@ PanelWindow {
 
     // Both sidecars use the same chassis when there is space for the pair.
     property bool mixerShiftLatched: false
-    // A physical Select press; routing and settings owners can bind later.
+    property bool mixerPhysicalShiftArmed: false
+    onMixerShiftLatchedChanged: if (!mixerShiftLatched) mixerPhysicalShiftArmed = false
+    // Display-only setup retained across a sidecar close and reopen.
+    property int mixerMeterRangeFloor: -42
+    property int mixerMeterBrightness: 100
+    // The ordinary Select press still has no assigned action.
     signal mixerSelectActivated()
     // Scope is only the PX-6 FX bank. The mixer has no DSP stage yet.
     property bool mixerFxBypassed: false
@@ -5871,7 +5876,10 @@ PanelWindow {
             Connections {
                 target: deck
                 function onMixerControlsReadyChanged() {
-                    if (!deck.mixerControlsReady) px6FaceControls.shiftKeyHeld = false;
+                    if (!deck.mixerControlsReady) {
+                        px6FaceControls.shiftKeyHeld = false;
+                        if (deck.mixerPhysicalShiftArmed) deck.mixerShiftLatched = false;
+                    }
                 }
             }
             TapHandler {
@@ -5942,6 +5950,16 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.margins: 7
                     clip: true
+                    visible: !px6Menu.visible
+                }
+                MediaDeckPx6Menu {
+                    id: px6Menu
+                    anchors.fill: px6ScreenContent
+                    ready: deck.menuOpen && deck.mixerControlsReady && px6Screen.visible
+                    rangeFloor: deck.mixerMeterRangeFloor
+                    brightness: deck.mixerMeterBrightness
+                    onRangeEdited: value => deck.mixerMeterRangeFloor = value
+                    onBrightnessEdited: value => deck.mixerMeterBrightness = value
                 }
             }
 
@@ -6182,6 +6200,7 @@ PanelWindow {
                         if (Number.isFinite(previousAngle) && Number.isFinite(nextAngle)) {
                             const delta = ((nextAngle - previousAngle + 540) % 360) - 180;
                             px6Dial.angle = ((px6Dial.angle + delta + 540) % 360) - 180;
+                            px6Menu.ringTurn(delta);
                         }
                         previousAngle = nextAngle;
                     }
@@ -6211,7 +6230,15 @@ PanelWindow {
                     property bool moved: false
                     property bool keyboardHeld: false
                     readonly property bool engaged: (pressed && !moved) || keyboardHeld
-                    function activate() { if (enabled) deck.mixerSelectActivated(); }
+                    function activate(physical = false) {
+                        if (!enabled) return;
+                        if (physical && deck.mixerPhysicalShiftArmed && px6Menu.ready) {
+                            deck.mixerShiftLatched = false;
+                            px6Menu.openSystem();
+                        } else if (!px6Menu.select()) {
+                            deck.mixerSelectActivated();
+                        }
+                    }
                     onPressed: event => {
                         pressAt = Qt.point(event.x, event.y);
                         moved = false;
@@ -6221,7 +6248,7 @@ PanelWindow {
                         if (pressed && Math.hypot(event.x - pressAt.x, event.y - pressAt.y) > 5)
                             moved = true;
                     }
-                    onClicked: if (!moved) activate()
+                    onClicked: if (!moved) activate(true)
                     onActiveFocusChanged: if (!activeFocus) keyboardHeld = false
                     onEnabledChanged: if (!enabled) keyboardHeld = false
                     Keys.onPressed: event => {
@@ -6239,7 +6266,7 @@ PanelWindow {
                     }
                     Accessible.role: Accessible.Button
                     Accessible.name: "PX-6 Select"
-                    Accessible.description: "Center push button; no setting assigned."
+                    Accessible.description: "Center push. Press the physical Shift key first to open System."
                     Accessible.onPressAction: activate()
                 }
             }
@@ -6428,6 +6455,7 @@ PanelWindow {
                     forceActiveFocus(Qt.MouseFocusReason);
                     deck.mixerShiftLatched = !deck.mixerShiftLatched;
                 }
+                onActivatedByDevice: device => deck.mixerPhysicalShiftArmed = device === "pointer" && deck.mixerShiftLatched
                 symbol: "four-point-star"
                 compactMaterial: deck.plasticMaterial
                 compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
@@ -6463,6 +6491,8 @@ PanelWindow {
                             * recorderPort.mixerGainPercent / 100 : 0
                     insetPlastic: deck.sliderPlastic
                     readoutHost: px6ScreenContent
+                    meterRangeFloor: deck.mixerMeterRangeFloor
+                    meterBrightness: deck.mixerMeterBrightness
                     screenWidth: px6Screen.width
                     screenHeight: px6Screen.height
                     screenTop: px6Screen.y

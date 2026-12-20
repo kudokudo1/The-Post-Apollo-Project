@@ -9,6 +9,8 @@ Item {
     id: bank
     required property bool monitoring
     property bool keepHardwareVisible: false
+    property int meterRangeFloor: -42
+    property int meterBrightness: 100
     property bool showEqPresets: false
     property bool eqBypassed: false
     property var eqPresets: ({})
@@ -521,8 +523,9 @@ Item {
             readonly property bool signalVisible: bank.monitoring && strip.canSet && !strip.muted
             readonly property real currentPeak: !signalVisible ? 0
                 : strip.recorder && !bank.mixing ? bank.recorderPlaybackPeak : peak.currentPeak
-            readonly property int lit: currentPeak <= 0 ? 0 : Math.max(1, Math.round(segments *
-                Math.max(0, Math.min(1, (42 + 20 * Math.log10(currentPeak)) / 42))))
+            readonly property real peakDb: currentPeak > 0 ? 20 * Math.log10(currentPeak) : -Infinity
+            readonly property int lit: peakDb < bank.meterRangeFloor ? 0 : Math.max(1,
+                Math.round(segments * Math.min(1, (peakDb - bank.meterRangeFloor) / -bank.meterRangeFloor)))
             readonly property real coreDiameter: 1.8
             function dotY(index) {
                 return Math.round(index * (height - dotDiameter) / (segments - 1));
@@ -537,6 +540,7 @@ Item {
                 segmentCount: bar.segments
                 litCount: bar.lit
                 signalVisible: bar.signalVisible
+                opacity: bank.meterBrightness / 100
                 segmentBox: index => Qt.rect((bar.width - bar.coreDiameter) / 2,
                     bar.dotY(bar.segments - index - 1) + (bar.dotDiameter - bar.coreDiameter) / 2 - 0.18,
                     bar.coreDiameter, bar.coreDiameter)
@@ -563,7 +567,8 @@ Item {
                         height: width
                         radius: width / 2
                         antialiasing: true
-                        color: !bar.dotLit(index) ? "#574765" : dotHash.inkFor(bar.segments - 1 - index)
+                        color: !bar.dotLit(index) ? "#574765" : Qt.tint("#574765",
+                            Qt.alpha(dotHash.inkFor(bar.segments - 1 - index), bank.meterBrightness / 100))
                     }
                 }
             }

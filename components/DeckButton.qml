@@ -22,6 +22,7 @@ Item {
     readonly property bool pressed: available && (pointer.pressed || keyHeld)
     property bool keyHeld: false
     signal triggered()
+    signal activatedByDevice(string device)
     signal pressStateChanged(bool down)
     // Opt-in only for keys whose target can change while physically held.
     property bool pinActivation: false
@@ -46,6 +47,7 @@ Item {
     function completeActivation(device) {
         if (!pinActivation) {
             triggered();
+            activatedByDevice(device);
             return;
         }
         const context = heldDevice === device ? heldContext : null;

@@ -16,7 +16,7 @@ PanelWindow {
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
     property bool gearDrawerOpen: false
-    signal gearRequested(string gearType)
+    signal gearRequested(string gearType, rect landing)
     readonly property rect audioPatchFace: Qt.rect(viewportWidth - width + frame.x,
         frame.y, frame.width, frame.height)
     readonly property bool systemMonitorRemovablePlug: true
@@ -273,11 +273,16 @@ PanelWindow {
                                 height: gearDrawer.height
                                 text: modelData.label
                                 Accessible.name: "Spawn loose " + modelData.label + " (visual only)"
-                                onClicked: mixer.gearRequested(modelData.type)
+                                onClicked: {
+                                    const r = outputPane.gearLandingRect(mixer.contentItem);
+                                    mixer.gearRequested(modelData.type,
+                                        Qt.rect(mixer.viewportWidth - mixer.width + r.x, r.y, r.width, r.height));
+                                }
                             }
                         }
                     }
                     ApolloMixerVolumePane {
+                        id: outputPane
                         objectName: "apolloMixerVolumePane"
                         anchors.top: gearDrawer.bottom
                         anchors.topMargin: 5

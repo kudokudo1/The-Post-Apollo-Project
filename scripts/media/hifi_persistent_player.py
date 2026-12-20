@@ -81,15 +81,20 @@ def inspect(role):
         return {"state": "existing-unverified", "message": "Dedicated player advertises an unexpected profile"}
     if status_of(unit).get("MainPID") != str(pid):
         return {"state": "starting", "message": "Player identity changed while connecting"}
-    return {"state": "ready", "peer": token, "message": "Dedicated player ready"}
+    result = {"state": "ready", "peer": token, "message": "Dedicated player ready"}
+    if role == "library" and "--px6-lib" in command:
+        result["librarySpeaker"] = True
+    return result
 
 
-def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False):
+def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, library_speaker=False):
     if deck_out and (role != "library" or sink is not None or serial is not None):
         raise RuntimeError("Deck Out is available only for a new dedicated Library")
+    if library_speaker and (role != "library" or deck_out or radio_patch or sink is not None or serial is not None):
+        raise RuntimeError("PX-6 LIB mode requires an explicit fresh Library start")
     if radio_patch and (role != 'radio' or sink is not None or serial is not None or folder or deck_out):
         raise RuntimeError('Radio PX-6 mode requires an explicit fresh Radio start')
-    if not deck_out and not radio_patch and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
+    if not deck_out and not radio_patch and not library_speaker and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
         raise RuntimeError("Choose a verified audio output before starting")
     if role == "library":
         if not folder:
@@ -102,7 +107,7 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False):
     current = inspect(role)
     if radio_patch and current["state"] != "idle":
         raise RuntimeError("Existing Radio left untouched; start patch mode only when Radio is idle")
-    if deck_out and current["state"] != "idle":
+    if (deck_out or library_speaker) and current["state"] != "idle":
         raise RuntimeError("Existing Library left untouched; Deck Out requires a fresh Library start")
     if current["state"] in ("ready", "existing-unverified"):
         return current
@@ -113,7 +118,7 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False):
                    f"--setenv=XDG_RUNTIME_DIR={runtime()}",
                    "/usr/bin/python3", "-B", str(MEDIA / script),
                    "--run"]
-        command.extend(["--deck-out"] if deck_out else ["--px6-deck-out"] if radio_patch
+        command.extend(["--px6-lib"] if library_speaker else ["--deck-out"] if deck_out else ["--px6-deck-out"] if radio_patch
                        else ["--sink-node", sink, "--sink-serial", str(serial)])
         if role == "library":
             command.extend(["--music-directory", str(directory)])
@@ -126,6 +131,8 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False):
         if current["state"] in ("ready", "existing-unverified"):
             if deck_out and (current["state"] != "ready" or "--deck-out" not in
                              process_command(int(current["peer"].split(":")[0]))):
+                raise RuntimeError("Another Library started; its output was left untouched")
+            if library_speaker and (current["state"] != "ready" or current.get("librarySpeaker") is not True):
                 raise RuntimeError("Another Library started; its output was left untouched")
             if radio_patch and (current["state"] != "ready" or "--px6-deck-out" not in
                                 process_command(int(current["peer"].split(":")[0]))):
@@ -193,17 +200,18 @@ def main():
     parser.add_argument("--deck-out", action="store_true")
     parser.add_argument("--expected-peer")
     parser.add_argument("--px6-deck-out", action="store_true")
+    parser.add_argument("--px6-lib", action="store_true")
     args = parser.parse_args()
     try:
-        if args.px6_deck_out and args.action != "ensure":
-            raise RuntimeError("Radio PX-6 mode is explicit start only")
+        if (args.px6_deck_out or args.px6_lib) and args.action != "ensure":
+            raise RuntimeError("PX-6 modes are explicit start only")
         if args.action == "restart":
             if args.role != "radio" or args.sink or args.serial or args.folder or args.deck_out:
                 raise RuntimeError("RESTART ONLY ADMITS THE VERIFIED RADIO PLAYER")
             result = restart_radio(args.expected_peer)
         else:
             result = (inspect(args.role) if args.action == "probe"
-                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out))
+                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out, args.px6_lib))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         result = {"state": "unavailable",
                   "message": str(error) if type(error) is RuntimeError else "Dedicated player could not be verified"}

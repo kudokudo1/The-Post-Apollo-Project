@@ -18,15 +18,21 @@ Item {
     property string motorSeatKey: ""
     property string motorMode: "stop"
     property bool motorOnscreen: false
-    readonly property real runningSpeed: 3000 // degrees per second, 500 rpm
+    readonly property real runningSpeed: 3960 // degrees per second, 660 rpm
+    readonly property int spinUpMs: 2400
     property real motorSpeed: 0
     property real spinPhase: 0
-    readonly property real displayedAngle: spindleAngle + spinPhase
+    readonly property real displayedAngle: spindleAngle + spinPhase % 360
+
+    function advanceRotor(seconds) {
+        if (seconds > 0) spinPhase += seconds * motorSpeed;
+    }
 
     function rampMotor(speed, milliseconds) {
         if (motorRamp.running && motorRamp.to === speed) return;
         motorRamp.stop();
         if (Math.abs(motorSpeed - speed) < .1) { motorSpeed = speed; return; }
+        motorRamp.easing.type = speed > motorSpeed ? Easing.InQuad : Easing.OutQuad;
         motorRamp.from = motorSpeed;
         motorRamp.to = speed;
         motorRamp.duration = Math.max(70, Math.round(milliseconds * Math.abs(motorSpeed - speed) / runningSpeed));
@@ -34,15 +40,15 @@ Item {
     }
     function motorStateChanged() {
         pauseCoast.stop();
-        if (!motorSeatKey || !motorOnscreen || motorMode === "eject") {
+        if (!motorSeatKey || motorMode === "eject") {
             motorRamp.stop();
             motorSpeed = 0;
         } else if (motorMode === "play") {
-            rampMotor(runningSpeed, 1050);
+            rampMotor(runningSpeed, spinUpMs);
         } else if (motorMode === "pause") {
             if (motorSpeed > 0 || motorRamp.running) pauseCoast.start();
         } else {
-            rampMotor(0, 250);
+            rampMotor(0, 210);
         }
     }
     onMotorSeatKeyChanged: {
@@ -52,12 +58,10 @@ Item {
         motorStateChanged();
     }
     onMotorModeChanged: motorStateChanged()
-    onMotorOnscreenChanged: motorStateChanged()
     NumberAnimation {
         id: motorRamp
         target: bay
         property: "motorSpeed"
-        easing.type: Easing.InOutSine
     }
     Timer {
         id: pauseCoast
@@ -66,7 +70,7 @@ Item {
     }
     FrameAnimation {
         running: bay.motorOnscreen && bay.visible && discPlane.active && bay.motorSpeed > 0
-        onTriggered: bay.spinPhase = (bay.spinPhase + Math.min(frameTime, .05) * bay.motorSpeed) % 360
+        onTriggered: bay.advanceRotor(frameTime)
     }
     readonly property real scalePerMillimetre: fullDiameter / 120
     // The current mount is inset below the status/title. Use the actual

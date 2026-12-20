@@ -37,20 +37,34 @@ TestCase {
         verify(rotor !== null)
         compare(plane.parent,rotor)
         compare(hub.parent,rotor)
-        compare(bay.runningSpeed,3000)
+        compare(bay.runningSpeed,3960)
         bay.motorOnscreen = true
         bay.motorSeatKey = "optical fixture disc"
         wait(60)
         compare(bay.motorSpeed,0)
         compare(bay.spinPhase,0)
         bay.motorMode = "play"
-        tryVerify(function() { return bay.motorSpeed > 50 && bay.motorSpeed < bay.runningSpeed })
+        wait(350)
+        verify(bay.motorSpeed > 0 && bay.motorSpeed < bay.runningSpeed * .15)
+        wait(500)
+        verify(bay.motorSpeed < bay.runningSpeed * .4)
         wait(400)
         verify(bay.motorSpeed < bay.runningSpeed)
-        tryCompare(bay,"motorSpeed",bay.runningSpeed,2000)
+        tryCompare(bay,"motorSpeed",bay.runningSpeed,3200)
         compare(rotor.transform[0].angle,bay.displayedAngle)
         compare(plane.rotation,0)
         compare(hub.rotation,0)
+        const steadyPhase = bay.spinPhase
+        tryVerify(function() { return bay.spinPhase - steadyPhase > 1080 })
+        compare(bay.motorSpeed,bay.runningSpeed)
+        bay.motorOnscreen = false
+        const hiddenPhase = bay.spinPhase
+        wait(100)
+        compare(bay.spinPhase,hiddenPhase)
+        compare(bay.motorSpeed,bay.runningSpeed)
+        bay.motorOnscreen = true
+        tryVerify(function() { return bay.spinPhase > hiddenPhase })
+        compare(bay.motorSpeed,bay.runningSpeed)
 
         bay.motorMode = "pause"
         const briefPhase = bay.spinPhase
@@ -67,7 +81,7 @@ TestCase {
         compare(bay.spinPhase,pausedPhase)
         bay.motorMode = "play"
         tryVerify(function() { return bay.motorSpeed > 50 && bay.motorSpeed < bay.runningSpeed })
-        tryCompare(bay,"motorSpeed",bay.runningSpeed,2000)
+        tryCompare(bay,"motorSpeed",bay.runningSpeed,3200)
 
         const stopPhase = bay.spinPhase
         bay.motorMode = "stop"

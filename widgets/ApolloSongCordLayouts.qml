@@ -34,6 +34,21 @@ Scope {
         return true;
     }
 
+    function applyPreview() {
+        if (loading || !preview) return false;
+        try {
+            const changes = Inventory.prepareApply(preview, screens);
+            const count = Inventory.commitApply(changes);
+            preview = null;
+            notice = count ? count + (count === 1 ? " cord updated" : " cords updated")
+                : "This layout is already in place";
+            return true;
+        } catch (e) {
+            notice = e.message;
+            return false;
+        }
+    }
+
     Process {
         id: worker
         command: ["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/apollosong_cord_layouts.py")]
@@ -58,7 +73,7 @@ Scope {
                         if (end.status !== "ready")
                             blocked.push((end.socket ?? end.head) + " / " + end.status.replace(/-/g, " "));
                 layouts.notice=plans.length + " cords • " + blocked.length + " unresolved"
-                    + (blocked.length ? "\n" + blocked.join("\n") : "\nAll contacts visible. Preview only; no plugs moved.");
+                    + (blocked.length ? "\n" + blocked.join("\n") : "\nNo unresolved endpoints. Apply rechecks every cord before moving anything.");
             } else {
                 layouts.names=result.names;
                 layouts.hasDefault=result.hasDefault;

@@ -49,6 +49,7 @@ Scope {
         model: workspace.units.filter(unit => unit.head === "analog")
         MediaDeckApolloSongAnalog {
             required property var modelData
+            layoutCanRestore: true
             cordId: modelData.id
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.sharedJackScale : .8
@@ -64,6 +65,7 @@ Scope {
         model: workspace.units.filter(unit => unit.type === "usb-c")
         MediaDeckUsbCLead {
             required property var modelData
+            layoutCanRestore: true
             cordId: modelData.id
             cordsVisible: workspace.deck?.cordsVisible !== false
             sourceScreen: modelData.screen

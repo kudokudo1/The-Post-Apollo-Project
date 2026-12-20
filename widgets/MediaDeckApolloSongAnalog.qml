@@ -8,6 +8,9 @@ MediaDeckApolloSongCord {
     id: analog
     layoutConnector: "analog"
     layoutOccupant: row => registry?.reservedBy(row.id) || row.occupant || ""
+    layoutCanFit: (key,head) => !!registry?.available(registry.current(key),head,"cable")
+    layoutClaimsSnapshot: () => registry ? Object.assign({},registry.reservations) : null
+    layoutRestoreClaims: claims => { if (registry) registry.reservations = claims; }
     property var registry: null
     // The host provides the physical socket, not the cable's seat state.
     property var homeRow: null

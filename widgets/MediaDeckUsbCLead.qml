@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 
 // USB-C is an ApolloSong instance. This adapter knows typed socket
 // compatibility and the sleeve art; the common cord owns all gestures.
@@ -7,6 +8,9 @@ MediaDeckApolloSongCord {
     property var registry: null
     policyRows: registry?.rows ?? []
     layoutOccupant: row => registry?.claims?.[row.key] ?? ""
+    layoutCanFit: (key,head) => !!registry && !!TypedPolicy.admitted(policyRows,registry.claims,key,"usb-c",head)
+    layoutClaimsSnapshot: () => registry ? Object.assign({},registry.claims) : null
+    layoutRestoreClaims: claims => { if (registry) registry.claims = claims; }
     ropeName: "mediaDeckDigitalRubberLead"
     endpointLabel: "Visual USB-C plug"
     firstName: initialSocket ? "mediaDeckDigitalPlugA" : cordId + ":a"

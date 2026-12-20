@@ -1,6 +1,6 @@
 import QtQuick
 
-// Visual seat and exact lease on the existing Library player. This owner
+// Visual seat and exact lease on the separate Optical player. This widget
 // never launches a player, chooses an output, or issues commands on close.
 QtObject {
     id: optical
@@ -25,10 +25,6 @@ QtObject {
         pending = {ref,title:String(title || ref.id),route:player.routeKey,
                    epoch:player.ownerStamp(player.snapshot)?.epoch};
         return true;
-    }
-    function ordinaryLoadStarted() {
-        selected = false;
-        notice = "";
     }
     function takeLoadReceipt(ref) {
         const current = pending;
@@ -57,9 +53,8 @@ QtObject {
     function clearSeat() {
         seat = null;
         ejecting = false;
-        // The exact WAV may still be cued in Library's queue. Keep optical
-        // transport empty until the user deliberately Loads ordinary media.
-        notice = "EJECTED / SEAT WAV OR LOAD A LIBRARY TRACK";
+        selected = false;
+        notice = "EJECTED / SEAT ANOTHER WAV";
     }
     function eject() {
         if (!seat || pending || ejecting || player?.activeRequest) return false;

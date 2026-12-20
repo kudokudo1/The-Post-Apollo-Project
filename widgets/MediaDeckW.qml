@@ -147,7 +147,9 @@ PanelWindow {
     function cordCoverFor(socketId) {
         if (!menuOpen || sideMixerOpen || px6Detached || !screen
                 || !socketId.startsWith("px6:") || externalCordChassis.width <= 0) return null;
-        return {owner: deck, screen, face: externalCordChassis, edge: "right",
+        const bottomMounted = [mixerAuxOut.patchId, mixerCueOut.patchId,
+            mixerMixOut.patchId, mixerPatchIn.patchId].includes(socketId);
+        return {owner: deck, screen, face: externalCordChassis, edge: bottomMounted ? "bottom" : "right",
                 corner: externalCordChassisCorner};
     }
     function activatePx6OutputJack() {

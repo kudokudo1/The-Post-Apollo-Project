@@ -3627,7 +3627,7 @@ PanelWindow {
         onEnabledChanged: if (!enabled && activeFocus) controlKeys.forceActiveFocus(Qt.OtherFocusReason)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         property point pressOrigin: Qt.point(0, 0)
-        readonly property real leverAngle: deck.mixerFxBypassed ? 34 : -12
+        readonly property real leverAngle: deck.mixerFxBypassed ? 36 : -31
         readonly property bool interactionFeedback: enabled && (containsMouse || pressed)
         readonly property color interactionTint: pressed ? Colors.magenta : deck.externalHoverOrange
         Accessible.role: Accessible.CheckBox
@@ -3670,6 +3670,12 @@ PanelWindow {
             radius: 2.2
             color: "#1b1522"
         }
+        ExternalContactShadow {
+            corner: 2.5
+            offsetX: .8
+            offsetY: 1.45
+            opacity: .52
+        }
         Item {
             id: fxLever
             objectName: "mediaDeckPx6FxTiltLever"
@@ -3698,20 +3704,44 @@ PanelWindow {
                 radius: 1.15
                 color: fxLever.lowerEdgeNear ? "#62596a" : "#a194a9"
             }
-            Rectangle {
+            Item {
                 id: fxHingeFace
                 objectName: "mediaDeckPx6FxHingeFace"
                 anchors.fill: parent
-                radius: 2
-                border.width: .75
-                border.color: mixerModeTab.interactionFeedback
-                    ? Qt.tint("#8a7e90", Qt.alpha(mixerModeTab.interactionTint, mixerModeTab.pressed ? .83 : .70))
-                    : mixerModeTab.activeFocus ? "#d0c2d5" : "#8a7e90"
-                gradient: Gradient {
-                    GradientStop { position: 0; color: fxLever.lowerEdgeNear ? "#74697e" : "#d0c7d2" }
-                    GradientStop { position: .27; color: fxLever.lowerEdgeNear ? "#a398ae" : "#a79bac" }
-                    GradientStop { position: .70; color: fxLever.lowerEdgeNear ? "#9e92a7" : "#82768a" }
-                    GradientStop { position: 1; color: fxLever.lowerEdgeNear ? "#c8bece" : "#595064" }
+                readonly property real radius: 2.5
+
+                // Old cap profile, expressed in its mounted coordinates:
+                // two chamfered outer corners and a face that darkens into the shell.
+                Shape {
+                    id: fxCapMetal
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeWidth: .7
+                        strokeColor: mixerModeTab.interactionFeedback
+                            ? Qt.tint("#82748d", Qt.alpha(mixerModeTab.interactionTint, mixerModeTab.pressed ? .83 : .70))
+                            : mixerModeTab.activeFocus ? "#d0c2d5" : "#82748d"
+                        fillGradient: LinearGradient {
+                            x1: fxCapMetal.width; y1: 0; x2: 0; y2: 0
+                            GradientStop { position: 0; color: "#aaa1b3" }
+                            GradientStop { position: .31; color: "#71677d" }
+                            GradientStop { position: .80; color: "#4a4058" }
+                            GradientStop { position: 1; color: "#2a1f32" }
+                        }
+                        PathSvg {
+                            path: "M " + (fxCapMetal.width - .5) + " 3 V "
+                                + (fxCapMetal.height - 3) + " L " + (fxCapMetal.width - 3)
+                                + " " + (fxCapMetal.height - .5) + " H .5 V .5 H "
+                                + (fxCapMetal.width - 3) + " Z"
+                        }
+                    }
+                }
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: Math.max(0, parent.width - 4)
+                    height: 1
+                    color: "#a08eab"
                 }
                 Item {
                     anchors.fill: parent

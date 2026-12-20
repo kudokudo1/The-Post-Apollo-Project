@@ -1143,6 +1143,19 @@ Rectangle {
                 }
 
                 Rectangle {
+                    objectName: "selectorPx6GripFaceWash"
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: width / 2
+                    visible: slider.emissiveVerticalRail && slider.enabledSlider
+                    antialiasing: true
+                    color: Qt.alpha(slider.gripInk(dragArea.containsMouse, dragArea.pressed,
+                        slider.px6LevelInk, Colors.yellow),
+                        thumbGlow.gripEngaged ? VisualLanguage.metalCapActiveWashOpacity
+                            : VisualLanguage.metalCapIdleWashOpacity)
+                }
+
+                Rectangle {
                     anchors {
                         left: parent.left
                         right: parent.right

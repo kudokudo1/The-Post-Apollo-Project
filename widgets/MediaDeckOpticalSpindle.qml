@@ -14,13 +14,59 @@ Item {
     property string discKind: ""
     property Component discArtwork
     property real spindleAngle: 0
-    property bool spinning: false
-    readonly property real displayedAngle: spindleAngle + spinPhase
+    // These inputs describe the observed optical player, never a request.
+    property string motorSeatKey: ""
+    property string motorMode: "stop"
+    property bool motorOnscreen: false
+    readonly property real runningSpeed: 2040 // degrees per second, 340 rpm
+    property real motorSpeed: 0
     property real spinPhase: 0
-    // Bounded visual rotation; pause holds the exact phase, no hidden animation.
+    readonly property real displayedAngle: spindleAngle + spinPhase
+
+    function rampMotor(speed, milliseconds) {
+        if (motorRamp.running && motorRamp.to === speed) return;
+        motorRamp.stop();
+        if (Math.abs(motorSpeed - speed) < .1) { motorSpeed = speed; return; }
+        motorRamp.from = motorSpeed;
+        motorRamp.to = speed;
+        motorRamp.duration = Math.max(70, Math.round(milliseconds * Math.abs(motorSpeed - speed) / runningSpeed));
+        motorRamp.start();
+    }
+    function motorStateChanged() {
+        pauseCoast.stop();
+        if (!motorSeatKey || !motorOnscreen || motorMode === "eject") {
+            motorRamp.stop();
+            motorSpeed = 0;
+        } else if (motorMode === "play") {
+            rampMotor(runningSpeed, 600);
+        } else if (motorMode === "pause") {
+            if (motorSpeed > 0 || motorRamp.running) pauseCoast.start();
+        } else {
+            rampMotor(0, 250);
+        }
+    }
+    onMotorSeatKeyChanged: {
+        motorRamp.stop();
+        motorSpeed = 0;
+        if (motorSeatKey) spinPhase = 0; // A different disc, not a transport edge.
+        motorStateChanged();
+    }
+    onMotorModeChanged: motorStateChanged()
+    onMotorOnscreenChanged: motorStateChanged()
+    NumberAnimation {
+        id: motorRamp
+        target: bay
+        property: "motorSpeed"
+        easing.type: Easing.InOutSine
+    }
+    Timer {
+        id: pauseCoast
+        interval: 550
+        onTriggered: if (bay.motorMode === "pause") bay.rampMotor(0, 340)
+    }
     FrameAnimation {
-        running: bay.spinning && discPlane.active && bay.visible
-        onTriggered: bay.spinPhase = (bay.spinPhase + Math.min(frameTime, .1) * 200) % 360
+        running: bay.motorOnscreen && bay.visible && discPlane.active && bay.motorSpeed > 0
+        onTriggered: bay.spinPhase = (bay.spinPhase + Math.min(frameTime, .05) * bay.motorSpeed) % 360
     }
     readonly property real scalePerMillimetre: fullDiameter / 120
     // The current mount is inset below the status/title. Use the actual

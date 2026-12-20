@@ -6,6 +6,7 @@ import "../../../components/MediaFormatArtwork.js" as Formats
 
 TestCase {
     name: "OpticalArtwork"
+    visible: true
     when: windowShown
     width: 240; height: 280
     Item {
@@ -30,15 +31,63 @@ TestCase {
         verify(plane !== null)
         tryCompare(plane,"status",Loader.Ready)
         tryCompare(plane.item,"status",Image.Ready)
-        bay.spinning = true
-        tryVerify(function() { return bay.spinPhase > 0 })
+        const hub = findChild(bay,"mediaDeckOpticalCenterSpindle")
+        verify(hub !== null)
+        bay.motorOnscreen = true
+        bay.motorSeatKey = "optical fixture disc"
+        wait(60)
+        compare(bay.motorSpeed,0)
+        compare(bay.spinPhase,0)
+        bay.motorMode = "play"
+        tryVerify(function() { return bay.motorSpeed > 50 && bay.motorSpeed < bay.runningSpeed })
+        tryCompare(bay,"motorSpeed",bay.runningSpeed,1400)
         compare(plane.rotation,bay.displayedAngle)
-        bay.spinning = false
-        const frozen = bay.spinPhase
+        compare(hub.rotation,plane.rotation)
+
+        bay.motorMode = "pause"
+        const briefPhase = bay.spinPhase
+        wait(150)
+        compare(bay.motorSpeed,bay.runningSpeed)
+        verify(bay.spinPhase !== briefPhase)
+        bay.motorMode = "play"
+        compare(bay.motorSpeed,bay.runningSpeed)
+
+        bay.motorMode = "pause"
+        tryCompare(bay,"motorSpeed",0,1500)
+        const pausedPhase = bay.spinPhase
         wait(100)
-        compare(bay.spinPhase,frozen)
-        bay.spinning = true
-        tryVerify(function() { return bay.spinPhase !== frozen })
-        bay.spinning = false
+        compare(bay.spinPhase,pausedPhase)
+        bay.motorMode = "play"
+        tryVerify(function() { return bay.motorSpeed > 50 && bay.motorSpeed < bay.runningSpeed })
+        tryCompare(bay,"motorSpeed",bay.runningSpeed,1400)
+
+        const stopPhase = bay.spinPhase
+        bay.motorMode = "stop"
+        compare(bay.spinPhase,stopPhase) // No transport-edge pose reset.
+        tryCompare(bay,"motorSpeed",0,750)
+        // A 250 ms brake cannot complete one whole revolution at this speed.
+        const arc=(bay.spinPhase-stopPhase+360)%360
+        verify(arc>20 && arc<330)
+        const stoppedPhase=bay.spinPhase
+        wait(100)
+        compare(bay.spinPhase,stoppedPhase)
+
+        bay.motorMode = "play"
+        tryVerify(function() { return bay.motorSpeed > 100 })
+        const ejectedPhase=bay.spinPhase
+        bay.motorMode = "eject"
+        compare(bay.motorSpeed,0)
+        compare(bay.spinPhase,ejectedPhase)
+        bay.motorSeatKey = ""
+        compare(bay.motorSpeed,0)
+        wait(100)
+        compare(bay.spinPhase,ejectedPhase)
+        bay.discKind = ""
+        tryCompare(plane,"status",Loader.Null)
+        bay.motorMode = "stop"
+        bay.discKind = "dvd"
+        bay.motorSeatKey = "new disc"
+        compare(bay.motorSpeed,0)
+        compare(bay.spinPhase,0)
     }
 }

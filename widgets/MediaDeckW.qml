@@ -3683,40 +3683,49 @@ PanelWindow {
 
     // Shorter than the deck cast: this lower panel sits closer to the
     // desktop. The shadow is outside the input mask and above no controls.
+    // Keep the original dock stacking slot on return. Reparenting a cast
+    // directly into the deck would append it above the guides and faces.
+    Item { id: dockedSidecarCasts }
     DeckSideCast {
         objectName: "mediaDeckSideMixerCast"
         modulePanel: sideMixerReveal
+        movingHost: deck.px6Detached ? px6NativeHost.item : null
         mixerRail: true
         active: deck.sideMixerCanOpen
     }
     DeckSideCast {
         objectName: "mediaDeckRightPanelCast"
         modulePanel: rightSidePanel
+        movingHost: deck.px7Detached ? px7NativeHost.item : null
         recorderRail: true
         active: deck.rightSidePanelCanOpen
     }
     component DeckSideCast: Loader {
         id: sideCast
         required property Item modulePanel
+        property var movingHost: null
+        readonly property bool carried: !!movingHost?.shadowHost
+        parent: carried ? movingHost.shadowHost : dockedSidecarCasts
         property bool recorderRail: false
         property bool mixerRail: false
         readonly property real seamFeather: Math.min(deck.sideMixerShadowLeft,
             mixerRail ? deck.mixerRevealGap : deck.recorderRevealGap)
-        x: modulePanel.x - (mixerRail ? seamFeather : deck.sideMixerShadowLeft)
+        x: carried ? movingHost.leftBand - deck.sideMixerShadowLeft
+            : modulePanel.x - (mixerRail ? seamFeather : deck.sideMixerShadowLeft)
         readonly property int topLift: 5
-        y: modulePanel.y - topLift
+        y: (carried ? movingHost.faceTop : modulePanel.y) - topLift
         readonly property real paintWidth: (mixerRail ? deck.sideMixerWidth
             : recorderRail ? deck.rightSidePanelWidth : modulePanel.width) + deck.sideMixerShadowLeft * 2
-        width: modulePanel.width + deck.sideMixerShadowLeft
+        width: carried ? paintWidth : modulePanel.width + deck.sideMixerShadowLeft
             + (recorderRail || mixerRail ? seamFeather : deck.sideMixerShadowLeft)
-        height: modulePanel.height + topLift + 10
-        clip: recorderRail || mixerRail
+        height: (carried ? movingHost.panelHeight : modulePanel.height) + topLift + 10
+        clip: !carried && (recorderRail || mixerRail)
 
         sourceComponent: Item {
             Canvas {
                 objectName: "mediaDeckSideMixerCastInk"
                 anchors { top: parent.top; bottom: parent.bottom }
-                x: sideCast.mixerRail ? sideCast.width - width : 0
+                x: sideCast.mixerRail && !sideCast.carried ? sideCast.width - width : 0
                 width: sideCast.paintWidth
                 readonly property color ink: deck.housingMaterial.recess
                 onInkChanged: requestPaint()
@@ -4114,22 +4123,23 @@ PanelWindow {
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.ceil(Math.max(deck.usbReceptacleHeight, 7 * deck.sharedJackScale)) + 2
             lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
-            rightBand: deck.mixerTabOverhang + 2
+            leftBand: deck.sideMixerShadowLeft
+            rightBand: Math.max(deck.sideMixerShadowLeft, deck.mixerTabOverhang + 2)
             extraInput: [
                 deck.accessoryRect(mixerUpperEdgeKey,accessoryHost,mixerUpperEdgeKey.enabled),
                 deck.accessoryRect(mixerLowerEdgeKey,accessoryHost,mixerLowerEdgeKey.enabled),
                 deck.accessoryRect(mixerModeTab,accessoryHost,mixerModeTab.enabled)
             ]
             accessoryInput: mixerHangingSpeaker.hitArea.enabled
-                ? Qt.rect(mixerHangingSpeaker.x - deck.mixerChassisOrigin + 2,
+                ? Qt.rect(mixerHangingSpeaker.x - deck.mixerChassisOrigin + leftBand + 2,
                     faceTop + panelHeight + 6, mixerHangingSpeaker.width - 4,
                     mixerHangingSpeaker.height - 8) : Qt.rect(0,0,0,0)
             accessoryThroat: mixerHangingSpeaker.hitArea.enabled
-                ? Qt.rect(mixerHangingSpeaker.x - deck.mixerChassisOrigin + Math.ceil(mixerHangingSpeaker.width * .17),
+                ? Qt.rect(mixerHangingSpeaker.x - deck.mixerChassisOrigin + leftBand + Math.ceil(mixerHangingSpeaker.width * .17),
                     faceTop + panelHeight, Math.floor(mixerHangingSpeaker.width * .66), 7) : Qt.rect(0,0,0,0)
             moveGrip: {
                 const g = sideMixerReveal.item?.nativeMoveGrip;
-                return g ? Qt.rect(g.x,g.y + faceTop,g.width,g.height) : Qt.rect(0,0,0,0);
+                return g ? Qt.rect(g.x + leftBand,g.y + faceTop,g.width,g.height) : Qt.rect(0,0,0,0);
             }
             dockSeat: deck.screen && deck.mixerControlsReady
                 ? Qt.rect(deck.screen.x + deck.margins.left + deck.mixerChassisOrigin,
@@ -4155,6 +4165,7 @@ PanelWindow {
             upperBand: 28
             lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
             leftBand: Math.ceil(Math.max(deck.recorderRockerOverhang,deck.recorderModeKeyOverhang)) + 2
+            rightBand: deck.sideMixerShadowLeft
             moveGrip: {
                 const g = rightSidePanel.item?.nativeMoveGrip;
                 return g ? Qt.rect(g.x + leftBand,g.y + faceTop,g.width,g.height) : Qt.rect(0,0,0,0);
@@ -4297,13 +4308,13 @@ PanelWindow {
     Item {
         id: mixerHardwareOrigin
         parent: deck.px6NativeHardware ?? mixerHardwareClip
-        x: deck.px6NativeHardware ? -deck.mixerChassisOrigin : -parent.x
+        x: deck.px6NativeHardware ? px6NativeHost.item.leftBand - deck.mixerChassisOrigin : -parent.x
         y: deck.px6NativeHardware ? px6NativeHost.item.faceTop - sideMixerReveal.y : 0
     }
     Item {
         id: mixerUnderbodyOrigin
         parent: deck.px6NativeHardware ?? deck.contentItem
-        x: deck.px6NativeHardware ? -deck.mixerChassisOrigin : 0
+        x: deck.px6NativeHardware ? px6NativeHost.item.leftBand - deck.mixerChassisOrigin : 0
         y: deck.px6NativeHardware ? px6NativeHost.item.faceTop - sideMixerReveal.y : 0
     }
     Item {

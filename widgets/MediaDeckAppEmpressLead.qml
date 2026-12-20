@@ -131,6 +131,7 @@ PanelWindow {
             || Math.min(appLip.y,receiverLip.y) - 15 > recorderBody.y + recorderBody.height
             || recorderBody.x + recorderBody.width < appLip.x || recorderBody.x > receiverLip.x)
     readonly property bool fullPatch: deckOpen && attachedSource && unobstructed && receiverOwnHeadVisible
+        && !appGrip.heldLauncherRoute
     readonly property point tuckedAt: Qt.point(appLip.x - 4,
         Math.min(appFace.y + appTop + appFace.height - 8, appLip.y + Math.max(28,plugWidth + 6)))
     readonly property bool appCanTuck: attachedSource && pointOnOutput(tuckedAt)
@@ -144,7 +145,8 @@ PanelWindow {
         && receiverGrip.y < appFace.y + appTop + appFace.height
         && receiverGrip.y + receiverGrip.height > appFace.y + appTop
     readonly property bool receiverCanTuck: !fullPatch && receiverMountExposed
-        && receiverOwnHeadVisible && (!receiverCoveredByApp || receiverGrip.pressed)
+        && receiverOwnHeadVisible && !appGrip.heldLauncherRoute
+        && (!receiverCoveredByApp || receiverGrip.pressed)
     // Case overlap selects two local cable routes; it does not turn either
     // exposed physical head into unpickable decoration.
     readonly property bool appCanGrab: attachedSource
@@ -190,8 +192,12 @@ PanelWindow {
         ? Cord.launcherRun(appLauncherFace, deckLauncherFace, sourceScreen) : null
     readonly property bool visualHandOrPark: appGrip.pressed || receiverGrip.pressed
         || appGrip.parkedHere || receiverGrip.parkedHere
-    readonly property var closedAppLooseTail: deckOpen && !appOpen && dockOnSource
-        && !appDockMouth && appHomeAvailable
+    readonly property var closedAppLooseTail: appGrip.heldLauncherRoute ?? idleLauncherRoute
+    readonly property var idleLauncherRoute: deckOpen && !appOpen && dockOnSource
+        && !appDockMouth && appHomeAvailable && !appGrip.parked
+        // A visible EMP IN head already owns this cable. A launcher refuge
+        // supplies a grip only when there is no exposed physical head.
+        && !receiverCanTuck
         ? Cord.launcherTail(appLauncherFace, sourceScreen) : null
 
     screen: sourceScreen
@@ -341,8 +347,11 @@ PanelWindow {
         property real parkedAngle: homeAngle
         property bool parked: false
         property bool launcherFallback: false
-        property bool launcherParked: false
-        property point launcherSeat
+        property bool launcherAtPickup: false
+        property var launcherRouteAtPickup: null
+        readonly property var heldLauncherRoute: pressed ? launcherRouteAtPickup : null
+        property bool hasPickupSeat: false
+        property real pickupAngle: homeAngle
         property point parkedSeat
         property var parkedScreen: null
         readonly property bool parkedHere: parked && parkedScreen === lead.sourceScreen && lead.pointOnOutput(parkedSeat)
@@ -374,11 +383,11 @@ PanelWindow {
             ? tracker.contactAngle(homeSnap ? homeGuide : magnet, drawAngle) : baseAngle
         readonly property point outward: tracker.normal(angle)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
-        readonly property point neutral: launcherFallback
-            ? (launcherParked ? launcherSeat : Qt.point(lead.closedAppLooseTail.b.x
-                - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y))
+        readonly property point restingSeat: launcherFallback
+            ? Qt.point(lead.closedAppLooseTail.b.x - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y)
             : fittedRow ? tracker.fittedSeat(fittedRow, lead.scaleFactor, false)
             : parked ? parkedSeat : mountSeat
+        readonly property point neutral: pressed && hasPickupSeat ? pressSeat : restingSeat
         readonly property point paintedSeat: pulled
             ? (homeSnap ? mountSeat : magnet ? tracker.fittedSeat(magnet, lead.scaleFactor, false)
                 : tracker.tipForNeck(movingPointer, drawAngle, neckDepth)) : neutral
@@ -386,7 +395,7 @@ PanelWindow {
         readonly property point neck: Qt.point(
             paintedSeat.x + cordAxis.x * (JackDimensions.barrelLength - 5) * lead.scaleFactor,
             paintedSeat.y + cordAxis.y * (JackDimensions.barrelLength - 5) * lead.scaleFactor)
-        readonly property point restAxis: tracker.normal(baseAngle)
+        readonly property point restAxis: tracker.normal(pressed && hasPickupSeat ? pickupAngle : baseAngle)
         readonly property real reachX: restAxis.x * lead.plugLength
         readonly property real reachY: restAxis.y * lead.plugLength
         readonly property real halfX: Math.abs(restAxis.y) * lead.plugWidth / 2
@@ -402,7 +411,11 @@ PanelWindow {
             || !(appGrip.pressed || receiverGrip.pressed)
         pointerSpace: lead.contentItem
         onPullArmed: {
-            pressSeat = neutral;
+            pressSeat = restingSeat;
+            pickupAngle = baseAngle;
+            launcherAtPickup = launcherFallback;
+            launcherRouteAtPickup = launcherAtPickup ? lead.closedAppLooseTail : null;
+            hasPickupSeat = true;
             movingSeat = neutral;
             movingPointer = pullOrigin;
             guide = null;
@@ -415,7 +428,7 @@ PanelWindow {
                 lead.range(pullOrigin.y + delta.y, 5, lead.sourceScreen.height - 5));
             const state = tracker.stepGrab(motion, delta, movingPointer, {
                 depth: neckDepth, plug: plugId, home: homeGuide,
-                previousGuide: guide, kind: "cable", canFit: !!lead.patchRegistry && !launcherFallback
+                previousGuide: guide, kind: "cable", canFit: !!lead.patchRegistry
             });
             motion = state.motion;
             guide = state.guide;
@@ -425,7 +438,7 @@ PanelWindow {
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
                 lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
             magnet = tracker.grabCandidate(plugId, state.contact, 14, "cable",
-                !!lead.patchRegistry && !launcherFallback && !homeSnap);
+                !!lead.patchRegistry && !homeSnap);
         }
         onPullEnded: (position,dropped) => {
             const target = magnet;
@@ -433,15 +446,15 @@ PanelWindow {
             guide = null;
             magnet = null;
             motion = null;
+            hasPickupSeat = false;
+            launcherRouteAtPickup = null;
             if (!dropped) return;
-            if (launcherFallback) {
+            if (launcherAtPickup && !target) {
                 const face = lead.appLauncherFace;
-                launcherParked = movingSeat.y > face.y + face.height + 10
-                    && Math.hypot(movingSeat.x - face.x - face.width/2, movingSeat.y - face.y - face.height) > 25;
-                launcherSeat = movingSeat;
-                return;
+                if (position.y <= face.y + face.height + 10
+                        && Math.hypot(position.x - face.x - face.width/2, position.y - face.y - face.height) <= 25)
+                    return;
             }
-            launcherParked = false;
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
             const returnsHome = homeExposed && nearHome(position);
@@ -456,7 +469,7 @@ PanelWindow {
                             lead.sourceScreen.width - width - 8),
                            lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
                 : tracker.tipForNeck(movingPointer, freeAngle, neckDepth);
-            if (!parked && lead.fullPatch) lead.tryAudioReseat();
+            if (!launcherAtPickup && !parked && lead.fullPatch) lead.tryAudioReseat();
         }
         MediaDeckMovingCableHead {
             objectName: plug.objectName + "Art"

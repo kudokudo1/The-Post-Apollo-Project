@@ -2016,6 +2016,7 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (tinyVideo.selected) { tinyVideo.run(action); return; }
         if (opticalTransportFocus) {
             if (!opticalTransport.run(action)) browserStatus = opticalTransport.status;
             return;
@@ -8824,6 +8825,15 @@ PanelWindow {
                     font.pixelSize: 10
                     elide: Text.ElideRight
                 }
+
+                MediaDeckVideoScreen {
+                    id: tinyVideo
+                    objectName: "mediaDeckTinyVideo"
+                    anchors.fill: parent
+                    visible: tinyVideo.selected && deckOpen
+                    deckOpen: deck.menuOpen && width >= 72 && height >= 65
+                    z: 12
+                }
             }
 
             Item { width: 1; height: deck.sectionSpacing + deck.extraScreenGap }
@@ -8911,6 +8921,22 @@ PanelWindow {
                     }
                 }
 
+                ActionButton {
+                    objectName: "mediaDeckVideoModeKey"
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    width: Math.min(60,cassetteStatus.width)
+                    height: 19
+                    visible: width >= 25
+                    interactive: !tinyVideo.starting && tinyVideo.deckOpen
+                    acceptedButtons: Qt.LeftButton
+                    accentColor: Colors.cyan
+                    label: width < 42 ? "VID" : "VIDEO"
+                    labelPixelSize: 8
+                    contentPadding: 2
+                    Accessible.name: "Choose a local MP4 for the Hi-Fi screen"
+                    onTriggered: tinyVideo.choose()
+                }
             }
 
             Item { width: 1; height: deck.sectionSpacing }
@@ -9345,7 +9371,8 @@ PanelWindow {
                                 readonly property var weatherTicket:
                                     deck.weatherBrowserVisible && ["play", "pause", "stop"].includes(modelData.action)
                                     ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
-                                readonly property bool canControl: deck.weatherBrowserVisible ? !!weatherTicket
+                                readonly property bool canControl: tinyVideo.selected ? tinyVideo.canRun(modelData.action)
+                                    : deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
                                     : deck.libraryFavoritesView && modelData.action === "play" ? !!deck.libraryFavoritePlayTicket
@@ -9357,7 +9384,8 @@ PanelWindow {
                                     mode:deck.transportMode,
                                     target:deck.weatherBrowserVisible ? deck.weatherRadioTransport
                                         : deck.transportMode === "mpris" ? mediaAdapter.activePlayer : deck.playbackController.routeKey,
-                                    weather:deck.weatherBrowserVisible,
+                                    video:tinyVideo.ticket,
+                                    weather:!tinyVideo.selected && deck.weatherBrowserVisible,
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
@@ -9380,8 +9408,8 @@ PanelWindow {
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
-                                accessibleLabel: deck.weatherBrowserVisible
-                                    ? (modelData.name + " // Weather Radio") : modelData.name
+                                accessibleLabel: tinyVideo.selected ? modelData.name + " // Video (silent)"
+                                    : deck.weatherBrowserVisible ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol
                                 enabled: canControl
                                 available: canControl

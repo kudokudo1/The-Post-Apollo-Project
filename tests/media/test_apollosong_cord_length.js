@@ -57,3 +57,17 @@ test("a fully loose moving lay stays on the same side through the gravity flip",
         last = lay; side = lay.slackSide;
     }
 });
+
+
+test("a deliberate pull pays out but a reverse move cannot shorten the new budget", () => {
+    for (const initial of [105,900]) {
+        assert.equal(ctx.extendUnderPull(initial,initial,initial-60),initial);
+        assert.equal(ctx.extendUnderPull(initial,initial,initial+8),initial);
+        const gradual=ctx.extendUnderPull(initial,initial,initial+14);
+        assert.ok(gradual>initial && gradual<initial+14);
+        const paid=ctx.extendUnderPull(initial,gradual,initial+60);
+        assert.equal(paid,initial+60);
+        assert.equal(ctx.extendUnderPull(initial,paid,initial+3),paid);
+        assert.equal(ctx.extendUnderPull(initial,paid,initial+40),paid);
+    }
+});

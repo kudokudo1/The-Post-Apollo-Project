@@ -9,6 +9,7 @@ Item {
     property color interactionHoverColor: Colors.yellow
     property bool litAtRest: false
     property real idleWashOpacity: 0.26
+    property real hoverWashOpacity: 0.26
     property real heldWashOpacity: 0.80
     readonly property bool interactionHeld: interactive && (dragging || alternate || keyDeflected)
     readonly property color interactionInk: !standardInteractionInk ? hoverColor
@@ -396,7 +397,7 @@ Item {
                 radius: width/2
                 color: Qt.alpha(stick.standardInteractionInk ? stick.interactionInk : Colors.yellow,
                                 !stick.standardInteractionInk || stick.interactionHeld ? stick.heldWashOpacity
-                                : mouse.containsMouse ? 0.26 : stick.idleWashOpacity)
+                                : mouse.containsMouse ? stick.hoverWashOpacity : stick.idleWashOpacity)
                 border.color: stick.standardInteractionInk ? stick.interactionInk : Colors.orange
                 border.width: stick.exposedGrabOutline ? 0 : 1
                 visible: stick.standardInteractionInk ? stick.socketLit : stick.dragging

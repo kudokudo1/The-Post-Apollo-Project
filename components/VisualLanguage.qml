@@ -53,6 +53,10 @@ QtObject {
     readonly property real actionContentPressedOpacity: 0.85
     readonly property real actionContentSelectedOpacity: 1.00
 
+    // Transparent paint on the physical cap, not its halo or icon art.
+    readonly property real metalCapIdleWashOpacity: 0.15
+    readonly property real metalCapActiveWashOpacity: 0.25
+
     // Main mode primary artwork: luminosity states, not timed flashes.
     readonly property real modeIconIdleOpacity: 0.45
     readonly property real modeIconHoverOpacity: 0.75

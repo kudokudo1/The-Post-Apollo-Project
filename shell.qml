@@ -2019,7 +2019,7 @@ PanelWindow {
         }
     }
 
-    ApolloSongGearWorkspace { id: apolloSongGear }
+    ApolloSongGearWorkspace { id: apolloSongGear; deck: sharedMediaDock.systemMonitorDeck }
     Connections {
         target: sharedVolumeDock.mixerWindow
         function onGearRequested(gearType) {

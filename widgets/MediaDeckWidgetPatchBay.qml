@@ -10,6 +10,10 @@ PanelWindow {
     id: bay
     // One analog cord per bay; keep its mode as heads move or the host tucks.
     property string channelMode: "stereo"
+    property bool detachedCord: false
+    property bool inlineSwitchEnabled: true
+    property point detachedA: Qt.point(0, 0)
+    property point detachedB: Qt.point(0, 0)
     required property string widgetId
     required property var sourceScreen
     required property bool hostVisible
@@ -36,7 +40,16 @@ PanelWindow {
     readonly property bool launcherOnDeckScreen: !!launcherScreen && launcherScreen === deckWindow?.screen
         && launcherFace.width >= 14 && launcherFace.height >= 12
     readonly property bool launcherVisible: !hostVisible && launcherOnDeckScreen && deckWindow?.menuOpen === true
-    readonly property var paintScreen: !hostVisible && launcherOnDeckScreen ? launcherScreen : sourceScreen
+    readonly property var currentDisplay: hostVisible ? sourceScreen
+        : (launcherScreen === deckWindow?.screen ? launcherScreen : null) ?? sourceScreen
+    property var lastDisplay: null
+    onCurrentDisplayChanged: if (currentDisplay) lastDisplay = currentDisplay
+    readonly property var paintScreen: currentDisplay
+        ?? (lastDisplay === deckWindow?.screen ? lastDisplay : null)
+    function onPaintScreen(point) {
+        return !!paintScreen && !!point && Number.isFinite(point.x) && Number.isFinite(point.y)
+            && point.x >= 0 && point.y >= 0 && point.x < paintScreen.width && point.y < paintScreen.height;
+    }
     readonly property point launcherRetreat: {
         if (!launcherOnDeckScreen) return Qt.point(-1, -1);
         const face = launcherFace;
@@ -59,8 +72,8 @@ PanelWindow {
     readonly property real edgeRoomRight: (sourceScreen?.width ?? 0) - chassis.x - chassis.width
     readonly property int side: edgeRoomRight >= neededDepth + 30 ? 1 : -1
     readonly property real edgeRoom: side > 0 ? edgeRoomRight : edgeRoomLeft
-    readonly property bool shown: hostVisible && !!sourceScreen && chassis.width > 0
-        && chassis.height >= 118 && edgeRoom >= neededDepth + 12
+    readonly property bool shown: hostVisible && !!sourceScreen && (detachedCord || chassis.width > 0
+        && chassis.height >= 118 && edgeRoom >= neededDepth + 12)
     readonly property real wall: side > 0 ? chassis.x + chassis.width : chassis.x
     readonly property real micY: chassis.y + Math.round(chassis.height * .63) - 24
     readonly property real outY: bottomLeftOutput && !outFacesDown && outOnLeft
@@ -90,13 +103,13 @@ PanelWindow {
     function withRetreat(row) {
         return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: Qt.point(0, 1)});
     }
-    readonly property var socketRows: [withRetreat(micSocket.row), withRetreat(outSocket.row)]
+    readonly property var socketRows: detachedCord ? [] : [withRetreat(micSocket.row), withRetreat(outSocket.row)]
     property Item capturedHead: null
     // Unpaired displays can steer in exactly the same way without a drop registry.
     MediaDeckVisualPatchRegistry { id: standaloneMotion }
 
     screen: paintScreen
-    visible: shown || launcherVisible || closedSeatedBridge && !!cord || usbCVisible
+    visible: !!paintScreen && (shown || launcherVisible || !!cord || usbCVisible)
     anchors { top:true; left:true; bottom:true; right:true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -152,7 +165,7 @@ PanelWindow {
         portScale: bay.componentScale
         x: bay.side > 0 ? bay.wall - 1 : bay.wall + 1 - width
         y: centerY - height / 2
-        visible: bay.shown
+        visible: bay.shown && !bay.detachedCord
         transform: Scale { origin.x: wallPort.width / 2; xScale: bay.side }
         Accessible.role: Accessible.Graphic
         Accessible.name: bay.widgetId + " " + engraving + ", visual only"
@@ -196,13 +209,23 @@ PanelWindow {
     readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen) : null
     readonly property bool launcherFreeHead: !!launcherTail && output.attached
         && !tail.hasForeignSeat && !tail.parked
-    // A genuinely seated cable can bridge closed widgets with Hi-Fi closed.
-    // This does not wake the launcher drag handles or any loose-tail fallback.
-    readonly property bool closedSeatedBridge: !hostVisible && launcherOnDeckScreen
-        && (output.attached || output.hasForeignSeat) && tail.hasForeignSeat
+    // Hidden geometry is presentation only; reservations survive this layer.
+    readonly property bool cordRetained: !!paintScreen && (shown || launcherVisible
+        || output.parkedHere || tail.parkedHere || output.hasForeignSeat || tail.hasForeignSeat)
+    function markUnknown(known) {
+        const p = known.point;
+        const dy = p.y + 30 < paintScreen.height ? 24 : -24;
+        const dx = p.x + 22 < paintScreen.width ? 14 : -14;
+        const point = Qt.point(p.x + dx, p.y + dy);
+        return onPaintScreen(point) ? {point, axis: Qt.point(0, dy > 0 ? -1 : 1)} : null;
+    }
     readonly property var cord: {
-        if (speakerOutput || !(shown || launcherVisible || closedSeatedBridge)) return null;
-        const first = output.cordEnd, second = tail.cordEnd;
+        if (speakerOutput || !cordRetained) return null;
+        let first = output.cordEnd, second = tail.cordEnd;
+        // A missing coordinate gets a short loose-looking end next to the
+        // known end, never a different device or an interactive fake jack.
+        if (!first && second && (output.isSeated || output.parkedHere || tail.parkedHere)) first = markUnknown(second);
+        if (!second && first && (tail.isSeated || tail.parkedHere || output.parkedHere)) second = markUnknown(first);
         return first && second ? Cord.solve(first.point, first.axis, second.point, second.axis) : null;
     }
     MediaDeckRubberLead {
@@ -220,7 +243,8 @@ PanelWindow {
         id: modeSwitch
         objectName: bay.widgetId + "PatchCordChannelMode"
         route: bay.cord
-        exposed: bay.shown && !bay.launcherVisible && !bay.speakerOutput
+        exposed: bay.inlineSwitchEnabled && bay.shown && !bay.launcherVisible && !bay.speakerOutput
+            && !bay.capturedHead
             && !output.pulled && !tail.pulled && !output.pressed && !tail.pressed
         occluder: bay.chassis
         outputSize: Qt.size(bay.sourceScreen?.width ?? 0, bay.sourceScreen?.height ?? 0)
@@ -235,15 +259,16 @@ PanelWindow {
         fallbackSeat: bay.lipAt(bay.micY)
         fallbackAngle: -90 * bay.side
         microphone: true
+        available: !bay.detachedCord
         Accessible.name: bay.widgetId + " detachable microphone, visual only"
     }
     PatchHead {
         id: output
         objectName: bay.widgetId + "PatchOutputGrip"
         plugId: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
-        homeRow: outSocket.row
-        fallbackSeat: bay.outLip
-        fallbackAngle: bay.outAngle
+        homeRow: bay.detachedCord ? null : outSocket.row
+        fallbackSeat: bay.detachedCord ? bay.detachedA : bay.outLip
+        fallbackAngle: bay.detachedCord ? 0 : bay.outAngle
         speaker: bay.speakerOutput
         Accessible.name: bay.widgetId + (speaker ? " detachable speaker, visual only" : " removable output cord plug")
     }
@@ -252,14 +277,15 @@ PanelWindow {
         objectName: bay.widgetId + "PatchFreeEndGrip"
         plugId: bay.widgetId + ":loose-end"
         available: !bay.speakerOutput
-        fallbackSeat: bay.looseSeat
-        fallbackAngle: 180
-        launcherHandle: true
+        fallbackSeat: bay.detachedCord ? bay.detachedB : bay.looseSeat
+        fallbackAngle: bay.detachedCord ? 0 : 180
+        launcherHandle: !bay.detachedCord
         Accessible.name: bay.widgetId + " loose unassigned cord end"
     }
 
     component PatchHead: MediaDeckJackPullArea {
         id: head
+        z: pressed || pulled ? 3 : 0
         required property string plugId
         required property point fallbackSeat
         required property real fallbackAngle
@@ -286,6 +312,9 @@ PanelWindow {
         }
         property bool parked: false
         property point parkedSeat
+        property var parkedDisplay: null
+        readonly property bool parkedHere: parked && !!bay.paintScreen && parkedDisplay === bay.paintScreen
+            && bay.onPaintScreen(parkedSeat)
         property point pulledSeat
         property point pressSeat
         property var magnet: null
@@ -307,11 +336,30 @@ PanelWindow {
         readonly property bool attached: !hasForeignSeat && !parked && !!homeRow
             && !(bay.registry?.reservedBy(homeRow.id) || "")
         readonly property var seated: (foreign?.visible ? foreign : null) ?? (attached && bay.shown ? homeRow : null)
+        readonly property string socketIdentity: hasForeignSeat ? (bay.registry?.reservations?.[plugId] ?? "")
+            : attached ? homeRow.id : ""
+        readonly property bool isSeated: socketIdentity !== ""
+        readonly property var verifiedContact: {
+            if (!socketIdentity || !bay.paintScreen) return null;
+            const retreat = hasForeignSeat ? bay.registry?.retreatFor?.(plugId)
+                : !bay.hostVisible && bay.launcherRetreat.x >= 0
+                    ? {point: bay.launcherRetreat, axis: Qt.point(0, 1)} : null;
+            const socket = seated;
+            const d = socket ? direction(socket.angle) : null;
+            const p = socket ? contact(socket) : null;
+            const pose = socket ? {point: Qt.point(p.x + d.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
+                p.y + d.y * (JackDimensions.barrelLength - 5) * bay.componentScale), axis: d} : retreat;
+            return bay.onPaintScreen(pose?.point)
+                ? {id: socketIdentity, screen: bay.paintScreen, point: pose.point, axis: pose.axis} : null;
+        }
+        property var lastContact: null
+        onVerifiedContactChanged: if (verifiedContact) lastContact = verifiedContact
+        onSocketIdentityChanged: if (lastContact?.id !== socketIdentity) lastContact = null
         readonly property var cordEnd: {
-            if (visible || foreign?.visible) return {point: neck, axis};
-            if (hasForeignSeat) return bay.registry?.retreatFor?.(plugId) ?? null;
-            if (attached && !bay.hostVisible && bay.launcherRetreat.x >= 0)
-                return {point: bay.launcherRetreat, axis: Qt.point(0, 1)};
+            if ((visible || foreign?.visible) && bay.onPaintScreen(neck)) return {point: neck, axis};
+            if (verifiedContact) return verifiedContact;
+            if (socketIdentity && lastContact?.id === socketIdentity && lastContact.screen === bay.paintScreen
+                && bay.onPaintScreen(lastContact.point)) return lastContact;
             return null;
         }
         readonly property point base: seated ? contact(seated) : onLauncher ? launcherSeat
@@ -346,11 +394,14 @@ PanelWindow {
         height: Math.abs(baseAngle) === 90 ? diameter : length
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: available && ((bay.shown || bay.launcherVisible)
-            && (pulled || (hasForeignSeat ? !!foreign?.visible
-                : bay.shown ? (attached || parked || launcherHandle && !!output.cordEnd)
-                : !microphone && !speaker && (parked || onLauncher))))
-        enabled: visible && (bay.shown || bay.launcherVisible)
+        visible: available && (
+            (!microphone && !speaker && !hasForeignSeat && parkedHere)
+            || ((bay.shown || bay.launcherVisible)
+                && (pulled || (hasForeignSeat ? !!foreign?.visible
+                    : bay.shown ? (bay.detachedCord && !parked || attached || parkedHere
+                        || launcherHandle && !!output.cordEnd)
+                    : !microphone && !speaker && (parkedHere || onLauncher)))))
+        enabled: visible && (bay.shown || bay.launcherVisible || parkedHere)
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {
@@ -386,6 +437,7 @@ PanelWindow {
         onPullEnded: (position,dropped) => {
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (dropped) {
+                parkedDisplay = bay.paintScreen;
                 const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                     && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
                 const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind));

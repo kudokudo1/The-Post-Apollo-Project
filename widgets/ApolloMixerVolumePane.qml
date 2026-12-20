@@ -576,6 +576,15 @@ Item {
               : "NO ACTIVE APP PLAYBACK"
         color: Colors.cyan
     }
+    function gearLandingRect(target) {
+        const bus = hardwareOutputs.mapToItem(target, 0, hardwareOutputs.height);
+        const bottom = mapToItem(target, width, height);
+        const right = bottom.x - 8;
+        const left = Math.max(mapToItem(target, width * .46, 0).x, Math.min(bus.x, right - 108));
+        return Qt.rect(left, bus.y + 8, Math.max(0, right - left),
+            Math.max(0, bottom.y - bus.y - 16));
+    }
+
     ApolloMixerHardwareOutputs {
         id: hardwareOutputs
         objectName: "mixer-hardware-output-slots"

@@ -3430,7 +3430,6 @@ PanelWindow {
                     FittedSpeakerShoulder { visible: parent.fittedNeck }
                     MediaDeckJackContactPin {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: -7
                         scale: deck.sharedJackScale
                         visible: !parent.parent.pose
                     }
@@ -3478,7 +3477,6 @@ PanelWindow {
                     MediaDeckJackContactPin {
                         objectName: paint.parent.speaker ? "mediaDeckPulledSpeakerContactPin" : "mediaDeckPulledJackContactPin"
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: -7
                         scale: paint.parent.speaker ? deck.sharedJackScale : 1
                         visible: !movingPlugAssembly.pose
                     }

@@ -46,9 +46,8 @@ PanelWindow {
         }
         MediaDeckJackContactPin {
             anchors.horizontalCenter: parent.horizontalCenter
-            transformOrigin: Item.Top
             scale: grip.pinScale
-            y: grip.bodyOrigin - 7 * scale
+            shoulderY: grip.bodyOrigin
         }
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent; anchors.topMargin: grip.bodyOrigin

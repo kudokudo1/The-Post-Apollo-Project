@@ -25,6 +25,8 @@ Item {
     property var weatherRadioTransport: null
     signal weatherRadioOpenRequested()
     property bool deckOpen: false
+    property bool wireRevealEnabled: false
+    signal wireRevealRequested()
     property bool diagnosticTimingActive: false
     signal diagnosticFrameTiming(real elapsedMs, real timestampMs)
 
@@ -753,6 +755,8 @@ Item {
 
     // Left-click and the global Super+R IPC shortcut share the SAME
     // placement-aware deck toggle; no duplicate state writer is introduced.
+    wireRevealEnabled: mediaRoot.wireRevealEnabled
+    onWireRevealRequested: mediaRoot.wireRevealRequested()
     onLeftClicked: mediaRoot.toggleDeck()
     }
 

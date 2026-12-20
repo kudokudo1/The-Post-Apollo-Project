@@ -13,6 +13,7 @@ PanelWindow {
     objectName: "appControlReceiverEmpressLead"
     required property var deckWindow
     required property var appWindow
+    property bool launcherRevealRequested: false
     // Visual intent only; a future explicit route action can consume it.
     property string channelMode: "stereo"
     property var dockScreen: null
@@ -251,6 +252,7 @@ PanelWindow {
         : null)
     MediaDeckRubberLead {
         objectName: "receiverEmpressLocalCable"
+        traceMagenta: lead.launcherRevealRequested && lead.paired && !!lead.appDockMouth
         readonly property var crop: Cord.bounds(lead.receiverLocalRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.receiverLocalRoute, x, y)
@@ -271,6 +273,8 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: "appControlReceiverEmpressCable"
+        traceMagenta: lead.launcherRevealRequested && lead.paired
+            && (!!lead.closedPairRoute || !!lead.deckDockMouth || lead.fullPatch)
         readonly property var crop: Cord.bounds(lead.cordRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.cordRoute, x, y)

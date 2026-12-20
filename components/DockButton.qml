@@ -217,6 +217,8 @@ Rectangle {
     border.color: activeBorderColor
 
     signal clicked(var mouseEvent)
+    property bool wireRevealEnabled: false
+    signal wireRevealRequested()
     signal leftClicked(var mouseEvent)
     signal rightClicked(var mouseEvent)
     signal hoverEntered()
@@ -312,7 +314,7 @@ Rectangle {
 
         enabled: dockButton.interactive
         hoverEnabled: true
-        acceptedButtons: dockButton.acceptedButtons
+        acceptedButtons: dockButton.acceptedButtons | (dockButton.wireRevealEnabled ? Qt.MiddleButton : Qt.NoButton)
 
         onEntered: {
             dockButton.hoverEntered();
@@ -323,6 +325,11 @@ Rectangle {
         }
 
         onClicked: function(mouseEvent) {
+            if (mouseEvent.button === Qt.MiddleButton && dockButton.wireRevealEnabled
+                    && !(dockButton.acceptedButtons & Qt.MiddleButton)) {
+                dockButton.wireRevealRequested();
+                return;
+            }
             dockButton.clicked(mouseEvent);
 
             if (mouseEvent.button === Qt.LeftButton)

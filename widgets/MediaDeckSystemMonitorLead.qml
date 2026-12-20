@@ -10,6 +10,7 @@ PanelWindow {
     id: overlay
     objectName: weatherLink ? "mediaDeckWeatherRadioLead" : "mediaDeckSystemMonitorLead"
     property bool weatherLink: false
+    property bool launcherRevealRequested: false
     required property var deckWindow
     required property var mixerWindow
     // Rectangles describe the real painted faces in source-output coordinates.
@@ -335,7 +336,10 @@ PanelWindow {
         objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
-        traceMagenta: overlay.traceActive && overlay.directRoute
+        traceMagenta: (overlay.traceActive && overlay.directRoute)
+            || (overlay.launcherRevealRequested && !overlay.freeRun
+                && (!!overlay.closedPairRoute || overlay.paintsClosed || overlay.verifiedHomePair
+                    || (overlay.hasFit && overlay.directRoute && overlay.fitted)))
         heldEnd: overlay.sourcePlugInHand ? 1 : overlay.mixerPlugPulled ? -1 : 0
         startGlow: overlay.closedPairRoute ? "transparent" : (overlay.weatherLink ? overlay.deckWindow?.weatherRadioCordGlow
             : overlay.deckWindow?.systemMonitorCordGlow) ?? "transparent"

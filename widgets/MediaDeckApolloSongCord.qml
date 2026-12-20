@@ -16,6 +16,8 @@ PanelWindow {
     property Component plugArt
     property string ropeName: "apolloSongCord"
     property string endpointLabel: "ApolloSong plug"
+    property string firstAccessibilityLabel: ""
+    property string secondAccessibilityLabel: ""
     property string firstId: cordId + ":a"
     property string secondId: cordId + ":b"
     property string firstName: firstId
@@ -41,6 +43,8 @@ PanelWindow {
     property rect routeOccluder: Qt.rect(0, 0, 0, 0)
     property real routeOccluderCorner: 0
     signal pickFirstOutput()
+    signal cableHeadMoved(string head)
+    signal cableHeadReleased(string head, string socket, bool launcherPickup)
     Timer { id: cordTrace; interval: 760 }
     function middleAvailable(own, mate) {
         return cordsVisible && !captured && own.visible && mate.visible
@@ -171,6 +175,7 @@ PanelWindow {
         property var lastProbe: null
         property var lastHand: null
         property bool sweptContact: false
+        property bool launcherPickup: false
         MediaDeckCordGrip { id: grip }
         readonly property bool parked: !!grip.parkedOn(headId, lead.sourceScreen)
         property var lastCoveredEnd: null
@@ -300,10 +305,12 @@ PanelWindow {
         Keys.onReturnPressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
         Keys.onEnterPressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
         Keys.onSpacePressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
-        Accessible.name: lead.endpointLabel + " " + (isFirst ? "one" : "two")
+        Accessible.name: (isFirst ? lead.firstAccessibilityLabel : lead.secondAccessibilityLabel)
+            || lead.endpointLabel + " " + (isFirst ? "one" : "two")
         onPullArmed: {
             reelMotion.stop();
             cordTrace.stop();
+            launcherPickup = launcherHandle;
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
             lastProbe = null;
@@ -314,6 +321,7 @@ PanelWindow {
         }
         onPullMoved: delta => {
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
+            lead.cableHeadMoved(headId);
             const pressedSeat = grip.context.tip;
             const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             // The connector policy supplies the exact contact tip. A free
@@ -354,6 +362,7 @@ PanelWindow {
             }
             if (lead.captured===plug) lead.captured=null;
             lead.portPolicy?.setActive(headId, false);
+            if (release) lead.cableHeadReleased(headId, socketKey, launcherPickup);
         }
         Loader {
             readonly property var endpoint: plug

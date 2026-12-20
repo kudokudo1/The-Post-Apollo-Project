@@ -8839,6 +8839,7 @@ PanelWindow {
                 && center - half >= deck.dragScreenTop + y - .01
                 && center + half <= deck.dragScreenTop + y + height + .01;
             return {id: emp ? deck.receiverEmpressSocketId : "receiver:left-" + (index + 1),
+                home: emp ? "app-control:receiver-empress-plug" : "",
                 point: Qt.point(left + collarWidth / 2, center),
                 // The outboard face is half a native pixel inside the SVG.
                 jointPoint: Qt.point(left + collarWidth / 12, center),

@@ -78,6 +78,8 @@ def validate(layout):
             heads.add(head)
             if _keys(end, "head socket") and _token(end["socket"]):
                 normalized.append(dict(end))
+            elif _keys(end, "head unplaced") and end["unplaced"] is True and origin == "stock":
+                normalized.append(dict(end))
             elif _keys(end, "head x y angle") and _number(end["x"], 0, 65535) and _number(end["y"], 0, 65535) and _number(end["angle"], -360, 360):
                 normalized.append(dict(end))
             else:
@@ -137,6 +139,8 @@ def preview(layout, factory, sockets, outputs):
                     status = "occupied-socket"
                 elif row.get("exposed") is not True:
                     status = "covered-socket"
+            elif e.get("unplaced") is True:
+                status = "unplaced-stock-end"
             elif not (e["x"] < display[0] and e["y"] < display[1]):
                 status = "parking-outside-output"
             ends.append(dict(e, status=status))
@@ -246,3 +250,50 @@ class CordLayouts:
                     temp.unlink(missing_ok=True)
         finally:
             os.close(fd)
+
+
+    def load_default(self):
+        return self._read()["userDefault"]
+
+
+def request(store, command):
+    action = command.get("action")
+    if action == "save-default":
+        store.save_default(command["layout"])
+    elif action in ("save-named", "update-named"):
+        store.save_named(command["name"], command["layout"], update=action == "update-named")
+    elif action in ("preview-factory", "preview-default", "preview-named"):
+        factory = command["factory"]
+        if action == "preview-factory":
+            layout = factory
+        elif action == "preview-default":
+            layout = store.load_default()
+            if layout is None:
+                raise ValueError("My Default has not been saved")
+        else:
+            layout = store.load_named(command["name"])
+        return {"ok":True, "preview":preview(layout,factory,command["sockets"],command["outputs"])}
+    elif action != "list":
+        raise ValueError("Unknown layout action")
+    return {"ok":True, "names":store.names(), "hasDefault":store.load_default() is not None}
+
+
+if __name__ == "__main__":
+    import sys
+
+    try:
+        raw = sys.stdin.buffer.readline(LIMIT + 1)
+        if len(raw) > LIMIT:
+            raise ValueError("Layout request is too large")
+        command = json.loads(raw)
+        if not isinstance(command, dict):
+            raise ValueError("Invalid layout request")
+        print(json.dumps(request(CordLayouts(), command), ensure_ascii=False))
+    except FileExistsError:
+        print(json.dumps({"ok":False, "error":"That preset exists. Choose Update Preset to replace it."}))
+    except KeyError:
+        print(json.dumps({"ok":False, "error":"Preset or layout information not found."}))
+    except PermissionError:
+        print(json.dumps({"ok":False, "error":"Private layout storage is unavailable."}))
+    except (OSError, ValueError, TypeError):
+        print(json.dumps({"ok":False, "error":"Layout could not be read, saved or validated."}))

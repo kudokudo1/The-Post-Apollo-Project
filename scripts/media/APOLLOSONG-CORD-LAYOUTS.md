@@ -1,7 +1,10 @@
-# ApolloSong cord layouts, phase 1
+# ApolloSong cord layouts
 
-This module stores and checks visual layouts. No shell button, startup restore,
-socket claimant, PipeWire/audio route, microphone or playback owner calls it yet.
+**Mixer → Cord Layouts** saves the current common-cord inventory and previews
+Factory, My Default or saved presets. The inventory reads actual claims and
+parked poses. It flags a stock loose end with no observed pose as unplaced.
+Preview is not Apply: no startup restore, socket claimant, PipeWire/audio
+route, microphone or playback owner is changed here.
 
 - **Factory Layout** is an immutable stock snapshot exported by the shared
   ApolloSong owner. It is not a writable label, file or preset in this store.
@@ -17,16 +20,13 @@ socket claimant, PipeWire/audio route, microphone or playback owner calls it yet
 
 ## Next integration
 
-1. Register stock and spawned ApolloSong instances with a shell-owned layout
-   controller. Export Factory from initial sockets, and snapshots from stable
-   exact seat/park state once no gesture is active. Use the hardware output
-   identity available on the shell, and refuse unknown/ambiguous tokens.
-   Carry every stock ID and verify membership before applying any plan.
-2. Put **Cord Layouts** by **GEAR** in Apollo Mixer. Mixer presents and emits
-   intent; the shell owns the snapshot. Preview each restore against current
-   typed physical sockets and owners. Missing, covered, occupied, incompatible
-   or off-output endpoints must remain unresolved, not get a replacement or
-   evict another plug. Revalidate at confirmation; the preview is not a lease.
+1. Runtime inventory registration and Mixer Save/Preview are implemented.
+   The shell handles intents; Mixer never owns cables. There is deliberately
+   no Load or Apply button until the current visual and audio owners can be
+   checked and committed safely.
+2. At confirmation revalidate every typed endpoint, current owner and
+   stable output. A preview is not a lease, and missing/covered/conflicting
+   positions must not evict a current claimant or get an invented substitute.
 3. Apply only through a separate visual-settle path in the shared cord runtime.
    Never synthesize a mouse-up, route request, signal-ready flag or audio grant.
    A changed active audio owner must be treated as blocked until an explicit

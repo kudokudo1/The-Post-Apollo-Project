@@ -54,7 +54,8 @@ Scope {
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.sharedJackScale : .8
             registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.patchRegistry : null
             cordsVisible: workspace.deck?.cordsVisible !== false
-            inlineSwitchEnabled: modelData.inlineMode
+            layoutHasInlineMode: modelData.inlineMode
+            inlineSwitchEnabled: layoutHasInlineMode
             initialA: Qt.point(modelData.position.x + 12, modelData.position.y)
             initialB: Qt.point(modelData.position.x + 72, modelData.position.y)
         }

@@ -6,6 +6,7 @@ MediaDeckApolloSongCord {
     id: digital
     property var registry: null
     policyRows: registry?.rows ?? []
+    layoutOccupant: row => registry?.claims?.[row.key] ?? ""
     ropeName: "mediaDeckDigitalRubberLead"
     endpointLabel: "Visual USB-C plug"
     firstName: initialSocket ? "mediaDeckDigitalPlugA" : cordId + ":a"

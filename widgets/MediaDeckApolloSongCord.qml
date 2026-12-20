@@ -710,6 +710,7 @@ PanelWindow {
         property var lastRawHand: null
         readonly property var mate: isFirst ? b : a
         property real dragLeadLength: 0
+        property real dragStartingLeadLength: 0
         property var towStart: null
         property bool towMoved: false
         readonly property bool floatingEnd: !hasClaim && !socketKey && paintHead
@@ -765,6 +766,7 @@ PanelWindow {
             dragLeadLength = lead.retainedLeadLength;
             if (!dragLeadLength && paintHead && mate.paintHead && lead.route)
                 dragLeadLength = Cord.routeLength(lead.route);
+            dragStartingLeadLength = dragLeadLength;
             towStart = floatingEnd && mate.floatingEnd && dragLeadLength > 0 ? mate.captureTow() : null;
             towMoved = false;
             lead.captured = plug;
@@ -776,13 +778,17 @@ PanelWindow {
             const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             let point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
             const anchored = dragLeadLength > .1 && mate.hasClaim && !!mate.fitted && mate.paintHead;
+            const inOutput = pointerOnOutput(rawHand);
             if (anchored) {
+                if (inOutput) {
+                    const reach = Math.hypot(mate.tail.x-point.x,mate.tail.y-point.y);
+                    dragLeadLength = Cord.extendUnderPull(dragStartingLeadLength,dragLeadLength,reach);
+                }
                 const limited = Cord.restrictReach(mate.tail,point,dragLeadLength);
                 point = Qt.point(limited.x,limited.y);
             }
             const state = grip.sample(delta, point, {depth:reliefJoin, canFit:false});
             const probe = state.contact;
-            const inOutput = pointerOnOutput(rawHand);
             const approach = inOutput ? (lead.portPolicy?.homeNeck?.(point, headId, 26)
                 ?? lead.portPolicy?.nearest(probe, headId, 26) ?? null) : null;
             const direct = inOutput ? (lead.portPolicy?.homeNeck?.(point, headId, 13)
@@ -811,7 +817,13 @@ PanelWindow {
             grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
-            if (towStart && floatingEnd && mate.floatingEnd && inOutput) {
+            // The picked plug's claim is retained until a valid release;
+            // that must not keep its free mate pinned once the head is clearly
+            // out of the socket in the same gesture.
+            const liftedLastSeat = !!socketKey && !magnet && Math.hypot(
+                rawHand.x-pullOrigin.x,rawHand.y-pullOrigin.y)>13;
+            if (dragLeadLength>.1 && mate.floatingEnd && inOutput && (floatingEnd || liftedLastSeat)) {
+                if (!towStart) towStart = mate.captureTow();
                 const bearing = steering.normal(grip.angle);
                 const offset = magnet
                     ? ((insertionGuide?.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor : 0;
@@ -859,6 +871,7 @@ PanelWindow {
             towStart = null;
             towMoved = false;
             dragLeadLength = 0;
+            dragStartingLeadLength = 0;
             if (lead.captured===plug) lead.captured=null;
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);

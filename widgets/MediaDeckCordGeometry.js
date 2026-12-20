@@ -103,6 +103,13 @@ function restrictReach(anchor, moving, length) {
         ? {x:anchor.x+dx*length/span, y:anchor.y+dy*length/span} : moving;
 }
 
+// Keep slack on ordinary unplug. A sustained pull through the old reach
+// pays out continuously; reversing the hand never reels the cord back in.
+function extendUnderPull(initial, current, reach) {
+    const beyond = reach-initial;
+    return beyond>8 ? Math.max(current,initial+beyond*smoothUnit((beyond-8)/16)) : current;
+}
+
 // Re-drape the same slack between the unmodified outlets. Preserve both
 // initial tangent handles and use a shared tangent at the shifted midpoint.
 function drape(route, length, width, height, preferredSide = 0) {

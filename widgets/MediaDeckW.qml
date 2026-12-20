@@ -3059,6 +3059,11 @@ PanelWindow {
         return {id: patchSocketId(mount), home: mount.objectName,
             launcherOwner: px6Detached ? null : deck.internalCordLauncherOwner,
             point, jointPoint: paintedJackLip(collar), angle: 180, painted,
+            // Only the six factory sockets across the docked PX-6 top.
+            // Settle the rubber shoulder into the collar; logical contact
+            // and the pin-visible grasp position stay at the exact lip.
+            // Preserve the silver band when compact scaling leaves only a pixel.
+            seatedBodyDepth: px6Detached ? 0 : Math.max(0, Math.min(1.125, (mount.scaleFactor - .70) * 11.25)),
             coveredContact: seam ? {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
                 axis: Qt.point(1,0)} : null,
             visible: painted && mixerControlsReady, role};

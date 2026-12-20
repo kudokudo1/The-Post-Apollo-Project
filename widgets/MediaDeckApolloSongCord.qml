@@ -323,9 +323,23 @@ PanelWindow {
             : looseHome ?? (savedLoosePose ? Qt.point(savedLoosePose.tip.x,savedLoosePose.tip.y) : Qt.point(-1,-1)))
         readonly property real restAngle: launcherHandle ? launcherAngle : !fitted && parked ? grip.parkedPose.angle
             : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
+        // Paint the approaching plug separately from the exact fit kept
+        // by the grip. The pin remains out until the user releases it.
+        property var insertionGuide: null
+        property real insertionBlend: 0
         readonly property point seat: !pulled ? restSeat : lead.handIsOnOtherOutput(lastRawHand) && lastHand
-            ? steering.tipForNeck(lastHand, grip.angle, reliefJoin) : grip.tip
-        readonly property real drawAngle: pulled ? grip.angle : restAngle
+            ? steering.tipForNeck(lastHand, grip.angle, reliefJoin)
+            : insertionGuide ? pilotSeat(insertionGuide) : grip.tip
+        readonly property real drawAngle: pulled ? (insertionGuide ? grip.drawAngle : grip.angle) : restAngle
+        function pilotSeat(guide) {
+            const axis = steering.normal(guide.angle);
+            const pilot = Qt.point(guide.seat.x + axis.x * guide.previewStandOff,
+                                   guide.seat.y + axis.y * guide.previewStandOff);
+            const free = grip.constrainFreeTip(steering.tipForNeck(lastHand, grip.drawAngle, reliefJoin),
+                                              grip.drawAngle);
+            return Qt.point(free.x + (pilot.x - free.x) * insertionBlend,
+                            free.y + (pilot.y - free.y) * insertionBlend);
+        }
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -336,7 +350,7 @@ PanelWindow {
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
         readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
-        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
+        readonly property bool contacting: pulled ? !!grip.candidate && !insertionGuide : !!fitted
         property real previewTension: 0
         readonly property real tension: pulled ? previewTension : fitted ? 1 : 0 || launcherHandle
         // The Qt/Wayland box follows the rotated parked barrel and stays
@@ -357,7 +371,7 @@ PanelWindow {
         cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
         onPickOutput: lead.pickFirstOutput()
         onCordMiddleClicked: lead.middleAction(plug, isFirst ? b : a)
-        pointerSpace: lead.contentItem
+        pointerSpace: lead
         Accessible.role: pickerAvailable ? Accessible.Button : Accessible.Graphic
         activeFocusOnTab: enabled && pickerAvailable
         Accessible.onPressAction: if (pickerAvailable && enabled) lead.pickFirstOutput()
@@ -381,6 +395,8 @@ PanelWindow {
             // or hit geometry. That same junction follows the hand as it turns.
             grabNeckOffset = Qt.point(tail.x-pullOrigin.x, tail.y-pullOrigin.y);
             lastRawHand = null;
+            insertionGuide = null;
+            insertionBlend = 0;
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
@@ -411,11 +427,25 @@ PanelWindow {
             lastProbe = probe;
             lastHand = point;
             lastRawHand = rawHand;
+            const guide = magnet ?? approach;
+            // Start easing outside the commit magnet, rather than waiting
+            // for its 13px cutoff to exchange the whole visual pose at once.
+            if (guide?.previewStandOff > 0) {
+                const distance = Math.hypot(probe.x - guide.seat.x, probe.y - guide.seat.y);
+                const t = Math.max(0, Math.min(1, (24 - distance) / 15));
+                insertionBlend = t * t * (3 - 2 * t);
+                insertionGuide = guide;
+            } else {
+                insertionGuide = null;
+                insertionBlend = 0;
+            }
             grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
         }
         onPullEnded: (_position,dropped) => {
+            const pilot = insertionGuide && lastHand
+                ? {tip:grip.constrainFreeTip(pilotSeat(insertionGuide), grip.drawAngle), angle:grip.drawAngle} : null;
             let release = grip.finish(headId, lead.sourceScreen, dropped);
             // The last input frame may still show a valid magnet when the
             // actual release arrives outside. Park; never attach off-output.
@@ -426,6 +456,10 @@ PanelWindow {
             const returnsToLauncher = pickupContact && !release?.candidate
                 && Cord.returnedToLauncher(_position, pickupContact);
             pickupContact = null;
+            // A rejected drop remains where the held artwork was drawn,
+            // not where the exact but uncommitted seated pose would have been.
+            insertionGuide = null;
+            insertionBlend = 0;
             previewTension = 0;
             let commitDrop = !!release && !returnsToLauncher;
             if (commitDrop && lead.allowDrop)
@@ -433,7 +467,8 @@ PanelWindow {
             const pickup = evidenceAtPickup;
             evidenceAtPickup = null;
             if (commitDrop) {
-                grip.settle(release, {commit: candidate => {
+                grip.settle(release, {place: pose => grip.park(pilot
+                    ? Object.assign({}, pose, pilot) : pose), commit: candidate => {
                     const retained = !sweptContact || (lastRawHand
                         && Math.hypot(_position.x - lastRawHand.x, _position.y - lastRawHand.y) <= 8);
                     socketKey = lead.portPolicy?.commit(retained ? candidate?.id ?? "" : "",

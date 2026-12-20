@@ -170,10 +170,25 @@ PanelWindow {
     }
     MediaDeckVisualPatchRegistry { id: steering }
     // A covered socket hides its head, not the attached cable or its claim.
-    readonly property var route: a.cordEnd && b.cordEnd
+    readonly property bool routeAvailable: !!a.cordEnd && !!b.cordEnd
         && (a.visible || b.visible || (known(a.cordEnd) && known(b.cordEnd)))
-        ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis,
-            Cord.cordTension(a.cordEnd.point, b.cordEnd.point, Math.min(a.tension, b.tension))) : null
+    // Paint state is disposable: it must not enter capture/registration.
+    // Give equal positions an equal key instead of a fresh object identity.
+    readonly property string paintPoseKey: routeAvailable && paintHeads
+        ? [a.cordEnd.point.x,a.cordEnd.point.y,a.cordEnd.axis.x,a.cordEnd.axis.y,
+           b.cordEnd.point.x,b.cordEnd.point.y,b.cordEnd.axis.x,b.cordEnd.axis.y,
+           Math.min(a.tension,b.tension)].join("|") : ""
+    property var paintRoute: null
+    onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
+    function solveCurrentRoute() {
+        const aEnd = a.cordEnd, bEnd = b.cordEnd;
+        return Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
+            Cord.cordTension(aEnd.point,bEnd.point,Math.min(a.tension,b.tension)));
+    }
+    function rebuildPaintRoute() {
+        paintRoute = paintPoseKey && routeAvailable ? solveCurrentRoute() : null;
+    }
+    readonly property var route: paintPoseKey ? paintRoute : null
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible

@@ -9180,7 +9180,7 @@ PanelWindow {
                             event.accepted = true;
                             return;
                         }
-                        if (deck.transportMode !== "mpd")
+                        if (modeRow.discovering || deck.transportMode !== "mpd")
                             return;
                         if (event.key === Qt.Key_Shift) {
                             shiftCandidate = standaloneShiftVerified
@@ -9363,6 +9363,7 @@ PanelWindow {
                         }
                         spacing: 7
                         height: 30
+                        property bool discovering: false
 
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
@@ -9373,12 +9374,12 @@ PanelWindow {
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
-                            width: (modeRow.width - modeRow.spacing) / 2
+                            width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: "HI-FI / MPD"
+                            label: width >= 102 ? "HI-FI / MPD" : "HI-FI"
                             labelPixelSize: 11
-                            selected: deck.transportMode === "mpd"
-                            onClicked: deck.transportMode = "mpd"
+                            selected: !modeRow.discovering && deck.transportMode === "mpd"
+                            onClicked: { modeRow.discovering = false; deck.transportMode = "mpd"; }
                         }
                         ActionButton {
                             idleFillColor: deck.plasticMaterial.base
@@ -9389,20 +9390,44 @@ PanelWindow {
                                 highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                             }) : null
                             idleBorderColor: deck.plasticMaterial.edge
-                            width: (modeRow.width - modeRow.spacing) / 2
+                            width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: "USE MPRIS"
+                            label: width >= 102 ? "USE MPRIS" : "EMPRESS"
                             objectName: "mediaDeckChooseEmpress"
                             moldedLeftSocketLip: Qt.tint(deck.plasticMaterial.edge, Qt.alpha(deck.plasticMaterial.highlight, 0.76))
                             moldedLeftSocketHoverFollowsRim: true
                             labelPixelSize: 11
-                            selected: deck.transportMode === "mpris"
+                            selected: !modeRow.discovering && deck.transportMode === "mpris"
                             onClicked: {
+                                modeRow.discovering = false;
                                 if (deck.transportMode !== "mpris" && !mediaAdapter.connected)
                                     mediaAdapter.selectNextPlayer();
                                 deck.transportMode = "mpris";
                             }
                         }
+                        ActionButton {
+                            objectName: "mediaDeckChooseDiscovery"
+                            width: (modeRow.width - 2 * modeRow.spacing) / 3
+                            height: parent.height
+                            label: "DISCOVERY"
+                            labelPixelSize: 10
+                            selected: modeRow.discovering
+                            idleFillColor: deck.plasticMaterial.base
+                            idleBorderColor: deck.plasticMaterial.edge
+                            raisedUnavailableMoldedCap: true
+                            moldedInkStates: deck.moldedTransportControls
+                            plasticMaterial: deck.moldedTransportControls ? ({
+                                base: idleFillColor, edge: idleBorderColor,
+                                highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                            }) : null
+                            onClicked: modeRow.discovering = true
+                        }
+                    }
+
+                    MediaDeckDiscoveryPane {
+                        anchors.fill: browserControls
+                        z: 2
+                        visible: modeRow.discovering && deck.menuOpen
                     }
 
                     MediaDeckBrowserControls {
@@ -9425,7 +9450,8 @@ PanelWindow {
                         controller: headless
                         moldedKeys: deck.moldedTransportControls
                         unavailableDecorationOpacity: 0.30
-                        enabled: deck.transportMode === "mpd"
+                        visible: !modeRow.discovering
+                        enabled: visible && deck.transportMode === "mpd"
                     }
 
                     component ControlBayCrease: EngravedPlasticDivider {

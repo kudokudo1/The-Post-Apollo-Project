@@ -21,6 +21,7 @@ from media_controller_server import default_socket
 MEDIA = Path(__file__).resolve().parent
 PROFILES = {
     "library": ("post-apollo-hifi-library", "owned-hifi.sock", "dedicated_hifi_owner.py", "local-mpd"),
+    "optical": ("post-apollo-hifi-optical", "owned-optical.sock", "dedicated_hifi_owner.py", "local-mpd"),
     "radio": ("post-apollo-hifi-deck-radio", "owned-deck-radio.sock", "dedicated_deck_radio_owner.py", "radio-browser"),
 }
 SINK = re.compile(r"[A-Za-z0-9_.-]{1,128}")
@@ -63,7 +64,8 @@ def inspect(role):
         return {"state": "starting", "message": "Waiting for dedicated player"}
     command = process_command(pid)
     if (len(command) < 4 or command[:4] != ["/usr/bin/python3", "-B", str(MEDIA / script), "--run"]
-            or "--guarded-deck-radio" in command):
+            or "--guarded-deck-radio" in command
+            or ("--optical-line-out" in command) != (role == "optical")):
         return {"state": "existing-unverified", "message": "Managed unit does not match the expected player"}
     if not os.path.lexists(endpoint):
         return {"state": "starting", "message": "Waiting for dedicated player socket"}
@@ -84,6 +86,16 @@ def inspect(role):
     result = {"state": "ready", "peer": token, "message": "Dedicated player ready"}
     if role == "library" and "--px6-lib" in command:
         result["librarySpeaker"] = True
+    if role == "optical":
+        manifest = endpoint.with_suffix(".audio.json")
+        info = manifest.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size < 16384):
+            return {"state": "existing-unverified", "message": "Optical Line Out export is not private"}
+        row = json.loads(manifest.read_text())["audioOutputs"]["optical:line-out"]
+        if not re.fullmatch(r"[a-f0-9]{32}", row["epoch"]):
+            return {"state": "existing-unverified", "message": "Optical Line Out export is invalid"}
+        result["audioEpoch"] = row["epoch"]
     return result
 
 
@@ -94,9 +106,11 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
         raise RuntimeError("PX-6 LIB mode requires an explicit fresh Library start")
     if radio_patch and (role != 'radio' or sink is not None or serial is not None or folder or deck_out):
         raise RuntimeError('Radio PX-6 mode requires an explicit fresh Radio start')
-    if not deck_out and not radio_patch and not library_speaker and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
+    if role == "optical" and (sink is not None or serial is not None or deck_out or radio_patch or library_speaker):
+        raise RuntimeError("Optical only accepts its dedicated Line Out")
+    if role != "optical" and not deck_out and not radio_patch and not library_speaker and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
         raise RuntimeError("Choose a verified audio output before starting")
-    if role == "library":
+    if role in ("library", "optical"):
         if not folder:
             raise RuntimeError("Choose a Library folder before starting")
         directory = Path(folder).resolve(strict=True)
@@ -118,9 +132,9 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
                    f"--setenv=XDG_RUNTIME_DIR={runtime()}",
                    "/usr/bin/python3", "-B", str(MEDIA / script),
                    "--run"]
-        command.extend(["--px6-lib"] if library_speaker else ["--deck-out"] if deck_out else ["--px6-deck-out"] if radio_patch
+        command.extend(["--optical-line-out"] if role == "optical" else ["--px6-lib"] if library_speaker else ["--deck-out"] if deck_out else ["--px6-deck-out"] if radio_patch
                        else ["--sink-node", sink, "--sink-serial", str(serial)])
-        if role == "library":
+        if role in ("library", "optical"):
             command.extend(["--music-directory", str(directory)])
         result = subprocess.run(command, text=True, capture_output=True, timeout=5)
         if result.returncode and inspect(role)["state"] == "idle":

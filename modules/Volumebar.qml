@@ -102,58 +102,8 @@ DockButton {
         readonly property bool muted: ready && sink.audio.muted
         readonly property int vol: ready ? Math.round(sink.audio.volume * 100) : 0
 
-        readonly property color volumeColor: {
-            if (root.vol <= 15)
-                return Colors.white;
-
-            if (root.vol <= 125)
-                return Colors.cyan;
-
-            if (root.vol <= 165) {
-                var t = (root.vol - 125) / 40;
-
-                return Qt.rgba(Colors.cyan.r + (Colors.orange.r - Colors.cyan.r) * t, Colors.cyan.g + (Colors.orange.g - Colors.cyan.g) * t, Colors.cyan.b + (Colors.orange.b - Colors.cyan.b) * t, 1);
-            }
-
-            if (root.vol <= 250) {
-                var t = (root.vol - 165) / 85;
-
-                return Qt.rgba(Colors.orange.r + (Colors.magenta.r - Colors.orange.r) * t, Colors.orange.g + (Colors.magenta.g - Colors.orange.g) * t, Colors.orange.b + (Colors.magenta.b - Colors.orange.b) * t, 1);
-            }
-
-            if (root.vol <= 300) {
-                var t = (root.vol - 250) / 50;
-
-                return Qt.rgba(Colors.magenta.r + (Colors.red.r - Colors.magenta.r) * t, Colors.magenta.g + (Colors.red.g - Colors.magenta.g) * t, Colors.magenta.b + (Colors.red.b - Colors.magenta.b) * t, 1);
-            }
-
-            return Colors.red;
-        }
-
-        readonly property color glowColor: {
-            if (root.vol <= 125)
-                return Colors.cyan;
-
-            if (root.vol <= 165) {
-                var t = (root.vol - 125) / 40;
-
-                return Qt.rgba(Colors.cyan.r + (Colors.orange.r - Colors.cyan.r) * t, Colors.cyan.g + (Colors.orange.g - Colors.cyan.g) * t, Colors.cyan.b + (Colors.orange.b - Colors.cyan.b) * t, 1);
-            }
-
-            if (root.vol <= 250) {
-                var t = (root.vol - 165) / 85;
-
-                return Qt.rgba(Colors.orange.r + (Colors.magenta.r - Colors.orange.r) * t, Colors.orange.g + (Colors.magenta.g - Colors.orange.g) * t, Colors.orange.b + (Colors.magenta.b - Colors.orange.b) * t, 1);
-            }
-
-            if (root.vol <= 300) {
-                var t = (root.vol - 250) / 50;
-
-                return Qt.rgba(Colors.magenta.r + (Colors.red.r - Colors.magenta.r) * t, Colors.magenta.g + (Colors.red.g - Colors.magenta.g) * t, Colors.magenta.b + (Colors.red.b - Colors.magenta.b) * t, 1);
-            }
-
-            return Colors.red;
-        }
+        readonly property color volumeColor: root.vol <= 15 ? Colors.white : glowColor
+        readonly property color glowColor: Colors.volumeGlow(root.vol)
 
         readonly property string icon: {
             if (!ready)

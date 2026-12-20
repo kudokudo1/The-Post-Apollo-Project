@@ -7005,105 +7005,197 @@ PanelWindow {
                 readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
                 function closeMenu() { deck.recorderTakeBrowserOpen = false; }
 
+                property string focusedTake: ""
+                readonly property int frontIndex: {
+                    const intended = newestFirst.indexOf(focusedTake || String(takePort?.take || ""));
+                    return intended >= 0 ? intended : newestFirst.length ? 0 : -1;
+                }
+                readonly property string frontTake: newestFirst[frontIndex] || ""
+                readonly property var rearDiscs: frontIndex < 0 ? [] : newestFirst.slice(frontIndex+1,frontIndex+3)
+                    .concat(newestFirst.slice(Math.max(0,frontIndex-2),frontIndex).reverse()).slice(0,2)
+                function discNumber(uri) { return newestFirst.length-newestFirst.indexOf(uri); }
+                readonly property bool canBrowse: !!takePort && !takePort.recording
+                    && !takePort.captureBusy && !takePort.trashBusy && !takePort.scrubbing
+                property string departingTake: ""
+                property int direction: 1
+                property real slide: 1
+                readonly property url discArtwork: Qt.resolvedUrl("../assets/media/"
+                    + MediaFormats.artworkName("wav") + ".svg")
+                readonly property real discDiameter: Math.floor(width * .75)
+                readonly property real discCenterY: height * .485
+                function browseTarget(delta) {
+                    return canBrowse && frontIndex >= 0 ? newestFirst[frontIndex - delta] || "" : "";
+                }
+                function browse(delta, from, to) {
+                    if (!to || from !== frontTake || to !== browseTarget(delta)) return;
+                    moveDisc.stop();
+                    departingTake = frontTake;
+                    direction = delta;
+                    slide = 0;
+                    focusedTake = to;
+                    // STOP still requires an explicit selection of the current
+                    // take. A hidden, previously selected disc is not a target.
+                    takePort.browserSelection = "";
+                    moveDisc.start();
+                }
+                function selectFront(uri) {
+                    if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
+                }
+                function caption(uri) {
+                    const label = takePort?.takeCaption(uri) || "";
+                    if (label && label !== "Saved take") return label;
+                    try {
+                        return decodeURIComponent(uri.slice(uri.lastIndexOf("/") + 1))
+                            .replace(/\.wav$/i,"") || "Saved take";
+                    } catch (_) { return "Saved take"; }
+                }
+                NumberAnimation {
+                    id: moveDisc
+                    target: takeMenu; property: "slide"; from: 0; to: 1
+                    duration: 165; easing.type: Easing.OutCubic
+                    onFinished: takeMenu.departingTake = ""
+                }
+                onSlideChanged: takeAnnulus.requestPaint()
+                onFrontTakeChanged: takeAnnulus.requestPaint()
+                onNewestFirstChanged: takeAnnulus.requestPaint()
                 Canvas {
                     id: takeAnnulus
                     objectName: "mediaDeckRecorderTakeAnnulus"
                     anchors.fill: parent
+                    readonly property string artwork: String(takeMenu.discArtwork)
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
-                    onAvailableChanged: if (available) requestPaint()
+                    onAvailableChanged: if (available) {
+                        loadImage(artwork, Qt.size(480,480));
+                        requestPaint();
+                    }
+                    onImageLoaded: requestPaint()
+                    function disc(ctx, uri, x, y, d, tilt, brightness, opacity) {
+                        ctx.save();
+                        ctx.globalAlpha = opacity;
+                        ctx.translate(x,y);
+                        ctx.rotate(tilt);
+                        ctx.fillStyle = "#08040d";
+                        ctx.beginPath();
+                        ctx.arc(1,d*.035,d/2,0,Math.PI*2);
+                        ctx.fill();
+                        if (isImageLoaded(artwork)) ctx.drawImage(artwork,-d/2,-d/2,d,d);
+                        const number = takeMenu.discNumber(uri);
+                        if (number > 0) {
+                            // Personalize the stock TAKE 01 print on the
+                            // authored WAV carrier without changing the SVG.
+                            ctx.fillStyle = "#d4deda";
+                            ctx.fillRect(-d*.19,d*.214,d*.38,d*.078);
+                            ctx.fillStyle = "#22303a";
+                            ctx.font = "bold " + Math.max(7,Math.round(d*.052)) + "px sans-serif";
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText("TAKE "+String(number).padStart(2,"0"),0,d*.256);
+                        }
+                        ctx.fillStyle = Qt.rgba(0.032, 0.015, 0.05, brightness);
+                        ctx.beginPath();
+                        ctx.arc(0,0,d/2,0,Math.PI*2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
                     onPaint: {
                         const ctx = getContext("2d");
                         const center = width / 2;
+                        const radius = center - 4;
                         ctx.reset();
-                        if (center < 5 || takeMenu.hubRadius >= center - 4) return;
-                        // Clearing only this canvas leaves the existing metal hub and
-                        // socket visible without punching through the chassis.
+                        if (center < 5 || takeMenu.hubRadius >= radius) return;
                         ctx.beginPath();
-                        ctx.arc(center, center, center - 0.6, 0, Math.PI * 2);
+                        ctx.arc(center,center,center-.6,0,Math.PI*2);
                         ctx.closePath();
                         ctx.fillStyle = "#100617";
                         ctx.fill();
                         ctx.strokeStyle = "#7d6789";
-                        ctx.lineWidth = 1;
                         ctx.stroke();
+                        ctx.save();
                         ctx.beginPath();
-                        ctx.arc(center, center, takeMenu.hubRadius, 0, Math.PI * 2);
+                        ctx.arc(center,center,radius,0,Math.PI*2);
+                        ctx.clip();
+                        // Paint rear recess and discs first; no disc overlaps
+                        // the front metal lip or punches through the chassis.
+                        const shade=ctx.createRadialGradient(center,center,radius*.53,center,center,radius);
+                        shade.addColorStop(0,"#211229");
+                        shade.addColorStop(1,"#0a050f");
+                        ctx.fillStyle=shade;
+                        ctx.fillRect(0,0,width,height);
+                        const d=takeMenu.discDiameter, cy=takeMenu.discCenterY;
+                        const depth=takeMenu.rearDiscs.length;
+                        if (takeMenu.frontTake && isImageLoaded(artwork)) {
+                            for (let i=depth;i>=1;--i)
+                                disc(ctx,takeMenu.rearDiscs[i-1],center+d*.086*i,cy-d*.072*i,d*(1-i*.075),
+                                    i*.08,.22+i*.22,.94);
+                            const t=takeMenu.slide, side=takeMenu.direction;
+                            disc(ctx,takeMenu.frontTake,center-side*d*.18*(1-t),cy+d*.06*(1-t),
+                                d*(.95+.05*t),side*.13*(1-t),.08,1);
+                            if (takeMenu.departingTake && t<1)
+                                disc(ctx,takeMenu.departingTake,center+side*d*.72*t,cy-d*.14*t,d*(1-.07*t),
+                                    side*.54*t,.12,1-t);
+                        }
+                        const lip = ctx.createRadialGradient(center,center,radius-6,center,center,radius);
+                        lip.addColorStop(0,"transparent");
+                        lip.addColorStop(1,Qt.rgba(.035,.02,.063,.78));
+                        ctx.fillStyle=lip;
+                        ctx.fillRect(0,0,width,height);
+                        ctx.restore();
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius,0,Math.PI*2);
+                        ctx.strokeStyle = Qt.alpha(Colors.cyan,.48);
+                        ctx.stroke();
+                        // Cut this Canvas only: show the real stationary hub
+                        // underneath while the discs slide under the lip.
+                        ctx.beginPath();
+                        ctx.arc(center,center,takeMenu.hubRadius,0,Math.PI*2);
                         ctx.globalCompositeOperation = "destination-out";
                         ctx.fill();
                         ctx.globalCompositeOperation = "source-over";
-                        ctx.stroke();
-                        ctx.beginPath();
-                        ctx.arc(center, center, center - 4, 0, Math.PI * 2);
-                        ctx.strokeStyle = Qt.alpha(Colors.cyan, 0.48);
-                        ctx.stroke();
                     }
                 }
-                Item {
-                    id: safeRows
-                    width: Math.floor(parent.width * 0.62)
-                    y: Math.ceil(parent.height * 0.13)
-                    height: Math.max(0, Math.floor(parent.height / 2 - takeMenu.hubRadius - 3) - y)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    ListView {
-                        id: takeRows
-                        objectName: "mediaDeckRecorderRoundTakeList"
-                        anchors.fill: parent
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: reelTakeScreen.item.newestFirst
-                        spacing: 2
-                        delegate: Rectangle {
-                            id: takeRow
-                            required property int index
-                            required property string modelData
-                            objectName: "mediaDeckRecorderRoundTake_" + index
-                            readonly property bool chosen: modelData === String(reelTakeScreen.item.takePort?.take || "")
-                            width: ListView.view ? ListView.view.width : 0
-                            height: Math.max(17, Math.min(25, Math.floor(reelTakeScreen.width*0.11)))
-                            radius: 2
-                            color: chosen ? Qt.alpha(Colors.magenta, 0.23)
-                                : rowPointer.containsMouse ? "#382241" : "#1d1026"
-                            border.color: chosen ? Qt.alpha(Colors.magenta, 0.76) : "transparent"
-                            Text {
-                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
-                                          leftMargin: 4; rightMargin: 4 }
-                                text: (reelTakeScreen.item.newestFirst.length - takeRow.index) + "  "
-                                    + (reelTakeScreen.item.takePort?.takeCaption(takeRow.modelData) || "TAKE")
-                                color: takeRow.chosen ? "#ffbbec" : "#d9cadf"
-                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelTakeScreen.width*0.05)))
-                                elide: Text.ElideRight
-                            }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Select " + (reelTakeScreen.item.takePort?.takeCaption(modelData) || "take")
-                            Accessible.onPressAction: reelTakeScreen.item.takePort?.chooseTakeFromBrowser(modelData)
-                            MouseArea {
-                                id: rowPointer
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: reelTakeScreen.item.takePort?.chooseTakeFromBrowser(takeRow.modelData)
-                            }
+                MouseArea {
+                    id: frontDisc
+                    objectName: "mediaDeckRecorderFrontDisc"
+                    x: (takeMenu.width-width)/2
+                    y: takeMenu.discCenterY-height/2
+                    width: takeMenu.discDiameter
+                    height: width
+                    enabled: !!takeMenu.frontTake && takeMenu.canBrowse
+                    hoverEnabled: true
+                    activeFocusOnTab: enabled
+                    property string pressTake: ""
+                    readonly property string caption: takeMenu.caption(takeMenu.frontTake)
+                    containmentMask: QtObject {
+                        function contains(point: point): bool {
+                            return Math.hypot(point.x-frontDisc.width/2,point.y-frontDisc.height/2)
+                                <= frontDisc.width/2
+                                && Math.hypot(frontDisc.x+point.x-takeMenu.width/2,
+                                              frontDisc.y+point.y-takeMenu.height/2) > takeMenu.hubRadius;
                         }
                     }
-                    Text {
-                        anchors.centerIn: takeRows
-                        visible: takeRows.count === 0
-                        text: "NO SAVED TAKES"
-                        color: "#ac99b4"
-                        font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width*0.045)))
-                    }
+                    onPressed: pressTake = takeMenu.frontTake
+                    onClicked: takeMenu.selectFront(pressTake)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Load take " + caption
+                    Accessible.onPressAction: takeMenu.selectFront(takeMenu.frontTake)
+                    Keys.onReturnPressed: takeMenu.selectFront(takeMenu.frontTake)
+                    Keys.onSpacePressed: takeMenu.selectFront(takeMenu.frontTake)
                 }
                 Column {
-                    width: Math.floor(parent.width * 0.62)
-                    y: Math.ceil(parent.height / 2 + takeMenu.hubRadius + 4)
+                    width: Math.floor(parent.width*.74)
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 1
+                    y: Math.floor(parent.height * .84)
+                    spacing: 0
                     Text {
                         width: parent.width
-                        text: "SAVED TAKES"
+                        text: takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : "NO SAVED TAKES"
                         horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        style: Text.Outline
+                        styleColor: "#13091a"
                         color: Colors.cyan
-                        font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelTakeScreen.width * 0.05)))
+                        font.pixelSize: Math.max(7,Math.min(11,Math.floor(takeMenu.width*.062)))
                         font.weight: Font.DemiBold
                     }
                     Text {
@@ -7111,11 +7203,16 @@ PanelWindow {
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
-                            : sideRecorderCapture.trashStatus || "HUB: BACK"
+                            : sideRecorderCapture.trashStatus || (takeMenu.frontTake
+                                ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
+                                    + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
+                                : "HUB: BACK")
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
-                        color: takeMenu.takePort?.canTrashBrowserSelection ? Colors.orange : Colors.cyan
-                        font.pixelSize: Math.max(7, Math.min(10, Math.floor(reelTakeScreen.width * 0.047)))
+                        style: Text.Outline
+                        styleColor: "#13091a"
+                        color: takeMenu.takePort?.canTrashBrowserSelection ? Colors.orange : "#d9cadf"
+                        font.pixelSize: Math.max(6,Math.min(9,Math.floor(takeMenu.width*.049)))
                     }
                 }
                 MouseArea {
@@ -7556,7 +7653,9 @@ PanelWindow {
                 id: takeSkip
                 required property int modelData
                 readonly property point seatCenter: modelData > 0 ? takeSkipSeat.upperCenter : takeSkipSeat.lowerCenter
-                readonly property string targetTake: recorderControls.item?.skipTarget(modelData) || ""
+                readonly property var browser: reelTakeScreen.active ? reelTakeScreen.item : null
+                readonly property string targetTake: browser ? browser.browseTarget(modelData)
+                    : recorderControls.item?.skipTarget(modelData) || ""
                 objectName: modelData > 0 ? "mediaDeckRecorderTakeNext" : "mediaDeckRecorderTakePrevious"
                 x: Math.round(seatCenter.x - width / 2)
                 y: Math.round(seatCenter.y - height / 2)
@@ -7567,11 +7666,13 @@ PanelWindow {
                 accessibleLabel: modelData > 0 ? "Newer PX-7 take" : "Older PX-7 take"
                 pinActivation: true
                 activationContext: available ? Object.freeze({
-                    from: String(recorderControls.item.take), to: targetTake
+                    browser: browser, from: browser ? browser.frontTake : String(recorderControls.item?.take || ""),
+                    to: targetTake
                 }) : null
                 onContextTriggered: context => {
-                    if (context && context === activationContext)
-                        recorderControls.item?.skipTake(modelData, context.to);
+                    if (!context || context !== activationContext) return;
+                    if (context.browser) context.browser.browse(modelData,context.from,context.to);
+                    else recorderControls.item?.skipTake(modelData,context.to);
                 }
                 alternateFace: Component {
                     Item {

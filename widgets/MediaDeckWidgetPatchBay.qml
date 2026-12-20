@@ -403,7 +403,6 @@ PanelWindow {
             ]
             MediaDeckJackContactPin {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: -7
                 visible: head.tipVisible
             }
             MediaDeckDetachableSpeakerHousing {

@@ -65,7 +65,7 @@ Scope {
         MediaDeckUsbCLead {
             required property var modelData
             cordId: modelData.id
-            showAllCords: workspace.deck?.showAllCords === true
+            cordsVisible: workspace.deck?.cordsVisible !== false
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
             registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null

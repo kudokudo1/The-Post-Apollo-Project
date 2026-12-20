@@ -1127,7 +1127,7 @@ PanelWindow {
         Mediaplayer {
             id: sharedMediaDock
             wireRevealEnabled: true
-            onWireRevealRequested: shellRoot.showAllCords = !shellRoot.showAllCords
+            onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             weatherRadioStatus: weatherStationWindow.weatherRadioStatus
             weatherRadioTransport: weatherStationWindow.weatherRadioTransport
             onWeatherRadioOpenRequested: weatherStationWindow.openNotificationView("radio")
@@ -1896,7 +1896,7 @@ PanelWindow {
         Volumebar {
             id: sharedVolumeDock
             wireRevealEnabled: true
-            onWireRevealRequested: shellRoot.showAllCords = !shellRoot.showAllCords
+            onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             mixerOutput: shellRoot.preferredShellOutput
             mixerNotificationsReference: notificationsHubWindow
         }
@@ -2041,12 +2041,31 @@ PanelWindow {
     // A locator pulse only: no change to panel visibility, reservations,
     // routes or transport. Repeat clicks extend the same short pulse.
     // Session paint mode only. Both launchers toggle the same value.
-    property bool showAllCords: false
+    property bool cordsVisible: false
     Binding {
         target: sharedMediaDock.systemMonitorDeck
-        property: "showAllCords"
+        property: "cordsVisible"
         when: !!target
-        value: shellRoot.showAllCords
+        value: shellRoot.cordsVisible
+    }
+    Connections {
+        target: sharedMediaDock
+        function onDeckOpenChanged() {
+            if (sharedMediaDock.deckOpen) shellRoot.cordsVisible = true;
+        }
+    }
+    Connections {
+        target: sharedVolumeDock
+        function onOpenChanged() {
+            if (sharedVolumeDock.open) shellRoot.cordsVisible = true;
+        }
+    }
+    Binding {
+        target: sharedMediaDock.systemMonitorDeck
+        property: "closedCordLauncherFace"
+        value: systemMonitorLead.dockScreen === target?.screen
+            ? systemMonitorLead.deckLauncherFace : Qt.rect(0,0,0,0)
+        when: !!target
     }
     property string launcherWireOwner: ""
     function revealLauncherWires(owner) {
@@ -2260,6 +2279,26 @@ PanelWindow {
                 point:bay.usbCAnchor, visible:bay.usbCVisible,
                 outward:Qt.point(a === -90 ? 1 : a === 90 ? -1 : 0, a === 180 ? -1 : a === 0 ? 1 : 0)};
         }
+        function closedOwnerFace(port) {
+            if (!port?.id) return Qt.rect(0,0,0,0);
+            const onTop = port.screen === shellRoot.screen
+                || (!!port.screen?.name && port.screen.name === shellRoot.screen?.name);
+            const onBottom = port.screen === bottomCenterTrayWindow.screen
+                || (!!port.screen?.name && port.screen.name === bottomCenterTrayWindow.screen?.name);
+            switch (port.id) {
+            case "camera:usb-c": return onTop ? shellRoot.widgetLauncherFace(cameraDock, shellRoot, false) : null;
+            case "app-control:usb-c": return onTop
+                ? shellRoot.widgetLauncherFace(appLauncherButton, shellRoot, false) : null;
+            case "weather:usb-c": return onTop
+                ? shellRoot.widgetLauncherFace(weatherButton, shellRoot, false) : null;
+            case "apollo-mixer:usb-c": return onTop ? systemMonitorLead.mixerLauncherFace : null;
+            case "social:usb-c": return onTop ? socialAudioPatch.launcherFace : null;
+            case "cpu-plus:usb-c": return onTop ? cpuPlusAudioPatch.launcherFace : null;
+            case "shelf:usb-c": return onBottom
+                ? shellRoot.widgetLauncherFace(shelfDock, bottomCenterTrayWindow, true) : null;
+            }
+            return null;
+        }
         function supportsScreen(port) {
             return !!port?.screen && !!deck?.screen && (port.screen === deck.screen
                 || (!!port.screen.name && port.screen.name === deck.screen.name));
@@ -2267,7 +2306,7 @@ PanelWindow {
         readonly property var ports: [cameraWindow.usbCPatchPort, shelfWindow.usbCPatchPort,
             appControlHost.window?.usbCPatchPort,
             bayPort(cpuPlusAudioPatch), bayPort(apolloAudioPatch), bayPort(socialAudioPatch),
-            weatherStationWindow.usbCPatchPort].filter(p => !!p)
+            weatherStationWindow.usbCPatchPort].filter(p => !!p).map(p => Object.assign({}, p, {launcherFace: closedOwnerFace(p)}))
         Binding {
             target: externalUsbCLeads.deck
             property: "externalUsbCPorts"
@@ -2285,7 +2324,7 @@ PanelWindow {
                 sourceScreen: externalUsbCLeads.supportsScreen(port) ? externalUsbCLeads.deck.screen : null
                 registry: sourceScreen ? externalUsbCLeads.deck.digitalCordRegistry : null
                 hardwareScale: externalUsbCLeads.deck?.baseJackScale ?? .8
-                showAllCords: shellRoot.showAllCords
+                cordsVisible: shellRoot.cordsVisible
                 initialSocket: modelData
             }
         }

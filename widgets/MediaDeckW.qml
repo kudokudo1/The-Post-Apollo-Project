@@ -581,7 +581,8 @@ PanelWindow {
     }
 
     property bool menuOpen: false
-    property bool showAllCords: false
+    property bool cordsVisible: false
+    property rect closedCordLauncherFace: Qt.rect(0,0,0,0)
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
@@ -2012,7 +2013,44 @@ PanelWindow {
     function cordStowMasksHead(name) {
         return cordStowActive && cordStowFrames.some(row => row.a.head?.name === name || row.b.head?.name === name);
     }
-    function captureCordStowFrames() {
+    property var persistentCordFrames: []
+    property var persistentCordScreen: null
+    readonly property var currentPersistentCordFrames: menuOpen && cordDeployment >= 1
+        ? captureCordStowFrames(true) : null
+    onCurrentPersistentCordFramesChanged: if (currentPersistentCordFrames !== null) {
+        persistentCordFrames = currentPersistentCordFrames;
+        persistentCordScreen = screen;
+    }
+    function resolveClosedCable(frame) {
+        if (persistentCordScreen !== screen || !screen) return null;
+        const valid = p => p && p.x >= 0 && p.x < screen.width && p.y >= 0 && p.y < screen.height;
+        function endpoint(end, mate) {
+            if (end.name && end.claim !== String(patchSockets.reservations[end.name] ?? "")) return null;
+            if (end.claim) {
+                const row = patchSockets.liveFit(end.name);
+                if (row) {
+                    const axis = patchSockets.normal(row.angle);
+                    const tip = patchSockets.fittedSeat(row, end.scale, false);
+                    return {point: Qt.point(tip.x + axis.x * end.depth, tip.y + axis.y * end.depth), axis};
+                }
+                return patchSockets.retreatFor(end.name) ?? {point: end.point, axis: end.axis};
+            }
+            if (end.head || !end.name) return {point: end.point, axis: end.axis};
+            const mouth = CordGeometry.launcherMouth(closedCordLauncherFace, mate.point, screen);
+            return mouth ? {point: mouth.point, axis: mouth.outward} : {point: end.point, axis: end.axis};
+        }
+        let a = endpoint(frame.a, frame.b), b = endpoint(frame.b, frame.a);
+        if (!valid(a?.point) || !valid(b?.point)) return null;
+        if (Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) < 18) {
+            // Two sidecars may share a launcher. Preserve the proven
+            // pair rather than synthesizing a second launcher or jack.
+            a = frame.a; b = frame.b;
+            if (!valid(a.point) || !valid(b.point)) return null;
+        }
+        return CordGeometry.solve(a.point, a.axis, b.point, b.axis);
+    }
+
+    function captureCordStowFrames(includeSeated = false) {
         if (!screen) return [];
         return [hifiDanglingLead, recorderPatchLead].concat(receiverProgramCables).map(lead => {
             const text = lead?.run ?? "";
@@ -2026,7 +2064,7 @@ PanelWindow {
                     depth: grip.neckDepth, home: grip.visualHomeTip} : null;
             }
             const aHead = head(aGrip, keys[0]), bHead = head(bGrip, keys[1]);
-            if (!aHead && !bHead) return null;
+            if (!aHead && !bHead && (!includeSeated || !aGrip || !bGrip)) return null;
             // All full runs are serialized by CordGeometry with these exact
             // endpoint/tangent positions. Snapshot while still on screen.
             const terms = text.split(" ");
@@ -2034,13 +2072,15 @@ PanelWindow {
             function pair(index) {
                 return Qt.point(Number(terms[index]) + margins.left, Number(terms[index + 1]) + dragScreenTop);
             }
-            function end(index, handle, cap) {
+            function end(index, handle, cap, name, grip) {
                 const point = pair(index), control = pair(handle);
                 const dx = control.x - point.x, dy = control.y - point.y;
                 const norm = Math.hypot(dx,dy) || 1;
-                return {point, axis: Qt.point(dx / norm, dy / norm), head: cap};
+                return {point, axis: Qt.point(dx / norm, dy / norm), head: cap,
+                    name: grip ? name : "", claim: String(patchSockets.reservations[name] ?? ""),
+                    depth: grip?.neckDepth ?? 0, scale: grip?.paintScale ?? 1};
             }
-            return {id: lead.objectName, a: end(1,4,aHead), b: end(15,13,bHead),
+            return {id: lead.objectName, a: end(1,4,aHead,keys[0],aGrip), b: end(15,13,bHead,keys[1],bGrip),
                 startScale: lead.startScale, endScale: lead.endScale,
                 startGlow: lead.startGlow, endGlow: lead.endGlow};
         }).filter(row => !!row);
@@ -3481,6 +3521,8 @@ PanelWindow {
         screen: deck.screen
         readonly property var parkedNames: Object.keys(deck.floatingJacks)
         visible: !!deck.screen && (deck.cordStowActive
+            || (!deck.menuOpen && deck.cordsVisible && deck.persistentCordScreen === deck.screen
+                && deck.persistentCordFrames.length > 0)
             || (deck.menuOpen && (plugDragLayer.owner !== null || parkedNames.length > 0)))
         anchors { top: true; left: true; bottom: true; right: true }
         color: "transparent"
@@ -3588,6 +3630,23 @@ PanelWindow {
             }
         }
         Repeater {
+            model: !deck.menuOpen && !deck.cordStowActive && deck.cordsVisible
+                && deck.persistentCordScreen === deck.screen ? deck.persistentCordFrames : []
+            delegate: MediaDeckRubberLead {
+                required property var modelData
+                objectName: "mediaDeckClosedPersistentCord_" + modelData.id
+                anchors.fill: parent
+                z: -1
+                run: CordGeometry.svg(deck.resolveClosedCable(modelData))
+                cordsVisible: deck.cordsVisible
+                startScale: modelData.startScale
+                endScale: modelData.endScale
+                cordRubberEdge: deck.cordRubberEdge
+                cordRubberLight: deck.cordRubberLight
+                cordStrandWidth: deck.cordStrandWidth
+            }
+        }
+        Repeater {
             model: deck.cordStowActive ? deck.cordStowFrames : []
             delegate: Item {
                 id: stow
@@ -3610,7 +3669,7 @@ PanelWindow {
                         stow.finish, stow.modelData.b.axis))
                     startScale: stow.modelData.startScale
                     endScale: stow.modelData.endScale
-                    traceMagenta: deck.showAllCords
+                    cordsVisible: deck.cordsVisible
                     startGlow: stow.modelData.startGlow
                     endGlow: stow.modelData.endGlow
                     cordRubberEdge: deck.cordRubberEdge
@@ -3656,7 +3715,8 @@ PanelWindow {
                 startGlow: modelData.startGlow
                 endGlow: modelData.endGlow
                 heldEnd: modelData.heldEnd
-                traceMagenta: deck.showAllCords || modelData.traceMagenta
+                cordsVisible: deck.cordsVisible
+                traceMagenta: modelData.traceMagenta
                 cordRubberEdge: deck.cordRubberEdge
                 cordRubberLight: deck.cordRubberLight
                 cordStrandWidth: deck.cordStrandWidth
@@ -3674,7 +3734,7 @@ PanelWindow {
             startGlow: localLead?.startGlow ?? "transparent"
             endGlow: localLead?.endGlow ?? "transparent"
             heldEnd: localLead?.heldEnd ?? 0
-            traceMagenta: deck.showAllCords
+            cordsVisible: deck.cordsVisible
             cordRubberEdge: deck.cordRubberEdge
             cordRubberLight: deck.cordRubberLight
             cordStrandWidth: deck.cordStrandWidth
@@ -3858,7 +3918,8 @@ PanelWindow {
     SidecarCable {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
-        traceMagenta: deck.showAllCords || internalCordAction.tracedCord === objectName
+        cordsVisible: deck.cordsVisible
+        traceMagenta: internalCordAction.tracedCord === objectName
         heldEnd: deck.cordHeldEnd(stowHeads)
         startGlow: deck.plugCordGlow(jackHousing.objectName)
         endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
@@ -5032,7 +5093,8 @@ PanelWindow {
             startScale: localLead.startScale
             endScale: localLead.endScale
             heldEnd: localLead.heldEnd
-            traceMagenta: deck.showAllCords || localLead.traceMagenta
+            cordsVisible: deck.cordsVisible
+            traceMagenta: localLead.traceMagenta
             startGlow: localLead.startGlow
             endGlow: localLead.endGlow
             cordRubberEdge: localLead.cordRubberEdge
@@ -5306,13 +5368,13 @@ PanelWindow {
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
                 .map(port => ({key:port.id, kind:"usb-c", visible:port.visible,
-                    seat:port.point, angle:digitalCordBankAngle(port.outward)})))
+                    seat:port.point, angle:digitalCordBankAngle(port.outward), launcherFace:port.launcherFace})))
         function digitalCordBankAngle(axis) {
             return axis?.x > .5 ? -90 : axis?.x < -.5 ? 90 : axis?.y > .5 ? 0 : 180;
         }
     }
     function digitalCordPort(socket, key) {
-        return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible,
+        return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible, launcherFace: deck.closedCordLauncherFace,
             seat: Qt.point(deck.margins.left + socket.x + socket.width / 2,
                 deck.dragScreenTop + socket.y + .7)};
     }
@@ -5321,7 +5383,7 @@ PanelWindow {
         sourceScreen: deck.screen
         hardwareScale: deck.baseJackScale
         registry: digitalCordBank
-        showAllCords: deck.showAllCords
+        cordsVisible: deck.cordsVisible
         initialSocket: "px7"
     }
 

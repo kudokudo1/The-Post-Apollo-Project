@@ -121,3 +121,5 @@ DockAnalogClockFace 1.0 DockAnalogClockFace.qml
 MediaCassetteTransport 1.0 MediaCassetteTransport.qml
 MediaCassetteDoor 1.0 MediaCassetteDoor.qml
 MediaCassetteBay 1.0 MediaCassetteBay.qml
+
+MediaFormatIcon 1.0 MediaFormatIcon.qml

@@ -11,20 +11,23 @@ QtObject {
     property bool ejecting: false
     property string notice: ""
     readonly property bool activeSeat: player?.opticalCurrentMatches(seat) ?? false
-    readonly property string status: notice || (pending ? "SEATING WAV / NO AUTOPLAY"
+    readonly property string status: notice || (pending ? "SEATING DISC / NO AUTOPLAY"
         : seat ? (player.opticalLoadedMatches(seat)
             ? (activeSeat && player.playbackState === "play" ? "PLAYING" : activeSeat && player.playbackState === "pause"
-                ? "PAUSED" : "WAV SEATED / PRESS PLAY")
-            : "WAV NOT AVAILABLE / RESEAT")
-        : "HIGHLIGHT A LIBRARY WAV")
+                ? "PAUSED" : "DISC SEATED / PRESS PLAY")
+            : "DISC NOT AVAILABLE / RESEAT")
+        : "HIGHLIGHT A LIBRARY DISC")
 
-    function seatWav(ref, title) {
-        if (pending || ejecting || !player?.cueOpticalWav(ref)) return false;
+    function seatTrack(ref, title) {
+        if (pending || ejecting || !player?.cueOpticalTrack(ref)) return false;
         selected = true;
         notice = "";
         pending = {ref,title:String(title || ref.id),route:player.routeKey,
                    epoch:player.ownerStamp(player.snapshot)?.epoch};
         return true;
+    }
+    function seatWav(ref, title) {
+        return player?.isOpticalWav(ref) && seatTrack(ref,title);
     }
     function takeLoadReceipt(ref) {
         const current = pending;
@@ -35,7 +38,7 @@ QtObject {
                 || player.routeKey !== current.route || player.ownerStamp(player.snapshot)?.epoch !== current.epoch
                 || !target?.queueId || target.id !== ref.id || target.source !== ref.source) {
             seat = null;
-            notice = "SEAT FAILED / HIGHLIGHT A WAV AND RETRY";
+            notice = "SEAT FAILED / HIGHLIGHT A DISC AND RETRY";
             return true;
         }
         seat = {ref:current.ref,title:current.title,route:current.route,epoch:current.epoch,queueId:target.queueId};
@@ -54,13 +57,13 @@ QtObject {
         seat = null;
         ejecting = false;
         selected = false;
-        notice = "EJECTED / SEAT ANOTHER WAV";
+        notice = "EJECTED / SEAT ANOTHER DISC";
     }
     function eject() {
         if (!seat || pending || ejecting || player?.activeRequest) return false;
         if (player.routeKey === seat.route && (!player.snapshot?.session?.observed || player.errorText)) {
             player.refresh();
-            notice = "CHECKING WAV PLAYER / PRESS EJECT AGAIN";
+            notice = "CHECKING DISC PLAYER / PRESS EJECT AGAIN";
             return false;
         }
         if (!activeSeat) {
@@ -69,7 +72,7 @@ QtObject {
         }
         if (!player.opticalTransport("stop",seat)) return false;
         ejecting = true;
-        notice = "EJECT / STOPPING THIS WAV";
+        notice = "EJECT / STOPPING THIS DISC";
         return true;
     }
     property Connections receiptWatch: Connections {

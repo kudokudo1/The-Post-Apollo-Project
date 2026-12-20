@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
+import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as CordGeometry
@@ -22,10 +23,10 @@ PanelWindow {
     readonly property var opticalPlaybackLease: opticalTransport.seat
     readonly property bool opticalTransportFocus: opticalOpen && opticalTransport.selected && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
-    readonly property var opticalWavCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
+    readonly property var opticalTrackCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
         && !libraryFoldersOpen && !hifiOutputOpen && !pendingLoadController
-        && ownedMpd.isOpticalWav(highlightedItem?.ref) ? highlightedItem : null
+        && ownedMpd.isOpticalTrack(highlightedItem?.ref) ? highlightedItem : null
     MediaDeckOpticalTransport {
         id: opticalTransport
         player: opticalMpd
@@ -8034,9 +8035,20 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: opticalTransport.seat ? "mini-cd" : deck.opticalDiscKind
-                    discArtwork: deck.opticalDiscArtwork
+                    discKind: opticalTransport.seat
+                        ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
+                        : deck.opticalDiscKind
+                    discArtwork: opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
                     spindleAngle: deck.opticalSpindleAngle
+                    spinning: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                        && opticalTransport.activeSeat && opticalMpd.playbackState === "play"
+                    Component {
+                        id: seatedOpticalArtwork
+                        MediaFormatIcon {
+                            detailed: true
+                            fileName: opticalTransport.seat?.ref.id ?? ""
+                        }
+                    }
                     plastic: deck.housingMaterial.base
                     edge: deck.housingMaterial.edge
                     highlight: deck.housingMaterial.highlight
@@ -8061,26 +8073,26 @@ PanelWindow {
                         id: opticalSeatKey
                         objectName: "mediaDeckOpticalSeatWav"
                         width: parent.width - parent.spacing - 54; height: parent.height
-                        label: managedOptical.ready ? "SEAT WAV" : "PREPARE LINE OUT"; labelPixelSize: 9
+                        label: managedOptical.ready ? "SEAT DISC" : "PREPARE LINE OUT"; labelPixelSize: 9
                         interactive: managedOptical.ready
-                            ? deck.opticalSameCatalog && !!deck.opticalWavCandidate
+                            ? deck.opticalSameCatalog && !!deck.opticalTrackCandidate
                                 && !opticalTransport.pending && !opticalTransport.ejecting
-                                && opticalMpd.canCueOpticalWav(deck.opticalWavCandidate.ref)
+                                && opticalMpd.canCueOpticalTrack(deck.opticalTrackCandidate.ref)
                             : managedOptical.canStart
                         property string picked: ""
                         onPressStateChanged: down => {
-                            if (down) picked = managedOptical.ready ? deck.opticalWavCandidate?.ref.id ?? ""
+                            if (down) picked = managedOptical.ready ? deck.opticalTrackCandidate?.ref.id ?? ""
                                 : "prepare:" + managedOptical.musicFolder;
                         }
                         onClicked: {
-                            const item = deck.opticalWavCandidate;
+                            const item = deck.opticalTrackCandidate;
                             if (!managedOptical.ready) {
                                 if (picked === "prepare:" + managedOptical.musicFolder && managedOptical.canStart) {
                                     deck.opticalOwnerProbed = true;
                                     managedOptical.run(true);
                                 }
                             } else if (deck.opticalSameCatalog && item && picked === item.ref.id)
-                                opticalTransport.seatWav(item.ref,item.title);
+                                opticalTransport.seatTrack(item.ref,item.title);
                             picked = "";
                         }
                     }

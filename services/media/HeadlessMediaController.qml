@@ -1,4 +1,5 @@
 import QtQuick
+import "../../components/MediaFormatArtwork.js" as MediaFormats
 import Quickshell
 import Quickshell.Io
 
@@ -344,16 +345,20 @@ Scope {
         return issue("load", ["--source", "direct-stream", "--uri", url]);
     }
 
-    function isOpticalWav(ref) {
+    function isOpticalTrack(ref) {
         return ref?.source === "local-mpd" && ref.kind === "track"
             && typeof ref.id === "string" && ref.id.length <= 4096 && ref.id.length > 4
             && !ref.id.includes("://") && !ref.id.split("/").includes("..")
-            && !/[\r\n]/.test(ref.id) && /\.wav$/i.test(ref.id);
+            && !/[\r\n]/.test(ref.id) && MediaFormats.audioSeatAllowed(ref.id);
     }
+    // Legacy WAV callers remain WAV-specific.
+    function isOpticalWav(ref) { return isOpticalTrack(ref) && /\.wav$/i.test(ref.id); }
+    function canCueOpticalWav(ref) { return isOpticalWav(ref) && canCueOpticalTrack(ref); }
+    function cueOpticalWav(ref) { return canCueOpticalWav(ref) && cueOpticalTrack(ref); }
     function opticalLeaseHere(lease) {
         return !!(lease && ownedHifiRoute && !ownedDeckRadioRoute && permittedRoute && !errorText
             && routeKey === lease.route && ownerStamp(snapshot)?.epoch === lease.epoch
-            && isOpticalWav(lease.ref) && /^[0-9]+$/.test(lease.queueId));
+            && isOpticalTrack(lease.ref) && /^[0-9]+$/.test(lease.queueId));
     }
     function opticalLoadedMatches(lease) {
         const target = playTarget(snapshot);
@@ -366,14 +371,14 @@ Scope {
             && ["play","pause"].includes(session.state) && String(item?.queueId ?? "") === lease.queueId
             && item?.ref?.source === lease.ref.source && item.ref.id === lease.ref.id;
     }
-    function canCueOpticalWav(ref) {
+    function canCueOpticalTrack(ref) {
         return ownedHifiRoute && !ownedDeckRadioRoute && permittedRoute && !errorText
             && !activeRequest && !commandProcess.running && !queuedIntent && !!ownerStamp(snapshot)
             && snapshot?.session?.observed === true && ["stop","unloaded"].includes(playbackState)
-            && isOpticalWav(ref);
+            && isOpticalTrack(ref);
     }
-    function cueOpticalWav(ref) {
-        return canCueOpticalWav(ref)
+    function cueOpticalTrack(ref) {
+        return canCueOpticalTrack(ref)
             && startRequest("load", ["--uri",ref.id,"--source","local-mpd"],ownerStamp(snapshot),null,false,true);
     }
     function canOpticalTransport(action,lease) {

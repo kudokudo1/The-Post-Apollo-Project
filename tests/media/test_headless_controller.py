@@ -154,11 +154,23 @@ class HiFiControllerTests(unittest.TestCase):
             return self.c.request({"version":1,"op":"load","args":args})
         self.assertEqual(load()["error"]["code"], "OPTICAL_OWNER_REQUIRED")
         self.c.dedicated_gain = object()
-        args["ref"] = ref("music/one.ogg")
-        self.assertEqual(load()["error"]["code"], "OPTICAL_WAV_REQUIRED")
+        args["ref"] = ref("music/one.mp4")
+        self.assertEqual(load()["error"]["code"], "OPTICAL_TRACK_REQUIRED")
         args["ref"] = {"source":"local-mpd","kind":"track"}
-        self.assertEqual(load()["error"]["code"], "OPTICAL_WAV_REQUIRED")
+        self.assertEqual(load()["error"]["code"], "OPTICAL_TRACK_REQUIRED")
         self.assertEqual(self.mpd.calls, [])
+
+    def test_optical_seats_each_supported_audio_format_silently(self):
+        self.c.dedicated_gain = object()
+        for ext in ("wav", "mp3", "flac", "ogg", "oga"):
+            item = ref("music/disc." + ext)
+            self.mpd.entries[item["id"]] = "Format fixture"
+            stamp = {"ownerEpoch":self.c.owner_epoch,"generation":self.c.generation}
+            result = self.c.request({"version":1,"op":"load","args":{
+                "opticalSeat":True,"expectedController":stamp,"ref":item}})
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(self.mpd.status, "stop")
+            self.assertEqual(result["result"]["loaded"]["ref"], item)
 
     def test_music_queue_jumps_to_exact_row_without_adding_or_reordering(self):
         self.mpd.queue_items = [{"id": "100", "uri": "music/one.ogg"},

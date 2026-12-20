@@ -378,13 +378,13 @@ class MediaController:
             if op != "load" and (not isinstance(target, dict)
                     or set(target) != {"queueId", "ref"}
                     or not isinstance(target["queueId"], str) or not target["queueId"].isdecimal()):
-                raise MediaBackendError("OPTICAL_TARGET_REQUIRED", "An exact seated WAV queue entry is required")
+                raise MediaBackendError("OPTICAL_TARGET_REQUIRED", "An exact seated disc queue entry is required")
             ref = self._media_ref(args.get("ref") if op == "load" else target["ref"])
             uri = ref.get("id")
             if (ref.get("source") != "local-mpd" or ref.get("kind") != "track" or not isinstance(uri, str)
                     or "://" in uri or ".." in uri.split("/")
-                    or not uri.lower().endswith(".wav")):
-                raise MediaBackendError("OPTICAL_WAV_REQUIRED", "Choose an indexed local WAV for Optical")
+                    or not uri.lower().endswith((".wav", ".mp3", ".flac", ".ogg", ".oga"))):
+                raise MediaBackendError("OPTICAL_TRACK_REQUIRED", "Choose an indexed local MP3, FLAC, WAV or Ogg for Optical")
             if op == "load" and args.get("autoplay", False) is not False:
                 raise MediaBackendError("OPTICAL_SEAT_IS_SILENT", "Press Hi-Fi Play after seating")
             if op in ("load", "play"):
@@ -398,7 +398,7 @@ class MediaController:
             else:
                 own = self.owned_active
                 if not own or own.get("queueId") != target["queueId"] or own.get("ref") != ref:
-                    raise MediaBackendError("STALE_OPTICAL_PLAYBACK", "The seated WAV is not the active player item")
+                    raise MediaBackendError("STALE_OPTICAL_PLAYBACK", "The seated disc is not the active player item")
         elif op != "play" and "expectedLoaded" in args:
             raise MediaBackendError("OPTICAL_OWNER_REQUIRED", "Exact non-PLAY controls require Optical")
 

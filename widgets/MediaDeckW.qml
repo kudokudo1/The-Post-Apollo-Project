@@ -2975,6 +2975,14 @@ PanelWindow {
         if (!collar) return null;
         return outputSocketPoint(collar, collar.width / 2, collar.paintedBottomLip);
     }
+    // Current docked art contact, independent of the batched fit rows.
+    // It is never consulted for occupancy, pickup or routing.
+    function seatedPaintDelta(collar, witnessedLip) {
+        if (!menuOpen || !collar?.visible || nativeAccessory(collar)) return null;
+        const point=paintedJackLip(collar);
+        return point && (point.x!==witnessedLip.x || point.y!==witnessedLip.y)
+            ? Qt.point(point.x-witnessedLip.x,point.y-witnessedLip.y) : null;
+    }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiSpeaker)
@@ -3059,6 +3067,7 @@ PanelWindow {
                 audioSignal: socket === recorderTopPatchOne ? "stereo" : "",
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
                 nativeHeadSeat: nativeAnalogCordSeat(socket),
+                paintedJointOwner: deck, paintedJointItem: socket,
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
@@ -3077,6 +3086,7 @@ PanelWindow {
                 point: actual ?? Qt.point(-1,-1),
                 jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
                 nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
+                paintedJointOwner: deck, paintedJointItem: socket,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
@@ -3085,6 +3095,7 @@ PanelWindow {
             rows.push({id:mixerPatchIn.patchId,role:"in",angle:0,audioSignal:"stereo",
                 point: actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(mixerPatchIn),
                 nativeHeadSeat:nativeAnalogCordSeat(mixerPatchIn),
+                paintedJointOwner: deck, paintedJointItem: mixerPatchIn,
                 visible:!!actual && mixerPatchIn.visible && mixerControlsReady,
                 painted:!!actual && mixerPatchIn.visible, occupant:""});
         }
@@ -3131,6 +3142,7 @@ PanelWindow {
             launcherOwner: px6Detached ? null : deck.internalCordLauncherOwner,
             point, jointPoint: paintedJackLip(collar), angle: 180, painted,
             nativeHeadSeat: nativeAnalogCordSeat(collar),
+            paintedJointOwner: deck, paintedJointItem: collar,
             // Only the six factory sockets across the docked PX-6 top.
             // Settle the rubber shoulder into the collar; logical contact
             // and the pin-visible grasp position stay at the exact lip.
@@ -5034,6 +5046,7 @@ PanelWindow {
             point:replayPoint ?? Qt.point(-1,-1),
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
             nativeHeadSeat:deck.nativeAnalogCordSeat(recorderReplayCollar),
+            paintedJointOwner:deck, paintedJointItem:recorderReplayCollar,
             coveredContact:deck.menuOpen && !deck.px7Detached && !homePainted && replayPoint
                 ? deck.localRetreatPoint(replayPoint) : null,
             launcherOwner: deck.px7Detached ? null : deck.internalCordLauncherOwner,

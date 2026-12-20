@@ -7154,11 +7154,39 @@ PanelWindow {
                             else
                                 disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
-                        const lip = ctx.createRadialGradient(center,center,radius-6,center,center,radius);
-                        lip.addColorStop(0,"transparent");
-                        lip.addColorStop(1,Qt.rgba(.035,.02,.063,.78));
-                        ctx.fillStyle=lip;
+                        // The molded rim sits above a stepped inner wall.
+                        // Let the existing top light cast into the well; the
+                        // opposite edge only receives a faint reflected lip.
+                        const wall=Math.min(11,Math.max(5,radius*.085));
+                        const recess=ctx.createRadialGradient(center,center,radius-wall*1.45,
+                            center,center,radius);
+                        recess.addColorStop(0,"transparent");
+                        recess.addColorStop(.50,Qt.rgba(.034,.018,.053,.13));
+                        recess.addColorStop(.84,Qt.rgba(.034,.018,.053,.62));
+                        recess.addColorStop(1,Qt.rgba(.025,.012,.04,.93));
+                        ctx.fillStyle=recess;
                         ctx.fillRect(0,0,width,height);
+
+                        const innerWall=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        innerWall.addColorStop(0,Qt.rgba(.025,.014,.032,.89));
+                        innerWall.addColorStop(.36,Qt.rgba(.032,.017,.047,.54));
+                        innerWall.addColorStop(.68,Qt.rgba(.039,.025,.053,.16));
+                        innerWall.addColorStop(1,Qt.rgba(.31,.25,.35,.25));
+                        ctx.lineWidth=wall*.48;
+                        ctx.strokeStyle=innerWall;
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius-wall*.41,0,Math.PI*2);
+                        ctx.stroke();
+
+                        const ledge=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        ledge.addColorStop(0,Qt.rgba(.045,.025,.075,.62));
+                        ledge.addColorStop(.58,Qt.rgba(.09,.07,.115,.19));
+                        ledge.addColorStop(1,Qt.rgba(.45,.38,.49,.41));
+                        ctx.lineWidth=.8;
+                        ctx.strokeStyle=ledge;
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius-wall*.69,0,Math.PI*2);
+                        ctx.stroke();
                         ctx.restore();
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);

@@ -3843,6 +3843,13 @@ PanelWindow {
         onStatusChanged: if (status === Loader.Error) deck.px6Detached = false
         sourceComponent: MediaDeckPxNativeDetachWindow {
             moduleName: "PX-6"
+            bareChassis: true
+            moveGrip: sideMixerReveal.item?.nativeMoveGrip ?? Qt.rect(0, 0, 0, 0)
+            dockSeat: deck.screen && deck.mixerControlsReady
+                ? Qt.rect(deck.screen.x + deck.margins.left + deck.mixerChassisOrigin,
+                          deck.screen.y + deck.dragScreenTop + sideMixerReveal.y,
+                          deck.sideMixerWidth, deck.sidecarChassisHeight)
+                : Qt.rect(0, 0, 0, 0)
             panelWidth: deck.sideMixerWidth
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
@@ -3883,6 +3890,20 @@ PanelWindow {
             readonly property real screenCenterX: mixerFacePanel.px6ScreenCenterX
             readonly property var channelSurface: mixerFacePanel.channelSurface
             readonly property var routeMenu: mixerFacePanel.px6RouteMenu
+            readonly property rect nativeMoveGrip: mixerFacePanel.nativeMoveGrip
+            Item {
+                // The invisible dock can receive Sway's post-grab re-entry
+                // before the native floating surface, since Hi-Fi is overlay.
+                visible: deck.px6Detached && (px6NativeHost.item?.nativeDockTracking ?? false)
+                x: nativeMoveGrip.x - 16
+                y: Math.max(0, nativeMoveGrip.y - 16)
+                width: nativeMoveGrip.width + 32
+                height: nativeMoveGrip.height + 32
+                HoverHandler {
+                    blocking: false
+                    onHoveredChanged: if (hovered) px6NativeHost.item?.notifyDockPointerReturn()
+                }
+            }
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -5033,6 +5054,11 @@ PanelWindow {
         id: moduleFace
         readonly property var channelSurface: px6ChannelLoader.item
         readonly property alias px6RouteMenu: px6Menu
+        // Move only from the engraving, not the screen, knobs or top jacks.
+        readonly property real nativeGripWidth: Math.min(moduleNameEtch.width, Math.round(moduleNameEtch.pixelSize * 3.2))
+        readonly property rect nativeMoveGrip: showsTransport ? Qt.rect(0, 0, 0, 0)
+            : Qt.rect(moduleNameEtch.x + moduleNameEtch.width - nativeGripWidth, moduleNameEtch.y,
+                nativeGripWidth, Math.max(0, Math.min(17, moduleNameEtch.height)))
         readonly property var takeTransport: recorderControls.item
         readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
         readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2

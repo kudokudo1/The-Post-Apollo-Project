@@ -35,7 +35,11 @@ class NativeDetachLabContract(unittest.TestCase):
         self.assertIn("FloatingWindow {", native)
         self.assertIn("detached.startSystemMove()", native)
         self.assertNotIn("drag.target:", native)
-        self.assertNotIn("swaymsg", native)
+        self.assertEqual(native.count("swaymsg"), 1)
+        self.assertIn('compositorGeometry.exec(["swaymsg", "-r", "-t", "get_tree"])', native)
+        self.assertIn("Qt.FramelessWindowHint", native)
+        self.assertIn("if (!moveTicket || !lostPointer || returned) return;", native)
+        self.assertIn("witnessId === body.id && distance <= 15", native)
         self.assertIn("PORTS STAY ON THE DECK", native)
         self.assertIn("maximumSize: minimumSize", native)
 
@@ -49,7 +53,7 @@ class NativeDetachLabContract(unittest.TestCase):
 
     def test_existing_audio_owners_not_forked_in_lab(self):
         self.assertEqual(lab.count("MediaDeckW {"), 1)
-        for name in ("Pipewire", "wpctl", "pw-link", "swaymsg"):
+        for name in ("Pipewire", "wpctl", "pw-link"):
             self.assertNotIn(name, native + lab)
 
 

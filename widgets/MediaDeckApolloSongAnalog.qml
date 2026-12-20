@@ -164,8 +164,6 @@ MediaDeckApolloSongCord {
                 angle: 0
                 barrelScale: sleeve.parent.connectorScale
                 tipVisible: !sleeve.parent.pinSeated || sleeve.parent.frame?.uprightPreview === true
-                hovered: sleeve.parent.gripHovered
-                held: sleeve.parent.gripPressed || sleeve.parent.mateInHand
             }
         }
     }

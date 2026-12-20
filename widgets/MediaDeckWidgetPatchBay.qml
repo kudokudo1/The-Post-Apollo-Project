@@ -233,6 +233,7 @@ PanelWindow {
         occupant: bay.speakerOutput ? localSpeaker.parked ? "" : homePlug
             : stockCord.endpointA.socketKey === socketId ? homePlug : ""
         speakerClear: bay.speakerOutput
+        layoutPassive: !bay.speakerOutput && !bay.detachedHardware && bay.widgetId !== "cpu-plus"
     }
 
     MediaDeckApolloSongAnalog {

@@ -30,12 +30,31 @@ The operation does not dispatch the plug release signal or call route owners.
 
 On startup only explicitly saved **My Default** is considered. The controller
 waits for actual output and stock ownership evidence. It can recreate a loose
-spawned roster, never attach a saved cable, claim an absent display, take over
+spawned roster or a verified passive attached addition, never claim an absent
+display, take over
 an existing gear session, or move a stock contact. If evidence does not arrive
 before the readiness deadline, the startup layout is kept and the Mixer
 reports why it did not restore. With no saved My Default, no startup write or
 restore is attempted. A saved selection and its named presets are never
 rewritten by a load or fallback.
+
+### Passive attached additions
+
+Missing spawned cords may also be recreated already seated when every changed
+contact is an exposed, vacant, exact passive visual socket on the original
+display and the audio graph is observed idle. This small opt-in currently
+covers designated ordinary widget analog OUT hardware and a limited USB visual
+allowlist; it excludes mic/speaker, system, Receiver, Hi-Fi and PX audio/data
+endpoints. The workspace preflights the whole addition set, provisionally
+claims exact saved head IDs and releases only those claims on failure or if
+audio becomes active before settlement. It never simulates a plug release.
+
+Automatic My Default uses that same guard; unready or conflicting contacts
+fall back without changing the saved file. Attached extras are still not
+removed by Factory or by a roster replacement: destruction currently releases
+their original claim before a rollback could restore it. Unplug them explicitly
+first, then apply. Replacing an existing attached cord with a different ID at
+the same socket is not attempted.
 
 Portable store/preview verification:
 

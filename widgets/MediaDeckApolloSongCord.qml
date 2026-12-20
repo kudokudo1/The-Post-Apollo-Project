@@ -145,9 +145,9 @@ PanelWindow {
     property var layoutCanFit: null
     property var layoutClaimsSnapshot: null
     property var layoutRestoreClaims: null
-    function layoutNewLooseFits() {
-        return [a,b].every(plug => !plug.socketKey && known({point:plug.restSeat})
-            && plug.layoutParkingFits(plug.restSeat,plug.restAngle));
+    function layoutNewRosterFits() {
+        return [a,b].every(plug => plug.socketKey ? plug.hasClaim && !!plug.fitted
+            : known({point:plug.restSeat}) && plug.layoutParkingFits(plug.restSeat,plug.restAngle));
     }
     function layoutMotionActive() { return a.layoutMoving || b.layoutMoving; }
     function makeVisualRestore(mode, ends) {

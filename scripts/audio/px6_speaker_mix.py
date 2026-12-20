@@ -18,7 +18,7 @@ from uuid import uuid4
 
 from media_deck_patch import Endpoint, assert_private_graph, command, graph, links, props
 
-STRIPS = ("rec", "lib", "rad", "wx", "emp", "sys")
+STRIPS = ("rec", "lib", "rad", "wx", "emp", "sys", "patch")
 PREFIX = "pa-patch-fixture-px6-"
 SPEAKER = PREFIX + "speaker"
 
@@ -43,7 +43,7 @@ def signature(item):
 
 
 class SpeakerMix:
-    """Own a disposable six-input bus, not the desktop's default speaker."""
+    """Own the six fixed strips and one assignable input, not the desktop's default speaker."""
 
     def __init__(self, *, session=None):
         if session is None:

@@ -143,7 +143,8 @@ PanelWindow {
     // A covered socket hides its head, not the attached cable or its claim.
     readonly property var route: a.cordEnd && b.cordEnd
         && (a.visible || b.visible || (known(a.cordEnd) && known(b.cordEnd)))
-        ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis) : null
+        ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis,
+            Cord.cordTension(a.cordEnd.point, b.cordEnd.point, Math.min(a.tension, b.tension))) : null
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible
@@ -306,7 +307,9 @@ PanelWindow {
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
         readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
-        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted || launcherHandle
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
+        property real previewTension: 0
+        readonly property real tension: pulled ? previewTension : fitted ? 1 : 0 || launcherHandle
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.
         readonly property point hitTip: grip.context?.tip ?? restSeat
@@ -337,6 +340,7 @@ PanelWindow {
         onPullArmed: {
             reelMotion.stop();
             cordTrace.stop();
+            previewTension = 0;
             launcherPickup = launcherHandle;
             pickupContact = launcherHandle ? launcherMouth : null;
             evidenceAtPickup = lead.pickupEvidence?.(headId) ?? null;
@@ -370,6 +374,8 @@ PanelWindow {
                     sweptContact ? grip.candidate?.id : null) : null;
             const magnet = direct ?? swept;
             const candidate = magnet ? {id:magnet.key, angle:socketAngle(magnet)} : null;
+            previewTension = magnet ? 1 : approach
+                ? Cord.snapTension(Math.hypot(probe.x-approach.seat.x,probe.y-approach.seat.y)) : 0;
             sweptContact = !!swept;
             lastProbe = probe;
             lastHand = point;
@@ -382,6 +388,7 @@ PanelWindow {
             const returnsToLauncher = pickupContact && !release?.candidate
                 && Cord.returnedToLauncher(_position, pickupContact);
             pickupContact = null;
+            previewTension = 0;
             let commitDrop = !!release && !returnsToLauncher;
             if (commitDrop && lead.allowDrop)
                 commitDrop = lead.allowDrop(headId, release.candidate?.id ?? "", evidenceAtPickup) === true;

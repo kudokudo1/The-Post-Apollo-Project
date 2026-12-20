@@ -1,4 +1,4 @@
-"""Disposable first proof of a separate PX-6 CUE bus; never imported by the desktop."""
+"""Shared exact stereo CUE taps for the PX-6 session and disposable witness."""
 from __future__ import annotations
 
 from contextlib import ExitStack
@@ -11,23 +11,22 @@ import time
 from hifi_deck_out import CHANNELS, LINK, PORT, process_client, serial, sink, stop
 from media_deck_patch import assert_private_graph, ports
 from px6_speaker_mix import PREFIX, node, signature
-from px6_speaker_session import exact_sink
+from px6_speaker_session import LIVE_PREFIX, exact_sink
 
 
 TRACKS = {"recorder": "rec", "library": "lib", "radio": "rad",
           "weather": "wx", "empress": "emp", "system": "sys"}
 
 
-class PrivateCue:
+class CueTap:
     """Tap the authenticated MAIN mix or explicitly selected pre-fader strips."""
 
     def __init__(self, graph, mix, main, *, output_serial, source, tracks=(), level=1):
-        assert_private_graph()
+        if not mix.session or main.mix is not mix:
+            raise ValueError("CUE requires the same owned mixer session")
         if any(graph.env.get(k) != os.environ.get(k) for k in
                ("PIPEWIRE_RUNTIME_DIR", "XDG_RUNTIME_DIR", "PIPEWIRE_REMOTE")):
-            raise ValueError("CUE must use the same isolated graph")
-        if not mix.session or not mix.session.fixture or mix.prefix != PREFIX or main.mix is not mix:
-            raise ValueError("CUE requires the private PX-6 mix")
+            raise ValueError("CUE must use the same graph as the mixer")
         if type(output_serial) is not int or output_serial < 1 or output_serial == main.serial:
             raise ValueError("Select a separate exact CUE output, not MAIN")
         if not ((source == "main" and not tracks)
@@ -49,14 +48,14 @@ class PrivateCue:
         return level
 
     def loop_names(self, source):
-        name = PREFIX + "cue-" + self.token + "-" + source
+        name = self.mix.prefix + "cue-" + self.token + "-" + source
         return name + "-capture", name + "-playback"
 
     def inspect(self):
         snapshot = self.graph.snapshot()
         if not self.main.ready():
             raise ValueError("MAIN session or exact current MAIN output is no longer present")
-        dest = exact_sink(snapshot, self.output_serial, fixture=True)
+        dest = exact_sink(snapshot, self.output_serial, fixture=self.mix.session.fixture)
         if signature(dest) == self.main.dest:
             raise ValueError("CUE cannot use MAIN output")
         targets = ports(snapshot, dest["id"], "in")
@@ -129,7 +128,9 @@ class PrivateCue:
                 try:
                     self.pins, commands, _, existing, live = self.inspect()
                     break
-                except RuntimeError:
+                except (RuntimeError, ValueError) as exc:
+                    if isinstance(exc, ValueError) and str(exc) != 'both independent stereo ports are required':
+                        raise
                     time.sleep(.035)
             else:
                 raise ValueError("Private CUE stereo taps did not appear")
@@ -188,3 +189,18 @@ class PrivateCue:
     def __exit__(self, *_):
         self.stack.close()
         self.handle = self.pins = None
+
+
+class PrivateCue(CueTap):
+    def __init__(self, graph, mix, main, **kwargs):
+        assert_private_graph()
+        if not mix.session or not mix.session.fixture or mix.prefix != PREFIX:
+            raise ValueError("CUE requires the private PX-6 mix")
+        super().__init__(graph, mix, main, **kwargs)
+
+
+class OwnedCue(CueTap):
+    def __init__(self, graph, mix, main, **kwargs):
+        if not mix.session or mix.session.fixture or mix.prefix != LIVE_PREFIX:
+            raise ValueError("CUE requires the foreground PX-6 session")
+        super().__init__(graph, mix, main, **kwargs)

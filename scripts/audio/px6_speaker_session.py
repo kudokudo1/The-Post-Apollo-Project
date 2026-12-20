@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import fcntl
 import json
 import os
@@ -229,13 +229,23 @@ def main():
     def stop(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "media"))
+    from px6_cue_control import CueControl
+    from hifi_deck_out import Graph
     try:
         with (session.exclusive(), SpeakerMix(session=session) as mix,
-              SpeakerOutput(mix, args.output_serial) as speaker, PinnedSources(mix, args.source) as inputs):
+              SpeakerOutput(mix, args.output_serial) as speaker, PinnedSources(mix, args.source) as inputs, ExitStack() as optional):
             mix._publish(output=str(args.output_serial))
             print("PX-6 connected. Choose a PX-6 input in each source's output settings.", flush=True)
+            try:
+                cue = optional.enter_context(CueControl(Graph(os.environ.copy()), mix, speaker))
+            except OSError:
+                cue = None  # a stale or inaccessible CUE endpoint must not affect MAIN
             while speaker.ready() and inputs.ready() and all(p.poll() is None for p in mix.processes.values()):
-                time.sleep(.5)
+                if cue is not None:
+                    cue.tick()
+                time.sleep(.25 if cue is not None and cue.client is not None else .5)
             raise RuntimeError("an input or output route disconnected; the PX-6 session was stopped")
     except KeyboardInterrupt:
         return

@@ -97,6 +97,18 @@
       "label": "PX-6 Empress control"
     },
     {
+      "id": "px6:cue-out",
+      "direction": "out",
+      "signal": "stereo",
+      "label": "PX-6 CUE Out"
+    },
+    {
+      "id": "px6:cue-monitor-in",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "PX-6 CUE Monitor Input"
+    },
+    {
       "id": "px6:main-mix-out",
       "direction": "out",
       "signal": "stereo",

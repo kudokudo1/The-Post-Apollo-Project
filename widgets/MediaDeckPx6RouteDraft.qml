@@ -13,6 +13,8 @@ QtObject {
     property string auxTap: "post"
     property int auxLevel: 0
     property var auxSends: ({})
+    property bool cuePickerOpen: false
+    property var cueMonitor: null
     readonly property string outputStatus: "NOT WIRED"
     signal cueSettingsEdited(string outputSerial, string kind, var trackIds, real level)
     signal auxSettingsEdited(string outputSerial, string tap, real level, var sends)

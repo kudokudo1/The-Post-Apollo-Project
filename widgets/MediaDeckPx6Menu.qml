@@ -32,14 +32,18 @@ Item {
     readonly property var routeRows: {
         if (!routes) return [];
         switch (page) {
-        case "cue": return ["SOURCE", "LEVEL", "OUT", routes.outputStatus];
+        case "cue": return ["SOURCE", "LEVEL", "OUT", routes.cueMonitor?.status ?? routes.outputStatus];
         case "aux": return ["SEND", "LEVEL", "PRE/POST", "OUT", routes.outputStatus];
         case "cue-source": return ["MAIN", "TRACKS"];
         case "cue-tracks": return routes.labels.map((label, i) =>
             (routes.cueTracks.includes(routes.ids[i]) ? "+ " : "  ") + label);
         case "aux-sends": return routes.labels;
         case "aux-tap": return ["PRE", "POST"];
-        case "cue-out": return ["NO OUTPUT", routes.outputStatus];
+        case "cue-out": {
+            const monitor = routes.cueMonitor;
+            if (!monitor?.choices.length) return ["NO OUTPUT", monitor?.status ?? routes.outputStatus];
+            return monitor.choices.map(device => (device.serial === monitor.selected ? "+ " : "") + device.name);
+        }
         case "aux-out": return ["NO OUTPUT", routes.outputStatus];
         case "cue-level": case "aux-level": case "aux-send":
             return [routeValue + "%", "PUSH SAVE"];
@@ -48,7 +52,7 @@ Item {
     }
     readonly property bool routeRoot: page === "cue" || page === "aux"
     readonly property bool routeEditable: page === "cue-level" || page === "aux-level" || page === "aux-send"
-    readonly property bool routeStatic: page === "cue-out" || page === "aux-out"
+    readonly property bool routeStatic: page === "aux-out" || (page === "cue-out" && !routes?.cueMonitor?.choices.length)
     readonly property int routeSelectable: routeStatic ? 0
         : routeEditable ? 1
         : routeRows.length - (routeRoot ? 1 : 0)
@@ -56,7 +60,7 @@ Item {
         ? Math.max(0, Math.min(routeIndex - 1, routeSelectable - 3))
         : Math.max(0, Math.min(routeIndex - 2, routeRows.length - 4))
     readonly property var visibleRouteRows: routeRoot
-        ? routeRows.slice(routeOffset, routeOffset + 3).concat([routes.outputStatus])
+        ? routeRows.slice(routeOffset, routeOffset + 3).concat([routeFamily === "cue" ? routes.cueMonitor?.status ?? routes.outputStatus : routes.outputStatus])
         : routeRows.slice(routeOffset, routeOffset + 4)
     readonly property string routeTitle: ({
         "cue": "CUE", "cue-source": "CUE SRC", "cue-tracks": "CUE TRACK",
@@ -116,7 +120,8 @@ Item {
             if (page === "aux-send") routes.setAuxSend(routes.ids[auxChannel], routeValue);
             else routes.setRouteLevel(routeFamily, routeValue);
             backRoute();
-        } else if (routeStatic) backRoute();
+        } else if (page === "cue-out" && !routeStatic) routes.cueMonitor.pick(routeIndex);
+        else if (routeStatic) backRoute();
     }
     function reset() {
         page = "home";

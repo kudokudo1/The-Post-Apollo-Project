@@ -351,6 +351,28 @@ PanelWindow {
         presentedFrame = {key, first, second, route: path};
     }
     readonly property var route: paintPoseKey ? presentedFrame?.route ?? null : null
+    // The full drape is still coalesced. For a docked seat move, weld the
+    // painted Bezier to the same current joint the actual sleeve uses, so
+    // a pending layout/route update cannot pull the wire out of the plug.
+    readonly property var dockedPaintRoute: {
+        const r=route;
+        if (!r || Array.isArray(r) || captured || a.nativeSeat || b.nativeSeat) return r;
+        const weldA=a.fitted && a.paintHead, weldB=b.fitted && b.paintHead;
+        if (!weldA && !weldB) return r;
+        const da=weldA ? {x:a.seatedPaintFrame.junction.x-r.a.x,y:a.seatedPaintFrame.junction.y-r.a.y} : {x:0,y:0};
+        const db=weldB ? {x:b.seatedPaintFrame.junction.x-r.b.x,y:b.seatedPaintFrame.junction.y-r.b.y} : {x:0,y:0};
+        const old=presentedFrame?.first;
+        if (factoryHangsStraight && a.fitted && b.floatingEnd && !b.parked && old
+                && !b.looseHome && a.lipPaintDelta) {
+            // A factory hanger moves with its deck until explicitly parked.
+            db.x=da.x; db.y=da.y;
+        }
+        if (!(da.x || da.y || db.x || db.y)) return r;
+        const center={x:(da.x+db.x)*.5,y:(da.y+db.y)*.5};
+        const at=(p,d)=>({x:p.x+d.x,y:p.y+d.y});
+        return {a:at(r.a,da),c0:at(r.c0,da),c1:at(r.c1,center),mid:at(r.mid,center),
+            c2:at(r.c2,center),c3:at(r.c3,db),b:at(r.b,db)};
+    }
     readonly property bool traceLight: (cordTrace.running && (!cordTrace.boundSocket
             || traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
         || (traceRequested && a.hasClaim && b.hasClaim)
@@ -367,7 +389,7 @@ PanelWindow {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible
         z: -1
-        readonly property var rope: lead.nativeWeld?.rest ?? lead.route
+        readonly property var rope: lead.nativeWeld?.rest ?? lead.dockedPaintRoute
         readonly property var crop: Cord.bounds(rope, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(rope,x,y)
@@ -618,8 +640,26 @@ PanelWindow {
         // A seated sleeve belongs to the real socket's current paint pose.
         // The deferred spline still shares its own coherent sample and only
         // held/loose art follows that sample to stay with the moving rope.
-        readonly property var presentedHeadFrame: !pulled && !!fitted ? headFrame
-            : (isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame
+        readonly property var lipPaintDelta: !pulled && fitted && paintHead && !nativeSeat
+            && fitted.paintedJointItem && fitted.insertionLip
+            ? fitted.paintedJointOwner?.seatedPaintDelta(fitted.paintedJointItem,fitted.insertionLip)
+            : null
+        function rebaseWeld(frame,dx,dy) {
+            return dx || dy ? Object.assign({},frame,{
+                front: Qt.point(frame.front.x+dx,frame.front.y+dy),
+                junction: Qt.point(frame.junction.x+dx,frame.junction.y+dy)
+            }) : frame;
+        }
+        readonly property var seatedPaintFrame: lipPaintDelta
+            ? rebaseWeld(headFrame,lipPaintDelta.x,lipPaintDelta.y) : headFrame
+        readonly property var presentedHeadFrame: {
+            if (!pulled && fitted) return seatedPaintFrame;
+            const frame=(isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame;
+            const adjusted=!isFirst && lead.factoryHangsStraight && floatingEnd && !parked && !looseHome
+                && !lead.captured && a.lipPaintDelta && lead.dockedPaintRoute && lead.route;
+            return adjusted ? rebaseWeld(frame,lead.dockedPaintRoute.b.x-lead.route.b.x,
+                lead.dockedPaintRoute.b.y-lead.route.b.y) : frame;
+        }
         onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
         readonly property var nativeSeat: hasClaim && !pulled && paintHead ? fitted?.nativeHeadSeat : null

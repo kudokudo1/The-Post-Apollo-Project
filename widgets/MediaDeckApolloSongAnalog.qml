@@ -147,8 +147,7 @@ MediaDeckApolloSongCord {
                 tip: Qt.point(sleeve.width / 2, 0)
                 angle: 0
                 barrelScale: sleeve.parent.connectorScale
-                tipVisible: !sleeve.parent.pinSeated
-                pinClipY: sleeve.parent.frame?.pinClipY ?? -7
+                tipVisible: !sleeve.parent.pinSeated || sleeve.parent.frame?.uprightPreview === true
                 hovered: sleeve.parent.gripHovered
                 held: sleeve.parent.gripPressed || sleeve.parent.mateInHand
             }

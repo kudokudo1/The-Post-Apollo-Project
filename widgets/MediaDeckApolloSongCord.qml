@@ -25,11 +25,10 @@ PanelWindow {
     property string switchName: cordId + "PatchCordChannelMode"
     property real headWidth: 27
     property real headLength: 62
-    property real pointerDepth: headLength - 3
+    readonly property real pointerDepth: drawDepth
     property real drawDepth: headLength - 5
     property real artPivot: 1
     property real artAngleOffset: -180
-    property bool rigidDrag: true
     property real firstLooseAngle: 180
     property real secondLooseAngle: 180
     property real minimumScale: .6
@@ -270,30 +269,20 @@ PanelWindow {
         readonly property var fitted: lead.portPolicy?.seated(socketKey, headId) ?? null
         readonly property var initial: lead.portPolicy?.firstOpen(lead.initialSocket) ?? null
         readonly property var factoryLooseMouth: !isFirst ? lead.factoryLauncher : null
+        readonly property var closedLooseOrigin: !isFirst ? lead.defaultLooseLauncher?.a : null
         onFactoryLooseMouthChanged: rememberLooseHome()
-        property var savedLooseHome: null
+        onClosedLooseOriginChanged: rememberLooseHome()
+        property var savedLoosePose: null
         function rememberLooseHome() {
-            const origin = factoryLooseMouth?.point ?? initial?.seat;
-            if (!looseHome && !savedLooseHome && origin && !socketKey)
-                savedLooseHome = Qt.point(Math.max(16, Math.min(lead.outputWidth - 24,
-                    origin.x + (origin.x > lead.outputWidth*.5 ? -1 : 1)*60*lead.scaleFactor)),
-                    Math.max(sleeveLength+5, Math.min(lead.outputHeight-5,
-                        origin.y + (factoryLooseMouth?.outward.y ?? -1)*36*lead.scaleFactor)));
+            const origin = factoryLooseMouth?.point ?? initial?.seat ?? closedLooseOrigin;
+            if (!looseHome && !savedLoosePose && origin && !socketKey && !parked && !grip.active)
+                savedLoosePose = Cord.looseHang(origin, lead.sourceScreen, sleeveLength, sleeveWidth);
         }
         onInitialChanged: rememberLooseHome()
-        readonly property var looseRetreat: !isFirst && !socketKey && !parked ? lead.defaultLooseLauncher : null
-        readonly property real retreatAngle: looseRetreat && looseRetreat.c3.x > looseRetreat.b.x ? -90 : 90
-        readonly property point retreatSeat: {
-            if (!looseRetreat) return Qt.point(-1,-1);
-            const axis = steering.normal(retreatAngle);
-            return Qt.point(looseRetreat.b.x - axis.x * paintedCordJoin,
-                            looseRetreat.b.y - axis.y * paintedCordJoin);
-        }
         readonly property point restSeat: fitted?.seat ?? (launcherHandle ? launcherSeat : parked ? grip.parkedPose.tip
-            : looseRetreat ? retreatSeat : looseHome ?? savedLooseHome ?? (initial
-                ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
-                : Qt.point(-1,-1)))
-        readonly property real restAngle: launcherHandle ? launcherAngle : !fitted && parked ? grip.parkedPose.angle : looseRetreat ? retreatAngle : socketAngle(fitted)
+            : looseHome ?? (savedLoosePose ? Qt.point(savedLoosePose.tip.x,savedLoosePose.tip.y) : Qt.point(-1,-1)))
+        readonly property real restAngle: launcherHandle ? launcherAngle : !fitted && parked ? grip.parkedPose.angle
+            : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
         readonly property point seat: pulled ? grip.tip : restSeat
         readonly property real drawAngle: pulled ? grip.angle : restAngle
         readonly property point axis: steering.normal(drawAngle)
@@ -317,7 +306,7 @@ PanelWindow {
         width: hitBox.width
         height: hitBox.height
         visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted || launcherHandle)))
-        readonly property bool pickedOrPaintable: pulled || (parked || launcherHandle || !!looseRetreat || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
+        readonly property bool pickedOrPaintable: pulled || (parked || launcherHandle || !!looseHome || !!savedLoosePose || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.portPolicy?.busy()
@@ -334,6 +323,8 @@ PanelWindow {
         Keys.onSpacePressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
         Accessible.name: (isFirst ? lead.firstAccessibilityLabel : lead.secondAccessibilityLabel)
             || lead.endpointLabel + " " + (isFirst ? "one" : "two")
+        property point grabNeckOffset
+        property var lastRawHand: null
         onPullArmed: {
             reelMotion.stop();
             cordTrace.stop();
@@ -342,6 +333,10 @@ PanelWindow {
             evidenceAtPickup = lead.pickupEvidence?.(headId) ?? null;
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
+            // Remember the material cord junction before moving either art
+            // or hit geometry. That same junction follows the hand as it turns.
+            grabNeckOffset = Qt.point(tail.x-pullOrigin.x, tail.y-pullOrigin.y);
+            lastRawHand = null;
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
@@ -351,15 +346,10 @@ PanelWindow {
         onPullMoved: delta => {
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
             lead.cableHeadMoved(headId, evidenceAtPickup);
-            const pressedSeat = grip.context.tip;
-            const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
-            // The connector policy supplies the exact contact tip. A free
-            // analog head turns at the hand; the wider sleeve stays rigid.
-            const raw = Qt.point(Math.max(sleeveWidth/2,Math.min(lead.outputWidth-sleeveWidth/2,pressedSeat.x+delta.x)),
-                Math.max(4,Math.min(lead.outputHeight-4,pressedSeat.y+delta.y)));
-            const state = grip.sample(delta, point, {depth:reliefJoin,
-                rigidTip:lead.rigidDrag ? raw : null, canFit:false});
-            const probe = lead.rigidDrag ? raw : state.contact;
+            const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
+            const point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
+            const state = grip.sample(delta, point, {depth:reliefJoin, canFit:false});
+            const probe = state.contact;
             const approach = lead.portPolicy?.homeNeck?.(point, headId, 26)
                 ?? lead.portPolicy?.nearest(probe, headId, 26) ?? null;
             const direct = lead.portPolicy?.homeNeck?.(point, headId, 13)
@@ -373,7 +363,8 @@ PanelWindow {
             sweptContact = !!swept;
             lastProbe = probe;
             lastHand = point;
-            grip.aim({point, rigidTip:lead.rigidDrag ? raw : null,
+            lastRawHand = rawHand;
+            grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
         }
@@ -389,8 +380,8 @@ PanelWindow {
             evidenceAtPickup = null;
             if (commitDrop) {
                 grip.settle(release, {commit: candidate => {
-                    const retained = !sweptContact || (lastHand
-                        && Math.hypot(_position.x - lastHand.x, _position.y - lastHand.y) <= 8);
+                    const retained = !sweptContact || (lastRawHand
+                        && Math.hypot(_position.x - lastRawHand.x, _position.y - lastRawHand.y) <= 8);
                     socketKey = lead.portPolicy?.commit(retained ? candidate?.id ?? "" : "",
                         headId, _position) ?? "";
                     return !!socketKey;

@@ -2,6 +2,20 @@
 
 // Endpoints are painted neck centers and outward unit vectors in one
 // coordinate space. A hidden end supplies a case-entry point instead.
+// A new loose mate hangs down from its real owner before it is ever
+// placed by hand. Choose an upward fallback only when the output ends.
+function looseHang(origin, screen, sleeve, span) {
+    if (!origin || !screen || ![origin.x,origin.y,screen.width,screen.height,sleeve,span].every(Number.isFinite)
+            || origin.x < 0 || origin.y < 0 || screen.width < span+12 || screen.height < sleeve+12) return null;
+    const gap = Math.max(18, span*.8), side = origin.x > screen.width/2 ? -1 : 1;
+    const x = Math.max(span/2+6, Math.min(screen.width-span/2-6, origin.x + side*gap));
+    const fall = Math.max(92, sleeve*2.6 + 34);
+    const down = Math.min(screen.height-8, origin.y+fall);
+    if (down-origin.y >= sleeve*.7 + 14)
+        return {tip:{x,y:Math.max(sleeve+6,down)}, angle:180};
+    return {tip:{x,y:Math.max(6,Math.min(screen.height-sleeve-6,origin.y-Math.max(26,sleeve*.6)))},angle:0};
+}
+
 function solve(a, aOut, b, bOut) {
     if (!a || !b || ![a.x, a.y, b.x, b.y].every(Number.isFinite))
         return null;

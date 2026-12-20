@@ -43,8 +43,9 @@ PanelWindow {
         intersection: Intersection.Combine
     }
     MediaDeckVisualPatchRegistry { id: steering }
-    readonly property var route: a.visible && b.visible
-        ? Cord.solve(a.tail,a.axis,b.tail,b.axis) : null
+    // A covered socket hides its head, not the attached cable or its claim.
+    readonly property var route: (a.visible || b.visible) && a.cordEnd && b.cordEnd
+        ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis) : null
     MediaDeckRubberLead {
         objectName: "mediaDeckDigitalRubberLead"
         z: -1
@@ -67,19 +68,41 @@ PanelWindow {
         property string socketKey: ""
         property bool parked: false
         property point parkedSeat
+        property real parkedAngle: 0
+        property var lastCoveredEnd: null
+        readonly property bool hasClaim: !!socketKey && lead.registry?.claims?.[socketKey] === headId
+        function rememberFitted() {
+            if (!fitted || pulled) return;
+            lastCoveredEnd = {key:socketKey, screen:lead.sourceScreen,
+                point:Qt.point(fitted.seat.x, Math.max(2, fitted.seat.y - 2)),
+                axis:Qt.point(0,-1)};
+        }
+        onFittedChanged: rememberFitted()
+        Component.onCompleted: { rememberFitted(); rememberLooseHome(); }
+        readonly property var cordEnd: visible ? {point:tail, axis}
+            : hasClaim && lastCoveredEnd?.key === socketKey && lastCoveredEnd.screen === lead.sourceScreen
+                ? lastCoveredEnd : null
         property point startSeat
         property point movingSeat
         property var magnet: null
         property var approach: null
         readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
         readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c") ?? null
+        property var savedLooseHome: null
+        function rememberLooseHome() {
+            if (!looseHome && !savedLooseHome && initial && !socketKey)
+                savedLooseHome = Qt.point(Math.min(lead.width - 27*lead.scaleFactor,
+                    initial.seat.x + 45*lead.scaleFactor), initial.seat.y - 40*lead.scaleFactor);
+        }
+        onInitialChanged: rememberLooseHome()
         readonly property point seat: pulled ? (magnet?.seat ?? movingSeat)
-            : fitted?.seat ?? (parked ? parkedSeat : looseHome ?? (initial
+            : fitted?.seat ?? (parked ? parkedSeat : looseHome ?? savedLooseHome ?? (initial
                 ? Qt.point(Math.min(lead.width-width,initial.seat.x + width*1.65),initial.seat.y-height*.65)
                 : Qt.point(-1,-1)))
         property var motion: null
         property real freeAim: 0
-        readonly property real wantedAngle: pulled && !approach ? freeAim : 0
+        readonly property real wantedAngle: pulled ? (approach ? 0 : freeAim)
+            : !fitted && parked ? parkedAngle : 0
         property real drawAngle: wantedAngle
         Behavior on drawAngle { RotationAnimation { duration: 85; direction: RotationAnimation.Shortest } }
         readonly property point axis: Qt.point(Math.sin(drawAngle * Math.PI / 180),
@@ -93,7 +116,9 @@ PanelWindow {
         y: seat.y-height
         width: 27 * lead.scaleFactor
         height: 62 * lead.scaleFactor
-        visible: (parked || !!looseHome || !!initial) && (socketKey === "" || !!fitted) && x>=0 && y>=0
+        visible: (pickedOrPaintable && (!socketKey || !!fitted || pulled))
+        readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial)
+            && x+width>0 && x<lead.width && y+height>0 && y<lead.height
         enabled: visible
         pickupAllowed: lead.captured===null && !lead.registry?.activeHead
         pointerSpace: lead.contentItem
@@ -115,12 +140,16 @@ PanelWindow {
             magnet=lead.registry?.nearest(movingSeat,"usb-c",headId) ?? null;
         }
         onPullEnded: (_position,dropped) => {
+            const releaseAngle = drawAngle;
+            const releaseSeat = magnet?.seat ?? movingSeat;
             if (lead.captured===plug) lead.captured=null;
             if (lead.registry?.activeHead === headId) lead.registry.activeHead = "";
             if (dropped) {
-                socketKey=lead.registry?.drop(movingSeat,"usb-c",headId) ?? "";
+                socketKey=lead.registry?.commit(magnet?.key ?? "", "usb-c", headId) ?? "";
                 parked=!socketKey;
-                parkedSeat=movingSeat;
+                parkedSeat=releaseSeat;
+                parkedAngle=releaseAngle;
+                rememberFitted();
             }
             magnet=null; approach=null;
         }

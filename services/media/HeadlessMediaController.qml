@@ -134,7 +134,7 @@ Scope {
         return true;
     }
 
-    function startRequest(action, args, expected, target, quiet = false) {
+    function startRequest(action, args, expected, target, quiet = false, opticalSeat = false) {
         if (commandProcess.running || activeRequest || !permittedRoute)
             return false;
         const argv = [
@@ -148,6 +148,7 @@ Scope {
             argv.push("--owned-hifi");
             if (ownedHifiPeer) argv.push("--owned-hifi-peer",ownedHifiPeer);
         }
+        if (opticalSeat) argv.push("--optical-seat");
         if (expected)
             argv.push("--expect-owner-epoch", expected.epoch, "--expect-generation", String(expected.generation));
         argv.push(action);
@@ -336,6 +337,54 @@ Scope {
         if (typeof url !== "string" || !url.startsWith("https://"))
             return false;
         return issue("load", ["--source", "direct-stream", "--uri", url]);
+    }
+
+    function isOpticalWav(ref) {
+        return ref?.source === "local-mpd" && ref.kind === "track"
+            && typeof ref.id === "string" && ref.id.length <= 4096 && ref.id.length > 4
+            && !ref.id.includes("://") && !ref.id.split("/").includes("..")
+            && !/[\r\n]/.test(ref.id) && /\.wav$/i.test(ref.id);
+    }
+    function opticalLeaseHere(lease) {
+        return !!(lease && ownedHifiRoute && !ownedDeckRadioRoute && permittedRoute && !errorText
+            && routeKey === lease.route && ownerStamp(snapshot)?.epoch === lease.epoch
+            && isOpticalWav(lease.ref) && /^[0-9]+$/.test(lease.queueId));
+    }
+    function opticalLoadedMatches(lease) {
+        const target = playTarget(snapshot);
+        return opticalLeaseHere(lease) && target?.source === lease.ref.source
+            && target.id === lease.ref.id && target.queueId === lease.queueId;
+    }
+    function opticalCurrentMatches(lease) {
+        const session = snapshot?.session, item = session?.current;
+        return opticalLeaseHere(lease) && session?.observed === true && session.ownedByController === true
+            && ["play","pause"].includes(session.state) && String(item?.queueId ?? "") === lease.queueId
+            && item?.ref?.source === lease.ref.source && item.ref.id === lease.ref.id;
+    }
+    function canCueOpticalWav(ref) {
+        return ownedHifiRoute && !ownedDeckRadioRoute && permittedRoute && !errorText
+            && !activeRequest && !commandProcess.running && !queuedIntent && !!ownerStamp(snapshot)
+            && snapshot?.session?.observed === true && ["stop","unloaded"].includes(playbackState)
+            && isOpticalWav(ref);
+    }
+    function cueOpticalWav(ref) {
+        return canCueOpticalWav(ref)
+            && startRequest("load", ["--uri",ref.id,"--source","local-mpd"],ownerStamp(snapshot),null,false,true);
+    }
+    function canOpticalTransport(action,lease) {
+        if (!opticalLeaseHere(lease) || activeRequest || commandProcess.running || queuedIntent
+                || snapshot?.session?.observed !== true) return false;
+        if (action === "play") return opticalLoadedMatches(lease)
+            && (["stop","unloaded"].includes(playbackState) || opticalCurrentMatches(lease));
+        return ["pause","stop","rewind5","forward5"].includes(action)
+            && opticalCurrentMatches(lease) && (action !== "pause" || playbackState === "play");
+    }
+    function opticalTransport(action,lease) {
+        if (!canOpticalTransport(action,lease)) return false;
+        const seconds = action === "rewind5" ? ["-5"] : action === "forward5" ? ["5"] : [];
+        const command = seconds.length ? "seek" : action;
+        return startRequest(command,seconds,ownerStamp(snapshot),
+            {stageId:"",queueId:lease.queueId,source:lease.ref.source,id:lease.ref.id},false,true);
     }
 
     function transport(action) {

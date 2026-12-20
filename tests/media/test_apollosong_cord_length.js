@@ -39,3 +39,21 @@ test("full reach is taut, doesn't add handling loops, and leaves a valid shorter
     assert.ok(taut.c0.y>anchor.y);
     assert.ok(taut.c3.y>far.y);
 });
+
+
+test("a fully loose moving lay stays on the same side through the gravity flip", () => {
+    const a = p(420,400), target = 325;
+    let last, side = 0;
+    for (let k = 0; k <= 720; k++) {
+        const t = k * Math.PI / 360;
+        const b = p(a.x + 160*Math.cos(t), a.y + 160*Math.sin(t));
+        const lay = ctx.drape(ctx.solve(a,v,b,v),target,1366,980,side);
+        assert.ok(lay.slackSide);
+        if (last) {
+            assert.equal(lay.slackSide,side);
+            assert.ok(Math.hypot(lay.mid.x-last.mid.x,lay.mid.y-last.mid.y)<6);
+        }
+        tolerance(ctx.routeLength(lay),target);
+        last = lay; side = lay.slackSide;
+    }
+});

@@ -16,12 +16,15 @@ QtObject {
     function nearest(p, kind, head, limit = 13) {
         return Policy.nearest(rows, claims, p, kind, head, limit);
     }
-    function drop(p, kind, head) {
-        const socket = nearest(p, kind, head);
+    function commit(key, kind, head) {
+        const socket = key ? Policy.admitted(rows, claims, key, kind, head) : null;
         const next = Policy.unseat(claims, head);
         if (socket) next[socket.key] = head;
         claims = next;
         return socket?.key ?? "";
+    }
+    function drop(p, kind, head) {
+        return commit(nearest(p, kind, head)?.key ?? "", kind, head);
     }
     function release(head) { claims = Policy.unseat(claims, head); }
 }

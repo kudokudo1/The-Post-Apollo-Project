@@ -918,10 +918,10 @@ Item {
                 exposedGrabOutline: true
                 socketDiameterReduction: 4
                 anchors.centerIn: parent
-                // Keep the original mirrored layout registration when the
-                // socket paint is drawn closer to its center.
+                // Mirror the painted socket backing to the track bevel,
+                // not the larger invisible tuner layout footprint.
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
-                    - socketLayoutRight + resultSlider.insetOuterOverhang
+                    - socketPaintRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && (bay.discovery || bay.deckHost.transportMode === "mpd")
                     && bay.browserRows.length > 0 && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {

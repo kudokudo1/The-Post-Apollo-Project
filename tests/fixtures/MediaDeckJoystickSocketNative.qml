@@ -66,8 +66,8 @@ ShellRoot {
             if (localPhase === 0 || localPhase === 1) {
                 if (js.socketLit || js.dragging || js.dx !== 0 || js.dy !== 0) return;
                 if (localPhase === 0) witness.center = r;
-                else if (!witness.check(r.x===witness.center.x && r.y===witness.center.y,
-                        "native center stays fixed with old and new diameters")) return;
+                else if (!witness.check(Math.abs(r.x - witness.center.x + 2) < .02 && r.y===witness.center.y,
+                        "larger backing shifts center left 2px and keeps its outer edge fixed")) return;
                 witness.capturing = true;
                 const suffix = deck.panelWidth + "-" + (witness.baseline ? "before" : "after");
                 if (!js.grabToImage(result => {

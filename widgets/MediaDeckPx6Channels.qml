@@ -9,6 +9,9 @@ Item {
     id: bank
     required property bool monitoring
     property bool keepHardwareVisible: false
+    property bool patchActive: false
+    readonly property string patchTicket: speakerMix.patchTicket
+    readonly property var patchAudio: speakerMix.nodeFor("patch")?.audio ?? null
     property int meterRangeFloor: -42
     property int meterBrightness: 100
     property bool showEqPresets: false
@@ -151,7 +154,7 @@ Item {
     readonly property var channels: showHardware
         ? (hasRecorderChannel ? ["recorder", "library", "radio", "weather", "empress", "system"]
             : ["library", "radio", "weather", "empress", "system"]) : []
-    readonly property real screenRowHeight: readout.height / (channels.length + 1)
+    readonly property real screenRowHeight: readout.height / (channels.length + (patchTicket ? 2 : 1))
 
     Item {
         id: standaloneReadout
@@ -165,7 +168,7 @@ Item {
         objectName: "mediaDeckPx6MicrophoneStatus"
         y: Math.round(bank.channels.length * bank.screenRowHeight)
         width: parent.width
-        height: parent.height - y
+        height: bank.screenRowHeight
         visible: bank.showHardware && height >= 8
         clip: true
         Accessible.role: Accessible.Indicator
@@ -184,6 +187,58 @@ Item {
             color: Colors.cyan
             opacity: bank.microphoneStatus === "ready" ? 1 : 0.58
             font.pixelSize: parent.width < 34 ? 6 : 8
+        }
+    }
+
+    Item {
+        parent: bank.readout
+        objectName: "mediaDeckPx6PatchReadout"
+        y: Math.round((bank.channels.length + 1) * bank.screenRowHeight)
+        width: parent.width
+        height: parent.height - y
+        visible: bank.showHardware && bank.patchTicket !== "" && height >= 8
+        Accessible.role: Accessible.Button
+        Accessible.name: "Patch In: " + (bank.patchActive ? "adjust level or mute" : "unpatched")
+        Accessible.onPressAction: {
+            if (bank.patchActive && bank.patchAudio) bank.patchAudio.muted = !bank.patchAudio.muted;
+        }
+        GohuText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: parent.width < 46 ? "IN" : "PATCH"
+            color: Colors.cyan
+            font.pixelSize: 7
+        }
+        GohuText {
+            anchors { right: patchMute.left; rightMargin: 1; verticalCenter: parent.verticalCenter }
+            text: !bank.patchActive || !bank.patchAudio ? "—"
+                : String(Math.round((bank.patchAudio.volume || 0) * 100)) + "%"
+            color: Colors.cyan
+            font.pixelSize: 7
+        }
+        MouseArea {
+            anchors { left:parent.left; right:patchMute.left; top:parent.top; bottom:parent.bottom }
+            enabled: bank.patchActive && !!bank.patchAudio && bank.monitoring
+            onClicked: mouse => bank.patchAudio.volume = Math.max(0, Math.min(1, mouse.x / width))
+            onWheel: wheel => {
+                bank.patchAudio.volume = Math.max(0, Math.min(1,
+                    bank.patchAudio.volume + Math.sign(wheel.angleDelta.y) * 0.05));
+                wheel.accepted = true;
+            }
+        }
+        MouseArea {
+            id: patchMute
+            objectName: "mediaDeckPx6PatchMute"
+            width: 10
+            anchors { right:parent.right; top:parent.top; bottom:parent.bottom }
+            enabled: bank.patchActive && !!bank.patchAudio && bank.monitoring
+            onClicked: bank.patchAudio.muted = !bank.patchAudio.muted
+            GohuText {
+                anchors.centerIn: parent
+                text: "M"
+                color: bank.patchAudio?.muted ? Colors.magenta : Colors.cyan
+                opacity: patchMute.enabled ? 1 : .45
+                font.pixelSize: 7
+            }
         }
     }
 

@@ -85,6 +85,41 @@ PanelWindow {
     property bool sysApolloSongHomeOccupied: true
     property bool wxApolloSongHomeOccupied: true
     readonly property var px6ChannelSurface: sideMixerReveal.item?.channelSurface ?? null
+    // The accepted cord selects the source; no player, default device, or
+    // existing PX-6 strip is changed by discovering or preparing a socket.
+    readonly property var px6PatchSource: patchSockets.audioSourceFor("px6:patch-in")
+    readonly property string px6PatchRequest: px6PatchSource
+        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch]) : ""
+    property string px6PatchAttempt: ""
+    property bool px6PatchReady: false
+    readonly property bool px6PatchLinked: px6PatchProcess.running && px6PatchRequest === px6PatchAttempt
+        && px6PatchReady
+    function refreshPx6Patch() {
+        if (px6PatchProcess.running || !px6PatchRequest || px6PatchRequest === px6PatchAttempt) return;
+        px6PatchReady = false;
+        px6PatchAttempt = px6PatchRequest;
+        const source = JSON.parse(px6PatchAttempt);
+        px6PatchProcess.exec(["/usr/bin/python3", "-B",
+            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), source[1], source[2]]);
+    }
+    onPx6PatchRequestChanged: {
+        if (!px6PatchRequest) px6PatchAttempt = "";
+        if (px6PatchProcess.running) px6PatchProcess.running = false;
+        else Qt.callLater(refreshPx6Patch);
+    }
+    Process {
+        id: px6PatchProcess
+        stdout: SplitParser {
+            onRead: line => {
+                if (deck.px6PatchRequest === deck.px6PatchAttempt)
+                    deck.px6PatchReady = line === "PATCH IN READY";
+            }
+        }
+        onExited: {
+            deck.px6PatchReady = false;
+            Qt.callLater(deck.refreshPx6Patch);
+        }
+    }
     function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
     readonly property string px7PlaybackSocketLevel: {
         const replay = rightSidePanel.item?.transport;
@@ -2933,6 +2968,13 @@ PanelWindow {
                 visible: !!actual && socket.visible && mixerControlsReady,
                 speakerClear: socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
+        if (mixerPatchIn) {
+            const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
+            rows.push({id:mixerPatchIn.patchId,role:"in",angle:0,audioSignal:"stereo",
+                point: actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(mixerPatchIn),
+                visible:!!actual && mixerPatchIn.visible && mixerControlsReady,
+                painted:!!actual && mixerPatchIn.visible, occupant:""});
+        }
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
@@ -4263,6 +4305,22 @@ PanelWindow {
         objectName: "mediaDeckPx6MainMixOutSocket"
         accessibleLabel: "PX-6 MAIN MIX OUT"
         channelIndex: 2
+    }
+
+    MixerBottomOutputCollar {
+        id: mixerPatchIn
+        parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
+        patchId: "px6:patch-in"
+        objectName: "mediaDeckPx6PatchInSocket"
+        accessibleLabel: "PX-6 PATCH IN"
+        channelIndex: 3
+        levelLight: deck.px6PatchLinked ? "live" : "idle"
+        GohuText {
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 1 }
+            text: "IN"
+            color: Colors.cyan
+            font.pixelSize: Math.max(5, Math.min(8, parent.width * 0.42))
+        }
     }
 
     component MixerBottomOutputCollar: HiFiJackFixedCollar {
@@ -6163,6 +6221,7 @@ PanelWindow {
                     eqPresets: deck.mixerEqPresets
                     onEqEdited: (key, db) => deck.mixerEqPresets = Object.assign({}, deck.mixerEqPresets, {[key]: db})
                     monitoring: deck.menuOpen && deck.mixerControlsReady
+                    patchActive: deck.px6PatchLinked
                     libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""
                     radioPeer: splitRadioMpd.permittedRoute ? splitRadioMpd.ownedHifiPeer : ""
                     weatherPort: deck.weatherRadioTransport

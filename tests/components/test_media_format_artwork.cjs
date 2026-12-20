@@ -30,7 +30,7 @@ test("loaded disc art and spindle phase share the exact playing lease", () => {
     const spindle = read("widgets/MediaDeckOpticalSpindle.qml");
     assert.match(deck,/discArtwork: opticalTransport\.seat \? seatedOpticalArtwork/);
     assert.match(deck,/motorMode: opticalTransport\.ejecting \? "eject"\s+: opticalTransport\.activeSeat \? opticalMpd\.playbackState : "stop"/);
-    assert.match(spindle,/rotation: bay\.displayedAngle/g);
+    assert.match(spindle,/angle: bay\.displayedAngle/g);
     assert.match(spindle,/running: bay\.motorOnscreen && bay\.visible && discPlane\.active && bay\.motorSpeed > 0/);
 });
 
@@ -69,4 +69,18 @@ test("gold CD-R keeps its dark band and leaves the size to real metadata", () =>
     assert.equal(formats.fileSizeLabel(0), "0 B");
     assert.equal(formats.fileSizeLabel(6_500_000), "6.5 MB");
     assert.equal(formats.fileSizeLabel(999_999_999), "1 GB");
+});
+
+test("the optical rotor integrates elapsed frames without a revolution reset", () => {
+    const spindle = read("widgets/MediaDeckOpticalSpindle.qml");
+    const body = spindle.match(/function advanceRotor\(seconds\) \{([^}]+)\}/)[1];
+    const motor = vm.createContext({spinPhase: 359, motorSpeed: 3960, seconds: 1/60});
+    vm.runInContext(body, motor);
+    assert.equal(motor.spinPhase, 425);
+    motor.seconds = .12; // A slow frame still advances by elapsed time.
+    vm.runInContext(body, motor);
+    assert.ok(Math.abs(motor.spinPhase - 900.2) < .0001);
+    assert.match(spindle, /spinUpMs: 2400/);
+    assert.match(spindle, /Easing\.InQuad/);
+    assert.doesNotMatch(spindle, /onMotorOnscreenChanged: motorStateChanged/);
 });

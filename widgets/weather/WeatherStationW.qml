@@ -27,6 +27,13 @@ PanelWindow {
     id: weatherStation
 
     MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
+    property real usbCPatchTopReservation: 0
+    readonly property var usbCPatchPort: ({
+        id:"weather:usb-c", connector:"usb-c", screen:weatherStation.screen,
+        point:Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherUsbC.x + weatherUsbC.width/2,
+            margins.top + usbCPatchTopReservation + stationBackground.y + weatherUsbC.y + weatherUsbC.height*.4),
+        outward:Qt.point(0,-1), visible:weatherUsbC.visible && weatherUsbC.status===Image.Ready
+    })
     readonly property var weatherRadioStatus: ownedWeatherRadio.deckObservation
     readonly property QtObject weatherRadioTransport: ownedWeatherRadio.deckControlPort
 
@@ -1081,6 +1088,21 @@ PanelWindow {
         wideGlowSpread: 14
         wideGlowOpacity: relationshipFocusModeActive
                          ? (relationshipFocused ? 0.20 : 0.02) : 0.10
+
+        Image {
+            id: weatherUsbC
+            objectName: "weatherStationUsbCSocket"
+            width: 33
+            height: width * 8 / 34
+            x: parent.width - width - 63
+            y: -height + .15
+            z: 1
+            visible: weatherStation.menuOpen && parent.width >= 135
+            enabled: false
+            source: visible ? "../../assets/icons/hifi-usbc-receptacle.svg" : ""
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Weather USB-C receptacle, visual only"
+        }
 
         // A fixed socket over the outside lip, not inside the border or rail.
         DeckHardware.MediaDeckJackSocket {

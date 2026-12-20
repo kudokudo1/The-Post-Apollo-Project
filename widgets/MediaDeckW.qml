@@ -1036,7 +1036,7 @@ PanelWindow {
     readonly property int visualChassisLeft: recorderSurfaceReserved
         ? Math.round(restingChassisLeft + (recorderChassisLeft - restingChassisLeft) * recorderSlide)
         : restingChassisLeft
-    readonly property int framePaintLeft: surfaceLeft + visualChassisLeft - chassisLeft
+    readonly property int framePaintLeft: visualChassisLeft - deckSurfaceOrigin
     readonly property bool resizeWidthAvailable: maximumPanelWidth > sizeStops[0].width
     function validSizeTick(tick) {
         return Number.isInteger(tick) && tick >= 0 && tick <= 100;
@@ -2598,7 +2598,16 @@ PanelWindow {
     }
 
     visible: menuOpen
-    implicitWidth: panelWidth + surfaceLeft + surfaceRight
+    // Keep the compositor anchor in place while PX-7 pushes the deck.
+    // Only the scene moves; the left gutter remains click-through.
+    readonly property int deckSurfaceOrigin: rightSidePanelCanOpen
+        ? Math.max(0, restingChassisLeft - Math.max(castLeft, sideKeyOverhang,
+            receiverSocketOverhang, rightSidePanelWidth + recorderPad))
+        : chassisLeft - surfaceLeft
+    // Do not treat the transparent, preallocated pixels as hardware room.
+    readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
+    implicitWidth: rightSidePanelCanOpen
+        ? hardwarePaintRight + recorderChassisLeft - chassisLeft : hardwarePaintRight
     // Size the layer once at the start of an opening, then animate only
     // the visible chassis until it is safe to retire the extra surface.
     implicitHeight: reservedReceiverChassisHeight + castTop + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
@@ -2774,7 +2783,7 @@ PanelWindow {
 
     margins {
         top: panelTopMargin - castTop
-        left: chassisLeft - surfaceLeft
+        left: deckSurfaceOrigin
         right: 0
         bottom: 0
     }
@@ -3634,7 +3643,7 @@ PanelWindow {
         readonly property bool rightPocket: (ownedGain.visible || externalStreamGain.visible)
             && y < gainTop + ownedGain.height && y + height > gainTop && centeredX < gainRight
         readonly property real rightLimit: deck.mixerControlsReady && mixerHangingSpeaker.visible
-            ? mixerHangingSpeaker.x - 2 : deck.width - 2
+            ? mixerHangingSpeaker.x - 2 : deck.hardwarePaintRight - 2
         readonly property bool canAcceptStraightSpeaker: !rightPocket
             && y <= hifiSpeakerAux.y + hifiSpeakerAux.paintedBottomLip
             && hifiSpeakerAux.y + hifiSpeakerAux.paintedBottomLip + height <= deck.speakerScreenBottom
@@ -4377,7 +4386,7 @@ PanelWindow {
     Item {
         id: mixerHardwareClip
         x: deckFrame.x + deckFrame.width
-        width: Math.max(0, deck.width - x)
+        width: Math.max(0, deck.hardwarePaintRight - x)
         height: deck.height
         clip: true
         z: 1

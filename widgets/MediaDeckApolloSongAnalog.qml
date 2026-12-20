@@ -65,14 +65,13 @@ MediaDeckApolloSongCord {
     ropeName: cordId + "PatchLooseCord"
     function descriptor(row) {
         if (!row) return null;
-        // On a PX sidecar's upright 3.5 mm socket, the held pilot
-        // rests tip-first at the lip. The exposed 7-unit pin and the
-        // clipped 6-unit shoulder occupy 13 nominal units between poses.
+        // Only upright sidecar sockets need the silver tip clipped
+        // at the physical collar while the two surfaces approach.
         const verticalSidecar = /^px[67]:/.test(row.id)
             && (row.angle === 0 || Math.abs(row.angle) === 180);
-        return {key:row.id, angle:row.angle,
-            previewStandOff: verticalSidecar ? (7 + 6 + .45) * scaleFactor : 0,
-            seat:registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row),
+        const seat = registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row);
+        return {key:row.id, angle:row.angle, seat,
+            insertionLip: verticalSidecar ? row.jointPoint ?? null : null,
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }
@@ -135,6 +134,7 @@ MediaDeckApolloSongCord {
                 angle: 0
                 barrelScale: sleeve.parent.connectorScale
                 tipVisible: !sleeve.parent.pinSeated
+                pinClipY: sleeve.parent.frame?.pinClipY ?? -7
                 hovered: sleeve.parent.gripHovered
                 held: sleeve.parent.gripPressed || sleeve.parent.mateInHand
             }

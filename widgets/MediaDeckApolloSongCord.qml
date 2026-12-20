@@ -475,22 +475,64 @@ PanelWindow {
             : looseHome ?? (savedLoosePose ? Qt.point(savedLoosePose.tip.x,savedLoosePose.tip.y) : Qt.point(-1,-1)))
         readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle
             : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
-        // Paint the approaching plug separately from the exact fit kept
-        // by the grip. The pin remains out until the user releases it.
         property var insertionGuide: null
-        property real insertionBlend: 0
+        property string insertionTarget: ""
+        property real insertionTravel: 0
+        NumberAnimation {
+            id: enterLip
+            target: plug; property: "insertionTravel"
+            to: 0; duration: 64; easing.type: Easing.OutCubic
+        }
+        function clearInsertionTravel() {
+            enterLip.stop();
+            insertionTarget = "";
+            insertionTravel = 0;
+        }
+        function approachInsertion(magnet, point) {
+            const key = magnet?.insertionLip ? magnet.key : "";
+            if (key === insertionTarget) return;
+            clearInsertionTravel();
+            if (!key) return;
+            insertionTarget = key;
+            const axis = steering.normal(magnet.angle);
+            const free = steering.tipForNeck(point, magnet.angle, reliefJoin);
+            const axial = (free.x-magnet.seat.x)*axis.x + (free.y-magnet.seat.y)*axis.y;
+            insertionTravel = Math.max(0, Math.min(axial, 10 * lead.scaleFactor));
+            if (insertionTravel > .05) enterLip.restart();
+        }
         readonly property point seat: !pulled ? restSeat : lead.handIsOnOtherOutput(lastRawHand) && lastHand
             ? steering.tipForNeck(lastHand, grip.angle, reliefJoin)
-            : insertionGuide ? pilotSeat(insertionGuide) : grip.tip
-        readonly property real drawAngle: pulled ? (insertionGuide ? grip.drawAngle : grip.angle) : restAngle
-        function pilotSeat(guide) {
+            : insertionTravel > 0 && insertionGuide && grip.candidate
+                ? Qt.point(grip.tip.x + steering.normal(insertionGuide.angle).x*insertionTravel,
+                           grip.tip.y + steering.normal(insertionGuide.angle).y*insertionTravel)
+                : grip.tip
+        readonly property real drawAngle: pulled ? grip.angle : restAngle
+        function visiblePinCut(front, axis, scale) {
+            const lip = pulled ? insertionGuide?.insertionLip : null;
+            if (!lip || !scale) return -7;
+            const normal = steering.normal(insertionGuide.angle);
+            const facing = normal.x * axis.x + normal.y * axis.y;
+            const dx = front.x - lip.x, dy = front.y - lip.y;
+            const across = dx * normal.y - dy * normal.x;
+            if (facing < .98 || Math.abs(across) > sleeveWidth * .22) return -7;
+            // local Y increases from the tip into the barrel. The clip
+            // keeps only pin material on the outside of this metal plane.
+            return Math.max(-7, Math.min(7, -(dx*normal.x+dy*normal.y)/(scale*facing)));
+        }
+        function clearRejectedInsertion(guide) {
+            const lip = guide?.insertionLip;
+            if (!lip || !lastHand) return null;
+            const angle = grip.drawAngle;
             const axis = steering.normal(guide.angle);
-            const pilot = Qt.point(guide.seat.x + axis.x * guide.previewStandOff,
-                                   guide.seat.y + axis.y * guide.previewStandOff);
-            const free = grip.constrainFreeTip(steering.tipForNeck(lastHand, grip.drawAngle, reliefJoin),
-                                              grip.drawAngle);
-            return Qt.point(free.x + (pilot.x - free.x) * insertionBlend,
-                            free.y + (pilot.y - free.y) * insertionBlend);
+            const free = steering.tipForNeck(lastHand, angle, reliefJoin);
+            const dx = free.x - lip.x, dy = free.y - lip.y;
+            const across = dx * axis.y - dy * axis.x;
+            const axial = dx * axis.x + dy * axis.y;
+            const clear = 9 * lead.scaleFactor;
+            if (Math.abs(across) > sleeveWidth * .8 || axial >= clear)
+                return {tip:grip.constrainFreeTip(free,angle), angle};
+            const tip = Qt.point(free.x+(clear-axial)*axis.x, free.y+(clear-axial)*axis.y);
+            return {tip:grip.constrainFreeTip(tip,guide.angle), angle:guide.angle};
         }
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -511,6 +553,7 @@ PanelWindow {
             const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
             return {
                 front, axis: tangent, angle: angle + lead.artAngleOffset, seated: contacting, scale, depth,
+                pinClipY: visiblePinCut(front,tangent,scale),
                 span: sleeveWidth, length: sleeveLength, pivot: sleeveLength * lead.artPivot,
                 junction: Qt.point(front.x + tangent.x * depth,
                                    front.y + tangent.y * depth)
@@ -522,7 +565,7 @@ PanelWindow {
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
         readonly property point axis: headFrame.axis
         readonly property point tail: headFrame.junction
-        readonly property bool contacting: pulled ? !!grip.candidate && !insertionGuide : !!fitted
+        readonly property bool contacting: pulled ? !!grip.candidate && insertionTravel <= .05 : !!fitted
         property real previewTension: 0
         readonly property real tension: pulled ? previewTension : fitted ? 1 : 0
         // The Qt/Wayland box follows the rotated parked barrel and stays
@@ -570,7 +613,7 @@ PanelWindow {
             grabNeckOffset = Qt.point(junction.x-pullOrigin.x, junction.y-pullOrigin.y);
             lastRawHand = null;
             insertionGuide = null;
-            insertionBlend = 0;
+            clearInsertionTravel();
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
@@ -602,24 +645,14 @@ PanelWindow {
             lastHand = point;
             lastRawHand = rawHand;
             const guide = magnet ?? approach;
-            // Start easing outside the commit magnet, rather than waiting
-            // for its 13px cutoff to exchange the whole visual pose at once.
-            if (guide?.previewStandOff > 0) {
-                const distance = Math.hypot(probe.x - guide.seat.x, probe.y - guide.seat.y);
-                const t = Math.max(0, Math.min(1, (24 - distance) / 15));
-                insertionBlend = t * t * (3 - 2 * t);
-                insertionGuide = guide;
-            } else {
-                insertionGuide = null;
-                insertionBlend = 0;
-            }
+            insertionGuide = guide?.insertionLip ? guide : null;
+            approachInsertion(magnet,point);
             grip.aim({point,
                 depth:reliefJoin, seatTip:magnet?.seat ?? null,
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
         }
         onPullEnded: (_position,dropped) => {
-            const pilot = insertionGuide && lastHand
-                ? {tip:grip.constrainFreeTip(pilotSeat(insertionGuide), grip.drawAngle), angle:grip.drawAngle} : null;
+            const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
             let release = grip.finish(headId, lead.sourceScreen, dropped);
             // The last input frame may still show a valid magnet when the
             // actual release arrives outside. Park; never attach off-output.
@@ -627,10 +660,10 @@ PanelWindow {
                 release = Object.assign({}, release, {
                     tip:grip.constrainFreeTip(release.tip, release.angle), candidate:null
                 });
-            // A rejected drop remains where the held artwork was drawn,
-            // not where the exact but uncommitted seated pose would have been.
+            // A rejected upright drop shows a clear, exposed pin rather than
+            // looking attached at the uncommitted preview position.
             insertionGuide = null;
-            insertionBlend = 0;
+            clearInsertionTravel();
             previewTension = 0;
             let commitDrop = !!release;
             if (commitDrop && lead.allowDrop)
@@ -638,8 +671,8 @@ PanelWindow {
             const pickup = evidenceAtPickup;
             evidenceAtPickup = null;
             if (commitDrop) {
-                grip.settle(release, {place: pose => grip.park(pilot
-                    ? Object.assign({}, pose, pilot) : pose), commit: candidate => {
+                grip.settle(release, {place: pose => grip.park(rejectedPose
+                    ? Object.assign({}, pose, rejectedPose) : pose), commit: candidate => {
                     const retained = !sweptContact || (lastRawHand
                         && Math.hypot(_position.x - lastRawHand.x, _position.y - lastRawHand.y) <= 8);
                     socketKey = lead.portPolicy?.commit(retained ? candidate?.id ?? "" : "",

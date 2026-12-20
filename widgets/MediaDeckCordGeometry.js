@@ -97,6 +97,20 @@ function closedLauncherContact(face, ownerScreen, screen, proven, toward, shown,
     return mouth ? Object.assign({}, mouth, {angle: mouth.outward.y < 0 ? 180 : 0}) : null;
 }
 
+// Descriptor paint contact for a configured, same-output stock endpoint.
+// The owner's physical launcher is enough to draw the rope, never enough
+// to create pickup geometry or certify a physical fit.
+function ownedLauncherPaint(face, ownerScreen, screen, matePoint, mateFace) {
+    if (!screen || ownerScreen !== screen) return null;
+    const onScreen = point => point && Number.isFinite(point.x) && Number.isFinite(point.y)
+        && point.x >= 0 && point.y >= 0 && point.x < screen.width && point.y < screen.height;
+    const mateCenter = mateFace && mateFace.width > 0 && mateFace.height > 0
+        ? {x: mateFace.x + mateFace.width / 2, y: mateFace.y + mateFace.height / 2} : null;
+    const toward = onScreen(matePoint) ? matePoint : onScreen(mateCenter) ? mateCenter : null;
+    const mouth = launcherMouth(face, toward, screen);
+    return mouth ? {point: mouth.point, axis: mouth.outward} : null;
+}
+
 function routeStartAxis(route) {
     const x = route.c0.x - route.a.x, y = route.c0.y - route.a.y;
     const length = Math.hypot(x, y) || 1;

@@ -200,3 +200,18 @@ test("shared held-contact steering respects typed home and exact collision rules
     assert.equal(result.grabCandidate("plug",common.contact,13,"cable",true).id,"foreign");
     assert.deepEqual(observations,["foreign guide","nearest"]);
 });
+
+test("a cold stock endpoint can paint only at its real same-output launcher's edge", () => {
+    const screen = {width: 1000, height: 750};
+    const face = {x: 792, y: 0, width: 68, height: 30};
+    const peerFace = {x: 220, y: 0, width: 70, height: 30};
+    const cold = context.ownedLauncherPaint(face, screen, screen, null, peerFace);
+    near(cold.point, p(800, 29));
+    near(cold.axis, p(0, 1));
+    const openPeer = context.ownedLauncherPaint(face, screen, screen, p(855, 320), peerFace);
+    near(openPeer.point, p(852, 29));
+    assert.equal(context.ownedLauncherPaint(face, {...screen}, screen, null, peerFace), null);
+    assert.equal(context.ownedLauncherPaint(null, screen, screen, null, peerFace), null);
+    const bottom = {x: 792, y: 720, width: 68, height: 30};
+    near(context.ownedLauncherPaint(bottom, screen, screen, p(811, 300), null).axis, p(0, -1));
+});

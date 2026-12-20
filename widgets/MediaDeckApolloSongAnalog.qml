@@ -95,6 +95,7 @@ MediaDeckApolloSongCord {
         const previewOutset = lip ? Math.max(0, lipOffset) + exposedNose + seatedArtInset + .6 : 0;
         return {key:row.id, angle:row.angle, seat,
             insertionLip: row.jointPoint ?? null,
+            paintedJointOwner: row.paintedJointOwner ?? null, paintedJointItem: row.paintedJointItem ?? null,
             nativeHeadSeat: row.nativeHeadSeat && lip ? {host:row.nativeHeadSeat.host,
                 point:Qt.point(row.nativeHeadSeat.point.x+seat.x-lip.x,
                                row.nativeHeadSeat.point.y+seat.y-lip.y)} : null,

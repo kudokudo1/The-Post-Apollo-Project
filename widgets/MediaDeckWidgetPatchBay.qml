@@ -252,19 +252,21 @@ PanelWindow {
     readonly property bool launcherFreeHead: !!launcherTail && output.attached
         && !tail.hasForeignSeat && !tail.parked
     // Hidden geometry is presentation only; reservations survive this layer.
+    readonly property bool showAllCords: deckWindow?.showAllCords === true
     readonly property bool cordRetained: !!paintScreen && (shown || launcherVisible
         || output.parkedHere || tail.parkedHere || output.hasForeignSeat || tail.hasForeignSeat)
     function markUnknown(known) {
         return Cord.unknownEnd(known.point, paintScreen?.width, paintScreen?.height);
     }
     readonly property var cord: {
-        if (speakerOutput || detachedMicrophone || !cordRetained) return null;
+        if (speakerOutput || detachedMicrophone || (!cordRetained && !showAllCords)) return null;
         let first = output.cordEnd, second = tail.cordEnd;
         if (!hostVisible && output.attached && !output.pressed && !output.pulled && second && launcherOnDeckScreen) {
             const mouth = Cord.launcherMouth(launcherFace, second.point, launcherScreen,
                 launcherCordFromTop ? "top" : "");
             if (mouth) first = {point: mouth.point, axis: mouth.outward};
         }
+        if (!cordRetained && (!onPaintScreen(first?.point) || !onPaintScreen(second?.point))) return null;
         // A missing coordinate gets a short loose-looking end next to the
         // known end, never a different device or an interactive fake jack.
         if (!first && second && (output.isSeated || output.parkedHere || tail.parkedHere)) first = markUnknown(second);
@@ -273,6 +275,7 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: bay.widgetId + "PatchLooseCord"
+        traceMagenta: bay.showAllCords
         z: -1
         readonly property var crop: Cord.bounds(bay.cord, 6)
         x:crop.x; y:crop.y; width:crop.width; height:crop.height

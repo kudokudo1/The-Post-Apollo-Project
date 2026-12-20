@@ -366,7 +366,7 @@ PanelWindow {
         objectName: overlay.weatherLink ? "mediaDeckWeatherRadioCablePaint" : "mediaDeckSystemMonitorCablePaint"
         startScale: (overlay.weatherLink ? overlay.deckWindow?.weatherRadioJackScale : overlay.deckWindow?.systemMonitorJackScale) ?? 1
         endScale: overlay.plugScale
-        traceMagenta: (overlay.traceActive && overlay.directRoute)
+        traceMagenta: overlay.deckWindow?.showAllCords === true || (overlay.traceActive && overlay.directRoute)
             || (overlay.launcherRevealRequested && !overlay.freeRun
                 && (!!overlay.closedPairRoute || overlay.paintsClosed || overlay.verifiedHomePair
                     || (overlay.hasFit && overlay.directRoute && overlay.fitted)))

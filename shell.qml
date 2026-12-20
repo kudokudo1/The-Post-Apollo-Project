@@ -1126,8 +1126,8 @@ PanelWindow {
 
         Mediaplayer {
             id: sharedMediaDock
-            wireRevealEnabled: !sharedMediaDock.deckOpen
-            onWireRevealRequested: shellRoot.revealLauncherWires("hifi")
+            wireRevealEnabled: true
+            onWireRevealRequested: shellRoot.showAllCords = !shellRoot.showAllCords
             weatherRadioStatus: weatherStationWindow.weatherRadioStatus
             weatherRadioTransport: weatherStationWindow.weatherRadioTransport
             onWeatherRadioOpenRequested: weatherStationWindow.openNotificationView("radio")
@@ -1895,8 +1895,8 @@ PanelWindow {
 
         Volumebar {
             id: sharedVolumeDock
-            wireRevealEnabled: !sharedVolumeDock.open
-            onWireRevealRequested: shellRoot.revealLauncherWires("apollo")
+            wireRevealEnabled: true
+            onWireRevealRequested: shellRoot.showAllCords = !shellRoot.showAllCords
             mixerOutput: shellRoot.preferredShellOutput
             mixerNotificationsReference: notificationsHubWindow
         }
@@ -2040,6 +2040,14 @@ PanelWindow {
 
     // A locator pulse only: no change to panel visibility, reservations,
     // routes or transport. Repeat clicks extend the same short pulse.
+    // Session paint mode only. Both launchers toggle the same value.
+    property bool showAllCords: false
+    Binding {
+        target: sharedMediaDock.systemMonitorDeck
+        property: "showAllCords"
+        when: !!target
+        value: shellRoot.showAllCords
+    }
     property string launcherWireOwner: ""
     function revealLauncherWires(owner) {
         launcherWireOwner = owner;
@@ -2053,7 +2061,7 @@ PanelWindow {
 
     MediaDeckSystemMonitorLead {
         id: systemMonitorLead
-        launcherRevealRequested: shellRoot.launcherWireOwner === "hifi" || shellRoot.launcherWireOwner === "apollo"
+        launcherRevealRequested: false
         deckWindow: sharedMediaDock.systemMonitorDeck
         mixerWindow: sharedVolumeDock.mixerWindow
         dockScreen: shellRoot.backingWindowVisible ? shellRoot.screen : null
@@ -2093,7 +2101,7 @@ PanelWindow {
 
     MediaDeckSystemMonitorLead {
         id: weatherRadioLead
-        launcherRevealRequested: shellRoot.launcherWireOwner === "hifi" || shellRoot.launcherWireOwner === "weather"
+        launcherRevealRequested: shellRoot.launcherWireOwner === "weather"
         weatherLink: true
         deckLauncherFace: systemMonitorLead.deckLauncherFace
         deckWindow: sharedMediaDock.systemMonitorDeck
@@ -2126,7 +2134,7 @@ PanelWindow {
     }
 
     MediaDeckAppEmpressLead {
-        launcherRevealRequested: shellRoot.launcherWireOwner === "hifi" || shellRoot.launcherWireOwner === "app"
+        launcherRevealRequested: shellRoot.launcherWireOwner === "app"
         deckWindow: sharedMediaDock.systemMonitorDeck
         appWindow: appControlHost.window
         deckLauncherFace: systemMonitorLead.deckLauncherFace
@@ -2277,6 +2285,7 @@ PanelWindow {
                 sourceScreen: externalUsbCLeads.supportsScreen(port) ? externalUsbCLeads.deck.screen : null
                 registry: sourceScreen ? externalUsbCLeads.deck.digitalCordRegistry : null
                 hardwareScale: externalUsbCLeads.deck?.baseJackScale ?? .8
+                showAllCords: shellRoot.showAllCords
                 initialSocket: modelData
             }
         }

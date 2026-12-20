@@ -85,7 +85,15 @@ Item {
             width: cassette.frontOn ? 243 : face.width
             height: face.height
             clip: cassette.frontOn
+            Image {
+                width: face.width; height: face.height
+                visible: cassette.frontOn
+                source: !cassette.frontOn ? "" : Qt.resolvedUrl(cassette.cassettePalette === "retro-apollo"
+                    ? "../assets/media/mp3-retro-apollo-cassette-front.svg" : "../assets/media/mp3-apollo-cassette-front.svg")
+                sourceSize: Qt.size(560, 330)
+            }
             MediaCassetteIcon {
+                visible: !cassette.frontOn
                 width: face.width
                 height: face.height
                 detailed: true
@@ -165,6 +173,13 @@ Item {
                     rotation: hub.index === 0 ? cassette.supplyAngle : cassette.takeupAngle
                 }
             }
+        }
+        Image {
+            objectName: "mediaCassetteMoldedDepth"
+            anchors.fill: parent
+            source: cassette.frontOn ? Qt.resolvedUrl("../assets/media/mp3-cassette-molded-depth.svg") : ""
+            sourceSize: Qt.size(560, 330)
+            visible: cassette.frontOn && status === Image.Ready
         }
         Rectangle {
             x: 29; y: 92; width: 202; height: 28

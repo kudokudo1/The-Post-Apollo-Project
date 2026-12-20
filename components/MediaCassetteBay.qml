@@ -136,6 +136,7 @@ Item {
             anchors.fill: parent
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; recess: bay.recess
             showsStandaloneTray: bay.rearEdgeY < 0
+            showLocatingPosts: !bay.loaded
             engaged: bay.engaged
         }
 
@@ -175,15 +176,6 @@ Item {
                     anchors.centerIn: parent; width: 5; height: 1.2
                     color: "#5E5B67"
                 }
-            }
-        }
-        Repeater {
-            model: bay.loaded ? transport.locatingCenters : []
-            delegate: Rectangle {
-                required property int modelData
-                x: modelData - 2.3; y: transport.locatingY - 2.3
-                width: 4.6; height: 4.6; radius: 2.3
-                color: "#B9B5C0"; border.color: "#6C6974"; border.width: 0.6
             }
         }
         MediaCassetteDoor {

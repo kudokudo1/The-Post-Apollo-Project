@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import time
 
-from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, WEATHER_OUTPUT_NAME, DECK_RADIO_OUTPUT_NAME, SOCKET_NAME, MPD,
+from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, WEATHER_OUTPUT_NAME, DECK_RADIO_OUTPUT_NAME, OPTICAL_OUTPUT_NAME, SOCKET_NAME, MPD,
                                  DedicatedHifiGain, HifiGainError, dedicated_config)
 from headless_mpd import MediaBackendError, MpdBackend
 from direct_stream_source import DirectHttpsStreamSource
@@ -26,7 +26,7 @@ from media_controller import MediaController
 from owned_library_catalog import OwnedFolderCatalog
 from media_controller_server import HiFiServer, default_socket, prepare_directory
 from hifi_owner_identity import birth_ticks
-from hifi_deck_out import DECK_OUT, Graph, LibraryDeckOut, deck_bus, serial as graph_serial
+from hifi_deck_out import DECK_OUT, Graph, LibraryDeckOut, deck_bus, publish_owned_audio_output, serial as graph_serial
 
 PIPEWIRE = Path("/usr/bin/pipewire")
 PW_DUMP = "/usr/bin/pw-dump"
@@ -154,7 +154,7 @@ class OwnedLocalController(MediaController):
 
 
 def strict_mpd_env(root, serial, base=None, *, output_name=OUTPUT_NAME):
-    if output_name not in (OUTPUT_NAME, WEATHER_OUTPUT_NAME, DECK_RADIO_OUTPUT_NAME):
+    if output_name not in (OUTPUT_NAME, WEATHER_OUTPUT_NAME, DECK_RADIO_OUTPUT_NAME, OPTICAL_OUTPUT_NAME):
         raise ValueError("Unrecognized independent output identity")
     # For the MPD child only. The native PipeWire stream sees these properties
     # before WirePlumber links it, including on any attempted reopen.
@@ -350,7 +350,11 @@ def exited(pidfd: int) -> bool:
     return bool(select.select([pidfd], [], [], 0)[0])
 
 
-def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False) -> None:
+OPTICAL_BUS = "post-apollo-hifi-optical-line-out"
+
+def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False, *, optical=False) -> None:
+    if optical and (guarded_radio or use_deck_out or use_px6_lib or name is not None or serial is not None):
+        raise RuntimeError("Optical Line Out is isolated and cannot target another output")
     if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
         raise RuntimeError("Choose a music subfolder, not the whole home directory")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -358,8 +362,10 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
     if (runtime.resolve(strict=True) != runtime or not stat.S_ISDIR(info.st_mode)
             or info.st_uid != os.getuid() or info.st_mode & 0o077):
         raise RuntimeError("Expected an absolute private XDG_RUNTIME_DIR")
-    destination = default_socket().with_name("owned-hifi.sock")
-    with owner_socket(destination), tempfile.TemporaryDirectory(prefix="owned-hifi-", dir=runtime) as temp:
+    role = "owned-optical" if optical else "owned-hifi"
+    destination = default_socket().with_name(role + ".sock")
+    output_name = OPTICAL_OUTPUT_NAME if optical else OUTPUT_NAME
+    with owner_socket(destination), tempfile.TemporaryDirectory(prefix=role + "-", dir=runtime) as temp:
         root = Path(temp)
         (root / "playlists").mkdir()
         config = root / CONFIG_NAME
@@ -367,24 +373,25 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                 "PIPEWIRE_RUNTIME_DIR": str(root), "PIPEWIRE_REMOTE": "pipewire-0",
                 "LC_ALL": "C.UTF-8"}
         graph = Graph(base)
-        with pin_graph(runtime, root) as pidfd, (deck_bus(graph) if use_deck_out or use_px6_lib else nullcontext()) as provision:
+        with pin_graph(runtime, root) as pidfd, (deck_bus(graph, bus_name=OPTICAL_BUS if optical else DECK_OUT)
+                           if optical or use_deck_out or use_px6_lib else nullcontext()) as provision:
             bridge = None
             if use_px6_lib:
                 from hifi_library_px6 import LibrarySpeakerBridge, LibraryPx6Patch
                 bridge = LibrarySpeakerBridge(runtime)
                 bridge.verify_output(graph.snapshot())
             if provision:
-                name, serial = DECK_OUT, graph_serial(provision[0])
+                name, serial = (OPTICAL_BUS if optical else DECK_OUT), graph_serial(provision[0])
             selected_sink(base, name, serial)
-            config.write_text(dedicated_config(root, target=name, music=music), encoding="utf-8")
+            config.write_text(dedicated_config(root, target=name, music=music, output_name=output_name), encoding="utf-8")
             config.chmod(0o600)
             mpd = subprocess.Popen([str(MPD), "--no-daemon", str(config)],
-                env=strict_mpd_env(root, serial, base), stdin=subprocess.DEVNULL)
+                env=strict_mpd_env(root, serial, base, output_name=output_name), stdin=subprocess.DEVNULL)
             relay = RadioStreamRelay() if guarded_radio else None
             deck_out = None
             try:
                 deck_out = (LibraryPx6Patch(graph, *provision, mpd, speaker_bridge=bridge) if bridge is not None
-                            else LibraryDeckOut(graph, *provision, mpd) if provision else None)
+                            else LibraryDeckOut(graph, *provision, mpd) if provision and not optical else None)
                 for _ in range(100):
                     if exited(pidfd) or mpd.poll() is not None:
                         raise RuntimeError("Dedicated daemon or PipeWire stopped")
@@ -393,10 +400,13 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                     time.sleep(0.03)
                 else:
                     raise RuntimeError("Dedicated MPD did not start")
-                gain = DedicatedHifiGain(root, mpd, target=name, music=music)
+                gain = DedicatedHifiGain(root, mpd, target=name, music=music, output_name=output_name)
                 backend = OwnedMpdBackend(gain, guarded_radio)
                 backend.command("update")  # indexes only the explicitly selected local directory
-                with HiFiServer(str(destination),
+                export = (publish_owned_audio_output(destination.with_suffix(".audio.json"),
+                                                     "optical:line-out", provision[0])
+                          if optical else nullcontext())
+                with export, HiFiServer(str(destination),
                                 OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay, music=music, deck_out=deck_out)) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
@@ -436,6 +446,8 @@ def main() -> int:
     parser.add_argument("--music-directory", type=Path, required=True)
     parser.add_argument("--deck-out", action="store_true", help="Explicit opt-in: start local Library into a silent private Deck Out bus")
     parser.add_argument("--px6-lib", action="store_true", help="Explicit opt-in: dedicated Library through Receiver into PX-6 LIB")
+    parser.add_argument("--optical-line-out", action="store_true",
+                        help="Explicit opt-in: separate local Optical player, silent line out only")
     parser.add_argument("--sink-node", help="Exact current PipeWire output node.name")
     parser.add_argument("--sink-serial", type=int, help="Exact current PipeWire output object.serial")
     args = parser.parse_args()
@@ -445,7 +457,7 @@ def main() -> int:
         parser.error("Choose only one Library patch mode")
     if (args.deck_out or args.px6_lib) and (args.guarded_deck_radio or args.sink_node is not None or args.sink_serial is not None):
         parser.error("Deck Out is Library-only and cannot also target an ordinary output")
-    if not args.deck_out and not args.px6_lib and (not args.sink_node or args.sink_serial is None):
+    if not args.deck_out and not args.px6_lib and not args.optical_line_out and (not args.sink_node or args.sink_serial is None):
         parser.error("choose an exact output or explicitly opt into Deck Out")
     os.umask(0o077)
     def stop(_signal, _frame):
@@ -453,7 +465,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib)
+        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib, optical=args.optical_line_out)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

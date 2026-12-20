@@ -7004,39 +7004,43 @@ PanelWindow {
                 readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
                 function closeMenu() { deck.recorderTakeBrowserOpen = false; }
 
-                property string focusedTake: ""
+                readonly property string miniStock: "stock:mini-cdr"
+                readonly property string dataStock: "stock:data-cdr"
+                readonly property var entries: newestFirst.concat([miniStock,dataStock])
+                property string focusedEntry: ""
                 readonly property int frontIndex: {
-                    const intended = newestFirst.indexOf(focusedTake || String(takePort?.take || ""));
-                    return intended >= 0 ? intended : newestFirst.length ? 0 : -1;
+                    const intended = entries.indexOf(focusedEntry || String(takePort?.take || ""));
+                    return intended >= 0 ? intended : 0;
                 }
-                readonly property string frontTake: newestFirst[frontIndex] || ""
-                readonly property var rearDiscs: frontIndex < 0 ? [] : newestFirst.slice(frontIndex+1,frontIndex+3)
-                    .concat(newestFirst.slice(Math.max(0,frontIndex-2),frontIndex).reverse()).slice(0,2)
-                function discNumber(uri) { return newestFirst.length-newestFirst.indexOf(uri); }
-                // Stocks are physical artwork below the saved recordings,
-                // never entries in the transport or a selectable URI.
-                readonly property bool blankStockVisible: frontIndex < 0 || frontIndex >= newestFirst.length - 2
+                readonly property string frontEntry: entries[frontIndex]
+                readonly property string frontTake: newestFirst.includes(frontEntry) ? frontEntry : ""
+                readonly property string stockLabel: frontEntry === miniStock ? "BLANK MINI CD-R" : "BLANK DATA CD-R"
+                function discNumber(uri) {
+                    const index=newestFirst.indexOf(uri);
+                    return index >= 0 ? newestFirst.length-index : 0;
+                }
                 readonly property bool canBrowse: !!takePort && !takePort.recording
                     && !takePort.captureBusy && !takePort.trashBusy && !takePort.scrubbing
-                property string departingTake: ""
+                property string departingEntry: ""
                 property int direction: 1
                 property real slide: 1
                 readonly property url discArtwork: Qt.resolvedUrl("../assets/media/"
                     + MediaFormats.artworkName("wav") + ".svg")
-                readonly property real discDiameter: Math.floor(width * .75)
-                readonly property real discCenterY: height * .485
+                readonly property real fullDiameter: Math.max(0,Math.min(width,height)-8)
+                readonly property real discDiameter: fullDiameter*2/3
+                readonly property real discCenterY: height/2
                 function browseTarget(delta) {
-                    return canBrowse && frontIndex >= 0 ? newestFirst[frontIndex - delta] || "" : "";
+                    return canBrowse ? entries[frontIndex - delta] || "" : "";
                 }
                 function browse(delta, from, to) {
-                    if (!to || from !== frontTake || to !== browseTarget(delta)) return;
+                    if (!to || from !== frontEntry || to !== browseTarget(delta)) return;
                     moveDisc.stop();
-                    departingTake = frontTake;
+                    departingEntry = frontEntry;
                     direction = delta;
                     slide = 0;
-                    focusedTake = to;
-                    // STOP still requires an explicit selection of the current
-                    // take. A hidden, previously selected disc is not a target.
+                    focusedEntry = to;
+                    // Keep the loaded take; a hidden or blank disc isn't a
+                    // STOP trash target until a real take is selected again.
                     takePort.browserSelection = "";
                     moveDisc.start();
                 }
@@ -7055,10 +7059,10 @@ PanelWindow {
                     id: moveDisc
                     target: takeMenu; property: "slide"; from: 0; to: 1
                     duration: 165; easing.type: Easing.OutCubic
-                    onFinished: takeMenu.departingTake = ""
+                    onFinished: takeMenu.departingEntry = ""
                 }
                 onSlideChanged: takeAnnulus.requestPaint()
-                onFrontTakeChanged: takeAnnulus.requestPaint()
+                onFrontEntryChanged: takeAnnulus.requestPaint()
                 onNewestFirstChanged: takeAnnulus.requestPaint()
                 Canvas {
                     id: takeAnnulus
@@ -7067,8 +7071,6 @@ PanelWindow {
                     readonly property string artwork: String(takeMenu.discArtwork)
                     readonly property url dataBlank: Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")
                     readonly property url miniBlank: Qt.resolvedUrl("../assets/media/mini-cdr-blank.svg")
-                    readonly property real dataBlankDiameter: takeMenu.discDiameter * 1.18
-                    readonly property real miniBlankDiameter: dataBlankDiameter * 2/3
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
                     onAvailableChanged: if (available) {
@@ -7078,17 +7080,20 @@ PanelWindow {
                         requestPaint();
                     }
                     onImageLoaded: requestPaint()
-                    function disc(ctx, uri, x, y, d, tilt, brightness, opacity, art = artwork) {
+                    function disc(ctx, entry, x, y, tilt, brightness) {
+                        const art=entry===takeMenu.dataStock ? dataBlank
+                            : entry===takeMenu.miniStock ? miniBlank : artwork;
+                        if (!isImageLoaded(art)) return;
+                        const d=entry===takeMenu.dataStock ? takeMenu.fullDiameter : takeMenu.discDiameter;
                         ctx.save();
-                        ctx.globalAlpha = opacity;
                         ctx.translate(x,y);
                         ctx.rotate(tilt);
                         ctx.fillStyle = "#08040d";
                         ctx.beginPath();
                         ctx.arc(1,d*.035,d/2,0,Math.PI*2);
                         ctx.fill();
-                        if (isImageLoaded(art)) ctx.drawImage(art,-d/2,-d/2,d,d);
-                        const number = uri ? takeMenu.discNumber(uri) : 0;
+                        ctx.drawImage(art,-d/2,-d/2,d,d);
+                        const number = takeMenu.discNumber(entry);
                         if (number > 0) {
                             // Write on the Mini CD-R's label line; the art itself has no take number.
                             ctx.fillStyle = "#303d3d";
@@ -7127,34 +7132,57 @@ PanelWindow {
                         shade.addColorStop(1,"#0a050f");
                         ctx.fillStyle=shade;
                         ctx.fillRect(0,0,width,height);
-                        const d=takeMenu.discDiameter, cy=takeMenu.discCenterY;
-                        const depth=takeMenu.rearDiscs.length;
-                        if (takeMenu.blankStockVisible && isImageLoaded(dataBlank) && isImageLoaded(miniBlank)) {
-                            const empty=!takeMenu.frontTake;
-                            // The larger stock Data disc lies underneath; the
-                            // 8 cm Mini disc is 2/3 its diameter. Both projected
-                            // centers stay behind the same lip and hub cutout.
-                            disc(ctx,"",center-d*.075,cy+d*(empty ? -.035 : .02),
-                                dataBlankDiameter,-.13,empty ? .29 : .47,1,dataBlank);
-                            disc(ctx,"",center+d*(empty ? .13 : .21),cy+d*(empty ? -.01 : .22),
-                                miniBlankDiameter,.23,empty ? .17 : .38,1,miniBlank);
+                        // At rest all layers share the spindle center.
+                        // Equal Mini discs disappear behind their neighbor;
+                        // the wider Data disc can show its real outer rim.
+                        const cy=takeMenu.discCenterY, entry=takeMenu.frontEntry;
+                        const prior=takeMenu.departingEntry;
+                        const travel=takeMenu.fullDiameter*.82, t=takeMenu.slide;
+                        const returning=prior && t<1 && takeMenu.direction>0;
+                        const base=returning ? prior : entry;
+                        if (base !== takeMenu.dataStock)
+                            disc(ctx,takeMenu.dataStock,center,cy,0,.56);
+                        disc(ctx,base,center,cy,0,base===entry ? .08 : .19);
+                        if (prior && t<1) {
+                            const lift=takeMenu.discDiameter*.10;
+                            if (returning)
+                                disc(ctx,entry,center-travel*(1-t),cy-lift*(1-t),-.35*(1-t),.08);
+                            else
+                                disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
-                        if (takeMenu.frontTake && isImageLoaded(artwork)) {
-                            for (let i=depth;i>=1;--i)
-                                disc(ctx,takeMenu.rearDiscs[i-1],center+d*.086*i,cy-d*.072*i,d*(1-i*.075),
-                                    i*.08,.22+i*.22,.94);
-                            const t=takeMenu.slide, side=takeMenu.direction;
-                            disc(ctx,takeMenu.frontTake,center-side*d*.18*(1-t),cy+d*.06*(1-t),
-                                d*(.95+.05*t),side*.13*(1-t),.08,1);
-                            if (takeMenu.departingTake && t<1)
-                                disc(ctx,takeMenu.departingTake,center+side*d*.72*t,cy-d*.14*t,d*(1-.07*t),
-                                    side*.54*t,.12,1-t);
-                        }
-                        const lip = ctx.createRadialGradient(center,center,radius-6,center,center,radius);
-                        lip.addColorStop(0,"transparent");
-                        lip.addColorStop(1,Qt.rgba(.035,.02,.063,.78));
-                        ctx.fillStyle=lip;
+                        // The molded rim sits above a stepped inner wall.
+                        // Let the existing top light cast into the well; the
+                        // opposite edge only receives a faint reflected lip.
+                        const wall=Math.min(11,Math.max(5,radius*.085));
+                        const recess=ctx.createRadialGradient(center,center,radius-wall*1.45,
+                            center,center,radius);
+                        recess.addColorStop(0,"transparent");
+                        recess.addColorStop(.50,Qt.rgba(.034,.018,.053,.13));
+                        recess.addColorStop(.84,Qt.rgba(.034,.018,.053,.62));
+                        recess.addColorStop(1,Qt.rgba(.025,.012,.04,.93));
+                        ctx.fillStyle=recess;
                         ctx.fillRect(0,0,width,height);
+
+                        const innerWall=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        innerWall.addColorStop(0,Qt.rgba(.025,.014,.032,.89));
+                        innerWall.addColorStop(.36,Qt.rgba(.032,.017,.047,.54));
+                        innerWall.addColorStop(.68,Qt.rgba(.039,.025,.053,.16));
+                        innerWall.addColorStop(1,Qt.rgba(.31,.25,.35,.25));
+                        ctx.lineWidth=wall*.48;
+                        ctx.strokeStyle=innerWall;
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius-wall*.41,0,Math.PI*2);
+                        ctx.stroke();
+
+                        const ledge=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        ledge.addColorStop(0,Qt.rgba(.045,.025,.075,.62));
+                        ledge.addColorStop(.58,Qt.rgba(.09,.07,.115,.19));
+                        ledge.addColorStop(1,Qt.rgba(.45,.38,.49,.41));
+                        ctx.lineWidth=.8;
+                        ctx.strokeStyle=ledge;
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius-wall*.69,0,Math.PI*2);
+                        ctx.stroke();
                         ctx.restore();
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);
@@ -7204,7 +7232,7 @@ PanelWindow {
                     spacing: 0
                     Text {
                         width: parent.width
-                        text: takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : "NO SAVED TAKES"
+                        text: takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : takeMenu.stockLabel
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline
@@ -7221,7 +7249,7 @@ PanelWindow {
                             : sideRecorderCapture.trashStatus || (takeMenu.frontTake
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
-                                : "BLANK STOCK • HUB: BACK")
+                                : (takeMenu.newestFirst.length ? "STOCK • NOT A TAKE" : "NO SAVED TAKES"))
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline
@@ -7681,7 +7709,7 @@ PanelWindow {
                 accessibleLabel: modelData > 0 ? "Newer PX-7 take" : "Older PX-7 take"
                 pinActivation: true
                 activationContext: available ? Object.freeze({
-                    browser: browser, from: browser ? browser.frontTake : String(recorderControls.item?.take || ""),
+                    browser: browser, from: browser ? browser.frontEntry : String(recorderControls.item?.take || ""),
                     to: targetTake
                 }) : null
                 onContextTriggered: context => {

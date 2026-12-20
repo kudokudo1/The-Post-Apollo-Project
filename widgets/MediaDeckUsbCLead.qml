@@ -15,14 +15,20 @@ MediaDeckApolloSongCord {
     endpointLabel: "Visual USB-C plug"
     firstName: initialSocket ? "mediaDeckDigitalPlugA" : cordId + ":a"
     secondName: initialSocket ? "mediaDeckDigitalPlugB" : cordId + ":b"
+    function contact(row) {
+        if (!row) return null;
+        // The typed row is already the painted mouth for USB-C, not the
+        // analog shoulder's inset pin origin. Leave that geometry intact.
+        return Object.assign({}, row, {insertionLip: row.seat, extraSeatedOverlap: .55});
+    }
     portPolicy: ({
         row: key => digital.policyRows.find(row => row.key === key && row.kind === "usb-c"),
         firstOpen: key => digital.policyRows.find(row => row.visible && row.kind === "usb-c"
             && (!key || row.key === key)),
         reserve: (key, head) => digital.registry?.reserveStock(key, head, "usb-c"),
         owns: (key, head) => digital.registry?.claims?.[key] === head,
-        seated: (key, head) => digital.registry?.seated(key, "usb-c", head),
-        nearest: (point, head, limit) => digital.registry?.nearest(point, "usb-c", head, limit),
+        seated: (key, head) => digital.contact(digital.registry?.seated(key, "usb-c", head)),
+        nearest: (point, head, limit) => digital.contact(digital.registry?.nearest(point, "usb-c", head, limit)),
         commit: (key, head) => digital.registry?.commit(key, "usb-c", head),
         retreated: head => null,
         busy: () => !!digital.registry?.activeHead,

@@ -134,8 +134,10 @@ def deck_bus(graph):
 
 
 class LibraryDeckOut:
-    def __init__(self, graph, bus, bus_owner, mpd):
+    def __init__(self, graph, bus, bus_owner, mpd, *, speaker_bridge=None):
         self.graph, self.bus, self.bus_owner, self.mpd = graph, bus, bus_owner, mpd
+        self.speaker_bridge = speaker_bridge
+        self.speaker_pin = self.source_pin = None
         raw = json.loads(CATALOGUE.read_text())
         if raw.get("version") != 1:
             raise ValueError("Unrecognized socket catalogue")
@@ -150,6 +152,7 @@ class LibraryDeckOut:
         stop(self.link_owner)
         self.lease = self.target = self.link_owner = None
         self.deadline = self.next_check = 0
+        self.speaker_pin = self.source_pin = None
         self.state = reason
 
     def status(self):
@@ -166,6 +169,8 @@ class LibraryDeckOut:
         ports = audio_ports(items, target, "in")
         if any(edge[1] in {p["id"] for p in ports.values()} for edge in connections(items)):
             raise ValueError("Receiver stereo input is already occupied")
+        if self.speaker_bridge is not None:
+            self.speaker_pin, _, _, _ = self.speaker_bridge.plan(items, target)
         self.target = (socket_id, serial(target))
         self.lease = ticket
         self.deadline = time.monotonic() + 2.5
@@ -208,9 +213,32 @@ class LibraryDeckOut:
         original = audio_ports(items, bus, "in")
         receiving = audio_ports(items, target, "in")
         edges = connections(items)
+        commands = [(stream["id"], outgoing[c]["id"], target["id"], receiving[c]["id"])
+                    for c in CHANNELS]
+        new_pairs = {(outgoing[c]["id"], receiving[c]["id"]) for c in CHANNELS}
+        bridge_out, bridge_in = set(), set()
+        if self.speaker_bridge is not None:
+            source_pin = (stream["id"], serial(stream), tuple((outgoing[c]["id"], serial(outgoing[c]))
+                         for c in CHANNELS), tuple((receiving[c]["id"], serial(receiving[c])) for c in CHANNELS))
+            if self.source_pin is None:
+                self.source_pin = source_pin
+            elif self.source_pin != source_pin:
+                raise ValueError("The exact Deck Out playback stream or ports changed")
+            pin, bridge_commands, bridge_out, bridge_in = self.speaker_bridge.plan(items, target)
+            if pin != self.speaker_pin:
+                raise ValueError("Receiver or explicit LIB speaker path changed")
+            commands.extend(bridge_commands)
+            new_pairs.update((out, inp) for _, out, _, inp in bridge_commands)
         ids = {p["id"] for p in outgoing.values()}
         bus_pairs = {(outgoing[c]["id"], original[c]["id"]) for c in CHANNELS}
-        new_pairs = {(outgoing[c]["id"], receiving[c]["id"]) for c in CHANNELS}
+        if self.speaker_bridge is not None:
+            input_ids = bridge_in | {p["id"] for p in receiving.values()}
+            touched = [(row["info"]["output-port-id"], row["info"]["input-port-id"])
+                       for row in items if row["type"] == LINK and row.get("info")
+                       and (row["info"]["output-port-id"] in ids | bridge_out
+                            or row["info"]["input-port-id"] in input_ids)]
+            if len(touched) != len(set(touched)):
+                raise ValueError("Duplicate links cannot be owned safely")
         own = {(a, b) for (a, b), edge in edges.items()
                if props(edge).get("post-apollo.deck-out.link") == getattr(self, "token", None)
                and props(edge).get("post-apollo.deck-out.link") is not None}
@@ -218,9 +246,12 @@ class LibraryDeckOut:
             raise ValueError("The dedicated source has another audio destination")
         if any(b in {p["id"] for p in receiving.values()} and (a, b) not in own for a, b in edges):
             raise ValueError("Receiver stereo input is occupied")
+        if any((a in bridge_out or b in bridge_in) and (a, b) not in own
+               for a, b in edges):
+            raise ValueError("Receiver monitor or PX-6 LIB input is occupied")
         if not bus_pairs <= edges.keys():
             return None  # MPD's strict output is not yet linked
-        return stream, target, outgoing, receiving, new_pairs, own
+        return commands, new_pairs, own
 
     def tick(self, force=False):
         if not self.lease:
@@ -235,20 +266,23 @@ class LibraryDeckOut:
         try:
             result = self.plan(self.graph.snapshot())
             if result is None:
+                if self.speaker_bridge is not None and self.state == "linked":
+                    self.unpatch("lost")
+                    return
                 stop(self.link_owner)
                 self.link_owner = None
                 self.state = "waiting"
                 return
-            stream, target, outgoing, receiving, pairs, own = result
+            commands, pairs, own = result
             if self.link_owner:
                 if self.link_owner.poll() is not None or pairs != own:
                     raise ValueError("A live stereo link disappeared")
                 return
             self.token = secrets.token_hex(16)
             self.link_owner = self.graph.cli([
-                f"create-link {stream['id']} {outgoing[c]['id']} {target['id']} {receiving[c]['id']} "
+                "create-link " + " ".join(map(str, command)) + " "
                 "{ object.linger=false post-apollo.deck-out.link=" + self.token + " }"
-                for c in CHANNELS
+                for command in commands
             ])
             limit = time.monotonic() + .7
             while time.monotonic() < limit and self.link_owner.poll() is None:
@@ -258,5 +292,5 @@ class LibraryDeckOut:
                     return
                 time.sleep(.03)
             raise ValueError("Exact stereo cable did not verify")
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
             self.unpatch("lost")

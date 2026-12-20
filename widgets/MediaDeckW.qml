@@ -4122,7 +4122,6 @@ PanelWindow {
     SidecarCable {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
-        cordsVisible: deck.cordsVisible
         traceMagenta: internalCordAction.tracedCord === objectName
         heldEnd: deck.cordHeldEnd(stowHeads)
         startGlow: deck.plugCordGlow(jackHousing.objectName)

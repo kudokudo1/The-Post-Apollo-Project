@@ -754,7 +754,11 @@ PanelWindow {
                     ? ((insertionGuide?.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor : 0;
                 const depth = paintedCordJoin+offset;
                 const pull = Qt.point(grip.tip.x+bearing.x*depth,grip.tip.y+bearing.y*depth);
-                const junction = Cord.restrictReach(pull,mate.tail,dragLeadLength);
+                // A free follower can use a couple of pixels of its existing
+                // length to turn out of the strain relief instead of forcing
+                // a zero-radius change in direction at the taut endpoint.
+                const bendRoom = Math.min(2.5*lead.scaleFactor,dragLeadLength*.08);
+                const junction = Cord.restrictReach(pull,mate.tail,dragLeadLength-bendRoom);
                 towMoved = mate.towJunction(junction,pull) || towMoved;
             }
         }

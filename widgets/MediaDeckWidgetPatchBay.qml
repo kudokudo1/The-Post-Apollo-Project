@@ -40,7 +40,16 @@ PanelWindow {
     readonly property bool launcherOnDeckScreen: !!launcherScreen && launcherScreen === deckWindow?.screen
         && launcherFace.width >= 14 && launcherFace.height >= 12
     readonly property bool launcherVisible: !hostVisible && launcherOnDeckScreen && deckWindow?.menuOpen === true
-    readonly property var paintScreen: !hostVisible && launcherOnDeckScreen ? launcherScreen : sourceScreen
+    readonly property var currentDisplay: hostVisible ? sourceScreen
+        : (launcherScreen === deckWindow?.screen ? launcherScreen : null) ?? sourceScreen
+    property var lastDisplay: null
+    onCurrentDisplayChanged: if (currentDisplay) lastDisplay = currentDisplay
+    readonly property var paintScreen: currentDisplay
+        ?? (lastDisplay === deckWindow?.screen ? lastDisplay : null)
+    function onPaintScreen(point) {
+        return !!paintScreen && !!point && Number.isFinite(point.x) && Number.isFinite(point.y)
+            && point.x >= 0 && point.y >= 0 && point.x < paintScreen.width && point.y < paintScreen.height;
+    }
     readonly property point launcherRetreat: {
         if (!launcherOnDeckScreen) return Qt.point(-1, -1);
         const face = launcherFace;
@@ -100,7 +109,7 @@ PanelWindow {
     MediaDeckVisualPatchRegistry { id: standaloneMotion }
 
     screen: paintScreen
-    visible: shown || launcherVisible || closedSeatedBridge && !!cord || usbCVisible
+    visible: !!paintScreen && (shown || launcherVisible || !!cord || usbCVisible)
     anchors { top:true; left:true; bottom:true; right:true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -200,13 +209,23 @@ PanelWindow {
     readonly property var launcherTail: launcherVisible ? Cord.launcherTail(launcherFace, launcherScreen) : null
     readonly property bool launcherFreeHead: !!launcherTail && output.attached
         && !tail.hasForeignSeat && !tail.parked
-    // A genuinely seated cable can bridge closed widgets with Hi-Fi closed.
-    // This does not wake the launcher drag handles or any loose-tail fallback.
-    readonly property bool closedSeatedBridge: !hostVisible && launcherOnDeckScreen
-        && (output.attached || output.hasForeignSeat) && tail.hasForeignSeat
+    // Hidden geometry is presentation only; reservations survive this layer.
+    readonly property bool cordRetained: !!paintScreen && (shown || launcherVisible
+        || output.parkedHere || tail.parkedHere || output.hasForeignSeat || tail.hasForeignSeat)
+    function markUnknown(known) {
+        const p = known.point;
+        const dy = p.y + 30 < paintScreen.height ? 24 : -24;
+        const dx = p.x + 22 < paintScreen.width ? 14 : -14;
+        const point = Qt.point(p.x + dx, p.y + dy);
+        return onPaintScreen(point) ? {point, axis: Qt.point(0, dy > 0 ? -1 : 1)} : null;
+    }
     readonly property var cord: {
-        if (speakerOutput || !(shown || launcherVisible || closedSeatedBridge)) return null;
-        const first = output.cordEnd, second = tail.cordEnd;
+        if (speakerOutput || !cordRetained) return null;
+        let first = output.cordEnd, second = tail.cordEnd;
+        // A missing coordinate gets a short loose-looking end next to the
+        // known end, never a different device or an interactive fake jack.
+        if (!first && second && (output.isSeated || output.parkedHere || tail.parkedHere)) first = markUnknown(second);
+        if (!second && first && (tail.isSeated || tail.parkedHere || output.parkedHere)) second = markUnknown(first);
         return first && second ? Cord.solve(first.point, first.axis, second.point, second.axis) : null;
     }
     MediaDeckRubberLead {
@@ -293,6 +312,9 @@ PanelWindow {
         }
         property bool parked: false
         property point parkedSeat
+        property var parkedDisplay: null
+        readonly property bool parkedHere: parked && !!bay.paintScreen && parkedDisplay === bay.paintScreen
+            && bay.onPaintScreen(parkedSeat)
         property point pulledSeat
         property point pressSeat
         property var magnet: null
@@ -314,11 +336,30 @@ PanelWindow {
         readonly property bool attached: !hasForeignSeat && !parked && !!homeRow
             && !(bay.registry?.reservedBy(homeRow.id) || "")
         readonly property var seated: (foreign?.visible ? foreign : null) ?? (attached && bay.shown ? homeRow : null)
+        readonly property string socketIdentity: hasForeignSeat ? (bay.registry?.reservations?.[plugId] ?? "")
+            : attached ? homeRow.id : ""
+        readonly property bool isSeated: socketIdentity !== ""
+        readonly property var verifiedContact: {
+            if (!socketIdentity || !bay.paintScreen) return null;
+            const retreat = hasForeignSeat ? bay.registry?.retreatFor?.(plugId)
+                : !bay.hostVisible && bay.launcherRetreat.x >= 0
+                    ? {point: bay.launcherRetreat, axis: Qt.point(0, 1)} : null;
+            const socket = seated;
+            const d = socket ? direction(socket.angle) : null;
+            const p = socket ? contact(socket) : null;
+            const pose = socket ? {point: Qt.point(p.x + d.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
+                p.y + d.y * (JackDimensions.barrelLength - 5) * bay.componentScale), axis: d} : retreat;
+            return bay.onPaintScreen(pose?.point)
+                ? {id: socketIdentity, screen: bay.paintScreen, point: pose.point, axis: pose.axis} : null;
+        }
+        property var lastContact: null
+        onVerifiedContactChanged: if (verifiedContact) lastContact = verifiedContact
+        onSocketIdentityChanged: if (lastContact?.id !== socketIdentity) lastContact = null
         readonly property var cordEnd: {
-            if (visible || foreign?.visible) return {point: neck, axis};
-            if (hasForeignSeat) return bay.registry?.retreatFor?.(plugId) ?? null;
-            if (attached && !bay.hostVisible && bay.launcherRetreat.x >= 0)
-                return {point: bay.launcherRetreat, axis: Qt.point(0, 1)};
+            if ((visible || foreign?.visible) && bay.onPaintScreen(neck)) return {point: neck, axis};
+            if (verifiedContact) return verifiedContact;
+            if (socketIdentity && lastContact?.id === socketIdentity && lastContact.screen === bay.paintScreen
+                && bay.onPaintScreen(lastContact.point)) return lastContact;
             return null;
         }
         readonly property point base: seated ? contact(seated) : onLauncher ? launcherSeat
@@ -353,11 +394,14 @@ PanelWindow {
         height: Math.abs(baseAngle) === 90 ? diameter : length
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: available && ((bay.shown || bay.launcherVisible)
-            && (pulled || (hasForeignSeat ? !!foreign?.visible
-                : bay.shown ? (bay.detachedCord || attached || parked || launcherHandle && !!output.cordEnd)
-                : !microphone && !speaker && (parked || onLauncher))))
-        enabled: visible && (bay.shown || bay.launcherVisible)
+        visible: available && (
+            (!microphone && !speaker && !hasForeignSeat && parkedHere)
+            || ((bay.shown || bay.launcherVisible)
+                && (pulled || (hasForeignSeat ? !!foreign?.visible
+                    : bay.shown ? (bay.detachedCord && !parked || attached || parkedHere
+                        || launcherHandle && !!output.cordEnd)
+                    : !microphone && !speaker && (parkedHere || onLauncher)))))
+        enabled: visible && (bay.shown || bay.launcherVisible || parkedHere)
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {
@@ -393,6 +437,7 @@ PanelWindow {
         onPullEnded: (position,dropped) => {
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (dropped) {
+                parkedDisplay = bay.paintScreen;
                 const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                     && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
                 const fitted = !!(magnet && bay.registry?.attach(plugId,magnet.id,fitKind));

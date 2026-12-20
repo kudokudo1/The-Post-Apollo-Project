@@ -32,6 +32,21 @@ Scope {
         worker.exec(["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/hifi_deck_out_lease.py"), leasePeer, socket]);
     }
+    function seatIdentity() {
+        if (!confirmed || !socket || !leasePeer || leasePeer !== libraryPeer
+                || !worker.running || worker.ticket !== ticket) return null;
+        return {owner: "library-deck-out", socket, epoch: ticket, peer: leasePeer};
+    }
+    function matchesSeat(expected) {
+        const now = seatIdentity();
+        return !!now && now.owner === expected?.owner && now.socket === expected.socket
+            && now.epoch === expected.epoch && now.peer === expected.peer;
+    }
+    function detachClosedSeat(expected) {
+        if (open || !matchesSeat(expected)) return false;
+        clear();
+        return true;
+    }
     function clear() {
         ++ticket;
         confirmed = false;

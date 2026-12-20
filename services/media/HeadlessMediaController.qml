@@ -11,11 +11,13 @@ Scope {
     property bool polling: false
     property bool ownedHifiRoute: false
     property bool ownedDeckRadioRoute: false
+    property bool ownedOpticalRoute: false
     property string ownedHifiPeer: ""
     property bool routeReady: true
     property bool requireOwnedPeer: false
     readonly property bool permittedRoute: routeReady && (!requireOwnedPeer || ownedHifiPeer !== "")
     readonly property string routeKey: !permittedRoute ? "blocked"
+        : ownedOpticalRoute ? "optical:" + ownedHifiPeer
         : ownedDeckRadioRoute ? "deck-radio:" + ownedHifiPeer
         : ownedHifiRoute ? "owned:" + ownedHifiPeer : "shared"
     property string requestRoute: ""
@@ -141,7 +143,10 @@ Scope {
             "/usr/bin/python3",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")
         ];
-        if (ownedDeckRadioRoute) {
+        if (ownedOpticalRoute) {
+            if (!ownedHifiPeer) return false;
+            argv.push("--owned-optical","--owned-optical-peer",ownedHifiPeer);
+        } else if (ownedDeckRadioRoute) {
             if (!ownedHifiPeer) return false;
             argv.push("--owned-deck-radio","--owned-deck-radio-peer",ownedHifiPeer);
         } else if (ownedHifiRoute) {

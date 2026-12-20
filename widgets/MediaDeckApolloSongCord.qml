@@ -64,6 +64,8 @@ PanelWindow {
     // Layout files still own coordinates; covered/unknown mouths are never
     // mistaken for either end's physical length or a real grab anchor.
     property real retainedLeadLength: 0
+    property int freeSlackSide: 0
+    onRetainedLeadLengthChanged: if (!retainedLeadLength) freeSlackSide = 0
     readonly property real shownLeadLength: a.paintHead && b.paintHead
         ? captured?.dragLeadLength ?? retainedLeadLength : 0
     function traceHeadAt(socket) {
@@ -339,9 +341,13 @@ PanelWindow {
         const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
         const tension = Math.min(a.tension,b.tension);
         const key = routeKey(aEnd,bEnd,tension);
+        const continuousLay = a.floatingEnd && b.floatingEnd;
         const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
             : Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-                Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength, outputWidth, outputHeight);
+                Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength,
+                outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
+        if (!continuousLay) freeSlackSide = 0;
+        else if (path?.slackSide) freeSlackSide = path.slackSide;
         presentedFrame = {key, first, second, route: path};
     }
     readonly property var route: paintPoseKey ? presentedFrame?.route ?? null : null

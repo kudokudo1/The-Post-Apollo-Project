@@ -318,6 +318,9 @@ PanelWindow {
         presentedFrame = {key, first, second, route: path};
     }
     readonly property var route: paintPoseKey ? presentedFrame?.route ?? null : null
+    readonly property bool traceLight: (cordTrace.running && (!cordTrace.boundSocket
+            || traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
+        || (traceRequested && a.hasClaim && b.hasClaim)
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible
@@ -327,9 +330,9 @@ PanelWindow {
         run: Cord.svg(lead.route,x,y)
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
-        traceMagenta: (cordTrace.running && (!cordTrace.boundSocket
-                || lead.traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
-            || (lead.traceRequested && a.hasClaim && b.hasClaim)
+        startGlow: a.paintHead ? a.headSeamInk : "transparent"
+        endGlow: b.paintHead ? b.headSeamInk : "transparent"
+        traceMagenta: lead.traceLight
         hiddenByCase: !a.pulled && !b.pulled && a.hasClaim && b.hasClaim && lead.routeOccluder.width > 0
             ? Qt.rect(lead.routeOccluder.x - x, lead.routeOccluder.y - y,
                 lead.routeOccluder.width, lead.routeOccluder.height) : Qt.rect(0, 0, 0, 0)
@@ -676,7 +679,9 @@ PanelWindow {
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
+        readonly property color headSeamInk: cordArt.seamInk
         MediaDeckApolloSongHead {
+            id: cordArt
             readonly property var endpoint: plug
             frame: plug.presentedHeadFrame
             localOrigin: Qt.point(plug.x, plug.y)
@@ -684,7 +689,7 @@ PanelWindow {
             gripPressed: plug.pressed
             gripHovered: plug.containsMouse
             mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
-                || cordTrace.running
+                || lead.traceLight
             sourceComponent: lead.plugArt
         }
     }

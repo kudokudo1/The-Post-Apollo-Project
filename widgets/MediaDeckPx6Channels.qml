@@ -497,6 +497,7 @@ Item {
             compactBrushedMetal: true
             compactSmallGlyph: true
             compactGlyphVerticalOffset: -2
+            compactChannelTransportIdle: true
             compactChannelInk: muteFeedback.stateInk
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }

@@ -38,15 +38,18 @@ DeckButton {
     readonly property bool compactChannelFeedback: compactChannelInk.a > 0 && compactChannelPreviewInk.a > 0
     readonly property bool compactHeld: pressed || compactKeyboardPress
     readonly property bool compactEngaged: compactHeld || compactLatched
+    property bool compactChannelTransportIdle: false
+    readonly property bool compactChannelSocketFeedback: compactChannelFeedback && !compactChannelTransportIdle
     readonly property bool compactSpillActive: compactStateSpill && available
-        && (hovered || compactEngaged || compactChannelFeedback)
+        && (hovered || compactEngaged || compactChannelSocketFeedback)
     // Match ActionButton’s molded geometry only on the Hi-Fi transport.
     readonly property int hiFiCapInset: compactCircular ? compactCircularCapInset : 3
     readonly property int hiFiCapRest: Math.min(2, hiFiCapInset)
     readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
     readonly property bool restingAccent: compactStateSpill && available && !hovered && !compactEngaged
-        && (symbol === "play" || symbol === "pause" || symbol === "stop" || compactSeekAccented)
+        && (symbol === "play" || symbol === "pause" || symbol === "stop" || compactSeekAccented
+            || (compactChannelTransportIdle && compactChannelFeedback))
     readonly property color restingAccentInk: symbol === "play" ? Colors.omnitrix
         : symbol === "stop" ? Colors.red : Colors.yellow
     readonly property color restingGlowInk: compactSeekAccented ? compactSeekAccentGlow : restingAccentInk
@@ -169,7 +172,7 @@ DeckButton {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: 4; rightMargin: 4; bottomMargin: 1 }
                 height: 1
-                color: key.compactEngaged || key.hovered || (key.compactChannelFeedback && key.available)
+                color: key.compactEngaged || key.hovered || (key.compactChannelSocketFeedback && key.available)
                     ? key.compactRim : key.compactMaterial.highlight
                 opacity: key.compactStateSpill && !key.compactSpillActive ? 0.28 : 0.58
             }

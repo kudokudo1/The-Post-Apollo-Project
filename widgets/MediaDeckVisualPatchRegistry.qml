@@ -16,7 +16,10 @@ QtObject {
         return Object.keys(reservations).find(plug => reservations[plug] === id) ?? "";
     }
     function available(socket, plug, kind) {
-        if (!socket?.visible || !socket.id || socket.home === plug) return false;
+        return !!socket?.visible && canOccupy(socket, plug, kind);
+    }
+    function canOccupy(socket, plug, kind) {
+        if (!socket?.id || socket.home === plug) return false;
         if (kind === "speaker" && (socket.role !== "out" || socket.speakerClear === false)) return false;
         if (kind === "mic" && socket.role !== "in") return false;
         const occupant = reservedBy(socket.id) || socket.occupant;
@@ -39,6 +42,27 @@ QtObject {
         if (!plug || !available(current(id), plug, kind)) return false;
         const next = Object.assign({}, reservations);
         next[plug] = id;
+        reservations = next;
+        return true;
+    }
+    // Closed launcher adoption is a visual reservation, not an audio grant.
+    // Resolve at release (not hover), against this registry's real rows.
+    function attachClosedLauncher(plug, pointer, kind) {
+        if (!plug || kind !== "cable" || !Number.isFinite(pointer?.x) || !Number.isFinite(pointer?.y))
+            return false;
+        const under = rows.filter(row => {
+            const rect = row?.closedLauncherRect;
+            return !!row?.closedLauncherOwner && row.visible === false && rect?.width > 0 && rect?.height > 0
+                && pointer.x >= rect.x && pointer.x < rect.x + rect.width
+                && pointer.y >= rect.y && pointer.y < rect.y + rect.height;
+        });
+        if (!under.length || under.some(row => row.closedLauncherOwner !== under[0].closedLauncherOwner))
+            return false;
+        const free = under.filter(row => current(row.id) === row && canOccupy(row, plug, kind)
+            && (row.role === "in" || row.role === "out"));
+        if (free.length !== 1) return false;
+        const next = Object.assign({}, reservations);
+        next[plug] = free[0].id;
         reservations = next;
         return true;
     }

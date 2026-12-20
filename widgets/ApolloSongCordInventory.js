@@ -4,7 +4,26 @@
 // No layout request can mutate a cable through this inventory.
 const live = new Set();
 function register(cord) { live.add(cord); }
-function unregister(cord) { live.delete(cord); }
+let receiverTrace = null;
+function unregister(cord) {
+    if (receiverTrace === cord) receiverTrace = null;
+    live.delete(cord);
+}
+// Trace only the unambiguous cord on the actual selected display. The
+// inventory never hands the Receiver a plug, a reservation or a route setter.
+function traceConnectedPort(screen, id) {
+    if (!screen || typeof id !== "string" || !id) return false;
+    let found = null;
+    for (const cord of live) {
+        if (cord.sourceScreen !== screen || !cord.traceHeadAt(id)) continue;
+        if (found) return false;
+        found = cord;
+    }
+    if (!found || !found.traceFittedSocket(id)) return false;
+    if (receiverTrace && receiverTrace !== found) receiverTrace.clearFittedTrace();
+    receiverTrace = found;
+    return true;
+}
 function outputKey(screen) {
     const n = screen?.name;
     return typeof n === "string" && /^[A-Za-z0-9][A-Za-z0-9_.:/@+\-]{0,116}$/.test(n) ? "output:" + n : "";

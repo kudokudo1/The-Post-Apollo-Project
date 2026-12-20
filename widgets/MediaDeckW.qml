@@ -2673,8 +2673,9 @@ PanelWindow {
     }
     function paintedJackLip(collar) {
         if (!collar) return null;
-        const point = collar.mapToItem(deck.contentItem, collar.width / 2, collar.paintedBottomLip);
-        return Qt.point(point.x + margins.left, point.y + dragScreenTop);
+        const point = CordGeometry.mountedPoint(collar, deck.contentItem,
+            collar.width / 2, collar.paintedBottomLip);
+        return point ? Qt.point(point.x + margins.left, point.y + dragScreenTop) : null;
     }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];

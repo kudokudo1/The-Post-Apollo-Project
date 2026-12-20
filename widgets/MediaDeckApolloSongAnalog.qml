@@ -88,6 +88,10 @@ MediaDeckApolloSongCord {
         const seat = registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row);
         return {key:row.id, angle:row.angle, seat,
             insertionLip: verticalSidecar ? row.jointPoint ?? null : null,
+            // A thin bevel is split across two raster surfaces. Without
+            // a little more settled overlap both transparent edge samples
+            // reveal the desktop even though the ideal paths touch.
+            extraSeatedOverlap: verticalSidecar && row.jointPoint ? 1.25 : 0,
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }

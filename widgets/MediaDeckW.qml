@@ -142,6 +142,14 @@ PanelWindow {
         ? Qt.rect(margins.left + deckFrame.x, dragScreenTop + deckFrame.y,
             deckFrame.width, deckFrame.height) : Qt.rect(0, 0, 0, 0)
     readonly property real externalCordChassisCorner: housingCornerCut
+    // Docked PX-6 hardware retracts under the real right-hand deck seam.
+    // This is a paint-only host declaration; it creates no closed socket.
+    function cordCoverFor(socketId) {
+        if (!menuOpen || sideMixerOpen || px6Detached || !screen
+                || !socketId.startsWith("px6:") || externalCordChassis.width <= 0) return null;
+        return {owner: deck, screen, face: externalCordChassis, edge: "right",
+                corner: externalCordChassisCorner};
+    }
     function activatePx6OutputJack() {
         if (systemMixerAvailable) { systemMixerOpenRequested(); return; }
         toggleHifiOutput();

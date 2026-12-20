@@ -35,6 +35,20 @@ PanelWindow {
                    usbCReceptacle.y + usbCReceptacle.height / 2)
         : Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2,
                    usbCReceptacle.y + (usbCTop ? 0 : usbCReceptacle.height))
+    // Use the painted receptacle's own geometry for typed patching. A hidden
+    // socket retains its identity but cannot acquire a newly dragged head.
+    readonly property var usbCPatchPort: {
+        if (!usbCEnabled) return null;
+        const output = sourceScreen ?? launcherScreen;
+        const same = output && launcherScreen && (output === launcherScreen
+            || (!!output.name && output.name === launcherScreen.name));
+        return {
+            id: widgetId + ":usb-c", connector: "usb-c", screen: output,
+            point: usbCAnchor, visible: usbCVisible, launcherFace: same ? launcherFace : null,
+            outward: Qt.point(usbCAngle === -90 ? 1 : usbCAngle === 90 ? -1 : 0,
+                              usbCAngle === 180 ? -1 : usbCAngle === 0 ? 1 : 0)
+        };
+    }
     property bool bottomLeftOutput: false
     property rect launcherFace: Qt.rect(0, 0, 0, 0)
     property var launcherScreen: null

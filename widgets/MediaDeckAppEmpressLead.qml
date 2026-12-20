@@ -258,7 +258,7 @@ PanelWindow {
         : null)
     MediaDeckRubberLead {
         objectName: "receiverEmpressLocalCable"
-        traceMagenta: lead.launcherRevealRequested && lead.paired && !!lead.appDockMouth
+        traceMagenta: lead.deckWindow?.showAllCords === true || lead.launcherRevealRequested && lead.paired && !!lead.appDockMouth
         readonly property var crop: Cord.bounds(lead.receiverLocalRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.receiverLocalRoute, x, y)
@@ -268,6 +268,7 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: "appControlLauncherLooseCable"
+        traceMagenta: lead.deckWindow?.showAllCords === true
         readonly property var crop: Cord.bounds(geometry, 6)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(geometry, x, y)
@@ -279,7 +280,7 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: "appControlReceiverEmpressCable"
-        traceMagenta: lead.launcherRevealRequested && lead.paired
+        traceMagenta: lead.deckWindow?.showAllCords === true || lead.launcherRevealRequested && lead.paired
             && (!!lead.closedPairRoute || !!lead.deckDockMouth || lead.fullPatch)
         readonly property var crop: Cord.bounds(lead.cordRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height

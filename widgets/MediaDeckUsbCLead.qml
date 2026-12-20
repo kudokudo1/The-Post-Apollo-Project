@@ -39,8 +39,13 @@ PanelWindow {
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(.6, hardwareScale)
     property Item captured: null
+    property bool showAllCords: false
+    function known(end) {
+        const p = end?.point;
+        return p && p.x >= 0 && p.y >= 0 && p.x < outputWidth && p.y < outputHeight;
+    }
     screen: sourceScreen
-    visible: !!sourceScreen && (a.visible || b.visible)
+    visible: !!sourceScreen && (a.visible || b.visible || (showAllCords && !!route))
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     focusable: false
@@ -61,10 +66,12 @@ PanelWindow {
     }
     MediaDeckVisualPatchRegistry { id: steering }
     // A covered socket hides its head, not the attached cable or its claim.
-    readonly property var route: (a.visible || b.visible) && a.cordEnd && b.cordEnd
+    readonly property var route: a.cordEnd && b.cordEnd
+        && (a.visible || b.visible || (showAllCords && known(a.cordEnd) && known(b.cordEnd)))
         ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis) : null
     MediaDeckRubberLead {
         objectName: "mediaDeckDigitalRubberLead"
+        traceMagenta: lead.showAllCords
         z: -1
         readonly property var crop: Cord.bounds(lead.route, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height

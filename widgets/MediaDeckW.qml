@@ -581,6 +581,7 @@ PanelWindow {
     }
 
     property bool menuOpen: false
+    property bool showAllCords: false
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
@@ -3609,6 +3610,7 @@ PanelWindow {
                         stow.finish, stow.modelData.b.axis))
                     startScale: stow.modelData.startScale
                     endScale: stow.modelData.endScale
+                    traceMagenta: deck.showAllCords
                     startGlow: stow.modelData.startGlow
                     endGlow: stow.modelData.endGlow
                     cordRubberEdge: deck.cordRubberEdge
@@ -3654,7 +3656,7 @@ PanelWindow {
                 startGlow: modelData.startGlow
                 endGlow: modelData.endGlow
                 heldEnd: modelData.heldEnd
-                traceMagenta: modelData.traceMagenta
+                traceMagenta: deck.showAllCords || modelData.traceMagenta
                 cordRubberEdge: deck.cordRubberEdge
                 cordRubberLight: deck.cordRubberLight
                 cordStrandWidth: deck.cordStrandWidth
@@ -3672,6 +3674,7 @@ PanelWindow {
             startGlow: localLead?.startGlow ?? "transparent"
             endGlow: localLead?.endGlow ?? "transparent"
             heldEnd: localLead?.heldEnd ?? 0
+            traceMagenta: deck.showAllCords
             cordRubberEdge: deck.cordRubberEdge
             cordRubberLight: deck.cordRubberLight
             cordStrandWidth: deck.cordStrandWidth
@@ -3855,7 +3858,7 @@ PanelWindow {
     SidecarCable {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
-        traceMagenta: internalCordAction.tracedCord === objectName
+        traceMagenta: deck.showAllCords || internalCordAction.tracedCord === objectName
         heldEnd: deck.cordHeldEnd(stowHeads)
         startGlow: deck.plugCordGlow(jackHousing.objectName)
         endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
@@ -5029,7 +5032,7 @@ PanelWindow {
             startScale: localLead.startScale
             endScale: localLead.endScale
             heldEnd: localLead.heldEnd
-            traceMagenta: localLead.traceMagenta
+            traceMagenta: deck.showAllCords || localLead.traceMagenta
             startGlow: localLead.startGlow
             endGlow: localLead.endGlow
             cordRubberEdge: localLead.cordRubberEdge
@@ -5318,6 +5321,7 @@ PanelWindow {
         sourceScreen: deck.screen
         hardwareScale: deck.baseJackScale
         registry: digitalCordBank
+        showAllCords: deck.showAllCords
         initialSocket: "px7"
     }
 

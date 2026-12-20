@@ -14,15 +14,14 @@ PanelWindow {
     required property var route
     required property Component art
     required property real connectorScale
-    required property real artPivot
-    required property real artAngleOffset
     required property bool cordsVisible
     required property int heldEnd
     readonly property var frame: OutputProjection.frame(sourceOutput,targetOutput)
     readonly property var crop: frame && route
         ? OutputProjection.clipped(Cord.bounds(route,5),frame) : null
-    readonly property var tip: frame && held ? OutputProjection.pointAt(held.seat,frame) : null
-    readonly property real headReach: held ? Math.hypot(held.sleeveLength,held.sleeveWidth) + 8 : 0
+    readonly property var headFrame: held?.presentedHeadFrame ?? null
+    readonly property var tip: frame && headFrame ? OutputProjection.pointAt(headFrame.front,frame) : null
+    readonly property real headReach: headFrame ? Math.hypot(headFrame.length,headFrame.span) + 8 : 0
     readonly property bool headInFrame: tip && tip.x+headReach>0 && tip.y+headReach>0
         && tip.x-headReach<frame.width && tip.y-headReach<frame.height
     screen: targetOutput
@@ -47,23 +46,12 @@ PanelWindow {
         endScale: startScale
         heldEnd: preview.heldEnd
     }
-    Loader {
-        id: copiedHead
-        readonly property real connectorScale: preview.connectorScale
-        readonly property bool pinSeated: !!preview.held?.contacting
-        readonly property bool gripPressed: true
-        readonly property bool gripHovered: false
-        readonly property bool mateInHand: false
-        width: preview.held?.sleeveWidth ?? 0
-        height: preview.held?.sleeveLength ?? 0
-        x: (preview.tip?.x ?? 0)-width/2
-        y: (preview.tip?.y ?? 0)-height*preview.artPivot
+    MediaDeckApolloSongHead {
+        frame: preview.headFrame
+        localOrigin: Qt.point(preview.frame?.x ?? 0, preview.frame?.y ?? 0)
+        pinSeated: !!preview.headFrame?.seated
+        gripPressed: true
         active: preview.visible && preview.headInFrame
-        transform: Rotation {
-            origin.x: copiedHead.width/2
-            origin.y: copiedHead.height*preview.artPivot
-            angle: (preview.held?.drawAngle ?? 0)+preview.artAngleOffset
-        }
         sourceComponent: preview.art
     }
 }

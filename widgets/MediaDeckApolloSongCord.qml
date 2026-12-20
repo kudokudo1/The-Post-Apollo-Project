@@ -32,6 +32,8 @@ PanelWindow {
     property real drawDepth: headLength - 5
     property real artPivot: 1
     property real artAngleOffset: -180
+    // Optional material overlap behind the metal collar; not a seat offset.
+    property real seatedArtInset: 0
     property real firstLooseAngle: 180
     property real secondLooseAngle: 180
     property real minimumScale: .6
@@ -209,9 +211,7 @@ PanelWindow {
             held: lead.captured?.pulled ? lead.captured : null
             route: lead.route
             art: lead.plugArt
-            connectorScale: lead.scaleFactor
-            artPivot: lead.artPivot
-            artAngleOffset: lead.artAngleOffset
+            connectorScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor
             cordsVisible: lead.cordsVisible
             heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         }
@@ -259,25 +259,30 @@ PanelWindow {
     }
     MediaDeckVisualPatchRegistry { id: steering }
     // A covered socket hides its head, not the attached cable or its claim.
-    readonly property bool routeAvailable: !!a.cordEnd && !!b.cordEnd
-        && (a.visible || b.visible || (known(a.cordEnd) && known(b.cordEnd)))
-    // Paint state is disposable: it must not enter capture/registration.
-    // Give equal positions an equal key instead of a fresh object identity.
-    readonly property string paintPoseKey: routeAvailable && paintHeads
-        ? [a.cordEnd.point.x,a.cordEnd.point.y,a.cordEnd.axis.x,a.cordEnd.axis.y,
-           b.cordEnd.point.x,b.cordEnd.point.y,b.cordEnd.axis.x,b.cordEnd.axis.y,
-           Math.min(a.tension,b.tension)].join("|") : ""
-    property var paintRoute: null
+    // The render commit is disposable; it never grants capture or a socket.
+    function routeKey(first, second, tension) {
+        return first && second && paintHeads
+            && (a.visible || b.visible || (known(first) && known(second)))
+            ? [first.point.x,first.point.y,first.axis.x,first.axis.y,
+               second.point.x,second.point.y,second.axis.x,second.axis.y,tension].join("|")
+            : "";
+    }
+    readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
+    property var presentedFrame: null
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
-    function solveCurrentRoute() {
-        const aEnd = a.cordEnd, bEnd = b.cordEnd;
-        return Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-            Cord.cordTension(aEnd.point,bEnd.point,Math.min(a.tension,b.tension)));
-    }
     function rebuildPaintRoute() {
-        paintRoute = paintPoseKey && routeAvailable ? solveCurrentRoute() : null;
+        // Sample each art frame once, and build the rope from those same
+        // samples (or the real case retreat for an unpainted head).
+        const first = a.headFrame, second = b.headFrame;
+        const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
+        const tension = Math.min(a.tension,b.tension);
+        const key = routeKey(aEnd,bEnd,tension);
+        const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
+            : Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
+                Cord.cordTension(aEnd.point,bEnd.point,tension));
+        presentedFrame = {key, first, second, route: path};
     }
-    readonly property var route: paintPoseKey ? paintRoute : null
+    readonly property var route: paintPoseKey ? presentedFrame?.route ?? null : null
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible
@@ -285,7 +290,7 @@ PanelWindow {
         readonly property var crop: Cord.bounds(lead.route, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.route,x,y)
-        startScale: lead.scaleFactor; endScale: startScale
+        startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         traceMagenta: cordTrace.running || (lead.traceRequested && a.hasClaim && b.hasClaim)
         hiddenByCase: !a.pulled && !b.pulled && a.hasClaim && b.hasClaim && lead.routeOccluder.width > 0
@@ -375,8 +380,12 @@ PanelWindow {
         readonly property point launcherSeat: launcherHandle
             ? Qt.point(launcherMouth.point.x, launcherMouth.point.y - launcherMouth.outward.y * 5)
             : Qt.point(-1,-1)
-        readonly property var cordEnd: grip.endpoint(visible && (!launcherHandle || pulled), {point: tail, axis},
-            lead.portPolicy?.retreated(headId) ?? closedCordEnd)
+        function endForFrame(frame) {
+            return grip.endpoint(visible && (!launcherHandle || pulled),
+                {point: frame.junction, axis: frame.axis},
+                lead.portPolicy?.retreated(headId) ?? closedCordEnd);
+        }
+        readonly property var cordEnd: endForFrame(headFrame)
         property point reelFrom
         property point reelTo
         property real reelProgress: 0
@@ -474,7 +483,6 @@ PanelWindow {
             return Qt.point(free.x + (pilot.x - free.x) * insertionBlend,
                             free.y + (pilot.y - free.y) * insertionBlend);
         }
-        readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
         readonly property real sleeveWidth: lead.headWidth * lead.scaleFactor
@@ -483,7 +491,28 @@ PanelWindow {
         // Same five-unit painted overlap as the analog barrel, independently
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
-        readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
+        // One material frame for the rigid head, rear pickup, and flexible
+        // rope. The physical socket tip stays separate from the paint inset.
+        readonly property var headFrame: {
+            const angle = drawAngle;
+            const tangent = steering.normal(angle);
+            const scale = lead.scaleFactor;
+            const inset = contacting ? lead.seatedArtInset * scale : 0;
+            const depth = paintedCordJoin;
+            const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
+            return {
+                front, axis: tangent, angle: angle + lead.artAngleOffset, seated: contacting, scale, depth,
+                span: sleeveWidth, length: sleeveLength, pivot: sleeveLength * lead.artPivot,
+                junction: Qt.point(front.x + tangent.x * depth,
+                                   front.y + tangent.y * depth)
+            };
+        }
+        readonly property var presentedHeadFrame: (isFirst ? lead.presentedFrame?.first
+            : lead.presentedFrame?.second) ?? headFrame
+        onHeadFrameChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
+        onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
+        readonly property point axis: headFrame.axis
+        readonly property point tail: headFrame.junction
         readonly property bool contacting: pulled ? !!grip.candidate && !insertionGuide : !!fitted
         property real previewTension: 0
         readonly property real tension: pulled ? previewTension : fitted ? 1 : 0 || launcherHandle
@@ -527,7 +556,8 @@ PanelWindow {
                     tip:restSeat, angle:drawAngle}, steering)) return;
             // Remember the material cord junction before moving either art
             // or hit geometry. That same junction follows the hand as it turns.
-            grabNeckOffset = Qt.point(tail.x-pullOrigin.x, tail.y-pullOrigin.y);
+            const junction = presentedHeadFrame.junction;
+            grabNeckOffset = Qt.point(junction.x-pullOrigin.x, junction.y-pullOrigin.y);
             lastRawHand = null;
             insertionGuide = null;
             insertionBlend = 0;
@@ -615,23 +645,15 @@ PanelWindow {
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, launcherPickup, pickup);
         }
-        Loader {
+        MediaDeckApolloSongHead {
             readonly property var endpoint: plug
-            readonly property real connectorScale: lead.scaleFactor
-            readonly property bool pinSeated: plug.contacting
-            readonly property bool gripPressed: plug.pressed
-            readonly property bool gripHovered: plug.containsMouse
-            readonly property bool mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
+            frame: plug.presentedHeadFrame
+            localOrigin: Qt.point(plug.x, plug.y)
+            pinSeated: !!frame?.seated
+            gripPressed: plug.pressed
+            gripHovered: plug.containsMouse
+            mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
                 || cordTrace.running
-            x: plug.seat.x - plug.x - width / 2
-            y: plug.seat.y - plug.y - height * lead.artPivot
-            width: plug.sleeveWidth
-            height: plug.sleeveLength
-            transform: Rotation {
-                origin.x: plug.sleeveWidth / 2
-                origin.y: plug.sleeveLength * lead.artPivot
-                angle: plug.drawAngle + lead.artAngleOffset
-            }
             sourceComponent: lead.plugArt
         }
     }

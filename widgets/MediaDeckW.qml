@@ -2498,15 +2498,22 @@ PanelWindow {
     readonly property int opticalCableClearance: Math.ceil(47 * sharedJackScale) + 8
     readonly property int opticalWidth: Math.min(sideMixerWidth,
         Math.max(0,receiverRightRoom - sideMixerGap - opticalCableClearance))
-    readonly property real opticalTop: deckFrame.y + Math.ceil(46 * baseJackScale) + 13
-    readonly property real opticalBottom: Math.min(receiverSocketBank.y - 18,
+    // Register this sidecar to the screen and cassette, not the Receiver
+    // or the header clip. Keep a small mechanical lip around the media bay.
+    readonly property real opticalTop: deckFrame.y + deckSections.y + displaySection.y
+        - Math.round(contentInset * JackDimensions.normalScale / Math.max(.4, baseJackScale))
+    readonly property real opticalBottom: Math.min(
+        deckFrame.y + deckSections.y + cassetteSection.y + cassetteSection.height - contentInset,
         sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8)
     readonly property int opticalHeight: Math.max(0,Math.floor(Math.min(sidecarChassisHeight,
         opticalBottom - opticalTop)))
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
         && opticalWidth >= 148 && opticalHeight >= 144
-    readonly property int opticalSurfaceRoom: opticalCanOpen && (opticalOpen || opticalMotion.progress > 0)
-        ? sideMixerGap + opticalWidth + opticalCableClearance : 0
+    readonly property int opticalTuckedEdge: mixerTuckedEdge
+    readonly property int opticalRevealGap: Math.round(sideMixerGap * opticalMotion.progress)
+    readonly property int opticalRevealCableRoom: Math.round(opticalCableClearance * opticalMotion.progress)
+    readonly property int opticalSurfaceRoom: !opticalCanOpen ? 0 : opticalOpen || opticalMotion.progress > 0
+        ? sideMixerGap + opticalWidth + opticalCableClearance : opticalTuckedEdge + mixerKeyOverhang
     onOpticalCanOpenChanged: if (!opticalCanOpen) opticalOpen = false
     function toggleOpticalBay() {
         if (!opticalCanOpen) return false;
@@ -2560,8 +2567,8 @@ PanelWindow {
         height: deck.menuOpen ? deckFrame.height : 0
 
         Region {
-            x: opticalKey.x + 4; y: opticalKey.y
-            width: opticalKey.enabled ? deck.mixerKeyOverhang : 0
+            x: opticalKey.x; y: opticalKey.y
+            width: opticalKey.enabled ? opticalKey.width : 0
             height: opticalKey.height
             intersection: Intersection.Combine
         }
@@ -2639,9 +2646,9 @@ PanelWindow {
             intersection: Intersection.Combine
         }
         Region {
-            x: deckFrame.x + deckFrame.width
+            x: sideMixerKey.x
             y: sideMixerKey.y
-            width: sideMixerKey.enabled ? deck.mixerKeyOverhang : 0
+            width: sideMixerKey.enabled ? deck.sideKeyOverhang : 0
             height: sideMixerKey.enabled ? sideMixerKey.height : 0
             intersection: Intersection.Combine
         }
@@ -7988,16 +7995,17 @@ PanelWindow {
     Item {
         id: opticalReveal
         objectName: "mediaDeckOpticalSidecar"
-        x: deckFrame.x + deckFrame.width + deck.sideMixerGap
+        x: deckFrame.x + deckFrame.width + deck.opticalRevealGap
         y: deck.opticalTop - deck.usbReceptacleHeight
-        width: Math.round((deck.opticalWidth + deck.opticalCableClearance) * opticalMotion.progress)
+        width: Math.round(deck.opticalTuckedEdge + (deck.opticalWidth - deck.opticalTuckedEdge)
+            * opticalMotion.progress) + deck.opticalRevealCableRoom
         height: deck.opticalHeight + deck.usbReceptacleHeight
-        visible: deck.opticalCanOpen && opticalMotion.progress > 0
+        visible: deck.opticalCanOpen
         clip: true
 
         Item {
             id: opticalBoard
-            x: opticalReveal.width - (deck.opticalWidth + deck.opticalCableClearance)
+            x: opticalReveal.width - deck.opticalWidth - deck.opticalRevealCableRoom
             width: deck.opticalWidth
             height: opticalReveal.height
 
@@ -8128,6 +8136,7 @@ PanelWindow {
                 id: opticalUsbC
                 parent: opticalAccessoryMount
                 objectName: "mediaDeckOpticalUsbC"
+                visible: opticalMotion.ready
                 deviceLabel: "Optical sidecar"
                 x: 15; y: .15
             }
@@ -8135,6 +8144,7 @@ PanelWindow {
                 id: opticalLineOut
                 parent: opticalAccessoryMount
                 objectName: "mediaDeckOpticalLineOut"
+                visible: opticalMotion.ready
                 x: opticalBoard.width - 1
                 y: opticalBoard.height * .68 - height / 2
                 portScale: deck.sharedJackScale
@@ -8145,8 +8155,8 @@ PanelWindow {
     MouseArea {
         id: opticalKey
         objectName: "mediaDeckOpticalOpener"
-        x: deckFrame.x + deckFrame.width - 4
-        y: deckFrame.y + deck.managedHeaderHeight + 13
+        x: opticalReveal.x + deck.opticalTuckedEdge - 4
+        y: Math.round(deck.opticalTop + (deck.opticalHeight - height) / 2)
         width: deck.mixerKeyOverhang + 4; height: 42
         transform: Scale { origin.x: opticalKey.width / 2; xScale: -1 }
         visible: deck.menuOpen && deck.opticalCanOpen
@@ -8179,14 +8189,12 @@ PanelWindow {
     MouseArea {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
-        x: deckFrame.x + deckFrame.width - 4
-        y: rightSidePanelKey.y
-        width: deck.mixerKeyOverhang + 4
-        // Turn the molded cap and its recess toward the right edge.
-        transform: Scale { origin.x: sideMixerKey.width / 2; xScale: -1 }
+        x: deckFrame.x - deck.sideKeyOverhang
+        y: rightSidePanelKey.y + rightSidePanelKey.height + 5
+        width: deck.sideKeyOverhang + 4
         height: 42
-        visible: deck.menuOpen && deck.mixerKeyOverhang > 0
-        enabled: deck.sideMixerCanOpen
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        enabled: visible && deck.sideMixerCanOpen
         activeFocusOnTab: enabled
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
@@ -8209,7 +8217,7 @@ PanelWindow {
             objectName: "mediaDeckSideMixerKeyCap"
             opener: sideMixerKey
             faceId: "mediaDeckPx6SideKey"
-            overhang: deck.mixerKeyOverhang
+            overhang: deck.sideKeyOverhang
             latched: deck.sideMixerOpen
         }
     }

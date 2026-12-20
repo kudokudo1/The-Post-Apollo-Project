@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+from uuid import uuid4
 
 from media_deck_patch import Endpoint, assert_private_graph, command, graph, links, props
 
@@ -55,6 +56,7 @@ class SpeakerMix:
         self.playback = {}
         self.processes = {}
         self.speaker = None
+        self.epoch = uuid4().hex
 
     def input_name(self, strip):
         strip_sink(strip)  # validate the declared strip
@@ -124,7 +126,11 @@ class SpeakerMix:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                port = self.mix_endpoint()
                 json.dump({"version": 1, "prefix": self.prefix, "output": output,
+                           "audioOutputs": {"px6:main-mix-out": {
+                               "epoch": self.epoch, "kind": "stereo-sink-monitor",
+                               "name": port.name, "serial": str(port.serial), "id": self.speaker[0]}},
                            "inputs": {key: {"id": ref[0], "serial": str(ref[1])}
                                       for key, ref in self.capture.items()},
                            "strips": {key: {"id": ref[0], "serial": str(ref[1])}

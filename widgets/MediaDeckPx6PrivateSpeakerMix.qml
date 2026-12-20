@@ -25,6 +25,7 @@ Item {
     property var manifest: ({})
     property var recInputTicket: null
     property string outputSerial: ""
+    property var manifestOutputs: ({})
     FileView {
         id: manifestFile
         path: mix.privateFixture ? mix.runtime + "/px6-speaker-mix.json"
@@ -38,10 +39,11 @@ Item {
                 mix.liveManifest = own && !mix.privateFixture && !!Exact.serial(entry.output);
                 mix.manifest = own ? entry.strips : {};
                 mix.recInputTicket = own ? entry.inputs?.rec ?? null : null;
+                mix.manifestOutputs = own ? entry.audioOutputs || {} : {};
                 mix.outputSerial = own ? Exact.serial(entry.output) : "";
-            } catch (_) { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.outputSerial = ""; }
+            } catch (_) { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.manifestOutputs = {}; mix.outputSerial = ""; }
         }
-        onLoadFailed: { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.outputSerial = ""; }
+        onLoadFailed: { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.manifestOutputs = {}; mix.outputSerial = ""; }
     }
     // Some file watchers only begin watching after a nonexistent parent
     // is created. Retry only while the sidecar is actually being used.
@@ -92,6 +94,16 @@ Item {
                 out[channel] = n;
         }
         return out;
+    }
+    function audioOutputEpoch(id) {
+        const row = manifestOutputs[id];
+        if (!requested || !/^[a-f0-9]{32}$/.test(row?.epoch || "")
+                || row.kind !== "stereo-sink-monitor" || !Exact.serial(row.serial)
+                || Object.keys(liveNodes).length !== Object.keys(shortNames).length) return "";
+        const nodes = routeSinks.filter(n => n.ready && n.id === row.id
+            && Exact.serial(n.properties?.["object.serial"]) === Exact.serial(row.serial)
+            && n.properties?.["node.name"] === row.name);
+        return nodes.length === 1 ? row.epoch : "";
     }
     function nodeFor(channel) { return liveNodes[channel] ?? null; }
 }

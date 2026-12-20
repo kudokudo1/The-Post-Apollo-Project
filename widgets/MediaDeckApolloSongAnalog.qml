@@ -12,6 +12,20 @@ MediaDeckApolloSongCord {
     layoutClaimsSnapshot: () => registry ? Object.assign({},registry.reservations) : null
     layoutRestoreClaims: claims => { if (registry) registry.reservations = claims; }
     property var registry: null
+    property var lastAudioBank: null
+    readonly property string acceptedAudioPath: channelMode === "stereo"
+        && endpointA?.hasClaim && endpointB?.hasClaim && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey]) : ""
+    function publishAudioPath() {
+        if (lastAudioBank !== registry) lastAudioBank?.publishAudioCable?.(cordId,analog,"","");
+        lastAudioBank = registry;
+        const pair = acceptedAudioPath ? JSON.parse(acceptedAudioPath) : ["",""];
+        registry?.publishAudioCable?.(cordId,analog,pair[0],pair[1]);
+    }
+    onAcceptedAudioPathChanged: publishAudioPath()
+    onRegistryChanged: publishAudioPath()
+    Component.onCompleted: publishAudioPath()
+    Component.onDestruction: lastAudioBank?.publishAudioCable?.(cordId,analog,"","")
     // The host provides the physical socket, not the cable's seat state.
     property var homeRow: null
     property var secondHomeRow: null

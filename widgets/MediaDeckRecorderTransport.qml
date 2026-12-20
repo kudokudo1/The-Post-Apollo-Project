@@ -146,11 +146,12 @@ Item {
     readonly property string headline: scrubbing ? clockText(scrubTime)
         : recordPort?.memoActive ? (recording ? "MIC MEMO" : "MIC / WAIT")
         : recording ? (capturePaused ? "TAKE PAUSED"
-            : recordPort?.captureKind === "record-mic" ? "RECORDING MIC" : "RECORDING HI-FI")
+            : recordPort?.captureKind === "record-mic" ? "RECORDING MIC"
+            : recordPort?.captureKind === "patch" ? "RECORDING PATCH IN" : "RECORDING HI-FI")
         : hasTake && !outputRouteReady ? "OUTPUT UNAVAILABLE"
         : playing ? "PLAYING " + takeNumber
         : replayPaused ? takeNumber + " PAUSED"
-        : recordPort?.recordSource === "px6" ? "PX-6 NO AUDIO"
+        : recordPort?.recordSource === "px6" ? recordPort.statusText
         : hasTake ? takeNumber + " READY"
         : (recordPort?.statusText || "RECORDER / NO SOURCE")
 

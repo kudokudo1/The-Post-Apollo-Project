@@ -43,6 +43,7 @@ Row {
                 recordSource: action === "record" ? controls.transport?.recordPort?.recordSource : null,
                 recordSerial: action === "record" && controls.transport?.recordPort?.recordSource === "hi-fi"
                     ? controls.transport?.recordPort.sourceSerial : null,
+                patchTicket:action === "record" ? controls.transport?.recordPort?.patchTicket : null,
                 recording:controls.transport?.recording, paused:controls.transport?.capturePaused,
                 replay:controls.transport?.pianoPlaybackState, browser:controls.transport?.takeBrowserOpen,
                 browserSelection:controls.transport?.browserSelection

@@ -11,6 +11,8 @@ Item {
     property string verifiedMicSerial: ""
     property string phase:"idle"
     property string captureKind:""
+    property string patchTicket: ""
+    property string capturedPatch: ""
     property string recordSource: "hi-fi"
     readonly property bool memoActive: captureKind === "memo" && phase !== "idle"
     readonly property bool canMemo: panelOpen && !busy && !trashBusy && phase === "idle"
@@ -169,10 +171,11 @@ Item {
     readonly property bool busy: worker.running
     readonly property bool canPause: recording && !memoActive
     readonly property bool canRecord: canMemo && (recordSource === "mic"
+        || (recordSource === "px6" && !!patchTicket)
         || (recordSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
         : recordSource === "mic" ? "RECORD FROM MICROPHONE"
-        : recordSource === "px6" ? "PX-6 NO AUDIO"
+        : recordSource === "px6" ? (patchTicket ? "RECORD FROM PATCH IN" : "PATCH IN / NO VERIFIED SOURCE")
         : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
     function refreshTakes() {
@@ -188,11 +191,15 @@ Item {
     function startCapture() {
         if (!canRecord) return false;
         const mic = recordSource === "mic";
-        captureKind = mic ? "record-mic" : "stream";
+        const patched = recordSource === "px6";
+        capturedPatch = patched ? patchTicket : "";
+        captureKind = mic ? "record-mic" : patched ? "patch" : "stream";
         capturedSerial = mic ? "" : sourceSerial;
         errorText = "";
         phase = "starting";
-        const route = mic ? ["--mic-record"] : ["--serial", capturedSerial];
+        const route = mic ? ["--mic-record"] : patched
+            ? ["--record-patch", ...JSON.parse(capturedPatch).slice(1)]
+            : ["--serial", capturedSerial];
         worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py")]
             .concat(route, ["--directory", takesDirectory]));
         return true;
@@ -249,6 +256,7 @@ Item {
             capture.refreshTakes();
         }
     }
+    onPatchTicketChanged: if (busy && captureKind === "patch" && patchTicket !== capturedPatch) stopCapture()
     onSourceSerialChanged: if (busy && captureKind === "stream" && capturedSerial !== sourceSerial) stopCapture()
 
     Process {

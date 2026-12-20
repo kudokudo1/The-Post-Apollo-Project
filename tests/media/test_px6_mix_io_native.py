@@ -1,5 +1,9 @@
 from contextlib import ExitStack
 import os
+import json
+import sys
+import subprocess
+import wave
 from pathlib import Path
 import time
 
@@ -75,6 +79,52 @@ def main():
             raise AssertionError("PX-6 output fed its own strip")
         patch.detach("second-listener")
         assert max(measure(labels[1])) < 150
+        mix._publish(output=str(f.eventually_endpoint(names[labels[2]]).serial))
+        script = Path(__file__).resolve().parents[2] / "scripts/audio/hifi_record_take.py"
+        takes = runtime / "takes"
+        args = [sys.executable, str(script), "--record-patch", output]
+        stale = subprocess.run([*args, "0"*32, "--directory", str(takes)],
+                               capture_output=True, text=True, timeout=5)
+        assert stale.returncode and "OWNER CHANGED" in stale.stdout, stale.stdout
+        recorder = subprocess.Popen([*args, mix.epoch, "--directory", str(takes)],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        stack.callback(SpeakerMix._stop, recorder)
+        time.sleep(1.5)
+        log, _ = recorder.communicate("stop\n", timeout=4)
+        saved = [o for line in log.splitlines() if (o := json.loads(line))["state"] == "saved"]
+        assert recorder.returncode == 0 and len(saved) == 1, log
+        with wave.open(str(next(takes.glob("*.wav"))), "rb") as take:
+            assert min(f.measure(take.readframes(take.getnframes())[-19200:], frequencies)) > 1500
+        if os.environ.get("PA_TEST_WIDGET_IO") == "1":
+            os.link(runtime / "mix.json", runtime / "px6-speaker-mix.json")
+            desktop = runtime / "sway.conf"
+            desktop.write_text("xwayland disable\noutput HEADLESS-1 mode --custom 1800x1440\nseat seat0 fallback true\n")
+            env = dict(os.environ, WLR_BACKENDS="headless", WLR_RENDERER="pixman",
+                       WLR_LIBINPUT_NO_DEVICES="1", QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software",
+                       POST_APOLLO_PX6_SPEAKER_MIX="1")
+            for key in ("DISPLAY","WAYLAND_DISPLAY","WAYLAND_SOCKET","SWAYSOCK"):
+                env.pop(key, None)
+            log = runtime / "sway.log"
+            compositor = subprocess.Popen(["/usr/bin/sway", "--unsupported-gpu", "-c", str(desktop)],
+                                 stdout=stack.enter_context(log.open("wb")), stderr=subprocess.STDOUT, env=env)
+            stack.callback(SpeakerMix._stop, compositor)
+            display = f.wait_for(lambda: next((p.name for p in runtime.glob("wayland-*") if p.is_socket()), None))
+            time.sleep(.6)
+            assert compositor.poll() is None, log.read_text()
+            env["WAYLAND_DISPLAY"] = display
+            env["QT_WAYLAND_SHELL_INTEGRATION"] = "xdg-shell"
+            repo = script.parents[2]
+            shell_root = runtime / "widget-entry"
+            shell_root.mkdir(mode=0o700)
+            for folder in ("assets", "components", "doc", "modules", "scripts", "services", "widgets"):
+                (shell_root / folder).symlink_to(repo / folder, target_is_directory=True)
+            shell = shell_root / "shell.qml"
+            shell.write_bytes(Path(__file__).with_name("Px6MixRecordInNative.qml").read_bytes())
+            result = subprocess.run(["/usr/bin/qs", "--no-color", "-p", str(shell)],
+                                    env=env, capture_output=True, text=True, timeout=30)
+            output = result.stdout + result.stderr
+            assert result.returncode == 0 and "PATCH_RECORD_PASS" in output, output[-9000:]
+            print(next(line for line in output.splitlines() if "PATCH_RECORD_PASS" in line), flush=True)
     print("PX6_MAIN_MIX_TYPED_AUDIO_FANOUT_PASS", flush=True)
 
 if __name__ == "__main__":

@@ -50,6 +50,7 @@ Item {
     readonly property Item readout: readoutHost || standaloneReadout
     readonly property bool besideScreen: width - screenWidth - 8 >= Math.max(57, 27 * channels.length + 8)
     MediaDeckPx6PrivateSpeakerMix { id: speakerMix; monitoring: bank.monitoring }
+    function audioOutputEpoch(id) { return speakerMix.audioOutputEpoch(id); }
     readonly property var exactRecorderInput: speakerMix.exactRecorderInput
     readonly property bool mixing: backend === Pipewire && speakerMix.requested
     property var backend: Pipewire

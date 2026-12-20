@@ -23,6 +23,8 @@ from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 import wave
 
+from audio_io_owner import resolve_output, record_link
+
 RATE = 48000
 CHANNELS = 2
 FRAME_BYTES = 4
@@ -212,6 +214,7 @@ def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--serial")
+    mode.add_argument("--record-patch", nargs=2, metavar=("PORT", "OWNER_EPOCH"))
     mode.add_argument("--mic-memo", action="store_true")
     mode.add_argument("--mic-record", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
@@ -241,7 +244,8 @@ def main():
             emit(state="takes", takes=[])
             return 1
     microphone = args.mic_memo or args.mic_record
-    if not microphone and not (args.serial.isascii() and args.serial.isdecimal() and
+    patch = args.record_patch
+    if not microphone and not patch and not (args.serial.isascii() and args.serial.isdecimal() and
             0 < len(args.serial) <= 20 and 0 < int(args.serial) < 1 << 64):
         return 2
 
@@ -257,18 +261,22 @@ def main():
     try:
         folder = private_folder(args.directory)
         memo = args.mic_memo
+        output = None
         if microphone:
             serial, target = default_microphone()
             # A release queued during source discovery must not arm the mic.
             if stop or select.select([sys.stdin], [], [], 0)[0]:
                 emit(state="cancelled")
                 return 0
+        elif patch:
+            output = resolve_output(nodes(), *patch)
+            serial, target = output.serial, output.node_id
         else:
             serial, target = args.serial, exact_playback(nodes(), args.serial)
         capture_name = "post-apollo-hifi-take-" + uuid4().hex
         config = {"node.name": capture_name, "node.dont-fallback": True, "node.dont-reconnect": True,
                   "node.dont-move": True, "node.passive": True,
-                  "stream.capture.sink": False, "stream.monitor": not microphone}
+                  "stream.capture.sink": bool(patch), "stream.monitor": not microphone}
         parent = os.getpid()
         libc = ctypes.CDLL(None, use_errno=True)
 
@@ -278,7 +286,8 @@ def main():
 
         child = subprocess.Popen(["/usr/bin/pw-cat", "--record", "--target", serial,
                                   "--properties", json.dumps(config), "--raw", "--format", "s16",
-                                  "--rate", str(RATE), "--channels", str(CHANNELS), "-"],
+                                  "--rate", str(RATE), "--channels", str(CHANNELS)]
+                                 + (["--channel-map", "FL,FR"] if patch else []) + ["-"],
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, preexec_fn=guard_parent)
 
@@ -300,7 +309,9 @@ def main():
             while not stop and child.poll() is None and (now := time.monotonic()) - started_at < MAX_SECONDS:
                 if now >= next_verify:
                     try:
-                        verified = linked(nodes(), serial, target, capture_name, memo=microphone)
+                        latest = nodes()
+                        verified = (record_link(latest, output, capture_name) if patch
+                                    else linked(latest, serial, target, capture_name, memo=microphone))
                     except ValueError:
                         if approved:
                             break  # finish only frames already read under the pinned link

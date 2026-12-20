@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 165">
+  <defs>
+    <linearGradient id="outer" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c3b8cd" stop-opacity=".65"/>
+      <stop offset=".32" stop-color="#70657b" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#100b18" stop-opacity=".88"/>
+    </linearGradient>
+    <linearGradient id="cut" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#100b16"/>
+      <stop offset=".37" stop-color="#22192b" stop-opacity=".94"/>
+      <stop offset=".64" stop-color="#514657" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#b9adbf" stop-opacity=".83"/>
+    </linearGradient>
+    <linearGradient id="step" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d7cddc" stop-opacity=".88"/>
+      <stop offset=".21" stop-color="#8c8099" stop-opacity=".69"/>
+      <stop offset=".42" stop-color="#564a62" stop-opacity=".54"/>
+      <stop offset="1" stop-color="#241a2e" stop-opacity=".73"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- Raised perimeter, followed by the inverse bevel of the inset label. -->
+    <rect x="19.8" y="18.8" width="220.4" height="127.4" rx="4.7" fill="none" stroke="url(#outer)" stroke-width="2.2"/>
+    <path d="M26.5 27H233.5V119H26.5Z M29 29H231V117H29Z" fill="url(#cut)" fill-rule="evenodd" opacity=".74"/>
+
+    <!-- Aperture shoulders do not paint over the animated hubs or wound rolls. -->
+    <path d="M44 54Q44 51.5 46.5 51.5H213.5Q216 51.5 216 54V87Q216 89.5 213.5 89.5H46.5Q44 89.5 44 87Z
+             M46 55Q46 54 47 54H213Q214 54 214 55V87Q214 88 213 88H47Q46 88 46 87Z" fill="url(#cut)" fill-rule="evenodd" opacity=".82"/>
+    <circle cx="79" cy="72" r="12.45" fill="none" stroke="url(#cut)" stroke-width="2.3"/>
+    <circle cx="181" cy="72" r="12.45" fill="none" stroke="url(#cut)" stroke-width="2.3"/>
+    <rect x="99.1" y="58.1" width="61.8" height="26.8" rx="1.25" fill="none" stroke="url(#cut)" stroke-width="1.65"/>
+    <path d="M102.1 84H157.9" fill="none" stroke="#d1c6d5" stroke-opacity=".63" stroke-width=".7"/>
+
+    <!-- The bottom mold step is higher than the outer shell; no solid fill
+         across its face, so the guides and screw apertures stay visible. -->
+    <path d="M56 148L63 122H198L205 148H201.1L195.5 125.2H65.5L59.8 148Z" fill="url(#step)"/>
+    <path d="M57.7 147.1L64.1 123.2H196.9L203.2 147.1" fill="none" stroke="#d9cbdc" stroke-opacity=".56" stroke-width=".7"/>
+    <path d="M60.1 147.6L66 125.8H195L200.8 147.6" fill="none" stroke="#140d1c" stroke-opacity=".84" stroke-width="1"/>
+    <circle cx="73" cy="140" r="3.65" fill="none" stroke="url(#cut)" stroke-width="1.1"/>
+    <circle cx="97" cy="138" r="3.65" fill="none" stroke="url(#cut)" stroke-width="1.1"/>
+    <circle cx="163" cy="138" r="3.65" fill="none" stroke="url(#cut)" stroke-width="1.1"/>
+    <circle cx="187" cy="140" r="3.65" fill="none" stroke="url(#cut)" stroke-width="1.1"/>
+  </g>
+</svg>

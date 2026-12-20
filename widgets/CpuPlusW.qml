@@ -965,6 +965,11 @@ PanelWindow {
         return requestSizeTick(next);
     }
 
+    readonly property rect audioPatchFace: menuOpen && screen
+        ? Qt.rect(screen.width - chassisRightMargin - width + background.x,
+                  -3 + background.y, background.width, background.height)
+        : Qt.rect(0, 0, 0, 0)
+
     anchors {
         top: true
         right: true

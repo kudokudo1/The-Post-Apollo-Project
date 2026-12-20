@@ -19,6 +19,9 @@ PanelWindow {
     required property bool hostVisible
     required property rect face
     property bool speakerOutput: false
+    property bool separateSpeaker: false
+    readonly property real speakerY: micY - 46
+    readonly property bool separateSpeakerShown: separateSpeaker && shown && speakerY - speakerWidth / 2 >= chassis.y
     property bool usbCSideMount: false
     property var deckWindow: null
     property real topReservation: 0
@@ -70,7 +73,7 @@ PanelWindow {
     readonly property real cableWidth: JackDimensions.barrelSpan * componentScale
     readonly property real speakerWidth: deckWindow?.speakerModuleWidth ?? 38
     readonly property real speakerHeight: deckWindow?.speakerModuleHeight ?? 42
-    readonly property real neededDepth: (speakerOutput ? Math.max(cableLength, speakerHeight) : cableLength)
+    readonly property real neededDepth: (speakerOutput || separateSpeaker ? Math.max(cableLength, speakerHeight) : cableLength)
     readonly property real edgeRoomLeft: chassis.x
     readonly property real edgeRoomRight: (sourceScreen?.width ?? 0) - chassis.x - chassis.width
     readonly property int side: edgeRoomRight >= neededDepth + 30 ? 1 : -1
@@ -109,7 +112,7 @@ PanelWindow {
             closedLauncherOwner: adoptable ? widgetId : "",
             closedLauncherRect: adoptable ? launcherFace : null});
     }
-    readonly property var socketRows: detachedCord ? [] : [withRetreat(micSocket.row), withRetreat(outSocket.row)]
+    readonly property var socketRows: detachedCord ? [] : [withRetreat(micSocket.row), withRetreat(outSocket.row)].concat(separateSpeaker ? [withRetreat(speakerSocket.row)] : [])
     property Item capturedHead: null
     // Unpaired displays can steer in exactly the same way without a drop registry.
     MediaDeckVisualPatchRegistry { id: standaloneMotion }
@@ -125,6 +128,7 @@ PanelWindow {
     mask: Region {
         HeadInputRegion { head: microphone }
         HeadInputRegion { head: output }
+        HeadInputRegion { head: separateSpeakerHead }
         HeadInputRegion { head: tail }
         Region {
             readonly property rect hit: modeSwitch.pointerBounds
@@ -189,6 +193,39 @@ PanelWindow {
         visible: bay.shown
         Accessible.role: Accessible.Graphic
         Accessible.name: bay.widgetId + " OUT, visual only"
+    }
+
+    PortCollar {
+        id: speakerCollar
+        objectName: bay.widgetId + "PatchSpeakerCollar"
+        engraving: "SPEAKER"
+        centerY: bay.speakerY
+        visible: bay.separateSpeakerShown
+    }
+    readonly property point separateSpeakerLip: Qt.point(wall + side *
+        (speakerCollar.width - speakerCollar.paintedLeftLip - 1), speakerY)
+    MediaDeckExternalPatchSocket {
+        id: speakerSocket
+        socketId: bay.widgetId + ":speaker-out"
+        anchor: bay.anchorAt(bay.speakerY)
+        paintedLip: bay.separateSpeakerLip
+        angle: -90 * bay.side
+        role: "out"
+        available: bay.separateSpeakerShown && !!bay.registry
+        homePlug: separateSpeakerHead.plugId
+        occupant: separateSpeakerHead.parked ? "" : homePlug
+        speakerClear: true
+    }
+    PatchHead {
+        id: separateSpeakerHead
+        objectName: bay.widgetId + "PatchSpeakerGrip"
+        plugId: bay.widgetId + ":speaker"
+        homeRow: speakerSocket.row
+        fallbackSeat: bay.separateSpeakerLip
+        fallbackAngle: -90 * bay.side
+        speaker: true
+        available: bay.separateSpeakerShown
+        Accessible.name: bay.widgetId + " detachable speaker, visual only"
     }
 
     function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }

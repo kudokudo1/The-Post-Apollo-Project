@@ -2144,22 +2144,22 @@ PanelWindow {
     // collars to the old bay so transport controls are never pushed out.
     readonly property int receiverBayOpenHeight: Math.min(receiverPreferredHeight,
         Math.max(receiverBaseOpenHeight, receiverGrowthRoom - sectionSpacing))
-    property real receiverReveal: receiverBayOpen ? 1 : 0
-    Behavior on receiverReveal {
-        enabled: deck.menuOpen && deck.receiverBayOpenHeight > 0
-        NumberAnimation {
-            duration: deck.receiverBayOpen ? 140 : 190
-            easing.type: deck.receiverBayOpen ? Easing.OutCubic : Easing.InOutCubic
-        }
+    MediaDeckPhysicalSlide {
+        id: receiverMotion
+        open: deck.receiverBayOpen
+        animate: deck.menuOpen && deck.receiverBayOpenHeight > 0
     }
+    readonly property real receiverReveal: receiverMotion.progress
     readonly property bool receiverSurfaceReserved: receiverBayOpen || receiverReveal > 0
     readonly property int receiverBayHeight: Math.round(receiverBayOpenHeight * receiverReveal)
     readonly property int receiverBayGap: receiverBayOpenHeight > 0
         ? Math.round(sectionSpacing * receiverReveal) : 0
-    readonly property int chassisHeight: baseChassisHeight
-        + Math.min(receiverBayHeight + receiverBayGap, receiverGrowthRoom)
     readonly property int fullyOpenReceiverChassisHeight: baseChassisHeight
         + (receiverBayOpenHeight > 0 ? Math.min(receiverBayOpenHeight + sectionSpacing, receiverGrowthRoom) : 0)
+    // Allocate the compact ceiling once at the endpoint. Applying min()
+    // after interpolation makes the shell sit still until mid-slide.
+    readonly property int chassisHeight: baseChassisHeight
+        + Math.round((fullyOpenReceiverChassisHeight - baseChassisHeight) * receiverReveal)
     readonly property int reservedReceiverChassisHeight: receiverSurfaceReserved
         ? fullyOpenReceiverChassisHeight : baseChassisHeight
     readonly property int shadowOutputWidth: selectedOutput?.width ?? deckFrame.Screen.width
@@ -2243,33 +2243,29 @@ PanelWindow {
     // No audio backend currently consumes them.
     property var mixerEqPresets: ({})
     property bool sideMixerOpen: false
-    property real mixerSlide: sideMixerOpen ? 1 : 0
-    Behavior on mixerSlide {
-        enabled: deck.menuOpen && deck.sideMixerCanOpen
-        NumberAnimation {
-            duration: deck.sideMixerOpen ? 140 : 190
-            easing.type: deck.sideMixerOpen ? Easing.OutCubic : Easing.InOutCubic
-        }
+    MediaDeckPhysicalSlide {
+        id: mixerMotion
+        open: deck.sideMixerOpen
+        animate: deck.menuOpen && deck.sideMixerCanOpen
     }
+    readonly property real mixerSlide: mixerMotion.progress
     readonly property bool mixerSurfaceReserved: sideMixerCanOpen && (sideMixerOpen || mixerSlide > 0)
-    readonly property bool mixerControlsReady: sideMixerOpen && mixerSlide >= 1
+    readonly property bool mixerControlsReady: mixerMotion.ready
     readonly property int mixerTuckedEdge: 10
     readonly property int mixerRevealWidth: sideMixerCanOpen
         ? Math.round(mixerTuckedEdge + (sideMixerWidth - mixerTuckedEdge) * mixerSlide) : 0
     readonly property int mixerRevealGap: Math.round(sideMixerGap * mixerSlide)
     property bool rightSidePanelOpen: false
     // Reveal one physical rail in both directions; the covered face is clipped.
-    property real recorderSlide: rightSidePanelOpen ? 1 : 0
-    Behavior on recorderSlide {
-        enabled: deck.menuOpen && deck.rightSidePanelCanOpen
-        NumberAnimation {
-            duration: deck.rightSidePanelOpen ? 140 : 190
-            easing.type: deck.rightSidePanelOpen ? Easing.OutCubic : Easing.InOutCubic
-        }
+    MediaDeckPhysicalSlide {
+        id: recorderMotion
+        open: deck.rightSidePanelOpen
+        animate: deck.menuOpen && deck.rightSidePanelCanOpen
     }
+    readonly property real recorderSlide: recorderMotion.progress
     readonly property bool recorderSurfaceReserved: rightSidePanelCanOpen
         && (rightSidePanelOpen || recorderSlide > 0)
-    readonly property bool recorderControlsReady: rightSidePanelOpen && recorderSlide >= 1
+    readonly property bool recorderControlsReady: recorderMotion.ready
     readonly property int recorderTuckedEdge: Math.min(10, Math.max(0, restingChassisLeft - 2))
     readonly property int recorderRevealWidth: rightSidePanelCanOpen
         ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
@@ -2682,15 +2678,21 @@ PanelWindow {
     Loader {
         id: castShadow
         objectName: "mediaDeckCastShadow"
-        x: deck.framePaintLeft - deck.castLeft
-        width: deck.panelWidth + deck.castLeft + deck.castRight
-        height: parent.height
-        // Stretch the cached cast with the chassis during motion. Repainting
-        // its per-pixel distance field every frame stalls the reveal.
+        // Cache one full-reveal texture regardless of what the layer
+        // currently reserves. It must not repaint when Receiver or PX-7
+        // starts/ends a slide or moves the case within the reserved layer.
+        readonly property int stableLeft: Math.max(0, Math.min(18, deck.restingChassisLeft))
+        readonly property int stableRight: Math.max(0, Math.min(10,
+            deck.shadowOutputWidth - deck.restingChassisLeft - deck.panelWidth))
+        x: deck.framePaintLeft - stableLeft
+        width: deck.panelWidth + stableLeft + stableRight
+        height: deck.fullyOpenReceiverChassisHeight + deck.castTop
+            + deck.receiverSurfaceBottomFor(deck.fullyOpenReceiverChassisHeight)
+        // The painted shadow follows the current case, not the layer size.
         transform: Scale {
             origin.y: deckFrame.y
-            yScale: deck.reservedReceiverChassisHeight > 0
-                ? deckFrame.height / deck.reservedReceiverChassisHeight : 1
+            yScale: deck.fullyOpenReceiverChassisHeight > 0
+                ? deckFrame.height / deck.fullyOpenReceiverChassisHeight : 1
         }
         active: deck.menuOpen && (deck.castLeft || deck.castTop || deck.castRight || deck.castBottom)
         sourceComponent: Canvas {
@@ -2700,7 +2702,8 @@ PanelWindow {
             readonly property color ink: deck.housingMaterial.recess
             // The cast moves with the deck. Use its stable local offset so
             // the surface translation cannot invalidate this expensive paint.
-            readonly property rect frame: Qt.rect(deck.castLeft, deckFrame.y, deckFrame.width, deck.reservedReceiverChassisHeight)
+            readonly property rect frame: Qt.rect(castShadow.stableLeft, deckFrame.y,
+                deckFrame.width, deck.fullyOpenReceiverChassisHeight)
             readonly property real corner: housing.cut
             readonly property real cornerRise: housing.topRise
             onInkChanged: requestPaint()
@@ -3849,7 +3852,7 @@ PanelWindow {
 
     // Deck Out's other end is unpatched. Its barrel and contact project
     // downward, distinct from the mounted plug and fixed socket.
-    MediaDeckRubberLead {
+    SidecarCable {
         id: hifiDanglingLead
         objectName: "mediaDeckUnderbodyFreeLead"
         traceMagenta: internalCordAction.tracedCord === objectName
@@ -3871,8 +3874,8 @@ PanelWindow {
         cordStrandWidth: deck.cordStrandWidth
         startScale: deck.sharedJackScale
         endScale: deck.sharedJackScale
-        run: {
-            if (!deck.hifiTailFits && !heldByOwner && !desktopPaint) return "";
+        geometry: {
+            if (!deck.hifiTailFits && !heldByOwner && !desktopPaint) return null;
             const source = deck.plugDragOffset(jackHousing.objectName);
             const free = deck.plugDragOffset(hifiFreePlug.objectName);
             const fromX = jackHousing.x + jackHousing.width/2 + source.x;
@@ -3884,7 +3887,7 @@ PanelWindow {
             const bAxis = deck.plugExitVector(hifiFreePlug.objectName);
             const aVisible = deck.plugEndpointVisible(jackHousing.objectName, true);
             const bVisible = deck.plugEndpointVisible(hifiFreePlug.objectName, deck.hifiTailFits);
-            if (!aVisible && !bVisible) return "";
+            if (!aVisible && !bVisible) return null;
             if (!aVisible || !bVisible) {
                 const known = aVisible ? a : b, axis = aVisible ? aAxis : bAxis;
                 const missing = aVisible ? hifiFreePlug.objectName : jackHousing.objectName;
@@ -3892,9 +3895,9 @@ PanelWindow {
                     return deck.leadIntoMissingFit(missing, known, axis);
                 const hint = CordGeometry.unknownEnd(known, deck.screen?.width, deck.screen?.height,
                     -deck.margins.left, -deck.dragScreenTop);
-                return hint ? CordGeometry.svg(CordGeometry.solve(known, axis, hint.point, hint.axis)) : "";
+                return hint ? CordGeometry.solve(known, axis, hint.point, hint.axis) : null;
             }
-            return CordGeometry.svg(CordGeometry.solve(a, aAxis, b, bAxis));
+            return CordGeometry.solve(a, aAxis, b, bAxis);
         }
     }
     Item {
@@ -4995,13 +4998,47 @@ PanelWindow {
     // The cord artwork connects the same hardware endpoints as the labels.
     // Draw behind the cases, so the lead can pass underneath a chassis on
     // tight layouts without adding surface/input space or touching routing.
-    component SidecarCable: MediaDeckRubberLead {
+    component SidecarCable: Item {
+        id: localLead
         anchors.fill: parent
-        traceMagenta: internalCordAction.tracedCord === objectName
+        property var geometry: null
+        readonly property string run: CordGeometry.svg(geometry)
+        readonly property var crop: CordGeometry.bounds(geometry,
+            8 + 3 * Math.max(startScale, endScale))
+        property color cordRubberEdge: deck.cordRubberEdge
+        property color cordRubberLight: deck.cordRubberLight
+        property real cordStrandWidth: deck.cordStrandWidth
+        property color startGlow: "transparent"
+        property color endGlow: "transparent"
+        property real startScale: 1
+        property real endScale: 1
+        property int heldEnd: 0
+        property bool traceMagenta: internalCordAction.tracedCord === objectName
+        property rect contactShadowClip: Qt.rect(0, 0, 0, 0)
         z: -0.4
-        cordRubberEdge: deck.cordRubberEdge
-        cordRubberLight: deck.cordRubberLight
-        cordStrandWidth: deck.cordStrandWidth
+
+        // Only rasterize the cord's bounding box, not the full deck and
+        // reservation surface. Solving and repainting a moving curve stays
+        // live; neither endpoint nor the click/mask/stow path is simplified.
+        MediaDeckRubberLead {
+            x: localLead.crop.x
+            y: localLead.crop.y
+            width: localLead.crop.width
+            height: localLead.crop.height
+            run: CordGeometry.svg(localLead.geometry, x, y)
+            startScale: localLead.startScale
+            endScale: localLead.endScale
+            heldEnd: localLead.heldEnd
+            traceMagenta: localLead.traceMagenta
+            startGlow: localLead.startGlow
+            endGlow: localLead.endGlow
+            cordRubberEdge: localLead.cordRubberEdge
+            cordRubberLight: localLead.cordRubberLight
+            cordStrandWidth: localLead.cordStrandWidth
+            contactShadowClip: Qt.rect(localLead.contactShadowClip.x - x,
+                localLead.contactShadowClip.y - y, localLead.contactShadowClip.width,
+                localLead.contactShadowClip.height)
+        }
     }
 
     function cablePoint(x, y) { return Qt.point(x, y); }
@@ -5041,7 +5078,7 @@ PanelWindow {
         const retreat = patchSockets.retreatFor(name);
         if (retreat) {
             const mouth = Qt.point(retreat.point.x - margins.left, retreat.point.y - dragScreenTop);
-            return CordGeometry.svg(CordGeometry.solve(from, axis, mouth, retreat.axis));
+            return CordGeometry.solve(from, axis, mouth, retreat.axis);
         }
         return leadIntoCase(from, axis, from, false);
     }
@@ -5052,7 +5089,7 @@ PanelWindow {
         // Keep the selected surface tied to the mount, not to the pointer.
         // An inward screen point and its outward normal describe the lip.
         const mouth = Qt.point(lip.x + lip.nx * depth, lip.y + lip.ny * depth);
-        return CordGeometry.svg(CordGeometry.solve(from, fromAxis, mouth, Qt.point(-lip.nx, -lip.ny)));
+        return CordGeometry.solve(from, fromAxis, mouth, Qt.point(-lip.nx, -lip.ny));
     }
 
     SidecarCable {
@@ -5081,13 +5118,13 @@ PanelWindow {
         z: beingPulled && recorderExposed && mixerExposed ? 99 : -0.4
         startScale: deck.sharedJackScale
         endScale: deck.sharedJackScale
-        run: {
+        geometry: {
             if (receiverReplayPatch.slot >= 0 && !receiverReplayPatch.recorderRoute
                     && patchSockets.hasFit(recorderTopJack.objectName)) {
                 // The routed cord comes out of the physical PX-7 home and
                 // ends at the strain relief of the side-seated movable head.
                 const grip = deck.jackGestureFor(recorderTopJack.objectName);
-                if (!grip) return "";
+                if (!grip) return null;
                 const from = deck.cablePoint(recorderX,
                     recorderTopJack.y + (recorderTopJack.cordLength + 1) * deck.sharedJackScale);
                 const homeAxis = patchSockets.normal(grip.homeAngle);
@@ -5099,10 +5136,10 @@ PanelWindow {
                 const axis = patchSockets.normal(inHand ? plugDragLayer.paintAngle : socket.angle);
                 const neck = deck.cablePoint(tip.x - deck.margins.left + axis.x * grip.neckDepth,
                     tip.y - deck.dragScreenTop + axis.y * grip.neckDepth);
-                return CordGeometry.svg(CordGeometry.solve(from, homeAxis, neck, axis));
+                return CordGeometry.solve(from, homeAxis, neck, axis);
             }
-            if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute && !recorderExposed) return "";
-            if (!recorderExposed && !mixerExposed && deck.mixerSlide <= 0) return "";
+            if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute && !recorderExposed) return null;
+            if (!recorderExposed && !mixerExposed && deck.mixerSlide <= 0) return null;
             const start = deck.plugDragOffset(recorderTopJack.objectName);
             const end = deck.plugDragOffset("mediaDeckPx6TopInputPlug_4");
             const recorderY = recorderTopJack.y + (recorderTopJack.cordLength + 1) * deck.sharedJackScale;
@@ -5114,22 +5151,22 @@ PanelWindow {
             const fromAxis = deck.plugExitVector(recorderTopJack.objectName);
             const toAxis = deck.plugExitVector("mediaDeckPx6TopInputPlug_4");
             if (receiverReplayPatch.requiresSocket && !receiverReplayPatch.recorderRoute) {
-                if (receiverReplayPatch.slot < 0) return "";
+                if (receiverReplayPatch.slot < 0) return null;
                 if (!receiverSocketBank.visible || deck.receiverReveal < 0.95)
                     return deck.leadIntoCase(from, fromAxis, Qt.point(recorderX, recorderY), beingPulled);
                 const receiver = receiverSocketBank.socketCenter(receiverReplayPatch.slot);
-                return CordGeometry.svg(CordGeometry.solve(from, fromAxis, receiver, Qt.point(1, 0)));
+                return CordGeometry.solve(from, fromAxis, receiver, Qt.point(1, 0));
             }
             if (!mixerExposed && patchSockets.hasFit("mediaDeckPx6TopInputPlug_4"))
                 return deck.leadIntoMissingFit("mediaDeckPx6TopInputPlug_4", from, fromAxis);
             if (!mixerExposed && recorderExposed)
-                return CordGeometry.svg(CordGeometry.solve(from, fromAxis,
-                    deck.mixerSeamPoint(mixerY), Qt.point(1, 0)));
+                return CordGeometry.solve(from, fromAxis,
+                    deck.mixerSeamPoint(mixerY), Qt.point(1, 0));
             if (!recorderExposed)
                 return patchSockets.hasFit(recorderTopJack.objectName)
                     ? deck.leadIntoMissingFit(recorderTopJack.objectName, to, toAxis)
                     : deck.leadIntoCase(to, toAxis, Qt.point(mixerX, mixerY), beingPulled);
-            return CordGeometry.svg(CordGeometry.solve(from, fromAxis, to, toAxis));
+            return CordGeometry.solve(from, fromAxis, to, toAxis);
         }
     }
 
@@ -5189,8 +5226,8 @@ PanelWindow {
             z: beingPulled && mixerExposed ? 99 : -0.4
             startScale: receiverExposed ? receiverSendRail.plugScale : mixerTopJack.scaleFactor
             endScale: mixerExposed ? mixerTopJack.scaleFactor : receiverSendRail.plugScale
-            run: {
-                if (!mixerExposed && !movingMixerMouth && !receiverExposed) return "";
+            geometry: {
+                if (!mixerExposed && !movingMixerMouth && !receiverExposed) return null;
                 const rest = deck.cablePoint((mixerJack?.x ?? 0) + (mixerJack?.width ?? 0) / 2,
                     (mixerJack?.y ?? 0) + (mixerTopJack.cordLength + 1) * mixerTopJack.scaleFactor);
                 const offset = deck.plugDragOffset(targetPlugName);
@@ -5205,14 +5242,14 @@ PanelWindow {
                 if (!mixerExposed && patchSockets.hasFit(targetPlugName))
                     return deck.leadIntoMissingFit(targetPlugName, from, fromAxis);
                 if (!mixerExposed && receiverExposed)
-                    return CordGeometry.svg(CordGeometry.solve(from, fromAxis,
-                        deck.mixerSeamPoint(rest.y), Qt.point(1, 0)));
+                    return CordGeometry.solve(from, fromAxis,
+                        deck.mixerSeamPoint(rest.y), Qt.point(1, 0));
                 if (tuckedAtMixerCrease) {
                     // A fixed mouth under the case lip, not a path to the
                     // collapsed jack's coordinates.
-                    return CordGeometry.svg(CordGeometry.solve(to, toAxis, creaseSeat, Qt.point(1, -.12)));
+                    return CordGeometry.solve(to, toAxis, creaseSeat, Qt.point(1, -.12));
                 }
-                return CordGeometry.svg(CordGeometry.solve(from, fromAxis, to, toAxis));
+                return CordGeometry.solve(from, fromAxis, to, toAxis);
             }
         }
     }
@@ -8083,9 +8120,11 @@ PanelWindow {
         Loader {
             id: recorderControls
             anchors.fill: recorderPiano
-            // First reveal the hardware, then incubate the transport off the
-            // click path. Closing still releases it without keeping audio warm.
-            active: moduleFace.showsTransport && deck.rightSidePanelOpen && deck.recorderSlide >= 0.35
+            // Incubating its transport in the first third of the slide
+            // steals frames from the case. The shell/piano paint can finish
+            // independently; there are no enabled transport actions yet.
+            // Close still releases the owner immediately.
+            active: moduleFace.showsTransport && deck.recorderControlsReady
             asynchronous: true
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls

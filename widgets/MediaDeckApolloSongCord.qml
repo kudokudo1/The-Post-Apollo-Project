@@ -536,7 +536,10 @@ PanelWindow {
             const angle = drawAngle;
             const tangent = steering.normal(angle);
             const scale = lead.scaleFactor;
-            const inset = contacting ? lead.seatedArtInset * scale : 0;
+            // Paint only, after an accepted seat: keep the higher held
+            // preview, socket position and capture/route state unchanged.
+            const committedOverlap = !pulled && fitted ? fitted.extraSeatedOverlap ?? 0 : 0;
+            const inset = contacting ? (lead.seatedArtInset + committedOverlap) * scale : 0;
             const depth = paintedCordJoin;
             const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
             return {

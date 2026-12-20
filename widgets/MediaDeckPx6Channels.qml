@@ -438,6 +438,7 @@ Item {
             visible: height >= 36
             slimVerticalTrack: true
             quietVerticalGripLight: true
+            emissiveVerticalRail: true
             insetMetalVerticalTrack: true
             compactVerticalStep: true
             insetPlastic: bank.insetPlastic
@@ -547,6 +548,7 @@ Item {
                 segmentCount: bar.segments
                 litCount: bar.lit
                 signalVisible: bar.signalVisible
+                emissionGain: 2.15
                 opacity: bank.meterBrightness / 100
                 segmentBox: index => Qt.rect((bar.width - bar.coreDiameter) / 2,
                     bar.dotY(bar.segments - index - 1) + (bar.dotDiameter - bar.coreDiameter) / 2 - 0.18,

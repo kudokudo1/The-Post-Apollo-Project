@@ -87,11 +87,12 @@ PanelWindow {
         readonly property bool parked: !!grip.parkedOn(headId, lead.sourceScreen)
         property var lastCoveredEnd: null
         readonly property bool hasClaim: !!socketKey && lead.registry?.claims?.[socketKey] === headId
+        function socketAngle(row) { return row?.angle ?? 180; }
         function rememberFitted() {
             if (!fitted || pulled) return;
+            const axis = steering.normal(socketAngle(fitted));
             lastCoveredEnd = {key:socketKey, screen:lead.sourceScreen,
-                point:Qt.point(fitted.seat.x, Math.max(2, fitted.seat.y - 2)),
-                axis:Qt.point(0,-1)};
+                point:Qt.point(fitted.seat.x + axis.x*2, fitted.seat.y + axis.y*2), axis};
         }
         onFittedChanged: rememberFitted()
         Component.onCompleted: { rememberFitted(); rememberLooseHome(); }
@@ -99,12 +100,14 @@ PanelWindow {
             hasClaim && lastCoveredEnd?.key === socketKey && lastCoveredEnd.screen === lead.sourceScreen
                 ? lastCoveredEnd : null)
         readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
-        readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c") ?? null
+        readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c"
+            && (!lead.initialSocket || row.key === lead.initialSocket)) ?? null
         property var savedLooseHome: null
         function rememberLooseHome() {
             if (!looseHome && !savedLooseHome && initial && !socketKey)
-                savedLooseHome = Qt.point(Math.min(lead.outputWidth - 27*lead.scaleFactor,
-                    initial.seat.x + 45*lead.scaleFactor), initial.seat.y - 40*lead.scaleFactor);
+                savedLooseHome = Qt.point(Math.max(16, Math.min(lead.outputWidth - 24,
+                    initial.seat.x + (initial.seat.x > lead.outputWidth*.5 ? -1 : 1)*60*lead.scaleFactor)),
+                    Math.max(sleeveLength+5, Math.min(lead.outputHeight-5, initial.seat.y - 36*lead.scaleFactor)));
         }
         onInitialChanged: rememberLooseHome()
         readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
@@ -112,7 +115,7 @@ PanelWindow {
                 ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
         readonly property point seat: pulled ? grip.tip : restSeat
-        readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle : 180)
+        readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle : socketAngle(fitted))
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -150,13 +153,13 @@ PanelWindow {
             const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             // USB sleeves seat directly at the lip, not at the deeper analog tip.
             const raw = Qt.point(Math.max(sleeveWidth/2,Math.min(lead.outputWidth-sleeveWidth/2,pressedSeat.x+delta.x)),
-                Math.max(sleeveLength,Math.min(lead.outputHeight-4,pressedSeat.y+delta.y)));
+                Math.max(4,Math.min(lead.outputHeight-4,pressedSeat.y+delta.y)));
             const state = grip.sample(delta, point, {depth:reliefJoin, rigidTip:raw, canFit:false});
             const approach = lead.registry?.nearest(raw,"usb-c",headId,26) ?? null;
             const magnet = lead.registry?.nearest(raw,"usb-c",headId) ?? null;
-            const candidate = magnet ? {id:magnet.key, angle:180} : null;
+            const candidate = magnet ? {id:magnet.key, angle:socketAngle(magnet)} : null;
             grip.aim({point, rigidTip:raw, depth:reliefJoin, seatTip:magnet?.seat ?? null,
-                angle:approach ? 180 : state.angle, candidate});
+                angle:approach ? socketAngle(approach) : state.angle, candidate});
         }
         onPullEnded: (_position,dropped) => {
             const release = grip.finish(headId, lead.sourceScreen, dropped);

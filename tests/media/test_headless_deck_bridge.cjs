@@ -304,7 +304,10 @@ test("DW6r shared Media Deck chrome keeps dock authority and all section heights
     assert.match(deck, /WindowPanelFrame\s*\{\s*id: deckFrame/);
     assert.match(deck, /managed: true/);
     assert.match(deck, /receiverGrowthRoom: Math\.max\(0,\s*deckUsableHeight - panelTopMargin - baseChassisHeight - reservedJackDepth\)/);
-    assert.match(deck, /chassisHeight: baseChassisHeight\s*\+ Math\.round\(\(fullyOpenReceiverChassisHeight - baseChassisHeight\) \* receiverReveal\)/);
+    assert.match(deck, /chassisHeight: baseChassisHeight\s*\+ receiverOuterGrowth/);
+    assert.match(deck, /receiverOuterGrowth: Math\.round\(\s*\(fullyOpenReceiverChassisHeight - baseChassisHeight\) \* receiverReveal\)/);
+    assert.match(deck, /receiverBayHeight: Math\.max\(0,\s*receiverOuterGrowth \+ receiverInteriorSpend - receiverBayGap\)/);
+    assert.match(deck, /sectionHeightBudget: Math\.max\(0, deck\.baseChassisHeight[\s\S]*?deck\.extraScreenGap - deck\.receiverInteriorSpend\)/);
     assert.match(deck, /fullyOpenReceiverChassisHeight: baseChassisHeight\s*\+ \(receiverBayOpenHeight > 0 \? Math\.min\(receiverBayOpenHeight \+ sectionSpacing, receiverGrowthRoom\) : 0\)/);
     assert.match(deck, /reservedReceiverChassisHeight: receiverSurfaceReserved\s*\? fullyOpenReceiverChassisHeight : baseChassisHeight/);
     assert.match(deck, /implicitHeight: reservedReceiverChassisHeight \+ castTop \+ receiverSurfaceBottomFor\(reservedReceiverChassisHeight\)/);

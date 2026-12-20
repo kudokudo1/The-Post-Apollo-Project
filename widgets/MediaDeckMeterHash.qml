@@ -10,6 +10,7 @@ Item {
     required property int litCount
     required property var segmentBox
     property bool signalVisible: false
+    property real emissionGain: 1
 
     readonly property var inks: [Colors.green, Colors.yellow, Colors.red]
     readonly property var thresholds: [0, Math.ceil(segmentCount * 3 / 7), Math.ceil(segmentCount * 5 / 7)]
@@ -45,6 +46,7 @@ Item {
         Connections {
             target: spill
             function onActiveCountChanged() { if (diffuse.visible) diffuse.requestPaint(); }
+            function onEmissionGainChanged() { if (diffuse.visible) diffuse.requestPaint(); }
             function onBoxesChanged() { if (diffuse.visible) diffuse.requestPaint(); }
         }
         onPaint: {
@@ -55,7 +57,7 @@ Item {
             for (let index = 0; index < spill.activeCount; ++index) {
                 const box = spill.boxes[index];
                 const hue = spill.inkFor(index);
-                const strength = 0.55 * spill.spillGain(index);
+                const strength = Math.min(.95, 0.55 * spill.spillGain(index) * spill.emissionGain);
                 // Compressed vertically by the cut so the physical rows never
                 // blend into a featureless bar, even at peak hold.
                 ctx.save();

@@ -79,6 +79,87 @@ function solve(a, aOut, b, bOut, tension = 0) {
 // tight rotated pulls and window-spanning bends from clipping at a fixed box.
 // Two solver runs share a tangent at a point within the occluding case.
 // Pick a point near the straight run rather than detouring via the case center.
+// Logical pixels of painted cable, not the distance between the plug tips.
+function routeLength(route) {
+    if (!route) return 0;
+    const measure = (a,b,c,d) => {
+        let before = a, length = 0;
+        for (let i = 1; i <= 14; i++) {
+            const t = i/14, u = 1-t;
+            const p = {x:u*u*u*a.x+3*u*u*t*b.x+3*u*t*t*c.x+t*t*t*d.x,
+                       y:u*u*u*a.y+3*u*u*t*b.y+3*u*t*t*c.y+t*t*t*d.y};
+            length += Math.hypot(p.x-before.x,p.y-before.y);
+            before = p;
+        }
+        return length;
+    };
+    return (Array.isArray(route) ? route : [route]).reduce((sum, r) =>
+        sum + measure(r.a,r.c0,r.c1,r.mid) + measure(r.mid,r.c2,r.c3,r.b),0);
+}
+
+function restrictReach(anchor, moving, length) {
+    const dx = moving.x-anchor.x, dy = moving.y-anchor.y, span = Math.hypot(dx,dy);
+    return span > length && span > .01
+        ? {x:anchor.x+dx*length/span, y:anchor.y+dy*length/span} : moving;
+}
+
+// Re-drape the same slack between the unmodified outlets. Preserve both
+// initial tangent handles and use a shared tangent at the shifted midpoint.
+function drape(route, length, width, height) {
+    if (!route || !(length > 0)) return route;
+    const measured = routeLength(route);
+    if (Math.abs(measured-length) <= .6) return route;
+    const dx = route.b.x-route.a.x, dy = route.b.y-route.a.y;
+    const span = Math.hypot(dx,dy);
+    if (span < .02) return route;
+    if (measured > length) {
+        // Near full reach, draw a taut cable rather than allowing its usual
+        // end-handle loops to visually add length. Keep the exit directions.
+        const mix = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+        const throat = (a,b) => mix(a,b,Math.min(1,.55/Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y))));
+        const tight = {a:route.a,c0:throat(route.a,route.c0),c1:mix(route.a,route.b,1/3),
+            mid:mix(route.a,route.b,.5),c2:mix(route.a,route.b,2/3),
+            c3:throat(route.b,route.c3),b:route.b};
+        if (routeLength(tight) >= length) return tight;
+        const at = fraction => {
+            const pose = {};
+            for (const key of Object.keys(tight)) pose[key] = mix(tight[key],route[key],fraction);
+            return pose;
+        };
+        let lo=0, hi=1;
+        for (let step=0; step<10; step++) {
+            const middle=(lo+hi)/2;
+            if (routeLength(at(middle))<length) lo=middle; else hi=middle;
+        }
+        return at(hi);
+    }
+    let x = -dy/span, y = dx/span;
+    if (y < -.18 || (Math.abs(y) <= .18 && ((route.mid.x < width/2) !== (x > 0)))) {
+        x = -x; y = -y;
+    }
+    const room = v => {
+        const rx = Math.abs(x)<.001 ? Infinity : ((x*v>0 ? width-4 : 4)-route.mid.x)/(x*v);
+        const ry = Math.abs(y)<.001 ? Infinity : ((y*v>0 ? height-4 : 4)-route.mid.y)/(y*v);
+        return Math.max(0,Math.min(rx,ry));
+    };
+    let high = Math.min(length,room(1));
+    if (high < (length-span)*.45 && room(-1) > high) {
+        high = Math.min(length,room(-1)); x = -x; y = -y;
+    }
+    const at = offset => {
+        const shift = p => ({x:p.x+x*offset,y:p.y+y*offset});
+        return Object.assign({},route,{c1:shift(route.c1),mid:shift(route.mid),c2:shift(route.c2)});
+    };
+    if (high <= .01) return route;
+    if (routeLength(at(high)) < length) return at(high);
+    let low = 0;
+    for (let j=0; j<10; j++) {
+        const mid = (low+high)/2;
+        if(routeLength(at(mid)) < length) low=mid; else high=mid;
+    }
+    return at(high);
+}
+
 function underCase(a, aOut, b, bOut, face) {
     if (!face || face.width < 36 || face.height < 36)
         return solve(a, aOut, b, bOut);

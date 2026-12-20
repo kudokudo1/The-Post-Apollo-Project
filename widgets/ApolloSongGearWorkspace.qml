@@ -8,6 +8,11 @@ Scope {
     property var deck: null
     property var units: []
     property int nextSerial: 1
+    function onDeckOutput(screen) {
+        const target = deck?.screen;
+        return !!screen && !!target && (screen === target
+            || (!!screen.name && screen.name === target.name));
+    }
     function spawn(type, screen) {
         if (!screen || !Catalog.get(type)) return false;
         const onScreen = units.filter(unit => unit.screen === screen);
@@ -46,8 +51,8 @@ Scope {
             required property var modelData
             cordId: modelData.id
             sourceScreen: modelData.screen
-            hardwareScale: workspace.deck?.screen === sourceScreen ? workspace.deck.baseJackScale : .8
-            registry: workspace.deck?.screen === sourceScreen ? workspace.deck.digitalCordRegistry : null
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
             initialA: Qt.point(modelData.position.x + 12, modelData.position.y + 50)
             initialB: Qt.point(modelData.position.x + 72, modelData.position.y + 50)
         }

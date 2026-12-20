@@ -13,10 +13,11 @@ Scope {
         return !!screen && !!target && (screen === target
             || (!!screen.name && screen.name === target.name));
     }
-    function spawn(type, screen) {
+    function spawn(type, screen, landing) {
         if (!screen || !Catalog.get(type)) return false;
         const onScreen = units.filter(unit => unit.screen === screen);
-        const position = Catalog.origin(onScreen.length, screen.width, screen.height);
+        const position = Catalog.anchoredOrigin(landing, screen.width, screen.height,
+            onScreen.map(unit => unit.position)) ?? Catalog.origin(onScreen.length, screen.width, screen.height);
         const item = Catalog.allocate(type, nextSerial);
         if (!position || !item) return false;
         nextSerial++;

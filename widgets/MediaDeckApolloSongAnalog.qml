@@ -25,7 +25,7 @@ MediaDeckApolloSongCord {
     function homeAvailable(head) {
         const row = headHome(head);
         return !!row && row.home === head
-            && (!registry || !registry.rows.some(candidate => candidate?.id === row.id)
+            && (!registry || !registry.rows?.some(candidate => candidate?.id === row.id)
                 || registry.current(row.id)?.home === head)
             && !registry?.reservedBy(row.id);
     }

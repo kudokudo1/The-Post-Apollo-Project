@@ -341,7 +341,10 @@ PanelWindow {
         const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
         const tension = Math.min(a.tension,b.tension);
         const key = routeKey(aEnd,bEnd,tension);
-        const continuousLay = a.floatingEnd && b.floatingEnd;
+        // A cord keeps its lay as long as both plug ends are painted, even
+        // while the seated mate anchors a pull or as the loose plug reseats.
+        // Covered ends still use their independent chassis retreat geometry.
+        const continuousLay = a.paintHead && b.paintHead;
         const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
             : Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
                 Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength,

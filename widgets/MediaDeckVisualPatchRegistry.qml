@@ -26,6 +26,8 @@ QtObject {
                     if (a === b) continue;
                     if (key === "coveredContact" && a && b && a.point === b.point && a.axis === b.axis)
                         continue;
+                    if (key === "nativeHeadSeat" && a && b && a.host === b.host && a.point === b.point)
+                        continue;
                     equal = false;
                     break;
                 }

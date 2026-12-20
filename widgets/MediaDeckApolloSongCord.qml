@@ -606,6 +606,11 @@ PanelWindow {
             : (isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame
         onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
+        readonly property var nativeSeat: hasClaim && !pulled && paintHead ? fitted?.nativeHeadSeat : null
+        readonly property var nativeHeadFrame: nativeSeat ? Object.assign({},headFrame,{
+            front:Qt.point(nativeSeat.point.x + headFrame.front.x-fitted.seat.x,
+                           nativeSeat.point.y + headFrame.front.y-fitted.seat.y)
+        }) : null
         readonly property point axis: headFrame.axis
         readonly property point tail: headFrame.junction
         readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
@@ -773,8 +778,28 @@ PanelWindow {
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
         readonly property color headSeamInk: cordArt.seamInk
+        // The physical native window moves independently of its global
+        // position witness. This copy is paint only and disappears on pickup;
+        // the shared output grip, route and pickers remain authoritative.
+        Loader {
+            id: mountedArt
+            parent: plug.nativeSeat?.host ?? plug
+            z: 2
+            active: !!plug.nativeHeadFrame
+            visible: active && status === Loader.Ready
+            sourceComponent: MediaDeckApolloSongHead {
+                frame: plug.nativeHeadFrame
+                localOrigin: Qt.point(0,0)
+                pinSeated: true
+                gripPressed: plug.pressed
+                gripHovered: plug.containsMouse
+                mateInHand: cordArt.mateInHand
+                sourceComponent: lead.plugArt
+            }
+        }
         MediaDeckApolloSongHead {
             id: cordArt
+            visible: !mountedArt.visible
             readonly property var endpoint: plug
             frame: plug.presentedHeadFrame
             localOrigin: Qt.point(plug.x, plug.y)

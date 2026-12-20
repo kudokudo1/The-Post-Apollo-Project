@@ -2316,6 +2316,23 @@ PanelWindow {
         const point = CordGeometry.mountedPoint(item, deck.contentItem, x, y);
         return point ? Qt.point(point.x + margins.left, point.y + dragScreenTop) : null;
     }
+    // Seated art uses the physical host's transform, not the global
+    // tree poll. Optical and external widgets keep their existing behavior.
+    function nativeCordSeat(item, x, y) {
+        const host = nativeAccessory(item);
+        if (!host || (host !== px6NativeHost.item && host !== px7NativeHost.item)) return null;
+        const point = CordGeometry.mountedPoint(item,host.accessoryHost,x,y);
+        return point ? {host:host.accessoryHost,point} : null;
+    }
+    function nativeAnalogCordSeat(collar) {
+        return collar ? nativeCordSeat(collar,collar.width/2,collar.paintedBottomLip) : null;
+    }
+    // Keep the complete connector inside its window's transparent accessory
+    // band; this is constant for a model/scale, never dependent on occupancy.
+    readonly property int nativeCordUpperBand: Math.ceil(Math.max(
+        JackDimensions.barrelLength * sharedJackScale, 62 * baseJackScale)) + 8
+    readonly property int nativeCordLowerBand: Math.ceil(JackDimensions.barrelLength * sharedJackScale) + 8
+
     function px6SocketPublished() {
         return !px6Detached || px6NativeHost.item?.hasExactOriginOn(deck.screen) === true;
     }
@@ -3038,6 +3055,7 @@ PanelWindow {
             rows.push({id: socket.patchId, role: socket === recorderTopPatchOne ? "in" : "unassigned", angle: 180,
                 audioSignal: socket === recorderTopPatchOne ? "stereo" : "",
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
+                nativeHeadSeat: nativeAnalogCordSeat(socket),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
@@ -3055,6 +3073,7 @@ PanelWindow {
                 audioEpoch: socket === mixerMixOut ? deck.px6ChannelSurface?.audioOutputEpoch(socket.patchId) || "" : "",
                 point: actual ?? Qt.point(-1,-1),
                 jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
+                nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
@@ -3062,6 +3081,7 @@ PanelWindow {
             const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
             rows.push({id:mixerPatchIn.patchId,role:"in",angle:0,audioSignal:"stereo",
                 point: actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(mixerPatchIn),
+                nativeHeadSeat:nativeAnalogCordSeat(mixerPatchIn),
                 visible:!!actual && mixerPatchIn.visible && mixerControlsReady,
                 painted:!!actual && mixerPatchIn.visible, occupant:""});
         }
@@ -3107,6 +3127,7 @@ PanelWindow {
         return {id: patchSocketId(mount), home: mount.objectName,
             launcherOwner: px6Detached ? null : deck.internalCordLauncherOwner,
             point, jointPoint: paintedJackLip(collar), angle: 180, painted,
+            nativeHeadSeat: nativeAnalogCordSeat(collar),
             // Only the six factory sockets across the docked PX-6 top.
             // Settle the rubber shoulder into the collar; logical contact
             // and the pin-visible grasp position stay at the exact lip.
@@ -4146,8 +4167,8 @@ PanelWindow {
             moduleName: "PX-6"
             bareChassis: true
             dockOccluders: deck.sidecarDockOccluders
-            upperBand: Math.ceil(Math.max(deck.usbReceptacleHeight, 7 * deck.sharedJackScale)) + 2
-            lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
+            upperBand: Math.max(deck.nativeCordUpperBand, Math.ceil(deck.usbReceptacleHeight) + 2)
+            lowerBand: Math.max(deck.nativeCordLowerBand, Math.ceil(deck.speakerModuleHeight) + 2)
             leftBand: deck.sideMixerShadowLeft
             rightBand: Math.max(deck.sideMixerShadowLeft, deck.mixerTabOverhang + 2)
             extraInput: [
@@ -4187,8 +4208,8 @@ PanelWindow {
             moduleName: "PX-7"
             bareChassis: true
             dockOccluders: deck.sidecarDockOccluders
-            upperBand: 28
-            lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
+            upperBand: Math.max(28,deck.nativeCordUpperBand)
+            lowerBand: Math.max(deck.nativeCordLowerBand, Math.ceil(deck.speakerModuleHeight) + 2)
             leftBand: Math.ceil(Math.max(deck.recorderRockerOverhang,deck.recorderModeKeyOverhang)) + 2
             rightBand: deck.sideMixerShadowLeft
             moveGrip: {
@@ -5005,6 +5026,7 @@ PanelWindow {
             visible:homePainted && deck.recorderControlsReady,
             point:replayPoint ?? Qt.point(-1,-1),
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
+            nativeHeadSeat:deck.nativeAnalogCordSeat(recorderReplayCollar),
             coveredContact:deck.menuOpen && !deck.px7Detached && !homePainted && replayPoint
                 ? deck.localRetreatPoint(replayPoint) : null,
             launcherOwner: deck.px7Detached ? null : deck.internalCordLauncherOwner,
@@ -5141,7 +5163,7 @@ PanelWindow {
         return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
-            seat: actual ?? Qt.point(-1,-1)};
+            seat: actual ?? Qt.point(-1,-1), nativeHeadSeat: deck.nativeCordSeat(socket,socket.width/2,.7)};
     }
     MediaDeckUsbCLead {
         cordId: "stock-px-usbc"

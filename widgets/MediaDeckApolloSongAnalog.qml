@@ -47,11 +47,9 @@ MediaDeckApolloSongCord {
     policyRows: registry?.rows ?? []
     headWidth: JackDimensions.barrelSpan
     headLength: JackDimensions.barrelLength
-    pointerDepth: JackDimensions.barrelLength - 1
     drawDepth: JackDimensions.barrelLength - 5
     artPivot: 0
     artAngleOffset: 0
-    rigidDrag: false
     firstLooseAngle: 0
     secondLooseAngle: 0
     minimumScale: .24

@@ -36,6 +36,10 @@ PanelWindow {
     property string initialSocket: ""
     property var initialA: null
     property var initialB: null
+    property bool allowFactoryWithoutContact: true
+    property string launcherPreference: ""
+    property var defaultLooseLauncher: null
+    property rect switchOccluder: Qt.rect(0, 0, 0, 0)
     // Layer-shell width/height may be zero until this overlay is mapped.
     readonly property real outputWidth: sourceScreen?.width ?? 0
     readonly property real outputHeight: sourceScreen?.height ?? 0
@@ -65,7 +69,7 @@ PanelWindow {
     property bool cordsVisible: true
     readonly property bool paintHeads: cordsVisible || !!captured
     readonly property var factoryLauncher: {
-        if (!initialSocket || !sourceScreen) return null;
+        if (!allowFactoryWithoutContact || !initialSocket || !sourceScreen) return null;
         const row = portPolicy?.row(initialSocket);
         // Source rows are output-filtered, and only the owning stock head can
         // use the closed mouth before a real socket has ever been painted.
@@ -123,6 +127,7 @@ PanelWindow {
         route: lead.route
         exposed: lead.inlineSwitchEnabled && lead.cordsVisible && !lead.captured
             && a.visible && b.visible
+        occluder: lead.switchOccluder
         outputSize: Qt.size(lead.outputWidth, lead.outputHeight)
         channelMode: lead.channelMode
         onSwitchRequested: mode => lead.channelMode = mode
@@ -163,8 +168,11 @@ PanelWindow {
             if (!coveredEvidence) return null;
             const row = lead.portPolicy?.row(socketKey);
             const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
+            const evidence = mate?.point ?? (isFirst ? b.restSeat : a.restSeat);
+            if (lead.launcherPreference)
+                return Cord.launcherMouth(row?.launcherFace, evidence, lead.sourceScreen, lead.launcherPreference);
             return Cord.closedLauncherContact(row?.launcherFace, coveredEvidence.screen, lead.sourceScreen,
-                true, mate?.point ?? null, lead.cordsVisible, grip.active);
+                true, evidence, lead.cordsVisible, grip.active);
         }
         // A closed owner contributes only its actual launcher mouth. Do not
         // render or expose the seated sleeve past that border.
@@ -186,11 +194,19 @@ PanelWindow {
                         origin.y + (factoryLooseMouth?.outward.y ?? -1)*36*lead.scaleFactor)));
         }
         onInitialChanged: rememberLooseHome()
+        readonly property var looseRetreat: !isFirst && !socketKey && !parked ? lead.defaultLooseLauncher : null
+        readonly property real retreatAngle: looseRetreat && looseRetreat.c3.x > looseRetreat.b.x ? -90 : 90
+        readonly property point retreatSeat: {
+            if (!looseRetreat) return Qt.point(-1,-1);
+            const axis = steering.normal(retreatAngle);
+            return Qt.point(looseRetreat.b.x - axis.x * paintedCordJoin,
+                            looseRetreat.b.y - axis.y * paintedCordJoin);
+        }
         readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
-            : looseHome ?? savedLooseHome ?? (initial
+            : looseRetreat ? retreatSeat : looseHome ?? savedLooseHome ?? (initial
                 ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
-        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle : socketAngle(fitted)
+        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle : looseRetreat ? retreatAngle : socketAngle(fitted)
         readonly property point seat: pulled ? grip.tip : restSeat
         readonly property real drawAngle: pulled ? grip.angle : restAngle
         readonly property point axis: steering.normal(drawAngle)
@@ -214,7 +230,7 @@ PanelWindow {
         width: hitBox.width
         height: hitBox.height
         visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
-        readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
+        readonly property bool pickedOrPaintable: pulled || (parked || !!looseRetreat || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.portPolicy?.busy()
@@ -241,8 +257,10 @@ PanelWindow {
             const state = grip.sample(delta, point, {depth:reliefJoin,
                 rigidTip:lead.rigidDrag ? raw : null, canFit:false});
             const probe = lead.rigidDrag ? raw : state.contact;
-            const approach = lead.portPolicy?.nearest(probe, headId, 26) ?? null;
-            const direct = lead.portPolicy?.nearest(probe, headId, 13) ?? null;
+            const approach = lead.portPolicy?.homeNeck?.(point, headId, 26)
+                ?? lead.portPolicy?.nearest(probe, headId, 26) ?? null;
+            const direct = lead.portPolicy?.homeNeck?.(point, headId, 13)
+                ?? lead.portPolicy?.nearest(probe, headId, 13) ?? null;
             const motion = lastHand ? Qt.point(point.x - lastHand.x, point.y - lastHand.y) : null;
             const swept = !direct && approach && lastProbe && motion
                 ? lead.portPolicy?.swept?.(headId, approach.key, lastProbe, probe, motion,

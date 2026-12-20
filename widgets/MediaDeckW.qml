@@ -1355,12 +1355,19 @@ PanelWindow {
     readonly property var playbackController: splitRadioView ? splitRadioMpd : splitLibraryView ? ownedMpd
         : loadedMpdRoute === "shared" ? sharedMpd
         : (loadedMpdRoute === "owned" || (dedicatedConfigured && ownedMpd.permittedRoute)) ? ownedMpd : sharedMpd
-    // Display only: never adopt another MPD queue entry or send a transport command.
+    // The physical tape belongs to the Library path, not whichever controls
+    // the user is looking at. Keep the owner live rather than caching a tape:
+    // an actual unload, replacement, or eject must still update the bay.
+    readonly property var cassetteOwner: splitHifiPlayers ? ownedMpd
+        : loadedMpdRoute === "shared" ? sharedMpd
+        : (loadedMpdRoute === "owned" || (dedicatedConfigured && ownedMpd.permittedRoute)) ? ownedMpd : sharedMpd
+    // Browsing another mode stops observing this route; do not animate from
+    // an old status snapshot once its controller is no longer being polled.
     readonly property var cassetteView: CassetteState.project(
-        playbackController.loaded, playbackController.snapshot?.session,
-        menuOpen && transportMode === "mpd" && playbackController.permittedRoute
-            && playbackController.errorText === "",
-        playbackController.routeKey)
+        cassetteOwner.loaded, cassetteOwner.snapshot?.session,
+        menuOpen && transportMode === "mpd" && playbackController === cassetteOwner
+            && cassetteOwner.permittedRoute && cassetteOwner.errorText === "",
+        cassetteOwner.routeKey)
     // A local MP3 bay exists even before a cassette is queued. Loaded radio
     // and other media retain their original alternate-source display.
     readonly property bool mechanicalCassetteBay: transportMode === "mpd"
@@ -9355,8 +9362,12 @@ PanelWindow {
                     }
                     HiFiScreenText {
                         width: parent.width
-                        text: deck.cassetteView?.title || cassetteStatus.loadedItem?.title
-                            || (cassetteStatus.modeLabel === "RADIO" ? "SELECT STATION" : "NO CASSETTE")
+                        text: ((cassetteStatus.modeLabel === "LIBRARY" || cassetteStatus.modeLabel === "FAVORITES")
+                            ? deck.cassetteView?.title : null) || cassetteStatus.loadedItem?.title
+                            || (cassetteStatus.modeLabel === "RADIO" ? "SELECT STATION"
+                                : cassetteStatus.modeLabel === "EMPRESS" ? "SELECT PLAYER"
+                                : cassetteStatus.modeLabel === "YOUTUBE" ? "NO VIDEO SELECTED"
+                                : cassetteStatus.modeLabel === "WEATHER" ? "SELECT WEATHER STATION" : "NO CASSETTE")
                         color: Colors.white
                         font.pixelSize: 11
                         elide: Text.ElideRight

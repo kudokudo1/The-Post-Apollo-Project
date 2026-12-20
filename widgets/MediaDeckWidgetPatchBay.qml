@@ -213,11 +213,7 @@ PanelWindow {
     readonly property bool cordRetained: !!paintScreen && (shown || launcherVisible
         || output.parkedHere || tail.parkedHere || output.hasForeignSeat || tail.hasForeignSeat)
     function markUnknown(known) {
-        const p = known.point;
-        const dy = p.y + 30 < paintScreen.height ? 24 : -24;
-        const dx = p.x + 22 < paintScreen.width ? 14 : -14;
-        const point = Qt.point(p.x + dx, p.y + dy);
-        return onPaintScreen(point) ? {point, axis: Qt.point(0, dy > 0 ? -1 : 1)} : null;
+        return Cord.unknownEnd(known.point, paintScreen?.width, paintScreen?.height);
     }
     readonly property var cord: {
         if (speakerOutput || !cordRetained) return null;

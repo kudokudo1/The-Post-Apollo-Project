@@ -3620,6 +3620,7 @@ PanelWindow {
             }
         }
         MediaDeckRubberLead {
+            id: fullScreenDraggedCord
             objectName: "mediaDeckFullScreenDraggedCord"
             anchors.fill: parent
             readonly property var localLead: plugDragLayer.cableInHand
@@ -3819,19 +3820,21 @@ PanelWindow {
         endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
         anchors.fill: parent
         z: 1
-        readonly property bool beingPulled: !!run && (plugDragLayer.grab?.housing === hifiFreePlug
-            || plugDragLayer.grab?.housing === jackHousing)
+        readonly property bool heldByOwner: plugDragLayer.owner?.housing === hifiFreePlug
+            || plugDragLayer.owner?.housing === jackHousing
+        readonly property bool beingPulled: !!run && heldByOwner && !!plugDragLayer.grab
         readonly property bool desktopPaint: hifiFreeGrip.remotePark || hifiJackAssembly.hitArea.remotePark
         readonly property var stowHeads: [jackHousing.objectName, hifiFreePlug.objectName]
         visible: !!run && !desktopPaint && !deck.cordStowMasks(hifiDanglingLead)
-            && !(beingPulled && fullScreenPlugPreview.visible)
+            && !(beingPulled && fullScreenPlugPreview.visible
+                && fullScreenDraggedCord.localLead === hifiDanglingLead && !!fullScreenDraggedCord.run)
         cordRubberEdge: deck.cordRubberEdge
         cordRubberLight: deck.cordRubberLight
         cordStrandWidth: deck.cordStrandWidth
         startScale: deck.sharedJackScale
         endScale: deck.sharedJackScale
         run: {
-            if (!deck.hifiTailFits) return "";
+            if (!deck.hifiTailFits && !heldByOwner && !desktopPaint) return "";
             const source = deck.plugDragOffset(jackHousing.objectName);
             const free = deck.plugDragOffset(hifiFreePlug.objectName);
             const fromX = jackHousing.x + jackHousing.width/2 + source.x;
@@ -3842,10 +3845,17 @@ PanelWindow {
             const aAxis = deck.plugExitVector(jackHousing.objectName);
             const bAxis = deck.plugExitVector(hifiFreePlug.objectName);
             const aVisible = deck.plugEndpointVisible(jackHousing.objectName, true);
-            const bVisible = deck.plugEndpointVisible(hifiFreePlug.objectName, true);
+            const bVisible = deck.plugEndpointVisible(hifiFreePlug.objectName, deck.hifiTailFits);
             if (!aVisible && !bVisible) return "";
-            if (!aVisible) return deck.leadIntoMissingFit(jackHousing.objectName, b, bAxis);
-            if (!bVisible) return deck.leadIntoMissingFit(hifiFreePlug.objectName, a, aAxis);
+            if (!aVisible || !bVisible) {
+                const known = aVisible ? a : b, axis = aVisible ? aAxis : bAxis;
+                const missing = aVisible ? hifiFreePlug.objectName : jackHousing.objectName;
+                if (patchSockets.retreatFor(missing) || !heldByOwner)
+                    return deck.leadIntoMissingFit(missing, known, axis);
+                const hint = CordGeometry.unknownEnd(known, deck.screen?.width, deck.screen?.height,
+                    -deck.margins.left, -deck.dragScreenTop);
+                return hint ? CordGeometry.svg(CordGeometry.solve(known, axis, hint.point, hint.axis)) : "";
+            }
             return CordGeometry.svg(CordGeometry.solve(a, aAxis, b, bAxis));
         }
     }

@@ -112,3 +112,41 @@ test("a loose launcher tail stays short and uses the side when the bottom is cli
     assert.ok(low.b.x > low.a.x && low.b.y < low.a.y && low.b.y < screen.height);
     assert.equal(context.launcherTail({x:90,y:8,width:0,height:0},screen),null);
 });
+
+test("a missing visual mate makes a bounded point, never a guessed socket", () => {
+    const unknown = context.unknownEnd(p(400, 350), 800, 600);
+    near(unknown.point, p(414,374));
+    near(unknown.axis, p(0,-1));
+    near(context.unknownEnd(p(790,594),800,600).point,p(776,570));
+    assert.equal(context.unknownEnd(p(-1,0),800,600), null);
+    assert.equal(context.unknownEnd(p(10,10),undefined,600), null);
+    near(context.unknownEnd(p(400,350),800,600,-200,-100).point,p(414,374));
+});
+
+test("first Weather grab retains visual refuge without reopening its provider", () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckSystemMonitorLead.qml"), "utf8");
+    const expr = source.split("readonly property var weatherHeldEnd: ")[1]
+        .split("\n    readonly property point destinationPoint:")[0];
+    const route = new Function("weatherLink","sourceVisible","sourcePlugInHand","sourcePlugLoose","directRoute","hasFit","fitRetreat",
+        "homeAvailable","pointOnSource","targetRetreat","CordGeometry","sourcePoint","sourceScreen","Qt","return "+expr);
+    const src=p(500,100), dock=p(420,58), fit={point:p(200,210),axis:p(1,0)};
+    const testRoute=(held,fitRoute,available,validHome,parked=false)=>route(true,true,held,parked,false,!!fitRoute,fitRoute,available,
+        ()=>validHome,dock,context,src,{width:1366,height:980},{point:p});
+    assert.equal(testRoute(false,null,true,true),null);
+    near(testRoute(true,null,true,true).point,dock);
+    near(testRoute(false,null,true,true,true).point,dock);
+    assert.equal(testRoute(true,fit,true,true),fit);
+    near(testRoute(true,null,false,true).point,p(514,124)); // occupied home is not an alternate target
+});
+
+test("Deck Out's first grab and App Control's visual layer are independent of route authorization", () => {
+    const deck = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckW.qml"), "utf8");
+    const empress = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckAppEmpressLead.qml"), "utf8");
+    assert.match(deck,/heldByOwner: plugDragLayer\.owner\?\.housing === hifiFreePlug/);
+    assert.match(deck,/fullScreenDraggedCord\.localLead === hifiDanglingLead && !!fullScreenDraggedCord\.run/);
+    assert.match(deck,/!deck\.hifiTailFits && !heldByOwner && !desktopPaint/);
+    assert.match(empress,/visualHandOrPark: appGrip\.pressed \|\| receiverGrip\.pressed/);
+    assert.match(empress,/parkedScreen === lead\.sourceScreen/);
+    assert.match(empress,/if \(!fullPatch \|\| !seatedForAudio \|\| !liveStream \|\| audioWorker\.running\) return false/);
+    assert.match(empress,/if \(!parked && lead\.fullPatch\) lead\.tryAudioReseat\(\)/);
+});

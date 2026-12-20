@@ -76,6 +76,7 @@ MediaDeckPxNativeDetachWindow {
     Item {
         id: accessories
         anchors.fill: parent
+        readonly property bool paintingNativeMove: host.nativeDockTracking
     }
     component ExtraInputRegion: Region {
         required property int index

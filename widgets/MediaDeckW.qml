@@ -2330,8 +2330,8 @@ PanelWindow {
     // Keep the complete connector inside its window's transparent accessory
     // band; this is constant for a model/scale, never dependent on occupancy.
     readonly property int nativeCordUpperBand: Math.ceil(Math.max(
-        JackDimensions.barrelLength * sharedJackScale, 62 * baseJackScale)) + 8
-    readonly property int nativeCordLowerBand: Math.ceil(JackDimensions.barrelLength * sharedJackScale) + 8
+        JackDimensions.barrelLength * sharedJackScale, 62 * baseJackScale)) + 33
+    readonly property int nativeCordLowerBand: Math.ceil(JackDimensions.barrelLength * sharedJackScale) + 33
 
     function px6SocketPublished() {
         return !px6Detached || px6NativeHost.item?.hasExactOriginOn(deck.screen) === true;

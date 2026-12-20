@@ -354,13 +354,23 @@ PanelWindow {
     readonly property bool traceLight: (cordTrace.running && (!cordTrace.boundSocket
             || traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
         || (traceRequested && a.hasClaim && b.hasClaim)
+    // A single compositor move owns a single native window. Split only its
+    // attached end, leaving the authoritative route and hit islands untouched.
+    readonly property var nativeWeld: {
+        const atA = a.nativeWeldMoving, atB = b.nativeWeldMoving;
+        if (atA === atB || !route) return null;
+        const cut = Cord.cutNativeWeld(route, 24, atB)
+            ?? Cord.cutNativeWeld(route, 13, atB) ?? Cord.cutNativeWeld(route, 6, atB);
+        return cut ? {isFirst: atA, local:cut.local, rest:cut.rest} : null;
+    }
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordsVisible: lead.cordsVisible
         z: -1
-        readonly property var crop: Cord.bounds(lead.route, 5)
+        readonly property var rope: lead.nativeWeld?.rest ?? lead.route
+        readonly property var crop: Cord.bounds(rope, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
-        run: Cord.svg(lead.route,x,y)
+        run: Cord.svg(rope,x,y)
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         startGlow: a.paintHead ? a.headSeamInk : "transparent"
@@ -617,6 +627,8 @@ PanelWindow {
             front:Qt.point(nativeSeat.point.x + headFrame.front.x-fitted.seat.x,
                            nativeSeat.point.y + headFrame.front.y-fitted.seat.y)
         }) : null
+        readonly property bool nativeWeldMoving: !!nativeHeadFrame
+            && !!nativeSeat?.host?.paintingNativeMove
         readonly property point axis: headFrame.axis
         readonly property point tail: headFrame.junction
         readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
@@ -829,6 +841,31 @@ PanelWindow {
                 gripHovered: plug.containsMouse
                 mateInHand: cordArt.mateInHand
                 sourceComponent: lead.plugArt
+            }
+        }
+        Loader {
+            id: mountedTail
+            parent: plug.nativeSeat?.host ?? plug
+            z: 1
+            active: plug.nativeWeldMoving && !!lead.nativeWeld && lead.nativeWeld.isFirst === plug.isFirst
+            sourceComponent: MediaDeckRubberLead {
+                objectName: plug.objectName ? plug.objectName + "NativeTail" : ""
+                readonly property var rope: lead.nativeWeld?.local ?? null
+                readonly property var crop: Cord.bounds(rope, 5)
+                readonly property var worldJoint: plug.isFirst ? rope?.a : rope?.b
+                readonly property var frame: plug.nativeHeadFrame
+                readonly property real dx: frame && worldJoint
+                    ? frame.front.x + frame.axis.x * frame.depth - worldJoint.x : 0
+                readonly property real dy: frame && worldJoint
+                    ? frame.front.y + frame.axis.y * frame.depth - worldJoint.y : 0
+                x: crop.x + dx; y: crop.y + dy
+                width: crop.width; height: crop.height
+                run: Cord.svg(rope,crop.x,crop.y)
+                startScale: frame?.scale ?? lead.scaleFactor
+                endScale: startScale
+                cordsVisible: lead.cordsVisible
+                startGlow: plug.isFirst ? plug.headSeamInk : "transparent"
+                endGlow: plug.isFirst ? "transparent" : plug.headSeamInk
             }
         }
         MediaDeckApolloSongHead {

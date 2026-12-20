@@ -301,6 +301,9 @@ Item {
         return true;
     }
 
+    // Same molded family as the deck, with a quiet recess behind each
+    // lane. The panel size, strip pitch and hit geometry are independent.
+    readonly property var stripPlastic: Colors.shelfPlastic
     readonly property int stripWidth: 112
     readonly property int stripGap: 8
     // Keep the mute perimeter fade inside the still-clipped scroll viewport.
@@ -466,6 +469,7 @@ Item {
             selectorProfile: "step"
             compactVerticalStep: true
             responsiveHardware: true
+            insetPlastic: pane.stripPlastic
             enabledSlider: !!strip.audio && Number.isFinite(strip.audio.volume) && strip.audio.volume >= 0
             minimumValue: 0
             maximumValue: Math.max(100, Math.ceil(currentValue))
@@ -519,8 +523,17 @@ Item {
             width: 23
             anchors.horizontalCenterOffset: -24
             color: Colors.black
-            border.color: Colors.cyan
+            border.color: Qt.darker(pane.stripPlastic.edge, 1.3)
             clip: true
+            Rectangle {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 1
+                anchors.bottomMargin: 1
+                width: 1
+                height: Math.max(0, parent.height - 2)
+                color: Qt.alpha(pane.stripPlastic.highlight, 0.34)
+            }
             Accessible.role: Accessible.Indicator
             Accessible.name: strip.microphone ? "Default microphone peak level"
                 : strip.label + " " + strip.detail + " peak level"
@@ -615,9 +628,41 @@ Item {
                 && x + width > ListView.view.contentX
                 && x < ListView.view.contentX + ListView.view.width
             sourceComponent: modelData.hifi ? ownedHifi : playback
+            // Paint underneath the Loader's item, including the optional Hi-Fi
+            // strip. No pointer handler and no new claimed audio function.
+            Loader {
+                objectName: "apolloMixerStripPocket"
+                anchors.fill: parent
+                anchors.margins: 2
+                z: -1
+                active: stripLoader.inViewport
+                sourceComponent: Item {
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Qt.darker(pane.stripPlastic.base, 1.58) }
+                            GradientStop { position: .68; color: Qt.darker(pane.stripPlastic.base, 1.30) }
+                            GradientStop { position: 1; color: Qt.darker(pane.stripPlastic.base, 1.45) }
+                        }
+                    }
+                    PlasticEngravedInset {
+                        anchors.fill: parent
+                        material: pane.stripPlastic
+                        ink: Qt.alpha(pane.stripPlastic.edge, .68)
+                        shallow: true
+                        notchedOuterFacet: true
+                        innerCornerFacets: true
+                    }
+                }
+            }
             Component {
                 id: ownedHifi
-                ApolloMixerHifiFader { monitoring: pane.monitoring }
+                ApolloMixerHifiFader {
+                    monitoring: pane.monitoring
+                    insetPlastic: pane.stripPlastic
+                }
             }
             Component {
                 id: playback

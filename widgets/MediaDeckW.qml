@@ -37,7 +37,7 @@ PanelWindow {
     readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice
         ? hifiDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && hifiSetup.outputChoiceAvailable
-    readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible && hifiJackAssembly.status === Image.Ready
+    readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
     signal systemMixerOpenRequested()
@@ -1116,7 +1116,7 @@ PanelWindow {
         open: deck.menuOpen && deck.splitHifiPlayers
         libraryPeer: managedLibrary.ready ? managedLibrary.peer : ""
         mayAttach: open && deck.splitLibraryView && deck.transportMode === "mpd"
-            && !deck.unpluggedJacks[jackHousing.objectName]
+            && hifiLibraryCord.sourceAttached
     }
     Connections {
         target: patchSockets
@@ -1939,7 +1939,7 @@ PanelWindow {
         id: internalCordAction
         objectName: "mediaDeckInternalCordAction"
         owner: deck
-        leads: [hifiDanglingLead, recorderPatchLead]
+        leads: [recorderPatchLead]
         freeEnd: hifiFreePlug.objectName
     }
     property var cordStowFrames: []
@@ -1983,18 +1983,15 @@ PanelWindow {
     function matchesAudioSeat(evidence) {
         if (!evidence || patchSockets.reservations[evidence.head] !== evidence.socket
             || patchSockets.reservedBy(evidence.socket) !== evidence.head) return false;
-        if (evidence.owner === "library-deck-out")
-            return evidence.head === hifiFreePlug.objectName && libraryDeckOut.matchesSeat(evidence);
         if (evidence.owner === "px7-receiver-replay")
             return evidence.head === recorderTopJack.objectName && receiverReplayPatch.matchesReceiverSeat(evidence);
         return false;
     }
 
     function observedAudioSeat(lead) {
-        const library = lead === hifiDanglingLead;
-        if (!library && lead !== recorderPatchLead) return null;
-        const head = library ? hifiFreePlug.objectName : recorderTopJack.objectName;
-        const identity = library ? libraryDeckOut.seatIdentity() : receiverReplayPatch.receiverSeatIdentity();
+        if (lead !== recorderPatchLead) return null;
+        const head = recorderTopJack.objectName;
+        const identity = receiverReplayPatch.receiverSeatIdentity();
         const socket = identity && patchSockets.liveFit(head);
         const evidence = identity ? Object.assign({}, identity, {head}) : null;
         // These renderer branches have the movable end at b. Never
@@ -2041,8 +2038,7 @@ PanelWindow {
 
     function detachClosedAudioSeat(expected) {
         if (menuOpen || !matchesAudioSeat(expected)) return false;
-        const detached = expected.owner === "library-deck-out"
-            ? libraryDeckOut.detachClosedSeat(expected) : receiverReplayPatch.detachClosedReceiverSeat(expected);
+        const detached = receiverReplayPatch.detachClosedReceiverSeat(expected);
         if (!detached) return false;
         // Only after the authoritative owner accepts detach do we remove
         // the matching reservation; the visual loose end remains the same.
@@ -2058,7 +2054,6 @@ PanelWindow {
         if (menuOpen || !screen || persistentCordScreen !== screen || !name
             || (!cordsVisible && plugDragLayer.owner?.housing.objectName !== name)
             || patchSockets.hasFit(name) || !floatingHere(name)
-            || (name === hifiFreePlug.objectName && !!libraryDeckOut.socket)
             || ((name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
                 && (receiverReplayPatch.slot >= 0 || receiverReplayPatch.recorderInput))) return false;
         return persistentCordFrames.some(row => (row.a.name === name && !!row.a.head)
@@ -2117,7 +2112,7 @@ PanelWindow {
 
     function captureCordStowFrames(includeSeated = false) {
         if (!screen) return [];
-        return [hifiDanglingLead, recorderPatchLead].map(lead => {
+        return [recorderPatchLead].map(lead => {
             const text = lead?.run ?? "";
             if (!text || lead.beingPulled) return null;
             const audioSeat = includeSeated ? observedAudioSeat(lead) : null;
@@ -2571,13 +2566,7 @@ PanelWindow {
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
-        Region {
-            x: Math.floor(hifiFreePlug.x)
-            y: Math.floor(hifiFreePlug.y)
-            width: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.width) : 0
-            height: hifiFreeGrip.enabled ? Math.ceil(hifiFreePlug.height + 7 * deck.sharedJackScale) : 0
-            intersection: Intersection.Combine
-        }
+
         // Only the rendered hardware head joins the shell input region.
         JackInputBand { inset: 7; start: 2; length: 4 }
         JackInputBand { inset: 5; start: 6; length: 3 }
@@ -2744,8 +2733,7 @@ PanelWindow {
         property bool flipped: false
         property bool mixer: false
         readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
-        readonly property bool usable: mixer ? false
-            : flipped ? recorderJackAssembly.hitArea.enabled : hifiJackAssembly.hitArea.enabled
+        readonly property bool usable: !mixer && flipped && recorderJackAssembly.hitArea.enabled
         readonly property real paintScale: deck.sharedJackScale
         x: housingItem.x + Math.floor(inset * paintScale)
         y: housingItem.y
@@ -3067,7 +3055,7 @@ PanelWindow {
         const home = !patchSockets.hasFit(name) && grip?.housing?.visible && grip.enabled
             && !grip.parked && name !== hifiFreePlug.objectName;
         if (!fit && !home) return false;
-        return [hifiDanglingLead, recorderPatchLead].some(lead => {
+        return [recorderPatchLead].some(lead => {
             if (!lead?.run || !lead.beingPulled || !lead.stowHeads) return false;
             const [a, b] = lead.stowHeads;
             return (a === held && b === name) || (b === held && a === name);
@@ -3083,8 +3071,6 @@ PanelWindow {
     }
 
     function hasContinuousPlugCord(name) {
-        if (name === jackHousing.objectName) return deck.hifiTailFits;
-        if (name === hifiFreePlug.objectName) return true;
         if (name === mixerTopJack.objectName || name === weatherRadioJack?.objectName) return true;
         if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
             return !!recorderPatchLead.run;
@@ -3174,6 +3160,10 @@ PanelWindow {
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
+        if (hifiLibraryCord.homeRow) rows.push(Object.assign({}, hifiLibraryCord.homeRow, {
+            occupant: hifiLibraryCord.endpointA.socketKey === hifiLibraryCord.initialSocket
+                ? hifiLibraryCord.firstId : ""
+        }));
         for (const weather of [false,true]) {
             const row = externalApolloSongSocket(weather);
             if (row) rows.push(Object.assign({}, row,
@@ -3240,7 +3230,7 @@ PanelWindow {
     property var unpluggedJacks: ({})
     property var floatingJacks: ({})
     function jackGestures() {
-        return [hifiJackAssembly.hitArea, hifiFreeGrip, recorderJackAssembly.hitArea]
+        return [recorderJackAssembly.hitArea]
             .concat([recorderHangingSpeaker.hitArea, mixerHangingSpeaker.hitArea, hifiSpeaker.hitArea],
                     mixerSourcePlugItems.map(item => item?.movableJack ?? null))
             .filter(item => !!item);
@@ -3361,8 +3351,7 @@ PanelWindow {
     function plugRetractionDock(gesture) {
         const name = gesture.housing.objectName;
         let mate = "";
-        if (name === hifiFreePlug.objectName) mate = jackHousing.objectName;
-        else if (name === recorderTopJack.objectName && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = "mediaDeckPx6TopInputPlug_4";
+        if (name === recorderTopJack.objectName && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = "mediaDeckPx6TopInputPlug_4";
         else if (name === "mediaDeckPx6TopInputPlug_4" && (!receiverReplayPatch.requiresSocket || receiverReplayPatch.recorderRoute)) mate = recorderTopJack.objectName;
         const mount = mate && !unpluggedJacks[mate] ? jackGestureFor(mate)?.housing : null;
         if (mount?.visible && jackGestureFor(mate)?.hardwareInputAvailable) {
@@ -3479,8 +3468,6 @@ PanelWindow {
         }
         onPullMoved: delta => {
             if (!lifecycle.active || lifecycle.context.screen !== deck.screen) return;
-            if (!closedPickAtArm && libraryDeckOut.socket && (housing === hifiFreePlug || housing === jackHousing))
-                libraryDeckOut.clear();
             const dx = mountAtPress.x + delta.x - housing.x;
             const dy = mountAtPress.y + delta.y - housing.y;
             // Preview the magnet only; moving away resumes raw pointer motion.
@@ -3547,8 +3534,6 @@ PanelWindow {
                 } else if (!recorder || receiverReplayPatch.slot < 0 || (!seated && receiverReplayPatch.unplug())) {
                     const fitted = target && patchSockets.attach(name, target.id, fittingKind);
                     if (!fitted) patchSockets.detach(name);
-                    if (fitted && housing === hifiFreePlug && routeInput)
-                        libraryDeckOut.request(target.id);
                     deck.setJackUnplugged(name, !seated,
                         seated ? null : deck.parkPlug(jackGesture, local, offset, release));
                     if (recorder || recorderMate || recorderSpeaker) {
@@ -3573,8 +3558,7 @@ PanelWindow {
         readonly property var magnet: owner?.lifecycle.candidate ?? null
         readonly property point aimTip: owner?.lifecycle.tip ?? Qt.point(0, 0)
         readonly property real paintAngle: owner?.lifecycle.angle ?? 0
-        readonly property Item cableInHand: hifiDanglingLead.beingPulled ? hifiDanglingLead
-            : recorderPatchLead.beingPulled ? recorderPatchLead : null
+        readonly property Item cableInHand: recorderPatchLead.beingPulled ? recorderPatchLead : null
         readonly property var preview: fullScreenPlugPreview
     }
 
@@ -3839,7 +3823,7 @@ PanelWindow {
             }
         }
         Repeater {
-            model: deck.menuOpen ? [hifiDanglingLead, recorderPatchLead]
+            model: deck.menuOpen ? [recorderPatchLead]
                 .filter(lead => lead?.desktopPaint && !!lead.run && lead !== plugDragLayer.cableInHand
                     && !deck.cordStowMasks(lead)) : []
             delegate: MediaDeckRubberLead {
@@ -3966,25 +3950,12 @@ PanelWindow {
         width: JackDimensions.barrelSpan * deck.sharedJackScale
         height: (deck.jackHeadHeight + deck.jackCordLength) * deck.sharedJackScale
         visible: deck.menuOpen && deck.bottomClearance >= deck.jackBelowChassis
-        HiFiJackAssembly {
+        Item {
             width: 30
             height: deck.jackHeadHeight + deck.jackCordLength
             transformOrigin: Item.TopLeft
             scale: deck.sharedJackScale
-            paintScale: deck.sharedJackScale
-            id: hifiJackAssembly
-            housing: jackHousing
-            cordLevelLight: jackEntranceLight.active && jackEntranceLight.streamLamp === Colors.green ? "live" : "idle"
-            cordLength: deck.jackCordLength
-            dragAvailable: jackHousing.visible
-            pickerAvailable: deck.jackOutputUsable
-            barrelName: "mediaDeckUnderbodyJackPlug"
-            grainName: "mediaDeckUnderbodyJackGrain"
-            cordName: "mediaDeckUnderbodyJackCord"
-            glowName: "mediaDeckJackOutputHoverAccent"
-            hitName: "mediaDeckJackOutputKey"
-            pickerLabel: "Choose dedicated Hi-Fi output"
-            onPickOutput: deck.toggleHifiOutput()
+            HiFiJackFixedCollar { id: hifiDeckOutCollar }
         }
     }
 
@@ -4053,56 +4024,31 @@ PanelWindow {
         }
     }
 
-    // Deck Out's other end is unpatched. Its barrel and contact project
-    // downward, distinct from the mounted plug and fixed socket.
-    SidecarCable {
-        id: hifiDanglingLead
-        objectName: "mediaDeckUnderbodyFreeLead"
-        traceMagenta: internalCordAction.tracedCord === objectName
-        heldEnd: deck.cordHeldEnd(stowHeads)
-        startGlow: deck.plugCordGlow(jackHousing.objectName)
-        endGlow: deck.plugCordGlow(hifiFreePlug.objectName)
-        anchors.fill: parent
-        z: 1
-        readonly property bool heldByOwner: plugDragLayer.owner?.housing === hifiFreePlug
-            || plugDragLayer.owner?.housing === jackHousing
-        readonly property bool beingPulled: !!run && heldByOwner && !!plugDragLayer.grab
-        readonly property bool desktopPaint: hifiFreeGrip.remotePark || hifiJackAssembly.hitArea.remotePark
-        readonly property var stowHeads: [jackHousing.objectName, hifiFreePlug.objectName]
-        visible: !!run && !desktopPaint && !deck.cordStowMasks(hifiDanglingLead)
-            && !(beingPulled && fullScreenPlugPreview.visible
-                && fullScreenDraggedCord.localLead === hifiDanglingLead && !!fullScreenDraggedCord.run)
-        cordRubberEdge: deck.cordRubberEdge
-        cordRubberLight: deck.cordRubberLight
-        cordStrandWidth: deck.cordStrandWidth
-        startScale: deck.sharedJackScale
-        endScale: deck.sharedJackScale
-        geometry: {
-            if (!deck.hifiTailFits && !heldByOwner && !desktopPaint) return null;
-            const source = deck.plugDragOffset(jackHousing.objectName);
-            const free = deck.plugDragOffset(hifiFreePlug.objectName);
-            const fromX = jackHousing.x + jackHousing.width/2 + source.x;
-            const fromY = jackHousing.y + (deck.jackHeadHeight - 1) * deck.sharedJackScale + source.y;
-            const toX = hifiFreePlug.x + hifiFreePlug.width/2 + free.x;
-            const toY = hifiFreePlug.y + hifiFreePlug.factor + free.y;
-            const a = Qt.point(fromX, fromY), b = Qt.point(toX, toY);
-            const aAxis = deck.plugExitVector(jackHousing.objectName);
-            const bAxis = deck.plugExitVector(hifiFreePlug.objectName);
-            const aVisible = deck.plugEndpointVisible(jackHousing.objectName, true);
-            const bVisible = deck.plugEndpointVisible(hifiFreePlug.objectName, deck.hifiTailFits);
-            if (!aVisible && !bVisible) return null;
-            if (!aVisible || !bVisible) {
-                const known = aVisible ? a : b, axis = aVisible ? aAxis : bAxis;
-                const missing = aVisible ? hifiFreePlug.objectName : jackHousing.objectName;
-                if (patchSockets.retreatFor(missing) || !heldByOwner)
-                    return deck.leadIntoMissingFit(missing, known, axis);
-                const hint = CordGeometry.unknownEnd(known, deck.screen?.width, deck.screen?.height,
-                    -deck.margins.left, -deck.dragScreenTop);
-                return hint ? CordGeometry.solve(known, axis, hint.point, hint.axis) : null;
-            }
-            return CordGeometry.solve(a, aAxis, b, bAxis);
-        }
+    MediaDeckApolloSongLibrary {
+        id: hifiLibraryCord
+        sourceScreen: deck.screen
+        registry: patchSockets
+        hardwareScale: deck.sharedJackScale
+        deckOpen: deck.menuOpen
+        dockFace: deck.closedCordLauncherFace
+        audioOwner: libraryDeckOut
+        firstOutputPicker: deck.jackOutputUsable
+        onPickFirstOutput: deck.toggleHifiOutput()
+        cordsVisible: deck.cordsVisible
+        homePainted: jackHousing.visible
+        homeRow: ({
+            id:initialSocket, home:firstId, role:"out", angle:0, visible:jackHousing.visible,
+            point:Qt.point(deck.margins.left + jackHousing.x + jackHousing.width / 2,
+                deck.dragScreenTop + jackHousing.y),
+            jointPoint:deck.paintedJackLip(hifiDeckOutCollar),
+            closedLauncherRect:dockSide(false)
+        })
+        initialB: deck.hifiTailFits ? Qt.point(deck.margins.left + hifiFreePlug.x + hifiFreePlug.width / 2,
+            deck.dragScreenTop + hifiFreePlug.y + hifiFreePlug.height) : null
+        routeOccluder: deck.externalCordChassis
+        routeOccluderCorner: deck.externalCordChassisCorner
     }
+    // In-deck geometry only; the shared cord draws and moves the head.
     Item {
         id: hifiFreePlug
         objectName: "mediaDeckUnderbodyFreePlug"
@@ -4111,39 +4057,7 @@ PanelWindow {
         height: deck.jackHeadHeight * factor
         x: jackHousing.x + (jackHousing.width - width) / 2
         y: jackHousing.y + deck.paintedJackHeight + deck.straightTailGap
-        z: 2
-        visible: deck.hifiTailFits && !deck.cordStowMasksHead(objectName)
-        readonly property bool headPresented: CordGeometry.cordHeadPresented(
-            deck.cordsVisible, false, hifiFreeGrip.pressed || hifiFreeGrip.pulled)
-        opacity: !headPresented || hifiFreeGrip.pulled || hifiFreeGrip.remotePark ? 0 : 1
-
-        Item {
-            x: (parent.width - width) / 2
-            y: (parent.height - height) / 2
-            width: 30
-            height: deck.jackHeadHeight
-            scale: hifiFreePlug.factor
-            rotation: 180
-            MediaDeckJackContactPin {
-                objectName: "mediaDeckUnderbodyFreePin"
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: -7
-            }
-            HiFiJackPlugFace { anchors.fill: parent }
-            HiFiJackOutputAccent { anchors.fill: parent; hitTarget: hifiFreeGrip }
-        }
-        JackPlugDragArea {
-            id: hifiFreeGrip
-            objectName: "mediaDeckUnderbodyFreeGrip"
-            anchors.fill: parent
-            anchors.bottomMargin: -7 * deck.sharedJackScale
-            housing: hifiFreePlug
-            flipped: true
-            paintScale: hifiFreePlug.factor
-            canPark: true
-            enabled: hifiFreePlug.headPresented && hifiFreePlug.visible && !remotePark && deck.looseCordInputHot
-            Accessible.name: "Loose Hi-Fi output plug"
-        }
+        visible: false
     }
 
     Loader {
@@ -4164,7 +4078,8 @@ PanelWindow {
                 : deck.playbackController.playbackState === "play")
         readonly property color streamLamp: streamAudio?.muted === true ? Colors.red
             : streamAudio?.muted === false && streamPlaying ? Colors.green : "transparent"
-        active: jackHousing.visible && !hifiJackAssembly.hitArea.pulled && !hifiJackAssembly.hitArea.parked && hifiJackAssembly.status === Image.Ready && streamLamp.a > 0
+        active: jackHousing.visible && hifiLibraryCord.sourceAttached && !hifiLibraryCord.endpointA.pulled
+            && streamLamp.a > 0
         visible: active
         sourceComponent: MediaDeckSocketSeamLight {
             objectName: "mediaDeckJackMuteEntrancePaint"

@@ -3005,9 +3005,12 @@ PanelWindow {
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
-            if (!socket.visible && !px6Detached) continue;
-            const actual = outputSocketPoint(socket, socket.width / 2, socket.height / 2);
             const cueOut = socket === mixerCueOut;
+            // A covered factory home still owns its seated plug. Publish its
+            // identity without a contact or drop target until the collar is painted.
+            if (!socket.visible && !px6Detached && !(cueOut && sideMixerCanOpen)) continue;
+            const actual = socket.visible
+                ? outputSocketPoint(socket, socket.width / 2, socket.height / 2) : null;
             const monitorIn = socket === mixerCueMonitorIn;
             rows.push({id: socket.patchId, role: monitorIn ? "in" : "out", angle: 0,
                 home: cueOut ? cueMonitorLink.firstId : "",
@@ -3015,7 +3018,7 @@ PanelWindow {
                 audioSignal: socket === mixerMixOut || cueOut || monitorIn ? "stereo" : "",
                 audioEpoch: socket === mixerMixOut ? deck.px6ChannelSurface?.audioOutputEpoch(socket.patchId) || "" : "",
                 point: actual ?? Qt.point(-1,-1),
-                jointPoint: paintedJackLip(socket), speakerLip: paintedJackLip(socket),
+                jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }

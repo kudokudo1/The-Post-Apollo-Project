@@ -2028,7 +2028,11 @@ PanelWindow {
     }
 
     ApolloSongGearWorkspace { id: apolloSongGear; deck: sharedMediaDock.systemMonitorDeck }
-    ApolloSongCordLayouts { id: apolloSongLayouts }
+    ApolloSongCordLayouts {
+        id: apolloSongLayouts
+        gearWorkspace: apolloSongGear
+        restoreMyDefaultAtStartup: true
+    }
     Binding {
         target: sharedVolumeDock.mixerWindow
         property: "cordLayouts"

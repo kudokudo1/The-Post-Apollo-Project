@@ -60,3 +60,23 @@ test("rollback restores previous poses even when second operation mutates then f
         assert.equal(a.rollbacks+b.rollbacks,2);
     } finally { [a,b].forEach(c.unregister); }
 });
+
+test("Factory and named rosters may add or remove only exact unconnected spawned heads", () => {
+    const stock=member(record("stock-library-deck-out","analog",420,"stock"));
+    const loose=member(record("apollosong-gear-12","analog-mode",170));
+    const absent=record("apollosong-gear-13","usb-c",310);
+    [stock,loose].forEach(c.register);
+    try {
+        const factory=c.planRoster(preview(stock.rec),[screen]);
+        assert.deepEqual([...factory.remove],[loose.cordId]);
+        assert.equal(factory.add.length,0);
+        const named=c.planRoster(preview(stock.rec,absent),[screen]);
+        assert.deepEqual([...named.remove],[loose.cordId]);
+        assert.equal(named.add[0].id,absent.id);
+        const wired={...absent,ends:[{head:absent.ends[0].head,socket:"input",status:"ready"},absent.ends[1]]};
+        assert.throws(()=>c.planRoster(preview(stock.rec,wired),[screen]),/attached or unavailable/);
+        loose.rec={...loose.rec,ends:[{head:loose.rec.ends[0].head,socket:"input",status:"ready"},loose.rec.ends[1]]};
+        assert.throws(()=>c.planRoster(preview(stock.rec),[screen]),/Unplug the extra/);
+        assert.equal(stock.commits+loose.commits,0);
+    } finally { [stock,loose].forEach(c.unregister); }
+});

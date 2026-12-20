@@ -74,7 +74,7 @@ Controls.ScrollView {
             Accessible.description: "Apply the preview to compatible visual cords without changing audio."
         }
         Controls.Label {
-            text: pane.controller?.notice || "Visual layouts only. Previews do not move plugs or start audio."
+            text: pane.controller?.notice || pane.controller?.startupNotice || "Visual layouts only. Previews do not move plugs or start audio."
             width: parent.width
             wrapMode: Text.Wrap
         }

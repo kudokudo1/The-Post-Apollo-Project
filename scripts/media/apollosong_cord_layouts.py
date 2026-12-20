@@ -258,6 +258,8 @@ class CordLayouts:
 
 def request(store, command):
     action = command.get("action")
+    if action == "read-startup":
+        return {"ok":True, "startupLayout":store.load_default()}
     if action == "save-default":
         store.save_default(command["layout"])
     elif action in ("save-named", "update-named"):

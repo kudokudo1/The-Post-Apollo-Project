@@ -4148,17 +4148,6 @@ PanelWindow {
         }
     }
 
-    component NativeSidecarDockPreview: Rectangle {
-        required property var nativeHost
-        anchors.fill: parent
-        anchors.margins: 1
-        visible: nativeHost?.nativeDockPreview ?? false
-        color: "transparent"
-        radius: 8
-        border.width: 1
-        border.color: Colors.yellow
-        opacity: 0.75
-    }
     MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item] }
 
     Loader {
@@ -4302,7 +4291,6 @@ PanelWindow {
             readonly property var routeMenu: mixerFacePanel.px6RouteMenu
             readonly property rect nativeMoveGrip: mixerFacePanel.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px6NativeHost.item }
-            NativeSidecarDockPreview { nativeHost: px6NativeHost.item }
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -4334,7 +4322,6 @@ PanelWindow {
             readonly property var transport: recorderFace.takeTransport
             readonly property rect nativeMoveGrip: recorderFace.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px7NativeHost.item }
-            NativeSidecarDockPreview { nativeHost: px7NativeHost.item }
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
@@ -8235,7 +8222,6 @@ PanelWindow {
                 width: opticalBoard.width
                 height: deck.opticalHeight
                 NativeSidecarDockReturn { nativeHost: opticalNativeHost.item }
-                NativeSidecarDockPreview { nativeHost: opticalNativeHost.item }
             }
 
             PlasticTopDeck {

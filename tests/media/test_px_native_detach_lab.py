@@ -52,7 +52,8 @@ class NativeDetachLabContract(unittest.TestCase):
         self.assertIn("SwayBody.matchesDock(body, moveTicket.seat, dockGuideCapture)", native)
         for gap in ("mixerRevealGap", "recorderRevealGap", "opticalRevealGap"):
             self.assertIn(f"dockGuideCapture: deck.nativeDockGuideFit(deck.{gap}", deck)
-        self.assertEqual(deck.count("NativeSidecarDockPreview { nativeHost:"), 3)
+        self.assertEqual(deck.count("NativeSidecarDockReturn { nativeHost:"), 3)
+        self.assertNotIn("NativeSidecarDockPreview", deck)
         self.assertIn("!!deck.nativeDockGuideFit(gap, bodyHeight)", deck)
         self.assertIn("PORTS STAY ON THE DECK", native)
         self.assertIn("maximumSize: minimumSize", native)

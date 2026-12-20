@@ -44,7 +44,10 @@ PanelWindow {
     property var launcherScreen: null
     readonly property bool launcherOnDeckScreen: !!launcherScreen && launcherScreen === deckWindow?.screen
         && launcherFace.width >= 14 && launcherFace.height >= 12
-    readonly property bool launcherVisible: !hostVisible && launcherOnDeckScreen && deckWindow?.menuOpen === true
+    readonly property bool launcherVisible: !hostVisible && launcherOnDeckScreen
+        && (deckWindow?.menuOpen === true || (deckWindow?.cordsVisible === true
+            && (tail.lastOpenLooseContact?.screen === launcherScreen || tail.hasForeignSeat))
+            || (capturedHead?.pulled && capturedHead.launcherHandle))
     readonly property var currentDisplay: hostVisible ? sourceScreen
         : (launcherScreen === deckWindow?.screen ? launcherScreen : null) ?? sourceScreen
     property var lastDisplay: null
@@ -252,14 +255,13 @@ PanelWindow {
     readonly property bool launcherFreeHead: !!launcherTail && output.attached
         && !tail.hasForeignSeat && !tail.parked
     // Hidden geometry is presentation only; reservations survive this layer.
-    readonly property bool showAllCords: deckWindow?.showAllCords === true
     readonly property bool cordRetained: !!paintScreen && (shown || launcherVisible
         || output.parkedHere || tail.parkedHere || output.hasForeignSeat || tail.hasForeignSeat)
     function markUnknown(known) {
         return Cord.unknownEnd(known.point, paintScreen?.width, paintScreen?.height);
     }
     readonly property var cord: {
-        if (speakerOutput || detachedMicrophone || (!cordRetained && !showAllCords)) return null;
+        if (speakerOutput || detachedMicrophone || !paintScreen) return null;
         let first = output.cordEnd, second = tail.cordEnd;
         if (!hostVisible && output.attached && !output.pressed && !output.pulled && second && launcherOnDeckScreen) {
             const mouth = Cord.launcherMouth(launcherFace, second.point, launcherScreen,
@@ -275,7 +277,7 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: bay.widgetId + "PatchLooseCord"
-        traceMagenta: bay.showAllCords
+        cordsVisible: bay.deckWindow?.cordsVisible !== false
         z: -1
         readonly property var crop: Cord.bounds(bay.cord, 6)
         x:crop.x; y:crop.y; width:crop.width; height:crop.height
@@ -395,13 +397,24 @@ PanelWindow {
             return bay.onPaintScreen(pose?.point)
                 ? {id: socketIdentity, screen: bay.paintScreen, point: pose.point, axis: pose.axis} : null;
         }
+        // Only a head actually observed outside an opened host may be
+        // picked again through its dock after both panels close.
+        property var lastOpenLooseContact: null
+        readonly property var openLooseContact: bay.hostVisible && visible && !socketIdentity
+            && !pulled && bay.onPaintScreen(neck) ? {screen: bay.paintScreen, point: neck, axis} : null
+        onOpenLooseContactChanged: if (openLooseContact) lastOpenLooseContact = openLooseContact
         property var lastContact: null
         onVerifiedContactChanged: if (verifiedContact) lastContact = verifiedContact
-        onSocketIdentityChanged: if (lastContact?.id !== socketIdentity) lastContact = null
+        onSocketIdentityChanged: {
+            if (lastContact?.id !== socketIdentity) lastContact = null;
+            if (socketIdentity) lastOpenLooseContact = null;
+        }
         readonly property var cordEnd: lifecycle.endpoint(
             (visible || foreign?.visible) && bay.onPaintScreen(neck), {point: neck, axis},
             verifiedContact ?? (socketIdentity && lastContact?.id === socketIdentity
-                && lastContact.screen === bay.paintScreen && bay.onPaintScreen(lastContact.point) ? lastContact : null))
+                && lastContact.screen === bay.paintScreen && bay.onPaintScreen(lastContact.point) ? lastContact
+                    : !socketIdentity && lastOpenLooseContact?.screen === bay.paintScreen
+                    && bay.onPaintScreen(lastOpenLooseContact.point) ? lastOpenLooseContact : null))
         readonly property point base: seated ? contact(seated) : parkedHere ? parkedSeat
             : onLauncher ? launcherSeat : parked ? parkedSeat : fallbackSeat
         readonly property real angle: pulled ? lifecycle.angle : baseAngle

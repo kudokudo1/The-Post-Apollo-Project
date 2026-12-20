@@ -4,6 +4,9 @@ import "../components"
 Canvas {
     id: cable
     required property string run
+    // Painting never owns pointer input or endpoint custody.
+    property bool cordsVisible: true
+    opacity: cordsVisible ? 1 : 0
     property color startGlow: "transparent"
     property color endGlow: "transparent"
     // +1 = the start head is held, -1 = the end head is held. Ordinary

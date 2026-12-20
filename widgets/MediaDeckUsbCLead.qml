@@ -39,13 +39,13 @@ PanelWindow {
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(.6, hardwareScale)
     property Item captured: null
-    property bool showAllCords: false
+    property bool cordsVisible: true
     function known(end) {
         const p = end?.point;
         return p && p.x >= 0 && p.y >= 0 && p.x < outputWidth && p.y < outputHeight;
     }
     screen: sourceScreen
-    visible: !!sourceScreen && (a.visible || b.visible || (showAllCords && !!route))
+    visible: !!sourceScreen && (a.visible || b.visible || !!route)
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     focusable: false
@@ -67,11 +67,11 @@ PanelWindow {
     MediaDeckVisualPatchRegistry { id: steering }
     // A covered socket hides its head, not the attached cable or its claim.
     readonly property var route: a.cordEnd && b.cordEnd
-        && (a.visible || b.visible || (showAllCords && known(a.cordEnd) && known(b.cordEnd)))
+        && (a.visible || b.visible || (known(a.cordEnd) && known(b.cordEnd)))
         ? Cord.solve(a.cordEnd.point,a.cordEnd.axis,b.cordEnd.point,b.cordEnd.axis) : null
     MediaDeckRubberLead {
         objectName: "mediaDeckDigitalRubberLead"
-        traceMagenta: lead.showAllCords
+        cordsVisible: lead.cordsVisible
         z: -1
         readonly property var crop: Cord.bounds(lead.route, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
@@ -103,9 +103,18 @@ PanelWindow {
         }
         onFittedChanged: rememberFitted()
         Component.onCompleted: { rememberFitted(); rememberLooseHome(); }
+        readonly property var coveredEvidence: hasClaim && lastCoveredEnd?.key === socketKey
+            && lastCoveredEnd.screen === lead.sourceScreen && lead.known(lastCoveredEnd)
+            ? lastCoveredEnd : null
+        readonly property var launcherMouth: {
+            if (fitted || !coveredEvidence || (!lead.cordsVisible && !grip.active)) return null;
+            const row = lead.registry?.rows.find(p => p.key === socketKey && p.kind === "usb-c");
+            if (!row?.launcherFace) return null;
+            const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
+            return Cord.launcherMouth(row.launcherFace, mate?.point ?? null, lead.sourceScreen);
+        }
         readonly property var cordEnd: grip.endpoint(visible, {point: tail, axis},
-            hasClaim && lastCoveredEnd?.key === socketKey && lastCoveredEnd.screen === lead.sourceScreen
-                ? lastCoveredEnd : null)
+            coveredEvidence)
         readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
         readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c"
             && (!lead.initialSocket || row.key === lead.initialSocket)) ?? null
@@ -117,12 +126,13 @@ PanelWindow {
                     Math.max(sleeveLength+5, Math.min(lead.outputHeight-5, initial.seat.y - 36*lead.scaleFactor)));
         }
         onInitialChanged: rememberLooseHome()
-        readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
+        readonly property point restSeat: fitted?.seat ?? (launcherMouth ? Qt.point(launcherMouth.point.x, launcherMouth.point.y) : null) ?? (parked ? grip.parkedPose.tip
             : looseHome ?? savedLooseHome ?? (initial
                 ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
         readonly property point seat: pulled ? grip.tip : restSeat
-        readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle : socketAngle(fitted))
+        readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle
+            : launcherMouth ? launcherMouth.outward.y < 0 ? 180 : 0 : socketAngle(fitted))
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -133,7 +143,7 @@ PanelWindow {
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: sleeveLength - 5 * lead.scaleFactor
         readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
-        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted || !!launcherMouth
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.
         readonly property point hitTip: grip.context?.tip ?? restSeat
@@ -143,8 +153,8 @@ PanelWindow {
         y: hitBox.y
         width: hitBox.width
         height: hitBox.height
-        visible: (pickedOrPaintable && (!socketKey || !!fitted || pulled))
-        readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial)
+        visible: (pickedOrPaintable && (!socketKey || !!fitted || !!launcherMouth || pulled))
+        readonly property bool pickedOrPaintable: pulled || (parked || !!launcherMouth || !!looseHome || !!savedLooseHome || !!initial)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.captured===null && !lead.registry?.activeHead

@@ -258,7 +258,8 @@ PanelWindow {
         : null)
     MediaDeckRubberLead {
         objectName: "receiverEmpressLocalCable"
-        traceMagenta: lead.deckWindow?.showAllCords === true || lead.launcherRevealRequested && lead.paired && !!lead.appDockMouth
+        cordsVisible: lead.deckWindow?.cordsVisible !== false
+        traceMagenta: lead.launcherRevealRequested && lead.paired && !!lead.appDockMouth
         readonly property var crop: Cord.bounds(lead.receiverLocalRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(lead.receiverLocalRoute, x, y)
@@ -268,7 +269,7 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: "appControlLauncherLooseCable"
-        traceMagenta: lead.deckWindow?.showAllCords === true
+        cordsVisible: lead.deckWindow?.cordsVisible !== false
         readonly property var crop: Cord.bounds(geometry, 6)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(geometry, x, y)
@@ -280,7 +281,8 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: "appControlReceiverEmpressCable"
-        traceMagenta: lead.deckWindow?.showAllCords === true || lead.launcherRevealRequested && lead.paired
+        cordsVisible: lead.deckWindow?.cordsVisible !== false
+        traceMagenta: lead.launcherRevealRequested && lead.paired
             && (!!lead.closedPairRoute || !!lead.deckDockMouth || lead.fullPatch)
         readonly property var crop: Cord.bounds(lead.cordRoute, 7)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height

@@ -7014,6 +7014,9 @@ PanelWindow {
                 readonly property var rearDiscs: frontIndex < 0 ? [] : newestFirst.slice(frontIndex+1,frontIndex+3)
                     .concat(newestFirst.slice(Math.max(0,frontIndex-2),frontIndex).reverse()).slice(0,2)
                 function discNumber(uri) { return newestFirst.length-newestFirst.indexOf(uri); }
+                // Stocks are physical artwork below the saved recordings,
+                // never entries in the transport or a selectable URI.
+                readonly property bool blankStockVisible: frontIndex < 0 || frontIndex >= newestFirst.length - 2
                 readonly property bool canBrowse: !!takePort && !takePort.recording
                     && !takePort.captureBusy && !takePort.trashBusy && !takePort.scrubbing
                 property string departingTake: ""
@@ -7063,14 +7066,20 @@ PanelWindow {
                     objectName: "mediaDeckRecorderTakeAnnulus"
                     anchors.fill: parent
                     readonly property string artwork: String(takeMenu.discArtwork)
+                    readonly property url dataBlank: Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")
+                    readonly property url miniBlank: Qt.resolvedUrl("../assets/media/mini-cdr-blank.svg")
+                    readonly property real dataBlankDiameter: takeMenu.discDiameter * 1.18
+                    readonly property real miniBlankDiameter: dataBlankDiameter * 2/3
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
                     onAvailableChanged: if (available) {
                         loadImage(artwork, Qt.size(480,480));
+                        loadImage(dataBlank, Qt.size(360,360));
+                        loadImage(miniBlank, Qt.size(300,300));
                         requestPaint();
                     }
                     onImageLoaded: requestPaint()
-                    function disc(ctx, uri, x, y, d, tilt, brightness, opacity) {
+                    function disc(ctx, uri, x, y, d, tilt, brightness, opacity, art = artwork) {
                         ctx.save();
                         ctx.globalAlpha = opacity;
                         ctx.translate(x,y);
@@ -7079,8 +7088,8 @@ PanelWindow {
                         ctx.beginPath();
                         ctx.arc(1,d*.035,d/2,0,Math.PI*2);
                         ctx.fill();
-                        if (isImageLoaded(artwork)) ctx.drawImage(artwork,-d/2,-d/2,d,d);
-                        const number = takeMenu.discNumber(uri);
+                        if (isImageLoaded(art)) ctx.drawImage(art,-d/2,-d/2,d,d);
+                        const number = uri ? takeMenu.discNumber(uri) : 0;
                         if (number > 0) {
                             // Personalize the stock TAKE 01 print on the
                             // authored WAV carrier without changing the SVG.
@@ -7124,6 +7133,16 @@ PanelWindow {
                         ctx.fillRect(0,0,width,height);
                         const d=takeMenu.discDiameter, cy=takeMenu.discCenterY;
                         const depth=takeMenu.rearDiscs.length;
+                        if (takeMenu.blankStockVisible && isImageLoaded(dataBlank) && isImageLoaded(miniBlank)) {
+                            const empty=!takeMenu.frontTake;
+                            // The larger stock Data disc lies underneath; the
+                            // 8 cm Mini disc is 2/3 its diameter. Both projected
+                            // centers stay behind the same lip and hub cutout.
+                            disc(ctx,"",center-d*.075,cy+d*(empty ? -.035 : .02),
+                                dataBlankDiameter,-.13,empty ? .29 : .47,1,dataBlank);
+                            disc(ctx,"",center+d*(empty ? .13 : .21),cy+d*(empty ? -.01 : .22),
+                                miniBlankDiameter,.23,empty ? .17 : .38,1,miniBlank);
+                        }
                         if (takeMenu.frontTake && isImageLoaded(artwork)) {
                             for (let i=depth;i>=1;--i)
                                 disc(ctx,takeMenu.rearDiscs[i-1],center+d*.086*i,cy-d*.072*i,d*(1-i*.075),
@@ -7206,7 +7225,7 @@ PanelWindow {
                             : sideRecorderCapture.trashStatus || (takeMenu.frontTake
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
-                                : "HUB: BACK")
+                                : "BLANK STOCK • HUB: BACK")
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline

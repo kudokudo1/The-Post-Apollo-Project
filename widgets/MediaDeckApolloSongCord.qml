@@ -547,10 +547,10 @@ PanelWindow {
             const depth = paintedCordJoin;
             const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
             return {
-                front, axis: tangent, angle: angle + lead.artAngleOffset, seated: contacting, scale, depth,
-                // A magnet can align the upright head, but only an accepted
-                // release buries its pin. Held art is never clipped at the lip.
-                uprightPreview: pulled && !!insertionGuide,
+                front, axis: tangent, angle: angle + lead.artAngleOffset, seated: !pulled && !!fitted, scale, depth,
+                // A guide aligns the head without visually inserting it.
+                // Only an accepted release hides the metal in the socket.
+                insertionPreview: pulled && !!insertionGuide,
                 span: sleeveWidth, length: sleeveLength, pivot: sleeveLength * lead.artPivot,
                 junction: Qt.point(front.x + tangent.x * depth,
                                    front.y + tangent.y * depth)
@@ -655,7 +655,7 @@ PanelWindow {
                 release = Object.assign({}, release, {
                     tip:grip.constrainFreeTip(release.tip, release.angle), candidate:null
                 });
-            // A rejected upright drop shows a clear, exposed pin rather than
+            // A rejected drop shows a clear, exposed pin rather than
             // looking attached at the uncommitted preview position.
             insertionGuide = null;
             previewTension = 0;

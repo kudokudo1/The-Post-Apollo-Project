@@ -244,3 +244,17 @@ test("mounted collar coordinates observe every moving ancestor before mapping", 
     near(context.mountedPoint(collar,root,15,6.4),p(105,33.4));
     assert.equal(context.mountedPoint(collar,{},15,6.4),null);
 });
+
+test("analog and USB-C expose metal in the preview and seat only on an accepted fit", () => {
+    const load = name => fs.readFileSync(path.join(__dirname, "../../widgets", name), "utf8");
+    const cord = load("MediaDeckApolloSongCord.qml");
+    const analog = load("MediaDeckApolloSongAnalog.qml");
+    const usb = load("MediaDeckUsbCLead.qml");
+    assert.match(cord, /seated: !pulled && !!fitted/);
+    assert.match(cord, /committedOverlap = !pulled && fitted/);
+    assert.match(cord, /socketKey = lead\.portPolicy\?\.commit/);
+    assert.match(analog, /insertionLip: row\.jointPoint/);
+    assert.match(analog, /tipVisible: !sleeve\.parent\.pinSeated/);
+    assert.match(usb, /insertionLip: row\.seat/);
+    assert.match(usb, /contacting: parent\.pinSeated/);
+});

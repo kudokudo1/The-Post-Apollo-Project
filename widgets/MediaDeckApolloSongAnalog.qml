@@ -81,17 +81,15 @@ MediaDeckApolloSongCord {
     ropeName: cordId + "PatchLooseCord"
     function descriptor(row) {
         if (!row) return null;
-        // Only upright sidecar sockets need the silver tip clipped
-        // at the physical collar while the two surfaces approach.
         const verticalSidecar = /^px[67]:/.test(row.id)
             && (row.angle === 0 || Math.abs(row.angle) === 180);
         const seat = registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row);
         return {key:row.id, angle:row.angle, seat,
-            insertionLip: verticalSidecar ? row.jointPoint ?? null : null,
-            // A thin bevel is split across two raster surfaces. Without
-            // a little more settled overlap both transparent edge samples
-            // reveal the desktop even though the ideal paths touch.
-            extraSeatedOverlap: verticalSidecar && row.jointPoint ? 1.25 + (row.seatedBodyDepth ?? 0) : 0,
+            insertionLip: row.jointPoint ?? null,
+            // One thin bevel overlap, along the real insertion axis and
+            // only after the typed socket accepts the plug.
+            extraSeatedOverlap: row.jointPoint
+                ? 1.25 + (verticalSidecar ? row.seatedBodyDepth ?? 0 : 0) : 0,
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }
@@ -163,7 +161,7 @@ MediaDeckApolloSongCord {
                 tip: Qt.point(sleeve.width / 2, 0)
                 angle: 0
                 barrelScale: sleeve.parent.connectorScale
-                tipVisible: !sleeve.parent.pinSeated || sleeve.parent.frame?.uprightPreview === true
+                tipVisible: !sleeve.parent.pinSeated
             }
         }
     }

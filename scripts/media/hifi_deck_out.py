@@ -107,13 +107,15 @@ class Graph:
 
 
 @contextmanager
-def deck_bus(graph):
+def deck_bus(graph, *, bus_name=DECK_OUT):
     """A separate, non-lingering lossless stereo sink; never set a default."""
-    if any(props(item).get("node.name") == DECK_OUT for item in graph.snapshot()):
+    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out"):
+        raise ValueError("Unknown managed Deck Out bus")
+    if any(props(item).get("node.name") == bus_name for item in graph.snapshot()):
         raise ValueError("Deck Out bus name is already in use")
     cli = graph.cli([
         "create-node adapter { factory.name=support.null-audio-sink "
-        f"node.name={DECK_OUT} node.description=Hi-Fi-Deck-Out media.class=Audio/Sink "
+        f"node.name={bus_name} node.description=Hi-Fi-Deck-Out media.class=Audio/Sink "
         "audio.position=[FL,FR] object.linger=false priority.session=0 node.virtual=true }"
     ])
     try:
@@ -121,7 +123,7 @@ def deck_bus(graph):
         while time.monotonic() < until and cli.poll() is None:
             items = graph.snapshot()
             try:
-                bus = sink(items, DECK_OUT)
+                bus = sink(items, bus_name)
             except ValueError:
                 bus = None
             if bus is not None and process_client(items, bus, cli.pid):
@@ -134,6 +136,9 @@ def deck_bus(graph):
 
 
 class LibraryDeckOut:
+    bus_name = DECK_OUT
+    stream_name = STREAM
+
     def __init__(self, graph, bus, bus_owner, mpd, *, speaker_bridge=None):
         self.graph, self.bus, self.bus_owner, self.mpd = graph, bus, bus_owner, mpd
         self.speaker_bridge = speaker_bridge
@@ -194,14 +199,14 @@ class LibraryDeckOut:
         return self.status()
 
     def plan(self, items):
-        bus = sink(items, DECK_OUT)
+        bus = sink(items, self.bus_name)
         target = sink(items, self.names[self.target[0]])
         if (serial(bus) != serial(self.bus) or not process_client(items, bus, self.bus_owner.pid)
                 or self.bus_owner.poll() is not None or self.mpd.poll() is not None
                 or serial(target) != self.target[1]):
             raise ValueError("Deck Out or Receiver identity changed")
         candidates = [n for n in items if n["type"] == NODE
-                      and props(n).get("node.name") == STREAM
+                      and props(n).get("node.name") == self.stream_name
                       and props(n).get("media.class") == "Stream/Output/Audio"
                       and process_client(items, n, self.mpd.pid)]
         if not candidates:

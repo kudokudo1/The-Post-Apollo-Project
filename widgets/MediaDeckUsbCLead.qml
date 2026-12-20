@@ -66,9 +66,8 @@ PanelWindow {
         property var looseHome: null
         property bool isFirst: false
         property string socketKey: ""
-        property bool parked: false
-        property point parkedSeat
-        property real parkedAngle: 0
+        MediaDeckCordGrip { id: grip }
+        readonly property bool parked: !!grip.parkedOn(headId, lead.sourceScreen)
         property var lastCoveredEnd: null
         readonly property bool hasClaim: !!socketKey && lead.registry?.claims?.[socketKey] === headId
         function rememberFitted() {
@@ -79,13 +78,9 @@ PanelWindow {
         }
         onFittedChanged: rememberFitted()
         Component.onCompleted: { rememberFitted(); rememberLooseHome(); }
-        readonly property var cordEnd: visible ? {point:tail, axis}
-            : hasClaim && lastCoveredEnd?.key === socketKey && lastCoveredEnd.screen === lead.sourceScreen
-                ? lastCoveredEnd : null
-        property point startSeat
-        property point movingSeat
-        property var magnet: null
-        property var approach: null
+        readonly property var cordEnd: grip.endpoint(visible, {point: tail, axis},
+            hasClaim && lastCoveredEnd?.key === socketKey && lastCoveredEnd.screen === lead.sourceScreen
+                ? lastCoveredEnd : null)
         readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
         readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c") ?? null
         property var savedLooseHome: null
@@ -95,27 +90,29 @@ PanelWindow {
                     initial.seat.x + 45*lead.scaleFactor), initial.seat.y - 40*lead.scaleFactor);
         }
         onInitialChanged: rememberLooseHome()
-        readonly property point seat: pulled ? (magnet?.seat ?? movingSeat)
-            : fitted?.seat ?? (parked ? parkedSeat : looseHome ?? savedLooseHome ?? (initial
-                ? Qt.point(Math.min(lead.width-width,initial.seat.x + width*1.65),initial.seat.y-height*.65)
+        readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
+            : looseHome ?? savedLooseHome ?? (initial
+                ? Qt.point(Math.min(lead.width-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
-        property var motion: null
-        property real freeAim: 0
-        readonly property real wantedAngle: pulled ? (approach ? 0 : freeAim)
-            : !fitted && parked ? parkedAngle : 0
-        property real drawAngle: wantedAngle
-        Behavior on drawAngle { RotationAnimation { duration: 85; direction: RotationAnimation.Shortest } }
-        readonly property point axis: Qt.point(Math.sin(drawAngle * Math.PI / 180),
-            -Math.cos(drawAngle * Math.PI / 180))
+        readonly property point seat: pulled ? grip.tip : restSeat
+        readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle : 180)
+        readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
-        readonly property real reliefJoin: height - 3 * lead.scaleFactor
+        readonly property real sleeveWidth: 27 * lead.scaleFactor
+        readonly property real sleeveLength: 62 * lead.scaleFactor
+        readonly property real reliefJoin: sleeveLength - 3 * lead.scaleFactor
         readonly property point tail: Qt.point(seat.x + axis.x * reliefJoin, seat.y + axis.y * reliefJoin)
-        readonly property bool contacting: pulled ? !!magnet : !!fitted
-        x: seat.x-width/2
-        y: seat.y-height
-        width: 27 * lead.scaleFactor
-        height: 62 * lead.scaleFactor
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
+        // The Qt/Wayland box follows the rotated parked barrel and stays
+        // anchored to the original pickup frame while Qt owns the drag.
+        readonly property point hitTip: grip.context?.tip ?? restSeat
+        readonly property real hitAngle: grip.context?.angle ?? drawAngle
+        readonly property rect hitBox: grip.bounds(hitTip, hitAngle, sleeveWidth, sleeveLength)
+        x: hitBox.x
+        y: hitBox.y
+        width: hitBox.width
+        height: hitBox.height
         visible: (pickedOrPaintable && (!socketKey || !!fitted || pulled))
         readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial)
             && x+width>0 && x<lead.width && y+height>0 && y<lead.height
@@ -127,35 +124,41 @@ PanelWindow {
         onPullArmed: {
             lead.captured=plug;
             if (lead.registry) lead.registry.activeHead = headId;
-            startSeat=seat; movingSeat=seat; magnet=null; approach=null;
-            motion=steering.startingMotion(90);
-            freeAim=0;
+            grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
+                tip:restSeat, angle:drawAngle}, steering);
         }
         onPullMoved: delta => {
-            movingSeat=Qt.point(Math.max(width/2,Math.min(lead.width-width/2,startSeat.x+delta.x)),
-                Math.max(height,Math.min(lead.height-4,startSeat.y+delta.y)));
-            motion=steering.followMotion(motion, delta);
-            freeAim=motion.angle - 90;
-            approach=lead.registry?.nearest(movingSeat,"usb-c",headId,26) ?? null;
-            magnet=lead.registry?.nearest(movingSeat,"usb-c",headId) ?? null;
+            if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
+            const pressedSeat = grip.context.tip;
+            const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
+            // USB sleeves seat directly at the lip, not at the deeper analog tip.
+            const raw = Qt.point(Math.max(sleeveWidth/2,Math.min(lead.width-sleeveWidth/2,pressedSeat.x+delta.x)),
+                Math.max(sleeveLength,Math.min(lead.height-4,pressedSeat.y+delta.y)));
+            const state = grip.sample(delta, point, {depth:reliefJoin, rigidTip:raw, canFit:false});
+            const approach = lead.registry?.nearest(raw,"usb-c",headId,26) ?? null;
+            const magnet = lead.registry?.nearest(raw,"usb-c",headId) ?? null;
+            const candidate = magnet ? {id:magnet.key, angle:180} : null;
+            grip.aim({point, rigidTip:raw, depth:reliefJoin, seatTip:magnet?.seat ?? null,
+                angle:approach ? 180 : state.angle, candidate});
         }
         onPullEnded: (_position,dropped) => {
-            const releaseAngle = drawAngle;
-            const releaseSeat = magnet?.seat ?? movingSeat;
+            const release = grip.finish(headId, lead.sourceScreen, dropped);
             if (lead.captured===plug) lead.captured=null;
             if (lead.registry?.activeHead === headId) lead.registry.activeHead = "";
-            if (dropped) {
-                socketKey=lead.registry?.commit(magnet?.key ?? "", "usb-c", headId) ?? "";
-                parked=!socketKey;
-                parkedSeat=releaseSeat;
-                parkedAngle=releaseAngle;
+            if (release) {
+                grip.settle(release, {commit: candidate => {
+                    socketKey = lead.registry?.commit(candidate?.id ?? "", "usb-c", headId) ?? "";
+                    return !!socketKey;
+                }});
                 rememberFitted();
             }
-            magnet=null; approach=null;
         }
         MediaDeckUsbCPlugHousing {
-            anchors.fill: parent
-            transform: Rotation { origin.x: plug.width / 2; origin.y: plug.height; angle: plug.drawAngle }
+            x: plug.seat.x - plug.x - width / 2
+            y: plug.seat.y - plug.y - height
+            width: plug.sleeveWidth
+            height: plug.sleeveLength
+            transform: Rotation { origin.x: plug.sleeveWidth / 2; origin.y: plug.sleeveLength; angle: plug.drawAngle - 180 }
             scaleFactor: lead.scaleFactor
             pressed: plug.pressed
             hovered: plug.containsMouse

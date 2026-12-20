@@ -64,14 +64,32 @@ PanelWindow {
     readonly property bool fitted: !!fittedSocket
     readonly property var fitRetreat: patchRegistry?.retreatFor(plugKey) ?? null
     readonly property bool homeAvailable: !(patchRegistry?.reservedBy(socketKey) ?? "")
+    readonly property bool restsAtLauncher: !hasFit && mixerGrip.launcherParked
+        && (tuckedRemoteSeat || !!providerLooseTail)
+    readonly property real restingAngle: fitted ? fittedSocket.angle
+        : restsAtLauncher ? mixerGrip.dockPark.angle
+        : providerLooseTail ? 90 : mixerGrip.physicalPark?.angle ?? 90
     readonly property real currentAngle: mixerPlugPulled
         ? (patchRegistry?.contactAngle(mixerGrip.magnet, mixerGrip.drawAngle) ?? mixerGrip.drawAngle)
-        : fitted ? fittedSocket.angle : 90
+        : restingAngle
     readonly property point plugAxis: patchRegistry?.normal(currentAngle) ?? Qt.point(-1, 0)
     readonly property point sourceAxis: tuckedSource ? reportedSourceRetreat.axis : (weatherLink ? deckWindow?.weatherRadioPlugAxis
         : deckWindow?.systemMonitorPlugAxis) ?? Qt.point(0, -1)
-    readonly property var restingPose: patchRegistry?.pose({point: restingMixerSeat,
-        angle: fitted ? fittedSocket.angle : 90}, plugHeadWidth, plugHeadLength) ?? null
+    function rotatedGripBox(point, angle, scale) {
+        // Plastic barrel and flexible neck only, excluding the exposed tip.
+        const theta = angle * Math.PI / 180;
+        const sine = Math.sin(theta), cosine = Math.cos(theta);
+        const corners = [[-12,7],[12,7],[-12,46],[12,46]].map(([x,y]) =>
+            [point.x + (x * cosine - y * sine) * scale,
+             point.y + (x * sine + y * cosine) * scale]);
+        const minX = Math.min(...corners.map(p => p[0])), minY = Math.min(...corners.map(p => p[1]));
+        const maxX = Math.max(...corners.map(p => p[0])), maxY = Math.max(...corners.map(p => p[1]));
+        return {x: minX, y: minY, width: maxX - minX, height: maxY - minY};
+    }
+    readonly property var restingPose: restingAngle === 90
+        ? {x: restingMixerSeat.x - plugHeadLength, y: restingMixerSeat.y - plugHeadWidth / 2,
+            width: plugHeadLength, height: plugHeadWidth}
+        : rotatedGripBox(restingMixerSeat, restingAngle, plugScale)
     Binding {
         target: overlay.deckWindow
         property: overlay.weatherLink ? "weatherPatchSocket" : "apolloPatchSocket"
@@ -169,8 +187,8 @@ PanelWindow {
             deckWindow.retractExternalCordHead(sourceHeadName,
                 Qt.point(movingMixerMouth.x - plugHeadWidth - 9, movingMixerMouth.y + 10));
         } else if (remoteLoose && !fromRemote) {
-            const target = mixerGrip.confined(sourcePoint.x + mixerGrip.width + 18,
-                sourcePoint.y + mixerGrip.height * .75);
+            const target = mixerGrip.confined(sourcePoint.x + mixerGrip.parkingWidth + 18,
+                sourcePoint.y + mixerGrip.parkingHeight * .75);
             mixerGrip.beginReturn(target);
         } else {
             traceTimer.restart();
@@ -331,11 +349,11 @@ PanelWindow {
         id: plugMask
         // The cable and its soft bends remain entirely click-through. Only
         // the open Mixer plug's original plastic silhouette is interactive.
-        readonly property bool otherAngle: overlay.fitted && overlay.fittedSocket.angle !== 90
+        readonly property bool otherAngle: overlay.restingAngle !== 90
         x: Math.floor(mixerGrip.x + (otherAngle ? 0 : 15 * overlay.plugScale))
         y: Math.floor(mixerGrip.y + (otherAngle ? 0 : 3 * overlay.plugScale))
-        width: mixerGrip.enabled ? Math.ceil(otherAngle ? mixerGrip.width : 26 * overlay.plugScale) : 0
-        height: mixerGrip.enabled ? Math.ceil(otherAngle ? mixerGrip.height : 24 * overlay.plugScale) : 0
+        width: mixerGrip.enabled ? Math.ceil(otherAngle ? mixerGrip.x + mixerGrip.width - x : 26 * overlay.plugScale) : 0
+        height: mixerGrip.enabled ? Math.ceil(otherAngle ? mixerGrip.y + mixerGrip.height - y : 24 * overlay.plugScale) : 0
         Region {
             x: Math.floor(mixerGrip.x + overlay.plugScale)
             y: Math.floor(mixerGrip.y + 10 * overlay.plugScale)
@@ -447,10 +465,19 @@ PanelWindow {
         cordMiddleAvailable: overlay.actionAvailable(true)
         onCordMiddleClicked: overlay.cordAction(true)
         Accessible.name: overlay.weatherLink ? "Weather Station radio plug" : "Apollo Mixer system-monitor plug"
-        property bool parked: false
-        property point parkedSeat
-        property bool launcherParked: false
-        property point launcherSeat
+        // One shared physical gesture; the two parking slots are different
+        // presentations of this same plug, not additional endpoint owners.
+        MediaDeckCordGrip { id: lifecycle }
+        MediaDeckCordGrip { id: launcherParking }
+        readonly property var physicalPark: lifecycle.parkedOn(overlay.plugKey, overlay.sourceScreen)
+        readonly property var dockPark: launcherParking.parkedOn(overlay.plugKey, overlay.sourceScreen)
+        readonly property bool parked: !!physicalPark
+        readonly property point parkedSeat: physicalPark?.tip ?? Qt.point(-1, -1)
+        readonly property bool launcherParked: !!dockPark
+        readonly property point launcherSeat: dockPark?.tip ?? Qt.point(-1, -1)
+        function storePark(tip, angle) {
+            lifecycle.park({key: overlay.plugKey, screen: overlay.sourceScreen, tip, angle});
+        }
         property var beltTrip: null
         property real beltProgress: 0
         readonly property point beltSeat: beltTrip
@@ -460,7 +487,7 @@ PanelWindow {
             if (!beltTrip) return;
             const point = beltSeat;
             beltPull.stop();
-            parkedSeat = point;
+            storePark(point, physicalPark?.angle ?? 90);
             beltTrip = null;
         }
         function beginReturn(target) {
@@ -480,96 +507,81 @@ PanelWindow {
             easing.type: Easing.OutCubic
             onFinished: mixerGrip.finishReturn()
         }
-        property point pressSeat
-        property point handPointer
-        property point nativeSeat
-        property bool neckGuideActive: false
-        property var seatTip: null
         readonly property real neckDepth: overlay.plugHeadLength - overlay.plugScale
-        readonly property point dragSeat: seatTip ?? (neckGuideActive && overlay.patchRegistry
-            ? overlay.patchRegistry.tipForNeck(handPointer, drawAngle, neckDepth)
-            : nativeSeat)
-        property var magnet: null
-        property var motion: null
-        property var guide: null
-        property real aimTarget: 90
-        property real drawAngle: aimTarget
-        Behavior on drawAngle {
-            enabled: mixerGrip.pressed && mixerGrip.motion !== null
-            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
-        }
+        readonly property point dragSeat: lifecycle.tip
+        readonly property var magnet: lifecycle.candidate
+        readonly property real drawAngle: lifecycle.drawAngle
+        // Preserve the original drop/reel clearance; the pointer mask alone
+        // uses the rotated bounds.
+        readonly property bool parkingSide: !overlay.fitted || Math.abs(overlay.fittedSocket.angle) === 90
+        readonly property real parkingWidth: parkingSide ? overlay.plugHeadLength : overlay.plugHeadWidth
+        readonly property real parkingHeight: parkingSide ? overlay.plugHeadWidth : overlay.plugHeadLength
         function confined(x,y) {
             const screen = overlay.sourceScreen;
             const tipClearance = Math.max(0, -mixerPlugPin.y) * overlay.plugScale;
-            return Qt.point(Math.min(screen.width - tipClearance - 1, Math.max(width + 1, x)),
-                Math.min(screen.height - height / 2 - 1, Math.max(height / 2 + 1, y)));
+            return Qt.point(Math.min(screen.width - tipClearance - 1, Math.max(parkingWidth + 1, x)),
+                Math.min(screen.height - parkingHeight / 2 - 1, Math.max(parkingHeight / 2 + 1, y)));
         }
         onPullArmed: {
             traceTimer.stop();
             finishReturn();
-            pressSeat = overlay.restingMixerSeat;
-            nativeSeat = pressSeat;
-            neckGuideActive = false;
-            seatTip = null;
-            magnet = null;
-            guide = null;
-            motion = null;
-            aimTarget = overlay.fitted ? overlay.fittedSocket.angle : 90;
-            motion = overlay.patchRegistry?.startingMotion(aimTarget) ?? null;
+            lifecycle.begin({
+                key: overlay.plugKey, screen: overlay.sourceScreen, origin: pullOrigin,
+                tip: overlay.restingMixerSeat, angle: overlay.restingAngle
+            }, overlay.patchRegistry);
         }
         onPullMoved: delta => {
-            const next = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
+            if (!lifecycle.context || lifecycle.context.screen !== overlay.sourceScreen) return;
+            const start = lifecycle.context.tip;
+            const next = confined(start.x + delta.x, start.y + delta.y);
             const socket = overlay.mixerPoint;
             const pointer = Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
             const patch = overlay.patchRegistry;
-            let contact = next, angle = 90;
-            if (patch && motion) {
-                const state = patch.stepGrab(motion, delta, pointer, {
-                    depth: neckDepth, plug: overlay.plugKey, home: patch.current(overlay.socketKey),
-                    previousGuide: guide, kind: "cable", canFit: true
-                });
-                motion = state.motion;
-                guide = state.guide;
-                angle = state.angle;
-                contact = state.contact;
-            }
+            const state = lifecycle.sample(delta, pointer, {
+                depth: neckDepth, rigidTip: patch ? null : next, home: patch?.current(overlay.socketKey),
+                kind: "cable", canFit: true
+            });
+            const contact = state.contact;
             const atHome = overlay.mixerOnSource && overlay.homeAvailable
                 && (Math.hypot(contact.x - socket.x, contact.y - socket.y) <= 9
                     || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9
                     || Math.hypot(next.x - socket.x, next.y - socket.y) <= 9);
-            magnet = patch?.grabCandidate(overlay.plugKey, contact, 14, "cable", !atHome) ?? null;
-            nativeSeat = next;
-            handPointer = pointer;
-            neckGuideActive = !!patch;
-            seatTip = magnet ? patch.fittedSeat(magnet, overlay.plugScale, false)
-                : atHome ? overlay.homeMixerSeat : null;
-            aimTarget = magnet?.angle ?? (atHome ? 90 : angle);
+            const candidate = patch?.grabCandidate(overlay.plugKey, contact, 14, "cable", !atHome) ?? null;
+            lifecycle.aim({
+                point: pointer, rigidTip: patch ? null : next, depth: neckDepth,
+                seatTip: candidate ? patch.fittedSeat(candidate, overlay.plugScale, false)
+                    : atHome ? overlay.homeMixerSeat : null,
+                angle: candidate?.angle ?? (atHome ? 90 : state.angle), candidate
+            });
         }
         onPullEnded: (position, dropped) => {
-            if (!dropped) { magnet = null; return; }
-            if (overlay.providerLooseTail && !magnet) {
+            const release = lifecycle.finish(overlay.plugKey, overlay.sourceScreen, dropped);
+            if (!release) return;
+            const tip = release.tip;
+            const candidate = release.candidate;
+            if (overlay.providerLooseTail && !candidate) {
                 const face = overlay.mixerLauncherFace;
-                launcherParked = dragSeat.y > face.y + face.height + 10
-                    && Math.hypot(dragSeat.x - face.x - face.width/2, dragSeat.y - face.y - face.height) > 25;
-                launcherSeat = dragSeat;
-                magnet = null;
+                const stays = tip.y > face.y + face.height + 10
+                    && Math.hypot(tip.x - face.x - face.width/2, tip.y - face.y - face.height) > 25;
+                if (stays) launcherParking.park(release);
+                else launcherParking.clearParking();
                 return;
             }
-            launcherParked = false;
+            launcherParking.clearParking();
             const socket = overlay.mixerPoint;
-            const snapsHome = overlay.mixerOnSource && overlay.homeAvailable && (Math.hypot(dragSeat.x - socket.x, dragSeat.y - socket.y) <= 9
-                || Math.hypot(position.x - socket.x, position.y - socket.y) <= 9);
+            const snapsHome = overlay.mixerOnSource && overlay.homeAvailable
+                && (Math.hypot(tip.x - socket.x, tip.y - socket.y) <= 9
+                    || Math.hypot(position.x - socket.x, position.y - socket.y) <= 9);
             const source = overlay.sourcePoint;
-            // Bringing this tip to its still-attached mate shortens the run,
-            // with the removable head left alongside its mate, not under it.
+            // Bringing this tip to its still-attached mate shortens the run
+            // without placing the removable head under that mate.
             const retracts = overlay.sourceVisible && !overlay.sourcePlugLoose && !overlay.sourcePlugInHand
                 && Math.hypot(position.x - source.x, position.y - source.y) <= 31;
-            parkedSeat = retracts ? confined(source.x + width + 18, source.y + height * .75)
-                : confined(dragSeat.x, dragSeat.y);
-            if (!(magnet && overlay.patchRegistry?.attach(overlay.plugKey, magnet.id, "cable")))
+            if (!(candidate && overlay.patchRegistry?.attach(overlay.plugKey, candidate.id, "cable")))
                 overlay.patchRegistry?.detach(overlay.plugKey);
-            parked = !snapsHome;
-            magnet = null;
+            if (snapsHome) lifecycle.clearParking();
+            else storePark(retracts ? confined(source.x + parkingWidth + 18, source.y + parkingHeight * .75)
+                : confined(tip.x, tip.y), release.angle);
         }
     }
 }

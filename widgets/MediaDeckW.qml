@@ -8158,10 +8158,13 @@ PanelWindow {
     MouseArea {
         id: opticalKey
         objectName: "mediaDeckOpticalOpener"
-        x: opticalReveal.x + deck.opticalTuckedEdge - 4
+        // Use the outer face, not the reveal width (which includes space
+        // for the cable). Keep this same dock-side tab for native return.
+        readonly property int underlap: 4
+        x: opticalReveal.x + opticalBoard.x + opticalBoard.width
+        z: opticalReveal.z - .1
         y: Math.round(deck.opticalTop + (deck.opticalHeight - height) / 2)
-        width: deck.mixerKeyOverhang + 4; height: 42
-        transform: Scale { origin.x: opticalKey.width / 2; xScale: -1 }
+        width: deck.mixerKeyOverhang; height: 42
         visible: deck.menuOpen && deck.opticalCanOpen
         enabled: visible
         activeFocusOnTab: enabled
@@ -8181,11 +8184,20 @@ PanelWindow {
             if (mouse.button === Qt.RightButton) deck.toggleNativeOpticalDetach();
             else deck.toggleOpticalBay();
         }
-        SidecarOpenerCap {
-            opener: opticalKey
-            faceId: "mediaDeckOpticalSideKey"
-            overhang: deck.mixerKeyOverhang
-            latched: deck.opticalOpen
+        // The molded overlap is paint only, not part of the pointer region.
+        Item {
+            id: opticalCapArt
+            x: -opticalKey.underlap
+            width: opticalKey.width + opticalKey.underlap
+            height: opticalKey.height
+            transform: Scale { origin.x: opticalCapArt.width / 2; xScale: -1 }
+            SidecarOpenerCap {
+                width: parent.width
+                opener: opticalKey
+                faceId: "mediaDeckOpticalSideKey"
+                overhang: deck.mixerKeyOverhang
+                latched: deck.opticalOpen
+            }
         }
     }
 

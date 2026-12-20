@@ -10,12 +10,10 @@ PanelWindow {
     id: bay
     // One analog cord per bay; keep its mode as heads move or the host tucks.
     property string channelMode: "stereo"
-    property bool detachedCord: false
     property bool detachedMicrophone: false
-    readonly property bool detachedHardware: detachedCord || detachedMicrophone
+    readonly property bool detachedHardware: detachedMicrophone
     property bool inlineSwitchEnabled: true
     property point detachedA: Qt.point(0, 0)
-    property point detachedB: Qt.point(0, 0)
     required property string widgetId
     required property var sourceScreen
     required property bool hostVisible
@@ -307,16 +305,16 @@ PanelWindow {
         fallbackSeat: bay.detachedMicrophone ? bay.detachedA : bay.lipAt(bay.micY)
         fallbackAngle: bay.detachedMicrophone ? 0 : -90 * bay.side
         microphone: true
-        available: !bay.detachedCord
+        available: true
         Accessible.name: bay.widgetId + " detachable microphone, visual only"
     }
     PatchHead {
         id: output
         objectName: bay.widgetId + "PatchOutputGrip"
         plugId: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
-        homeRow: bay.detachedCord ? null : outSocket.row
-        fallbackSeat: bay.detachedCord ? bay.detachedA : bay.outLip
-        fallbackAngle: bay.detachedCord ? 0 : bay.outAngle
+        homeRow: outSocket.row
+        fallbackSeat: bay.outLip
+        fallbackAngle: bay.outAngle
         speaker: bay.speakerOutput
         available: !bay.detachedMicrophone
         Accessible.name: bay.widgetId + (speaker ? " detachable speaker, visual only" : " removable output cord plug")
@@ -326,9 +324,9 @@ PanelWindow {
         objectName: bay.widgetId + "PatchFreeEndGrip"
         plugId: bay.widgetId + ":loose-end"
         available: !bay.speakerOutput && !bay.detachedMicrophone
-        fallbackSeat: bay.detachedCord ? bay.detachedB : bay.looseSeat
-        fallbackAngle: bay.detachedCord ? 0 : 180
-        launcherHandle: !bay.detachedCord
+        fallbackSeat: bay.looseSeat
+        fallbackAngle: 180
+        launcherHandle: true
         Accessible.name: bay.widgetId + " loose unassigned cord end"
     }
 

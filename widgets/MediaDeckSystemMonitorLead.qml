@@ -251,7 +251,9 @@ PanelWindow {
             a.y + (b.y - a.y) * returnProgress);
     }
     readonly property bool paintsClosed: closingToHost && pointOnSource(closedSource)
-    readonly property bool paintsPlug: mixerPlugVisible || paintsClosed
+    readonly property bool remoteHeadPresented: CordGeometry.cordHeadPresented(
+        deckWindow?.cordsVisible !== false, false, mixerGrip.pressed || mixerPlugPulled)
+    readonly property bool paintsPlug: remoteHeadPresented && (mixerPlugVisible || paintsClosed)
     readonly property bool mixerPlugVisible: (directRoute || !!providerLooseTail || closedLauncherHead) && hasMixerPlug
     readonly property bool mixerPlugPulled: mixerGrip.pulled
     readonly property point restingMixerSeat: fitted ? patchRegistry.fittedSeat(fittedSocket, plugScale, false)
@@ -472,7 +474,7 @@ PanelWindow {
         y: overlay.restingPose?.y ?? (overlay.restingMixerSeat.y - height / 2)
         width: overlay.restingPose?.width ?? overlay.plugHeadLength
         height: overlay.restingPose?.height ?? overlay.plugHeadWidth
-        enabled: overlay.mixerPlugVisible && (!overlay.fitted || overlay.fittedSocket.visible === true)
+        enabled: overlay.remoteHeadPresented && overlay.mixerPlugVisible && (!overlay.fitted || overlay.fittedSocket.visible === true)
         pointerSpace: overlay.contentItem
         cordMiddleAvailable: overlay.actionAvailable(true)
         onCordMiddleClicked: overlay.cordAction(true)

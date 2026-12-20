@@ -103,6 +103,12 @@ function routeStartAxis(route) {
     return {x: x / length, y: y / length};
 }
 
+// Loose/Pickup visuals and their input islands are one presentation.
+// Fixed collars/standalone equipment stay available; held heads can finish.
+function cordHeadPresented(cordsVisible, standaloneHardware, holding) {
+    return !!(cordsVisible || standaloneHardware || holding);
+}
+
 function returnedToLauncher(pointer, contact, distance = 18) {
     return !!pointer && !!contact
         && Math.hypot(pointer.x - contact.point.x, pointer.y - contact.point.y) <= distance;

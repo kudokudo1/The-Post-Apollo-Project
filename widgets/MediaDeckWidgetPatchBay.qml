@@ -45,8 +45,8 @@ PanelWindow {
     readonly property bool launcherOnDeckScreen: !!launcherScreen && launcherScreen === deckWindow?.screen
         && launcherFace.width >= 14 && launcherFace.height >= 12
     readonly property bool launcherVisible: !hostVisible && launcherOnDeckScreen
-        && (deckWindow?.menuOpen === true || (deckWindow?.cordsVisible === true
-            && (tail.lastOpenLooseContact?.screen === launcherScreen || tail.hasForeignSeat))
+        && (deckWindow?.menuOpen === true
+            || tail.lastOpenLooseContact?.screen === launcherScreen || tail.hasForeignSeat
             || (capturedHead?.pulled && capturedHead.launcherHandle))
     readonly property var currentDisplay: hostVisible ? sourceScreen
         : (launcherScreen === deckWindow?.screen ? launcherScreen : null) ?? sourceScreen
@@ -400,7 +400,7 @@ PanelWindow {
         // Only a head actually observed outside an opened host may be
         // picked again through its dock after both panels close.
         property var lastOpenLooseContact: null
-        readonly property var openLooseContact: bay.hostVisible && visible && !socketIdentity
+        readonly property var openLooseContact: bay.hostVisible && geometricallyExposed && !socketIdentity
             && !pulled && bay.onPaintScreen(neck) ? {screen: bay.paintScreen, point: neck, axis} : null
         onOpenLooseContactChanged: if (openLooseContact) lastOpenLooseContact = openLooseContact
         property var lastContact: null
@@ -410,7 +410,7 @@ PanelWindow {
             if (socketIdentity) lastOpenLooseContact = null;
         }
         readonly property var cordEnd: lifecycle.endpoint(
-            (visible || foreign?.visible) && bay.onPaintScreen(neck), {point: neck, axis},
+            (geometricallyExposed || foreign?.visible) && bay.onPaintScreen(neck), {point: neck, axis},
             verifiedContact ?? (socketIdentity && lastContact?.id === socketIdentity
                 && lastContact.screen === bay.paintScreen && bay.onPaintScreen(lastContact.point) ? lastContact
                     : !socketIdentity && lastOpenLooseContact?.screen === bay.paintScreen
@@ -450,14 +450,16 @@ PanelWindow {
         height: keepsParkedAngle ? parkedBounds.height : Math.abs(baseAngle) === 90 ? diameter : length
         x: keepsParkedAngle ? parkedBounds.x : base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
         y: keepsParkedAngle ? parkedBounds.y : base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: available && (
+        readonly property bool geometricallyExposed: available && (
             (!microphone && !speaker && !hasForeignSeat && parkedHere)
             || ((bay.shown || bay.launcherVisible)
                 && (pulled || (hasForeignSeat ? !!foreign?.visible
                     : bay.shown ? (bay.detachedHardware && !parked || attached || parkedHere
                         || launcherHandle && !!output.cordEnd)
                     : !microphone && !speaker && (parkedHere || onLauncher)))))
-        enabled: visible && (bay.shown || bay.launcherVisible || parkedHere)
+        visible: geometricallyExposed && Cord.cordHeadPresented(bay.deckWindow?.cordsVisible !== false,
+            microphone || speaker, pressed || pulled)
+        enabled: visible && (bay.shown || bay.launcherVisible || parkedHere || pressed)
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {

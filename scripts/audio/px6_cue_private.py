@@ -129,7 +129,9 @@ class PrivateCue:
                 try:
                     self.pins, commands, _, existing, live = self.inspect()
                     break
-                except RuntimeError:
+                except (RuntimeError, ValueError) as exc:
+                    if isinstance(exc, ValueError) and str(exc) != 'both independent stereo ports are required':
+                        raise
                     time.sleep(.035)
             else:
                 raise ValueError("Private CUE stereo taps did not appear")

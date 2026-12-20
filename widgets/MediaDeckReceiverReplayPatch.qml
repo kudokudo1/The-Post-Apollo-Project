@@ -17,6 +17,35 @@ Item {
     property bool recorderCableClosed: false
     property bool recorderRoute: false
     property string recorderRouteKey: ""
+    property bool transportPanelClosed: false
+    property int routeEpoch: 0
+    onSlotChanged: ++routeEpoch
+    onDeviceIdChanged: ++routeEpoch
+    onRecorderRouteChanged: ++routeEpoch
+    onRequiresSocketChanged: ++routeEpoch
+
+    function receiverSeatIdentity() {
+        const socket = socketAt(slot);
+        if (!requiresSocket || recorderRoute || recorderRouteKey || slot < 0 || !deviceId
+                || typeof socket?.qt_device_id !== "string" || String(socket.qt_device_id) !== deviceId) return null;
+        return {owner: "px7-receiver-replay", socket: socket.id, device: deviceId, epoch: routeEpoch};
+    }
+    function matchesReceiverSeat(expected) {
+        const now = receiverSeatIdentity();
+        return !!now && now.owner === expected?.owner && now.socket === expected.socket
+            && now.epoch === expected.epoch && now.device === expected.device;
+    }
+    function detachClosedReceiverSeat(expected) {
+        // The closing transport stops playback/capture and is unloaded.
+        // Do not revive it or bypass prepareSocketPatch on a live owner.
+        if (!transportPanelClosed || replay || !matchesReceiverSeat(expected)) return false;
+        deviceId = "";
+        slot = -1;
+        message = "RECEIVER UNPLUGGED / CHOOSE AN OUTPUT";
+        // requiresSocket remains true, just as in unplug(): no fallback.
+        return true;
+    }
+
     readonly property bool recorderRouteReady: !!recorderRouteKey && recorderCableClosed
         && recorderInput?.key === recorderRouteKey
     readonly property string resolvedDeviceId: recorderRoute

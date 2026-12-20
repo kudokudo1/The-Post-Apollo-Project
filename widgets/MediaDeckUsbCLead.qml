@@ -35,8 +35,6 @@ MediaDeckApolloSongCord {
     plugArt: Component {
         MediaDeckUsbCPlugHousing {
             scaleFactor: parent.connectorScale
-            pressed: parent.gripPressed
-            hovered: parent.gripHovered
             contacting: parent.pinSeated
         }
     }

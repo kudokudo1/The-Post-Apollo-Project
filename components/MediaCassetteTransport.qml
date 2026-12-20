@@ -14,6 +14,7 @@ Item {
     property color recess: "#0B0610"
     property bool engaged: false
     property bool showsStandaloneTray: true
+    property bool showLocatingPosts: true
     implicitWidth: 280
     implicitHeight: 165
 
@@ -106,7 +107,7 @@ Item {
     }
     // The locating posts mate with the two lower holes in the cassette.
     Repeater {
-        model: transport.locatingCenters
+        model: transport.showLocatingPosts ? transport.locatingCenters : []
         delegate: Rectangle {
             required property int modelData
             objectName: "mediaCassetteLocatingPost"

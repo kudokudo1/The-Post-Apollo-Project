@@ -379,3 +379,33 @@ function unknownEnd(known, width, height, left = 0, top = 0) {
     return point.x >= left && point.y >= top && point.x < right && point.y < bottom
         ? {point, axis: {x: 0, y: dy > 0 ? -1 : 1}} : null;
 }
+
+
+// Paint split only: same Bezier locus and tangent on both sides. Work on
+// the two cubics already solved for point-to-point length; no new solver.
+function cutNativeWeld(route, distance, fromEnd = false) {
+    if (!route || Array.isArray(route) || !(distance > 0)) return null;
+    const lerp = (p,q,t) => ({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+    const cut = (p,t) => {
+        const i=lerp(p[0],p[1],t), j=lerp(p[1],p[2],t), k=lerp(p[2],p[3],t);
+        const u=lerp(i,j,t), v=lerp(j,k,t), m=lerp(u,v,t);
+        return [[p[0],i,u,m],[m,v,k,p[3]]];
+    };
+    const join = (p,q) => ({a:p[0],c0:p[1],c1:p[2],mid:p[3],c2:q[1],c3:q[2],b:q[3]});
+    const first=[route.a,route.c0,route.c1,route.mid], second=[route.mid,route.c2,route.c3,route.b];
+    const near=fromEnd ? second.slice().reverse() : first;
+    let end=near[0], walked=0, fraction=0;
+    for (let i=1;i<=16;++i) {
+        const point=cut(near,i/16)[0][3], step=Math.hypot(point.x-end.x,point.y-end.y);
+        if (walked+step>=distance) {
+            fraction=(i-1+(distance-walked)/Math.max(step,.001))/16;
+            break;
+        }
+        end=point; walked+=step;
+    }
+    if (!(fraction>0 && fraction<.98)) return null;
+    const [trimmed, remainder]=cut(near,fraction);
+    const half=cut(fromEnd ? trimmed.reverse() : trimmed,.5);
+    return {local:join(half[0],half[1]),
+        rest:fromEnd ? join(first,remainder.reverse()) : join(remainder,second)};
+}

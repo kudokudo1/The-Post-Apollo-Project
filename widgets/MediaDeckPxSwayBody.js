@@ -29,3 +29,37 @@ function read(raw, pid, title, width, height) {
     walk(tree, null);
     return matches.length === 1 ? matches[0] : null;
 }
+
+// Leave the compositor's placement unchanged when the actual drag grip is
+// already reachable. The candidate stays on the same logical output.
+function uncoveredPosition(body, viewport, grip, occluders, dock) {
+    const valid = r => r && [r.x,r.y,r.width,r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
+    if (![body,viewport,grip].every(valid) || !Array.isArray(occluders)) return null;
+    const blocks = occluders.filter(valid);
+    const overlaps = (a,b) => a.x < b.x + b.width && a.x + a.width > b.x
+        && a.y < b.y + b.height && a.y + a.height > b.y;
+    const gripAt = (x,y) => ({x:x+grip.x,y:y+grip.y,width:grip.width,height:grip.height});
+    if (!blocks.some(b => overlaps(gripAt(body.x, body.y), b))) return null;
+    const loX = viewport.x + 8, hiX = viewport.x + viewport.width - body.width - 8;
+    const loY = viewport.y + 8, hiY = viewport.y + viewport.height - body.height - 8;
+    if (hiX < loX || hiY < loY) return null;
+    const xs = [body.x,loX,hiX];
+    const ys = [body.y,loY,hiY];
+    for (const r of blocks) {
+        xs.push(r.x-body.width-12, r.x+r.width+12, r.x-grip.x-grip.width-12, r.x+r.width-grip.x+12);
+        ys.push(r.y-body.height-12, r.y+r.height+12, r.y-grip.y-grip.height-12, r.y+r.height-grip.y+12);
+    }
+    let best = null, score = Infinity;
+    for (const xx of xs) for (const yy of ys) {
+        const x = Math.round(Math.max(loX, Math.min(hiX, xx)));
+        const y = Math.round(Math.max(loY, Math.min(hiY, yy)));
+        if (blocks.some(r => overlaps(gripAt(x,y), r))) continue;
+        const box = {x,y,width:body.width,height:body.height};
+        const occlusion = blocks.reduce((area,r) => area + Math.max(0,Math.min(x+box.width,r.x+r.width)-Math.max(x,r.x))
+            * Math.max(0,Math.min(y+box.height,r.y+r.height)-Math.max(y,r.y)), 0);
+        const away = valid(dock) ? Math.hypot(x-dock.x,y-dock.y) : 0;
+        const s = occlusion * 100 + Math.hypot(x-body.x,y-body.y) + .18 * away;
+        if (s < score) { best = {x,y}; score = s; }
+    }
+    return best;
+}

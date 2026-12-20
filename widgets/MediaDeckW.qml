@@ -540,6 +540,10 @@ PanelWindow {
     property bool menuOpen: false
     property bool cordsVisible: false
     property rect closedCordLauncherFace: Qt.rect(0,0,0,0)
+    // All local sockets tuck under the same physical launcher, even when
+    // their paint mouths use separately allocated sub-lanes.
+    readonly property var internalCordLauncherOwner: !menuOpen && closedCordLauncherFace.width >= 14
+        && closedCordLauncherFace.height >= 12 ? deck : null
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
@@ -2738,7 +2742,7 @@ PanelWindow {
             const painted = receiverSocketBank.visible && p.y - receiverSocketBank.socketHeight / 2 >= receiverSocketBank.y
                 && p.y + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height;
             const retreat = deck.localRetreatPoint(point);
-            rows.push({id: "receiver:in-" + (i + 1), point,
+            rows.push({id: "receiver:in-" + (i + 1), point, launcherOwner: deck.internalCordLauncherOwner,
                 jointPoint: Qt.point(receiverSendRail.socketSeatX + margins.left, p.y + dragScreenTop),
                 angle: -90, visible: receiverReveal >= .995 && painted, painted, role: "in",
                 retreatPoint: retreat.point, retreatAxis: retreat.axis,
@@ -2799,7 +2803,7 @@ PanelWindow {
             dragScreenTop + mount.y + mount.height);
         const painted = menuOpen && mount.visible && mount.x + mount.width / 2 > deckFrame.x + deckFrame.width;
         const seam = menuOpen && !painted ? mixerSeamPoint(mount.y + mount.height) : null;
-        return {id: patchSocketId(mount), home: mount.objectName,
+        return {id: patchSocketId(mount), home: mount.objectName, launcherOwner: deck.internalCordLauncherOwner,
             point, jointPoint: paintedJackLip(collar), angle: 180, painted,
             coveredContact: seam ? {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
                 axis: Qt.point(1,0)} : null,
@@ -3310,7 +3314,7 @@ PanelWindow {
             point:Qt.point(deck.margins.left + jackHousing.x + jackHousing.width / 2,
                 deck.dragScreenTop + jackHousing.y),
             jointPoint:deck.paintedJackLip(hifiDeckOutCollar),
-            closedLauncherRect:dockSide(false)
+            launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:dockSide(false)
         })
         initialB: deck.hifiTailFits ? Qt.point(deck.margins.left + hifiFreePlug.x + hifiFreePlug.width / 2,
             deck.dragScreenTop + hifiFreePlug.y + hifiFreePlug.height) : null
@@ -4452,7 +4456,7 @@ PanelWindow {
             coveredContact:deck.menuOpen && !homePainted
                 ? deck.localRetreatPoint(Qt.point(deck.margins.left + recorderTopJack.x + recorderTopJack.width / 2,
                     deck.dragScreenTop + recorderTopJack.y + recorderTopJack.height)) : null,
-            closedLauncherRect:dockSide(false)
+            launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:dockSide(false)
         })
         secondHomeRow: {
             const mount = deck.mixerSourcePlugItems[4];
@@ -4575,6 +4579,7 @@ PanelWindow {
     }
     function digitalCordPort(socket, key) {
         return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible, launcherFace: deck.closedCordLauncherFace,
+            launcherOwner: deck.internalCordLauncherOwner,
             seat: Qt.point(deck.margins.left + socket.x + socket.width / 2,
                 deck.dragScreenTop + socket.y + .7)};
     }
@@ -7626,7 +7631,7 @@ PanelWindow {
                 && y + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height + .01;
             return {id:link.from,home:head,point:Qt.point(lip.x-plugScale,lip.y),jointPoint:lip,
                 angle:-90,painted,visible:painted && deck.receiverReveal >= .995,
-                closedLauncherRect:deck.programLauncherLane(link.seat,false),
+                launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:deck.programLauncherLane(link.seat,false),
                 role:link.source === "emp" ? "control" : "out"};
         }
     }

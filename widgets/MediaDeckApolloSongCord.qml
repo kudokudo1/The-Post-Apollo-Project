@@ -43,6 +43,7 @@ PanelWindow {
     property string secondInitialSocket: ""
     property bool firstOutputPicker: false
     property bool traceRequested: false
+    // Legacy connector bindings are accepted but do not expose a closed seat.
     property bool allowCoveredPickup: false
     property var coveredLauncherFor: null
     property rect routeOccluder: Qt.rect(0, 0, 0, 0)
@@ -67,9 +68,7 @@ PanelWindow {
     }
     property var initialA: null
     property var initialB: null
-    property bool allowFactoryWithoutContact: true
     property string launcherPreference: ""
-    property var defaultLooseLauncher: null
     property rect switchOccluder: Qt.rect(0, 0, 0, 0)
     // Layer-shell width/height may be zero until this overlay is mapped.
     readonly property real outputWidth: sourceScreen?.width ?? 0
@@ -224,20 +223,21 @@ PanelWindow {
     property Item captured: null
     property bool cordsVisible: true
     readonly property bool paintHeads: cordsVisible || !!captured
-    readonly property var factoryLauncher: {
-        if (!allowFactoryWithoutContact || !initialSocket || !sourceScreen) return null;
-        const row = portPolicy?.row(initialSocket);
-        // Source rows are output-filtered, and only the owning stock head can
-        // use the closed mouth before a real socket has ever been painted.
-        return Cord.closedLauncherContact(row?.launcherFace, sourceScreen, sourceScreen,
-            portPolicy?.owns(initialSocket, a.headId) === true, null, true, false);
+    // An exact stock claim and its provider's real same-output launcher
+    // may seed paint before the socket has ever been exposed. No grip or fit.
+    readonly property var factoryLauncher: factoryHomeMouth(a, initialSocket)
+    function factoryHomeMouth(plug, expected) {
+        if (!expected || !sourceScreen || plug.socketKey !== expected || !plug.hasClaim || plug.fitted)
+            return null;
+        const row = portPolicy?.row(expected);
+        return Cord.launcherMouth(row?.launcherFace, null, sourceScreen, launcherPreference);
     }
     function known(end) {
         const p = end?.point;
         return p && p.x >= 0 && p.y >= 0 && p.x < outputWidth && p.y < outputHeight;
     }
     screen: sourceScreen
-    visible: !stockDenied && !!sourceScreen && paintHeads && (a.visible || b.visible || (cordsVisible && !!route))
+    visible: !stockDenied && !!sourceScreen && paintHeads && (a.paintHead || b.paintHead || (cordsVisible && !!route))
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     focusable: false
@@ -264,10 +264,13 @@ PanelWindow {
     }
     MediaDeckVisualPatchRegistry { id: steering }
     // A covered socket hides its head, not the attached cable or its claim.
+    // Owner identity is authored by the ports, not inferred from lane bounds.
+    readonly property bool insideOneLauncher: !captured && !!a.closedLauncherOwner
+        && a.closedLauncherOwner === b.closedLauncherOwner
     // The render commit is disposable; it never grants capture or a socket.
     function routeKey(first, second, tension) {
-        return first && second && paintHeads
-            && (a.visible || b.visible || (known(first) && known(second)))
+        return !insideOneLauncher && first && second && paintHeads
+            && (a.paintHead || b.paintHead || (known(first) && known(second)))
             ? [first.point.x,first.point.y,first.axis.x,first.axis.y,
                second.point.x,second.point.y,second.axis.x,second.axis.y,tension].join("|")
             : "";
@@ -327,8 +330,6 @@ PanelWindow {
         property var lastProbe: null
         property var lastHand: null
         property bool sweptContact: false
-        property bool launcherPickup: false
-        property var pickupContact: null
         property var evidenceAtPickup: null
         MediaDeckCordGrip {
             id: grip
@@ -357,8 +358,9 @@ PanelWindow {
             ? lastCoveredEnd : null
         readonly property var launcherMouth: {
             if (fitted) return null;
-            if (isFirst && socketKey === lead.initialSocket && lead.factoryLauncher)
-                return lead.factoryLauncher;
+            const stockMouth = isFirst ? lead.factoryLauncher
+                : lead.factoryHomeMouth(plug, lead.secondInitialSocket);
+            if (stockMouth) return stockMouth;
             if (!coveredEvidence) return null;
             const row = lead.portPolicy?.row(socketKey);
             const face = row?.launcherFace ?? lead.coveredLauncherFor?.(socketKey, headId) ?? null;
@@ -374,19 +376,15 @@ PanelWindow {
         // A host that is visibly covering a real, claimed socket may
         // identify its real case edge immediately. This is strictly a
         // paint contact: closed pickup still requires observed metal.
+        readonly property var closedLauncherOwner: hasClaim && !fitted
+            ? lead.portPolicy?.row(socketKey)?.launcherOwner ?? null : null
         readonly property var declaredCover: hasClaim && !fitted
             ? lead.portPolicy?.row(socketKey)?.coveredContact ?? null : null
         readonly property var closedCordEnd: launcherMouth
             ? {point: launcherMouth.point, axis: launcherMouth.outward}
             : lead.known(declaredCover) ? declaredCover : coveredEvidence
-        readonly property bool launcherHandle: lead.allowCoveredPickup && !!launcherMouth && !!coveredEvidence
-            && !fitted && hasClaim
-        readonly property real launcherAngle: launcherMouth?.outward.y < 0 ? 180 : 0
-        readonly property point launcherSeat: launcherHandle
-            ? Qt.point(launcherMouth.point.x, launcherMouth.point.y - launcherMouth.outward.y * 5)
-            : Qt.point(-1,-1)
         function endForFrame(frame) {
-            return grip.endpoint(visible && (!launcherHandle || pulled),
+            return grip.endpoint(paintHead,
                 {point: frame.junction, axis: frame.axis},
                 lead.portPolicy?.retreated(headId) ?? closedCordEnd);
         }
@@ -435,7 +433,7 @@ PanelWindow {
             return grip.park({key:headId,screen:lead.sourceScreen,tip:position,angle:end.angle});
         }
         function parkKnownSeat() {
-            const known = fitted || launcherHandle ? restSeat : coveredEvidence?.point;
+            const known = fitted ? restSeat : coveredEvidence?.point;
             if (!known || !lead.known({point:known})) return false;
             const angle = restAngle;
             const axis = steering.normal(angle);
@@ -457,19 +455,17 @@ PanelWindow {
         readonly property var fitted: lead.portPolicy?.seated(socketKey, headId) ?? null
         readonly property var initial: lead.portPolicy?.firstOpen(lead.initialSocket) ?? null
         readonly property var factoryLooseMouth: !isFirst ? lead.factoryLauncher : null
-        readonly property var closedLooseOrigin: !isFirst ? lead.defaultLooseLauncher?.a : null
         onFactoryLooseMouthChanged: rememberLooseHome()
-        onClosedLooseOriginChanged: rememberLooseHome()
         property var savedLoosePose: null
         function rememberLooseHome() {
-            const origin = factoryLooseMouth?.point ?? initial?.seat ?? closedLooseOrigin;
+            const origin = factoryLooseMouth?.point ?? initial?.seat;
             if (!looseHome && !savedLoosePose && origin && !socketKey && !parked && !grip.active)
                 savedLoosePose = Cord.looseHang(origin, lead.sourceScreen, sleeveLength, sleeveWidth);
         }
         onInitialChanged: rememberLooseHome()
-        readonly property point restSeat: fitted?.seat ?? (launcherHandle ? launcherSeat : parked ? grip.parkedPose.tip
+        readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
             : looseHome ?? (savedLoosePose ? Qt.point(savedLoosePose.tip.x,savedLoosePose.tip.y) : Qt.point(-1,-1)))
-        readonly property real restAngle: launcherHandle ? launcherAngle : !fitted && parked ? grip.parkedPose.angle
+        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle
             : !fitted && !looseHome && savedLoosePose ? savedLoosePose.angle : socketAngle(fitted)
         // Paint the approaching plug separately from the exact fit kept
         // by the grip. The pin remains out until the user releases it.
@@ -514,13 +510,13 @@ PanelWindow {
         }
         readonly property var presentedHeadFrame: (isFirst ? lead.presentedFrame?.first
             : lead.presentedFrame?.second) ?? headFrame
-        onHeadFrameChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
+        onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
         readonly property point axis: headFrame.axis
         readonly property point tail: headFrame.junction
         readonly property bool contacting: pulled ? !!grip.candidate && !insertionGuide : !!fitted
         property real previewTension: 0
-        readonly property real tension: pulled ? previewTension : fitted ? 1 : 0 || launcherHandle
+        readonly property real tension: pulled ? previewTension : fitted ? 1 : 0
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.
         readonly property point hitTip: grip.context?.tip ?? restSeat
@@ -530,8 +526,11 @@ PanelWindow {
         y: hitBox.y
         width: hitBox.width
         height: hitBox.height
-        visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted || launcherHandle)))
-        readonly property bool pickedOrPaintable: pulled || (parked || launcherHandle || !!looseHome || !!savedLoosePose || !!fitted)
+        // Remap based on paint intent, not inherited Qt window visibility.
+        readonly property bool paintHead: lead.paintHeads
+            && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
+        visible: paintHead
+        readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLoosePose || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.cordsVisible && !lead.layoutRosterFrozen && lead.captured===null && !lead.portPolicy?.busy()
@@ -554,8 +553,6 @@ PanelWindow {
             reelMotion.stop();
             cordTrace.stop();
             previewTension = 0;
-            launcherPickup = launcherHandle;
-            pickupContact = launcherHandle ? launcherMouth : null;
             evidenceAtPickup = lead.pickupEvidence?.(headId) ?? null;
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
@@ -622,15 +619,12 @@ PanelWindow {
                 release = Object.assign({}, release, {
                     tip:grip.constrainFreeTip(release.tip, release.angle), candidate:null
                 });
-            const returnsToLauncher = pickupContact && !release?.candidate
-                && Cord.returnedToLauncher(_position, pickupContact);
-            pickupContact = null;
             // A rejected drop remains where the held artwork was drawn,
             // not where the exact but uncommitted seated pose would have been.
             insertionGuide = null;
             insertionBlend = 0;
             previewTension = 0;
-            let commitDrop = !!release && !returnsToLauncher;
+            let commitDrop = !!release;
             if (commitDrop && lead.allowDrop)
                 commitDrop = lead.allowDrop(headId, release.candidate?.id ?? "", evidenceAtPickup) === true;
             const pickup = evidenceAtPickup;
@@ -648,7 +642,7 @@ PanelWindow {
             }
             if (lead.captured===plug) lead.captured=null;
             lead.portPolicy?.setActive(headId, false);
-            if (commitDrop) lead.cableHeadReleased(headId, socketKey, launcherPickup, pickup);
+            if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
         MediaDeckApolloSongHead {
             readonly property var endpoint: plug

@@ -1,1 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 120 120"><title>Post Apollo MP3 CD-R</title><defs><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7d4820"/><stop offset=".22" stop-color="#fff1b1"/><stop offset=".42" stop-color="#eac777"/><stop offset=".57" stop-color="#fff1b1"/><stop offset=".77" stop-color="#eac777"/><stop offset="1" stop-color="#7d4820"/></linearGradient><linearGradient id="sheen" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#C74EC7" stop-opacity=".10"/><stop offset=".28" stop-color="#ED981A" stop-opacity=".14"/><stop offset=".48" stop-color="#F2BE4E" stop-opacity=".02"/><stop offset=".7" stop-color="#55CFCA" stop-opacity=".24"/><stop offset="1" stop-color="#A879ED" stop-opacity=".08"/></linearGradient></defs><g id="disc" ><path id="substrate" fill="url(#metal)" fill-rule="evenodd" d="M60 0 A60 60 0 1 1 59.999 0Z M60 52.5 A7.5 7.5 0 1 0 60 67.5 A7.5 7.5 0 1 0 60 52.5Z"/><path fill="url(#sheen)" fill-rule="evenodd" d="M60 0 A60 60 0 1 1 59.999 0Z M60 52.5 A7.5 7.5 0 1 0 60 67.5 A7.5 7.5 0 1 0 60 52.5Z"/><circle cx="60" cy="60" r="59.25" fill="none" stroke="#7d4820" stroke-width="1.3" /><circle cx="60" cy="60" r="57.8" fill="none" stroke="#fff1b1" stroke-width="0.55" /><circle cx="60" cy="60" r="54" fill="none" stroke="#42270e" stroke-width="0.35" /><circle cx="60" cy="60" r="51" fill="none" stroke="#42270e" stroke-width="0.25" /><circle cx="60" cy="60" r="8.2" fill="none" stroke="#7d4820" stroke-width="1.2" /><circle cx="60" cy="60" r="9.6" fill="none" stroke="#fff1b1" stroke-width="1.1" /><circle cx="60" cy="60" r="18" fill="none" stroke="#42270e" stroke-width="1.5" /><circle cx="60" cy="60" r="20" fill="none" stroke="#fff1b1" stroke-width="0.75" /><path fill="#42270e" d="M60 16 Q61.62 23.38 69 25 Q61.62 26.62 60 34 Q58.38 26.62 51 25 Q58.38 23.38 60 16Z"/><text x="60" y="101" font-family="sans-serif" font-size="17" font-weight="800" text-anchor="middle" fill="#42270e">MP3</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="3.5 3.5 121 121" width="32" height="32">
+  <title>Post Apollo MP3 Gold CD-R</title>
+  <defs>
+    <linearGradient id="disc4-0" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#EFE1AC" />
+      <stop offset="0.25" stop-color="#AB8D50" />
+      <stop offset="0.5" stop-color="#E8D59E" />
+      <stop offset="0.75" stop-color="#A98C51" />
+      <stop offset="1" stop-color="#DCC388" />
+    </linearGradient>
+    <linearGradient id="glint4-0" x1="0" y1="9" x2="128" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0" />
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".25" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path fill="#08070b" stroke="#625e69" stroke-width=".7" d="M4 65a60.0 60.0 0 1 0 120.0 0a60.0 60.0 0 1 0 -120.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="url(#disc4-0)" stroke="#96969b" stroke-width=".8" d="M4 64a60.0 60.0 0 1 0 120.0 0a60.0 60.0 0 1 0 -120.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" id="substrate" />
+  <circle cx="64" cy="64" r="58.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width=".6" />
+  <g>
+    <path d="M23.207 22.7791L119.7121 80.0791L119.5025 80.8365L118.6096 83.5396L117.585 86.1956L116.4314 88.7982L115.1514 91.341L113.7483 93.818L112.2252 96.2231L110.586 98.5506L108.8346 100.7948L107.7931 102.0022L9.6681 43.7405L10.415 41.8044L11.5686 39.2018L12.8486 36.659L14.2517 34.182L15.7748 31.7769L17.414 29.4494L19.1654 27.2052L21.0248 25.0496L22.9878 22.9878Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill="url(#glint4-0)" fill-rule="evenodd" />
+    <circle cx="64" cy="64" r="57" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <g fill="#4B3D23">
+      <path d="M35 16Q35 22 41 22Q35 22 35 28Q35 22 29 22Q35 22 35 16Z" />
+      <text x="44" y="24" font-size="7" font-weight="bold" letter-spacing=".6">POST APOLLO</text>
+    </g>
+    <path d="M39 32H89" stroke="#685838" stroke-width=".45" opacity=".75" />
+    <path d="M29 39H99" stroke="#685838" stroke-width=".45" opacity=".75" />
+    <path d="M20 46H108" stroke="#685838" stroke-width=".45" opacity=".75" />
+    <path d="M24 87H104" stroke="#685838" stroke-width=".45" opacity=".75" />
+    <path d="M31 94H97" stroke="#685838" stroke-width=".45" opacity=".75" />
+    <path d="M42 101H86" stroke="#685838" stroke-width=".45" opacity=".75" />
+    <path fill="#8C723C" opacity=".8" d="M6.8862 54L121.1138 54L121.3722 55.4896L121.7207 58.315L121.9301 61.1541L122 64L121.9301 66.8459L121.7207 69.685L121.4352 72L6.5648 72L6.2793 69.685L6.0699 66.8459L6 64L6.0699 61.1541L6.2793 58.315L6.6278 55.4896Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+    <text x="28" y="66" text-anchor="middle" font-size="11.5" font-weight="bold" font-style="italic" fill="#FFF0C7">CD-R</text>
+    <text x="100" y="62" text-anchor="middle" font-size="7.5" font-weight="bold" fill="#FFF0C7">MP3</text>
+    <!--File-size ink is drawn by MediaFormatIcon at the original 700 MB print position.-->
+  </g>
+  <path fill="#302921" stroke="#ACA5AE" stroke-width=".6" d="M45.5 64a18.5 18.5 0 1 0 37.0 0a18.5 18.5 0 1 0 -37.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="#C6B584" stroke="#DEDDE0" stroke-width=".55" d="M47.8 64a16.2 16.2 0 1 0 32.4 0a16.2 16.2 0 1 0 -32.4 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <circle cx="64" cy="64" r="10.8" fill="none" stroke="#797982" stroke-width=".5" />
+  <circle cx="64" cy="64" r="7.5" fill="none" stroke="#DAD8DF" stroke-width=".65" />
+</svg>

@@ -40,12 +40,21 @@ PanelWindow {
     readonly property real scaleFactor: Math.max(.6, hardwareScale)
     property Item captured: null
     property bool cordsVisible: true
+    readonly property bool paintHeads: cordsVisible || !!captured
+    readonly property var factoryLauncher: {
+        if (!initialSocket || !sourceScreen) return null;
+        const row = registry?.rows.find(p => p.key === initialSocket && p.kind === "usb-c");
+        // Source rows are output-filtered, and only the owning stock head can
+        // use the closed mouth before a real socket has ever been painted.
+        return Cord.closedLauncherContact(row?.launcherFace, sourceScreen, sourceScreen,
+            registry?.claims?.[initialSocket] === a.headId, null, true, false);
+    }
     function known(end) {
         const p = end?.point;
         return p && p.x >= 0 && p.y >= 0 && p.x < outputWidth && p.y < outputHeight;
     }
     screen: sourceScreen
-    visible: !!sourceScreen && (a.visible || b.visible || !!route)
+    visible: !!sourceScreen && paintHeads && (a.visible || b.visible || (cordsVisible && !!route))
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     focusable: false
@@ -60,8 +69,8 @@ PanelWindow {
         required property Item head
         x: Math.floor(head.x)
         y: Math.floor(head.y)
-        width: head.visible ? Math.ceil(head.width) : 0
-        height: head.visible ? Math.ceil(head.height) : 0
+        width: head.enabled && head.visible ? Math.ceil(head.width) : 0
+        height: head.enabled && head.visible ? Math.ceil(head.height) : 0
         intersection: Intersection.Combine
     }
     MediaDeckVisualPatchRegistry { id: steering }
@@ -107,7 +116,10 @@ PanelWindow {
             && lastCoveredEnd.screen === lead.sourceScreen && lead.known(lastCoveredEnd)
             ? lastCoveredEnd : null
         readonly property var launcherMouth: {
-            if (fitted || !coveredEvidence) return null;
+            if (fitted) return null;
+            if (isFirst && socketKey === lead.initialSocket && lead.factoryLauncher)
+                return lead.factoryLauncher;
+            if (!coveredEvidence) return null;
             const row = lead.registry?.rows.find(p => p.key === socketKey && p.kind === "usb-c");
             const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
             return Cord.closedLauncherContact(row?.launcherFace, coveredEvidence.screen, lead.sourceScreen,
@@ -118,21 +130,47 @@ PanelWindow {
         readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
         readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c"
             && (!lead.initialSocket || row.key === lead.initialSocket)) ?? null
+        readonly property var factoryLooseMouth: !isFirst ? lead.factoryLauncher : null
+        onFactoryLooseMouthChanged: rememberLooseHome()
         property var savedLooseHome: null
         function rememberLooseHome() {
-            if (!looseHome && !savedLooseHome && initial && !socketKey)
+            const origin = factoryLooseMouth?.point ?? initial?.seat;
+            if (!looseHome && !savedLooseHome && origin && !socketKey)
                 savedLooseHome = Qt.point(Math.max(16, Math.min(lead.outputWidth - 24,
-                    initial.seat.x + (initial.seat.x > lead.outputWidth*.5 ? -1 : 1)*60*lead.scaleFactor)),
-                    Math.max(sleeveLength+5, Math.min(lead.outputHeight-5, initial.seat.y - 36*lead.scaleFactor)));
+                    origin.x + (origin.x > lead.outputWidth*.5 ? -1 : 1)*60*lead.scaleFactor)),
+                    Math.max(sleeveLength+5, Math.min(lead.outputHeight-5,
+                        origin.y + (factoryLooseMouth?.outward.y ?? -1)*36*lead.scaleFactor)));
         }
         onInitialChanged: rememberLooseHome()
         readonly property point restSeat: fitted?.seat ?? (launcherMouth ? Qt.point(launcherMouth.point.x, launcherMouth.point.y) : null) ?? (parked ? grip.parkedPose.tip
             : looseHome ?? savedLooseHome ?? (initial
                 ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
-        readonly property point seat: pulled ? grip.tip : restSeat
-        readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle
-            : launcherMouth?.angle ?? socketAngle(fitted))
+        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle
+            : launcherMouth?.angle ?? socketAngle(fitted)
+        property bool hasTransitionHome: false
+        readonly property bool canTransitionHome: hasClaim && !!(fitted || launcherMouth)
+        onCanTransitionHomeChanged: if (canTransitionHome && !hasTransitionHome)
+            Qt.callLater(() => { hasTransitionHome = true; })
+        readonly property bool animateHome: hasTransitionHome && canTransitionHome && !grip.active && !lead.captured
+        property real paintedRestX: restSeat.x
+        property real paintedRestY: restSeat.y
+        readonly property point paintedRestSeat: Qt.point(paintedRestX, paintedRestY)
+        Behavior on paintedRestX {
+            enabled: plug.animateHome
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
+        Behavior on paintedRestY {
+            enabled: plug.animateHome
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
+        property real paintedRestAngle: restAngle
+        Behavior on paintedRestAngle {
+            enabled: plug.animateHome
+            RotationAnimation { duration: 160; direction: RotationAnimation.Shortest }
+        }
+        readonly property point seat: pulled ? grip.tip : paintedRestSeat
+        readonly property real drawAngle: pulled ? grip.angle : paintedRestAngle
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -146,18 +184,18 @@ PanelWindow {
         readonly property bool contacting: pulled ? !!grip.candidate : !!fitted || !!launcherMouth
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.
-        readonly property point hitTip: grip.context?.tip ?? restSeat
+        readonly property point hitTip: grip.context?.tip ?? paintedRestSeat
         readonly property real hitAngle: grip.context?.angle ?? drawAngle
         readonly property rect hitBox: grip.bounds(hitTip, hitAngle, sleeveWidth, sleeveLength)
         x: hitBox.x
         y: hitBox.y
         width: hitBox.width
         height: hitBox.height
-        visible: (pickedOrPaintable && (!socketKey || !!fitted || !!launcherMouth || pulled))
+        visible: lead.paintHeads && (pickedOrPaintable && (!socketKey || !!fitted || !!launcherMouth || pulled))
         readonly property bool pickedOrPaintable: pulled || (parked || !!launcherMouth || !!looseHome || !!savedLooseHome || !!initial)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
-        pickupAllowed: lead.captured===null && !lead.registry?.activeHead
+        pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.registry?.activeHead
         pointerSpace: lead.contentItem
         Accessible.role: Accessible.Graphic
         Accessible.name: "Visual USB-C plug " + (isFirst ? "one" : "two")
@@ -167,7 +205,7 @@ PanelWindow {
             lead.captured=plug;
             if (lead.registry) lead.registry.activeHead = headId;
             grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
-                tip:restSeat, angle:drawAngle}, steering);
+                tip:paintedRestSeat, angle:drawAngle}, steering);
         }
         onPullMoved: delta => {
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
@@ -187,16 +225,15 @@ PanelWindow {
             const release = grip.finish(headId, lead.sourceScreen, dropped);
             const dockContact = dockContactAtPickup;
             dockContactAtPickup = null;
-            if (lead.captured===plug) lead.captured=null;
-            if (lead.registry?.activeHead === headId) lead.registry.activeHead = "";
-            if (release) {
-                if (!release.candidate && Cord.returnedToLauncher(_position, dockContact)) return;
+            if (release && (release.candidate || !Cord.returnedToLauncher(_position, dockContact))) {
                 grip.settle(release, {commit: candidate => {
                     socketKey = lead.registry?.commit(candidate?.id ?? "", "usb-c", headId) ?? "";
                     return !!socketKey;
                 }});
                 rememberFitted();
             }
+            if (lead.captured===plug) lead.captured=null;
+            if (lead.registry?.activeHead === headId) lead.registry.activeHead = "";
         }
         MediaDeckUsbCPlugHousing {
             x: plug.seat.x - plug.x - width / 2

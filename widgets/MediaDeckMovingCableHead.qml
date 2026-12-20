@@ -8,6 +8,7 @@ Item {
     required property real angle
     required property real barrelScale
     property bool tipVisible: false
+    property real pinClipY: -7
     property bool hovered: false
     property bool held: false
     width: JackDimensions.barrelSpan
@@ -19,10 +20,14 @@ Item {
         Rotation { origin.x: art.width / 2; origin.y: 0; angle: art.angle }
     ]
     MediaDeckJackBarrel { anchors.fill: parent }
-    MediaDeckJackContactPin {
+    Item {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: -7
-        visible: art.tipVisible
+        y: Math.max(-7,art.pinClipY)
+        width: 7
+        height: Math.max(0,7-y)
+        clip: true
+        visible: art.tipVisible && height > 0
+        MediaDeckJackContactPin { y: -7-parent.y }
     }
     MediaDeckJackAccent {
         z: 2

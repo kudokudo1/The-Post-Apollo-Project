@@ -4974,8 +4974,6 @@ PanelWindow {
     RecorderModeKey {
         id: recorderTopMemoKey
         objectName: "mediaDeckRecorderMemoLatch"
-        // Temporarily stowed; leave the Hold/Latch setting and Memo action intact.
-        visible: false
         capName: "mediaDeckRecorderMemoLatchCap"
         shadowName: "mediaDeckPx7MemoLatchContactShadow"
         glowName: "mediaDeckMemoLatchHoverAccent"
@@ -4984,12 +4982,22 @@ PanelWindow {
         z: 2
         readonly property real caseLeft: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
         readonly property real screenCenter: rightSidePanel.item?.screenCenterX ?? deck.rightSidePanelWidth - 32
-        width: deck.recorderMemoTopHasClearance ? Math.min(45, deck.recorderMemoTopSpace) : 36
-        height: 10
-        x: caseLeft + (deck.recorderMemoTopHasClearance
-            ? Math.max(deck.recorderMemoTopStart, Math.min(deck.recorderMemoTopRightLimit - width, screenCenter - width / 2))
-            : screenCenter - width / 2)
-        y: rightSidePanel.y + (deck.recorderMemoTopHasClearance ? -height : 4)
+        readonly property real lastAnalogEdge: recorderTopPatchTwo.visible
+            ? recorderTopPatchTwo.x + recorderTopPatchTwo.width
+            : recorderTopPatchOne.visible ? recorderTopPatchOne.x + recorderTopPatchOne.width
+            : recorderTopJack.x + recorderTopJack.width
+        readonly property real nextPortEdge: recorderUsbC.visible
+            ? recorderUsbC.x : caseLeft + deck.rightSidePanelWidth - 9
+        readonly property real portGap: nextPortEdge - lastAnalogEdge
+        // Keep the sockets fixed. Where the two ports nearly touch, tuck
+        // the same switch just inside the top lip instead of over either port.
+        readonly property bool exteriorSeat: portGap >= 24
+        width: exteriorSeat ? Math.min(45, Math.floor(portGap - 4)) : 32
+        height: exteriorSeat ? 10 : 8
+        x: Math.round(Math.max(caseLeft + 9, Math.min(caseLeft + deck.rightSidePanelWidth - 9 - width,
+            (lastAnalogEdge + nextPortEdge - width) / 2)))
+        y: rightSidePanel.y + (exteriorSeat ? -height : 1)
+        visible: recorderTab.visible && y + deck.dragScreenTop >= 0
         latched: deck.recorderMemoLatch
         available: deck.recorderControlsReady && visible && (deck.recorderMemoLatch || !sideRecorderCapture.memoActive)
         accessibleLabel: deck.recorderMemoLatch ? "Memo mode: Latch. Switch to Hold"

@@ -6001,10 +6001,14 @@ PanelWindow {
                 visible: width >= 24
                 enabled: deck.mixerControlsReady && visible
                 property real angle: -37
-                readonly property bool showEdgeFeedback: enabled
-                    && (px6DialPointer.containsMouse || px6DialPointer.pressed)
-                readonly property color rimInk: px6DialPointer.pressed ? Colors.magenta
-                    : px6DialPointer.containsMouse ? Colors.yellow : deck.recorderPlatterLip
+                MediaDeckControlLight {
+                    id: selectorLight
+                    available: px6Dial.enabled
+                    hovered: px6DialPointer.containsMouse
+                    held: px6DialPointer.pressed
+                }
+                readonly property bool showEdgeFeedback: selectorLight.engaged
+                readonly property color rimInk: selectorLight.rim(deck.recorderPlatterLip)
 
                 ExternalHoverBleed {
                     objectName: "mediaDeckPx6SelectorRimGlow"
@@ -6089,17 +6093,22 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: px6Dial.centerDiameter + 3
                     height: width
-                    readonly property color ink: px6DialSelect.engaged ? Colors.magenta
-                        : px6DialSelect.containsMouse || px6DialSelect.activeFocus ? Colors.yellow : "transparent"
+                    MediaDeckControlLight {
+                        id: centerLight
+                        available: px6DialSelect.enabled
+                        hovered: px6DialSelect.containsMouse
+                        held: px6DialSelect.engaged
+                    }
+                    readonly property color ink: centerLight.rim("#aa302038", px6DialSelect.activeFocus ? .40 : .24)
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
                         color: "transparent"
-                        border.color: parent.ink.a ? parent.ink : "#aa302038"
+                        border.color: parent.ink
                         border.width: 1
                     }
                     ExternalHoverBleed {
-                        visible: parent.ink.a > 0
+                        visible: centerLight.engaged
                         corner: parent.width / 2
                         fillFace: false
                         opacity: .54
@@ -6172,9 +6181,9 @@ PanelWindow {
                                 width: Math.max(0, parent.width - 0.6)
                                 height: 1
                                 radius: 0.35
-                                visible: px6Dial.showEdgeFeedback
-                                color: px6Dial.rimInk
-                                opacity: px6DialPointer.pressed ? 0.95 : 0.82
+                                visible: selectorLight.available
+                                color: selectorLight.ink
+                                opacity: px6DialPointer.pressed ? .95 : px6Dial.showEdgeFeedback ? .82 : .22
                             }
                             Rectangle {
                                 x: 0.4
@@ -6701,14 +6710,13 @@ PanelWindow {
                 anchors.fill: parent
                 active: takeReel.visible && reelPointer.enabled
                     && (reelPointer.containsMouse && (reelPointer.rimHovered || reelPointer.hubHovered)
-                        || reelPointer.pressed || reelPointer.coasting)
+                        || reelPointer.pressed)
                 sourceComponent: Item {
                     Canvas {
                         id: activeEtch
                         objectName: "mediaDeckRecorderReelEngravingLight"
                         anchors.fill: parent
-                        readonly property color ink: reelPointer.pressed || reelPointer.coasting
-                            ? Colors.magenta : deck.externalHoverOrange
+                        readonly property color ink: reelPointer.pressed ? Colors.magenta : Colors.yellow
                         onInkChanged: requestPaint()
                         onAvailableChanged: if (available) requestPaint()
                         onWidthChanged: requestPaint()
@@ -6818,10 +6826,15 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReelRimFeedback" : ""
             anchors.fill: takeReel
             anchors.margins: -5
-            readonly property bool rimActive: reelPointer.enabled
-                && ((reelPointer.pressed && !reelPointer.hubTap) || reelPointer.coasting)
-            readonly property color rimInk: rimActive ? Colors.magenta : deck.externalHoverOrange
-            visible: takeReel.visible && reelPointer.enabled && (rimActive || reelPointer.rimHovered)
+            MediaDeckControlLight {
+                id: reelLight
+                available: takeReel.visible && reelPointer.enabled
+                hovered: reelPointer.rimHovered
+                held: reelPointer.pressed && !reelPointer.hubTap
+            }
+            readonly property bool rimActive: reelLight.engaged
+            readonly property color rimInk: reelLight.ink
+            visible: reelLight.available
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available && visible) requestPaint()
             onRimInkChanged: if (visible) requestPaint()
@@ -6835,7 +6848,12 @@ PanelWindow {
                 ctx.beginPath();
                 ctx.arc(width / 2, height / 2, rimRadius, 0, Math.PI * 2);
                 ctx.closePath();
-                deck.paintExternalHoverBleed(ctx, rimInk);
+                if (rimActive) deck.paintExternalHoverBleed(ctx, rimInk);
+                else {
+                    ctx.strokeStyle = Qt.alpha(rimInk, .24);
+                    ctx.lineWidth = .85;
+                    ctx.stroke();
+                }
             }
         }
 
@@ -6848,12 +6866,19 @@ PanelWindow {
                 || reelTakeScreen.item?.menuHubPressed === true || pickerHub.pressed
             readonly property bool hubHot: (reelPointer.hubHovered && !reelPointer.pressed)
                 || reelTakeScreen.item?.menuHubHovered === true || (pickerHub.containsMouse && !pickerHub.pressed)
-            readonly property color rimInk: hubDown ? Colors.magenta : Colors.orange
-            visible: takeReel.visible && (hubDown || hubHot)
+            MediaDeckControlLight {
+                id: reelHubLight
+                available: takeReel.visible && deck.recorderControlsReady
+                hovered: reelHubFeedback.hubHot
+                held: reelHubFeedback.hubDown
+            }
+            readonly property color rimInk: reelHubLight.ink
+            visible: reelHubLight.available
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onHubDownChanged: requestPaint()
             onHubHotChanged: requestPaint()
+            onRimInkChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {
@@ -6875,17 +6900,19 @@ PanelWindow {
                     ctx.fillStyle = Colors.black;
                     ctx.fill();
                 }
-                const haze = ctx.createRadialGradient(c, y, r - 2, c, y, r + 7);
-                haze.addColorStop(0, Qt.alpha(rimInk, 0));
-                haze.addColorStop(0.29, Qt.alpha(rimInk, hubDown ? 0.47 : 0.37));
-                haze.addColorStop(1, Qt.alpha(rimInk, 0));
-                ctx.beginPath();
-                ctx.arc(c, y, r + 7, 0, Math.PI * 2);
-                ctx.fillStyle = haze;
-                ctx.fill();
+                if (reelHubLight.engaged) {
+                    const haze = ctx.createRadialGradient(c, y, r - 2, c, y, r + 7);
+                    haze.addColorStop(0, Qt.alpha(rimInk, 0));
+                    haze.addColorStop(0.29, Qt.alpha(rimInk, hubDown ? 0.47 : 0.37));
+                    haze.addColorStop(1, Qt.alpha(rimInk, 0));
+                    ctx.beginPath();
+                    ctx.arc(c, y, r + 7, 0, Math.PI * 2);
+                    ctx.fillStyle = haze;
+                    ctx.fill();
+                }
                 ctx.beginPath();
                 ctx.arc(c, y, r, 0, Math.PI * 2);
-                ctx.strokeStyle = Qt.alpha(rimInk, hubDown ? 0.93 : 0.78);
+                ctx.strokeStyle = Qt.alpha(rimInk, hubDown ? .93 : hubHot ? .78 : .21);
                 ctx.lineWidth = 1.1;
                 ctx.stroke();
             }
@@ -7660,8 +7687,13 @@ PanelWindow {
                             width: parent.width - 4
                             height: width
                             radius: width / 2
-                            readonly property color rimInk: takeSkip.hovered && !takeSkip.pressed
-                                ? deck.externalHoverOrange : takeSkip.pressed ? "#65566e" : "#887892"
+                            MediaDeckControlLight {
+                                id: skipLight
+                                available: takeSkip.available
+                                hovered: takeSkip.hovered
+                                held: takeSkip.pressed
+                            }
+                            readonly property color rimInk: skipLight.rim("#887892")
                             border.color: rimInk
                             gradient: Gradient {
                                 GradientStop { position: 0; color: takeSkip.pressed ? "#8a7c94" : deck.recorderSkipCapLight }
@@ -7670,7 +7702,9 @@ PanelWindow {
                             ExternalHoverBleed {
                                 corner: skipCap.radius
                                 fillFace: false
-                                visible: takeSkip.hovered && !takeSkip.pressed
+                                hoverTint: Colors.yellow
+                                pressedPaint: takeSkip.pressed
+                                visible: skipLight.engaged
                             }
                             Canvas {
                                 id: skipEngraving

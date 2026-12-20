@@ -431,6 +431,7 @@ Item {
             width: Math.min(26, Math.max(0, parent.width - 2))
             visible: height >= 36
             slimVerticalTrack: true
+            quietVerticalGripLight: true
             insetMetalVerticalTrack: true
             compactVerticalStep: true
             insetPlastic: bank.insetPlastic

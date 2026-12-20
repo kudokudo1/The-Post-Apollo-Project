@@ -20,6 +20,8 @@ Rectangle {
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
     property bool standardInteractionInk: true
+    // Opt-in from the PX-6 bank only; do not restyle other sliders.
+    property bool quietVerticalGripLight: false
     property color interactionHoverColor: Colors.yellow
     function gripInk(hovered, pressed, resting, oldPress) {
         if (!standardInteractionInk) return pressed ? oldPress : resting;
@@ -876,6 +878,8 @@ Rectangle {
                 id: thumbGlow
                 objectName: "selectorVerticalHandleGlow"
                 visible: !slider.unpoweredMoldedSlider
+                    && (!slider.quietVerticalGripLight || slider.enabledSlider)
+                readonly property bool gripEngaged: dragArea.pressed || dragArea.containsMouse
 
                 x: thumb.x
                 y: thumb.y
@@ -888,11 +892,14 @@ Rectangle {
                 }
                 z: 2
                 readonly property bool illuminatedTrack: slider.verticalGrooveGlowColor.a > 0
-                spread: illuminatedTrack ? (dragArea.pressed ? 7 : 5) : (dragArea.pressed ? 3 : 5)
-                opacity: illuminatedTrack ? (dragArea.pressed ? 0.86 : dragArea.containsMouse ? 0.78 : 0.43)
+                spread: slider.quietVerticalGripLight ? (gripEngaged ? 4 : 2)
+                    : illuminatedTrack ? (dragArea.pressed ? 7 : 5) : (dragArea.pressed ? 3 : 5)
+                opacity: slider.quietVerticalGripLight ? (gripEngaged ? .26 : .18)
+                    : illuminatedTrack ? (dragArea.pressed ? 0.86 : dragArea.containsMouse ? 0.78 : 0.43)
                     : (dragArea.pressed ? 0.42 : 0.62)
-                color: illuminatedTrack
-                    ? (dragArea.pressed ? slider.handlePressedGlowColor
+                color: slider.quietVerticalGripLight
+                    ? slider.gripInk(dragArea.containsMouse, dragArea.pressed, Colors.cyan, Colors.magenta)
+                    : illuminatedTrack ? (dragArea.pressed ? slider.handlePressedGlowColor
                         : dragArea.containsMouse ? slider.interactionHoverColor : slider.handleGlowColor)
                     : slider.handlePressedGlowColor.a > 0
                         ? (dragArea.pressed ? slider.handlePressedGlowColor : slider.handleGlowColor)
@@ -940,7 +947,9 @@ Rectangle {
                     ? slider.handleGradientBaseColor : slider.materialPigment(slider.handleColor)
                 color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.yellow)
                 border.width: 1
-                border.color: slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.orange)
+                border.color: slider.quietVerticalGripLight && slider.enabledSlider && !thumbGlow.gripEngaged
+                    ? Qt.tint(restingInk, Qt.alpha(Colors.cyan, .26))
+                    : slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.orange)
 
                 gradient: slider.facetedJoystickGrip ? finish : null
                 GripFaceGradient { id: finish; pigment: thumb.color; powered: slider.enabledSlider }

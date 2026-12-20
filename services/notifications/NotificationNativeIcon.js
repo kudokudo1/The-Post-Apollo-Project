@@ -1,25 +1,29 @@
 .pragma library
 
-// Match the toast's existing nonwebsite native payload behavior.
+// Classifications keep their exact existing popup artwork selection.
 function popupImage(website, image) {
     return String(website || "") === "" ? String(image || "") : "";
 }
 
-function historyImage(desktopEntry, website, image, nativeEventLive) {
-    // The installed ChatGPT launcher is chatgpt.desktop. This structured
-    // hint is display metadata, not proof of the sender's authority.
-    const id = String(desktopEntry || "").toLowerCase();
-    if (id !== "chatgpt" && id !== "chatgpt.desktop")
-        return "";
+function allowedCapture(source) {
+    const value = String(source || "");
+    if (!value || value.length > 4096 || /[\u0000-\u001f]/.test(value))
+        return false;
+    return value.startsWith("image://qsimage/") || value.startsWith("image://icon//")
+        || value.startsWith("/") || /^file:\/\/\//i.test(value) || /^qrc:\//i.test(value);
+}
+
+function thumbnail(value) {
+    const text = String(value || "");
+    return text.startsWith("iVBORw0KGgo") && text.length <= 13656
+        && text.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(text) ? text : "";
+}
+
+function historyImage(website, image, nativeEventLive, archivedThumbnail) {
+    const archived = thumbnail(archivedThumbnail);
+    if (archived) return "data:image/png;base64," + archived;
     const source = popupImage(website, image);
-    // Quickshell's icon provider returns a checkerboard on missing local
-    // files, marked Ready. A file URL lets QML fall back on actual errors.
-    const localIconPrefix = "image://icon//";
-    if (source.startsWith(localIconPrefix))
-        return "file:///" + source.slice(localIconPrefix.length);
-    if (source.startsWith("/") || /^(file|qrc):/i.test(source))
-        return source;
-    // In-memory image URLs cannot be assumed to survive native event or
-    // QuickShell restart. Only ask the provider while its owner is live.
-    return nativeEventLive && source.startsWith("image://") ? source : "";
+    // Only refer to payload URLs while the original native event owns them.
+    // Saved entries never use arbitrary paths/provider URLs to recover art.
+    return nativeEventLive && allowedCapture(source) ? source : "";
 }

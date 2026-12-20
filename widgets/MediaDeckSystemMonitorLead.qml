@@ -26,6 +26,9 @@ Scope {
         && mixerWindow?.menuOpen === true
     readonly property bool sourceHome: cord.endpointA.socketKey === sourceSocket && cord.endpointA.hasClaim
     readonly property bool destinationHome: cord.endpointB.socketKey === destinationSocket && cord.endpointB.hasClaim
+    readonly property bool exactWxPair: weatherLink && sourceHome && destinationHome
+    onExactWxPairChanged: if (weatherLink && !exactWxPair) mixerWindow?.detachVerifiedWeatherWx?.()
+
 
     function topReservationFor(panel) {
         return panel && dockScreen && panel.screen === dockScreen && panel.exclusionMode !== ExclusionMode.Ignore
@@ -76,6 +79,13 @@ Scope {
         firstOutputPicker: !adapter.weatherLink && adapter.deckWindow?.mixerControlsReady === true
             && (adapter.deckWindow.systemMixerAvailable || adapter.deckWindow.hifiOutputCanOpen)
         onPickFirstOutput: adapter.deckWindow?.activatePx6OutputJack()
+        onCableHeadReleased: (head, socket, launcherPickup) => {
+            const exactDrop = head === adapter.sourceHead && socket === adapter.sourceSocket
+                || head === adapter.destinationHead && socket === adapter.destinationSocket;
+            if (adapter.exactWxPair && !launcherPickup && exactDrop && adapter.sourceRow?.visible
+                    && adapter.destinationRow.visible && endpointA.fitted && endpointB.fitted)
+                adapter.mixerWindow?.attachVerifiedWeatherWx?.();
+        }
         cordsVisible: adapter.deckWindow?.cordsVisible !== false
         traceRequested: adapter.launcherRevealRequested
         allowCoveredPickup: true

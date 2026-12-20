@@ -40,7 +40,7 @@ Column {
         GohuText {
             width: Math.max(0, parent.width - 120); height: 24
             text: controls.owner?.separate
-                ? (controls.owner.errorText || controls.owner.phase.toUpperCase())
+                ? (controls.owner.errorText || controls.owner.wxPatchStatus || controls.owner.phase.toUpperCase())
                 : "WEATHER RADIO // SHARED"
             font.pixelSize: 10
             color: Colors.cyan
@@ -76,6 +76,14 @@ Column {
             onClicked: if (controls.usableChoice && controls.owner.start(controls.candidate))
                            controls.outputOpen = false
         }
+    }
+    ActionButton {
+        objectName: "weather-radio-start-px6-wx"
+        width: parent.width; height: visible ? 24 : 0; labelPixelSize: 10
+        visible: controls.outputOpen && !!controls.owner?.canStartWxPatch
+        available: visible
+        label: "START WX PATCH // USE PX-6 SPEAKER"
+        onClicked: if (controls.owner.startWxPatch()) controls.outputOpen = false
     }
     ActionButton {
         width: parent.width; height: visible ? 24 : 0; labelPixelSize: 10

@@ -63,3 +63,19 @@ function uncoveredPosition(body, viewport, grip, occluders, dock) {
     }
     return best;
 }
+
+// Vertical capture is bounded by the guides actually painted on the deck.
+// There must still be contact with both paired groups; one rail alone is not home.
+function matchesDock(body, seat, guides) {
+    if (!body || !seat || ![body.x,body.y,body.width,body.height,seat.x,seat.y,seat.width,seat.height].every(Number.isFinite)
+            || seat.width <= 0 || seat.height <= 0 || body.width !== seat.width || body.height !== seat.height
+            || Math.abs(body.x-seat.x) > 15) return false;
+    const top = body.y-seat.y;
+    if (!guides) return Math.abs(top) <= 15;
+    const bottom = top+body.height, a = guides.inset, b = a+guides.main,
+        c = b+guides.gap, d = c+guides.companion, min = guides.contact;
+    if (![a,b,c,d,min].every(Number.isFinite) || a < 0 || min <= 0 || seat.height < 2*d+4)
+        return Math.abs(top) <= 15;
+    const hit = (lo,hi) => Math.min(bottom,hi)-Math.max(top,lo) >= min;
+    return (hit(a,b) || hit(c,d)) && (hit(seat.height-b,seat.height-a) || hit(seat.height-d,seat.height-c));
+}

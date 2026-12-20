@@ -3797,6 +3797,13 @@ PanelWindow {
     // Keep the original under-face stacking slot on return. The four
     // Optical guide objects move as one set, not a second drawn dock rail.
     Item { id: opticalDockGuides }
+    // One physical profile: this same dimensions object paints each module's
+    // paired guides and determines whether that chassis can be accepted.
+    readonly property var nativeDockGuideProfile: ({inset: 29, main: 20, gap: 7, companion: 8, contact: 4})
+    function nativeDockGuideFit(revealGap, height) {
+        const p = nativeDockGuideProfile;
+        return revealGap > 0 && height >= 2 * (p.inset + p.main + p.gap + p.companion) + 4 ? p : null;
+    }
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
         model: 12
@@ -3817,13 +3824,13 @@ PanelWindow {
             readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
             readonly property bool lower: index % 4 >= 2
             readonly property bool companion: index % 2 === 1
-            readonly property int mainThickness: 20
-            readonly property int mainInset: 29
+            readonly property int mainThickness: deck.nativeDockGuideProfile.main
+            readonly property int mainInset: deck.nativeDockGuideProfile.inset
             objectName: (opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
-            readonly property int companionThickness: 8
-            readonly property int pairGap: 7
+            readonly property int companionThickness: deck.nativeDockGuideProfile.companion
+            readonly property int pairGap: deck.nativeDockGuideProfile.gap
             readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
             x: (carried ? opticalHost.leftBand - gap
                 : extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
@@ -3833,7 +3840,7 @@ PanelWindow {
             // The gap closes over the hardware. It never joins the input mask.
             visible: (opticalSide ? (carried ? opticalHost.visible : panel.visible && !deck.opticalDetached)
                 : panel.status === Loader.Ready)
-                && gap > 0 && bodyHeight >= 2 * (mainInset + mainThickness + pairGap + companionThickness) + 4
+                && !!deck.nativeDockGuideFit(gap, bodyHeight)
             // A dark receiving slot marks the true dock lip. The metal
             // itself is on the detached case; this mark has no input region.
             Rectangle {
@@ -4148,15 +4155,28 @@ PanelWindow {
         readonly property rect gripBox: nativeHost?.dockGrip ?? nativeHost?.moveGrip ?? Qt.rect(0, 0, 0, 0)
         visible: nativeHost?.nativeDockTracking ?? false
         x: gripBox.x - 16
-        y: Math.max(0, gripBox.y - 16)
+        readonly property int verticalReach: nativeHost?.dockReturnVerticalReach ?? 16
+        y: Math.max(0, gripBox.y - verticalReach)
         width: gripBox.width + 32
-        height: gripBox.height + 32
+        height: nativeHost?.dockGuideCapture ? gripBox.y + gripBox.height + verticalReach - y
+            : gripBox.height + 32
         HoverHandler {
             blocking: false
             onHoveredChanged: if (hovered) parent.nativeHost?.notifyDockPointerReturn()
         }
     }
 
+    component NativeSidecarDockPreview: Rectangle {
+        required property var nativeHost
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: nativeHost?.nativeDockPreview ?? false
+        color: "transparent"
+        radius: 8
+        border.width: 1
+        border.color: Colors.yellow
+        opacity: 0.75
+    }
     MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item] }
 
     Loader {
@@ -4166,6 +4186,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-6"
             bareChassis: true
+            dockGuideCapture: deck.nativeDockGuideFit(deck.mixerRevealGap, deck.sidecarChassisHeight)
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.max(deck.nativeCordUpperBand, Math.ceil(deck.usbReceptacleHeight) + 2)
             lowerBand: Math.max(deck.nativeCordLowerBand, Math.ceil(deck.speakerModuleHeight) + 2)
@@ -4207,6 +4228,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-7"
             bareChassis: true
+            dockGuideCapture: deck.nativeDockGuideFit(deck.recorderRevealGap, deck.sidecarChassisHeight)
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.max(28,deck.nativeCordUpperBand)
             lowerBand: Math.max(deck.nativeCordLowerBand, Math.ceil(deck.speakerModuleHeight) + 2)
@@ -4255,6 +4277,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Optical"
             bareChassis: true
+            dockGuideCapture: deck.nativeDockGuideFit(deck.opticalRevealGap, deck.opticalHeight)
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.ceil(deck.usbReceptacleHeight) + 2
             leftBand: deck.sideMixerGap + 4
@@ -4297,6 +4320,7 @@ PanelWindow {
             readonly property var routeMenu: mixerFacePanel.px6RouteMenu
             readonly property rect nativeMoveGrip: mixerFacePanel.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px6NativeHost.item }
+            NativeSidecarDockPreview { nativeHost: px6NativeHost.item }
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -4328,6 +4352,7 @@ PanelWindow {
             readonly property var transport: recorderFace.takeTransport
             readonly property rect nativeMoveGrip: recorderFace.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px7NativeHost.item }
+            NativeSidecarDockPreview { nativeHost: px7NativeHost.item }
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
@@ -8111,6 +8136,7 @@ PanelWindow {
                 width: opticalBoard.width
                 height: deck.opticalHeight
                 NativeSidecarDockReturn { nativeHost: opticalNativeHost.item }
+                NativeSidecarDockPreview { nativeHost: opticalNativeHost.item }
             }
 
             PlasticTopDeck {

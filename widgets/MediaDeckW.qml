@@ -2225,7 +2225,45 @@ PanelWindow {
     property int mixerMeterBrightness: 100
     // Deck-owned drafts survive reopening the sidecar and never apply audio.
     readonly property alias px6RouteDraft: mixerRouteDraft
-    MediaDeckPx6RouteDraft { id: mixerRouteDraft }
+    MediaDeckPx6RouteDraft {
+        id: mixerRouteDraft
+        cueMonitor: cueMonitorRoute
+        onCueSettingsEdited: cueMonitorRoute.stop()
+    }
+    MediaDeckCueRoute {
+        id: cueMonitorRoute
+        inventoryOpen: !!mixerRouteDraft.cuePickerOpen
+        pairSeated: cueMonitorLink.endpointA?.socketKey === sourcePort
+            && cueMonitorLink.endpointB?.socketKey === monitorPort
+            && patchSockets.reservations[cueMonitorLink.secondId] === monitorPort
+    }
+    MediaDeckApolloSongAnalog {
+        id: cueMonitorLink
+        objectName: "mediaDeckCueMonitorLink"
+        sourceScreen: deck.screen
+        registry: patchSockets
+        hardwareScale: deck.sharedJackScale
+        cordId: "stock-px6-cue-monitor"
+        initialSocket: cueMonitorRoute.sourcePort
+        homeRow: patchSockets.current(initialSocket)
+        homePainted: homeRow?.visible ?? false
+        initialB: {
+            const seat = patchSockets.current(cueMonitorRoute.monitorPort);
+            return seat?.visible ? Qt.point(seat.point.x, seat.point.y + 55 * hardwareScale) : null;
+        }
+        firstAccessibilityLabel: "PX-6 CUE Out plug"
+        secondAccessibilityLabel: "CUE Monitor In plug"
+        cordsVisible: deck.cordsVisible
+        routeOccluder: deck.externalCordChassis
+        routeOccluderCorner: deck.externalCordChassisCorner
+        acceptsTarget: (head, key) => head === firstId ? key === cueMonitorRoute.sourcePort
+                                                       : key === cueMonitorRoute.monitorPort
+        onCapturedChanged: if (captured) cueMonitorRoute.stop()
+        onCableHeadReleased: (head, socket, launcherPickup, _evidence) => {
+            if (launcherPickup || !cueMonitorLink.endpointA?.fitted || !cueMonitorLink.endpointB?.fitted) return;
+            cueMonitorRoute.acceptedDrop(head, socket, cueMonitorLink, mixerRouteDraft);
+        }
+    }
     // The ordinary Select press still has no assigned action.
     signal mixerSelectActivated()
     // Scope is only the PX-6 FX bank. The mixer has no DSP stage yet.
@@ -2957,16 +2995,20 @@ PanelWindow {
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
-        for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut]) {
+        for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
             if (!socket.visible && !px6Detached) continue;
             const actual = outputSocketPoint(socket, socket.width / 2, socket.height / 2);
-            rows.push({id: socket.patchId, role: "out", angle: 0,
-                audioSignal: socket === mixerMixOut ? "stereo" : "",
+            const cueOut = socket === mixerCueOut;
+            const monitorIn = socket === mixerCueMonitorIn;
+            rows.push({id: socket.patchId, role: monitorIn ? "in" : "out", angle: 0,
+                home: cueOut ? cueMonitorLink.firstId : "",
+                acceptedCable: cueOut ? cueMonitorLink.firstId : monitorIn ? cueMonitorLink.secondId : "",
+                audioSignal: socket === mixerMixOut || cueOut || monitorIn ? "stereo" : "",
                 audioEpoch: socket === mixerMixOut ? deck.px6ChannelSurface?.audioOutputEpoch(socket.patchId) || "" : "",
                 point: actual ?? Qt.point(-1,-1),
                 jointPoint: paintedJackLip(socket), speakerLip: paintedJackLip(socket),
-                visible: !!actual && socket.visible && mixerControlsReady,
-                speakerClear: socket !== mixerMixOut && socket.speakerClear, occupant: ""});
+                visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
+                speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
         if (mixerPatchIn) {
             const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
@@ -4321,6 +4363,17 @@ PanelWindow {
             color: Colors.cyan
             font.pixelSize: Math.max(5, Math.min(8, parent.width * 0.42))
         }
+    }
+
+    MixerBottomOutputCollar {
+        id: mixerCueMonitorIn
+        parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
+        patchId: cueMonitorRoute.monitorPort
+        objectName: "mediaDeckPx6CueMonitorInSocket"
+        accessibleLabel: cueMonitorRoute.available ? "CUE MONITOR IN: " + cueMonitorRoute.available.name
+                                                  : "CUE MONITOR IN: output unavailable"
+        channelIndex: 4
+        opacity: cueMonitorRoute.available ? 1 : .45
     }
 
     component MixerBottomOutputCollar: HiFiJackFixedCollar {
@@ -5706,6 +5759,7 @@ PanelWindow {
                     anchors.fill: px6ScreenContent
                     ready: deck.menuOpen && deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
+                    onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"
                     rangeFloor: deck.mixerMeterRangeFloor
                     brightness: deck.mixerMeterBrightness
                     onRangeEdited: value => deck.mixerMeterRangeFloor = value

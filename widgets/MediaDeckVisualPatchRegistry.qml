@@ -49,15 +49,16 @@ QtObject {
     }
     function canOccupy(socket, plug, kind) {
         if (!socket?.id || socket.home === plug) return false;
+        if (socket.acceptedCable && (kind !== "cable" || plug !== socket.acceptedCable)) return false;
         if (kind === "speaker" && (socket.role !== "out" || socket.speakerClear === false)) return false;
         if (kind === "mic" && socket.role !== "in") return false;
         const occupant = reservedBy(socket.id) || socket.occupant;
         return !occupant || occupant === plug;
     }
-    function nearest(plug, pointer, tip, limit, kind) {
+    function nearest(plug, pointer, tip, limit, kind, accepts) {
         let best = null, distance = limit;
         for (const row of rows) {
-            if (!available(row, plug, kind) || current(row.id) !== row) continue;
+            if ((accepts && !accepts(row.id)) || !available(row, plug, kind) || current(row.id) !== row) continue;
             const d = Math.min(Math.hypot(pointer.x - row.point.x, pointer.y - row.point.y),
                 Math.hypot(tip.x - row.point.x, tip.y - row.point.y));
             if (d < distance || (best && d === distance && row.id < best.id)) {
@@ -209,8 +210,8 @@ QtObject {
         const angle = guidedAngle(motion.angle, guide, pointer, freeTip);
         return {motion, guide, angle, contact: options.rigidTip ?? tipForNeck(pointer, angle, options.depth)};
     }
-    function grabCandidate(plug, contact, limit, kind, enabled) {
-        return enabled ? nearest(plug, contact, contact, limit, kind) : null;
+    function grabCandidate(plug, contact, limit, kind, enabled, accepts) {
+        return enabled ? nearest(plug, contact, contact, limit, kind, accepts) : null;
     }
 
     // Recover a short missed frame only for the already guided socket.

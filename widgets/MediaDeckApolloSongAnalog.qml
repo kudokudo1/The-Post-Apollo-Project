@@ -8,10 +8,12 @@ MediaDeckApolloSongCord {
     id: analog
     layoutConnector: "analog"
     layoutOccupant: row => registry?.reservedBy(row.id) || row.occupant || ""
-    layoutCanFit: (key,head) => !!registry?.available(registry.current(key),head,"cable")
+    layoutCanFit: (key,head) => accepted(head,key) && !!registry?.available(registry.current(key),head,"cable")
     layoutClaimsSnapshot: () => registry ? Object.assign({},registry.reservations) : null
     layoutRestoreClaims: claims => { if (registry) registry.reservations = claims; }
     property var registry: null
+    property var acceptsTarget: null
+    function accepted(head, socket) { return !acceptsTarget || acceptsTarget(head, socket); }
     property var lastAudioBank: null
     readonly property string acceptedAudioPath: channelMode === "stereo"
         && endpointA?.hasClaim && endpointB?.hasClaim && !endpointA.pulled && !endpointB.pulled
@@ -101,7 +103,8 @@ MediaDeckApolloSongCord {
             : analog.descriptor(analog.registry?.liveFit(head)),
         nearest: (point, head, limit) => {
             const home = analog.nearestMount(point, head, limit);
-            const foreign = analog.registry?.grabCandidate(head, point, limit, "cable", true);
+            const foreign = analog.registry?.grabCandidate(head, point, limit, "cable", true,
+                analog.acceptsTarget ? key => analog.accepted(head,key) : null);
             const local = analog.headHome(head);
             if (home && (!foreign
                     || Math.hypot(point.x - local.point.x, point.y - local.point.y)
@@ -109,17 +112,26 @@ MediaDeckApolloSongCord {
             return analog.descriptor(foreign);
         },
         homeNeck: (point, head, limit) => {
-            const row = analog.headHome(head);
-            if (!analog.homeIsPainted(row) || !analog.homeAvailable(head)) return null;
-            const mouth = analog.descriptor(row);
-            const angle = mouth.angle * Math.PI / 180;
-            const depth = analog.pointerDepth * analog.scaleFactor;
-            const x = mouth.seat.x - Math.sin(angle) * depth;
-            const y = mouth.seat.y + Math.cos(angle) * depth;
-            return Math.hypot(point.x - x, point.y - y) <= limit ? mouth : null;
+            const own = analog.headHome(head);
+            const self = own && analog.homeIsPainted(own) && analog.homeAvailable(head);
+            // For a dedicated wired pair, guide the actual rigid neck to its
+            // exact typed socket rather than swinging the inferred tip onto
+            // a nearer but incompatible neighboring collar.
+            const rows = self ? [own] : analog.acceptsTarget
+                ? (analog.registry?.rows ?? []).filter(row => analog.accepted(head,row.id)
+                    && analog.registry.available(row, head, "cable")) : [];
+            for (const row of rows) {
+                const mouth = analog.descriptor(row);
+                const angle = mouth.angle * Math.PI / 180;
+                const depth = analog.pointerDepth * analog.scaleFactor;
+                const x = mouth.seat.x - Math.sin(angle) * depth;
+                const y = mouth.seat.y + Math.cos(angle) * depth;
+                if (Math.hypot(point.x - x, point.y - y) <= limit) return mouth;
+            }
+            return null;
         },
-        swept: (head, guide, previous, current, motion, retained) => analog.descriptor(
-            analog.registry?.sweptGrabCandidate(head, {id:guide}, previous, current, motion, "cable", retained)),
+        swept: (head, guide, previous, current, motion, retained) => analog.accepted(head,guide)
+            ? analog.descriptor(analog.registry?.sweptGrabCandidate(head, {id:guide}, previous, current, motion, "cable", retained)) : null,
         commit: (key, head, point) => {
             const r = analog.registry;
             if (key && analog.headHome(head)?.id === key && analog.homeIsPainted(analog.headHome(head)) && analog.homeAvailable(head)) {
@@ -127,8 +139,8 @@ MediaDeckApolloSongCord {
                 return key;
             }
             if (!r) return "";
-            if (key && r.attach(head,key,"cable")) return key;
-            if (!key && r.attachClosedLauncher(head,point,"cable")) return r.reservations[head] ?? "";
+            if (key && analog.accepted(head,key) && r.attach(head,key,"cable")) return key;
+            if (!key && !analog.acceptsTarget && r.attachClosedLauncher(head,point,"cable")) return r.reservations[head] ?? "";
             r.detach(head);
             return "";
         },

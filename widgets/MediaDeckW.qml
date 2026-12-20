@@ -2232,6 +2232,9 @@ PanelWindow {
     // Display-only setup retained across a sidecar close and reopen.
     property int mixerMeterRangeFloor: -42
     property int mixerMeterBrightness: 100
+    // Deck-owned drafts survive reopening the sidecar and never apply audio.
+    readonly property alias px6RouteDraft: mixerRouteDraft
+    MediaDeckPx6RouteDraft { id: mixerRouteDraft }
     // The ordinary Select press still has no assigned action.
     signal mixerSelectActivated()
     // Scope is only the PX-6 FX bank. The mixer has no DSP stage yet.
@@ -4146,7 +4149,9 @@ PanelWindow {
         id: key
         required property int verticalDirection
         required property string controlLabel
-        property bool latched: false
+        readonly property string route: controlLabel.toLowerCase()
+        readonly property var screenMenu: sideMixerReveal.item?.routeMenu ?? null
+        readonly property bool latched: screenMenu?.routeFamily === route
         readonly property bool capInset: pressed || latched
         readonly property bool heldInk: enabled && capInset
         readonly property real overhang: Math.min(12, deck.mixerTabOverhang)
@@ -4158,15 +4163,18 @@ PanelWindow {
         // Like the PX-7 mode key, let the chassis paint over the buried heel.
         z: -0.5
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready && overhang >= 6
-        enabled: visible && deck.mixerControlsReady
+        enabled: visible && deck.mixerControlsReady && screenMenu?.ready === true
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton
-        // These keys latch visually; no audio or output route is assigned.
-        onClicked: latched = !latched
+        function activate() {
+            if (enabled) screenMenu.toggleRoute(route);
+        }
+        onClicked: activate()
         Accessible.role: Accessible.CheckBox
-        Accessible.name: controlLabel
+        Accessible.name: controlLabel + " setup page"
+        Accessible.description: "Opens settings only; does not activate an audio route."
         Accessible.checked: latched
-        Accessible.onPressAction: if (enabled) latched = !latched
+        Accessible.onPressAction: activate()
         transform: Scale { origin.x: key.width / 2; xScale: -1 }
         Rectangle {
             id: cap
@@ -4367,6 +4375,7 @@ PanelWindow {
             readonly property real screenCenterY: mixerFacePanel.px6ScreenCenterY
             readonly property real screenCenterX: mixerFacePanel.px6ScreenCenterX
             readonly property var channelSurface: mixerFacePanel.channelSurface
+            readonly property var routeMenu: mixerFacePanel.px6RouteMenu
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -5610,6 +5619,7 @@ PanelWindow {
     component DeckSidePanelFace: Item {
         id: moduleFace
         readonly property var channelSurface: px6ChannelLoader.item
+        readonly property alias px6RouteMenu: px6Menu
         readonly property var takeTransport: recorderControls.item
         readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
         readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2
@@ -5966,6 +5976,7 @@ PanelWindow {
                     id: px6Menu
                     anchors.fill: px6ScreenContent
                     ready: deck.menuOpen && deck.mixerControlsReady && px6Screen.visible
+                    routes: deck.px6RouteDraft
                     rangeFloor: deck.mixerMeterRangeFloor
                     brightness: deck.mixerMeterBrightness
                     onRangeEdited: value => deck.mixerMeterRangeFloor = value

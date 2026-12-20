@@ -1,8 +1,8 @@
 import QtQuick
 import "../components"
 
-// The panel owns navigation only. Meter display preferences live with
-// the deck and never change a PipeWire node, stream, or mixer gain.
+// Navigation, meter display, and draft controls only. This screen has
+// no authority to apply a route or change a mixer gain.
 Item {
     id: menu
     objectName: "mediaDeckPx6SystemMenu"
@@ -12,6 +12,12 @@ Item {
     signal rangeEdited(int value)
     signal brightnessEdited(int value)
     property string page: "home"
+    property var routes: null
+    property string routeFamily: page.startsWith("cue") ? "cue"
+        : page.startsWith("aux") ? "aux" : ""
+    property int routeIndex: 0
+    property int auxChannel: 0
+    property int routeValue: 0
     property int meterIndex: 0
     property int draftIndex: 0
     property real rotationCarry: 0
@@ -23,10 +29,100 @@ Item {
     clip: true
 
     onReadyChanged: if (!ready) reset()
+    readonly property var routeRows: {
+        if (!routes) return [];
+        switch (page) {
+        case "cue": return ["SOURCE", "LEVEL", "OUT", routes.outputStatus];
+        case "aux": return ["SEND", "LEVEL", "PRE/POST", "OUT", routes.outputStatus];
+        case "cue-source": return ["MAIN", "TRACKS"];
+        case "cue-tracks": return routes.labels.map((label, i) =>
+            (routes.cueTracks.includes(routes.ids[i]) ? "+ " : "  ") + label);
+        case "aux-sends": return routes.labels;
+        case "aux-tap": return ["PRE", "POST"];
+        case "cue-out": return ["NO OUTPUT", routes.outputStatus];
+        case "aux-out": return ["NO OUTPUT", routes.outputStatus];
+        case "cue-level": case "aux-level": case "aux-send":
+            return [routeValue + "%", "PUSH SAVE"];
+        default: return [];
+        }
+    }
+    readonly property bool routeRoot: page === "cue" || page === "aux"
+    readonly property bool routeEditable: page === "cue-level" || page === "aux-level" || page === "aux-send"
+    readonly property bool routeStatic: page === "cue-out" || page === "aux-out"
+    readonly property int routeSelectable: routeStatic ? 0
+        : routeEditable ? 1
+        : routeRows.length - (routeRoot ? 1 : 0)
+    readonly property int routeOffset: routeRoot
+        ? Math.max(0, Math.min(routeIndex - 1, routeSelectable - 3))
+        : Math.max(0, Math.min(routeIndex - 2, routeRows.length - 4))
+    readonly property var visibleRouteRows: routeRoot
+        ? routeRows.slice(routeOffset, routeOffset + 3).concat([routes.outputStatus])
+        : routeRows.slice(routeOffset, routeOffset + 4)
+    readonly property string routeTitle: ({
+        "cue": "CUE", "cue-source": "CUE SRC", "cue-tracks": "CUE TRACK",
+        "cue-level": "CUE LEVEL", "cue-out": "CUE OUT",
+        "aux": "AUX", "aux-sends": "AUX SEND", "aux-level": "AUX LEVEL",
+        "aux-tap": "AUX TAP", "aux-out": "AUX OUT",
+        "aux-send": "SEND " + (routes?.labels[auxChannel] ?? "")
+    })[page] ?? ""
+    function enterRoute(target, index = 0) {
+        page = target;
+        routeIndex = index;
+        rotationCarry = 0;
+    }
+    function toggleRoute(which) {
+        if (!ready || !routes || (which !== "cue" && which !== "aux")) return;
+        enterRoute(routeFamily === which ? "home" : which);
+    }
+    function backRoute() {
+        if (page === "cue" || page === "aux") enterRoute("home");
+        else if (page === "cue-tracks") enterRoute("cue-source", 1);
+        else if (page === "cue-source") enterRoute("cue", 0);
+        else if (page === "cue-level") enterRoute("cue", 1);
+        else if (page === "cue-out") enterRoute("cue", 2);
+        else if (page === "aux-send") enterRoute("aux-sends", auxChannel);
+        else if (page === "aux-sends") enterRoute("aux", 0);
+        else if (page === "aux-level") enterRoute("aux", 1);
+        else if (page === "aux-tap") enterRoute("aux", 2);
+        else if (page === "aux-out") enterRoute("aux", 3);
+    }
+    function selectRoute() {
+        if (page === "cue") {
+            if (routeIndex === 0) enterRoute("cue-source", routes.cueKind === "tracks" ? 1 : 0);
+            else if (routeIndex === 1) {
+                routeValue = routes.cueLevel;
+                enterRoute("cue-level");
+            } else enterRoute("cue-out");
+        } else if (page === "cue-source") {
+            routes.setCueKind(routeIndex === 0 ? "main" : "tracks");
+            if (routeIndex === 0) enterRoute("cue", 0);
+            else enterRoute("cue-tracks");
+        } else if (page === "cue-tracks") routes.toggleCueTrack(routes.ids[routeIndex]);
+        else if (page === "aux") {
+            if (routeIndex === 0) enterRoute("aux-sends");
+            else if (routeIndex === 1) {
+                routeValue = routes.auxLevel;
+                enterRoute("aux-level");
+            } else if (routeIndex === 2) enterRoute("aux-tap", routes.auxTap === "pre" ? 0 : 1);
+            else enterRoute("aux-out");
+        } else if (page === "aux-sends") {
+            auxChannel = routeIndex;
+            routeValue = routes.sendPercent(routes.ids[auxChannel]);
+            enterRoute("aux-send");
+        } else if (page === "aux-tap") {
+            routes.setAuxTap(routeIndex === 0 ? "pre" : "post");
+            backRoute();
+        } else if (routeEditable) {
+            if (page === "aux-send") routes.setAuxSend(routes.ids[auxChannel], routeValue);
+            else routes.setRouteLevel(routeFamily, routeValue);
+            backRoute();
+        } else if (routeStatic) backRoute();
+    }
     function reset() {
         page = "home";
         meterIndex = 0;
         draftIndex = 0;
+        routeIndex = 0;
         rotationCarry = 0;
     }
     function openSystem() {
@@ -38,12 +134,14 @@ Item {
     function back() {
         if (!ready || page === "home") return;
         rotationCarry = 0;
+        if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
             : page === "meter" ? "system" : "home";
     }
     function select() {
         if (!ready || page === "home") return false;
         rotationCarry = 0;
+        if (routeFamily) { selectRoute(); return true; }
         if (page === "system") { page = "meter"; return true; }
         if (page === "meter") {
             page = ["range", "brightness", "source"][meterIndex];
@@ -66,6 +164,8 @@ Item {
         if (!turns) return;
         rotationCarry -= turns * step;
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
+        else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
         if (page === "meter") meterIndex = wrap(meterIndex + turns, meterRows.length);
         if (page === "range") draftIndex = wrap(draftIndex + turns, floors.length);
         if (page === "brightness") draftIndex = wrap(draftIndex + turns, levels.length);
@@ -77,14 +177,15 @@ Item {
         x: 1
         y: 0
         width: parent.width - 2
-        text: menu.page === "system" ? "SYSTEM" : menu.page === "meter" ? "METER"
+        text: menu.routeFamily ? menu.routeTitle : menu.page === "system" ? "SYSTEM" : menu.page === "meter" ? "METER"
             : menu.page === "range" ? "RANGE" : menu.page === "brightness" ? "BRIGHT" : "SOURCE"
         color: Colors.cyan
         font.pixelSize: menu.width < 42 ? 7 : 8
         elide: Text.ElideRight
     }
     Repeater {
-        model: menu.page === "system" ? ["METER"]
+        model: menu.routeFamily ? menu.visibleRouteRows
+            : menu.page === "system" ? ["METER"]
             : menu.page === "meter" ? menu.meterRows
             : menu.page === "range" ? [menu.floors[menu.draftIndex] + " dB", "PUSH SAVE"]
             : menu.page === "brightness" ? [menu.levels[menu.draftIndex] + "%", "PUSH SAVE"]
@@ -93,7 +194,10 @@ Item {
             id: row
             required property string modelData
             required property int index
-            readonly property bool chosen: (menu.page === "system" && index === 0)
+            readonly property bool routeStatusRow: menu.routeRoot && index === 3
+            readonly property bool chosen: (menu.routeFamily && !routeStatusRow && menu.routeSelectable > 0
+                && index + menu.routeOffset === menu.routeIndex)
+                || (menu.page === "system" && index === 0)
                 || (menu.page === "meter" && index === menu.meterIndex)
                 || ((menu.page === "range" || menu.page === "brightness") && index === 0)
             x: 0

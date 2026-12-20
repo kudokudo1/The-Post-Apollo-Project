@@ -74,7 +74,7 @@ MediaDeckApolloSongCord {
             previewStandOff: verticalSidecar ? (7 + 6 + .45) * scaleFactor : 0,
             seat:registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row),
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
-            coveredContact:row.coveredContact};
+            coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }
     portPolicy: ({
         row: key => analog.descriptor(analog.ownDescriptor(key) ?? analog.registry?.current(key)),

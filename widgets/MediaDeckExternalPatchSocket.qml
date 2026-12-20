@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckJackDimensions.js" as JackDimensions
 
 // A foreign widget publishes its painted collar in shared output coordinates.
 // The registry, not the widget, owns fit, compatibility and foreign claims.
@@ -15,6 +16,6 @@ QtObject {
     property bool layoutPassive: false
     readonly property var row: ({
         id: socketId, home: homePlug, point: anchor, jointPoint: paintedLip,
-        angle, role, speakerClear, layoutPassive, visible: available, occupant
+        angle, role, previewOutset: JackDimensions.mountedPreviewOutset, speakerClear, layoutPassive, visible: available, occupant
     })
 }

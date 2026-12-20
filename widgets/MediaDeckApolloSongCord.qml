@@ -568,7 +568,12 @@ PanelWindow {
             const committedOverlap = !pulled && fitted ? fitted.extraSeatedOverlap ?? 0 : 0;
             const inset = contacting ? (lead.seatedArtInset + committedOverlap) * scale : 0;
             const depth = paintedCordJoin;
-            const front = Qt.point(seat.x - tangent.x * inset, seat.y - tangent.y * inset);
+            // Exterior mounted collars have their own visible housing depth.
+            // Keep the full pin and move only the held art along that axis;
+            // the fit candidate, capture point and settled seat are unchanged.
+            const offset = pulled && contacting ? (insertionGuide?.previewOutset ?? 0) * scale : 0;
+            const front = Qt.point(seat.x + tangent.x * (offset - inset),
+                                   seat.y + tangent.y * (offset - inset));
             return {
                 front, axis: tangent, angle: angle + lead.artAngleOffset, seated: !pulled && !!fitted, scale, depth,
                 // A guide aligns the head without visually inserting it.

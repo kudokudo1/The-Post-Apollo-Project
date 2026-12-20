@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "MediaDeckCordGeometry.js" as Cord
+import "MediaDeckJackDimensions.js" as JackDimensions
 
 // SYS/WX describe existing physical sockets and their proven control
 // relationship. The ordinary ApolloSong instance owns both heads and rope.
@@ -62,6 +63,7 @@ Scope {
     readonly property var destinationRow: ({
         id:destinationSocket, home:destinationHead, point:destinationPoint, jointPoint:destinationLip,
         angle:90, role:weatherLink ? "out" : "control",
+        previewOutset: JackDimensions.mountedPreviewOutset,
         visible:destinationOpen && (weatherLink || mixerWindow?.systemMonitorRemovablePlug === true)
             && pointOnScreen(destinationPoint) && pointOnScreen(destinationLip),
         closedLauncherRect:destinationOnDock && !destinationOpen ? mixerLauncherFace : null,

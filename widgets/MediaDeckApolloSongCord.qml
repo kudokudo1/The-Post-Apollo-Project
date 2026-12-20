@@ -8,6 +8,8 @@ import "MediaDeckCordOutputProjection.js" as OutputProjection
 // One owner per cable: both endpoints, their active capture, registry
 // custody, remembered real contact, parked pose, and common rendering.
 // Connector adapters supply physical art and exact typed port operations.
+import "ApolloSongCordInventory.js" as LayoutInventory
+
 PanelWindow {
     id: lead
     required property var sourceScreen
@@ -82,14 +84,57 @@ PanelWindow {
         if (secondInitialSocket) portPolicy.reserve(secondInitialSocket, b.headId);
         stockDenied = !portPolicy.owns(initialSocket, a.headId);
     }
-    Component.onCompleted: reserveInitialSocket()
+    Component.onCompleted: {
+        reserveInitialSocket();
+        LayoutInventory.register(lead);
+    }
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
     onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
     Component.onDestruction: {
+        LayoutInventory.unregister(lead);
         portPolicy?.release(firstId);
         portPolicy?.release(secondId);
         portPolicy?.setActive(firstId, false);
         portPolicy?.setActive(secondId, false);
+    }
+    // Snapshot accepted seats or explicit same-output resting poses. A
+    // launcher mouth is never used as a parked destination.
+    property bool layoutCatalogued: true
+    property string layoutConnector: "usb-c"
+    property bool layoutHasInlineMode: false
+    property var layoutOccupant: row => row.occupant ?? ""
+    function layoutRecord(factory, output) {
+        if (!layoutCatalogued || !output || (!factory && captured)) return null;
+        const modeCapable = layoutConnector === "analog" && layoutHasInlineMode;
+        const isSpawned = /^apollosong-gear-[1-9][0-9]{0,8}$/.test(cordId);
+        const unplaced = plug => !isSpawned ? {head:plug.headId, unplaced:true} : null;
+        function snapshot(plug, key, origin, angle) {
+            if (factory) {
+                if (key) return {head:plug.headId, socket:key};
+                return known({point:origin}) ? {head:plug.headId, x:origin.x, y:origin.y, angle} : unplaced(plug);
+            }
+            if (plug.socketKey) return plug.hasClaim ? {head:plug.headId, socket:plug.socketKey} : null;
+            const pose = plug.parked ? plug.restSeat : origin ?? plug.savedLoosePose?.tip;
+            return known({point:pose}) ? {head:plug.headId, x:pose.x, y:pose.y, angle:plug.restAngle} : unplaced(plug);
+        }
+        const aRow = snapshot(a, initialSocket, initialA, firstLooseAngle);
+        const bRow = snapshot(b, secondInitialSocket, initialB, secondLooseAngle);
+        if (!aRow || !bRow) return null;
+        return {id:cordId, origin:isSpawned ? "spawned" : "stock",
+            kind:modeCapable ? "analog-mode" : layoutConnector,
+            mode:modeCapable ? (factory ? "stereo" : channelMode) : null, output, ends:[aRow,bRow]};
+    }
+    function layoutSockets(output) {
+        if (!output) return [];
+        const rows = policyRows ?? [];
+        return rows.filter(row => (layoutConnector === "usb-c" ? row.kind === "usb-c" : !!row.id))
+            .map(row => {
+                const id = row.id ?? row.key;
+                const knownClaim = layoutOccupant(row);
+                return {id, connector:layoutConnector, output, exposed:row.visible === true,
+                    occupant:(portPolicy.owns(id, firstId) ? firstId : portPolicy.owns(id,secondId) ? secondId
+                        : knownClaim || "")};
+            });
     }
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(minimumScale, hardwareScale)

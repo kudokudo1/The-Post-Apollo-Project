@@ -165,6 +165,7 @@ Scope {
         ropeName: "appControlReceiverEmpressCable"
         switchName: "appControlEmpressCordChannelMode"
         switchOccluder: routeOccluder
+        layoutHasInlineMode: true
         inlineSwitchEnabled: lead.fullPatch && lead.seatedForAudio
         allowCoveredPickup: true
         cordsVisible: lead.deckWindow?.cordsVisible !== false

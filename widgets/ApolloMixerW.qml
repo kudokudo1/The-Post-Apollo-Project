@@ -16,6 +16,8 @@ PanelWindow {
     objectName: "apolloMixerWindow"
     property bool menuOpen: false
     property bool gearDrawerOpen: false
+    property var cordLayouts: null
+    property bool layoutsOpen: false
     signal gearRequested(string gearType, rect landing)
     readonly property rect audioPatchFace: Qt.rect(viewportWidth - width + frame.x,
         frame.y, frame.width, frame.height)
@@ -263,7 +265,20 @@ PanelWindow {
                         Controls.Button {
                             text: mixer.gearDrawerOpen ? "GEAR −" : "GEAR +"
                             width: 67; height: parent.height
-                            onClicked: mixer.gearDrawerOpen = !mixer.gearDrawerOpen
+                            onClicked: {
+                                mixer.gearDrawerOpen = !mixer.gearDrawerOpen;
+                                if (mixer.gearDrawerOpen) mixer.layoutsOpen = false;
+                            }
+                        }
+                        Controls.Button {
+                            text: "CORD LAYOUTS"
+                            visible: !mixer.gearDrawerOpen
+                            width: 109; height: parent.height
+                            enabled: !!mixer.cordLayouts
+                            onClicked: {
+                                mixer.layoutsOpen = !mixer.layoutsOpen;
+                                if (mixer.layoutsOpen) mixer.cordLayouts.perform("list");
+                            }
                         }
                         Repeater {
                             model: mixer.gearDrawerOpen ? Gear.entries : []
@@ -281,10 +296,21 @@ PanelWindow {
                             }
                         }
                     }
+                    ApolloMixerCordLayoutsPane {
+                        id: layoutsPane
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: gearDrawer.bottom
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        visible: mixer.layoutsOpen
+                        height: visible ? Math.min(parent.height * .44, implicitHeight + 7) : 0
+                        controller: mixer.cordLayouts
+                    }
                     ApolloMixerVolumePane {
                         id: outputPane
                         objectName: "apolloMixerVolumePane"
-                        anchors.top: gearDrawer.bottom
+                        anchors.top: layoutsPane.bottom
                         anchors.topMargin: 5
                         anchors.left: parent.left
                         anchors.right: parent.right

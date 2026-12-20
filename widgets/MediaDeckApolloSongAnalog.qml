@@ -6,6 +6,8 @@ import "MediaDeckCordGeometry.js" as Cord
 // belongs to the socket owner, never the ApolloSong gear instance.
 MediaDeckApolloSongCord {
     id: analog
+    layoutConnector: "analog"
+    layoutOccupant: row => registry?.reservedBy(row.id) || row.occupant || ""
     property var registry: null
     // The host provides the physical socket, not the cable's seat state.
     property var homeRow: null

@@ -2028,6 +2028,13 @@ PanelWindow {
     }
 
     ApolloSongGearWorkspace { id: apolloSongGear; deck: sharedMediaDock.systemMonitorDeck }
+    ApolloSongCordLayouts { id: apolloSongLayouts }
+    Binding {
+        target: sharedVolumeDock.mixerWindow
+        property: "cordLayouts"
+        when: !!target
+        value: apolloSongLayouts
+    }
     Connections {
         target: sharedVolumeDock.mixerWindow
         function onGearRequested(gearType, landing) {

@@ -1972,6 +1972,10 @@ PanelWindow {
         replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
         replayMeterPosition: replayOwner?.takePosition ?? 0
         recordSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
+        patchTicket: {
+            const source = patchSockets.audioSourceFor("px7:patch-1");
+            return source?.epoch ? JSON.stringify([source.wire,source.port,source.epoch]) : "";
+        }
         sourceSerial: {
             if (deck.transportMode === "mpris") {
                 const gain = deck.empressStream;
@@ -2840,18 +2844,21 @@ PanelWindow {
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
             if (!socket.visible) continue;
             const center = socket.x + socket.width / 2 + margins.left;
-            rows.push({id: socket.patchId, role: "unassigned", angle: 180,
+            rows.push({id: socket.patchId, role: socket === recorderTopPatchOne ? "in" : "unassigned", angle: 180,
+                audioSignal: socket === recorderTopPatchOne ? "stereo" : "", 
                 point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
                 jointPoint: paintedJackLip(socket),
                 visible: recorderControlsReady, occupant: ""});
         }
-        for (const socket of [mixerAuxOut, mixerCueOut]) {
+        for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut]) {
             if (!socket.visible) continue;
             const center = socket.x + socket.width / 2 + margins.left;
             rows.push({id: socket.patchId, role: "out", angle: 0,
+                audioSignal: socket === mixerMixOut ? "stereo" : "",
+                audioEpoch: socket === mixerMixOut ? deck.px6ChannelSurface?.audioOutputEpoch(socket.patchId) || "" : "",
                 point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
                 jointPoint: paintedJackLip(socket),
-                speakerLip: paintedJackLip(socket), visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
+                speakerLip: paintedJackLip(socket), visible: mixerControlsReady, speakerClear: socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
@@ -4003,6 +4010,14 @@ PanelWindow {
         channelIndex: 1 // LIB
     }
 
+    MixerBottomOutputCollar {
+        id: mixerMixOut
+        patchId: "px6:main-mix-out"
+        objectName: "mediaDeckPx6MainMixOutSocket"
+        accessibleLabel: "PX-6 MAIN MIX OUT"
+        channelIndex: 2
+    }
+
     component MixerBottomOutputCollar: HiFiJackFixedCollar {
         required property string patchId
         required property string accessibleLabel
@@ -4251,7 +4266,7 @@ PanelWindow {
         readonly property int thumbLeft: firstStop + stopSpacing * deck.recorderInputPosition - Math.floor(thumbWidth / 2)
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
-        Accessible.name: "PX-7 Record source: " + ["Microphone","Hi-Fi playback","PX-6 unavailable"][deck.recorderInputPosition]
+        Accessible.name: "PX-7 Record source: " + ["Microphone","Hi-Fi playback","Patch In"][deck.recorderInputPosition]
         Accessible.onPressAction: cycle()
 
         function pick(position) {
@@ -4713,7 +4728,7 @@ PanelWindow {
             && x + width / 2 + 11 * deck.sharedJackScale <= deckFrame.x
             && y + deck.dragScreenTop >= 0
         Accessible.role: Accessible.Graphic
-        Accessible.name: "PX-7 unassigned patch socket " + (ordinal + 1)
+        Accessible.name: ordinal === 0 ? "PX-7 RECORD IN" : "PX-7 unassigned patch socket " + (ordinal + 1)
     }
 
     // Same plug art; this jack opens only the saved-take player's output picker.
@@ -6797,7 +6812,7 @@ PanelWindow {
                         font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelInputScreen.width * 0.063)))
                     }
                     Repeater {
-                        model: ["MICROPHONE", "HI-FI PLAYBACK", "PX-6 // NO AUDIO"]
+                        model: ["MICROPHONE", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
                         delegate: Rectangle {
                             id: inputChoice
                             required property int index

@@ -56,15 +56,12 @@ PanelWindow {
             && point.x >= 0 && point.y >= 0 && point.x < paintScreen.width && point.y < paintScreen.height;
     }
     readonly property bool launcherCordFromTop: widgetId === "cherry"
-    readonly property point launcherCordAxis: Qt.point(0, launcherCordFromTop ? -1 : 1)
-    readonly property point launcherRetreat: {
-        if (!launcherOnDeckScreen) return Qt.point(-1, -1);
-        const face = launcherFace;
-        const mouth = launcherCordFromTop ? Cord.launcherTopMouth(face, launcherScreen)
-            : Cord.launcherMouth(face, {x: face.x + face.width / 2,
-            y: face.y + face.height}, launcherScreen, true);
-        return mouth ? Qt.point(mouth.point.x, mouth.point.y) : Qt.point(-1, -1);
-    }
+    readonly property var idleLauncherMouth: launcherOnDeckScreen
+        ? Cord.launcherMouth(launcherFace, null, launcherScreen, launcherCordFromTop ? "top" : "") : null
+    readonly property point launcherCordAxis: idleLauncherMouth
+        ? Qt.point(idleLauncherMouth.outward.x, idleLauncherMouth.outward.y) : Qt.point(0, 1)
+    readonly property point launcherRetreat: idleLauncherMouth
+        ? Qt.point(idleLauncherMouth.point.x, idleLauncherMouth.point.y) : Qt.point(-1, -1)
 
     // Position only from the host's actual face. Do not grow, move or add
     // input to its panel. Near an output boundary, use the other side.
@@ -263,6 +260,11 @@ PanelWindow {
     readonly property var cord: {
         if (speakerOutput || detachedMicrophone || !cordRetained) return null;
         let first = output.cordEnd, second = tail.cordEnd;
+        if (!hostVisible && output.attached && !output.pressed && !output.pulled && second && launcherOnDeckScreen) {
+            const mouth = Cord.launcherMouth(launcherFace, second.point, launcherScreen,
+                launcherCordFromTop ? "top" : "");
+            if (mouth) first = {point: mouth.point, axis: mouth.outward};
+        }
         // A missing coordinate gets a short loose-looking end next to the
         // known end, never a different device or an interactive fake jack.
         if (!first && second && (output.isSeated || output.parkedHere || tail.parkedHere)) first = markUnknown(second);

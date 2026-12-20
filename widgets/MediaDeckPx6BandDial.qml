@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../components"
 
 Item {
@@ -69,43 +70,38 @@ Item {
                 strength: .12
                 mottleStrength: .018
             }
-            Item {
+            Shape {
+                id: marker
+                objectName: "mediaDeckPx6BandDialIndexInk"
                 anchors.fill: parent
                 rotation: dial.gain / dial.maxGain * 132
+                opacity: dial.inputAvailable ? 1 : .42
 
-                // One shallow circle and one radial index meeting it.
-                // This is a value marker, never a power control.
-                Rectangle {
-                    id: indexCircle
-                    objectName: "mediaDeckPx6BandDialCenterCut"
-                    x: (parent.width - width) / 2
-                    y: (parent.height - height) / 2
-                    width: Math.max(2.65, flatCap.width * .43)
-                    height: width
-                    radius: width / 2
-                    color: "#4a3e4e"
-                    border.color: "#302536"
-                    border.width: .65
-                }
-                Rectangle {
-                    objectName: "mediaDeckPx6BandDialIndexCut"
-                    x: (parent.width - width) / 2
-                    y: Math.max(.40, flatCap.height * .055)
-                    width: Math.max(1.50, flatCap.width * .15)
-                    height: Math.max(.8, indexCircle.y - y + .38)
-                    radius: .42
-                    color: "#302536"
-                    Rectangle {
-                        objectName: "mediaDeckPx6BandDialIndexInk"
-                        anchors.fill: parent
-                        anchors.topMargin: .26
-                        anchors.leftMargin: .22
-                        anchors.rightMargin: .22
-                        anchors.bottomMargin: .12
-                        radius: .22
-                        color: dial.accent
-                        opacity: dial.inputAvailable ? 1 : .42
+                readonly property real center: width / 2
+                readonly property real dotRadius: Math.max(1.325, width * .215)
+                readonly property real stemHalf: Math.max(.62, width * .067)
+                readonly property real stemTop: Math.max(.64, height * .074)
+                readonly property real joinY: height / 2
+                    - Math.sqrt(dotRadius * dotRadius - stemHalf * stemHalf)
+
+                // One contour, one ink: the stem opens straight into the
+                // circle, with no transverse stroke or dark center between them.
+                ShapePath {
+                    fillColor: dial.accent
+                    strokeWidth: -1
+                    startX: marker.center - marker.stemHalf
+                    startY: marker.stemTop
+                    PathLine { x: marker.center - marker.stemHalf; y: marker.joinY }
+                    PathArc {
+                        x: marker.center + marker.stemHalf
+                        y: marker.joinY
+                        radiusX: marker.dotRadius
+                        radiusY: marker.dotRadius
+                        useLargeArc: true
+                        direction: PathArc.Counterclockwise
                     }
+                    PathLine { x: marker.center + marker.stemHalf; y: marker.stemTop }
+                    PathLine { x: marker.center - marker.stemHalf; y: marker.stemTop }
                 }
             }
         }

@@ -3766,30 +3766,35 @@ PanelWindow {
 
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
-        model: 8
+        model: 12
         delegate: Item {
             id: recorderSlideLink
             required property int index
-            readonly property bool mixerSide: index >= 4
-            readonly property Item panel: mixerSide ? sideMixerReveal : rightSidePanel
-            readonly property int gap: mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
+            readonly property bool opticalSide: index >= 8
+            readonly property bool mixerSide: index >= 4 && !opticalSide
+            readonly property bool extendsRight: mixerSide || opticalSide
+            readonly property Item panel: opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
+            readonly property int gap: opticalSide ? deck.opticalRevealGap
+                : mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
+            readonly property real bodyTop: opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
+            readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
             readonly property bool lower: index % 4 >= 2
             readonly property bool companion: index % 2 === 1
             readonly property int mainThickness: 20
             readonly property int mainInset: 29
-            objectName: (mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
+            objectName: (opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
             readonly property int companionThickness: 8
             readonly property int pairGap: 7
             readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
-            x: (mixerSide ? panel.x - gap : panel.x + panel.width) - seatOverlap
-            y: panel.y + (!lower ? edgeInset : panel.height - edgeInset - height)
+            x: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
+            y: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - height)
             width: gap + seatOverlap * 2
             height: companion ? companionThickness : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
-            visible: panel.status === Loader.Ready && gap > 0
-                && panel.height >= 2 * (mainInset + mainThickness + pairGap + companionThickness) + 4
+            visible: (opticalSide ? panel.visible && !deck.opticalDetached : panel.status === Loader.Ready)
+                && gap > 0 && bodyHeight >= 2 * (mainInset + mainThickness + pairGap + companionThickness) + 4
             Rectangle {
                 x: 0
                 y: 2

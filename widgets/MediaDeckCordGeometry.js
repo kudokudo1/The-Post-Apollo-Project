@@ -4,13 +4,18 @@
 // coordinate space. A hidden end supplies a case-entry point instead.
 // A new loose mate hangs down from its real owner before it is ever
 // placed by hand. Choose an upward fallback only when the output ends.
-function looseHang(origin, screen, sleeve, span) {
+function looseHang(origin, screen, sleeve, span, straight = false) {
     if (!origin || !screen || ![origin.x,origin.y,screen.width,screen.height,sleeve,span].every(Number.isFinite)
             || origin.x < 0 || origin.y < 0 || screen.width < span+12 || screen.height < sleeve+12) return null;
     const gap = Math.max(18, span*.8), side = origin.x > screen.width/2 ? -1 : 1;
-    const x = Math.max(span/2+6, Math.min(screen.width-span/2-6, origin.x + side*gap));
+    const clampX = x => Math.max(span/2+6, Math.min(screen.width-span/2-6, x));
+    const x = clampX(origin.x + side*gap);
     const fall = Math.max(92, sleeve*2.6 + 34);
     const down = Math.min(screen.height-8, origin.y+fall);
+    // A known downward outlet can hang from its own centerline if both
+    // plug bodies and a short length of actual wire fit below it.
+    if (straight && down - origin.y >= sleeve * 2 + 10)
+        return {tip:{x:clampX(origin.x),y:Math.max(sleeve+6,down)}, angle:180};
     if (down-origin.y >= sleeve*.7 + 14)
         return {tip:{x,y:Math.max(sleeve+6,down)}, angle:180};
     return {tip:{x,y:Math.max(6,Math.min(screen.height-sleeve-6,origin.y-Math.max(26,sleeve*.6)))},angle:0};

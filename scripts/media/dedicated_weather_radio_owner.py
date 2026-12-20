@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import os
 from pathlib import Path
 import signal
@@ -57,10 +58,18 @@ class WeatherRadioController(MediaController):
     }
     guarded = frozenset(("select", "load", "play", "pause", "stop"))
 
-    def __init__(self, backend, gain, relay):
+    def __init__(self, backend, gain, relay, patch=None):
         super().__init__(backend=backend, dedicated_gain=gain, radio_relay=relay)
+        self.patch = patch
 
     def dispatch(self, op, args=None):
+        if op == "weather_deck_out":
+            if (self.patch is None or not isinstance(args, dict) or args.get("client") != CLIENT):
+                raise MediaBackendError("PATCH_UNAVAILABLE", "Start a fresh Weather WX patch owner explicitly")
+            try:
+                return self.patch.exchange({key: value for key, value in args.items() if key != "client"})
+            except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+                raise MediaBackendError("PATCH_UNAVAILABLE", str(error)) from error
         allowed = self.fields.get(op) if isinstance(op, str) else None
         if (allowed is None or not isinstance(args, dict) or args.get("client") != CLIENT
                 or set(args) - {"client"} - allowed):
@@ -146,7 +155,7 @@ class WeatherServer(HiFiServer):
         return client, address
 
 
-def run(name: str, serial: int) -> None:
+def run(name: str | None, serial: int | None, wx_patch=False) -> None:
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     info = runtime.lstat()
     if (runtime.resolve(strict=True) != runtime or not stat.S_ISDIR(info.st_mode)
@@ -159,18 +168,26 @@ def run(name: str, serial: int) -> None:
         (root / "music").mkdir()
         (root / "playlists").mkdir()
         config = root / CONFIG_NAME
-        config.write_text(dedicated_config(root, target=name, output_name=WEATHER_OUTPUT_NAME), encoding="utf-8")
-        config.chmod(0o600)
         base = {"PATH": "/usr/bin", "HOME": str(root), "XDG_RUNTIME_DIR": str(runtime),
                 "PIPEWIRE_RUNTIME_DIR": str(root), "PIPEWIRE_REMOTE": "pipewire-0",
                 "LC_ALL": "C.UTF-8"}
-        with pin_graph(runtime, root) as pidfd:
+        if wx_patch:
+            from hifi_weather_patch import WeatherPatch, WX_DECK_OUT
+            from hifi_deck_out import Graph, deck_bus, serial as graph_serial
+        with pin_graph(runtime, root) as pidfd, (deck_bus(Graph(base), bus_name=WX_DECK_OUT)
+                if wx_patch else nullcontext()) as provision:
+            if provision:
+                name, serial = WX_DECK_OUT, graph_serial(provision[0])
+            config.write_text(dedicated_config(root, target=name, output_name=WEATHER_OUTPUT_NAME), encoding="utf-8")
+            config.chmod(0o600)
             selected_sink(base, name, serial)
             mpd = subprocess.Popen([str(MPD), "--no-daemon", str(config)],
                 env=strict_mpd_env(root, serial, base, output_name=WEATHER_OUTPUT_NAME),
                 stdin=subprocess.DEVNULL)
-            relay = None
+            relay = route = None
             try:
+                if provision:
+                    route = WeatherPatch(Graph(base), *provision, mpd, runtime=runtime)
                 for _ in range(100):
                     if exited(pidfd) or mpd.poll() is not None:
                         raise RuntimeError("Weather Radio player or PipeWire stopped")
@@ -182,7 +199,7 @@ def run(name: str, serial: int) -> None:
                 gain = DedicatedHifiGain(root, mpd, target=name, output_name=WEATHER_OUTPUT_NAME)
                 backend = OwnedMpdBackend(gain, guarded_radio=True)
                 relay = RadioStreamRelay()
-                with WeatherServer(str(destination), WeatherRadioController(backend, gain, relay)) as server:
+                with WeatherServer(str(destination), WeatherRadioController(backend, gain, relay, route)) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
                     server.timeout = 0.20
@@ -190,6 +207,8 @@ def run(name: str, serial: int) -> None:
                     try:
                         while not exited(pidfd) and mpd.poll() is None:
                             server.handle_request()
+                            if route:
+                                route.tick()
                     finally:
                         try:
                             if owned_socket(destination) == identity:
@@ -197,6 +216,8 @@ def run(name: str, serial: int) -> None:
                         except FileNotFoundError:
                             pass
             finally:
+                if route is not None:
+                    route.unpatch()
                 if relay is not None:
                     relay.close()
                 if mpd.poll() is None:
@@ -211,11 +232,13 @@ def run(name: str, serial: int) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true", help="Explicit start; never enables Weather UI")
-    parser.add_argument("--sink-node", required=True)
-    parser.add_argument("--sink-serial", type=int, required=True)
+    parser.add_argument("--sink-node")
+    parser.add_argument("--sink-serial", type=int)
+    parser.add_argument("--px6-wx", action="store_true")
     args = parser.parse_args()
-    if not args.run:
-        parser.error("requires explicit --run with an exact user-selected output")
+    if (not args.run or (args.px6_wx and (args.sink_node is not None or args.sink_serial is not None))
+            or (not args.px6_wx and (args.sink_node is None or args.sink_serial is None))):
+        parser.error("requires explicit --run and either --px6-wx or an exact user-selected output")
     os.umask(0o077)
 
     def stop(_signal, _frame):
@@ -223,7 +246,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.sink_node, args.sink_serial)
+        run(args.sink_node, args.sink_serial, args.px6_wx)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

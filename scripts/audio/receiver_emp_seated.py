@@ -26,9 +26,9 @@ from px6_speaker_session import exact_sink, LIVE_PREFIX
 
 RECEIVER = "post_apollo_receiver_emp_in"
 
-def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False, strip="emp"):
-    """Resolve only a pinned strip in the foreground speaker session."""
-    if strip not in ('emp', 'rad'):
+def exact_speaker_strip(entries, manifest, *, fixture=False, strip="emp"):
+    """Resolve only an exact strip and already-selected output in the owned speaker session."""
+    if strip not in ("emp", "rad", "wx"):
         raise ValueError('Unknown speaker strip')
     info = manifest.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
@@ -36,7 +36,7 @@ def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False, strip="e
     contract = json.loads(manifest.read_text())
     prefix = PREFIX if fixture else LIVE_PREFIX
     if contract.get("version") != 1 or contract.get("prefix") != prefix or not contract.get("output"):
-        raise ValueError("Choose an explicit PX-6 speaker before seating EMP")
+        raise ValueError("Choose an explicit PX-6 speaker before patching")
     chosen = exact_sink(entries, int(contract["output"]), fixture=fixture)
     emp = sink(entries, prefix + strip)
     mix = sink(entries, prefix + "speaker")
@@ -44,7 +44,7 @@ def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False, strip="e
     def pin(entry, ticket):
         return signature(entry) == (ticket["id"], int(ticket["serial"]))
     if not pin(emp, contract["inputs"][strip]) or not pin(levels, contract["strips"][strip]):
-        raise ValueError("The exact PX-6 EMP strip changed")
+        raise ValueError("The exact PX-6 speaker strip changed")
     channel = node(entries, prefix + strip + "-capture", "Stream/Input/Audio")
     last_capture = node(entries, prefix + "speaker-device-capture", "Stream/Input/Audio")
     last_send = node(entries, prefix + "speaker-device-send", "Stream/Output/Audio")
@@ -60,8 +60,13 @@ def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False, strip="e
     wired(levels, mix)
     wired(mix, last_capture, monitor=True)
     wired(last_send, chosen)
-    return emp, (signature(receiver), signature(emp), signature(channel), signature(levels),
+    return emp, (signature(emp), signature(channel), signature(levels),
                  signature(mix), signature(last_capture), signature(last_send), signature(chosen))
+
+
+def exact_speaker_bridge(entries, receiver, manifest, *, fixture=False, strip="emp"):
+    target, proof = exact_speaker_strip(entries, manifest, fixture=fixture, strip=strip)
+    return target, (signature(receiver), *proof)
 
 
 class EmpSeat:

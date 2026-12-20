@@ -6,7 +6,8 @@ Scope {
     id: patch
     required property string libraryPeer
     property bool radio: false
-    readonly property string label: radio ? "RADIO → PX-6 RAD" : "DECK OUT"
+    property bool weather: false
+    readonly property string label: weather ? "WEATHER → PX-6 WX" : radio ? "RADIO → PX-6 RAD" : "DECK OUT"
     required property bool open
     required property bool mayAttach
     property string socket: ""
@@ -19,7 +20,7 @@ Scope {
     property int ticket: 0
     function request(destination) {
         if (!open || !patch.mayAttach || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(libraryPeer)) return false;
-        if (!/^receiver:in-[1-4]$/.test(destination)) return false;
+        if (weather ? destination !== "px6:wx-in" : !/^receiver:in-[1-4]$/.test(destination)) return false;
         patch.clear();
         socket = destination;
         leasePeer = libraryPeer;
@@ -33,13 +34,14 @@ Scope {
         worker.failureReported = false;
         const args = ["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/hifi_deck_out_lease.py"), leasePeer, socket];
-        if (radio) args.push("--radio");
+        if (weather) args.push("--weather");
+        else if (radio) args.push("--radio");
         worker.exec(args);
     }
     function seatIdentity() {
         if (!confirmed || !socket || !leasePeer || leasePeer !== libraryPeer
                 || !worker.running || worker.ticket !== ticket) return null;
-        return {owner: radio ? "radio-deck-out" : "library-deck-out", socket, epoch: ticket, peer: leasePeer};
+        return {owner: weather ? "weather-wx" : radio ? "radio-deck-out" : "library-deck-out", socket, epoch: ticket, peer: leasePeer};
     }
     function matchesSeat(expected) {
         const now = seatIdentity();
@@ -79,7 +81,7 @@ Scope {
                 } else if ((report.state === "linked" || report.state === "waiting")
                            && report.socket === patch.socket && (patch.open || patch.confirmed)) {
                     patch.confirmed = true;
-                    patch.status = report.state === "linked" ? patch.label + " / RECEIVER " + patch.socket.slice(-1)
+                    patch.status = report.state === "linked" ? patch.label + (patch.weather ? " / CONNECTED" : " / RECEIVER " + patch.socket.slice(-1))
                         : patch.label + " / PATCHED · WAITING FOR PLAYBACK";
                 } else {
                     patch.clear();

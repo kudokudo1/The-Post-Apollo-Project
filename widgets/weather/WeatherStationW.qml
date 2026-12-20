@@ -36,6 +36,8 @@ PanelWindow {
     })
     readonly property var weatherRadioStatus: ownedWeatherRadio.deckObservation
     readonly property QtObject weatherRadioTransport: ownedWeatherRadio.deckControlPort
+    function attachVerifiedWeatherWx() { return ownedWeatherRadio.attachWxPatch(); }
+    function detachVerifiedWeatherWx() { return ownedWeatherRadio.detachWxPatch(); }
 
     // Verify the Weather-owned playback node against its controller peer.
     // Watching the graph does not open an audio capture or make a new route.

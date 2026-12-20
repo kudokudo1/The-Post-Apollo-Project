@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "HifiSetupPolicy.js" as OutputPolicy
+import "../../widgets" as SharedWidgets
 
 // One instance belongs to WeatherStationW, not either transient radio view.
 Item {
@@ -17,6 +18,30 @@ Item {
     property string message: "CHOOSE A WEATHER STATION"
     readonly property bool busy: pending !== "" || phase === "starting"
     readonly property bool ready: phase === "ready"
+    property bool wxRequested: false
+    readonly property bool canStartWxPatch: !busy && !ready && !owner.running && !peer
+    readonly property string wxPatchStatus: wxLease.status
+    readonly property bool wxPatchReady: ready && wxRequested && owner.running
+    SharedWidgets.MediaDeckLibraryDeckOut {
+        id: wxLease
+        weather: true
+        open: radio.wxPatchReady
+        libraryPeer: radio.wxPatchReady ? radio.peer : ""
+        mayAttach: open
+    }
+    function attachWxPatch() {
+        if (!wxPatchReady || wxLease.socket) return false;
+        return wxLease.request("px6:wx-in");
+    }
+    function detachWxPatch() {
+        if (!wxLease.socket) return false;
+        wxLease.clear();
+        return true;
+    }
+    function startWxPatch() {
+        if (!canStartWxPatch) return false;
+        return startOwner(["--px6-wx"], true);
+    }
     readonly property var loaded: snapshot?.loaded ?? null
     readonly property var browse: snapshot?.browse ?? null
     readonly property var selection: snapshot?.selection ?? null
@@ -118,11 +143,15 @@ Item {
         if (phase === "ready" || owner.running || busy) return false;
         const tuple = OutputPolicy.outputTuple(node);
         if (!tuple) return false;
+        return startOwner(["--sink-node", tuple.name, "--sink-serial", tuple.serial], false);
+    }
+    function startOwner(args, wx) {
         separate = true;
         phase = "starting";
+        wxRequested = wx;
         errorText = "";
         owner.command = ["/usr/bin/python3", "-B", paths("dedicated_weather_radio_owner.py"),
-                         "--run", "--sink-node", tuple.name, "--sink-serial", tuple.serial];
+                         "--run"].concat(args);
         owner.running = true;
         startup.restart();
         return true;
@@ -248,6 +277,7 @@ Item {
         onExited: {
             startup.stop();
             radio.peer = "";
+            radio.wxRequested = false;
             radio.snapshot = null;
             radio.gain = null;
             radio.phase = "unavailable";

@@ -109,7 +109,7 @@ class Graph:
 @contextmanager
 def deck_bus(graph, *, bus_name=DECK_OUT):
     """A separate, non-lingering lossless stereo sink; never set a default."""
-    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out"):
+    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx"):
         raise ValueError("Unknown managed Deck Out bus")
     if any(props(item).get("node.name") == bus_name for item in graph.snapshot()):
         raise ValueError("Deck Out bus name is already in use")
@@ -163,6 +163,9 @@ class LibraryDeckOut:
     def status(self):
         return {"state": self.state, "socket": self.target[0] if self.target else ""}
 
+    def target_sink(self, items, socket_id):
+        return sink(items, self.names[socket_id])
+
     def attach(self, socket_id, ticket):
         if (not isinstance(socket_id, str) or socket_id not in self.names
                 or not isinstance(ticket, str) or not re.fullmatch(r"[0-9a-f]{32}", ticket)):
@@ -170,7 +173,7 @@ class LibraryDeckOut:
         if self.lease is not None:
             raise ValueError("Unplug the previous Deck Out connection first")
         items = self.graph.snapshot()
-        target = sink(items, self.names[socket_id])
+        target = self.target_sink(items, socket_id)
         ports = audio_ports(items, target, "in")
         if any(edge[1] in {p["id"] for p in ports.values()} for edge in connections(items)):
             raise ValueError("Receiver stereo input is already occupied")
@@ -200,7 +203,7 @@ class LibraryDeckOut:
 
     def plan(self, items):
         bus = sink(items, self.bus_name)
-        target = sink(items, self.names[self.target[0]])
+        target = self.target_sink(items, self.target[0])
         if (serial(bus) != serial(self.bus) or not process_client(items, bus, self.bus_owner.pid)
                 or self.bus_owner.poll() is not None or self.mpd.poll() is not None
                 or serial(target) != self.target[1]):

@@ -50,6 +50,8 @@ MediaDeckApolloSongCord {
     drawDepth: JackDimensions.barrelLength - 5
     artPivot: 0
     artAngleOffset: 0
+    // Cover the fractional bevel with the entire welded head and join.
+    seatedArtInset: .55
     firstLooseAngle: 0
     secondLooseAngle: 0
     minimumScale: .24
@@ -126,9 +128,7 @@ MediaDeckApolloSongCord {
         Item {
             id: sleeve
             MediaDeckMovingCableHead {
-                // Cover the fractional painted collar bevel, without moving
-                // either the typed seat or the fixed metal ring.
-                tip: Qt.point(sleeve.width / 2, sleeve.parent.pinSeated ? -.55 * sleeve.parent.connectorScale : 0)
+                tip: Qt.point(sleeve.width / 2, 0)
                 angle: 0
                 barrelScale: sleeve.parent.connectorScale
                 tipVisible: !sleeve.parent.pinSeated

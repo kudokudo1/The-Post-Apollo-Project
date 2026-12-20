@@ -91,7 +91,7 @@ MediaDeckApolloSongCord {
             // A thin bevel is split across two raster surfaces. Without
             // a little more settled overlap both transparent edge samples
             // reveal the desktop even though the ideal paths touch.
-            extraSeatedOverlap: verticalSidecar && row.jointPoint ? 1.25 : 0,
+            extraSeatedOverlap: verticalSidecar && row.jointPoint ? 1.25 + (row.seatedBodyDepth ?? 0) : 0,
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }

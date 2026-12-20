@@ -125,18 +125,45 @@ test("a missing visual mate makes a bounded point, never a guessed socket", () =
 
 test("first Weather grab retains visual refuge without reopening its provider", () => {
     const source = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckSystemMonitorLead.qml"), "utf8");
-    const expr = source.split("readonly property var weatherHeldEnd: ")[1]
-        .split("\n    readonly property point destinationPoint:")[0];
+    const expr = source.split("readonly property var hiddenHeldEnd: ")[1]
+        .split("\n    readonly property var tuckedEdge:")[0];
     const route = new Function("weatherLink","sourceVisible","sourcePlugInHand","sourcePlugLoose","directRoute","hasFit","fitRetreat",
-        "homeAvailable","pointOnSource","targetRetreat","CordGeometry","sourcePoint","sourceScreen","Qt","return "+expr);
+        "homeAvailable","pointOnSource","targetRetreat","CordGeometry","sourcePoint","sourceScreen","Qt","mixerGrip","mixerPlugPulled","return "+expr);
     const src=p(500,100), dock=p(420,58), fit={point:p(200,210),axis:p(1,0)};
     const testRoute=(held,fitRoute,available,validHome,parked=false)=>route(true,true,held,parked,false,!!fitRoute,fitRoute,available,
-        ()=>validHome,dock,context,src,{width:1366,height:980},{point:p});
+        ()=>validHome,dock,context,src,{width:1366,height:980},{point:p},{parked:false,launcherParked:false},false);
     assert.equal(testRoute(false,null,true,true),null);
     near(testRoute(true,null,true,true).point,dock);
     near(testRoute(false,null,true,true,true).point,dock);
     assert.equal(testRoute(true,fit,true,true),fit);
     near(testRoute(true,null,false,true).point,p(514,124)); // occupied home is not an alternate target
+});
+
+test("tucked PX-6 preserves real targets without creating a new handle", () => {
+    const overlay = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckSystemMonitorLead.qml"), "utf8");
+    const deck = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckW.qml"), "utf8");
+    const edgeExpr = overlay.split("readonly property var tuckedEdge: ")[1]
+        .split("\n    readonly property point destinationPoint:")[0];
+    const edge = new Function("tuckedSource","directRoute","hasFit","homeAvailable","fallbackPoint","sourceScreen","sourcePoint","Qt","return "+edgeExpr);
+    const run = (tucked, direct, fit, available, fallback) =>
+        edge(tucked,direct,fit,available,p(fallback,20),{width:1200},p(800,220),{point:p});
+    near(run(true,false,false,true,-1).point,p(1199,220));
+    assert.equal(run(true,false,false,true,900),null);
+    assert.equal(run(true,false,true,true,-1),null);
+    assert.equal(run(true,false,false,false,-1),null);
+    assert.equal(run(false,false,false,true,-1),null);
+    const tuckedSeat = overlay.split("readonly property bool tuckedRemoteSeat: ")[1]
+        .split("\n    readonly property bool directRoute:")[0];
+    const realMate = new Function("tuckedSource","mixerPlugPulled","mixerGrip","pointOnSource","return "+tuckedSeat);
+    const mate = (lamp, parked, pulled) => realMate(true,pulled,{launcherParked:lamp,parked,
+        launcherSeat:p(100,100),beltSeat:p(130,130)},q=>q.x>=0);
+    assert.ok(mate(true,false,false) && mate(false,true,false) && mate(false,false,true));
+    assert.equal(mate(false,false,false),false);
+    assert.match(overlay,/sourceVisible \|\| tuckedSource/);
+    assert.match(overlay,/!canReach && !tuckedSource/);
+    assert.match(deck,/if \(patchSockets\.hasFit\(name\)\) return patchSockets\.retreatFor\(name\)/);
+    assert.match(deck,/!mixerExposed && recorderExposed[\s\S]*?mixerSeamPoint/);
+    assert.match(deck,/!mixerExposed && receiverExposed[\s\S]*?mixerSeamPoint/);
 });
 
 test("Deck Out's first grab and App Control's visual layer are independent of route authorization", () => {

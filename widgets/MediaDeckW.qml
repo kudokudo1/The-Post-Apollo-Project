@@ -51,6 +51,24 @@ PanelWindow {
     readonly property point systemMonitorLeadMouthPoint: systemMonitorJackPoint.x < 0
         ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
             systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
+    // The audio connector remains associated with its mate while PX-6
+    // retracts. This is a case edge, never a registered drop target.
+    function mixerLeadRetreat(name, y, retiring) {
+        if (!menuOpen) return null;
+        if (patchSockets.hasFit(name)) return patchSockets.retreatFor(name);
+        if (!retiring) return null;
+        const seam = mixerSeamPoint(y);
+        return {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
+            axis: Qt.point(1, 0)};
+    }
+    readonly property var systemMonitorLeadRetreat: systemMixerAvailable
+        ? mixerLeadRetreat(mixerTopJack.objectName,
+            mixerTopJack.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor,
+            systemMonitorLeadMouthPoint.x < 0 && !sideMixerOpen) : null
+    readonly property var weatherRadioLeadRetreat: weatherRadioJack
+        ? mixerLeadRetreat(weatherRadioJack.objectName,
+            weatherRadioJack.y + (mixerTopJack.cordLength + 1) * weatherRadioJackScale,
+            weatherRadioLeadMouthPoint.x < 0 && !sideMixerOpen) : null
     property var systemExternalCordAction: null
     property var weatherExternalCordAction: null
     function externalCordActionFor(name) {
@@ -4971,6 +4989,11 @@ PanelWindow {
         return floating ? point : Qt.point(Math.max(deckFrame.x + deckFrame.width - 8, point.x), point.y);
     }
 
+    function mixerSeamPoint(y) {
+        return Qt.point(deckFrame.x + deckFrame.width - 7,
+            Math.max(deckFrame.y + 13, Math.min(deckFrame.y + deckFrame.height - 13, y)));
+    }
+
     // Pick a point on the actual Hi-Fi case, not the window bounds.
     // The endpoint sits just under the lip so the chassis occludes the cut.
     function nearestCableSeam(p) {
@@ -5075,6 +5098,9 @@ PanelWindow {
             }
             if (!mixerExposed && patchSockets.hasFit("mediaDeckPx6TopInputPlug_4"))
                 return deck.leadIntoMissingFit("mediaDeckPx6TopInputPlug_4", from, fromAxis);
+            if (!mixerExposed && recorderExposed)
+                return CordGeometry.svg(CordGeometry.solve(from, fromAxis,
+                    deck.mixerSeamPoint(mixerY), Qt.point(1, 0)));
             if (!recorderExposed)
                 return patchSockets.hasFit(recorderTopJack.objectName)
                     ? deck.leadIntoMissingFit(recorderTopJack.objectName, to, toAxis)
@@ -5154,6 +5180,9 @@ PanelWindow {
                     return deck.leadIntoMissingFit(sourcePlugName, to, toAxis);
                 if (!mixerExposed && patchSockets.hasFit(targetPlugName))
                     return deck.leadIntoMissingFit(targetPlugName, from, fromAxis);
+                if (!mixerExposed && receiverExposed)
+                    return CordGeometry.svg(CordGeometry.solve(from, fromAxis,
+                        deck.mixerSeamPoint(rest.y), Qt.point(1, 0)));
                 if (tuckedAtMixerCrease) {
                     // A fixed mouth under the case lip, not a path to the
                     // collapsed jack's coordinates.

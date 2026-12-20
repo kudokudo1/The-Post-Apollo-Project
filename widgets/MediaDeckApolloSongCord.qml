@@ -53,7 +53,29 @@ PanelWindow {
     property var allowDrop: null
     signal cableHeadMoved(string head, var evidence)
     signal cableHeadReleased(string head, string socket, bool launcherPickup, var evidence)
-    Timer { id: cordTrace; interval: 760 }
+    Timer {
+        id: cordTrace
+        interval: 760
+        property string boundSocket: ""
+        property string boundHead: ""
+    }
+    function traceHeadAt(socket) {
+        if (!cordsVisible || !route || captured || !a.hasClaim || !b.hasClaim || !socket) return "";
+        if (a.socketKey === socket && b.socketKey !== socket) return a.headId;
+        if (b.socketKey === socket && a.socketKey !== socket) return b.headId;
+        return "";
+    }
+    function traceFittedSocket(socket) {
+        const head = traceHeadAt(socket);
+        if (!head) return false;
+        cordTrace.boundSocket = socket;
+        cordTrace.boundHead = head;
+        cordTrace.restart();
+        return true;
+    }
+    function clearFittedTrace() {
+        if (cordTrace.boundSocket) cordTrace.stop();
+    }
     function middleAvailable(own, mate) {
         return cordsVisible && !captured && own.visible && mate.visible
             && (own.hasClaim || mate.hasClaim);
@@ -64,7 +86,11 @@ PanelWindow {
             const p = Qt.point(own.tail.x + own.axis.x * (own.sleeveLength + 18),
                 own.tail.y + own.axis.y * (own.sleeveLength + 18));
             mate.reelNear(p);
-        } else if (own.hasClaim && mate.hasClaim) cordTrace.restart();
+        } else if (own.hasClaim && mate.hasClaim) {
+            cordTrace.boundSocket = "";
+            cordTrace.boundHead = "";
+            cordTrace.restart();
+        }
     }
     property var initialA: null
     property var initialB: null
@@ -300,7 +326,9 @@ PanelWindow {
         run: Cord.svg(lead.route,x,y)
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
-        traceMagenta: cordTrace.running || (lead.traceRequested && a.hasClaim && b.hasClaim)
+        traceMagenta: (cordTrace.running && (!cordTrace.boundSocket
+                || lead.traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
+            || (lead.traceRequested && a.hasClaim && b.hasClaim)
         hiddenByCase: !a.pulled && !b.pulled && a.hasClaim && b.hasClaim && lead.routeOccluder.width > 0
             ? Qt.rect(lead.routeOccluder.x - x, lead.routeOccluder.y - y,
                 lead.routeOccluder.width, lead.routeOccluder.height) : Qt.rect(0, 0, 0, 0)

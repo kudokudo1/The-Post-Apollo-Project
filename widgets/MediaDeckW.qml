@@ -8569,6 +8569,16 @@ PanelWindow {
                     luminousCut: true
                 }
 
+                MediaDeckReceiverTraceControls {
+                    anchors { top: parent.top; right: parent.right }
+                    width: Math.min(178, Math.max(0, parent.width - 105))
+                    height: Math.min(21, parent.height)
+                    visible: width >= 132 && height >= 18
+                    ready: deck.menuOpen && deck.receiverReveal >= .995
+                    registry: deck.patchRegistry
+                    output: deck.screen
+                }
+
                 GohuText {
                     objectName: "mediaDeckReceiverPatchStatus"
                     anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }

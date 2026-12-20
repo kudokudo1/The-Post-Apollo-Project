@@ -168,6 +168,22 @@ QtObject {
             return old;
         return next;
     }
+    // One held-contact solver for all analog owners. The caller supplies
+    // its coordinate space and may constrain the guide to its exact home.
+    // No reservation or audio may be touched here before accepted release.
+    function stepGrab(previous, delta, pointer, options) {
+        const motion = followMotion(previous, delta);
+        const freeTip = options.rigidTip ?? tipForNeck(pointer, motion.angle, options.depth);
+        const guide = options.guidedHome !== undefined ? options.guidedHome
+            : options.canFit ? approach(options.plug, pointer, freeTip, options.home,
+                options.previousGuide, options.kind) : null;
+        const angle = guidedAngle(motion.angle, guide, pointer, freeTip);
+        return {motion, guide, angle, contact: options.rigidTip ?? tipForNeck(pointer, angle, options.depth)};
+    }
+    function grabCandidate(plug, contact, limit, kind, enabled) {
+        return enabled ? nearest(plug, contact, contact, limit, kind) : null;
+    }
+
     function guidedAngle(motionAngle, guide, pointer, tip) {
         if (!guide) return motionAngle;
         const fraction = Math.max(0, Math.min(1, (58 - proximity(guide, pointer, tip)) / 44));

@@ -285,7 +285,14 @@ PanelWindow {
         const mouth = Qt.point(face.x + face.width / 2, face.y + face.height);
         return face.width >= 16 && face.height > 0 && pointOnSource(mouth) ? mouth : Qt.point(-1, -1);
     }
+    readonly property var weatherHeldEnd: weatherLink && sourceVisible && (sourcePlugInHand || sourcePlugLoose) && !directRoute
+        ? hasFit && fitRetreat ? fitRetreat
+            : !hasFit && homeAvailable && pointOnSource(targetRetreat)
+                ? {point: targetRetreat, axis: Qt.point(0, 1)}
+                : CordGeometry.unknownEnd(sourcePoint, sourceScreen.width, sourceScreen.height)
+        : null
     readonly property point destinationPoint: directRoute ? movingMixerMouth
+        : weatherHeldEnd ? Qt.point(weatherHeldEnd.point.x, weatherHeldEnd.point.y)
         : hasFit ? fitRetreat?.point ?? Qt.point(-1, -1) : fallbackPoint
     readonly property bool canReach: sourceVisible && destinationPoint.x >= 0
 
@@ -355,7 +362,7 @@ PanelWindow {
                     destinationJoin, overlay.plugAxis)
                 : overlay.canReach ? CordGeometry.solve(sourceJoin, overlay.sourceAxis, destinationJoin,
                     overlay.directRoute ? overlay.plugAxis
-                        : overlay.fitRetreat?.axis ?? overlay.providerDockMouth?.outward ?? Qt.point(0, 1)) : null)
+                        : overlay.weatherHeldEnd?.axis ?? overlay.fitRetreat?.axis ?? overlay.providerDockMouth?.outward ?? Qt.point(0, 1)) : null)
         readonly property var extents: CordGeometry.bounds(geometry, 8 + 3 * Math.max(startScale, endScale))
         x: extents.x
         y: extents.y
@@ -496,18 +503,20 @@ PanelWindow {
             const patch = overlay.patchRegistry;
             let contact = next, angle = 90;
             if (patch && motion) {
-                motion = patch.followMotion(motion, delta);
-                const freeTip = patch.tipForNeck(pointer, motion.angle, neckDepth);
-                guide = patch.approach(overlay.plugKey, pointer, freeTip, patch.current(overlay.socketKey),
-                    guide, "cable");
-                angle = patch.guidedAngle(motion.angle, guide, pointer, freeTip);
-                contact = patch.tipForNeck(pointer, angle, neckDepth);
+                const state = patch.stepGrab(motion, delta, pointer, {
+                    depth: neckDepth, plug: overlay.plugKey, home: patch.current(overlay.socketKey),
+                    previousGuide: guide, kind: "cable", canFit: true
+                });
+                motion = state.motion;
+                guide = state.guide;
+                angle = state.angle;
+                contact = state.contact;
             }
             const atHome = overlay.mixerOnSource && overlay.homeAvailable
                 && (Math.hypot(contact.x - socket.x, contact.y - socket.y) <= 9
                     || Math.hypot(pointer.x - socket.x, pointer.y - socket.y) <= 9
                     || Math.hypot(next.x - socket.x, next.y - socket.y) <= 9);
-            magnet = atHome ? null : patch?.nearest(overlay.plugKey, contact, contact, 14, "cable") ?? null;
+            magnet = patch?.grabCandidate(overlay.plugKey, contact, 14, "cable", !atHome) ?? null;
             nativeSeat = next;
             handPointer = pointer;
             neckGuideActive = !!patch;

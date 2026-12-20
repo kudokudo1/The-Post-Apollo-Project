@@ -216,11 +216,7 @@ PanelWindow {
     readonly property bool cordRetained: !!paintScreen && (shown || launcherVisible
         || output.parkedHere || tail.parkedHere || output.hasForeignSeat || tail.hasForeignSeat)
     function markUnknown(known) {
-        const p = known.point;
-        const dy = p.y + 30 < paintScreen.height ? 24 : -24;
-        const dx = p.x + 22 < paintScreen.width ? 14 : -14;
-        const point = Qt.point(p.x + dx, p.y + dy);
-        return onPaintScreen(point) ? {point, axis: Qt.point(0, dy > 0 ? -1 : 1)} : null;
+        return Cord.unknownEnd(known.point, paintScreen?.width, paintScreen?.height);
     }
     readonly property var cord: {
         if (speakerOutput || !cordRetained) return null;
@@ -424,18 +420,20 @@ PanelWindow {
             let probe = pulledSeat;
             if (!microphone && !speaker && motion) {
                 handPointer = confined(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
-                motion = tracker.followMotion(motion, delta);
-                const freeTip = tracker.tipForNeck(handPointer, motion.angle, neckDepth);
-                guide = bay.registry?.approach(plugId, handPointer, freeTip, homeRow, guide, "cable") ?? null;
-                aimTarget = tracker.guidedAngle(motion.angle, guide, handPointer, freeTip);
-                probe = tracker.tipForNeck(handPointer, aimTarget, neckDepth);
+                const state = tracker.stepGrab(motion, delta, handPointer, {
+                    depth: neckDepth, plug: plugId, home: homeRow, previousGuide: guide,
+                    kind: "cable", canFit: !!bay.registry
+                });
+                motion = state.motion;
+                guide = state.guide;
+                aimTarget = state.angle;
+                probe = state.contact;
             }
             const away = Math.hypot(delta.x, delta.y) > 11;
             const returning = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x, pulledSeat.y - homeRow.point.y) <= 13;
             homePreview = returning && !microphone && !speaker ? homeRow : null;
-            magnet = away && !returning ? bay.registry?.nearest(plugId, probe, probe, 13,
-                fitKind) ?? null : null;
+            magnet = bay.registry?.grabCandidate(plugId, probe, 13, fitKind, away && !returning) ?? null;
         }
         onPullEnded: (position,dropped) => {
             if (bay.capturedHead === head) bay.capturedHead = null;

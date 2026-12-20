@@ -166,3 +166,17 @@ function inlineMount(route, fromStart = 32, minLength = 40) {
     const dx = hit.b.x - hit.a.x, dy = hit.b.y - hit.a.y;
     return {x: hit.a.x + t * dx, y: hit.a.y + t * dy, angle: Math.atan2(dy, dx) * 180 / Math.PI};
 }
+
+// A short visual marker for a remote end with no verified coordinate.
+// Never a socket, claim, or hit target.
+function unknownEnd(known, width, height, left = 0, top = 0) {
+    if (!known || !Number.isFinite(known.x) || !Number.isFinite(known.y)
+            || !(width > 0 && height > 0)) return null;
+    const right = left + width, bottom = top + height;
+    if (known.x < left || known.y < top || known.x >= right || known.y >= bottom) return null;
+    const dx = known.x + 22 < right ? 14 : -14;
+    const dy = known.y + 30 < bottom ? 24 : -24;
+    const point = {x: known.x + dx, y: known.y + dy};
+    return point.x >= left && point.y >= top && point.x < right && point.y < bottom
+        ? {point, axis: {x: 0, y: dy > 0 ? -1 : 1}} : null;
+}

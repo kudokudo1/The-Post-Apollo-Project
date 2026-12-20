@@ -112,3 +112,70 @@ test("a loose launcher tail stays short and uses the side when the bottom is cli
     assert.ok(low.b.x > low.a.x && low.b.y < low.a.y && low.b.y < screen.height);
     assert.equal(context.launcherTail({x:90,y:8,width:0,height:0},screen),null);
 });
+
+test("a missing visual mate makes a bounded point, never a guessed socket", () => {
+    const unknown = context.unknownEnd(p(400, 350), 800, 600);
+    near(unknown.point, p(414,374));
+    near(unknown.axis, p(0,-1));
+    near(context.unknownEnd(p(790,594),800,600).point,p(776,570));
+    assert.equal(context.unknownEnd(p(-1,0),800,600), null);
+    assert.equal(context.unknownEnd(p(10,10),undefined,600), null);
+    near(context.unknownEnd(p(400,350),800,600,-200,-100).point,p(414,374));
+});
+
+test("first Weather grab retains visual refuge without reopening its provider", () => {
+    const source = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckSystemMonitorLead.qml"), "utf8");
+    const expr = source.split("readonly property var weatherHeldEnd: ")[1]
+        .split("\n    readonly property point destinationPoint:")[0];
+    const route = new Function("weatherLink","sourceVisible","sourcePlugInHand","sourcePlugLoose","directRoute","hasFit","fitRetreat",
+        "homeAvailable","pointOnSource","targetRetreat","CordGeometry","sourcePoint","sourceScreen","Qt","return "+expr);
+    const src=p(500,100), dock=p(420,58), fit={point:p(200,210),axis:p(1,0)};
+    const testRoute=(held,fitRoute,available,validHome,parked=false)=>route(true,true,held,parked,false,!!fitRoute,fitRoute,available,
+        ()=>validHome,dock,context,src,{width:1366,height:980},{point:p});
+    assert.equal(testRoute(false,null,true,true),null);
+    near(testRoute(true,null,true,true).point,dock);
+    near(testRoute(false,null,true,true,true).point,dock);
+    assert.equal(testRoute(true,fit,true,true),fit);
+    near(testRoute(true,null,false,true).point,p(514,124)); // occupied home is not an alternate target
+});
+
+test("Deck Out's first grab and App Control's visual layer are independent of route authorization", () => {
+    const deck = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckW.qml"), "utf8");
+    const empress = fs.readFileSync(path.join(__dirname, "../../widgets/MediaDeckAppEmpressLead.qml"), "utf8");
+    assert.match(deck,/heldByOwner: plugDragLayer\.owner\?\.housing === hifiFreePlug/);
+    assert.match(deck,/fullScreenDraggedCord\.localLead === hifiDanglingLead && !!fullScreenDraggedCord\.run/);
+    assert.match(deck,/!deck\.hifiTailFits && !heldByOwner && !desktopPaint/);
+    assert.match(empress,/visualHandOrPark: appGrip\.pressed \|\| receiverGrip\.pressed/);
+    assert.match(empress,/parkedScreen === lead\.sourceScreen/);
+    assert.match(empress,/if \(!fullPatch \|\| !seatedForAudio \|\| !liveStream \|\| audioWorker\.running\) return false/);
+    assert.match(empress,/if \(!parked && lead\.fullPatch\) lead\.tryAudioReseat\(\)/);
+});
+
+test("stock/spawned, Weather, Deck Out and EMP use one held-contact solver", () => {
+    const names = ["MediaDeckWidgetPatchBay", "MediaDeckSystemMonitorLead", "MediaDeckW", "MediaDeckAppEmpressLead"];
+    const load = n => fs.readFileSync(path.join(__dirname, "../../widgets", n+".qml"),"utf8");
+    for (const item of names) assert.match(load(item),/\.stepGrab\(motion, delta,/);
+    for (const item of names.slice(0,3)) assert.match(load(item),/\.grabCandidate\(/);
+    assert.match(load("MediaDeckAppEmpressLead"),/guidedHome: homeGuide/);
+    const registry = load("MediaDeckVisualPatchRegistry");
+    const step = registry.split("function stepGrab")[1].split("    function guidedAngle")[0];
+    const home={id:"exact-home"};
+    let observations=[];
+    const functions={followMotion:()=>({angle:90}), tipForNeck:(_p,a,d)=>p(a,d),
+        approach:()=>{observations.push("foreign guide");return {id:"foreign"};},
+        guidedAngle:(_a,g)=>g?.id==="exact-home"?0:70,
+        nearest:()=>{observations.push("nearest");return {id:"foreign"};}};
+    const result=new Function(...Object.keys(functions),"function stepGrab"+step+";return {stepGrab,grabCandidate};")
+        (...Object.values(functions));
+    const exact=result.stepGrab({},p(6,8),p(70,30),{depth:38,guidedHome:home});
+    assert.equal(exact.angle,0);
+    near(exact.contact,p(0,38));
+    assert.deepEqual(observations,[]);
+    const common=result.stepGrab({},p(6,8),p(70,30),{depth:38,canFit:true});
+    assert.equal(common.guide.id,"foreign");
+    near(common.contact,p(70,38));
+    near(result.stepGrab({},p(6,8),p(70,30),{depth:38,rigidTip:p(10,50)}).contact,p(10,50));
+    assert.equal(result.grabCandidate("plug",common.contact,13,"cable",false),null);
+    assert.equal(result.grabCandidate("plug",common.contact,13,"cable",true).id,"foreign");
+    assert.deepEqual(observations,["foreign guide","nearest"]);
+});

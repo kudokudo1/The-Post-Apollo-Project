@@ -27,6 +27,20 @@ import "../services/time/MachineRestorePreviewPolicy.js" as MachineRestorePrevie
 PanelWindow {
     id: timew
 
+    // Passive ApolloSong socket; this does not mount or transfer data.
+    property real usbCPatchTopReservation: 0
+    readonly property var usbCPatchPort: ({
+        id: "time:usb-c",
+        connector: "usb-c",
+        point: screen ? Qt.point(screen.width - timew.width - timew.margins.right
+            + timewFrame.x + timeUsbC.x + timeUsbC.width / 2,
+            timew.margins.top + usbCPatchTopReservation
+            + timewFrame.y + timeUsbC.y + .7) : Qt.point(-1, -1),
+        outward: Qt.point(0, -1),
+        visible: !!screen && timeUsbC.visible,
+        screen: timew.screen
+    })
+
     property bool menuOpen: false
     property bool keyboardActive: true
     property bool relationshipFocusModeActive: false
@@ -2274,6 +2288,23 @@ PanelWindow {
         y: timew.frameTopInset
         width: timew.menuOpen ? timew.frameWidth : 0
         height: timew.menuOpen ? timew.frameHeight : 0
+    }
+
+    Image {
+        id: timeUsbC
+        objectName: "timeUsbCSocket"
+        parent: timewFrame
+        width: 28
+        height: width * 8 / 34
+        x: (timewFrame.width - width) / 2
+        y: -height + .15
+        z: 12
+        visible: timew.menuOpen && timewFrame.width >= width
+        enabled: false
+        source: "../assets/icons/hifi-usbc-receptacle.svg"
+        sourceSize: Qt.size(56, 14)
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Clock USB-C receptacle (visual only)"
     }
 
     SystemClock {

@@ -7,6 +7,35 @@ QtObject {
     property var rows: []
     property var reservations: ({})
 
+    // Audio uses accepted two-head claims, never an approach snap or cursor state.
+    property var audioCableClaims: ({})
+    function publishAudioCable(id, token, a, b) {
+        if (!id) return;
+        const prior = audioCableClaims[id];
+        if (!a || !b || a === b) {
+            if (prior?.token !== token) return;
+            const dropped = Object.assign({}, audioCableClaims);
+            delete dropped[id];
+            audioCableClaims = dropped;
+            return;
+        }
+        if (prior?.token === token && prior.a === a && prior.b === b) return;
+        audioCableClaims = Object.assign({}, audioCableClaims, {[id]:{token,a,b}});
+    }
+    function audioSourceFor(input) {
+        const receiver = current(input);
+        if (receiver?.role !== "in" || receiver?.audioSignal !== "stereo") return "";
+        const candidates = [];
+        for (const [wire,ends] of Object.entries(audioCableClaims)) {
+            const other = ends.a === input ? ends.b : ends.b === input ? ends.a : "";
+            const output = current(other);
+            if (output?.role === "out" && output?.audioSignal === receiver.audioSignal
+                    && /^[a-f0-9]{32}$/.test(output?.audioEpoch || ""))
+                candidates.push({wire,port:other,epoch:output.audioEpoch});
+        }
+        return candidates.length === 1 ? candidates[0] : null;
+    }
+
     function current(id) {
         if (!id) return null;
         const matches = rows.filter(s => s?.id === id);

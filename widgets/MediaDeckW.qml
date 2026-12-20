@@ -41,45 +41,8 @@ PanelWindow {
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
     signal systemMixerOpenRequested()
-    readonly property point systemMonitorJackPoint: plugEndpointVisible(mixerTopJack.objectName,
-        mixerTopJack.visible && mixerTopJack.x + mixerTopJack.width / 2 >= deckFrame.x + deckFrame.width)
-        && systemMixerAvailable
-        ? Qt.point(margins.left + mixerTopJack.x + mixerTopJack.width / 2 + plugDragOffset(mixerTopJack.objectName).x,
-            margins.top + mixerTopJack.y + mixerTopJack.scaleFactor + plugDragOffset(mixerTopJack.objectName).y) : Qt.point(-1, -1)
-    readonly property real systemMonitorJackScale: mixerTopJack.scaleFactor
-    readonly property string systemMonitorJackName: mixerTopJack.objectName
-    readonly property point systemMonitorLeadMouthPoint: systemMonitorJackPoint.x < 0
-        ? systemMonitorJackPoint : Qt.point(systemMonitorJackPoint.x,
-            systemMonitorJackPoint.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor)
-    // The audio connector remains associated with its mate while PX-6
-    // retracts. This is a case edge, never a registered drop target.
-    function mixerLeadRetreat(name, y, retiring) {
-        if (!menuOpen) return null;
-        if (patchSockets.hasFit(name)) return patchSockets.retreatFor(name);
-        if (!retiring) return null;
-        const seam = mixerSeamPoint(y);
-        return {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
-            axis: Qt.point(1, 0)};
-    }
-    readonly property var systemMonitorLeadRetreat: systemMixerAvailable
-        ? mixerLeadRetreat(mixerTopJack.objectName,
-            mixerTopJack.y + mixerTopJack.cordLength * mixerTopJack.scaleFactor,
-            systemMonitorLeadMouthPoint.x < 0 && !sideMixerOpen) : null
-    readonly property var weatherRadioLeadRetreat: weatherRadioJack
-        ? mixerLeadRetreat(weatherRadioJack.objectName,
-            weatherRadioJack.y + (mixerTopJack.cordLength + 1) * weatherRadioJackScale,
-            weatherRadioLeadMouthPoint.x < 0 && !sideMixerOpen) : null
-    property var systemExternalCordAction: null
-    property var weatherExternalCordAction: null
-    function externalCordActionFor(name) {
-        return name === mixerTopJack.objectName ? systemExternalCordAction
-            : name === weatherRadioJack?.objectName ? weatherExternalCordAction : null;
-    }
-    function retractExternalCordHead(name, point) {
-        return externalCordActionFor(name) ? internalCordAction.retractLooseTo(name, point) : false;
-    }
-    property bool systemMonitorLeadDrawn: false
-    property bool weatherRadioLeadDrawn: false
+    property bool sysApolloSongHomeOccupied: true
+    property bool wxApolloSongHomeOccupied: true
     readonly property var px6ChannelSurface: sideMixerReveal.item?.channelSurface ?? null
     function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
     readonly property string px7PlaybackSocketLevel: {
@@ -93,18 +56,6 @@ PanelWindow {
     // in the fixed REC, LIB, RAD, WX, EMP, SYS bank.
     readonly property int weatherJackDelegate: 4 - 3
     readonly property Item weatherRadioJack: mixerSourcePlugItems[weatherJackDelegate] ?? null
-    readonly property color weatherRadioCordGlow: plugCordGlow(weatherRadioJack?.objectName ?? "")
-    readonly property color systemMonitorCordGlow: plugCordGlow(mixerTopJack.objectName)
-    readonly property real weatherRadioJackScale: weatherRadioJack?.scaleFactor ?? 1
-    readonly property point weatherRadioLeadMouthPoint: {
-        const jack = weatherRadioJack;
-        if (!jack || !plugEndpointVisible(jack.objectName, jack.pullable)) return Qt.point(-1, -1);
-        const offset = plugDragOffset(jack.objectName);
-        return Qt.point(margins.left + jack.x + jack.width / 2 + offset.x,
-            margins.top + jack.y + (mixerTopJack.cordLength + 1) * weatherRadioJackScale + offset.y);
-    }
-    readonly property bool weatherRadioPlugInHand:
-        !!weatherRadioJack && plugDragLayer.grab?.housing === weatherRadioJack
     // Supplied by the desktop for this output only. The deck itself is
     // placed inside the bar's exclusive zone; its drag preview ignores it.
     property real desktopTopReservation: 0
@@ -114,10 +65,6 @@ PanelWindow {
         ? Qt.rect(margins.left + deckFrame.x, dragScreenTop + deckFrame.y,
             deckFrame.width, deckFrame.height) : Qt.rect(0, 0, 0, 0)
     readonly property real externalCordChassisCorner: housingCornerCut
-    readonly property point systemMonitorPlugAxis: deck.plugExitVector(mixerTopJack.objectName)
-    readonly property point weatherRadioPlugAxis: deck.plugExitVector(weatherRadioJack?.objectName ?? "")
-    readonly property bool systemMonitorPlugInHand:
-        plugDragLayer.grab?.housing.objectName === mixerTopJack.objectName
     function activatePx6OutputJack() {
         if (systemMixerAvailable) { systemMixerOpenRequested(); return; }
         toggleHifiOutput();
@@ -2820,8 +2767,8 @@ PanelWindow {
         readonly property Item plug: deck.receiverSendPlugItems[slot] ?? null
         x: Math.floor((plug?.x ?? 0) + 6 * (plug?.scaleFactor ?? 1))
         y: Math.floor(plug?.y ?? 0)
-        width: plug?.movableJack.enabled ? Math.max(0, Math.ceil(plug.width - 6 * plug.scaleFactor)) : 0
-        height: plug?.movableJack.enabled ? Math.ceil(plug.height) : 0
+        width: plug?.movableJack?.enabled ? Math.max(0, Math.ceil(plug.width - 6 * plug.scaleFactor)) : 0
+        height: plug?.movableJack?.enabled ? Math.ceil(plug.height) : 0
         intersection: Intersection.Combine
     }
 
@@ -2837,8 +2784,8 @@ PanelWindow {
         objectName: "mediaDeckPx6SourceJackRegion_" + plugIndex + (relief ? "_relief" : "_body")
         x: exposedLeft
         y: Math.floor((plug?.y ?? 0) + (plug?.height ?? 0) - (relief ? 46 : 33) * factor)
-        width: plug?.movableJack.enabled ? Math.max(0, Math.ceil(left + (relief ? 10 : 22) * factor) - x) : 0
-        height: plug?.movableJack.enabled ? Math.ceil((relief ? 14 : 27) * factor) : 0
+        width: plug?.movableJack?.enabled ? Math.max(0, Math.ceil(left + (relief ? 10 : 22) * factor) - x) : 0
+        height: plug?.movableJack?.enabled ? Math.ceil((relief ? 14 : 27) * factor) : 0
         intersection: Intersection.Combine
     }
     component JackInputBand: Region {
@@ -2848,7 +2795,7 @@ PanelWindow {
         property bool flipped: false
         property bool mixer: false
         readonly property Item housingItem: mixer ? mixerTopJack : flipped ? recorderTopJack : jackHousing
-        readonly property bool usable: mixer ? mixerJackAssembly.hitArea.enabled
+        readonly property bool usable: mixer ? false
             : flipped ? recorderJackAssembly.hitArea.enabled : hifiJackAssembly.hitArea.enabled
         readonly property real paintScale: deck.sharedJackScale
         x: housingItem.x + Math.floor(inset * paintScale)
@@ -3065,7 +3012,7 @@ PanelWindow {
 
     component HiFiJackOutputAccent: MediaDeckJackAccent {
         required property JackPlugDragArea hitTarget
-        pressedPaint: hitTarget.pressed || hitTarget.externalCordAction?.traceActive === true
+        pressedPaint: hitTarget.pressed
             || internalCordAction.tracedHeads.includes(hitTarget.housing.objectName)
             || deck.cordMateLightsHead(hitTarget.housing.objectName)
         hoverTint: deck.externalHoverOrange
@@ -3117,7 +3064,6 @@ PanelWindow {
             id: barrel
             liveExit: assembly.cordLevelLight === "live" && !gesture.parked && !gesture.pulled
                 && !gesture.pressed && !deck.cordMateLightsHead(assembly.housing.objectName)
-                && gesture.externalCordAction?.traceActive !== true
                 && !internalCordAction.tracedHeads.includes(assembly.housing.objectName)
             objectName: assembly.barrelName
             grainObjectName: assembly.grainName
@@ -3165,8 +3111,6 @@ PanelWindow {
     // gradient and from the deliberate middle-click trace.
     function cordMateLightsHead(name) {
         if (!name || !menuOpen || cordStowMasksHead(name)) return false;
-        const external = externalCordActionFor(name);
-        if (external?.lightsSourceMate === true) return true;
         const held = plugDragLayer.grab?.housing.objectName;
         if (!held || held === name) return false;
         const fit = patchSockets.liveFit(name);
@@ -3192,8 +3136,7 @@ PanelWindow {
     function hasContinuousPlugCord(name) {
         if (name === jackHousing.objectName) return deck.hifiTailFits;
         if (name === hifiFreePlug.objectName) return true;
-        if (name === mixerTopJack.objectName) return systemMonitorLeadDrawn;
-        if (name === weatherRadioJack?.objectName) return weatherRadioLeadDrawn;
+        if (name === mixerTopJack.objectName || name === weatherRadioJack?.objectName) return true;
         if (name === recorderTopJack.objectName || name === "mediaDeckPx6TopInputPlug_4")
             return !!recorderPatchLead.run;
         return receiverProgramCables.some(cable => (cable?.targetPlugName === name
@@ -3287,6 +3230,11 @@ PanelWindow {
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
+        for (const weather of [false,true]) {
+            const row = externalApolloSongSocket(weather);
+            if (row) rows.push(Object.assign({}, row,
+                {occupant: (weather ? wxApolloSongHomeOccupied : sysApolloSongHomeOccupied) ? row.home : ""}));
+        }
         for (let i = 0; i < receiverInputSocketCount; ++i) {
             const p = receiverSocketBank.socketCenter(i);
             const point = Qt.point(p.x + margins.left, p.y + dragScreenTop);
@@ -3339,16 +3287,26 @@ PanelWindow {
     }
     property var unpluggedJacks: ({})
     property var floatingJacks: ({})
-    property point sysCableOtherSeat: Qt.point(-1, -1)
-    property point weatherCableOtherSeat: Qt.point(-1, -1)
-    readonly property bool systemMonitorPlugLoose: !!floatingJacks[mixerTopJack.objectName]
-    readonly property bool weatherRadioPlugLoose: !!floatingJacks[weatherRadioJack?.objectName ?? ""]
     function jackGestures() {
-        return [hifiJackAssembly.hitArea, hifiFreeGrip, mixerJackAssembly.hitArea, recorderJackAssembly.hitArea]
+        return [hifiJackAssembly.hitArea, hifiFreeGrip, recorderJackAssembly.hitArea]
             .concat([recorderHangingSpeaker.hitArea, mixerHangingSpeaker.hitArea, hifiSpeaker.hitArea],
                     mixerSourcePlugItems.map(item => item?.movableJack ?? null),
                     receiverSendPlugItems.map(item => item?.movableJack ?? null))
             .filter(item => !!item);
+    }
+    function externalApolloSongSocket(weather) {
+        const mount = weather ? weatherRadioJack : mixerTopJack;
+        const collar = weather ? weatherRadioJack?.externalCollar : mixerSystemCollar;
+        if (!mount || !collar) return null;
+        const point = Qt.point(margins.left + mount.x + mount.width / 2,
+            dragScreenTop + mount.y + mount.height);
+        const painted = menuOpen && mount.visible && mount.x + mount.width / 2 > deckFrame.x + deckFrame.width;
+        const seam = menuOpen && !painted ? mixerSeamPoint(mount.y + mount.height) : null;
+        return {id: patchSocketId(mount), home: mount.objectName,
+            point, jointPoint: paintedJackLip(collar), angle: 180, painted,
+            coveredContact: seam ? {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
+                axis: Qt.point(1,0)} : null,
+            visible: painted && mixerControlsReady, role: weather ? "in" : "control"};
     }
     function jackGestureFor(name) {
         return name ? jackGestures().find(gesture => gesture.housing.objectName === name) ?? null : null;
@@ -3461,8 +3419,6 @@ PanelWindow {
             return Qt.point(deck.margins.left + mount.x + mount.width / 2,
                             deck.dragScreenTop + mount.y + mount.height / 2);
         }
-        if (name === mixerTopJack.objectName) return sysCableOtherSeat;
-        if (name === weatherRadioJack?.objectName) return weatherCableOtherSeat;
         return Qt.point(-1, -1);
     }
     function parkPlug(gesture, position, offset, release) {
@@ -3523,13 +3479,8 @@ PanelWindow {
             + (sideRotation ? 5 * paintScale : housing.width / 2),
             deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
-        readonly property var externalCordAction: deck.externalCordActionFor(housing.objectName)
-        cordMiddleAvailable: !speaker && (externalCordAction?.actionAvailable(false)
-            || internalCordAction.available(housing.objectName))
-        onCordMiddleClicked: {
-            if (externalCordAction?.actionAvailable(false)) externalCordAction.cordAction(false);
-            else internalCordAction.trigger(housing.objectName);
-        }
+        cordMiddleAvailable: !speaker && internalCordAction.available(housing.objectName)
+        onCordMiddleClicked: internalCordAction.trigger(housing.objectName)
         property string cordLevelLight: "idle"
         readonly property color cordGlow: speaker ? "transparent"
             : (enabled && (pressed || pulled)) ? Colors.magenta
@@ -3863,8 +3814,7 @@ PanelWindow {
                         anchors.fill: parent
                         pressedPaint: true
                         visible: internalCordAction.tracedHeads.includes(modelData)
-                            || deck.externalCordActionFor(modelData)?.traceActive === true
-                            || deck.cordMateLightsHead(modelData)
+                                            || deck.cordMateLightsHead(modelData)
                     }
                 }
             }
@@ -5269,26 +5219,13 @@ PanelWindow {
             transformOrigin: Item.TopLeft
             scale: mixerTopJack.scaleFactor
 
-            HiFiJackAssembly {
+            Item {
                 anchors.fill: parent
-                id: mixerJackAssembly
-                levelLight: deck.px6SocketLevel("system")
                 rotation: 180
-                housing: mixerTopJack
-                flipped: true
-                paintScale: mixerTopJack.scaleFactor
-                cordLength: mixerTopJack.cordLength
-                dragAvailable: mixerTopJack.visible
-                    && mixerTopJack.x + mixerTopJack.width * 0.83 > deckFrame.x + deckFrame.width
-                pickerAvailable: deck.mixerControlsReady && (deck.systemMixerAvailable || deck.hifiOutputCanOpen)
-                barrelName: "mediaDeckPx6TopJackPlug"
-                grainName: "mediaDeckPx6TopJackGrain"
-                cordName: "mediaDeckPx6TopJackCord"
-                shadowName: "mediaDeckPx6JackContactShadow"
-                glowName: "mediaDeckPx6JackOutputHoverAccent"
-                hitName: "mediaDeckPx6OutputJack"
-                pickerLabel: deck.systemMixerAvailable ? "Open Apollo Mixer system output" : "Choose dedicated Hi-Fi output from PX-6"
-                onPickOutput: deck.activatePx6OutputJack()
+                HiFiJackFixedCollar {
+                    id: mixerSystemCollar
+                    levelLight: deck.sysApolloSongHomeOccupied ? deck.px6SocketLevel("system") : "idle"
+                }
             }
         }
     }
@@ -5310,7 +5247,9 @@ PanelWindow {
             id: mixerInputPlug
             required property int index
             objectName: "mediaDeckPx6TopInputPlug_" + index
-            readonly property alias movableJack: sourceAssembly.hitArea
+            readonly property bool sharedCable: index === deck.weatherJackDelegate
+            readonly property var movableJack: legacyJack.item?.hitArea ?? null
+            readonly property var externalCollar: sharedCollar.item?.socket ?? null
             readonly property real scaleFactor: mixerTopJack.scaleFactor
             width: deck.mixerJackPaintWidth
             height: mixerTopJack.height
@@ -5326,18 +5265,34 @@ PanelWindow {
                 height: mixerTopJack.naturalHeight
                 transformOrigin: Item.TopLeft
                 scale: mixerInputPlug.scaleFactor
-                HiFiJackAssembly {
-                    id: sourceAssembly
+                Loader {
+                    id: sharedCollar
+                    active: mixerInputPlug.sharedCable
                     anchors.fill: parent
                     rotation: 180
-                    housing: mixerInputPlug
-                    levelLight: deck.px6SocketLevel(["empress","weather","radio","library","recorder"][mixerInputPlug.index])
-                    flipped: true
-                    paintScale: mixerInputPlug.scaleFactor
-                    cordLength: mixerTopJack.cordLength
-                    dragAvailable: mixerInputPlug.pullable
-                    hitName: "mediaDeckPx6SourceJackDrag_" + mixerInputPlug.index
-                    pickerLabel: "PX-6 input " + (5 - mixerInputPlug.index)
+                    sourceComponent: Item {
+                        readonly property alias socket: fixedWeatherCollar
+                        HiFiJackFixedCollar {
+                            id: fixedWeatherCollar
+                            levelLight: deck.wxApolloSongHomeOccupied ? deck.px6SocketLevel("weather") : "idle"
+                        }
+                    }
+                }
+                Loader {
+                    id: legacyJack
+                    active: !mixerInputPlug.sharedCable
+                    anchors.fill: parent
+                    sourceComponent: HiFiJackAssembly {
+                        rotation: 180
+                        housing: mixerInputPlug
+                        levelLight: deck.px6SocketLevel(["empress","weather","radio","library","recorder"][mixerInputPlug.index])
+                        flipped: true
+                        paintScale: mixerInputPlug.scaleFactor
+                        cordLength: mixerTopJack.cordLength
+                        dragAvailable: mixerInputPlug.pullable
+                        hitName: "mediaDeckPx6SourceJackDrag_" + mixerInputPlug.index
+                        pickerLabel: "PX-6 input " + (5 - mixerInputPlug.index)
+                    }
                 }
             }
         }

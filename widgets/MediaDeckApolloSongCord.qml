@@ -34,6 +34,26 @@ PanelWindow {
     property bool inlineSwitchEnabled: false
     property string channelMode: "stereo"
     property string initialSocket: ""
+    property string secondInitialSocket: ""
+    property bool firstOutputPicker: false
+    property bool traceRequested: false
+    property bool allowCoveredPickup: false
+    property rect routeOccluder: Qt.rect(0, 0, 0, 0)
+    property real routeOccluderCorner: 0
+    signal pickFirstOutput()
+    Timer { id: cordTrace; interval: 760 }
+    function middleAvailable(own, mate) {
+        return cordsVisible && !captured && own.visible && mate.visible
+            && (own.hasClaim || mate.hasClaim);
+    }
+    function middleAction(own, mate) {
+        if (!middleAvailable(own,mate)) return;
+        if (own.hasClaim && mate.parked) {
+            const p = Qt.point(own.tail.x + own.axis.x * (own.sleeveLength + 18),
+                own.tail.y + own.axis.y * (own.sleeveLength + 18));
+            mate.reelNear(p);
+        } else if (own.hasClaim && mate.hasClaim) cordTrace.restart();
+    }
     property var initialA: null
     property var initialB: null
     property bool allowFactoryWithoutContact: true
@@ -52,6 +72,7 @@ PanelWindow {
         // Try once after the typed port exists; later intentional unplugs stay unplugged.
         stockReservationResolved = true;
         portPolicy.reserve(initialSocket, a.headId);
+        if (secondInitialSocket) portPolicy.reserve(secondInitialSocket, b.headId);
         stockDenied = !portPolicy.owns(initialSocket, a.headId);
     }
     Component.onCompleted: reserveInitialSocket()
@@ -120,6 +141,11 @@ PanelWindow {
         run: Cord.svg(lead.route,x,y)
         startScale: lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
+        traceMagenta: cordTrace.running || (lead.traceRequested && a.hasClaim && b.hasClaim)
+        hiddenByCase: !a.pulled && !b.pulled && a.hasClaim && b.hasClaim && lead.routeOccluder.width > 0
+            ? Qt.rect(lead.routeOccluder.x - x, lead.routeOccluder.y - y,
+                lead.routeOccluder.width, lead.routeOccluder.height) : Qt.rect(0, 0, 0, 0)
+        hiddenCaseCorner: lead.routeOccluderCorner
     }
     MediaDeckInlineMode {
         id: modeSwitch
@@ -134,7 +160,7 @@ PanelWindow {
     }
     Plug { id: a; objectName: lead.firstName
         socketKey: lead.initialSocket; isFirst: true; looseHome: lead.initialA }
-    Plug { id: b; objectName: lead.secondName; looseHome: lead.initialB }
+    Plug { id: b; objectName: lead.secondName; socketKey: lead.secondInitialSocket; looseHome: lead.initialB }
     component Plug: MediaDeckJackPullArea {
         id: plug
         z: pressed || pulled ? 3 : 0
@@ -177,9 +203,38 @@ PanelWindow {
         // A closed owner contributes only its actual launcher mouth. Do not
         // render or expose the seated sleeve past that border.
         readonly property var closedCordEnd: launcherMouth
-            ? {point: launcherMouth.point, axis: launcherMouth.outward} : coveredEvidence
-        readonly property var cordEnd: grip.endpoint(visible, {point: tail, axis},
+            ? {point: launcherMouth.point, axis: launcherMouth.outward}
+            : coveredEvidence ? lead.portPolicy?.row(socketKey)?.coveredContact ?? coveredEvidence : null
+        readonly property bool launcherHandle: lead.allowCoveredPickup && !!launcherMouth && !!coveredEvidence
+            && !fitted && hasClaim
+        readonly property real launcherAngle: launcherMouth?.outward.y < 0 ? 180 : 0
+        readonly property point launcherSeat: launcherHandle
+            ? Qt.point(launcherMouth.point.x, launcherMouth.point.y - launcherMouth.outward.y * 5)
+            : Qt.point(-1,-1)
+        readonly property var cordEnd: grip.endpoint(visible && (!launcherHandle || pulled), {point: tail, axis},
             lead.portPolicy?.retreated(headId) ?? closedCordEnd)
+        property point reelFrom
+        property point reelTo
+        property real reelProgress: 0
+        onReelProgressChanged: if (parked && !grip.active) {
+            grip.park({key:headId, screen:lead.sourceScreen, angle:grip.parkedPose.angle,
+                tip:Qt.point(reelFrom.x + (reelTo.x - reelFrom.x) * reelProgress,
+                    reelFrom.y + (reelTo.y - reelFrom.y) * reelProgress)});
+        }
+        NumberAnimation {
+            id: reelMotion
+            target: plug; property: "reelProgress"; from: 0; to: 1
+            duration: 130; easing.type: Easing.OutCubic
+        }
+        function reelNear(point) {
+            if (!parked || grip.active) return;
+            reelMotion.stop();
+            reelFrom = restSeat;
+            const across = Math.max(sleeveWidth, Math.min(lead.outputWidth - sleeveWidth, point.x));
+            const down = Math.max(sleeveWidth, Math.min(lead.outputHeight - sleeveWidth, point.y));
+            reelTo = Qt.point(across,down);
+            reelMotion.restart();
+        }
         readonly property var fitted: lead.portPolicy?.seated(socketKey, headId) ?? null
         readonly property var initial: lead.portPolicy?.firstOpen(lead.initialSocket) ?? null
         readonly property var factoryLooseMouth: !isFirst ? lead.factoryLauncher : null
@@ -202,11 +257,11 @@ PanelWindow {
             return Qt.point(looseRetreat.b.x - axis.x * paintedCordJoin,
                             looseRetreat.b.y - axis.y * paintedCordJoin);
         }
-        readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
+        readonly property point restSeat: fitted?.seat ?? (launcherHandle ? launcherSeat : parked ? grip.parkedPose.tip
             : looseRetreat ? retreatSeat : looseHome ?? savedLooseHome ?? (initial
                 ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
-        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle : looseRetreat ? retreatAngle : socketAngle(fitted)
+        readonly property real restAngle: launcherHandle ? launcherAngle : !fitted && parked ? grip.parkedPose.angle : looseRetreat ? retreatAngle : socketAngle(fitted)
         readonly property point seat: pulled ? grip.tip : restSeat
         readonly property real drawAngle: pulled ? grip.angle : restAngle
         readonly property point axis: steering.normal(drawAngle)
@@ -219,7 +274,7 @@ PanelWindow {
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
         readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
-        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted || launcherHandle
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.
         readonly property point hitTip: grip.context?.tip ?? restSeat
@@ -229,15 +284,26 @@ PanelWindow {
         y: hitBox.y
         width: hitBox.width
         height: hitBox.height
-        visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
-        readonly property bool pickedOrPaintable: pulled || (parked || !!looseRetreat || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
+        visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted || launcherHandle)))
+        readonly property bool pickedOrPaintable: pulled || (parked || launcherHandle || !!looseRetreat || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.portPolicy?.busy()
+        pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
+        cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
+        onPickOutput: lead.pickFirstOutput()
+        onCordMiddleClicked: lead.middleAction(plug, isFirst ? b : a)
         pointerSpace: lead.contentItem
-        Accessible.role: Accessible.Graphic
+        Accessible.role: pickerAvailable ? Accessible.Button : Accessible.Graphic
+        activeFocusOnTab: enabled && pickerAvailable
+        Accessible.onPressAction: if (pickerAvailable && enabled) lead.pickFirstOutput()
+        Keys.onReturnPressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
+        Keys.onEnterPressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
+        Keys.onSpacePressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
         Accessible.name: lead.endpointLabel + " " + (isFirst ? "one" : "two")
         onPullArmed: {
+            reelMotion.stop();
+            cordTrace.stop();
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
             lastProbe = null;
@@ -295,6 +361,8 @@ PanelWindow {
             readonly property bool pinSeated: plug.contacting
             readonly property bool gripPressed: plug.pressed
             readonly property bool gripHovered: plug.containsMouse
+            readonly property bool mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
+                || cordTrace.running
             x: plug.seat.x - plug.x - width / 2
             y: plug.seat.y - plug.y - height * lead.artPivot
             width: plug.sleeveWidth

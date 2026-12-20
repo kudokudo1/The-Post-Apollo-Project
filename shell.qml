@@ -2097,10 +2097,6 @@ PanelWindow {
             ? Qt.rect(shellRoot.margins.left + rightModules.x + sharedVolumeDock.x,
                 shellRoot.margins.top + rightModules.y + sharedVolumeDock.y,
                 sharedVolumeDock.width, sharedVolumeDock.height) : Qt.rect(0, 0, 0, 0)
-        alternateLauncherFace: tasksButton.visible
-            ? Qt.rect(shellRoot.margins.left + leftModules.x + tasksHost.x + tasksButton.x,
-                shellRoot.margins.top + leftModules.y + tasksHost.y + tasksButton.y,
-                tasksButton.width, tasksButton.height) : Qt.rect(0, 0, 0, 0)
     }
 
     Binding {
@@ -2108,14 +2104,6 @@ PanelWindow {
         property: "desktopTopReservation"
         when: !!systemMonitorLead.deckWindow && ("desktopTopReservation" in systemMonitorLead.deckWindow)
         value: systemMonitorLead.topReservationFor(systemMonitorLead.deckWindow)
-    }
-
-    Binding {
-        target: systemMonitorLead.deckWindow
-        property: "systemMonitorLeadDrawn"
-        // Both changes can be landed separately without hiding an old stub.
-        when: !!systemMonitorLead.deckWindow && ("systemMonitorLeadDrawn" in systemMonitorLead.deckWindow)
-        value: systemMonitorLead.paintsFromMouth
     }
 
     MediaDeckSystemMonitorLead {
@@ -2131,13 +2119,6 @@ PanelWindow {
             ? Qt.rect(shellRoot.margins.left + rightModules.x + weatherDockHost.x + weatherButton.x,
                 shellRoot.margins.top + rightModules.y + weatherDockHost.y + weatherButton.y,
                 weatherButton.width, weatherButton.height) : Qt.rect(0, 0, 0, 0)
-    }
-
-    Binding {
-        target: weatherRadioLead.deckWindow
-        property: "weatherRadioLeadDrawn"
-        when: !!weatherRadioLead.deckWindow
-        value: weatherRadioLead.paintsFromMouth
     }
 
     Binding {

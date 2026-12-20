@@ -9,15 +9,25 @@ MediaDeckApolloSongCord {
     property var registry: null
     // The host provides the physical socket, not the cable's seat state.
     property var homeRow: null
+    property var secondHomeRow: null
+    function ownDescriptor(key) {
+        return key === initialSocket ? homeRow : key === secondInitialSocket ? secondHomeRow : null;
+    }
+    function headHome(head) {
+        return head === firstId ? homeRow : head === secondId ? secondHomeRow : null;
+    }
+    function homeIsPainted(row) {
+        return row === homeRow ? homePainted : (row?.painted ?? row?.visible) === true;
+    }
     property bool homePainted: false
     property string homeLauncherPreference: ""
     property bool otherHardwareHeld: false
-    readonly property var homeRegistryRow: registry?.current(initialSocket)
     function homeAvailable(head) {
-        return !!homeRow && homeRow.id === initialSocket && homeRow.home === head
-            && (!registry || !registry.rows.some(row => row?.id === initialSocket)
-                || homeRegistryRow?.home === head)
-            && !registry?.reservedBy(initialSocket);
+        const row = headHome(head);
+        return !!row && row.home === head
+            && (!registry || !registry.rows.some(candidate => candidate?.id === row.id)
+                || registry.current(row.id)?.home === head)
+            && !registry?.reservedBy(row.id);
     }
     function fallbackSeat(row) {
         const angle = row.angle * Math.PI / 180;
@@ -25,13 +35,14 @@ MediaDeckApolloSongCord {
                         row.jointPoint.y - Math.cos(angle) * 6 * scaleFactor);
     }
     function nearestMount(point, head, limit) {
-        if (!homePainted || !homeAvailable(head)) return null;
-        if (Math.hypot(point.x - homeRow.point.x, point.y - homeRow.point.y) > limit) return null;
-        return descriptor(homeRow);
+        const row = headHome(head);
+        if (!homeIsPainted(row) || !homeAvailable(head)) return null;
+        if (Math.hypot(point.x - row.point.x, point.y - row.point.y) > limit) return null;
+        return descriptor(row);
     }
     allowFactoryWithoutContact: !homeRow
     launcherPreference: homeLauncherPreference
-    defaultLooseLauncher: homeRow && !homePainted && endpointA.hasClaim && endpointA.coveredEvidence
+    defaultLooseLauncher: homeRow && !secondHomeRow && !homePainted && endpointA.hasClaim && endpointA.coveredEvidence
         ? Cord.launcherTail(homeRow.closedLauncherRect, sourceScreen, homeLauncherPreference === "top") : null
     policyRows: registry?.rows ?? []
     headWidth: JackDimensions.barrelSpan
@@ -53,30 +64,32 @@ MediaDeckApolloSongCord {
     function descriptor(row) {
         if (!row) return null;
         return {key:row.id, angle:row.angle,
-            seat:registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row), launcherFace:row.closedLauncherRect};
+            seat:registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row),
+            launcherFace:row.closedLauncherRect, coveredContact:row.coveredContact};
     }
     portPolicy: ({
-        row: key => analog.descriptor(key && key === analog.initialSocket
-            ? analog.homeRow : analog.registry?.current(key)),
+        row: key => analog.descriptor(analog.ownDescriptor(key) ?? analog.registry?.current(key)),
         firstOpen: key => key && key === analog.initialSocket && analog.homePainted
             ? analog.descriptor(analog.homeRow) : null,
         reserve: (key, head) => {},
-        owns: (key, head) => key === analog.initialSocket && analog.homeAvailable(head)
-            || analog.registry?.reservations?.[head] === key,
-        seated: (key, head) => key && key === analog.initialSocket && analog.homeAvailable(head)
-            ? analog.homePainted ? analog.descriptor(analog.homeRow) : null
+        owns: (key, head) => !!key && (analog.headHome(head)?.id === key && analog.homeAvailable(head)
+            || analog.registry?.reservations?.[head] === key),
+        seated: (key, head) => key && analog.headHome(head)?.id === key && analog.homeAvailable(head)
+            ? analog.homeIsPainted(analog.headHome(head)) ? analog.descriptor(analog.headHome(head)) : null
             : analog.descriptor(analog.registry?.liveFit(head)),
         nearest: (point, head, limit) => {
             const home = analog.nearestMount(point, head, limit);
             const foreign = analog.registry?.grabCandidate(head, point, limit, "cable", true);
+            const local = analog.headHome(head);
             if (home && (!foreign
-                    || Math.hypot(point.x - analog.homeRow.point.x, point.y - analog.homeRow.point.y)
+                    || Math.hypot(point.x - local.point.x, point.y - local.point.y)
                        <= Math.hypot(point.x - foreign.point.x, point.y - foreign.point.y))) return home;
             return analog.descriptor(foreign);
         },
         homeNeck: (point, head, limit) => {
-            if (!analog.homePainted || !analog.homeAvailable(head)) return null;
-            const mouth = analog.descriptor(analog.homeRow);
+            const row = analog.headHome(head);
+            if (!analog.homeIsPainted(row) || !analog.homeAvailable(head)) return null;
+            const mouth = analog.descriptor(row);
             const angle = mouth.angle * Math.PI / 180;
             const depth = analog.pointerDepth * analog.scaleFactor;
             const x = mouth.seat.x - Math.sin(angle) * depth;
@@ -87,7 +100,7 @@ MediaDeckApolloSongCord {
             analog.registry?.sweptGrabCandidate(head, {id:guide}, previous, current, motion, "cable", retained)),
         commit: (key, head, point) => {
             const r = analog.registry;
-            if (key && key === analog.initialSocket && analog.homePainted && analog.homeAvailable(head)) {
+            if (key && analog.headHome(head)?.id === key && analog.homeIsPainted(analog.headHome(head)) && analog.homeAvailable(head)) {
                 r?.detach(head);
                 return key;
             }
@@ -112,8 +125,8 @@ MediaDeckApolloSongCord {
             }
             MediaDeckJackAccent {
                 anchors.fill: parent
-                pressedPaint: parent.parent.gripPressed
-                visible: pressedPaint || parent.parent.gripHovered
+                visible: pressedPaint || parent.parent.gripHovered || parent.parent.mateInHand
+                pressedPaint: parent.parent.gripPressed || parent.parent.mateInHand
             }
         }
     }

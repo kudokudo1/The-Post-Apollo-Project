@@ -2030,8 +2030,11 @@ PanelWindow {
     ApolloSongGearWorkspace { id: apolloSongGear; deck: sharedMediaDock.systemMonitorDeck }
     Connections {
         target: sharedVolumeDock.mixerWindow
-        function onGearRequested(gearType) {
-            apolloSongGear.spawn(gearType, sharedVolumeDock.mixerWindow.screen);
+        function onGearRequested(gearType, landing) {
+            const mixer = sharedVolumeDock.mixerWindow;
+            const top = systemMonitorLead.topReservationFor(mixer);
+            apolloSongGear.spawn(gearType, mixer.screen,
+                Qt.rect(landing.x, landing.y + top, landing.width, landing.height));
         }
     }
 

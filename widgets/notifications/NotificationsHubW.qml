@@ -1179,6 +1179,7 @@ PanelWindow {
                     "message": String(entry.message || ""),
                     "appIcon": String(entry.appIcon || ""),
                     "nativeImage": String(entry.image || ""),
+                    "nativeImagePreview": String(entry.imagePreview || ""),
                     "website": String(entry.website || ""),
                     "websiteHost": String(entry.websiteHost || ""),
                     "websiteIcon": String(entry.websiteIcon || ""),
@@ -3124,6 +3125,7 @@ PanelWindow {
                         required property string message
                         required property string appIcon
                         required property string nativeImage
+                        required property string nativeImagePreview
                         required property string website
                         required property string websiteHost
                         required property string websiteIcon
@@ -3455,8 +3457,9 @@ PanelWindow {
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     source: NotificationNativeIcon.historyImage(
-                                        notificationEntry.sourceId, notificationEntry.website, notificationEntry.nativeImage,
-                                        !!NotificationsService.liveExternalNotifications[notificationEntry.notificationId])
+                                        notificationEntry.website, notificationEntry.nativeImage,
+                                        !!NotificationsService.liveExternalNotifications[notificationEntry.notificationId],
+                                        notificationEntry.nativeImagePreview)
                                     visible: status === Image.Ready
                                 }
 

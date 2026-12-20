@@ -738,9 +738,68 @@ Rectangle {
                 }
             }
 
+            // A short-radius emission spill, not a second filled track or
+            // frame. It follows the lit rail and dies before the next pocket.
+            Canvas {
+                id: px6TrackSpill
+                objectName: "selectorPx6TrackSpill"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(0, Math.min(12, slider.width - 2))
+                y: Math.max(0, px6TrackLevel.y - width / 2)
+                height: Math.max(0, slot.height - y)
+                visible: px6TrackLevel.visible
+                opacity: .17 + .53 * slider.px6TravelLevel
+                readonly property color ink: slider.px6LevelInk
+                readonly property real litHead: px6TrackLevel.y - y
+                readonly property real litTail: Math.max(litHead, height - width / 2)
+                onLitHeadChanged: requestPaint()
+                onLitTailChanged: requestPaint()
+                onInkChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    if (width <= 0 || height <= 0) return;
+                    const r = width / 2;
+                    const core = Qt.alpha(ink, .93);
+                    const soft = Qt.alpha(ink, .48);
+                    const edge = Qt.alpha(ink, .14);
+                    const dark = Qt.alpha(ink, 0);
+                    const wash = ctx.createLinearGradient(0, 0, width, 0);
+                    wash.addColorStop(0, dark);
+                    wash.addColorStop(.22, edge);
+                    wash.addColorStop(.36, soft);
+                    wash.addColorStop(.5, core);
+                    wash.addColorStop(.64, soft);
+                    wash.addColorStop(.78, edge);
+                    wash.addColorStop(1, dark);
+                    ctx.fillStyle = wash;
+                    ctx.fillRect(0, litHead, width, litTail - litHead);
+                    const head = ctx.createRadialGradient(r, litHead, 0, r, litHead, r);
+                    head.addColorStop(0, core);
+                    head.addColorStop(.28, soft);
+                    head.addColorStop(.56, edge);
+                    head.addColorStop(1, dark);
+                    ctx.fillStyle = head;
+                    ctx.fillRect(0, 0, width, litHead);
+                    const tail = ctx.createRadialGradient(r, litTail, 0, r, litTail, r);
+                    tail.addColorStop(0, core);
+                    tail.addColorStop(.28, soft);
+                    tail.addColorStop(.56, edge);
+                    tail.addColorStop(1, dark);
+                    ctx.fillStyle = tail;
+                    ctx.fillRect(0, litTail, width, height - litTail);
+                }
+            }
+
             // PX-6 paint follows the visible gain thumb, not the meter.
             // The recessed metal stays visible on both sides of this narrow line.
             Rectangle {
+                id: px6TrackLevel
                 objectName: "selectorPx6TrackLevel"
                 width: Math.max(0, slot.width - 2.5)
                 anchors.horizontalCenter: parent.horizontalCenter

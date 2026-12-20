@@ -13,7 +13,24 @@ PanelWindow {
     property string initialSocket: ""
     property var initialA: null
     property var initialB: null
-    Component.onCompleted: if (initialSocket) registry?.reserveStock(initialSocket, a.headId, "usb-c")
+    // Layer-shell width/height may be zero until this overlay is mapped.
+    readonly property real outputWidth: sourceScreen?.width ?? 0
+    readonly property real outputHeight: sourceScreen?.height ?? 0
+    property bool stockReservationResolved: false
+    function reserveInitialSocket() {
+        if (stockReservationResolved || !initialSocket || !registry
+                || !registry.rows.some(row => row.key === initialSocket && row.kind === "usb-c")) return;
+        // Try once after the typed port exists; later intentional unplugs stay unplugged.
+        stockReservationResolved = true;
+        registry.reserveStock(initialSocket, a.headId, "usb-c");
+        if (registry.claims[initialSocket] !== a.headId) a.detachUnclaimedStock();
+    }
+    Component.onCompleted: reserveInitialSocket()
+    onRegistryChanged: Qt.callLater(reserveInitialSocket)
+    Connections {
+        target: lead.registry
+        function onRowsChanged() { lead.reserveInitialSocket(); }
+    }
     Component.onDestruction: {
         registry?.release(cordId + ":a"); registry?.release(cordId + ":b");
         if (registry?.activeHead === cordId + ":a" || registry?.activeHead === cordId + ":b")
@@ -86,13 +103,13 @@ PanelWindow {
         property var savedLooseHome: null
         function rememberLooseHome() {
             if (!looseHome && !savedLooseHome && initial && !socketKey)
-                savedLooseHome = Qt.point(Math.min(lead.width - 27*lead.scaleFactor,
+                savedLooseHome = Qt.point(Math.min(lead.outputWidth - 27*lead.scaleFactor,
                     initial.seat.x + 45*lead.scaleFactor), initial.seat.y - 40*lead.scaleFactor);
         }
         onInitialChanged: rememberLooseHome()
         readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
             : looseHome ?? savedLooseHome ?? (initial
-                ? Qt.point(Math.min(lead.width-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
+                ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
         readonly property point seat: pulled ? grip.tip : restSeat
         readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle : 180)
@@ -115,7 +132,7 @@ PanelWindow {
         height: hitBox.height
         visible: (pickedOrPaintable && (!socketKey || !!fitted || pulled))
         readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial)
-            && x+width>0 && x<lead.width && y+height>0 && y<lead.height
+            && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.captured===null && !lead.registry?.activeHead
         pointerSpace: lead.contentItem
@@ -132,8 +149,8 @@ PanelWindow {
             const pressedSeat = grip.context.tip;
             const point = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             // USB sleeves seat directly at the lip, not at the deeper analog tip.
-            const raw = Qt.point(Math.max(sleeveWidth/2,Math.min(lead.width-sleeveWidth/2,pressedSeat.x+delta.x)),
-                Math.max(sleeveLength,Math.min(lead.height-4,pressedSeat.y+delta.y)));
+            const raw = Qt.point(Math.max(sleeveWidth/2,Math.min(lead.outputWidth-sleeveWidth/2,pressedSeat.x+delta.x)),
+                Math.max(sleeveLength,Math.min(lead.outputHeight-4,pressedSeat.y+delta.y)));
             const state = grip.sample(delta, point, {depth:reliefJoin, rigidTip:raw, canFit:false});
             const approach = lead.registry?.nearest(raw,"usb-c",headId,26) ?? null;
             const magnet = lead.registry?.nearest(raw,"usb-c",headId) ?? null;

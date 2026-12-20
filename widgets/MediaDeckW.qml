@@ -8158,7 +8158,9 @@ PanelWindow {
     MouseArea {
         id: opticalKey
         objectName: "mediaDeckOpticalOpener"
-        x: opticalReveal.x + deck.opticalTuckedEdge - 4
+        // Use the outer face, not the reveal width (which includes space
+        // for the cable). Keep this same dock-side tab for native return.
+        x: opticalReveal.x + opticalBoard.x + opticalBoard.width - 4
         y: Math.round(deck.opticalTop + (deck.opticalHeight - height) / 2)
         width: deck.mixerKeyOverhang + 4; height: 42
         transform: Scale { origin.x: opticalKey.width / 2; xScale: -1 }

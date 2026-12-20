@@ -188,8 +188,23 @@ PanelWindow {
         ? Cord.launcherMouth(appLauncherFace, receiverGrip.neck, sourceScreen) : null
     readonly property var deckDockMouth: dockPair && !deckOpen && sameOutput
         ? Cord.launcherMouth(deckLauncherFace, appGrip.neck, sourceScreen) : null
-    readonly property var closedPairRoute: dockPair && !deckOpen && !appOpen
+    // Last verified owner pair, not a new jack or an audio route. Keep the
+    // anchor stable when one barrel leaves its dock during the same grab.
+    readonly property bool closedPairProven: !deckOpen && !appOpen && dockOnSource
+        && lastPairOutput !== "" && lastPairOutput === sourceScreen?.name
+        && (!appWindow?.screen || appWindow.screen === sourceScreen)
+        && appHomeAvailable && receiverHomeAvailable
+        && !appGrip.hasFit && !receiverGrip.hasFit
+    readonly property var closedPairRoute: closedPairProven
         ? Cord.launcherRun(appLauncherFace, deckLauncherFace, sourceScreen) : null
+    readonly property var closedSenderContact: Cord.closedLauncherContact(
+        appLauncherFace, dockScreen, sourceScreen, !!closedPairRoute, closedPairRoute?.b ?? null,
+        deckWindow?.cordsVisible !== false, appGrip.pressed || appGrip.pulled)
+    readonly property var closedReceiverContact: Cord.closedLauncherContact(
+        deckLauncherFace, dockScreen, sourceScreen, !!closedPairRoute, closedPairRoute?.a ?? null,
+        deckWindow?.cordsVisible !== false, receiverGrip.pressed || receiverGrip.pulled)
+    readonly property var closedGripRoute: closedSenderContact && closedReceiverContact
+        ? Cord.solve(appGrip.neck, appGrip.cordAxis, receiverGrip.neck, receiverGrip.cordAxis) : null
     readonly property bool visualHandOrPark: appGrip.pressed || receiverGrip.pressed
         || appGrip.parkedHere || receiverGrip.parkedHere
     readonly property var closedAppLooseTail: appGrip.heldLauncherRoute ?? idleLauncherRoute
@@ -249,7 +264,7 @@ PanelWindow {
         if (!b && a) b = Cord.unknownEnd(a.point, sourceScreen.width, sourceScreen.height);
         return a && b ? Cord.solve(a.point, a.axis, b.point, b.axis) : null;
     }
-    readonly property var cordRoute: retainedVisualRoute ?? (fullPatch ? (paired && deckChassis.width > 0
+    readonly property var cordRoute: closedGripRoute ?? retainedVisualRoute ?? (fullPatch ? (paired && deckChassis.width > 0
         ? Cord.underCase(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward, deckChassis)
         : Cord.solve(appGrip.neck, appGrip.outward, receiverGrip.neck, receiverGrip.outward))
         : closedPairRoute ? closedPairRoute
@@ -316,6 +331,7 @@ PanelWindow {
         id: appGrip
         objectName: "appControlEmpressOutGrip"
         lip: lead.appLip
+        closedContact: lead.closedSenderContact
         plugId: lead.appPlugKey
         homeSocketId: lead.appSocketKey
         launcherFallback: !!lead.closedAppLooseTail
@@ -327,6 +343,7 @@ PanelWindow {
         id: receiverGrip
         objectName: "receiverEmpressInputGrip"
         lip: lead.receiverLip
+        closedContact: lead.closedReceiverContact
         plugId: lead.receiverPlugKey
         homeSocketId: lead.receiverSocketKey
         outwardSign: -1
@@ -340,6 +357,8 @@ PanelWindow {
         id: plug
         required property point lip
         required property int outwardSign
+        property var closedContact: null
+        property var dockContactAtPickup: null
         required property string plugId
         required property string homeSocketId
         readonly property var homeRow: lead.patchRegistry?.current(homeSocketId) ?? null
@@ -365,7 +384,7 @@ PanelWindow {
         }
         readonly property var tracker: lead.patchRegistry ?? standaloneMotion
         readonly property real homeAngle: outwardSign === 1 ? -90 : 90
-        readonly property real baseAngle: fittedRow?.angle ?? (!launcherFallback ? cordGrip.parkedPose?.angle ?? homeAngle : homeAngle)
+        readonly property real baseAngle: fittedRow?.angle ?? (!launcherFallback ? cordGrip.parkedPose?.angle ?? closedContact?.angle ?? homeAngle : homeAngle)
         readonly property real neckDepth: (JackDimensions.barrelLength - 1) * lead.scaleFactor
         readonly property var homeGuide: !launcherFallback && homeExposed && !homeBlocked
             ? (homeRow ?? {point: lip, jointPoint: lip, angle: homeAngle}) : null
@@ -375,7 +394,7 @@ PanelWindow {
         readonly property point restingSeat: launcherFallback
             ? Qt.point(lead.closedAppLooseTail.b.x - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y)
             : fittedRow ? tracker.fittedSeat(fittedRow, lead.scaleFactor, false)
-            : cordGrip.parkedPose?.tip ?? mountSeat
+            : cordGrip.parkedPose?.tip ?? (closedContact ? Qt.point(closedContact.point.x, closedContact.point.y) : mountSeat)
         readonly property point neutral: pressed && cordGrip.active ? cordGrip.context.tip : restingSeat
         readonly property point paintedSeat: pulled ? cordGrip.tip : neutral
         readonly property point cordAxis: tracker.normal(angle)
@@ -392,7 +411,8 @@ PanelWindow {
         width: Math.abs(reachX) + 2 * halfX
         height: Math.abs(reachY) + 2 * halfY
         enabled: pressed || (hasFit ? !!fittedRow : parkedHere
-            || (!parked && (outwardSign > 0 ? launcherFallback || lead.appCanGrab : lead.receiverCanGrab)))
+            || (!parked && (!!closedContact
+                || (outwardSign > 0 ? launcherFallback || lead.appCanGrab : lead.receiverCanGrab))))
         visible: enabled
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)
@@ -401,6 +421,7 @@ PanelWindow {
             const seat = restingSeat;
             const angle = baseAngle;
             launcherAtPickup = launcherFallback;
+            dockContactAtPickup = closedContact;
             launcherRouteAtPickup = launcherAtPickup ? lead.closedAppLooseTail : null;
             cordGrip.begin({key: plugId, screen: lead.sourceScreen, origin: pullOrigin,
                 tip: seat, angle: angle}, tracker);
@@ -429,8 +450,14 @@ PanelWindow {
         onPullEnded: (position,dropped) => {
             const release = cordGrip.finish(plugId, lead.sourceScreen, dropped);
             launcherRouteAtPickup = null;
+            const dockContact = dockContactAtPickup;
+            dockContactAtPickup = null;
             if (!release) return;
             const target = release.candidate;
+            if (dockContact && !target && Cord.returnedToLauncher(position, dockContact)) {
+                cordGrip.clearParking();
+                return;
+            }
             if (launcherAtPickup && !target) {
                 const face = lead.appLauncherFace;
                 if (position.y <= face.y + face.height + 10

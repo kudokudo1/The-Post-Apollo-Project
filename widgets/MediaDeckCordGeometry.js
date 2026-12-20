@@ -89,6 +89,25 @@ function launcherMouth(face, toward, screen, preferred = "") {
     return edge ? {point: {x, y: y(edge)}, outward: {x: 0, y: edge}} : null;
 }
 
+// A launcher grip is paint and hit geometry for a proven closed contact.
+// No caller may use this adapter to create or authorize a real socket.
+function closedLauncherContact(face, ownerScreen, screen, proven, toward, shown, holding) {
+    if (!screen || ownerScreen !== screen || !proven || !(shown || holding)) return null;
+    const mouth = launcherMouth(face, toward, screen);
+    return mouth ? Object.assign({}, mouth, {angle: mouth.outward.y < 0 ? 180 : 0}) : null;
+}
+
+function routeStartAxis(route) {
+    const x = route.c0.x - route.a.x, y = route.c0.y - route.a.y;
+    const length = Math.hypot(x, y) || 1;
+    return {x: x / length, y: y / length};
+}
+
+function returnedToLauncher(pointer, contact, distance = 18) {
+    return !!pointer && !!contact
+        && Math.hypot(pointer.x - contact.point.x, pointer.y - contact.point.y) <= distance;
+}
+
 function launcherTopMouth(face, screen) {
     return launcherMouth(face, null, screen, "top");
 }

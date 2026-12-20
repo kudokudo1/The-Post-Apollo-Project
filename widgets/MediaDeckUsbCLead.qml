@@ -107,11 +107,11 @@ PanelWindow {
             && lastCoveredEnd.screen === lead.sourceScreen && lead.known(lastCoveredEnd)
             ? lastCoveredEnd : null
         readonly property var launcherMouth: {
-            if (fitted || !coveredEvidence || (!lead.cordsVisible && !grip.active)) return null;
+            if (fitted || !coveredEvidence) return null;
             const row = lead.registry?.rows.find(p => p.key === socketKey && p.kind === "usb-c");
-            if (!row?.launcherFace) return null;
             const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
-            return Cord.launcherMouth(row.launcherFace, mate?.point ?? null, lead.sourceScreen);
+            return Cord.closedLauncherContact(row?.launcherFace, coveredEvidence.screen, lead.sourceScreen,
+                true, mate?.point ?? null, lead.cordsVisible, grip.active);
         }
         readonly property var cordEnd: grip.endpoint(visible, {point: tail, axis},
             coveredEvidence)
@@ -132,7 +132,7 @@ PanelWindow {
                 : Qt.point(-1,-1)))
         readonly property point seat: pulled ? grip.tip : restSeat
         readonly property real drawAngle: pulled ? grip.angle : (!fitted && parked ? grip.parkedPose.angle
-            : launcherMouth ? launcherMouth.outward.y < 0 ? 180 : 0 : socketAngle(fitted))
+            : launcherMouth?.angle ?? socketAngle(fitted))
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -161,7 +161,9 @@ PanelWindow {
         pointerSpace: lead.contentItem
         Accessible.role: Accessible.Graphic
         Accessible.name: "Visual USB-C plug " + (isFirst ? "one" : "two")
+        property var dockContactAtPickup: null
         onPullArmed: {
+            dockContactAtPickup = launcherMouth;
             lead.captured=plug;
             if (lead.registry) lead.registry.activeHead = headId;
             grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
@@ -183,9 +185,12 @@ PanelWindow {
         }
         onPullEnded: (_position,dropped) => {
             const release = grip.finish(headId, lead.sourceScreen, dropped);
+            const dockContact = dockContactAtPickup;
+            dockContactAtPickup = null;
             if (lead.captured===plug) lead.captured=null;
             if (lead.registry?.activeHead === headId) lead.registry.activeHead = "";
             if (release) {
+                if (!release.candidate && Cord.returnedToLauncher(_position, dockContact)) return;
                 grip.settle(release, {commit: candidate => {
                     socketKey = lead.registry?.commit(candidate?.id ?? "", "usb-c", headId) ?? "";
                     return !!socketKey;

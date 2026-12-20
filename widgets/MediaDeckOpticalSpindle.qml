@@ -18,7 +18,7 @@ Item {
     property string motorSeatKey: ""
     property string motorMode: "stop"
     property bool motorOnscreen: false
-    readonly property real runningSpeed: 2040 // degrees per second, 340 rpm
+    readonly property real runningSpeed: 3000 // degrees per second, 500 rpm
     property real motorSpeed: 0
     property real spinPhase: 0
     readonly property real displayedAngle: spindleAngle + spinPhase
@@ -38,7 +38,7 @@ Item {
             motorRamp.stop();
             motorSpeed = 0;
         } else if (motorMode === "play") {
-            rampMotor(runningSpeed, 600);
+            rampMotor(runningSpeed, 1050);
         } else if (motorMode === "pause") {
             if (motorSpeed > 0 || motorRamp.running) pauseCoast.start();
         } else {
@@ -213,52 +213,62 @@ Item {
         }
     }
 
-    Loader {
-        id: discPlane
-        objectName: "mediaDeckOpticalArtworkPlane"
-        active: bay.visible && !!bay.discArtwork && bay.seatedDiscRect.width > 0
-        x: bay.seatedDiscRect.x; y: bay.seatedDiscRect.y
-        width: bay.seatedDiscRect.width; height: bay.seatedDiscRect.height
-        rotation: bay.displayedAngle
-        sourceComponent: bay.discArtwork
-    }
-
-    Rectangle {
-        objectName: "mediaDeckOpticalCenterSpindle"
-        rotation: bay.displayedAngle
-        x: bay.spindleCenter.x - width / 2
-        y: bay.spindleCenter.y - height / 2
-        width: Math.max(0,bay.centerHoleDiameter * .94); height: width
-        radius: width / 2
-        border.width: 1
-        border.color: "#625668"
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#47434b" }
-            GradientStop { position: .49; color: "#29262d" }
-            GradientStop { position: 1; color: "#0c0a10" }
+    // One scene transform for both moving parts. The loader, center hole
+    // and hub keep their normal local frames; the case and controls are
+    // outside the rotating group and do not depend on its angle.
+    Item {
+        objectName: "mediaDeckOpticalRotor"
+        anchors.fill: parent
+        transform: Rotation {
+            origin.x: bay.spindleCenter.x
+            origin.y: bay.spindleCenter.y
+            angle: bay.displayedAngle
         }
-        Repeater {
-            model: 3
-            delegate: Item {
-                required property int index
-                anchors.fill: parent
-                rotation: 120 * index
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height * .12
-                    width: Math.max(1,parent.width * .14)
-                    height: Math.max(1,parent.height * .18)
-                    radius: width / 3
-                    color: "#77727c"
+        Loader {
+            id: discPlane
+            objectName: "mediaDeckOpticalArtworkPlane"
+            active: bay.visible && !!bay.discArtwork && bay.seatedDiscRect.width > 0
+            x: bay.seatedDiscRect.x; y: bay.seatedDiscRect.y
+            width: bay.seatedDiscRect.width; height: bay.seatedDiscRect.height
+            sourceComponent: bay.discArtwork
+        }
+
+        Rectangle {
+            objectName: "mediaDeckOpticalCenterSpindle"
+            x: bay.spindleCenter.x - width / 2
+            y: bay.spindleCenter.y - height / 2
+            width: Math.max(0,bay.centerHoleDiameter * .94); height: width
+            radius: width / 2
+            border.width: 1
+            border.color: "#625668"
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#47434b" }
+                GradientStop { position: .49; color: "#29262d" }
+                GradientStop { position: 1; color: "#0c0a10" }
+            }
+            Repeater {
+                model: 3
+                delegate: Item {
+                    required property int index
+                    anchors.fill: parent
+                    rotation: 120 * index
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height * .12
+                        width: Math.max(1,parent.width * .14)
+                        height: Math.max(1,parent.height * .18)
+                        radius: width / 3
+                        color: "#77727c"
+                    }
                 }
             }
-        }
-        Rectangle {
-            // Small recessed cap shows where the bare disc locates.
-            anchors.centerIn: parent
-            width: parent.width * .34; height: width
-            radius: width / 2
-            color: "#09080b"
+            Rectangle {
+                // Small recessed cap shows where the bare disc locates.
+                anchors.centerIn: parent
+                width: parent.width * .34; height: width
+                radius: width / 2
+                color: "#09080b"
+            }
         }
     }
 }

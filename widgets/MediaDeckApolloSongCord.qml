@@ -599,8 +599,11 @@ PanelWindow {
                                    front.y + tangent.y * depth)
             };
         }
-        readonly property var presentedHeadFrame: (isFirst ? lead.presentedFrame?.first
-            : lead.presentedFrame?.second) ?? headFrame
+        // A seated sleeve belongs to the real socket's current paint pose.
+        // The deferred spline still shares its own coherent sample and only
+        // held/loose art follows that sample to stay with the moving rope.
+        readonly property var presentedHeadFrame: !pulled && !!fitted ? headFrame
+            : (isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame
         onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
         readonly property point axis: headFrame.axis

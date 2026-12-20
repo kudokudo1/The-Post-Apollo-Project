@@ -3417,6 +3417,8 @@ PanelWindow {
                     rotation: parent.pose?.angle ?? 0
                     visible: parent.speaker && !parent.pulled
                     fittedNeck: !!parent.pose
+                    held: parent.pressed
+                    hovered: parent.containsMouse
                     FittedSpeakerShoulder { visible: parent.fittedNeck }
                     MediaDeckJackContactPin {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -3477,6 +3479,7 @@ PanelWindow {
                         anchors.fill: parent
                         visible: paint.parent.speaker
                         fittedNeck: !!movingPlugAssembly.pose
+                        held: true
                         FittedSpeakerShoulder { visible: parent.fittedNeck }
                     }
 
@@ -4427,6 +4430,8 @@ PanelWindow {
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent
             opacity: speakerHit.pulled || speakerHit.remotePark ? 0 : 1
+            held: speakerHit.pressed
+            hovered: speakerHit.enabled && speakerHit.containsMouse
             ExternalContactShadow {
                 objectName: speakerModule.shadowName
                 corner: 4
@@ -4446,16 +4451,6 @@ PanelWindow {
             y: speakerModule.socketY + (parent === speakerModule ? 0 : speakerModule.y)
             visible: speakerModule.visible
             portScale: deck.sharedJackScale
-        }
-        ExternalHoverBleed {
-            objectName: speakerModule.glowName
-            anchors.topMargin: 6.5 - falloff
-            anchors.bottomMargin: 1 - falloff
-            anchors.leftMargin: 1 - falloff
-            anchors.rightMargin: 1 - falloff
-            corner: 4
-            pressedPaint: speakerHit.pressed
-            visible: speakerHit.enabled && !speakerHit.pulled && (speakerHit.containsMouse || pressedPaint)
         }
         JackPlugDragArea {
             id: speakerHit

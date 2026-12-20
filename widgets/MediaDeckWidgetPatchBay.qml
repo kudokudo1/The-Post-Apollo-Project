@@ -410,6 +410,8 @@ PanelWindow {
                 anchors.fill: parent
                 fittedNeck: !head.tipVisible
                 visible: head.speaker
+                held: head.pressed
+                hovered: head.containsMouse
             }
             MediaDeckDetachableMicHousing {
                 x: (parent.width - width) / 2
@@ -420,6 +422,7 @@ PanelWindow {
                 collarShoulder: 5.8 * bay.componentScale
                 visible: head.microphone
                 held: head.pressed
+                hovered: head.containsMouse
                 objectName: bay.widgetId + "PatchMicrophoneGrille"
             }
         }

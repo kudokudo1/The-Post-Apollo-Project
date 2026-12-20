@@ -1,10 +1,18 @@
 import QtQuick
 
 Canvas {
+    id: housing
+    property bool hovered: false
+    MediaDeckHeadSeamLight {
+        front: housing.collarShoulder
+        rear: housing.height - 1
+        scaleFactor: Math.min(1, housing.width / 30)
+        held: housing.held
+        hovered: housing.hovered
+    }
     property bool held: false
     property real collarShoulder: 5.8
     onCollarShoulderChanged: requestPaint()
-    onHeldChanged: requestPaint()
     // Original detachable mic: a tapered metal neck, recessed perforations and a solid end cap.
     readonly property int footDepth: Math.max(5, Math.min(9, Math.round(height * 0.24)))
     readonly property real footTop: height - footDepth - 1
@@ -77,7 +85,7 @@ Canvas {
         steel.addColorStop(1, "#28202c");
         ctx.fillStyle = steel;
         ctx.fill();
-        ctx.strokeStyle = held ? "#d94ccd" : "#201723";
+        ctx.strokeStyle = "#201723";
         ctx.stroke();
         ctx.save();
         ctx.clip();

@@ -1,6 +1,16 @@
 import QtQuick
 
 Canvas {
+    id: housing
+    property bool held: false
+    property bool hovered: false
+    MediaDeckHeadSeamLight {
+        front: housing.fittedNeck ? 0 : 6
+        rear: housing.height - 1
+        scaleFactor: Math.min(1, housing.width / 30)
+        held: housing.held
+        hovered: housing.hovered
+    }
     objectName: "mediaDeckSpeakerGrilleAndFoot"
     property bool fittedNeck: false
     onFittedNeckChanged: requestPaint()

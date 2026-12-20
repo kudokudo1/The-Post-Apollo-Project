@@ -2253,6 +2253,7 @@ PanelWindow {
         registry: patchSockets
         hardwareScale: deck.sharedJackScale
         cordId: "stock-px6-cue-monitor"
+        factoryHangsStraight: true
         initialSocket: cueMonitorRoute.sourcePort
         homeRow: patchSockets.current(initialSocket)
         homePainted: homeRow?.visible ?? false

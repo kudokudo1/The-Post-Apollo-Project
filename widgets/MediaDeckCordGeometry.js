@@ -66,63 +66,49 @@ function underCase(a, aOut, b, bOut, face) {
 // An absent panel ends under its actual dock face, not at a fake jack.
 // Both closed leads always use the underside. An open peer can meet a
 // reachable side lip if it is closer. Keep clear of the molded corners.
-function launcherMouth(face, toward, screen, bottomOnly = false) {
-    if (!face || !toward || !screen || face.width < 14 || face.height < 12) return null;
-    const l = face.x, t = face.y, r = l + face.width, b = t + face.height;
-    const ix = Math.min(7, face.width / 3), iy = Math.min(7, face.height / 3);
-    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-    const candidates = [{point: {x: clamp(toward.x, l + ix, r - ix), y: b - 1}, outward: {x: 0, y: 1}}];
-    if (!bottomOnly && toward.x < l)
-        candidates.push({point: {x: l + 1, y: clamp(toward.y, t + iy, b - iy)}, outward: {x: -1, y: 0}});
-    if (!bottomOnly && toward.x > r)
-        candidates.push({point: {x: r - 1, y: clamp(toward.y, t + iy, b - iy)}, outward: {x: 1, y: 0}});
-    let best = null, distance = Infinity;
-    for (const candidate of candidates) {
-        const p = candidate.point;
-        if (p.x < 4 || p.x >= screen.width - 4 || p.y < 4 || p.y >= screen.height - 4) continue;
-        const d = Math.hypot(toward.x - p.x, toward.y - p.y);
-        if (d < distance) { best = candidate; distance = d; }
-    }
-    return best;
+// Choose a real vertical face. A dead band spans the face plus eight
+// pixels, so a mate alongside it doesn't make the cable flip on each pixel.
+function launcherMouth(face, toward, screen, preferred = "") {
+    if (!face || !screen || ![face.x, face.y, face.width, face.height, screen.width, screen.height].every(Number.isFinite)
+        || face.width < 14 || face.height < 12) return null;
+    if (toward && (![toward.x, toward.y].every(Number.isFinite)
+        || toward.x < 0 || toward.y < 0 || toward.x >= screen.width || toward.y >= screen.height)) return null;
+    const top = face.y, bottom = top + face.height;
+    const inset = Math.min(8, face.width / 3);
+    const left = Math.max(4, face.x + inset), right = Math.min(screen.width - 5, face.x + face.width - inset);
+    if (right < left) return null;
+    const topRoom = top - 4, lowerRoom = screen.height - 4 - bottom;
+    const minimum = toward ? 12 : 22;
+    const side = preferred === "top" || toward?.y < top - 8 ? -1
+        : toward?.y > bottom + 8 ? 1 : topRoom > lowerRoom ? -1 : 1;
+    const y = edge => edge < 0 ? top + 1 : bottom - 1;
+    const room = edge => edge < 0 ? topRoom : lowerRoom;
+    const usable = edge => room(edge) >= minimum && y(edge) >= 4 && y(edge) <= screen.height - 5;
+    const edge = usable(side) ? side : usable(-side) ? -side : 0;
+    const x = Math.max(left, Math.min(right, toward?.x ?? (face.x + face.width / 2)));
+    return edge ? {point: {x, y: y(edge)}, outward: {x: 0, y: edge}} : null;
 }
 
-// A loose cable peeks out below the launcher, not from an invented jack.
 function launcherTopMouth(face, screen) {
-    if (!screen || !face || face.width < 14 || face.height < 12) return null;
-    const point = {x: face.x + face.width / 2, y: face.y + 1};
-    return point.x >= 4 && point.x < screen.width - 4 && point.y >= 24 && point.y < screen.height - 4
-        ? {point, outward: {x: 0, y: -1}} : null;
+    return launcherMouth(face, null, screen, "top");
 }
 
 function launcherTail(face, screen, fromTop = false) {
-    if (fromTop) {
-        const lip = launcherTopMouth(face, screen);
-        if (!lip) return null;
-        const side = lip.point.x + 16 < screen.width - 4 ? 1 : -1;
-        return solve(lip.point, lip.outward,
-            {x: lip.point.x + 16 * side, y: lip.point.y - 20}, {x: -side, y: 0});
-    }
-    const mouth = launcherMouth(face, {x: face.x + face.width / 2, y: face.y + face.height}, screen, true);
-    if (!screen || !face || face.width < 14 || face.height < 12) return null;
-    const x = face.x + face.width / 2, y = face.y + face.height;
-    const below = screen.height - y;
-    if (mouth && below >= 24) {
-        const side = x + 16 < screen.width - 4 ? 1 : -1;
-        return solve(mouth.point, mouth.outward, {x: x + 16 * side, y: y + 20}, {x: -side, y: 0});
-    }
-    // Lowest dock faces may have no room below: use their safe side lip.
-    const side = x > screen.width / 2 ? -1 : 1;
-    const lip = launcherMouth(face, {x: x + side * (face.width + 24), y: face.y + face.height / 2}, screen);
-    if (!lip) return null;
-    const tip = {x: lip.point.x + 19 * side, y: Math.max(5, lip.point.y - 8)};
-    return tip.x > 4 && tip.x < screen.width - 4
-        ? solve(lip.point, lip.outward, tip, {x: -side, y: 0}) : null;
+    const mouth = launcherMouth(face, null, screen, fromTop ? "top" : "");
+    if (!mouth) return null;
+    const side = mouth.point.x + 16 < screen.width - 4 ? 1 : -1;
+    const tip = {x: Math.max(4, Math.min(screen.width - 5, mouth.point.x + 16 * side)),
+        y: mouth.point.y + 20 * mouth.outward.y};
+    const route = solve(mouth.point, mouth.outward, tip, {x: -side, y: 0});
+    if (route) route.launcherOutward = mouth.outward;
+    return route;
 }
 
 function launcherRun(aFace, bFace, screen) {
     if (!aFace || !bFace) return null;
-    const a = launcherMouth(aFace, {x: bFace.x + bFace.width / 2, y: bFace.y + bFace.height}, screen, true);
-    const b = launcherMouth(bFace, {x: aFace.x + aFace.width / 2, y: aFace.y + aFace.height}, screen, true);
+    const center = face => ({x: face.x + face.width / 2, y: face.y + face.height / 2});
+    const a = launcherMouth(aFace, center(bFace), screen);
+    const b = launcherMouth(bFace, center(aFace), screen);
     if (!a || !b || Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) < 18) return null;
     return solve(a.point, a.outward, b.point, b.outward);
 }

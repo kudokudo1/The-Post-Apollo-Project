@@ -99,7 +99,7 @@ PanelWindow {
             point: overlay.mixerPoint,
             jointPoint: overlay.mixerJointPoint,
             retreatPoint: overlay.targetRetreat,
-            retreatAxis: Qt.point(0, 1),
+            retreatAxis: overlay.targetRetreatAxis,
             angle: 90, role: overlay.weatherLink ? "out" : "control",
             visible: overlay.mixerOnSource && overlay.hasMixerPlug && overlay.pointOnSource(overlay.mixerPoint),
             occupant: mixerGrip.parked ? "" : overlay.plugKey
@@ -306,14 +306,13 @@ PanelWindow {
     }
     // Provider geometry for a hidden seat must not depend on whether this
     // provider's own plug happens to be visible or connected.
-    readonly property point targetRetreat: {
-        if (!sourceScreen || dockScreen !== sourceScreen)
-            return Qt.point(-1, -1);
-        const face = mixerLauncherFace.width >= 16 && mixerLauncherFace.height > 0
-            ? mixerLauncherFace : alternateLauncherFace;
-        const mouth = Qt.point(face.x + face.width / 2, face.y + face.height);
-        return face.width >= 16 && face.height > 0 && pointOnSource(mouth) ? mouth : Qt.point(-1, -1);
-    }
+    readonly property var targetRetreatMouth: sameDockOutput ? CordGeometry.launcherMouth(
+        mixerLauncherFace.width >= 16 && mixerLauncherFace.height > 0 ? mixerLauncherFace : alternateLauncherFace,
+        null, sourceScreen) : null
+    readonly property point targetRetreat: targetRetreatMouth
+        ? Qt.point(targetRetreatMouth.point.x, targetRetreatMouth.point.y) : Qt.point(-1, -1)
+    readonly property point targetRetreatAxis: targetRetreatMouth
+        ? Qt.point(targetRetreatMouth.outward.x, targetRetreatMouth.outward.y) : Qt.point(0, 1)
     // An absent provider must not mint a new dangling handle when the
     // deck-side plug is lifted. Keep the run at its hidden launcher (or
     // screen edge); an explicitly parked/held Apollo mate is still real.
@@ -321,7 +320,7 @@ PanelWindow {
         && (weatherLink || !(mixerGrip.parked || mixerGrip.launcherParked || mixerPlugPulled))
         ? hasFit && fitRetreat ? fitRetreat
             : !hasFit && homeAvailable && pointOnSource(targetRetreat)
-                ? {point: targetRetreat, axis: Qt.point(0, 1)}
+                ? {point: targetRetreat, axis: targetRetreatAxis}
                 : CordGeometry.unknownEnd(sourcePoint, sourceScreen.width, sourceScreen.height)
         : null
     readonly property var tuckedEdge: tuckedSource && !directRoute && !hasFit && homeAvailable
@@ -393,7 +392,7 @@ PanelWindow {
         // Both endpoints have already been normalized to this output, no
         // matter which layer shell/window supplied their coordinates.
         readonly property var geometry: overlay.closedPairRoute ?? (overlay.providerLooseTail
-            ? CordGeometry.solve(overlay.providerLooseTail.a, Qt.point(0, 1),
+            ? CordGeometry.solve(overlay.providerLooseTail.a, overlay.providerLooseTail.launcherOutward,
                 overlay.movingMixerMouth, overlay.plugAxis) : null) ?? (overlay.underOpenDeck
             ? CordGeometry.underCase(sourceJoin, overlay.sourceAxis, destinationJoin, overlay.plugAxis, overlay.deckChassis)
             : overlay.paintsClosed

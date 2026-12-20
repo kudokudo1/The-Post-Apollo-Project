@@ -272,7 +272,7 @@ PanelWindow {
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(geometry, x, y)
         readonly property var geometry: lead.closedAppLooseTail && !lead.retainedVisualRoute
-            ? Cord.solve(lead.closedAppLooseTail.a, Qt.point(0,1), appGrip.neck, appGrip.outward) : null
+            ? Cord.solve(lead.closedAppLooseTail.a, lead.closedAppLooseTail.launcherOutward, appGrip.neck, appGrip.outward) : null
         startScale: lead.scaleFactor; endScale: startScale
         heldEnd: appGrip.pulled ? -1 : 0
         endGlow: appGrip.pulled ? Colors.magenta : "transparent"

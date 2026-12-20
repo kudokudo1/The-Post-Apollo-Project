@@ -21,6 +21,9 @@ Item {
     MediaDeckJackBarrel { anchors.fill: parent }
     MediaDeckJackContactPin {
         anchors.horizontalCenter: parent.horizontalCenter
+        // The SVG starts below its six-unit clear seating margin.
+        // Weld into the painted rubber rather than stopping at the datum.
+        shoulderY: JackDimensions.barrelPaintedShoulder
         visible: art.tipVisible
     }
     MediaDeckJackAccent {

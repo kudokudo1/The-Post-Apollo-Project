@@ -84,9 +84,18 @@ MediaDeckApolloSongCord {
         const verticalSidecar = /^px[67]:/.test(row.id)
             && (row.angle === 0 || Math.abs(row.angle) === 180);
         const seat = registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row);
+        // While held, set the visible end of the full pin just outside the
+        // actual rim. The higher deck surface would cover it if we drew it
+        // at the committed shoulder pose. Neither the snap nor seat moves.
+        const r = row.angle * Math.PI / 180;
+        const lip = row.jointPoint;
+        const lipOffset = lip ? ((lip.x - seat.x) * -Math.sin(r)
+            + (lip.y - seat.y) * Math.cos(r)) / scaleFactor : 0;
+        const exposedNose = JackDimensions.trsPinLength - JackDimensions.barrelPaintedShoulder;
+        const previewOutset = lip ? Math.max(0, lipOffset) + exposedNose + seatedArtInset + .6 : 0;
         return {key:row.id, angle:row.angle, seat,
             insertionLip: row.jointPoint ?? null,
-            previewOutset: row.previewOutset ?? 0,
+            previewOutset: Math.max(row.previewOutset ?? 0, previewOutset),
             // One thin bevel overlap, along the real insertion axis and
             // only after the typed socket accepts the plug.
             extraSeatedOverlap: row.jointPoint

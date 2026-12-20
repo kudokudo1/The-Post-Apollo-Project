@@ -2747,8 +2747,13 @@ PanelWindow {
             deck.shadowOutputWidth - deck.restingChassisLeft - deck.panelWidth))
         x: deck.framePaintLeft - stableLeft
         width: deck.panelWidth + stableLeft + stableRight
-        height: deck.fullyOpenReceiverChassisHeight + deck.castTop
-            + deck.receiverSurfaceBottomFor(deck.fullyOpenReceiverChassisHeight)
+        // The cast only reaches this far. Extra space reserved by live
+        // plugs cannot add *shadow* pixels, so don't let their layout resize
+        // this texture and mark it dirty near the end of a panel slide.
+        readonly property int featherReach: 20
+        readonly property real clearBelow: Math.max(0, deck.deckUsableHeight - deck.panelTopMargin
+            - deck.fullyOpenReceiverChassisHeight)
+        height: deck.fullyOpenReceiverChassisHeight + deck.castTop + Math.min(featherReach, clearBelow)
         // The painted shadow follows the current case, not the layer size.
         transform: Scale {
             origin.y: deckFrame.y
@@ -2788,7 +2793,7 @@ PanelWindow {
                 const hull = [
                     [left+c, top, .24, upperFeather], [right-c, top, .24, upperFeather],
                     [right, top+rise, .39, 9], [right, bottom-c, .55, 9],
-                    [right-c, bottom, .67, 20], [left+c, bottom, .71, 20],
+                    [right-c, bottom, .67, castShadow.featherReach], [left+c, bottom, .71, castShadow.featherReach],
                     [left, bottom-c, .61, 17], [left, top+rise, .43, 15]
                 ];
                 const edges = hull.map((a, i) => {
@@ -2802,15 +2807,27 @@ PanelWindow {
                     ctx.fillStyle = colors[alpha];
                     ctx.fillRect(start, row, end-start, 1);
                 }
-                for (let j = 0; j < h; ++j) {
+                // Nothing contributes beyond the widest feather. Along
+                // the straight rails, the adjacent edge is provably the only
+                // one within reach; keep the full nearest-segment math around
+                // the chamfers so the contact alpha stays pixel-identical.
+                const reach = Math.max(...hull.map(vertex => vertex[3]));
+                const firstColumn = Math.max(0, Math.floor(left - reach));
+                const lastColumn = Math.min(w, Math.ceil(right + reach));
+                const firstRow = Math.max(0, Math.floor(top - reach));
+                const lastRow = Math.min(h, Math.ceil(bottom + reach));
+                for (let j = firstRow; j < lastRow; ++j) {
                     const y = j + .5;
+                    const straightSide = y >= top + rise + reach && y <= bottom - c - reach;
+                    const straightTop = y < top && f.height > 2 * reach;
+                    const straightBottom = y >= bottom && f.height > 2 * reach;
                     let inset = -1;
                     if (y >= top && y < bottom) {
                         inset = y < top+rise ? c*(1-(y-top)/Math.max(1, rise))
                               : y > bottom-c ? c-(bottom-y) : 0;
                     }
-                    let start = 0, last = 0;
-                    for (let i = 0; i < w; ++i) {
+                    let start = firstColumn, last = 0;
+                    for (let i = firstColumn; i < lastColumn; ++i) {
                         const x = i + .5;
                         // The hull paints its own interior. Skip it here.
                         if (inset >= 0 && x >= left+inset && x <= right-inset) {
@@ -2821,7 +2838,12 @@ PanelWindow {
                             continue;
                         }
                         let closest = Infinity, alpha = 0, radius = 1;
-                        for (const e of edges) {
+                        const straightSpan = x >= left + c + reach && x <= right - c - reach;
+                        const rail = straightSide ? (x < left ? 6 : 2)
+                            : straightSpan && straightTop ? 0 : straightSpan && straightBottom ? 4 : -1;
+                        for (let edge = rail >= 0 ? rail : 0, limit = rail >= 0 ? rail + 1 : edges.length;
+                                edge < limit; ++edge) {
+                            const e = edges[edge];
                             const a = e[0], b = e[1];
                             const vx = x-a[0], vy = y-a[1];
                             const t = Math.max(0, Math.min(1, (vx*e[2] + vy*e[3])*e[4]));
@@ -2840,7 +2862,7 @@ PanelWindow {
                             last = next;
                         }
                     }
-                    draw(start, w, j, last);
+                    draw(start, lastColumn, j, last);
                 }
             }
         }

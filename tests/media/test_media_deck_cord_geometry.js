@@ -123,7 +123,7 @@ test("a missing visual mate makes a bounded point, never a guessed socket", () =
     near(context.unknownEnd(p(400,350),800,600,-200,-100).point,p(414,374));
 });
 
-test("covered grip uses real exact-owner same-screen contact, preserving an active grab when hidden", () => {
+test("covered launcher math preserves exact-owner and same-screen contact", () => {
     const screen = {width:800,height:640}, other = {width:800,height:640};
     const face = {x:320,y:5,width:100,height:35}, mate=p(550,200);
     const found=context.closedLauncherContact(face,screen,screen,true,mate,true,false);
@@ -147,7 +147,14 @@ test("one ApolloSong instance owns both grips; providers never paint or implemen
     assert.match(core,/MediaDeckRubberLead/);
     assert.match(core,/coveredEvidence[\s\S]*?lastCoveredEnd.screen === lead.sourceScreen/);
     assert.match(core,/portPolicy\?\.commit/);
-    assert.match(core,/const returnsToLauncher = pickupContact/);
+    assert.doesNotMatch(core,/\b(?:pickupContact|returnsToLauncher|launcherHandle)\b/);
+    // Paint intent is independent of inherited Qt visibility. An active grab
+    // survives covering; an idle claimed head needs an exposed fitting.
+    assert.match(core,/readonly property bool paintHead: lead\.paintHeads\s*&& \(grip\.active \|\| \(pickedOrPaintable && \(!socketKey \|\| !!fitted\)\)\)/);
+    assert.match(core,/visible: paintHead\s*[^]*?enabled: visible/);
+    assert.match(core,/return grip\.endpoint\(paintHead,\s*\{point: frame\.junction, axis: frame\.axis\},\s*lead\.portPolicy\?\.retreated\(headId\) \?\? closedCordEnd\)/);
+    assert.match(core,/readonly property bool insideOneLauncher: !captured && !!a\.closedLauncherOwner\s*&& a\.closedLauncherOwner === b\.closedLauncherOwner/);
+    assert.match(core,/function routeKey\(first, second, tension\) \{\s*return !insideOneLauncher/);
     for(const operation of ["begin","sample","aim","finish","settle"])
         assert.ok(core.includes("grip."+operation+"("));
     for(const name of ["MediaDeckSystemMonitorLead","MediaDeckAppEmpressLead",

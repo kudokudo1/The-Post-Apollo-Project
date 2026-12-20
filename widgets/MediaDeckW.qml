@@ -547,6 +547,8 @@ PanelWindow {
     // their paint mouths use separately allocated sub-lanes.
     readonly property var internalCordLauncherOwner: !menuOpen && closedCordLauncherFace.width >= 14
         && closedCordLauncherFace.height >= 12 ? deck : null
+    readonly property var cordLauncherCover: internalCordLauncherOwner && screen
+        ? {owner:internalCordLauncherOwner, screen, face:closedCordLauncherFace} : null
     // Shared material; keep the original CRT and Apollo Purple finishes selectable in source.
     property string plasticPreset: "post-apollo-black"
     readonly property var plasticMaterial: Colors.forestPlastic(plasticPreset)
@@ -2792,11 +2794,15 @@ PanelWindow {
                 jointPoint: paintedJackLip(socket),
                 speakerLip: paintedJackLip(socket), visible: mixerControlsReady, speakerClear: socket.speakerClear, occupant: ""});
         }
-        if (apolloPatchSocket) rows.push(apolloPatchSocket);
-        if (weatherPatchSocket) rows.push(weatherPatchSocket);
-        if (appControlPatchSocket) rows.push(appControlPatchSocket);
-        for (const socket of widgetPatchSockets) rows.push(socket);
-        return rows;
+        // Internal sockets carry a paint-only provider for exact fitted
+        // cords. The provider survives closed row disposal; it is not a
+        // hidden registry row or an invitation to snap into the launcher.
+        const ownedRows = rows.map(row => Object.assign({}, row, {coverProvider: deck}));
+        if (apolloPatchSocket) ownedRows.push(apolloPatchSocket);
+        if (weatherPatchSocket) ownedRows.push(weatherPatchSocket);
+        if (appControlPatchSocket) ownedRows.push(appControlPatchSocket);
+        for (const socket of widgetPatchSockets) ownedRows.push(socket);
+        return ownedRows;
     }
     property var unpluggedJacks: ({})
     property var floatingJacks: ({})

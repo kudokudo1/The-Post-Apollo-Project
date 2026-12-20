@@ -348,7 +348,10 @@ PanelWindow {
         function rememberFitted() {
             if (!fitted || pulled) return;
             const axis = steering.normal(socketAngle(fitted));
+            // Save only the launcher provider of this exact painted fit.
+            // The provider can publish its closed geometry after its row is gone.
             lastCoveredEnd = {key:socketKey, screen:lead.sourceScreen,
+                coverProvider:fitted.coverProvider ?? null,
                 point:Qt.point(fitted.seat.x + axis.x*2, fitted.seat.y + axis.y*2), axis};
         }
         onFittedChanged: rememberFitted()
@@ -356,6 +359,10 @@ PanelWindow {
         readonly property var coveredEvidence: hasClaim && lastCoveredEnd?.key === socketKey
             && lastCoveredEnd.screen === lead.sourceScreen && lead.known(lastCoveredEnd)
             ? lastCoveredEnd : null
+        readonly property var witnessedLauncherCover: {
+            const cover = coveredEvidence?.coverProvider?.cordLauncherCover;
+            return cover?.owner && cover.screen === lead.sourceScreen ? cover : null;
+        }
         readonly property var launcherMouth: {
             if (fitted) return null;
             const stockMouth = isFirst ? lead.factoryLauncher
@@ -363,10 +370,11 @@ PanelWindow {
             if (stockMouth) return stockMouth;
             if (!coveredEvidence) return null;
             const row = lead.portPolicy?.row(socketKey);
-            const face = row?.launcherFace ?? lead.coveredLauncherFor?.(socketKey, headId) ?? null;
+            const face = row?.launcherFace ?? lead.coveredLauncherFor?.(socketKey, headId)
+                ?? witnessedLauncherCover?.face ?? null;
             const mate = isFirst ? b.coveredEvidence : a.coveredEvidence;
             const evidence = mate?.point ?? (isFirst ? b.restSeat : a.restSeat);
-            if (lead.launcherPreference)
+            if (lead.launcherPreference && !witnessedLauncherCover)
                 return Cord.launcherMouth(face, evidence, lead.sourceScreen, lead.launcherPreference);
             return Cord.closedLauncherContact(face, coveredEvidence.screen, lead.sourceScreen,
                 true, evidence, lead.cordsVisible, grip.active);
@@ -377,7 +385,7 @@ PanelWindow {
         // identify its real case edge immediately. This is strictly a
         // paint contact: closed pickup still requires observed metal.
         readonly property var closedLauncherOwner: hasClaim && !fitted
-            ? lead.portPolicy?.row(socketKey)?.launcherOwner ?? null : null
+            ? witnessedLauncherCover?.owner ?? lead.portPolicy?.row(socketKey)?.launcherOwner ?? null : null
         readonly property var declaredCover: hasClaim && !fitted
             ? lead.portPolicy?.row(socketKey)?.coveredContact ?? null : null
         readonly property var closedCordEnd: launcherMouth

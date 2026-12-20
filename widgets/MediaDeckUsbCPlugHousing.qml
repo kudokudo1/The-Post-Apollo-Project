@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../components"
 
 Item {
@@ -29,24 +30,45 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
+        id: relief
         objectName: "usbCRubberRelief"
         anchors.horizontalCenter: parent.horizontalCenter
         width: art.width * .49
         height: art.shoulder + 3 * art.scaleFactor
-        radius: 2.2 * art.scaleFactor
-        border.color: "#16051F"
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#16051F" }
-            GradientStop { position: .42; color: "#30153E" }
-            GradientStop { position: 1; color: "#472B56" }
+        // The twin rubber jacket exits a narrow molded mouth, then flares
+        // into the longer USB strain relief. Match the analog exit footprint.
+        readonly property real mouthWidth: Math.min(width, 8.7 * art.scaleFactor)
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: "#16051F"
+                strokeWidth: .65 * art.scaleFactor
+                fillGradient: LinearGradient {
+                    x1: 0; x2: 0; y1: 0; y2: relief.height
+                    GradientStop { position: 0; color: "#16051F" }
+                    GradientStop { position: .42; color: "#30153E" }
+                    GradientStop { position: 1; color: "#472B56" }
+                }
+                startX: (relief.width-relief.mouthWidth)/2
+                startY: .65 * art.scaleFactor
+                PathQuad { x: 0; y: relief.height*.65; controlX: 0; controlY: relief.height*.35 }
+                PathLine { x: 0; y: relief.height }
+                PathLine { x: relief.width; y: relief.height }
+                PathLine { x: relief.width; y: relief.height*.65 }
+                PathQuad {
+                    x: (relief.width+relief.mouthWidth)/2; y: .65 * art.scaleFactor
+                    controlX: relief.width; controlY: relief.height*.35
+                }
+                PathLine { x: (relief.width-relief.mouthWidth)/2; y: .65 * art.scaleFactor }
+            }
         }
         Repeater {
             model: 4
             Item {
                 required property int index
-                x: parent.width * .13
-                width: parent.width * .74
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: relief.mouthWidth*.74 + (relief.width-relief.mouthWidth)*index*.17
                 height: 1.5 * art.scaleFactor
                 y: parent.height * (.18 + index * .16)
                 Rectangle { width: parent.width; height: parent.height * .58; color: "#16051F"; radius: height / 2 }
@@ -92,7 +114,7 @@ Item {
         density: .075
         mottleStrength: .040
         clipPolygons: [
-            [[width*.30, 2*art.scaleFactor], [width*.70, 2*art.scaleFactor],
+            [[width*.365, 2*art.scaleFactor], [width*.635, 2*art.scaleFactor],
              [width*.70, art.shoulder], [width*.30, art.shoulder]],
             [[width*.08, art.shoulder+2*art.scaleFactor], [width*.92, art.shoulder+2*art.scaleFactor],
              [width*.92, art.face-2*art.scaleFactor], [width*.08, art.face-2*art.scaleFactor]]

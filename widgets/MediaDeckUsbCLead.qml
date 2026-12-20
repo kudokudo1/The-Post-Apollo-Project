@@ -122,7 +122,10 @@ PanelWindow {
         readonly property real sleeveWidth: 27 * lead.scaleFactor
         readonly property real sleeveLength: 62 * lead.scaleFactor
         readonly property real reliefJoin: sleeveLength - 3 * lead.scaleFactor
-        readonly property point tail: Qt.point(seat.x + axis.x * reliefJoin, seat.y + axis.y * reliefJoin)
+        // Same five-unit painted overlap as the analog barrel, independently
+        // of pointer depth and the exact typed insertion point.
+        readonly property real paintedCordJoin: sleeveLength - 5 * lead.scaleFactor
+        readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
         readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.

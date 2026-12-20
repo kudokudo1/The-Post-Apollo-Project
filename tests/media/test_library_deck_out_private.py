@@ -6,20 +6,34 @@ from contextlib import ExitStack
 from pathlib import Path
 import subprocess
 import time
+import sys
 
 import test_socket_defined_audio_patch as witness
 from dedicated_hifi_gain import dedicated_config, CONFIG_NAME, SOCKET_NAME, DedicatedHifiGain
 from dedicated_hifi_owner import strict_mpd_env, OwnedMpdBackend, OwnedLocalController
 from hifi_deck_out import DECK_OUT, Graph, LibraryDeckOut, deck_bus, serial
+from hifi_library_speaker_bridge import PrivateLibrarySpeakerBridge
+from px6_speaker_mix import PREFIX, SpeakerMix
+from px6_speaker_session import SpeakerOutput
 
 
-def main():
+def main(with_speaker=False):
     witness.assert_private_graph()
     graph = Graph(os.environ.copy())
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     witness.IN_NAMES = ("post_apollo_receiver_in_1", "post_apollo_receiver_in_2")
+    selected = "pa-patch-fixture-explicit-speaker"
+    destinations = (selected, witness.CONTROL) if with_speaker else (*witness.IN_NAMES, witness.CONTROL)
+
+    class PrivateMix:
+        fixture = True
+        prefix = PREFIX
+        directory = runtime
+        graph = staticmethod(witness.graph)
+        command = staticmethod(witness.command)
+
     with ExitStack() as stack:
-        for name in (*witness.IN_NAMES, witness.CONTROL):
+        for name in dict.fromkeys((*witness.IN_NAMES, *destinations)):
             witness.command("pw-cli", "create-node", "adapter",
                 "{ factory.name=support.null-audio-sink "
                 f"node.name={name} media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }}")
@@ -42,7 +56,12 @@ def main():
         witness.wait_for((directory / SOCKET_NAME).is_socket)
         gain = DedicatedHifiGain(directory, mpd, target=DECK_OUT)
         backend = OwnedMpdBackend(gain)
-        route = LibraryDeckOut(graph, bus, owner, mpd)
+        bridge = None
+        if with_speaker:
+            mix = stack.enter_context(SpeakerMix(session=PrivateMix()))
+            speaker = stack.enter_context(SpeakerOutput(mix, witness.eventually_endpoint(selected).serial))
+            bridge = PrivateLibrarySpeakerBridge(graph, mix, speaker)
+        route = LibraryDeckOut(graph, bus, owner, mpd, speaker_bridge=bridge)
         stack.callback(route.unpatch)
         controller = OwnedLocalController(backend, gain, deck_out=route)
 
@@ -53,7 +72,7 @@ def main():
 
         backend.command("update")
         witness.wait_for(lambda: "file: library.wav" in backend.command("listall"))
-        for name in (*witness.IN_NAMES, witness.CONTROL):
+        for name in destinations:
             target = runtime / (name + ".measured")
             witness.recordings[name] = target
             client = name + "-record"
@@ -105,6 +124,42 @@ def main():
                     if "post-apollo" in repr(witness.props(x)) and x.get("type").endswith((":Node", ":Client"))]
             raise AssertionError((route.state, rows))
         first_track = backend.observe().get("songid")
+        if with_speaker:
+            def amplitudes(name, freqs=(440, 660)):
+                if route.lease:
+                    patch("renew", ticket=route.lease)
+                    route.tick(force=True)
+                time.sleep(.35)
+                with witness.recordings[name].open("rb") as audio:
+                    audio.seek(-19200, 2)
+                    return witness.measure(audio.read(), freqs)
+            selected_full = amplitudes(selected)
+            control_full = amplitudes(witness.CONTROL, (997, 997))
+            assert min(selected_full) > 4500 and min(control_full) > 4500
+            for strip, gain, muted in (("rec", 0, True), ("rad", 0, True)):
+                mix.set_strip(strip, gain=gain, muted=muted)
+            assert min(amplitudes(selected)) > min(selected_full) * .85
+            mix.set_strip("lib", gain=.5)
+            reduced = amplitudes(selected)
+            assert all(150 < v < full * .85 for v, full in zip(reduced, selected_full))
+            mix.set_strip("lib", muted=True)
+            assert max(amplitudes(selected)) < 150
+            assert min(amplitudes(witness.CONTROL, (997, 997))) > min(control_full) * .85
+            mix.set_strip("lib", gain=1, muted=False)
+            assert min(amplitudes(selected)) > 4500
+            patch("release", ticket=a)
+            assert max(amplitudes(selected)) < 150
+            patch("attach", socket="receiver:in-2", ticket=b)
+            witness.wait_for(linked)
+            assert min(amplitudes(selected)) > 4500
+            assert backend.observe().get("songid") == first_track
+            witness.command("pw-cli", "destroy", str(speaker.dest[0]))
+            route.tick(force=True)
+            assert route.state == "lost"
+            assert max(amplitudes(witness.CONTROL)) < 150
+            assert default_before == witness.command("pw-metadata", "-n", "default")
+            print("HIFI_NATIVE_LIBRARY_PX6_EXPLICIT_SPEAKER_PASS", flush=True)
+            return
         witness.assert_signals(witness.IN_NAMES[0])
         patch("release", ticket=b)
         assert route.state == "linked"
@@ -129,4 +184,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:] == ['--speaker'])

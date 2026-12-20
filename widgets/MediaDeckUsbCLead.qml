@@ -60,6 +60,7 @@ PanelWindow {
         looseHome: lead.initialB }
     component Plug: MediaDeckJackPullArea {
         id: plug
+        z: pressed || pulled ? 3 : 0
         readonly property string headId: lead.cordId + (isFirst ? ":a" : ":b")
         property var looseHome: null
         property bool isFirst: false
@@ -83,7 +84,10 @@ PanelWindow {
         Behavior on drawAngle { RotationAnimation { duration: 85; direction: RotationAnimation.Shortest } }
         readonly property point axis: Qt.point(Math.sin(drawAngle * Math.PI / 180),
             -Math.cos(drawAngle * Math.PI / 180))
-        readonly property point tail: Qt.point(seat.x + axis.x * height, seat.y + axis.y * height)
+        // Join a few painted pixels inside the overmold; rotating head and
+        // rope use one transformed tip/axis instead of disconnected offsets.
+        readonly property real reliefJoin: height - 3 * lead.scaleFactor
+        readonly property point tail: Qt.point(seat.x + axis.x * reliefJoin, seat.y + axis.y * reliefJoin)
         readonly property bool contacting: pulled ? !!magnet : !!fitted
         x: seat.x-width/2
         y: seat.y-height

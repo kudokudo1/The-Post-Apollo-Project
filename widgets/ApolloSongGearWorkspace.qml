@@ -26,7 +26,7 @@ Scope {
         }
     }
     Variants {
-        model: workspace.units.filter(unit => unit.type === "analog")
+        model: workspace.units.filter(unit => unit.head === "analog")
         MediaDeckWidgetPatchBay {
             required property var modelData
             widgetId: modelData.id
@@ -34,6 +34,7 @@ Scope {
             hostVisible: true
             face: Qt.rect(0, 0, 0, 0)
             detachedCord: true
+            inlineSwitchEnabled: modelData.inlineMode
             detachedA: Qt.point(modelData.position.x + 12, modelData.position.y)
             detachedB: Qt.point(modelData.position.x + 72, modelData.position.y)
             deckWindow: workspace.deck

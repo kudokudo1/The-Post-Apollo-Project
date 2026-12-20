@@ -269,7 +269,7 @@ PanelWindow {
                             model: mixer.gearDrawerOpen ? Gear.entries : []
                             Controls.Button {
                                 required property var modelData
-                                width: Math.max(45, Math.min(91, (gearDrawer.width - 87) / 4))
+                                width: Math.max(45, Math.min(91, (gearDrawer.width - 67 - gearDrawer.spacing * Gear.entries.length) / Gear.entries.length))
                                 height: gearDrawer.height
                                 text: modelData.label
                                 Accessible.name: "Spawn loose " + modelData.label + " (visual only)"

@@ -25,6 +25,7 @@ Item {
         visible: art.tipVisible
     }
     MediaDeckJackAccent {
+        z: 2
         anchors.fill: parent
         visible: art.hovered || art.held
         pressedPaint: art.held

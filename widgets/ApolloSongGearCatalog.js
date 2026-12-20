@@ -4,7 +4,8 @@ var entries = [
     { type: "usb-c", label: "USB-C", connector: "usb-c", head: "digital", length: 2 },
     { type: "speaker", label: "Speaker", connector: "3.5 mm", head: "speaker", length: 1 },
     { type: "microphone", label: "Mic", connector: "3.5 mm", head: "microphone", length: 1 },
-    { type: "analog", label: "3.5 mm", connector: "3.5 mm", head: "analog", length: 2, channelMode: "stereo" }
+    { type: "analog", label: "3.5 mm", connector: "3.5 mm", head: "analog", length: 2, inlineMode: false },
+    { type: "analog-mode", label: "3.5 ST/MONO", connector: "3.5 mm", head: "analog", length: 2, inlineMode: true }
 ];
 function get(type) { return entries.find(row => row.type === type) ?? null; }
 function allocate(type, serial) {

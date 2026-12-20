@@ -11,6 +11,7 @@ PanelWindow {
     // One analog cord per bay; keep its mode as heads move or the host tucks.
     property string channelMode: "stereo"
     property bool detachedCord: false
+    property bool inlineSwitchEnabled: true
     property point detachedA: Qt.point(0, 0)
     property point detachedB: Qt.point(0, 0)
     required property string widgetId
@@ -223,7 +224,8 @@ PanelWindow {
         id: modeSwitch
         objectName: bay.widgetId + "PatchCordChannelMode"
         route: bay.cord
-        exposed: bay.shown && !bay.launcherVisible && !bay.speakerOutput
+        exposed: bay.inlineSwitchEnabled && bay.shown && !bay.launcherVisible && !bay.speakerOutput
+            && !bay.capturedHead
             && !output.pulled && !tail.pulled && !output.pressed && !tail.pressed
         occluder: bay.chassis
         outputSize: Qt.size(bay.sourceScreen?.width ?? 0, bay.sourceScreen?.height ?? 0)
@@ -264,6 +266,7 @@ PanelWindow {
 
     component PatchHead: MediaDeckJackPullArea {
         id: head
+        z: pressed || pulled ? 3 : 0
         required property string plugId
         required property point fallbackSeat
         required property real fallbackAngle

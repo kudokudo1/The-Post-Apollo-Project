@@ -7,7 +7,18 @@ Scope {
     required property string libraryPeer
     property bool radio: false
     property bool weather: false
-    readonly property string label: weather ? "WEATHER → PX-6 WX" : radio ? "RADIO → PX-6 RAD" : "DECK OUT"
+    property bool librarySpeaker: false
+    property var libraryProgram: null
+    readonly property bool libraryProgramSeated: libraryProgram?.initialSocket === "receiver:send-1"
+        && libraryProgram?.secondInitialSocket === "px6:lib-in"
+        && libraryProgram.endpointA?.socketKey === libraryProgram.initialSocket && libraryProgram.endpointA?.hasClaim
+        && libraryProgram.endpointB?.socketKey === libraryProgram.secondInitialSocket && libraryProgram.endpointB?.hasClaim
+        && (!!libraryProgram.endpointA?.fitted || !!libraryProgram.endpointA?.coveredEvidence)
+        && (!!libraryProgram.endpointB?.fitted || !!libraryProgram.endpointB?.coveredEvidence)
+    readonly property string label: weather ? "WEATHER → PX-6 WX" : radio ? "RADIO → PX-6 RAD"
+        : librarySpeaker ? "LIBRARY → PX-6 LIB" : "DECK OUT"
+    onLibraryProgramSeatedChanged: if (librarySpeaker && !libraryProgramSeated && socket) clear()
+    onLibrarySpeakerChanged: if (socket) clear()
     required property bool open
     required property bool mayAttach
     property string socket: ""
@@ -19,7 +30,7 @@ Scope {
     readonly property bool observeWhileHidden: confirmed && !!socket
     property int ticket: 0
     function request(destination) {
-        if (!open || !patch.mayAttach || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(libraryPeer)) return false;
+        if (!open || !patch.mayAttach || (librarySpeaker && !libraryProgramSeated) || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(libraryPeer)) return false;
         if (weather ? destination !== "px6:wx-in" : !/^receiver:in-[1-4]$/.test(destination)) return false;
         patch.clear();
         socket = destination;
@@ -36,12 +47,13 @@ Scope {
             Quickshell.shellPath("scripts/media/hifi_deck_out_lease.py"), leasePeer, socket];
         if (weather) args.push("--weather");
         else if (radio) args.push("--radio");
+        else if (librarySpeaker) args.push("--library-speaker");
         worker.exec(args);
     }
     function seatIdentity() {
         if (!confirmed || !socket || !leasePeer || leasePeer !== libraryPeer
                 || !worker.running || worker.ticket !== ticket) return null;
-        return {owner: weather ? "weather-wx" : radio ? "radio-deck-out" : "library-deck-out", socket, epoch: ticket, peer: leasePeer};
+        return {owner: weather ? "weather-wx" : radio ? "radio-deck-out" : librarySpeaker ? "library-px6" : "library-deck-out", socket, epoch: ticket, peer: leasePeer};
     }
     function matchesSeat(expected) {
         const now = seatIdentity();

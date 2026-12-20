@@ -15,6 +15,9 @@ Scope {
     readonly property bool restarting: worker.running && worker.restartOperation
     readonly property bool ready: observing && !restarting && state === "ready" && peer !== ""
     property string recoveryNotice: ""
+    property string librarySpeakerPeer: ""
+    signal librarySpeakerStartResolved(bool ready, string detail)
+    readonly property bool librarySpeakerReady: role === "library" && ready && librarySpeakerPeer === peer
     property string radioDeckOutPeer: ""
     readonly property bool radioDeckOutReady: role === "radio" && ready && radioDeckOutPeer === peer
     readonly property bool canStartRadioDeckOut: role === "radio" && observing && state === "idle" && !worker.running
@@ -45,14 +48,15 @@ Scope {
         && (role === "radio" || !!musicFolder) && state !== "existing-unverified"
     readonly property bool canStartDeckOut: role === "library" && observing && state === "idle"
         && !worker.running && !!musicFolder
-    function startDeckOut() {
+    function startDeckOut(librarySpeaker = false) {
         if (!canStartDeckOut) return false;
+        worker.librarySpeakerOperation = librarySpeaker;
         worker.radioDeckOutOperation = false;
         worker.restartOperation = false;
         worker.ensureOperation = true;
         worker.exec(["/usr/bin/python3", "-B",
             Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
-            "ensure", "library", "--deck-out", "--folder", musicFolder]);
+            "ensure", "library", librarySpeaker ? "--px6-lib" : "--deck-out", "--folder", musicFolder]);
         return true;
     }
     function run(ensure) {
@@ -67,11 +71,12 @@ Scope {
         }
         worker.restartOperation = false;
         worker.radioDeckOutOperation = false;
+        worker.librarySpeakerOperation = false;
         worker.ensureOperation = ensure;
         worker.exec(args);
         return true;
     }
-    onObservingChanged: if (!observing) { peer = ""; state = "idle"; }
+    onObservingChanged: if (!observing) { peer = ""; librarySpeakerPeer = ""; state = "idle"; }
     Timer {
         interval: 1800
         repeat: true
@@ -88,6 +93,7 @@ Scope {
         id: worker
         property bool ensureOperation: false
         property bool radioDeckOutOperation: false
+        property bool librarySpeakerOperation: false
         property bool restartOperation: false
         stdout: StdioCollector { id: reply }
         onExited: (exitCode, exitStatus) => {
@@ -96,10 +102,15 @@ Scope {
             try { if (exitCode === 0 && exitStatus === 0) data = JSON.parse(reply.text); } catch (_) {}
             const peer = String(data?.peer || "");
             player.peer = data?.state === "ready" && /^[0-9]+:[0-9]+$/.test(peer) ? peer : "";
+            player.librarySpeakerPeer = player.role === "library" && data?.librarySpeaker === true ? player.peer : "";
             if (radioDeckOutOperation && player.peer) player.radioDeckOutPeer = player.peer;
             else if (player.peer !== player.radioDeckOutPeer) player.radioDeckOutPeer = "";
             player.state = player.peer ? "ready" : data?.state === "ready" ? "unavailable" : (data?.state || "unavailable");
             player.message = String(data?.message || "Dedicated player could not be verified");
+            if (librarySpeakerOperation) {
+                librarySpeakerOperation = false;
+                player.librarySpeakerStartResolved(player.librarySpeakerReady, player.message);
+            }
             if (restartOperation) {
                 player.recoveryNotice = player.message;
                 recoveryNoticeTimer.restart();

@@ -205,3 +205,21 @@ speaker disappears. It checks closed-route silence after the cut, not a
 sample-level silence guarantee between loss and watchdog detection. An
 unrelated output remains silent and the replaced playback source does not
 reconnect without a new explicit lease.
+
+
+### Hi-Fi Library → Receiver SEND 1 → PX-6 LIB
+
+This is separate from ordinary Library playback and receiver-only Deck Out.
+With the PX-6 speaker mix already running at an explicitly selected output,
+choose **Start Library in PX-6 Patch Mode** in the idle Library's Output
+picker. Leave **Receiver SEND 1 → PX-6 LIB** seated, then connect the
+Hi-Fi bottom tail to a provisioned Receiver input 1–4. The cable does not
+start a track; use Play separately. An existing dedicated Library owner is
+not restarted or retargeted.
+
+The owned lease spans both stereo legs and the exact selected speaker. Pull
+either lead, or remove the selected speaker, and the route revokes without
+changing playback state, the queue or the desktop default. A replacement
+device or reopened deck never silently re-arms it. A verified connection can
+stay in place when the deck folds away. The receiver-only choice still stops
+at its Receiver input and does not borrow this speaker route.

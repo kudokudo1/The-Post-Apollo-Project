@@ -28,7 +28,7 @@ RECEIVER = "post_apollo_receiver_emp_in"
 
 def exact_speaker_strip(entries, manifest, *, fixture=False, strip="emp"):
     """Resolve only an exact strip and already-selected output in the owned speaker session."""
-    if strip not in ("emp", "rad", "wx"):
+    if strip not in ("emp", "rad", "wx", "lib"):
         raise ValueError('Unknown speaker strip')
     info = manifest.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:

@@ -21,12 +21,14 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--radio", action="store_true")
     mode.add_argument("--weather", action="store_true")
+    mode.add_argument("--library-speaker", action="store_true")
     options = parser.parse_args()
     if not re.fullmatch(r"[1-9][0-9]*:[1-9][0-9]*", options.peer):
         return 2
     ticket = secrets.token_hex(16)
     basename = "owned-weather-radio.sock" if options.weather else "owned-deck-radio.sock" if options.radio else "owned-hifi.sock"
-    operation = "weather_deck_out" if options.weather else "radio_deck_out" if options.radio else "library_deck_out"
+    operation = ("weather_deck_out" if options.weather else "radio_deck_out" if options.radio
+                 else "library_px6_deck_out" if options.library_speaker else "library_deck_out")
     address = default_socket().with_name(basename)
 
     def end(*_):
@@ -52,7 +54,8 @@ def main():
         if select.select([sys.stdin], [], [], 0)[0]:
             return 0
         proof = {"send": "weather:radio-out", "strip": "px6:wx-in"} if options.weather else (
-            {"send": "receiver:send-2", "strip": "px6:rad-in"} if options.radio else {})
+            {"send": "receiver:send-2", "strip": "px6:rad-in"} if options.radio else
+            {"send": "receiver:send-1", "strip": "px6:lib-in"} if options.library_speaker else {})
         previous = exchange("attach", socket=options.socket, **proof)
         print(json.dumps(previous), flush=True)
         while True:

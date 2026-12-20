@@ -31,16 +31,17 @@ PanelWindow {
     property var hifiOutputHighlight: null
     readonly property var hifiDeckOutChoice: ({nickname: "START LIBRARY IN DECK OUT MODE"})
     readonly property bool hifiDeckOutCanStart: splitLibraryView && managedLibrary.canStartDeckOut
+    readonly property var librarySpeakerChoice: ({nickname: "START LIBRARY IN PX-6 PATCH MODE"})
     readonly property var radioDeckOutChoice: ({nickname: "START RADIO IN PX-6 PATCH MODE"})
     readonly property bool radioDeckOutCanStart: splitRadioView && managedRadio.canStartRadioDeckOut
         && !libraryDeckOut.socket
     readonly property var hifiOutputRows: hifiSetup.outputOptions.concat(
-        hifiDeckOutCanStart ? [hifiDeckOutChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [])
+        hifiDeckOutCanStart ? [hifiDeckOutChoice, librarySpeakerChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [])
     readonly property int hifiOutputIndex: hifiOutputRows.indexOf(hifiOutputHighlight)
-    readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice
+    readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice || hifiOutputHighlight === librarySpeakerChoice
         ? hifiDeckOutCanStart : hifiOutputHighlight === radioDeckOutChoice
             ? radioDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
-    readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && (hifiSetup.outputChoiceAvailable || radioDeckOutCanStart)
+    readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && (hifiSetup.outputChoiceAvailable || hifiDeckOutCanStart || radioDeckOutCanStart)
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
     property bool systemMixerAvailable: false
@@ -93,10 +94,12 @@ PanelWindow {
 
     function chooseHifiOutput(node) {
         if (!hifiOutputOpen) return false;
-        if (node === hifiDeckOutChoice) {
-            if (!hifiDeckOutCanStart || !managedLibrary.startDeckOut()) return false;
+        if (node === hifiDeckOutChoice || node === librarySpeakerChoice) {
+            const speaker = node === librarySpeakerChoice;
+            if (!hifiDeckOutCanStart || !managedLibrary.startDeckOut(speaker)) return false;
             hifiOutputOpen = false;
-            browserStatus = "DECK OUT / STARTING LIBRARY · SILENT UNTIL PATCHED";
+            browserStatus = speaker ? "LIBRARY / STARTING PX-6 PATCH MODE · SILENT UNTIL PATCHED"
+                : "DECK OUT / STARTING LIBRARY · SILENT UNTIL PATCHED";
             return true;
         }
         if (node === radioDeckOutChoice) {
@@ -1124,9 +1127,18 @@ PanelWindow {
         observing: deck.splitHifiPlayers && (deck.menuOpen || libraryDeckOut.observeWhileHidden)
         output: hifiSetup.output || deck.dedicatedSetupOwner?.suggestedOutput || null
         musicFolder: hifiSetup.folder || deck.dedicatedSetupOwner?.savedFolder || ""
+        onLibrarySpeakerStartResolved: (ready, detail) => {
+            if (deck.splitLibraryView) deck.browserStatus = ready
+                ? "LIBRARY PX-6 READY / PATCH DECK OUT TO RECEIVER"
+                : "LIBRARY PX-6 NOT STARTED / " + detail + " / CHECK CHOSEN PX-6 SPEAKER";
+        }
     }
+    readonly property var libraryProgramCord: receiverApolloSongLinks.find(c =>
+        c?.initialSocket === "receiver:send-1" && c.secondInitialSocket === "px6:lib-in") ?? null
     MediaDeckLibraryDeckOut {
         id: libraryDeckOut
+        librarySpeaker: managedLibrary.librarySpeakerReady
+        libraryProgram: deck.libraryProgramCord
         open: deck.menuOpen && deck.splitHifiPlayers
         libraryPeer: managedLibrary.ready ? managedLibrary.peer : ""
         mayAttach: open && deck.splitLibraryView && deck.transportMode === "mpd"
@@ -8007,7 +8019,8 @@ PanelWindow {
                               right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
                     text: deck.transportMode === "mpd"
-                        ? (deck.hifiOutputOpen ? ((deck.hifiOutputHighlight === deck.hifiDeckOutChoice || deck.hifiOutputHighlight === deck.radioDeckOutChoice)
+                        ? (deck.hifiOutputOpen ? ((deck.hifiOutputHighlight === deck.hifiDeckOutChoice || deck.hifiOutputHighlight === deck.librarySpeakerChoice
+                            || deck.hifiOutputHighlight === deck.radioDeckOutChoice)
                            ? "SILENT UNTIL PATCHED TO RECEIVER" : "THIS DOES NOT CHANGE SYSTEM SOUND")
                            : (deck.weatherBrowserVisible ? "HI-FI STATE: " : "STATE: ") + deck.playbackController.playbackState.toUpperCase()
                            + " / " + (deck.playbackController.ownsPlayback ? "OWNED" : "NOT OWNED"))

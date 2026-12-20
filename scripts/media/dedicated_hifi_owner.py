@@ -93,7 +93,19 @@ class OwnedLocalController(MediaController):
             raise MediaBackendError("UNSUPPORTED", "Source/action not admitted to this independent Deck owner")
         if op == "sources":
             return {"sources": [self.sources[source].describe() for source in sorted(self.allowed)]}
+        if op == "library_px6_deck_out":
+            from hifi_library_px6 import LibraryPx6Patch
+            if not isinstance(self.deck_out, LibraryPx6Patch):
+                raise MediaBackendError("UNSUPPORTED", "Library was not started in PX-6 LIB mode")
+            try:
+                return self.deck_out.exchange(args)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                raise MediaBackendError("PATCH_UNAVAILABLE", str(error) if type(error) is ValueError
+                                        else "Exact Library speaker route is unavailable") from None
         if op == "library_deck_out":
+            from hifi_library_px6 import LibraryPx6Patch
+            if isinstance(self.deck_out, LibraryPx6Patch):
+                raise MediaBackendError("UNSUPPORTED", "Use the exact PX-6 LIB path for this player")
             action = args.get("action")
             expected = {"status": {"action"}, "attach": {"action", "ticket", "socket"},
                         "renew": {"action", "ticket"}, "release": {"action", "ticket"}}
@@ -338,7 +350,7 @@ def exited(pidfd: int) -> bool:
     return bool(select.select([pidfd], [], [], 0)[0])
 
 
-def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False) -> None:
+def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False) -> None:
     if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
         raise RuntimeError("Choose a music subfolder, not the whole home directory")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -355,7 +367,12 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                 "PIPEWIRE_RUNTIME_DIR": str(root), "PIPEWIRE_REMOTE": "pipewire-0",
                 "LC_ALL": "C.UTF-8"}
         graph = Graph(base)
-        with pin_graph(runtime, root) as pidfd, (deck_bus(graph) if use_deck_out else nullcontext()) as provision:
+        with pin_graph(runtime, root) as pidfd, (deck_bus(graph) if use_deck_out or use_px6_lib else nullcontext()) as provision:
+            bridge = None
+            if use_px6_lib:
+                from hifi_library_px6 import LibrarySpeakerBridge, LibraryPx6Patch
+                bridge = LibrarySpeakerBridge(runtime)
+                bridge.verify_output(graph.snapshot())
             if provision:
                 name, serial = DECK_OUT, graph_serial(provision[0])
             selected_sink(base, name, serial)
@@ -366,7 +383,8 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
             relay = RadioStreamRelay() if guarded_radio else None
             deck_out = None
             try:
-                deck_out = LibraryDeckOut(graph, *provision, mpd) if provision else None
+                deck_out = (LibraryPx6Patch(graph, *provision, mpd, speaker_bridge=bridge) if bridge is not None
+                            else LibraryDeckOut(graph, *provision, mpd) if provision else None)
                 for _ in range(100):
                     if exited(pidfd) or mpd.poll() is not None:
                         raise RuntimeError("Dedicated daemon or PipeWire stopped")
@@ -417,14 +435,17 @@ def main() -> int:
                         help="Opt in to Deck Radio and the exact built-in preset through the guarded relay")
     parser.add_argument("--music-directory", type=Path, required=True)
     parser.add_argument("--deck-out", action="store_true", help="Explicit opt-in: start local Library into a silent private Deck Out bus")
+    parser.add_argument("--px6-lib", action="store_true", help="Explicit opt-in: dedicated Library through Receiver into PX-6 LIB")
     parser.add_argument("--sink-node", help="Exact current PipeWire output node.name")
     parser.add_argument("--sink-serial", type=int, help="Exact current PipeWire output object.serial")
     args = parser.parse_args()
     if not args.run:
         parser.error("requires explicit --run; does not start with the shell")
-    if args.deck_out and (args.guarded_deck_radio or args.sink_node is not None or args.sink_serial is not None):
+    if args.deck_out and args.px6_lib:
+        parser.error("Choose only one Library patch mode")
+    if (args.deck_out or args.px6_lib) and (args.guarded_deck_radio or args.sink_node is not None or args.sink_serial is not None):
         parser.error("Deck Out is Library-only and cannot also target an ordinary output")
-    if not args.deck_out and (not args.sink_node or args.sink_serial is None):
+    if not args.deck_out and not args.px6_lib and (not args.sink_node or args.sink_serial is None):
         parser.error("choose an exact output or explicitly opt into Deck Out")
     os.umask(0o077)
     def stop(_signal, _frame):
@@ -432,7 +453,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out)
+        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

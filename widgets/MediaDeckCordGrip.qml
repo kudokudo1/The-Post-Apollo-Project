@@ -20,10 +20,24 @@ QtObject {
     property real aimAngle: 0
     property real drawAngle: aimAngle
     property var parkedPose: null
+    property rect outputClip: Qt.rect(0,0,0,0)
+    property real sleeveSpan: 0
+    property real sleeveLength: 0
+    property real forwardPin: 0
 
     readonly property real angle: seatedAngle ?? candidate?.angle ?? drawAngle
-    readonly property point tip: seatTip ?? (tracksNeck && registry?.tipForNeck
-        ? registry.tipForNeck(handPoint, drawAngle, depth) : freeTip)
+    readonly property point tip: seatTip ?? constrainFreeTip(tracksNeck && registry?.tipForNeck
+        ? registry.tipForNeck(handPoint, drawAngle, depth) : freeTip, drawAngle)
+
+    function constrainFreeTip(point, angle) {
+        if (!point || outputClip.width <= 0 || outputClip.height <= 0 || sleeveLength <= 0) return point;
+        const r = angle*Math.PI/180;
+        const start = Qt.point(point.x+Math.sin(r)*forwardPin,point.y-Math.cos(r)*forwardPin);
+        const art = bounds(start,angle,sleeveSpan,sleeveLength+forwardPin);
+        const dx = Math.max(outputClip.x-art.x, Math.min(0,outputClip.x+outputClip.width-art.x-art.width));
+        const dy = Math.max(outputClip.y-art.y, Math.min(0,outputClip.y+outputClip.height-art.y-art.height));
+        return Qt.point(point.x+dx,point.y+dy);
+    }
     Behavior on drawAngle {
         enabled: grip.active && grip.easingArmed
         RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }

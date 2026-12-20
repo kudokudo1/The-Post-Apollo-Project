@@ -186,7 +186,16 @@ PanelWindow {
         property bool launcherPickup: false
         property var pickupContact: null
         property var evidenceAtPickup: null
-        MediaDeckCordGrip { id: grip }
+        MediaDeckCordGrip {
+            id: grip
+            outputClip: Qt.rect(2, 2, Math.max(0,lead.outputWidth-4), Math.max(0,lead.outputHeight-4))
+            sleeveSpan: plug.sleeveWidth
+            sleeveLength: plug.sleeveLength
+            forwardPin: lead.artPivot === 0 ? 8*lead.scaleFactor : 0
+        }
+        function pointerOnOutput(p) {
+            return p && p.x >= 0 && p.y >= 0 && p.x < lead.outputWidth && p.y < lead.outputHeight;
+        }
         readonly property bool parked: !!grip.parkedOn(headId, lead.sourceScreen)
         property var lastCoveredEnd: null
         readonly property bool hasClaim: !!socketKey && lead.portPolicy?.owns(socketKey, headId) === true
@@ -354,10 +363,11 @@ PanelWindow {
             const point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
             const state = grip.sample(delta, point, {depth:reliefJoin, canFit:false});
             const probe = state.contact;
-            const approach = lead.portPolicy?.homeNeck?.(point, headId, 26)
-                ?? lead.portPolicy?.nearest(probe, headId, 26) ?? null;
-            const direct = lead.portPolicy?.homeNeck?.(point, headId, 13)
-                ?? lead.portPolicy?.nearest(probe, headId, 13) ?? null;
+            const inOutput = pointerOnOutput(rawHand);
+            const approach = inOutput ? (lead.portPolicy?.homeNeck?.(point, headId, 26)
+                ?? lead.portPolicy?.nearest(probe, headId, 26) ?? null) : null;
+            const direct = inOutput ? (lead.portPolicy?.homeNeck?.(point, headId, 13)
+                ?? lead.portPolicy?.nearest(probe, headId, 13) ?? null) : null;
             const motion = lastHand ? Qt.point(point.x - lastHand.x, point.y - lastHand.y) : null;
             const swept = !direct && approach && lastProbe && motion
                 ? lead.portPolicy?.swept?.(headId, approach.key, lastProbe, probe, motion,
@@ -375,7 +385,13 @@ PanelWindow {
                 angle:approach ? socketAngle(approach) : state.angle, candidate});
         }
         onPullEnded: (_position,dropped) => {
-            const release = grip.finish(headId, lead.sourceScreen, dropped);
+            let release = grip.finish(headId, lead.sourceScreen, dropped);
+            // The last input frame may still show a valid magnet when the
+            // actual release arrives outside. Park; never attach off-output.
+            if (release && !pointerOnOutput(_position))
+                release = Object.assign({}, release, {
+                    tip:grip.constrainFreeTip(release.tip, release.angle), candidate:null
+                });
             const returnsToLauncher = pickupContact && !release?.candidate
                 && Cord.returnedToLauncher(_position, pickupContact);
             pickupContact = null;

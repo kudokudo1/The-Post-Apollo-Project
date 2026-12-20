@@ -159,16 +159,53 @@ Item {
         enabled: dial.inputAvailable
         hoverEnabled: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        property point origin
-        property int initial
+        preventStealing: true
+        readonly property real deadRadius: Math.max(2, dial.diameter * .18)
+        property point previousVector
+        property bool angularSampleValid: false
+        property real accumulatedGain: 0
+
+        function vectorAt(event) {
+            const center = flatCap.mapToItem(mouse, flatCap.width / 2, flatCap.height / 2);
+            return Qt.point(event.x - center.x, event.y - center.y);
+        }
+
+        function crossesCenter(from, to) {
+            const x = to.x - from.x, y = to.y - from.y;
+            const length2 = x * x + y * y;
+            if (!length2) return false;
+            const t = Math.max(0, Math.min(1, -(from.x * x + from.y * y) / length2));
+            return Math.hypot(from.x + t * x, from.y + t * y) < deadRadius;
+        }
+
         onPressed: event => {
-            initial = dial.gain;
-            origin = Qt.point(event.x, event.y);
+            accumulatedGain = dial.gain;
+            previousVector = vectorAt(event);
+            angularSampleValid = Math.hypot(previousVector.x, previousVector.y) >= deadRadius;
             dial.forceActiveFocus(Qt.MouseFocusReason);
         }
         onPositionChanged: event => {
-            if (pressed) dial.request(initial + ((event.x - origin.x) + (origin.y - event.y)) / 3);
+            if (!pressed) return;
+            const next = vectorAt(event);
+            if (Math.hypot(next.x, next.y) < deadRadius) {
+                angularSampleValid = false;
+                return;
+            }
+            if (angularSampleValid && !crossesCenter(previousVector, next)) {
+                // Cross/dot gives the shortest signed angle even across ±180°.
+                const cross = previousVector.x * next.y - previousVector.y * next.x;
+                const dot = previousVector.x * next.x + previousVector.y * next.y;
+                const delta = Math.atan2(cross, dot) * 180 / Math.PI;
+                // Clamp here so reversing at a stop never waits for overshoot.
+                accumulatedGain = Math.max(dial.minGain, Math.min(dial.maxGain,
+                    accumulatedGain + delta * dial.maxGain / 132));
+                dial.request(accumulatedGain);
+            }
+            previousVector = next;
+            angularSampleValid = true;
         }
+        onReleased: angularSampleValid = false
+        onCanceled: angularSampleValid = false
         onDoubleClicked: dial.request(0)
     }
     activeFocusOnTab: inputAvailable

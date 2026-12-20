@@ -22,6 +22,7 @@ Rectangle {
     property bool standardInteractionInk: true
     // Opt-in from the PX-6 bank only; do not restyle other sliders.
     property bool quietVerticalGripLight: false
+    property bool emissiveVerticalRail: false
     readonly property real px6TravelLevel: !quietVerticalGripLight || maximumValue <= minimumValue ? 0
         : (clampedValue(stepPreviewActive ? pendingStepValue : currentValue) - minimumValue)
             / (maximumValue - minimumValue)
@@ -744,11 +745,12 @@ Rectangle {
                 id: px6TrackSpill
                 objectName: "selectorPx6TrackSpill"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.max(0, Math.min(12, slider.width - 2))
+                width: Math.max(0, Math.min(slider.emissiveVerticalRail ? 16 : 12, slider.width - 2))
                 y: Math.max(0, px6TrackLevel.y - width / 2)
                 height: Math.max(0, slot.height - y)
                 visible: px6TrackLevel.visible
-                opacity: .17 + .53 * slider.px6TravelLevel
+                opacity: slider.emissiveVerticalRail ? .46 + .49 * slider.px6TravelLevel
+                    : .17 + .53 * slider.px6TravelLevel
                 readonly property color ink: slider.px6LevelInk
                 readonly property real litHead: px6TrackLevel.y - y
                 readonly property real litTail: Math.max(litHead, height - width / 2)
@@ -766,8 +768,8 @@ Rectangle {
                     if (width <= 0 || height <= 0) return;
                     const r = width / 2;
                     const core = Qt.alpha(ink, .93);
-                    const soft = Qt.alpha(ink, .48);
-                    const edge = Qt.alpha(ink, .14);
+                    const soft = Qt.alpha(ink, slider.emissiveVerticalRail ? .65 : .48);
+                    const edge = Qt.alpha(ink, slider.emissiveVerticalRail ? .24 : .14);
                     const dark = Qt.alpha(ink, 0);
                     const wash = ctx.createLinearGradient(0, 0, width, 0);
                     wash.addColorStop(0, dark);
@@ -807,7 +809,8 @@ Rectangle {
                 height: Math.max(0, slot.height - y - 1.5)
                 radius: width / 2
                 color: slider.px6LevelInk
-                opacity: .28 + .72 * slider.px6TravelLevel
+                opacity: slider.emissiveVerticalRail ? .65 + .35 * slider.px6TravelLevel
+                    : .28 + .72 * slider.px6TravelLevel
                 visible: slider.quietVerticalGripLight && slider.slimVerticalTrack && slider.enabledSlider
                     && slider.px6TravelLevel > 0
             }
@@ -979,6 +982,52 @@ Rectangle {
                         : slider.gripInk(dragArea.containsMouse, dragArea.pressed, slider.handleGlowColor, Colors.orange)
             }
 
+            // Local luminous spill under the cap; its existing face,
+            // rolled edge, hover and press pigments are not repainted.
+            Loader {
+                id: exposedGripHalo
+                z: 2
+                active: slider.emissiveVerticalRail && slider.quietVerticalGripLight
+                    && slider.enabledSlider && slot.visible && thumb.visible
+                x: thumb.x + (thumb.width - width) / 2
+                y: thumb.y + (thumb.height - height) / 2
+                width: Math.min(slider.width, thumb.width + 10)
+                height: width
+                transform: Scale {
+                    origin.x: exposedGripHalo.width / 2
+                    origin.y: (exposedGripHalo.height - thumb.height) / 2
+                        + thumb.height * slider.verticalGripPositionFraction
+                    xScale: slider.verticalHandlePaintWidthScale
+                    yScale: slider.verticalHandlePaintHeightScale
+                }
+                sourceComponent: Canvas {
+                    objectName: "selectorPx6GripHalo"
+                    readonly property color ink: slider.gripInk(
+                        dragArea.containsMouse, dragArea.pressed, slider.px6LevelInk, Colors.yellow)
+                    readonly property real strength: dragArea.pressed ? .98
+                        : dragArea.containsMouse ? .86 : .72
+                    onInkChanged: requestPaint()
+                    onStrengthChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        if (width < 1 || height < 1) return;
+                        const r = width / 2;
+                        const glow = ctx.createRadialGradient(r, r, 0, r, r, r);
+                        glow.addColorStop(0, Qt.alpha(ink, strength));
+                        glow.addColorStop(.54, Qt.alpha(ink, strength));
+                        glow.addColorStop(.71, Qt.alpha(ink, strength * .66));
+                        glow.addColorStop(.88, Qt.alpha(ink, strength * .23));
+                        glow.addColorStop(1, Qt.alpha(ink, 0));
+                        ctx.fillStyle = glow;
+                        ctx.fillRect(0, 0, width, height);
+                    }
+                }
+            }
+
             Rectangle {
                 id: thumb
 
@@ -1022,19 +1071,20 @@ Rectangle {
                 // edge also carries keyboard focus instead of a track-sized box.
                 readonly property bool poweredIdle: slider.quietVerticalGripLight
                     && slider.enabledSlider && !thumbGlow.gripEngaged
-                color: slider.gripInk(dragArea.containsMouse, dragArea.pressed,
-                    poweredIdle ? Qt.tint(restingInk, Qt.alpha(slider.px6LevelInk, .29)) : restingInk, Colors.yellow)
+                color: slider.emissiveVerticalRail ? (slider.enabledSlider ? "#e2e0e4" : "#766f7b")
+                    : slider.gripInk(dragArea.containsMouse, dragArea.pressed,
+                        poweredIdle ? Qt.tint(restingInk, Qt.alpha(slider.px6LevelInk, .29)) : restingInk, Colors.yellow)
                 border.width: 1
                 border.color: poweredIdle
                     ? Qt.tint(restingInk, Qt.alpha(slider.px6LevelInk, slider.activeFocus ? 1 : .91))
                     : slider.gripInk(dragArea.containsMouse, dragArea.pressed, restingInk, Colors.orange)
 
-                gradient: slider.facetedJoystickGrip ? finish : null
+                gradient: slider.facetedJoystickGrip || slider.emissiveVerticalRail ? finish : null
                 GripFaceGradient { id: finish; pigment: thumb.color; powered: slider.enabledSlider }
                 GripSideFacets {
                     objectName: "selectorVerticalGripFacets"
                     anchors.fill: parent
-                    visible: !!thumb.gradient
+                    visible: slider.facetedJoystickGrip
                     opacity: slider.enabledSlider ? 1 : 0.55
                     pigment: thumb.color
                 }

@@ -114,17 +114,20 @@ MediaDeckApolloSongCord {
         release: head => analog.registry?.detach(head)
     })
     plugArt: Component {
+        // The common Loader already rotates about the real insertion tip.
+        // Render the reusable nominal barrel, pin and accent at one local
+        // scale so SVG clipping and the glow outline remain registered.
         Item {
-            MediaDeckJackBarrel { anchors.fill: parent }
-            MediaDeckJackContactPin {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: -7
-                visible: !parent.parent.pinSeated
-            }
-            MediaDeckJackAccent {
-                anchors.fill: parent
-                visible: pressedPaint || parent.parent.gripHovered || parent.parent.mateInHand
-                pressedPaint: parent.parent.gripPressed || parent.parent.mateInHand
+            id: sleeve
+            MediaDeckMovingCableHead {
+                // Cover the fractional painted collar bevel, without moving
+                // either the typed seat or the fixed metal ring.
+                tip: Qt.point(sleeve.width / 2, sleeve.parent.pinSeated ? -.55 * sleeve.parent.connectorScale : 0)
+                angle: 0
+                barrelScale: sleeve.parent.connectorScale
+                tipVisible: !sleeve.parent.pinSeated
+                hovered: sleeve.parent.gripHovered
+                held: sleeve.parent.gripPressed || sleeve.parent.mateInHand
             }
         }
     }

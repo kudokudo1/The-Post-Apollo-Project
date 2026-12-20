@@ -60,6 +60,12 @@ PanelWindow {
         property string boundSocket: ""
         property string boundHead: ""
     }
+    // Render budget in screen pixels survives ordinary unlatching and drop.
+    // Layout files still own coordinates; covered/unknown mouths are never
+    // mistaken for either end's physical length or a real grab anchor.
+    property real retainedLeadLength: 0
+    readonly property real shownLeadLength: a.paintHead && b.paintHead
+        ? captured?.dragLeadLength ?? retainedLeadLength : 0
     function traceHeadAt(socket) {
         if (!cordsVisible || !route || captured || !a.hasClaim || !b.hasClaim || !socket) return "";
         if (a.socketKey === socket && b.socketKey !== socket) return a.headId;
@@ -95,7 +101,7 @@ PanelWindow {
             const loose = own.hasClaim ? mate : own;
             const p = Qt.point(anchor.tail.x + anchor.axis.x * (anchor.sleeveLength + 18),
                 anchor.tail.y + anchor.axis.y * (anchor.sleeveLength + 18));
-            loose.reelNear(p);
+            if (loose.reelNear(p)) retainedLeadLength = 0;
             return;
         }
         // Coil a floating cable beside the head that was clicked. Both heads
@@ -108,7 +114,7 @@ PanelWindow {
             [dx*along,dy*along],[-dx*along,-dy*along]]) {
             const p = Qt.point(own.restSeat.x + offset[0], own.restSeat.y + offset[1]);
             if (mate.layoutParkingFits(p, own.restAngle)) {
-                mate.reelNear(p, own.restAngle);
+                if (mate.reelNear(p, own.restAngle)) retainedLeadLength = 0;
                 return;
             }
         }
@@ -320,7 +326,7 @@ PanelWindow {
         return !insideOneLauncher && first && second && paintHeads
             && (a.paintHead || b.paintHead || (known(first) && known(second)))
             ? [first.point.x,first.point.y,first.axis.x,first.axis.y,
-               second.point.x,second.point.y,second.axis.x,second.axis.y,tension].join("|")
+               second.point.x,second.point.y,second.axis.x,second.axis.y,tension,shownLeadLength].join("|")
             : "";
     }
     readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
@@ -334,8 +340,8 @@ PanelWindow {
         const tension = Math.min(a.tension,b.tension);
         const key = routeKey(aEnd,bEnd,tension);
         const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
-            : Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-                Cord.cordTension(aEnd.point,bEnd.point,tension));
+            : Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
+                Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength, outputWidth, outputHeight);
         presentedFrame = {key, first, second, route: path};
     }
     readonly property var route: paintPoseKey ? presentedFrame?.route ?? null : null
@@ -521,6 +527,7 @@ PanelWindow {
             const down = angle !== undefined ? point.y : Math.max(sleeveWidth, Math.min(lead.outputHeight - sleeveWidth, point.y));
             reelTo = Qt.point(across,down);
             reelMotion.restart();
+            return true;
         }
         readonly property var fitted: lead.portPolicy?.seated(socketKey, headId) ?? null
         readonly property var initial: lead.portPolicy?.firstOpen(lead.initialSocket) ?? null
@@ -635,6 +642,26 @@ PanelWindow {
             || lead.endpointLabel + " " + (isFirst ? "one" : "two")
         property point grabNeckOffset
         property var lastRawHand: null
+        readonly property var mate: isFirst ? b : a
+        property real dragLeadLength: 0
+        property var towStart: null
+        property bool towMoved: false
+        readonly property bool floatingEnd: !hasClaim && !socketKey && paintHead
+        function captureTow() {
+            reelMotion.stop();
+            return {parking: grip.parkedOn(headId,lead.sourceScreen), angle: restAngle};
+        }
+        function towTip(distanceX, distanceY, angle) {
+            if (!floatingEnd || grip.active) return false;
+            const tip = grip.constrainFreeTip(Qt.point(restSeat.x+distanceX,restSeat.y+distanceY),angle);
+            if (Math.hypot(tip.x-restSeat.x,tip.y-restSeat.y)<.2) return false;
+            return grip.park({key:headId,screen:lead.sourceScreen,tip,angle});
+        }
+        function restoreTow(start) {
+            if (!floatingEnd || grip.active) return;
+            if (start?.parking) grip.park(start.parking);
+            else grip.clearParking();
+        }
         onPullArmed: {
             reelMotion.stop();
             cordTrace.stop();
@@ -651,6 +678,11 @@ PanelWindow {
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
+            dragLeadLength = lead.retainedLeadLength;
+            if (!dragLeadLength && paintHead && mate.paintHead && lead.route)
+                dragLeadLength = Cord.routeLength(lead.route);
+            towStart = floatingEnd && mate.floatingEnd && dragLeadLength > 0 ? mate.captureTow() : null;
+            towMoved = false;
             lead.captured = plug;
             lead.portPolicy?.setActive(headId, true);
         }
@@ -658,7 +690,15 @@ PanelWindow {
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
             lead.cableHeadMoved(headId, evidenceAtPickup);
             const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
-            const point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
+            let point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
+            const anchored = dragLeadLength > .1 && mate.hasClaim && !!mate.fitted && mate.paintHead;
+            if (anchored) {
+                const limited = Cord.restrictReach(mate.tail,point,dragLeadLength);
+                point = Qt.point(limited.x,limited.y);
+            } else if (towStart && floatingEnd && mate.floatingEnd && pointerOnOutput(rawHand)) {
+                const next = Cord.restrictReach(point,mate.tail,dragLeadLength);
+                towMoved = mate.towTip(next.x-mate.tail.x,next.y-mate.tail.y,towStart.angle) || towMoved;
+            }
             const state = grip.sample(delta, point, {depth:reliefJoin, canFit:false});
             const probe = state.contact;
             const inOutput = pointerOnOutput(rawHand);
@@ -670,7 +710,14 @@ PanelWindow {
             const swept = !direct && approach && lastProbe && motion
                 ? lead.portPolicy?.swept?.(headId, approach.key, lastProbe, probe, motion,
                     sweptContact ? grip.candidate?.id : null) : null;
-            const magnet = direct ?? swept;
+            let magnet = direct ?? swept;
+            if (magnet && anchored) {
+                const axis = steering.normal(socketAngle(magnet));
+                const neck = reliefJoin + Math.max(0, (magnet.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor;
+                const reach = Math.hypot(magnet.seat.x+axis.x*neck-mate.tail.x,
+                    magnet.seat.y+axis.y*neck-mate.tail.y);
+                if (reach > dragLeadLength + 1) magnet = null;
+            }
             const candidate = magnet ? {id:magnet.key, angle:socketAngle(magnet)} : null;
             previewTension = magnet ? 1 : approach
                 ? Cord.snapTension(Math.hypot(probe.x-approach.seat.x,probe.y-approach.seat.y)) : 0;
@@ -713,6 +760,11 @@ PanelWindow {
                 }});
                 rememberFitted();
             }
+            if (commitDrop && dragLeadLength > .1) lead.retainedLeadLength = dragLeadLength;
+            else if (towMoved && towStart) mate.restoreTow(towStart);
+            towStart = null;
+            towMoved = false;
+            dragLeadLength = 0;
             if (lead.captured===plug) lead.captured=null;
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);

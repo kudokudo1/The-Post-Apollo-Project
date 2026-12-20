@@ -128,15 +128,22 @@ Scope {
             || Math.min(appLip.y,receiverLip.y) - 15 > recorderBody.y + recorderBody.height
             || recorderBody.x + recorderBody.width < appLip.x || recorderBody.x > receiverLip.x)
 
+    readonly property bool appOnDock: dockOnSource && (!appWindow?.screen || appOnOutput)
     readonly property var appRow: ({
         id:appSocketKey, home:appPlugKey, point:Qt.point(appPoint.x,appPoint.y + appTop), jointPoint:appLip,
         angle:-90, role:"out", visible:appExposed, speakerClear:false,
-        closedLauncherRect:dockOnSource && !appOpen && (!appWindow?.screen || appOnOutput) ? appLauncherFace : null
+        closedLauncherRect:appOnDock && !appOpen ? appLauncherFace : null,
+        coveredContact:appOnDock && !appOpen
+            ? Cord.ownedLauncherPaint(appLauncherFace, dockScreen, sourceScreen,
+                receiverExposed ? receiverLip : null, deckLauncherFace) : null
     })
     readonly property var receiverRow: ({
         id:receiverSocketKey, home:receiverPlugKey, point:receiverPoint, jointPoint:receiverLip,
         angle:90, role:"control", visible:receiverExposed, speakerClear:false,
-        closedLauncherRect:dockOnSource && !deckOpen ? deckLauncherFace : null
+        closedLauncherRect:dockOnSource && !deckOpen ? deckLauncherFace : null,
+        coveredContact:!receiverExposed
+            ? Cord.ownedLauncherPaint(deckLauncherFace, dockScreen, sourceScreen,
+                appExposed ? appLip : null, appOnDock ? appLauncherFace : null) : null
     })
     MediaDeckApolloSongAnalog {
         id: cord

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckCordGeometry.js" as Cord
 
 // SYS/WX describe existing physical sockets and their proven control
 // relationship. The ordinary ApolloSong instance owns both heads and rope.
@@ -46,10 +47,16 @@ Scope {
         ? mixerWindow?.weatherRadioPatchJackPoint : mixerWindow?.systemMonitorJackPoint)
     readonly property point destinationLip: fromLayerSpace(weatherLink
         ? mixerWindow?.weatherRadioPatchJackLipPoint : mixerWindow?.systemMonitorJackLipPoint)
+    readonly property bool destinationOnDock: sameDock
+        && (!mixerWindow?.screen || mixerWindow.screen === sourceScreen)
     readonly property var sourceRow: {
         const row = deckWindow?.externalApolloSongSocket?.(weatherLink);
         return row ? Object.assign({}, row, {
-            closedLauncherRect: sameDock && deckWindow.menuOpen !== true ? deckLauncherFace : null
+            closedLauncherRect: sameDock && deckWindow.menuOpen !== true ? deckLauncherFace : null,
+            coveredContact: row.coveredContact ?? (!row.painted
+                ? Cord.ownedLauncherPaint(deckLauncherFace, dockScreen, sourceScreen,
+                    destinationOpen ? destinationLip : null, destinationOnDock ? mixerLauncherFace : null)
+                : null)
         }) : null;
     }
     readonly property var destinationRow: ({
@@ -57,7 +64,10 @@ Scope {
         angle:90, role:weatherLink ? "out" : "control",
         visible:destinationOpen && (weatherLink || mixerWindow?.systemMonitorRemovablePlug === true)
             && pointOnScreen(destinationPoint) && pointOnScreen(destinationLip),
-        closedLauncherRect:sameDock && !destinationOpen ? mixerLauncherFace : null
+        closedLauncherRect:destinationOnDock && !destinationOpen ? mixerLauncherFace : null,
+        coveredContact:destinationOnDock && !destinationOpen
+            ? Cord.ownedLauncherPaint(mixerLauncherFace, dockScreen, sourceScreen,
+                sourceRow?.painted ? sourceRow.jointPoint : null, deckLauncherFace) : null
     })
 
     MediaDeckApolloSongAnalog {

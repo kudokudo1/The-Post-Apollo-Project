@@ -125,8 +125,12 @@ PanelWindow {
             return Cord.closedLauncherContact(row?.launcherFace, coveredEvidence.screen, lead.sourceScreen,
                 true, mate?.point ?? null, lead.cordsVisible, grip.active);
         }
+        // A closed owner contributes only its actual launcher mouth. Do not
+        // render or expose the seated sleeve past that border.
+        readonly property var closedCordEnd: launcherMouth
+            ? {point: launcherMouth.point, axis: launcherMouth.outward} : coveredEvidence
         readonly property var cordEnd: grip.endpoint(visible, {point: tail, axis},
-            coveredEvidence)
+            closedCordEnd)
         readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
         readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c"
             && (!lead.initialSocket || row.key === lead.initialSocket)) ?? null
@@ -142,35 +146,13 @@ PanelWindow {
                         origin.y + (factoryLooseMouth?.outward.y ?? -1)*36*lead.scaleFactor)));
         }
         onInitialChanged: rememberLooseHome()
-        readonly property point restSeat: fitted?.seat ?? (launcherMouth ? Qt.point(launcherMouth.point.x, launcherMouth.point.y) : null) ?? (parked ? grip.parkedPose.tip
+        readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip
             : looseHome ?? savedLooseHome ?? (initial
                 ? Qt.point(Math.min(lead.outputWidth-sleeveWidth,initial.seat.x + sleeveWidth*1.65),initial.seat.y-sleeveLength*.65)
                 : Qt.point(-1,-1)))
-        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle
-            : launcherMouth?.angle ?? socketAngle(fitted)
-        property bool hasTransitionHome: false
-        readonly property bool canTransitionHome: hasClaim && !!(fitted || launcherMouth)
-        onCanTransitionHomeChanged: if (canTransitionHome && !hasTransitionHome)
-            Qt.callLater(() => { hasTransitionHome = true; })
-        readonly property bool animateHome: hasTransitionHome && canTransitionHome && !grip.active && !lead.captured
-        property real paintedRestX: restSeat.x
-        property real paintedRestY: restSeat.y
-        readonly property point paintedRestSeat: Qt.point(paintedRestX, paintedRestY)
-        Behavior on paintedRestX {
-            enabled: plug.animateHome
-            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-        }
-        Behavior on paintedRestY {
-            enabled: plug.animateHome
-            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-        }
-        property real paintedRestAngle: restAngle
-        Behavior on paintedRestAngle {
-            enabled: plug.animateHome
-            RotationAnimation { duration: 160; direction: RotationAnimation.Shortest }
-        }
-        readonly property point seat: pulled ? grip.tip : paintedRestSeat
-        readonly property real drawAngle: pulled ? grip.angle : paintedRestAngle
+        readonly property real restAngle: !fitted && parked ? grip.parkedPose.angle : socketAngle(fitted)
+        readonly property point seat: pulled ? grip.tip : restSeat
+        readonly property real drawAngle: pulled ? grip.angle : restAngle
         readonly property point axis: steering.normal(drawAngle)
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
@@ -181,31 +163,29 @@ PanelWindow {
         // of pointer depth and the exact typed insertion point.
         readonly property real paintedCordJoin: sleeveLength - 5 * lead.scaleFactor
         readonly property point tail: Qt.point(seat.x + axis.x * paintedCordJoin, seat.y + axis.y * paintedCordJoin)
-        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted || !!launcherMouth
+        readonly property bool contacting: pulled ? !!grip.candidate : !!fitted
         // The Qt/Wayland box follows the rotated parked barrel and stays
         // anchored to the original pickup frame while Qt owns the drag.
-        readonly property point hitTip: grip.context?.tip ?? paintedRestSeat
+        readonly property point hitTip: grip.context?.tip ?? restSeat
         readonly property real hitAngle: grip.context?.angle ?? drawAngle
         readonly property rect hitBox: grip.bounds(hitTip, hitAngle, sleeveWidth, sleeveLength)
         x: hitBox.x
         y: hitBox.y
         width: hitBox.width
         height: hitBox.height
-        visible: lead.paintHeads && (pickedOrPaintable && (!socketKey || !!fitted || !!launcherMouth || pulled))
-        readonly property bool pickedOrPaintable: pulled || (parked || !!launcherMouth || !!looseHome || !!savedLooseHome || !!initial)
+        visible: lead.paintHeads && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
+        readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLooseHome || !!initial || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight
         enabled: visible
         pickupAllowed: lead.cordsVisible && lead.captured===null && !lead.registry?.activeHead
         pointerSpace: lead.contentItem
         Accessible.role: Accessible.Graphic
         Accessible.name: "Visual USB-C plug " + (isFirst ? "one" : "two")
-        property var dockContactAtPickup: null
         onPullArmed: {
-            dockContactAtPickup = launcherMouth;
             lead.captured=plug;
             if (lead.registry) lead.registry.activeHead = headId;
             grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
-                tip:paintedRestSeat, angle:drawAngle}, steering);
+                tip:restSeat, angle:drawAngle}, steering);
         }
         onPullMoved: delta => {
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
@@ -223,9 +203,7 @@ PanelWindow {
         }
         onPullEnded: (_position,dropped) => {
             const release = grip.finish(headId, lead.sourceScreen, dropped);
-            const dockContact = dockContactAtPickup;
-            dockContactAtPickup = null;
-            if (release && (release.candidate || !Cord.returnedToLauncher(_position, dockContact))) {
+            if (release) {
                 grip.settle(release, {commit: candidate => {
                     socketKey = lead.registry?.commit(candidate?.id ?? "", "usb-c", headId) ?? "";
                     return !!socketKey;

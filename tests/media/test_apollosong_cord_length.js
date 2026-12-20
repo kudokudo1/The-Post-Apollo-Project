@@ -71,3 +71,18 @@ test("a deliberate pull pays out but a reverse move cannot shorten the new budge
         assert.equal(ctx.extendUnderPull(initial,paid,initial+40),paid);
     }
 });
+
+
+test("an anchored cord retains its sag through a lateral move after paying out", () => {
+    const anchor=p(540,727), paid=435.66;
+    let previous,side=0;
+    for(let offset=-80;offset<=80;offset++){
+        const held=p(540+offset,493);
+        const lay=ctx.drape(ctx.solve(anchor,v,held,p(-1,0)),paid,1366,980,side);
+        if(previous) assert.ok(Math.hypot(lay.mid.x-previous.mid.x,lay.mid.y-previous.mid.y)<4);
+        assert.equal(lay.a,anchor);
+        assert.equal(lay.b,held);
+        tolerance(ctx.routeLength(lay),paid);
+        previous=lay;side=lay.slackSide || side;
+    }
+});

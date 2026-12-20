@@ -117,6 +117,34 @@ function launcherMouth(face, toward, screen, preferred = "") {
     return edge ? {point: {x, y: y(edge)}, outward: {x: 0, y: edge}} : null;
 }
 
+// Paint-only contact at an explicitly witnessed host obstruction. The
+// provider owns the real case, not the cord. No mate or type is invented.
+function coveredHostContact(cover, screen, observed) {
+    const face = cover?.face;
+    if (!cover?.owner || !screen || cover.screen !== screen || !face || !observed
+            || ![face.x,face.y,face.width,face.height,observed.x,observed.y].every(Number.isFinite)
+            || face.width < 18 || face.height < 18) return null;
+    const margin = Math.max(6, Math.min(18, (cover.corner ?? 0) + 3));
+    const mx = Math.min(margin, (face.width - 2) / 2);
+    const my = Math.min(margin, (face.height - 2) / 2);
+    const x = Math.max(face.x + mx, Math.min(face.x + face.width - mx, observed.x));
+    const y = Math.max(face.y + my, Math.min(face.y + face.height - my, observed.y));
+    const candidates = {
+        right: {point:{x:face.x+face.width-2,y}, axis:{x:1,y:0}},
+        left: {point:{x:face.x+2,y}, axis:{x:-1,y:0}},
+        bottom: {point:{x,y:face.y+face.height-2}, axis:{x:0,y:1}},
+        top: {point:{x,y:face.y+2}, axis:{x:0,y:-1}}
+    };
+    const safe = entry => entry && entry.point.x > 1 && entry.point.y > 1
+        && entry.point.x < screen.width-1 && entry.point.y < screen.height-1
+        && entry.point.x+entry.axis.x*9 >= 0 && entry.point.x+entry.axis.x*9 < screen.width
+        && entry.point.y+entry.axis.y*9 >= 0 && entry.point.y+entry.axis.y*9 < screen.height;
+    const allowed = (cover.edge ? [candidates[cover.edge]] : Object.values(candidates)).filter(safe);
+    allowed.sort((a,b) => Math.hypot(a.point.x-observed.x,a.point.y-observed.y)
+        - Math.hypot(b.point.x-observed.x,b.point.y-observed.y));
+    return allowed.length ? Object.assign({},allowed[0],{face,corner:cover.corner ?? 0}) : null;
+}
+
 // A launcher grip is paint and hit geometry for a proven closed contact.
 // No caller may use this adapter to create or authorize a real socket.
 function closedLauncherContact(face, ownerScreen, screen, proven, toward, shown, holding) {

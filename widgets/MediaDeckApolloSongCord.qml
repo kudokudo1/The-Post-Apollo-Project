@@ -353,10 +353,11 @@ PanelWindow {
         startGlow: a.paintHead ? a.headSeamInk : "transparent"
         endGlow: b.paintHead ? b.headSeamInk : "transparent"
         traceMagenta: lead.traceLight
-        hiddenByCase: !a.pulled && !b.pulled && a.hasClaim && b.hasClaim && lead.routeOccluder.width > 0
-            ? Qt.rect(lead.routeOccluder.x - x, lead.routeOccluder.y - y,
-                lead.routeOccluder.width, lead.routeOccluder.height) : Qt.rect(0, 0, 0, 0)
-        hiddenCaseCorner: lead.routeOccluderCorner
+        readonly property var cover: a.witnessedHostContact ?? b.witnessedHostContact
+        readonly property rect occluder: cover?.face ?? (!a.pulled && !b.pulled && a.hasClaim && b.hasClaim
+            ? lead.routeOccluder : Qt.rect(0, 0, 0, 0))
+        hiddenByCase: Qt.rect(occluder.x-x,occluder.y-y,occluder.width,occluder.height)
+        hiddenCaseCorner: cover?.corner ?? lead.routeOccluderCorner
     }
     MediaDeckInlineMode {
         id: modeSwitch
@@ -402,15 +403,20 @@ PanelWindow {
             const axis = steering.normal(socketAngle(fitted));
             // Save only the launcher provider of this exact painted fit.
             // The provider can publish its closed geometry after its row is gone.
-            lastCoveredEnd = {key:socketKey, screen:lead.sourceScreen,
-                coverProvider:fitted.coverProvider ?? null,
-                point:Qt.point(fitted.seat.x + axis.x*2, fitted.seat.y + axis.y*2), axis};
+            const point = Qt.point(fitted.seat.x + axis.x*2, fitted.seat.y + axis.y*2);
+            if (lead.known({point})) lastCoveredEnd = {key:socketKey, screen:lead.sourceScreen,
+                coverProvider:fitted.coverProvider ?? null, point, axis};
         }
         onFittedChanged: rememberFitted()
         Component.onCompleted: { rememberFitted(); rememberLooseHome(); }
         readonly property var coveredEvidence: hasClaim && lastCoveredEnd?.key === socketKey
             && lastCoveredEnd.screen === lead.sourceScreen && lead.known(lastCoveredEnd)
             ? lastCoveredEnd : null
+        readonly property var witnessedHostContact: {
+            if (fitted || !coveredEvidence) return null;
+            const cover = coveredEvidence.coverProvider?.cordCoverFor?.(socketKey);
+            return Cord.coveredHostContact(cover, lead.sourceScreen, coveredEvidence.point);
+        }
         readonly property var witnessedLauncherCover: {
             const cover = coveredEvidence?.coverProvider?.cordLauncherCover;
             return cover?.owner && cover.screen === lead.sourceScreen ? cover : null;
@@ -446,7 +452,7 @@ PanelWindow {
         function endForFrame(frame) {
             return grip.endpoint(paintHead,
                 {point: frame.junction, axis: frame.axis},
-                lead.portPolicy?.retreated(headId) ?? closedCordEnd);
+                witnessedHostContact ?? lead.portPolicy?.retreated(headId) ?? closedCordEnd);
         }
         readonly property var cordEnd: endForFrame(headFrame)
         property point reelFrom

@@ -152,7 +152,7 @@ test("one ApolloSong instance owns both grips; providers never paint or implemen
     // survives covering; an idle claimed head needs an exposed fitting.
     assert.match(core,/readonly property bool paintHead: lead\.paintHeads\s*&& \(grip\.active \|\| \(pickedOrPaintable && \(!socketKey \|\| !!fitted\)\)\)/);
     assert.match(core,/visible: paintHead\s*[^]*?enabled: visible/);
-    assert.match(core,/return grip\.endpoint\(paintHead,\s*\{point: frame\.junction, axis: frame\.axis\},\s*lead\.portPolicy\?\.retreated\(headId\) \?\? closedCordEnd\)/);
+    assert.match(core,/return grip\.endpoint\(paintHead,\s*\{point: frame\.junction, axis: frame\.axis\},\s*witnessedHostContact \?\? lead\.portPolicy\?\.retreated\(headId\) \?\? closedCordEnd\)/);
     assert.match(core,/readonly property bool insideOneLauncher: !captured && !!a\.closedLauncherOwner\s*&& a\.closedLauncherOwner === b\.closedLauncherOwner/);
     assert.match(core,/function routeKey\(first, second, tension\) \{\s*return !insideOneLauncher/);
     for(const operation of ["begin","sample","aim","finish","settle"])
@@ -257,4 +257,18 @@ test("analog and USB-C expose metal in the preview and seat only on an accepted 
     assert.match(analog, /tipVisible: !sleeve\.parent\.pinSeated/);
     assert.match(usb, /insertionLip: row\.seat/);
     assert.match(usb, /contacting: parent\.pinSeated/);
+});
+
+test("covered hosts supply a real same-output case edge without inferring a socket", () => {
+    const owner = {}, screen = {width:1000,height:700};
+    const face = {x:20,y:30,width:240,height:180};
+    const right = context.coveredHostContact({owner,screen,face,edge:"right",corner:12},screen,p(500,100));
+    near(right.point,p(258,100));
+    near(right.axis,p(1,0));
+    const other = context.coveredHostContact({owner,screen,face,edge:"bottom",corner:12},screen,p(110,165));
+    near(other.point,p(110,208));
+    near(other.axis,p(0,1));
+    assert.equal(context.coveredHostContact({owner,screen:{...screen},face},screen,p(0,0)),null);
+    assert.equal(context.coveredHostContact({owner,screen,face},screen,null),null);
+    assert.equal(context.coveredHostContact({owner,screen,face:{x:900,y:0,width:100,height:200},edge:"right"},screen,p(100,100)),null);
 });

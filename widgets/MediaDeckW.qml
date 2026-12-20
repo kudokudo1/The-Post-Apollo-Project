@@ -3066,6 +3066,8 @@ PanelWindow {
         readonly property alias status: barrel.status
         readonly property alias hitArea: gesture
         signal pickOutput()
+        readonly property bool headPresented: CordGeometry.cordHeadPresented(
+            deck.cordsVisible, false, gesture.pressed || gesture.pulled)
 
         HiFiJackFixedCollar {
             id: assemblySocket
@@ -3074,7 +3076,7 @@ PanelWindow {
         }
         SidecarTopJackShadow {
             objectName: assembly.shadowName
-            visible: assembly.flipped && !gesture.pulled && !gesture.parked
+            visible: assembly.headPresented && assembly.flipped && !gesture.pulled && !gesture.parked
         }
         HiFiJackTwinCord {
             objectName: assembly.cordName
@@ -3082,7 +3084,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             y: deck.jackHeadHeight - 1
             height: assembly.cordLength > 0 ? assembly.cordLength + 1 : 0
-            visible: height > 0 && !gesture.pulled && !gesture.remotePark && !deck.hasContinuousPlugCord(assembly.housing.objectName)
+            visible: deck.cordsVisible && height > 0 && !gesture.pulled && !gesture.remotePark && !deck.hasContinuousPlugCord(assembly.housing.objectName)
         }
         HiFiJackPlugFace {
             id: barrel
@@ -3092,7 +3094,7 @@ PanelWindow {
                 && !internalCordAction.tracedHeads.includes(assembly.housing.objectName)
             objectName: assembly.barrelName
             grainObjectName: assembly.grainName
-            opacity: gesture.pulled || gesture.remotePark ? 0 : 1
+            opacity: !assembly.headPresented || gesture.pulled || gesture.remotePark ? 0 : 1
             width: parent.width
             height: deck.jackHeadHeight
         }
@@ -3112,7 +3114,8 @@ PanelWindow {
             paintScale: assembly.paintScale
             cordLength: assembly.cordLength
             cordLevelLight: assembly.cordLevelLight
-            enabled: assembly.dragAvailable && barrel.status === Image.Ready && !remotePark
+            hardwareInputAvailable: assembly.dragAvailable && barrel.status === Image.Ready && !remotePark
+            enabled: assembly.headPresented && hardwareInputAvailable
             pickerAvailable: assembly.pickerAvailable
             activeFocusOnTab: enabled && pickerAvailable
             Accessible.role: Accessible.Button
@@ -3211,7 +3214,7 @@ PanelWindow {
             return deck.mixerControlsReady;
         if (receiverSendPlugItems.includes(mount))
             return deck.receiverReveal >= .995;
-        return grip.enabled || grip.remotePark;
+        return grip.hardwareInputAvailable || grip.remotePark;
     }
     function patchSocketPainted(grip) {
         const mount = grip.housing;
@@ -3372,6 +3375,11 @@ PanelWindow {
             || (patchSockets.hasFit(name) ? !!patchSockets.liveFit(name)
                 : originalVisible || floatingHere(name));
     }
+    function floatingHeadPresented(name) {
+        const actual = jackGestureFor(name);
+        return !!actual && CordGeometry.cordHeadPresented(cordsVisible,
+            actual.speaker, plugDragLayer.owner?.housing.objectName === name);
+    }
     function parkedPlugCanReceiveInput(name) {
         return patchSockets.hasFit(name) ? patchSockets.fitted(name)?.visible === true
             : floatingHere(name);
@@ -3422,7 +3430,7 @@ PanelWindow {
             if (cable) mate = cable.sourcePlugName === name ? cable.targetPlugName : cable.sourcePlugName;
         }
         const mount = mate && !unpluggedJacks[mate] ? jackGestureFor(mate)?.housing : null;
-        if (mount?.visible && jackGestureFor(mate)?.enabled) {
+        if (mount?.visible && jackGestureFor(mate)?.hardwareInputAvailable) {
             return Qt.point(deck.margins.left + mount.x + mount.width / 2,
                             deck.dragScreenTop + mount.y + mount.height / 2);
         }
@@ -3470,6 +3478,7 @@ PanelWindow {
         MediaDeckCordGrip { id: localGrip }
         readonly property var lifecycle: sharedGrip ?? localGrip
         property bool canPark: false
+        property bool hardwareInputAvailable: enabled
         property bool floating: false
         property bool closedPickAtArm: false
         property var closedProxy: null
@@ -3690,7 +3699,7 @@ PanelWindow {
             : deck.plugRestingPosition(name) ?? Qt.point(0, 0)
         readonly property var pose: proxyBounds ?? deck.plugFittedPose(original) ?? deck.plugParkedPose(original)
         readonly property bool exposed: !!original && (!!proxy || deck.parkedPlugCanReceiveInput(name))
-        readonly property bool acceptsInput: exposed && !deck.cordStowMasksHead(name) && (deck.looseCordInputHot || deck.closedInternalGrip(name))
+        readonly property bool acceptsInput: exposed && deck.floatingHeadPresented(name) && !deck.cordStowMasksHead(name) && (deck.looseCordInputHot || deck.closedInternalGrip(name))
         x: Math.floor(position.x)
         y: Math.floor(position.y)
         width: !acceptsInput ? 0 : pose ? Math.ceil(pose.width)
@@ -3770,7 +3779,8 @@ PanelWindow {
                 sideRotation: original?.sideRotation ?? 0
                 paintScale: original?.paintScale ?? 1
                 cordLength: original?.cordLength ?? 0
-                visible: (deck.menuOpen || deck.closedInternalGrip(modelData))
+                visible: deck.floatingHeadPresented(modelData)
+                    && (deck.menuOpen || deck.closedInternalGrip(modelData))
                     && !deck.cordStowMasksHead(modelData)
                     && (!!closedProxy || deck.plugEndpointVisible(modelData, false))
                 enabled: !!original && visible && (deck.looseCordInputHot || deck.closedInternalGrip(modelData))
@@ -3819,7 +3829,7 @@ PanelWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: deck.jackHeadHeight - 1
                         height: parent.grip.cordLength + 1
-                        visible: height > 1 && !deck.closedInternalGrip(modelData) && !deck.hasContinuousPlugCord(modelData)
+                        visible: deck.cordsVisible && height > 1 && !deck.closedInternalGrip(modelData) && !deck.hasContinuousPlugCord(modelData)
                     }
                     HiFiJackPlugFace { width: parent.width; height: deck.jackHeadHeight }
                     MediaDeckJackAccent {
@@ -3887,7 +3897,7 @@ PanelWindow {
                         required property int index
                         readonly property var head: modelData.head
                         readonly property point neck: index === 0 ? stow.start : stow.finish
-                        visible: !!head
+                        visible: deck.cordsVisible && !!head
                         width: 30
                         height: deck.jackHeadHeight
                         x: neck.x - modelData.axis.x * (head?.depth ?? 0) - width / 2
@@ -4000,7 +4010,7 @@ PanelWindow {
                         y: deck.jackHeadHeight - 1
                         height: (paint.parent.hand?.cordLength ?? 0) + 1
                         glow: Colors.magenta
-                        visible: !paint.parent.speaker && height > 1
+                        visible: deck.cordsVisible && !paint.parent.speaker && height > 1
                             && !deck.hasContinuousPlugCord(paint.parent.hand?.housing.objectName ?? "")
                     }
                     HiFiJackPlugFace {
@@ -4177,7 +4187,9 @@ PanelWindow {
         y: jackHousing.y + deck.paintedJackHeight + deck.straightTailGap
         z: 2
         visible: deck.hifiTailFits && !deck.cordStowMasksHead(objectName)
-        opacity: hifiFreeGrip.pulled || hifiFreeGrip.remotePark ? 0 : 1
+        readonly property bool headPresented: CordGeometry.cordHeadPresented(
+            deck.cordsVisible, false, hifiFreeGrip.pressed || hifiFreeGrip.pulled)
+        opacity: !headPresented || hifiFreeGrip.pulled || hifiFreeGrip.remotePark ? 0 : 1
 
         Item {
             x: (parent.width - width) / 2
@@ -4203,7 +4215,7 @@ PanelWindow {
             flipped: true
             paintScale: hifiFreePlug.factor
             canPark: true
-            enabled: hifiFreePlug.visible && !remotePark && deck.looseCordInputHot
+            enabled: hifiFreePlug.headPresented && hifiFreePlug.visible && !remotePark && deck.looseCordInputHot
             Accessible.name: "Loose Hi-Fi output plug"
         }
     }
@@ -8649,6 +8661,8 @@ PanelWindow {
                 readonly property real scaleFactor: receiverSendRail.plugScale
                 readonly property bool pullable: visible && deck.receiverReveal >= 0.995
                     && sendBarrel.status === Image.Ready
+                readonly property bool headPresented: CordGeometry.cordHeadPresented(
+                    deck.cordsVisible, false, sendGrip.pressed || sendGrip.pulled)
                 x: receiverSendRail.plugX
                 y: receiverSendRail.seatY(socketSeat) - height / 2
                 width: JackDimensions.barrelLength * scaleFactor
@@ -8663,7 +8677,7 @@ PanelWindow {
                     rotation: -90
                     // Keep the SVG loaded during pickup so its status does
                     // not disable the gesture before the release arrives.
-                    opacity: sendGrip.pulled || sendGrip.remotePark ? 0 : 1
+                    opacity: !sendPlug.headPresented || sendGrip.pulled || sendGrip.remotePark ? 0 : 1
                     MediaDeckJackBarrel {
                         id: sendBarrel
                         anchors.fill: parent
@@ -8683,7 +8697,8 @@ PanelWindow {
                     sideRotation: -90
                     canPark: true
                     paintScale: sendPlug.scaleFactor
-                    enabled: sendPlug.pullable && !remotePark
+                    hardwareInputAvailable: sendPlug.pullable && !remotePark
+                    enabled: sendPlug.headPresented && hardwareInputAvailable
                     Accessible.role: Accessible.Button
                     Accessible.name: sendPlug.modelData.label + " Receiver send plug"
                 }

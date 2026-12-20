@@ -255,10 +255,10 @@ PanelWindow {
             : Cord.solve(receiverTuck, Qt.point(-1,0), receiverGrip.neck, receiverGrip.outward)
         : null
     readonly property var retainedVisualRoute: {
-        if (!visualHandOrPark || !sourceScreen || (appGrip.launcherFallback && !receiverGrip.enabled)) return null;
-        let a = appGrip.enabled && pointOnOutput(appGrip.neck)
+        if (!visualHandOrPark || !sourceScreen || (appGrip.launcherFallback && !receiverGrip.geometricallyExposed)) return null;
+        let a = appGrip.geometricallyExposed && pointOnOutput(appGrip.neck)
             ? {point: appGrip.neck, axis: appGrip.cordAxis} : appDockMouth ? {point: appDockMouth.point, axis: appDockMouth.outward} : null;
-        let b = receiverGrip.enabled && pointOnOutput(receiverGrip.neck)
+        let b = receiverGrip.geometricallyExposed && pointOnOutput(receiverGrip.neck)
             ? {point: receiverGrip.neck, axis: receiverGrip.cordAxis} : deckDockMouth ? {point: deckDockMouth.point, axis: deckDockMouth.outward} : null;
         if (!a && b) a = Cord.unknownEnd(b.point, sourceScreen.width, sourceScreen.height);
         if (!b && a) b = Cord.unknownEnd(a.point, sourceScreen.width, sourceScreen.height);
@@ -410,9 +410,11 @@ PanelWindow {
         y: neutral.y + Math.min(0, reachY) - halfY
         width: Math.abs(reachX) + 2 * halfX
         height: Math.abs(reachY) + 2 * halfY
-        enabled: pressed || (hasFit ? !!fittedRow : parkedHere
+        readonly property bool geometricallyExposed: pressed || (hasFit ? !!fittedRow : parkedHere
             || (!parked && (!!closedContact
                 || (outwardSign > 0 ? launcherFallback || lead.appCanGrab : lead.receiverCanGrab))))
+        enabled: geometricallyExposed && Cord.cordHeadPresented(lead.deckWindow?.cordsVisible !== false,
+            false, pressed || pulled)
         visible: enabled
         pickupAllowed: lead.activeSide === 0 || lead.activeSide === outwardSign
             || !(appGrip.pressed || receiverGrip.pressed)

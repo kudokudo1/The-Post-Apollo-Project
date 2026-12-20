@@ -6084,54 +6084,17 @@ PanelWindow {
                     }
                 }
 
-                // Fixed light direction: the cap casts a narrow crescent onto
-                // the metal behind it. The matte face is never shaded over.
-                Canvas {
-                    opacity: px6DialSelect.engaged ? .44 : 1
-                    id: px6DialContact
+                // A shallow seat wraps the fixed-diameter Select cap.
+                // Keep the shoulder quiet so the outer rotary still reads separately.
+                Rectangle {
                     objectName: "mediaDeckPx6SelectorCapCrescent"
                     anchors.centerIn: parent
-                    width: px6Dial.centerDiameter + 10
+                    width: px6Dial.centerDiameter + 2.5
                     height: width
-                    antialiasing: true
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    onAvailableChanged: if (available) requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        const radius = px6Dial.centerDiameter / 2;
-                        if (radius <= 0) return;
-                        const c = width / 2;
-                        const sx = c - 2.3, sy = c + 1.9;
-                        const fade = radius + 1.35;
-                        const shade = ctx.createRadialGradient(sx, sy, 0, sx, sy, fade);
-                        shade.addColorStop(0, "#a4080410");
-                        shade.addColorStop(0.81, "#a4080410");
-                        shade.addColorStop(0.90, "#75080410");
-                        shade.addColorStop(0.97, "#28080410");
-                        shade.addColorStop(1, "#00080410");
-                        ctx.fillStyle = shade;
-                        ctx.fillRect(0, 0, width, height);
-
-                        // A thinner, darker contact line hugs the seat; the wider
-                        // first pass falls away across the surrounding metal.
-                        const tx = c - 0.82, ty = c + 0.66;
-                        const contact = ctx.createRadialGradient(tx, ty, 0, tx, ty, radius + 0.46);
-                        contact.addColorStop(0, "rgba(6,3,10,0.74)");
-                        contact.addColorStop(0.91, "rgba(6,3,10,0.74)");
-                        contact.addColorStop(0.977, "rgba(6,3,10,0.56)");
-                        contact.addColorStop(1, "rgba(6,3,10,0)");
-                        ctx.fillStyle = contact;
-                        ctx.fillRect(0, 0, width, height);
-
-                        ctx.globalCompositeOperation = "destination-out";
-                        ctx.fillStyle = "black";
-                        ctx.beginPath();
-                        ctx.arc(c, c, radius - 0.2, 0, 2 * Math.PI);
-                        ctx.fill();
-                        ctx.globalCompositeOperation = "source-over";
-                    }
+                    radius: width / 2
+                    color: "#1b111f"
+                    border.width: .55
+                    border.color: "#6a536d"
                 }
 
                 Item {
@@ -6170,31 +6133,35 @@ PanelWindow {
                     width: px6Dial.centerDiameter
                     height: width
                     radius: width / 2
-                    scale: px6DialSelect.engaged ? .88 : 1
-                    color: px6DialSelect.engaged ? Qt.darker(deck.recorderSkipCapLight, 1.19) : deck.recorderSkipCapLight
-                    border.color: Qt.darker(color, px6DialSelect.engaged ? 1.55 : 1.24)
-                    Behavior on scale { NumberAnimation { duration: 70; easing.type: Easing.OutCubic } }
+                    property real axialTravel: px6DialSelect.engaged ? 1 : 0
+                    Behavior on axialTravel { NumberAnimation { duration: 70; easing.type: Easing.OutCubic } }
+                    color: "#3b2b3f"
                     gradient: Gradient {
-                        GradientStop { position: 0; color: px6DialSelect.engaged ? "#837788" : "#ede0e9" }
-                        GradientStop { position: .42; color: px6DialSelect.engaged ? "#66596d" : "#c2aabc" }
-                        GradientStop { position: 1; color: px6DialSelect.engaged ? "#504458" : "#746273" }
+                        // Keep the seam narrow; pressure deepens it instead of
+                        // shrinking either the pale face or its hit target.
+                        GradientStop { position: 0; color: Qt.rgba(.24, .17, .26, .9 + .1 * px6DialDish.axialTravel) }
+                        GradientStop { position: .52; color: "#25182a" }
+                        GradientStop { position: 1; color: "#5a465d" }
                     }
-                    // Separate cap, not a painted highlight on the dial. The
-                    // narrow positive bevel wraps a shallow, matte dish.
+
                     Rectangle {
                         objectName: "mediaDeckPx6SelectorPushFace"
-                        anchors.fill: parent
-                        anchors.margins: px6DialSelect.engaged ? 1.5 : 2.2
+                        x: (parent.width - width) / 2
+                        y: (parent.height - height) / 2 + .6 * px6DialDish.axialTravel
+                        width: Math.max(0, parent.width - 1.6)
+                        height: width
                         radius: width / 2
-                        color: px6DialSelect.engaged ? "#948398" : deck.recorderSkipCapLight
-                        border.color: px6DialSelect.engaged ? "#59485e" : "#958097"
-                        border.width: .7
+                        color: Qt.tint(deck.recorderSkipCapLight, Qt.rgba(.16, .09, .18,
+                            .08 + .17 * px6DialDish.axialTravel))
+                        border.color: Qt.tint("#9d879f", Qt.rgba(.21, .12, .24,
+                            .16 + .38 * px6DialDish.axialTravel))
+                        border.width: .55
                     }
 
                     PlasticGrain {
                         objectName: "mediaDeckPx6SelectorMatteGrain"
                         anchors.fill: parent
-                        anchors.margins: 1
+                        anchors.margins: 1.2
                         circularClip: true
                         strength: 0.10
                         density: 0.075

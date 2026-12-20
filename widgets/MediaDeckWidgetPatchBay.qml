@@ -313,29 +313,19 @@ PanelWindow {
             return Qt.point(neck.x - d.x * depth, neck.y - d.y * depth);
         }
         property bool parked: false
-        property point parkedSeat
-        property real parkedAngle: 0
-        property var parkedDisplay: null
-        readonly property bool parkedHere: parked && !!bay.paintScreen && parkedDisplay === bay.paintScreen
-            && bay.onPaintScreen(parkedSeat)
+        MediaDeckCordGrip { id: lifecycle }
+        readonly property var park: lifecycle.parkedOn(plugId, bay.paintScreen)
+        readonly property point parkedSeat: park?.tip ?? fallbackSeat
+        readonly property real parkedAngle: park?.angle ?? fallbackAngle
+        readonly property bool parkedHere: parked && !!park && bay.onPaintScreen(parkedSeat)
         property point pulledSeat
         property point pressSeat
-        property var magnet: null
+        readonly property var magnet: lifecycle.candidate
         property point previousGrabContact
         property bool havePreviousGrabContact: false
         property bool sweptMagnet: false
         property var homePreview: null
-        property var motion: null
-        property var guide: null
         property point handPointer
-        property real aimTarget: fallbackAngle
-        property real drawAngle: aimTarget
-        Behavior on drawAngle {
-            // Keep the visibly eased angle until the release handler has
-            // captured it; MouseArea.pressed can clear before pullEnded.
-            enabled: head.motion !== null
-            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
-        }
         readonly property var tracker: bay.registry ?? standaloneMotion
         readonly property real neckDepth: (JackDimensions.barrelLength - 1) * bay.componentScale
         readonly property bool hasForeignSeat: !!(bay.registry?.hasFit?.(plugId)
@@ -363,21 +353,14 @@ PanelWindow {
         property var lastContact: null
         onVerifiedContactChanged: if (verifiedContact) lastContact = verifiedContact
         onSocketIdentityChanged: if (lastContact?.id !== socketIdentity) lastContact = null
-        readonly property var cordEnd: {
-            if ((visible || foreign?.visible) && bay.onPaintScreen(neck)) return {point: neck, axis};
-            if (verifiedContact) return verifiedContact;
-            if (socketIdentity && lastContact?.id === socketIdentity && lastContact.screen === bay.paintScreen
-                && bay.onPaintScreen(lastContact.point)) return lastContact;
-            return null;
-        }
+        readonly property var cordEnd: lifecycle.endpoint(
+            (visible || foreign?.visible) && bay.onPaintScreen(neck), {point: neck, axis},
+            verifiedContact ?? (socketIdentity && lastContact?.id === socketIdentity
+                && lastContact.screen === bay.paintScreen && bay.onPaintScreen(lastContact.point) ? lastContact : null))
         readonly property point base: seated ? contact(seated) : parkedHere ? parkedSeat
             : onLauncher ? launcherSeat : parked ? parkedSeat : fallbackSeat
-        readonly property real freeCableAngle: tracker.contactAngle(magnet ?? homePreview, drawAngle)
-        readonly property real angle: pulled
-            ? (microphone || speaker ? tracker.contactAngle(magnet ?? homePreview, baseAngle) : freeCableAngle)
-            : baseAngle
-        readonly property point movingTip: magnet || homePreview ? contact(magnet ?? homePreview) : (microphone || speaker) ? pulledSeat
-            : tracker.tipForNeck(handPointer, drawAngle, neckDepth)
+        readonly property real angle: pulled ? lifecycle.angle : baseAngle
+        readonly property point movingTip: lifecycle.tip
         readonly property point tip: pulled ? movingTip : base
         readonly property point axis: direction(angle)
         readonly property point neck: Qt.point(tip.x + axis.x * (JackDimensions.barrelLength - 5) * bay.componentScale,
@@ -403,17 +386,8 @@ PanelWindow {
         readonly property real baseAngle: seated?.angle
             ?? (keepsParkedAngle ? parkedAngle : onLauncher ? launcherAngle : fallbackAngle)
         readonly property rect parkedBounds: keepsParkedAngle
-            ? rotatedParkedBounds(base, baseAngle, diameter, length) : Qt.rect(0, 0, 0, 0)
-        // Both MouseArea and the Wayland input region use the parked barrel's
-        // rotated envelope rather than the old upright body's rectangle.
-        function rotatedParkedBounds(seat, facing, span, depth) {
-            const v = direction(facing);
-            const dx = Math.abs(v.y) * span / 2;
-            const dy = Math.abs(v.x) * span / 2;
-            return Qt.rect(seat.x + Math.min(0, v.x * depth) - dx,
-                seat.y + Math.min(0, v.y * depth) - dy,
-                2 * dx + Math.abs(v.x) * depth, 2 * dy + Math.abs(v.y) * depth);
-        }
+            ? lifecycle.bounds(base, baseAngle, diameter, length) : Qt.rect(0, 0, 0, 0)
+        // Keep the real hit region registered to the painted parked angle.
         width: keepsParkedAngle ? parkedBounds.width : Math.abs(baseAngle) === 90 ? length : diameter
         height: keepsParkedAngle ? parkedBounds.height : Math.abs(baseAngle) === 90 ? diameter : length
         x: keepsParkedAngle ? parkedBounds.x : base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
@@ -429,34 +403,27 @@ PanelWindow {
         pickupAllowed: bay.capturedHead === null
         pointerSpace: bay.contentItem
         onPullArmed: {
+            if (!lifecycle.begin({key: plugId, screen: bay.paintScreen, origin: pullOrigin,
+                    tip: base, angle: baseAngle}, microphone || speaker ? null : tracker)) return;
             bay.capturedHead = head;
             pressSeat = base;
             pulledSeat = base;
             handPointer = pullOrigin;
             havePreviousGrabContact = false;
             sweptMagnet = false;
-            magnet = null;
             homePreview = null;
-            guide = null;
-            motion = null;
-            aimTarget = baseAngle;
-            if (!microphone && !speaker) motion = tracker.startingMotion(baseAngle);
         }
         onPullMoved: delta => {
+            if (!lifecycle.active || lifecycle.context.screen !== bay.paintScreen) return;
             pulledSeat = confined(pressSeat.x + delta.x, pressSeat.y + delta.y);
-            let probe = pulledSeat;
+            const rigid = microphone || speaker;
             const previousHand = handPointer;
-            if (!microphone && !speaker && motion) {
-                handPointer = confined(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
-                const state = tracker.stepGrab(motion, delta, handPointer, {
-                    depth: neckDepth, plug: plugId, home: homeRow, previousGuide: guide,
-                    kind: "cable", canFit: !!bay.registry
-                });
-                motion = state.motion;
-                guide = state.guide;
-                aimTarget = state.angle;
-                probe = state.contact;
-            }
+            handPointer = rigid ? pulledSeat : confined(pullOrigin.x + delta.x, pullOrigin.y + delta.y);
+            const state = lifecycle.sample(delta, handPointer, {
+                depth: neckDepth, rigidTip: rigid ? pulledSeat : null, home: homeRow,
+                kind: fitKind, canFit: !!bay.registry
+            });
+            const probe = state.contact;
             const away = Math.hypot(delta.x, delta.y) > 11;
             const returning = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x, pulledSeat.y - homeRow.point.y) <= 13;
@@ -464,49 +431,55 @@ PanelWindow {
             const canGrab = away && !returning;
             const direct = bay.registry?.grabCandidate(plugId, probe, 13, fitKind, canGrab) ?? null;
             const swept = !direct && canGrab && !microphone && !speaker && havePreviousGrabContact
-                ? bay.registry?.sweptGrabCandidate(plugId, guide, previousGrabContact, probe,
+                ? bay.registry?.sweptGrabCandidate(plugId, state.guide, previousGrabContact, probe,
                     Qt.point(handPointer.x - previousHand.x, handPointer.y - previousHand.y), fitKind,
                     sweptMagnet ? magnet?.id : null) : null;
-            magnet = direct ?? swept ?? null;
+            const candidate = direct ?? swept ?? null;
+            const guideSocket = candidate ?? homePreview;
+            lifecycle.aim({point: handPointer, rigidTip: rigid ? pulledSeat : null,
+                depth: neckDepth, angle: rigid ? baseAngle : state.angle,
+                candidate, seatedAngle: guideSocket?.angle,
+                seatTip: guideSocket ? contact(guideSocket) : null});
             sweptMagnet = !!swept;
             previousGrabContact = probe;
             havePreviousGrabContact = true;
         }
         onPullEnded: (position,dropped) => {
-            // Snapshot the eased joint as one pose before any fit, parking
-            // or animation update. Release coordinates aren't a new drag.
-            const releaseTip = dropped ? movingTip : null;
-            const releaseAngle = dropped ? freeCableAngle : 0;
+            const release = lifecycle.finish(plugId, bay.paintScreen, dropped);
             if (bay.capturedHead === head) bay.capturedHead = null;
-            if (dropped) {
-                parkedDisplay = bay.paintScreen;
+            if (release) {
                 const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                     && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
                 const releaseStillNear = !sweptMagnet
                     || Math.hypot(position.x - handPointer.x, position.y - handPointer.y) <= 8;
-                const fitted = !!(magnet && releaseStillNear && bay.registry?.attach(plugId,magnet.id,fitKind))
-                    || (!back && !magnet && bay.registry?.attachClosedLauncher(plugId, position, fitKind) === true);
-                if (!fitted) bay.registry?.detach(plugId);
-                if (launcherHandle && bay.launcherVisible && !fitted) {
-                    const origin = bay.launcherFace;
-                    const clearOfTopRail = origin.y > bay.paintScreen.height / 2
-                        || pulledSeat.y > origin.y + origin.height + 12;
-                    movedAtLauncher = clearOfTopRail && !(pulledSeat.x >= origin.x - 12 && pulledSeat.x <= origin.x + origin.width + 12
-                        && pulledSeat.y >= origin.y - 12 && pulledSeat.y <= origin.y + origin.height + 12);
-                    launcherParkedSeat = releaseTip;
-                    if (!microphone && !speaker) parkedAngle = releaseAngle;
-                    parked = movedAtLauncher;
-                    parkedSeat = launcherParkedSeat;
-                } else {
-                    parked = !back;
-                    parkedSeat = releaseTip;
-                    if (!microphone && !speaker) parkedAngle = releaseAngle;
-                }
+                const fitted = lifecycle.settle(release, {
+                    commit(candidate) {
+                        const ok = !!(candidate && releaseStillNear && bay.registry?.attach(plugId,candidate.id,fitKind))
+                            || (!back && !candidate && bay.registry?.attachClosedLauncher(plugId, position, fitKind) === true);
+                        if (!ok) bay.registry?.detach(plugId);
+                        return ok;
+                    },
+                    seated: () => back,
+                    place(pose) {
+                        if (launcherHandle && bay.launcherVisible) {
+                            const origin = bay.launcherFace;
+                            const clearOfTopRail = origin.y > bay.paintScreen.height / 2
+                                || pulledSeat.y > origin.y + origin.height + 12;
+                            movedAtLauncher = clearOfTopRail && !(pulledSeat.x >= origin.x - 12 && pulledSeat.x <= origin.x + origin.width + 12
+                                && pulledSeat.y >= origin.y - 12 && pulledSeat.y <= origin.y + origin.height + 12);
+                            launcherParkedSeat = release.tip;
+                            if (!movedAtLauncher) {
+                                lifecycle.clearParking();
+                                return null;
+                            }
+                        }
+                        return pose;
+                    }
+                });
+                parked = !fitted && !back && !!lifecycle.parkedPose;
             }
-            magnet = null;
             homePreview = null;
-            guide = null;
-            motion = null;
+            sweptMagnet = false;
         }
 
         MediaDeckMovingCableHead {

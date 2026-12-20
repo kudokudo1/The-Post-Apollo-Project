@@ -342,20 +342,14 @@ PanelWindow {
         readonly property var homeRow: lead.patchRegistry?.current(homeSocketId) ?? null
         readonly property bool hasFit: lead.patchRegistry?.hasFit(plugId) === true
         readonly property var fittedRow: lead.patchRegistry?.liveFit(plugId) ?? null
-        property var guide: null
-        property var magnet: null
-        property real parkedAngle: homeAngle
-        property bool parked: false
+        readonly property bool parked: hasFit || !!cordGrip.parkedPose
+        readonly property var parkedHerePose: cordGrip.parkedOn(plugId, lead.sourceScreen)
+        MediaDeckCordGrip { id: cordGrip }
         property bool launcherFallback: false
         property bool launcherAtPickup: false
         property var launcherRouteAtPickup: null
         readonly property var heldLauncherRoute: pressed ? launcherRouteAtPickup : null
-        property bool hasPickupSeat: false
-        property real pickupAngle: homeAngle
-        property point parkedSeat
-        property var parkedScreen: null
-        readonly property bool parkedHere: parked && parkedScreen === lead.sourceScreen && lead.pointOnOutput(parkedSeat)
-        property point pressSeat
+        readonly property bool parkedHere: hasFit ? !!fittedRow : !!parkedHerePose && lead.pointOnOutput(parkedHerePose.tip)
         property point movingSeat
         property point movingPointer
         readonly property bool homeExposed: outwardSign > 0 ? lead.sameOutput && lead.pointOnOutput(lead.appLip)
@@ -368,34 +362,24 @@ PanelWindow {
         }
         readonly property var tracker: lead.patchRegistry ?? standaloneMotion
         readonly property real homeAngle: outwardSign === 1 ? -90 : 90
-        readonly property real baseAngle: fittedRow?.angle ?? (parked && !launcherFallback ? parkedAngle : homeAngle)
+        readonly property real baseAngle: fittedRow?.angle ?? (!launcherFallback ? cordGrip.parkedPose?.angle ?? homeAngle : homeAngle)
         readonly property real neckDepth: (JackDimensions.barrelLength - 1) * lead.scaleFactor
-        property var motion: null
-        property real aimTarget: baseAngle
-        property real drawAngle: aimTarget
-        Behavior on drawAngle {
-            enabled: plug.pressed && plug.motion !== null
-            RotationAnimation { duration: 92; direction: RotationAnimation.Shortest; easing.type: Easing.OutCubic }
-        }
         readonly property var homeGuide: !launcherFallback && homeExposed && !homeBlocked
             ? (homeRow ?? {point: lip, jointPoint: lip, angle: homeAngle}) : null
-        readonly property real angle: pulled
-            ? tracker.contactAngle(homeSnap ? homeGuide : magnet, drawAngle) : baseAngle
+        readonly property real angle: pulled ? cordGrip.angle : baseAngle
         readonly property point outward: tracker.normal(angle)
         readonly property point mountSeat: Qt.point(lip.x - outwardSign * 6 * lead.scaleFactor, lip.y)
         readonly property point restingSeat: launcherFallback
             ? Qt.point(lead.closedAppLooseTail.b.x - 42 * lead.scaleFactor, lead.closedAppLooseTail.b.y)
             : fittedRow ? tracker.fittedSeat(fittedRow, lead.scaleFactor, false)
-            : parked ? parkedSeat : mountSeat
-        readonly property point neutral: pressed && hasPickupSeat ? pressSeat : restingSeat
-        readonly property point paintedSeat: pulled
-            ? (homeSnap ? mountSeat : magnet ? tracker.fittedSeat(magnet, lead.scaleFactor, false)
-                : tracker.tipForNeck(movingPointer, drawAngle, neckDepth)) : neutral
+            : cordGrip.parkedPose?.tip ?? mountSeat
+        readonly property point neutral: pressed && cordGrip.active ? cordGrip.context.tip : restingSeat
+        readonly property point paintedSeat: pulled ? cordGrip.tip : neutral
         readonly property point cordAxis: tracker.normal(angle)
         readonly property point neck: Qt.point(
             paintedSeat.x + cordAxis.x * (JackDimensions.barrelLength - 5) * lead.scaleFactor,
             paintedSeat.y + cordAxis.y * (JackDimensions.barrelLength - 5) * lead.scaleFactor)
-        readonly property point restAxis: tracker.normal(pressed && hasPickupSeat ? pickupAngle : baseAngle)
+        readonly property point restAxis: tracker.normal(pressed && cordGrip.active ? cordGrip.context.angle : baseAngle)
         readonly property real reachX: restAxis.x * lead.plugLength
         readonly property real reachY: restAxis.y * lead.plugLength
         readonly property real halfX: Math.abs(restAxis.y) * lead.plugWidth / 2
@@ -411,44 +395,39 @@ PanelWindow {
             || !(appGrip.pressed || receiverGrip.pressed)
         pointerSpace: lead.contentItem
         onPullArmed: {
-            pressSeat = restingSeat;
-            pickupAngle = baseAngle;
+            const seat = restingSeat;
+            const angle = baseAngle;
             launcherAtPickup = launcherFallback;
             launcherRouteAtPickup = launcherAtPickup ? lead.closedAppLooseTail : null;
-            hasPickupSeat = true;
-            movingSeat = neutral;
+            cordGrip.begin({key: plugId, screen: lead.sourceScreen, origin: pullOrigin,
+                tip: seat, angle: angle}, tracker);
+            movingSeat = seat;
             movingPointer = pullOrigin;
-            guide = null;
-            magnet = null;
-            aimTarget = baseAngle;
-            motion = tracker.startingMotion(baseAngle);
         }
         onPullMoved: delta => {
-            movingPointer = Qt.point(lead.range(pullOrigin.x + delta.x, 5, lead.sourceScreen.width - 5),
-                lead.range(pullOrigin.y + delta.y, 5, lead.sourceScreen.height - 5));
-            const state = tracker.stepGrab(motion, delta, movingPointer, {
-                depth: neckDepth, plug: plugId, home: homeGuide,
-                previousGuide: guide, kind: "cable", canFit: !!lead.patchRegistry
+            const pickup = cordGrip.context;
+            if (!pickup || pickup.screen !== lead.sourceScreen) return;
+            movingPointer = Qt.point(lead.range(pickup.origin.x + delta.x, 5, lead.sourceScreen.width - 5),
+                lead.range(pickup.origin.y + delta.y, 5, lead.sourceScreen.height - 5));
+            const state = cordGrip.sample(delta, movingPointer, {
+                depth: neckDepth, home: homeGuide, kind: "cable", canFit: !!lead.patchRegistry
             });
-            motion = state.motion;
-            guide = state.guide;
-            aimTarget = state.angle;
+            if (!state) return;
             if (lead.leasedStream) lead.stopAudio();
-            movingSeat = Qt.point(lead.range(pressSeat.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
+            movingSeat = Qt.point(lead.range(pickup.tip.x + delta.x, 8 + (outwardSign < 0 ? width : 0),
                 lead.sourceScreen.width - 8 - (outwardSign > 0 ? width : 0)),
-                lead.range(pressSeat.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
-            magnet = tracker.grabCandidate(plugId, state.contact, 14, "cable",
-                !!lead.patchRegistry && !homeSnap);
+                lead.range(pickup.tip.y + delta.y, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4));
+            const home = !launcherFallback && homeExposed && !homeBlocked && nearHome(movingPointer);
+            const target = tracker.grabCandidate(plugId, state.contact, 14, "cable", !!lead.patchRegistry && !home);
+            cordGrip.aim({point: movingPointer, depth: neckDepth, angle: state.angle, candidate: target,
+                seatTip: home ? mountSeat : target ? tracker.fittedSeat(target, lead.scaleFactor, false) : null,
+                seatedAngle: home ? homeAngle : undefined});
         }
         onPullEnded: (position,dropped) => {
-            const target = magnet;
-            const freeAngle = drawAngle;
-            guide = null;
-            magnet = null;
-            motion = null;
-            hasPickupSeat = false;
+            const release = cordGrip.finish(plugId, lead.sourceScreen, dropped);
             launcherRouteAtPickup = null;
-            if (!dropped) return;
+            if (!release) return;
+            const target = release.candidate;
             if (launcherAtPickup && !target) {
                 const face = lead.appLauncherFace;
                 if (position.y <= face.y + face.height + 10
@@ -458,17 +437,21 @@ PanelWindow {
             // A foreign plug keeps its claim. Returning our head to an
             // occupied mouth leaves it beside the case, never on top of it.
             const returnsHome = homeExposed && nearHome(position);
-            const fitted = !returnsHome && !!target
-                && lead.patchRegistry?.attach(plugId, target.id, "cable") === true;
-            if (!fitted) lead.patchRegistry?.detach(plugId);
-            parkedScreen = lead.sourceScreen;
-            parked = fitted || homeBlocked || !returnsHome;
-            parkedAngle = freeAngle;
-            parkedSeat = homeBlocked && returnsHome
-                ? Qt.point(lead.range(lip.x + outwardSign * (width + 14), width + 8,
+            cordGrip.settle(release, {
+                commit: candidate => {
+                    const fitted = !returnsHome && !!candidate
+                        && lead.patchRegistry?.attach(plugId, candidate.id, "cable") === true;
+                    if (!fitted) lead.patchRegistry?.detach(plugId);
+                    return fitted;
+                },
+                seated: () => returnsHome && !homeBlocked,
+                place: pose => homeBlocked && returnsHome
+                    ? Object.assign({}, pose, {tip: Qt.point(
+                        lead.range(lip.x + outwardSign * (width + 14), width + 8,
                             lead.sourceScreen.width - width - 8),
-                           lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))
-                : tracker.tipForNeck(movingPointer, freeAngle, neckDepth);
+                        lead.range(lip.y + height, height / 2 + 4, lead.sourceScreen.height - height / 2 - 4))})
+                    : pose
+            });
             if (!launcherAtPickup && !parked && lead.fullPatch) lead.tryAudioReseat();
         }
         MediaDeckMovingCableHead {
@@ -476,7 +459,7 @@ PanelWindow {
             tip: Qt.point(plug.paintedSeat.x - plug.x, plug.paintedSeat.y - plug.y)
             angle: plug.angle
             barrelScale: lead.scaleFactor
-            tipVisible: plug.pulled ? !(plug.homeSnap || plug.magnet)
+            tipVisible: plug.pulled ? !(plug.homeSnap || cordGrip.candidate)
                 : !plug.fittedRow && (plug.parked || plug.launcherFallback)
             readonly property bool attachedMateHeld: lead.fullPatch && !plug.parked && !plug.pulled
                 && (plug.outwardSign === 1 ? (lead.appHomeAvailable && receiverGrip.pulled)

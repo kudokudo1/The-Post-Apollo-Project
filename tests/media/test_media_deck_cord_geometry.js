@@ -173,17 +173,29 @@ test("Deck Out's first grab and App Control's visual layer are independent of ro
     assert.match(deck,/fullScreenDraggedCord\.localLead === hifiDanglingLead && !!fullScreenDraggedCord\.run/);
     assert.match(deck,/!deck\.hifiTailFits && !heldByOwner && !desktopPaint/);
     assert.match(empress,/visualHandOrPark: appGrip\.pressed \|\| receiverGrip\.pressed/);
-    assert.match(empress,/parkedScreen === lead\.sourceScreen/);
+    assert.match(empress,/cordGrip\.parkedOn\(plugId, lead\.sourceScreen\)/);
     assert.match(empress,/if \(!fullPatch \|\| !seatedForAudio \|\| !liveStream \|\| audioWorker\.running\) return false/);
-    assert.match(empress,/if \(!parked && lead\.fullPatch\) lead\.tryAudioReseat\(\)/);
+    assert.match(empress,/if \(!launcherAtPickup && !parked && lead\.fullPatch\) lead\.tryAudioReseat\(\)/);
 });
 
 test("stock/spawned, Weather, Deck Out and EMP use one held-contact solver", () => {
-    const names = ["MediaDeckWidgetPatchBay", "MediaDeckSystemMonitorLead", "MediaDeckW", "MediaDeckAppEmpressLead"];
+    const names = ["MediaDeckWidgetPatchBay", "MediaDeckSystemMonitorLead", "MediaDeckW",
+        "MediaDeckAppEmpressLead", "MediaDeckUsbCLead"];
     const load = n => fs.readFileSync(path.join(__dirname, "../../widgets", n+".qml"),"utf8");
-    for (const item of names) assert.match(load(item),/\.stepGrab\(motion, delta,/);
+    assert.match(load("MediaDeckCordGrip"), /registry\?\.stepGrab\?\.\(motion, delta,/);
+    for (const item of names) {
+        const host = load(item);
+        assert.match(host, /MediaDeckCordGrip/);
+        for (const step of ["begin", "sample", "aim", "finish"])
+            assert.ok(host.includes("." + step + "("), item + " delegates " + step);
+        assert.doesNotMatch(host, /\.stepGrab\(motion, delta,/);
+    }
+    const audio = load("MediaDeckAppEmpressLead");
+    assert.match(audio, /tryAudioReseat/);
+    const usb = load("MediaDeckUsbCLead");
+    assert.match(usb, /commit\(candidate\?\.id \?\? "", "usb-c", headId\)/);
     for (const item of names.slice(0,3)) assert.match(load(item),/\.grabCandidate\(/);
-    assert.match(load("MediaDeckAppEmpressLead"),/guidedHome: homeGuide/);
+    assert.match(load("MediaDeckAppEmpressLead"),/depth: neckDepth, home: homeGuide, kind: "cable"/);
     const registry = load("MediaDeckVisualPatchRegistry");
     const step = registry.split("function stepGrab")[1].split("    function guidedAngle")[0];
     const home={id:"exact-home"};

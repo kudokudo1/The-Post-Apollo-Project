@@ -21,3 +21,16 @@ function origin(index, width, height) {
     if (index >= cols * rows) return null;
     return { x: 42 + index % cols * 136, y: 102 + Math.floor(index / cols) * 94 };
 }
+
+function anchoredOrigin(landing, width, height, occupied) {
+    if (!landing || !Number.isFinite(landing.x) || !Number.isFinite(landing.y)
+            || !Number.isFinite(landing.width) || !Number.isFinite(landing.height)) return null;
+    const left = Math.max(18, landing.x + 6), right = Math.min(width - 12, landing.x + landing.width - 6);
+    const top = Math.max(12, landing.y + 6), bottom = Math.min(height - 12, landing.y + landing.height - 6);
+    // Two-ended gear needs its entire 90×70 visual footprint, with parking tiles separated.
+    for (let y = top; y + 70 <= bottom; y += 84)
+        for (let x = left; x + 90 <= right; x += 108)
+            if (!occupied.some(p => Math.abs(p.x - x) < 100 && Math.abs(p.y - y) < 78))
+                return {x, y};
+    return null;
+}

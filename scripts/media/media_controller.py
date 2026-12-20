@@ -357,9 +357,14 @@ class MediaController:
         if not isinstance(op, str) or not isinstance(args, dict):
             raise MediaBackendError("INVALID_REQUEST", "Expected operation and arguments object")
 
+        optical = args.get("opticalSeat") is True
+        if "opticalSeat" in args and (not optical or self.dedicated_gain is None
+                or op not in ("load", "play", "pause", "stop", "seek_relative")
+                or "expectedController" not in args):
+            raise MediaBackendError("OPTICAL_OWNER_REQUIRED", "An exact owned Library controller is required")
         expected = args.get("expectedController")
         if "expectedController" in args:
-            if (op not in ("search", "inspect", "select", "load", "play", "queue_play")
+            if ((not optical and op not in ("search", "inspect", "select", "load", "play", "queue_play"))
                     or not isinstance(expected, dict)
                     or set(expected) != {"ownerEpoch", "generation"}
                     or expected["ownerEpoch"] != self.owner_epoch
@@ -367,6 +372,35 @@ class MediaController:
                     or expected["generation"] != self.generation):
                 raise MediaBackendError("STALE_CONTROLLER", "Controller changed since the request")
             args = {key: val for key, val in args.items() if key != "expectedController"}
+
+        if optical:
+            target = args.get("expectedLoaded")
+            if op != "load" and (not isinstance(target, dict)
+                    or set(target) != {"queueId", "ref"}
+                    or not isinstance(target["queueId"], str) or not target["queueId"].isdecimal()):
+                raise MediaBackendError("OPTICAL_TARGET_REQUIRED", "An exact seated WAV queue entry is required")
+            ref = self._media_ref(args.get("ref") if op == "load" else target["ref"])
+            uri = ref.get("id")
+            if (ref.get("source") != "local-mpd" or ref.get("kind") != "track" or not isinstance(uri, str)
+                    or "://" in uri or ".." in uri.split("/")
+                    or not uri.lower().endswith(".wav")):
+                raise MediaBackendError("OPTICAL_WAV_REQUIRED", "Choose an indexed local WAV for Optical")
+            if op == "load" and args.get("autoplay", False) is not False:
+                raise MediaBackendError("OPTICAL_SEAT_IS_SILENT", "Press Hi-Fi Play after seating")
+            if op in ("load", "play"):
+                session = self.backends["mpd"].observe()
+                state = session.get("state")
+                own = self.owned_active
+                is_seated_playback = (op == "play" and own and own.get("queueId") == target["queueId"]
+                    and own.get("ref") == ref and str((session.get("current") or {}).get("queueId", "")) == target["queueId"])
+                if state not in ("stop", "unloaded") and not (state in ("play", "pause") and is_seated_playback):
+                    raise MediaBackendError("OPTICAL_LIBRARY_BUSY", "Stop the active Library track before switching")
+            else:
+                own = self.owned_active
+                if not own or own.get("queueId") != target["queueId"] or own.get("ref") != ref:
+                    raise MediaBackendError("STALE_OPTICAL_PLAYBACK", "The seated WAV is not the active player item")
+        elif op != "play" and "expectedLoaded" in args:
+            raise MediaBackendError("OPTICAL_OWNER_REQUIRED", "Exact non-PLAY controls require Optical")
 
         if op == "health":
             return {"api": self.protocol_version, "ready": True,

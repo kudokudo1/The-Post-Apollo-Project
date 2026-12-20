@@ -19,6 +19,17 @@ PanelWindow {
     property Component opticalDiscArtwork
     property real opticalSpindleAngle: 0
     readonly property alias opticalSpindleSeat: opticalSpindle
+    readonly property var opticalPlaybackLease: opticalTransport.seat
+    readonly property bool opticalTransportFocus: opticalTransport.selected && catalogSource === "local-mpd"
+        && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
+    readonly property var opticalWavCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
+        && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
+        && !libraryFoldersOpen && !hifiOutputOpen && !pendingLoadController
+        && ownedMpd.isOpticalWav(highlightedItem?.ref) ? highlightedItem : null
+    MediaDeckOpticalTransport {
+        id: opticalTransport
+        player: ownedMpd
+    }
     property var weatherRadioStatus: null
     property var weatherRadioTransport: null
     signal weatherRadioOpenRequested()
@@ -1381,6 +1392,8 @@ PanelWindow {
             pendingStationQueuePlay = Object.assign({}, queuedStation, {phase: "loaded", stageId: accepted.stageId});
             return;
         }
+        if (controller === ownedMpd && expected?.source === "local-mpd")
+            opticalTransport.ordinaryLoadStarted();
         browserStatus = "LOADED / PRESS PLAY";
     }
     readonly property bool manualDedicated: Quickshell.env("POST_APOLLO_HIFI_DECK_OWNED") === "1"
@@ -1897,7 +1910,7 @@ PanelWindow {
         routeReady: deck.splitHifiPlayers ? managedLibrary.ready
             : deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
-        onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
+        onLoadFinished: ref => { if (!opticalTransport.takeLoadReceipt(ref)) deck.finishBrowserLoad(ownedMpd,ref); }
         onActiveRequestChanged: {
             const read = activeRequest;
             if (read && read.action !== "snapshot" && !(read.action === "queue" && read.quiet === true))
@@ -1981,6 +1994,10 @@ PanelWindow {
 
     function runTransport(action) {
         if (libraryUpdateRunning && playbackController === ownedMpd) return;
+        if (opticalTransportFocus) {
+            if (!opticalTransport.run(action)) browserStatus = opticalTransport.status;
+            return;
+        }
         if (deckQueueOpen && action === "play") {
             if (stationQueueMode) playQueuedStation();
             else if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
@@ -7617,7 +7634,7 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: deck.opticalDiscKind
+                    discKind: opticalTransport.seat ? "mini-cd" : deck.opticalDiscKind
                     discArtwork: deck.opticalDiscArtwork
                     spindleAngle: deck.opticalSpindleAngle
                     plastic: deck.housingMaterial.base
@@ -7625,6 +7642,47 @@ PanelWindow {
                     highlight: deck.housingMaterial.highlight
                     recess: deck.housingMaterial.recess
                     ink: Colors.cyan
+                }
+                HiFiScreenText {
+                    x: 76; y: 14
+                    width: Math.max(0,parent.width-x-10)
+                    text: opticalTransport.status
+                    font.pixelSize: 9
+                    color: Colors.cyan
+                    elide: Text.ElideRight
+                }
+                Row {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
+                    height: 22; spacing: 6
+                    ActionButton {
+                        id: opticalSeatKey
+                        objectName: "mediaDeckOpticalSeatWav"
+                        width: parent.width - parent.spacing - 54; height: parent.height
+                        label: "SEAT WAV"; labelPixelSize: 9
+                        interactive: !!deck.opticalWavCandidate && !opticalTransport.pending && !opticalTransport.ejecting
+                            && ownedMpd.canCueOpticalWav(deck.opticalWavCandidate.ref)
+                        property string picked: ""
+                        onPressStateChanged: down => { if (down) picked = deck.opticalWavCandidate?.ref.id ?? ""; }
+                        onClicked: {
+                            const item = deck.opticalWavCandidate;
+                            if (item && picked === item.ref.id) opticalTransport.seatWav(item.ref,item.title);
+                            picked = "";
+                        }
+                    }
+                    ActionButton {
+                        id: opticalEjectKey
+                        objectName: "mediaDeckOpticalEjectWav"
+                        width: 54; height: parent.height
+                        label: "EJECT"; labelPixelSize: 9
+                        interactive: !!opticalTransport.seat && !opticalTransport.pending
+                            && !opticalTransport.ejecting && !ownedMpd.activeRequest
+                        property string picked: ""
+                        onPressStateChanged: down => { if (down) picked = opticalTransport.seat?.queueId ?? ""; }
+                        onClicked: {
+                            if (picked && picked === opticalTransport.seat?.queueId) opticalTransport.eject();
+                            picked = "";
+                        }
+                    }
                 }
             }
 
@@ -8947,7 +9005,9 @@ PanelWindow {
                             externalMode: deck.transportMode === "mpris"
                             player: externalMode && exposed ? mediaAdapter.activePlayer : null
                             localSession: !externalMode && exposed && deck.playbackController.loaded?.ref?.source === "local-mpd"
-                                && deck.playbackController.snapshot ? deck.playbackController.snapshot.session : null
+                                && deck.playbackController.snapshot
+                                && (!deck.opticalTransportFocus || opticalTransport.activeSeat)
+                                ? deck.playbackController.snapshot.session : null
                         }
 
                         Repeater {
@@ -8978,6 +9038,7 @@ PanelWindow {
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
                                     : deck.libraryFavoritesView && modelData.action === "play" ? !!deck.libraryFavoritePlayTicket
+                                    : deck.opticalTransportFocus ? opticalTransport.canRun(modelData.action)
                                     : localCanControl
                                 pinActivation: true
                                 activationContext: !deck.menuOpen || !canControl ? null : Object.freeze({
@@ -8989,6 +9050,7 @@ PanelWindow {
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
+                                    optical:deck.opticalTransportFocus ? opticalTransport.seat?.queueId ?? "empty" : "",
                                     ticket:weatherTicket
                                 })
                                 x: modelData.column * (transportGrid.keyWidth + transportGrid.spacing)

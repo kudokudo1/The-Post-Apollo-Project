@@ -49,20 +49,24 @@ def main() -> int:
     parser.add_argument("--owned-deck-radio-peer", help="Require the exact Hi-Fi Radio PID and birth ticks")
     parser.add_argument("--owned-hifi-peer", help="Require the Deck-launched process PID and birth ticks")
 
+    parser.add_argument("--optical-seat", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--expect-owner-epoch")
     parser.add_argument("--expect-generation", type=int)
     subs = parser.add_subparsers(dest="action", required=True)
+    def exact_target(command):
+        target = command.add_mutually_exclusive_group()
+        target.add_argument("--expect-queue-id")
+        target.add_argument("--expect-stage-id")
+        command.add_argument("--expect-source", choices=["local-mpd", "direct-stream", "radio-browser"])
+        command.add_argument("--expect-media-id")
+
     for name in ("health", "sources", "snapshot", "audio-evidence", "queue", "play",
                  "pause", "stop", "next", "previous"):
         command = subs.add_parser(name)
         if name == "snapshot":
             command.add_argument("--client", default="default")
-        if name == "play":
-            target = command.add_mutually_exclusive_group()
-            target.add_argument("--expect-queue-id")
-            target.add_argument("--expect-stage-id")
-            command.add_argument("--expect-source", choices=["local-mpd", "direct-stream", "radio-browser"])
-            command.add_argument("--expect-media-id")
+        if name in ("play", "pause", "stop"):
+            exact_target(command)
     queue_play = subs.add_parser("queue-play")
     queue_play.add_argument("--queue-id", required=True)
     queue_play.add_argument("--file", required=True)
@@ -98,6 +102,7 @@ def main() -> int:
                       help="Explicitly start after loading (default is NO autoplay)")
     seek = subs.add_parser("seek")
     seek.add_argument("seconds", type=int, help="Relative seconds, e.g. -5 or +5")
+    exact_target(seek)
     remove = subs.add_parser("queue-remove")
     remove.add_argument("queue_id")
     args = parser.parse_args()
@@ -148,13 +153,22 @@ def main() -> int:
             parser.error("Expected controller owner and generation must be supplied together")
         data["expectedController"] = {
             "ownerEpoch": args.expect_owner_epoch, "generation": args.expect_generation}
-    if op == "play" and any(x is not None for x in
+    if op in ("play", "pause", "stop", "seek_relative") and any(x is not None for x in
                             (args.expect_queue_id, args.expect_stage_id, args.expect_source, args.expect_media_id)):
         if not (args.expect_queue_id or args.expect_stage_id) or not args.expect_source or not args.expect_media_id:
-            parser.error("Expected PLAY target requires exact queue or stage ID, source and media ID")
+            parser.error("Expected target requires exact queue or stage ID, source and media ID")
         data["expectedLoaded"] = {
             ("stageId" if args.expect_stage_id else "queueId"): args.expect_stage_id or args.expect_queue_id,
             "ref": ref(args.expect_media_id, args.expect_source)}
+
+    if args.optical_seat:
+        if not args.owned_hifi or op not in ("load", "play", "pause", "stop", "seek_relative"):
+            parser.error("Optical transport requires the existing owned Hi-Fi Library route")
+        if "expectedController" not in data or (op != "load" and "expectedLoaded" not in data):
+            parser.error("Optical transport requires its exact controller and WAV identity")
+        data["opticalSeat"] = True
+    elif op != "play" and "expectedLoaded" in data:
+        parser.error("Exact non-Play targets require the optical seat guard")
 
     if args.owned_hifi_peer is not None and not args.owned_hifi:
         parser.error("--owned-hifi-peer requires --owned-hifi")

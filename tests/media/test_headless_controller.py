@@ -119,6 +119,47 @@ class HiFiControllerTests(unittest.TestCase):
         self.mpd = FakeMpd()
         self.c = MediaController(self.mpd)
 
+    def test_optical_uses_one_exact_library_item_without_autoplay(self):
+        self.c.dedicated_gain = object()
+        wav = ref("music/optical.wav")
+        self.mpd.entries[wav["id"]] = "Optical fixture"
+        stamp = lambda: {"ownerEpoch":self.c.owner_epoch, "generation":self.c.generation}
+
+        def issue(op, **payload):
+            return self.c.request({"version":1,"op":op,"args":{
+                "opticalSeat":True,"expectedController":stamp(),**payload}})
+
+        self.assertTrue(self.c.request({"version":1,"op":"load","args":{"ref":ref()}})["ok"])
+        self.assertTrue(self.c.request({"version":1,"op":"play"})["ok"])
+        self.assertEqual(issue("load", ref=wav)["error"]["code"], "OPTICAL_LIBRARY_BUSY")
+        self.assertEqual(self.mpd.playing_id, "100")
+        self.assertTrue(self.c.request({"version":1,"op":"stop"})["ok"])
+        load = issue("load", ref=wav)
+        self.assertTrue(load["ok"], load)
+        self.assertEqual(self.mpd.status, "stop")
+        target = {"queueId":load["result"]["loaded"]["queueId"],"ref":wav}
+        self.assertTrue(issue("play", expectedLoaded=target)["ok"])
+        self.assertTrue(issue("pause", expectedLoaded=target)["ok"])
+        self.assertTrue(issue("seek_relative", expectedLoaded=target, seconds=5)["ok"])
+        wrong = {**target, "queueId":"100"}
+        self.assertEqual(issue("stop", expectedLoaded=wrong)["error"]["code"], "STALE_OPTICAL_PLAYBACK")
+        self.assertEqual(self.mpd.status, "pause")
+        self.assertTrue(issue("stop", expectedLoaded=target)["ok"])
+        self.assertEqual(self.mpd.status, "stop")
+
+    def test_optical_rejects_an_unverified_owner_and_invalid_media(self):
+        args = {"expectedController":{"ownerEpoch":self.c.owner_epoch,"generation":self.c.generation},
+                "opticalSeat":True,"ref":ref("music/one.wav")}
+        def load():
+            return self.c.request({"version":1,"op":"load","args":args})
+        self.assertEqual(load()["error"]["code"], "OPTICAL_OWNER_REQUIRED")
+        self.c.dedicated_gain = object()
+        args["ref"] = ref("music/one.ogg")
+        self.assertEqual(load()["error"]["code"], "OPTICAL_WAV_REQUIRED")
+        args["ref"] = {"source":"local-mpd","kind":"track"}
+        self.assertEqual(load()["error"]["code"], "OPTICAL_WAV_REQUIRED")
+        self.assertEqual(self.mpd.calls, [])
+
     def test_music_queue_jumps_to_exact_row_without_adding_or_reordering(self):
         self.mpd.queue_items = [{"id": "100", "uri": "music/one.ogg"},
                                 {"id": "101", "uri": "music/two.ogg"}]

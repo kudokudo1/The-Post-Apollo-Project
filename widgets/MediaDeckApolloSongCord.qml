@@ -43,6 +43,7 @@ PanelWindow {
     property string secondInitialSocket: ""
     property bool firstOutputPicker: false
     property bool traceRequested: false
+    property bool factoryHangsStraight: false
     // Legacy connector bindings are accepted but do not expose a closed seat.
     property bool allowCoveredPickup: false
     property var coveredLauncherFor: null
@@ -527,9 +528,10 @@ PanelWindow {
         onFactoryLooseMouthChanged: rememberLooseHome()
         property var savedLoosePose: null
         function rememberLooseHome() {
-            const origin = factoryLooseMouth?.point ?? initial?.seat;
-            if (!looseHome && !savedLoosePose && origin && !socketKey && !parked && !grip.active)
-                savedLoosePose = Cord.looseHang(origin, lead.sourceScreen, sleeveLength, sleeveWidth);
+            const straight = lead.factoryHangsStraight && !isFirst && !!initial && initial.angle === 0;
+            const origin = straight ? initial.seat : factoryLooseMouth?.point ?? initial?.seat;
+            if (!looseHome && (!savedLoosePose || straight) && origin && !socketKey && !parked && !grip.active)
+                savedLoosePose = Cord.looseHang(origin, lead.sourceScreen, sleeveLength, sleeveWidth, straight);
         }
         onInitialChanged: rememberLooseHome()
         readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip

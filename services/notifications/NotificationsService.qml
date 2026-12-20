@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import "." as NotificationsBackend
 import "BrowserSiteIdentity.js" as BrowserSiteIdentity
+import "NotificationNativeIcon.js" as NativeIcon
 import "ApolloNotificationRoute.js" as ApolloNotificationRoute
 import "EmailNotificationActions.js" as EmailNotificationActions
 import "NotificationScopePolicy.js" as NotificationScopePolicy
@@ -58,6 +59,7 @@ Singleton {
     // Durable retention preference. Default preserves the accepted 300-item
     // behavior; deliberate user changes may retain up to 5,000 records.
     property int maxHistoryEntries: 300
+    readonly property int maxHistoryImagePreviews: 128
     property bool historyCapacityLocked: false
     property int notificationsRevision: 0
 
@@ -848,6 +850,7 @@ Singleton {
             // Media
             "appIcon": notification.appIcon || "",
             "image": notification.image || "",
+            "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
 
             // Classification
             "category": notification.category || "generic",
@@ -1219,7 +1222,8 @@ Singleton {
 
             // Media
             "appIcon": String(notification.appIcon || ""),
-            "image": String(notification.image || ""),
+            "image": "",
+            "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
 
             // Classification
             "category": String(notification.category || "generic"),
@@ -1246,6 +1250,29 @@ Singleton {
             "context": toPlainValue(notification.context) || {},
             "actions": toPlainValue(notification.actions) || []
         };
+    }
+
+    function saveNativeImagePreview(notificationId, displayedSource, payload) {
+        if (!historyEnabled || !liveExternalNotifications[notificationId]) return false;
+        const index = indexOfNotification(notifications, notificationId);
+        if (index < 0) return false;
+        const entry = notifications.get(index);
+        const thumb = NativeIcon.thumbnail(payload);
+        if (!thumb || entry.imagePreview || !NativeIcon.allowedCapture(displayedSource)
+                || NativeIcon.popupImage(entry.website, entry.image) !== displayedSource) return false;
+        notifications.setProperty(index, "imagePreview", thumb);
+        pruneHistoryImagePreviews();
+        markNotificationsChanged();
+        scheduleHistorySave();
+        return true;
+    }
+
+    function pruneHistoryImagePreviews() {
+        let count = 0;
+        for (let i = notifications.count - 1; i >= 0; i--) {
+            if (notifications.get(i).imagePreview && ++count > maxHistoryImagePreviews)
+                notifications.setProperty(i, "imagePreview", "");
+        }
     }
 
     function historyDocument() {
@@ -1383,6 +1410,7 @@ Singleton {
         }
 
         pruneHistory();
+        pruneHistoryImagePreviews();
         markNotificationsChanged();
 
         if (probeStartMs)

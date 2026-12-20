@@ -206,29 +206,29 @@ console.log('Synthetic native metadata, classification, live-action routing: PAS
 subprocess.run(["node","-e",NODE,str(CONVERTER),str(SERVER),str(FACETS),str(SITES),str(SCOPE)],check=True)
 print("External native/browser intake contracts: PASS")
 
-# Live and restored ChatGPT cards use the toast's local payload candidate,
-# with their prior app-icon/glyph when that candidate is missing or expired.
+# A browser/native avatar may use a volatile image provider. Only pixels
+# the popup already presented become a bounded, generic archived thumbnail.
 assert "NotificationNativeIcon.popupImage(" in popup
+assert "grabToImage" in popup and "Qt.size(40, 40)" in popup
 assert '"nativeImage": String(entry.image || "")' in hub
 assert "source: NotificationNativeIcon.historyImage(" in hub
 assert "visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready" in hub
-assert '"image": String(notification.image || "")' in server
+assert '"image": "",' in server and '"imagePreview": NativeIcon.thumbnail(notification.imagePreview)' in server
 subprocess.run(["node", "-e", r"""
 const {readFileSync} = require('fs');
 const assert = require('assert/strict');
 const vm = require('vm'), scope = {};
 vm.runInNewContext(readFileSync(process.argv[1], 'utf8').replace(/^\.pragma library/m, ''), scope);
-const media = 'image://qsimage/notification/414';
-assert.equal(scope.popupImage('', media), media);
-assert.equal(scope.historyImage('chatgpt', '', media, true), media);
-assert.equal(scope.historyImage('chatgpt', '', media, false), '');
-assert.equal(scope.historyImage('chatgpt', '', 'image://icon//tmp/file.png'), 'file:///tmp/file.png');
-assert.equal(scope.historyImage('ChatGPT.desktop', '', 'file:///tmp/fixture.png'), 'file:///tmp/fixture.png');
-assert.equal(scope.historyImage('chatgpt', '', undefined), '');
-assert.equal(scope.historyImage('chatgpt', '', 'https://example.invalid/remote.png'), '');
-assert.equal(scope.historyImage('chatgpt', 'ChatGPT', media, true), '');
-assert.equal(scope.historyImage('unrelated', '', media, true), '');
-assert.equal(scope.historyImage('chatgpt-helper', '', media, true), '');
-assert.equal(scope.popupImage('ChatGPT', media), '');
+const provider = 'image://qsimage/notification/414';
+const saved = 'iVBORw0KGgo=';
+assert.equal(scope.popupImage('', provider), provider);
+assert.equal(scope.historyImage('', provider, true, ''), provider);
+assert.equal(scope.historyImage('', provider, false, ''), '');
+assert.equal(scope.historyImage('', provider, false, saved), 'data:image/png;base64,' + saved);
+assert.equal(scope.historyImage('', '/tmp/fixture.png', false, ''), '');
+assert.equal(scope.historyImage('', 'https://example.invalid/remote.png', true, ''), '');
+assert.equal(scope.historyImage('Example Site', provider, true, ''), '');
+assert.equal(scope.historyImage('', provider, false, 'iVBORw0KGgo' + 'a'.repeat(14000)), '');
+assert.equal(scope.allowedCapture('file://example.invalid/remote.png'), false);
 """, str(SERVER.with_name("NotificationNativeIcon.js"))], check=True)
-print("ChatGPT native artwork sharing, scope and legacy fallback: PASS")
+print("Generic native artwork sharing, bounded archival and fallback: PASS")

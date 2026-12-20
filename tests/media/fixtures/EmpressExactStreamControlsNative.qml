@@ -9,7 +9,8 @@ import "components" as Shared
 
 ShellRoot {
     id: h
-    MediaDeckW { id: deck; selectedOutput: Quickshell.screens.length ? Quickshell.screens[0] : null; menuOpen: true; sizeTick: Quickshell.env("HUSH_COMPACT_NATIVE") === "1" ? 0 : 67 }
+    MediaDeckW { id: deck
+        cordsVisible: true; selectedOutput: Quickshell.screens.length ? Quickshell.screens[0] : null; menuOpen: true; sizeTick: Quickshell.env("HUSH_COMPACT_NATIVE") === "1" ? 0 : 67 }
     TestCase { id: input; when: false }
     Process { id: switchTrack }
     property int phase: 0
@@ -55,9 +56,13 @@ ShellRoot {
             const a=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-alpha");
             const b=h.nodes.find(n=>n.properties["node.name"]==="post-apollo-exact-beta");
             const gain=deck.empressStream;
-            const lib=h.find(deck.contentItem,"mediaDeckReceiverProgramCable_lib");
-            const rad=h.find(deck.contentItem,"mediaDeckReceiverProgramCable_rad");
-            const cord=h.find(deck.contentItem,"mediaDeckReceiverProgramCable_emp");
+            const lib=deck.receiverApolloSongLinks.find(c=>c?.initialSocket==="receiver:send-1");
+            const rad=deck.receiverApolloSongLinks.find(c=>c?.initialSocket==="receiver:send-2");
+            const cord=deck.receiverApolloSongLinks.find(c=>c?.initialSocket==="receiver:send-3");
+            const opaque = c => {
+                const rope = c?.contentItem ? h.find(c.contentItem,c.ropeName) : null;
+                return !!rope?.run && rope.visible && rope.opacity===1;
+            };
             const choose=h.find(gain,"mpris-explicit-volume-choose");
             const mute=h.find(deck.contentItem,"mediaDeckEmpressAudio_mute");
             const fader=h.find(gain,"mpris-explicit-volume-slider");
@@ -71,8 +76,8 @@ ShellRoot {
                         "exactly seven physical positions, top four accept drops")) return;
                 for (const [i, lead] of [lib,rad,cord].entries()) {
                     if (!h.check(bank.dropIndex(bank.socketCenter(i+4))===-1
-                            && Math.abs(lead.receiverMouth.y-bank.socketCenter(i+4).y)<0.01
-                            && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_"+lead.sourceId)?.visible,
+                            && Math.abs(lead.homeRow.point.y-deck.dragScreenTop-bank.socketCenter(i+4).y)<0.01
+                            && lead.endpointA.visible,
                             "bottom positions hold visible sends, not replay drop targets")) return;
                 }
                 const mode = h.find(deck.contentItem, "mediaDeckModeRow");
@@ -93,30 +98,26 @@ ShellRoot {
                         && plus.y - (star.y + star.height) === 4
                         && minus.y - (plus.y + plus.height) === 4,
                         "the full key stack is centered across the mode/search rows, above the tuner")) return;
-                const libSeat=lib.receiverMouth;
-                const radSeat=rad.receiverMouth;
-                if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1),
+                const libSeat=JSON.stringify(lib.homeRow.point);
+                const radSeat=JSON.stringify(rad.homeRow.point);
+                if (!h.check([lib,rad,cord].every(opaque),
                         "all three patch runs are opaque, including inactive sources")) return;
-                const deckOut = h.find(deck.contentItem, "mediaDeckUnderbodyFreeLead");
-                const deckOutPath = deckOut?.run;
-                const deckOutFreePlug = h.find(deck.contentItem, "mediaDeckUnderbodyFreePlug");
-                if (!h.check(lib.selected && lib.socketId==="receiver:send-1" && lib.inputSlot===1
-                        && lib.targetSocketId==="px6:lib-in"
-                        && lib.targetPlugName==="mediaDeckPx6TopInputPlug_3",
+                const deckOut=deck.deckOutCord;
+                const deckOutPath=JSON.stringify(deckOut.route);
+                if (!h.check(lib.initialSocket==="receiver:send-1" && lib.modelData.slot===1
+                        && lib.secondInitialSocket==="px6:lib-in" && lib.secondId==="mediaDeckPx6TopInputPlug_3",
                         "Library uses its dedicated Receiver send and PX-6 LIB input")) return;
-                if (!h.check(deckOut && deckOutFreePlug
-                        && (deck.hifiTailFits ? !!deckOutPath && deckOut.visible && deckOutFreePlug.visible
-                            : !deckOutPath && !deckOutFreePlug.visible),
+                if (!h.check(deck.hifiTailFits ? opaque(deckOut) && deckOut.endpointB.visible
+                            : !deckOut.route && !deckOut.endpointB.visible,
                         "Deck Out uses its separate hanging end, only when it fits")) return;
                 deck.catalogSource="radio-browser";
-                if (!h.check([lib,rad,cord].every(lead => lead.visible && lead.opacity === 1)
-                        && rad.selected && !lib.selected && rad.socketId==="receiver:send-2"
-                        && rad.inputSlot===2 && rad.receiverMouth===radSeat && lib.receiverMouth===libSeat
-                        && deckOut.run===deckOutPath,
+                if (!h.check([lib,rad,cord].every(opaque) && rad.initialSocket==="receiver:send-2"
+                        && rad.modelData.slot===2 && JSON.stringify(rad.homeRow.point)===radSeat
+                        && JSON.stringify(lib.homeRow.point)===libSeat && JSON.stringify(deckOut.route)===deckOutPath,
                         "Radio changes neither opacity nor patch endpoints")) return;
                 deck.catalogSource="local-mpd";
-                if (!h.check(lib.selected && lib.receiverMouth===libSeat && rad.receiverMouth===radSeat
-                        && h.find(deck.contentItem,"mediaDeckReceiverSendPlug_rad")?.visible,
+                if (!h.check(JSON.stringify(lib.homeRow.point)===libSeat
+                        && JSON.stringify(rad.homeRow.point)===radSeat && rad.endpointA.visible,
                         "return to the same LIB connection with RAD parked")) return;
                 if (!h.check(owned.label==="HI-FI UNAVAILABLE" && owned.moldedKeyUnpowered && !owned.available,
                         "MPD readout is a solid unavailable button")) return;
@@ -129,7 +130,7 @@ ShellRoot {
                 h.originalMuteA=a.audio.muted; h.originalMuteB=b.audio.muted;
                 h.phase++;
             } else if (h.phase===1 && gain.canChoose) {
-                if (!h.check(!cord.selected && !!cord.run && cord.opacity===1,"unselected Empress stays parked and opaque")) return;
+                if (!h.check(opaque(cord),"unselected Empress stays parked and opaque")) return;
                 if (!h.check(!gain.ticket && mute && !mute.available && fader && !fader.enabledSlider,
                         "not auto matched; no writes")) return;
                 const upper = h.find(deck.contentItem,"mediaDeckEmpressAudioRail");
@@ -155,10 +156,9 @@ ShellRoot {
                 deck.sideMixerOpen=true;
                 if (!deck.mixerControlsReady) return;
                 const emp=h.find(deck.contentItem,"mediaDeckPx6TopInputPlug_0");
-                if (!h.check(cord.inputSlot===4 && cord.targetPlugName==="mediaDeckPx6TopInputPlug_0"
-                        && !!cord.run && cord.mixerExposed && emp
-                        && cord.mixerJack===emp && cord.socketId==="receiver:send-3"
-                        && cord.targetSocketId==="px6:emp-control",
+                if (!h.check(cord.modelData.slot===4 && cord.secondId==="mediaDeckPx6TopInputPlug_0"
+                        && opaque(cord) && cord.endpointB.visible && emp && cord.mixerMount===emp
+                        && cord.initialSocket==="receiver:send-3" && cord.secondInitialSocket==="px6:emp-control",
                         "verified Empress stream joins the exposed EMP plug")) return;
                 if (!h.check(a.audio.volume===h.originalA && b.audio.volume===h.originalB
                         && a.audio.muted===h.originalMuteA && b.audio.muted===h.originalMuteB, "writes on selection")) return;
@@ -198,7 +198,7 @@ ShellRoot {
                                   "/org/mpris/MediaPlayer2","org.postapollo.EmpressFixture","SwitchTrack"]);
                 h.phase++;
             } else if (h.phase===7 && !gain.ticket) {
-                if (!h.check(!cord.selected && !!cord.run && cord.opacity===1,"outdated ticket leaves an opaque physical cable")) return;
+                if (!h.check(opaque(cord),"outdated ticket leaves an opaque physical cable")) return;
                 const track=h.find(fader,"selectorHorizontalTrack");
                 input.mouseRelease(track,track.width*0.8,track.height/2);
                 if (!h.check(!gain.setGain(19) && !gain.toggleMute() && a.audio.volume===h.observedA
@@ -212,7 +212,7 @@ ShellRoot {
                 console.info("EMPRESS_UI_WAIT_REMOVE");
                 h.phase++;
             } else if (h.phase===10 && !a && b) {
-                if (!h.check(!cord.selected && !!cord.run && cord.opacity===1,"retired stream leaves the cord parked and opaque")) return;
+                if (!h.check(opaque(cord),"retired stream leaves the cord parked and opaque")) return;
                 if (!h.check(!gain.ticket && !gain.setGain(12) && !gain.toggleMute(), "retired stream wrote")) return;
                 console.info("EMPRESS_UI_WAIT_REPLACE");
                 h.phase++;

@@ -93,6 +93,11 @@ PanelWindow {
     }
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(minimumScale, hardwareScale)
+    function releaseKnownSeat(head, socket) {
+        const plug = head === firstId ? a : head === secondId ? b : null;
+        if (!plug || captured || plug.socketKey !== socket || !plug.hasClaim) return false;
+        return plug.parkKnownSeat();
+    }
     property Item captured: null
     property bool cordsVisible: true
     readonly property bool paintHeads: cordsVisible || !!captured
@@ -213,9 +218,14 @@ PanelWindow {
         }
         // A closed owner contributes only its actual launcher mouth. Do not
         // render or expose the seated sleeve past that border.
+        // A host that is visibly covering a real, claimed socket may
+        // identify its real case edge immediately. This is strictly a
+        // paint contact: closed pickup still requires observed metal.
+        readonly property var declaredCover: hasClaim && !fitted
+            ? lead.portPolicy?.row(socketKey)?.coveredContact ?? null : null
         readonly property var closedCordEnd: launcherMouth
             ? {point: launcherMouth.point, axis: launcherMouth.outward}
-            : coveredEvidence ? lead.portPolicy?.row(socketKey)?.coveredContact ?? coveredEvidence : null
+            : lead.known(declaredCover) ? declaredCover : coveredEvidence
         readonly property bool launcherHandle: lead.allowCoveredPickup && !!launcherMouth && !!coveredEvidence
             && !fitted && hasClaim
         readonly property real launcherAngle: launcherMouth?.outward.y < 0 ? 180 : 0
@@ -236,6 +246,17 @@ PanelWindow {
             id: reelMotion
             target: plug; property: "reelProgress"; from: 0; to: 1
             duration: 130; easing.type: Easing.OutCubic
+        }
+        function parkKnownSeat() {
+            const known = fitted || launcherHandle ? restSeat : coveredEvidence?.point;
+            if (!known || !lead.known({point:known})) return false;
+            const angle = restAngle;
+            const axis = steering.normal(angle);
+            const tip = Qt.point(Math.max(8,Math.min(lead.outputWidth - 8,known.x + axis.x*14)),
+                Math.max(8,Math.min(lead.outputHeight - 8,known.y + axis.y*14)));
+            lead.portPolicy?.release(headId);
+            socketKey = "";
+            return grip.park({key:headId, screen:lead.sourceScreen, angle, tip});
         }
         function reelNear(point) {
             if (!parked || grip.active) return;

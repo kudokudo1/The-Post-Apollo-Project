@@ -7082,15 +7082,12 @@ PanelWindow {
                         if (isImageLoaded(artwork)) ctx.drawImage(artwork,-d/2,-d/2,d,d);
                         const number = takeMenu.discNumber(uri);
                         if (number > 0) {
-                            // Personalize the stock TAKE 01 print on the
-                            // authored WAV carrier without changing the SVG.
-                            ctx.fillStyle = "#d4deda";
-                            ctx.fillRect(-d*.19,d*.214,d*.38,d*.078);
-                            ctx.fillStyle = "#22303a";
-                            ctx.font = "bold " + Math.max(7,Math.round(d*.052)) + "px sans-serif";
+                            // Write on the Mini CD-R's label line; the art itself has no take number.
+                            ctx.fillStyle = "#303d3d";
+                            ctx.font = "italic " + Math.max(7,Math.round(d*.089)) + "px serif";
                             ctx.textAlign = "center";
-                            ctx.textBaseline = "middle";
-                            ctx.fillText("TAKE "+String(number).padStart(2,"0"),0,d*.256);
+                            ctx.textBaseline = "alphabetic";
+                            ctx.fillText("Take "+String(number).padStart(2,"0"),0,d*(25/81));
                         }
                         ctx.fillStyle = Qt.rgba(0.032, 0.015, 0.05, brightness);
                         ctx.beginPath();

@@ -1,1 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 72 68"><title>Post Apollo AAC/M4A MiniDisc</title><defs><linearGradient id="shell" x2="1" y2="1"><stop stop-color="#b7eeeb"/><stop offset=".4" stop-color="#55CFCA"/><stop offset="1" stop-color="#246562"/></linearGradient><linearGradient id="shutter" x2="1" y2="1"><stop stop-color="#eef2ed"/><stop offset="1" stop-color="#77878c"/></linearGradient></defs><rect x=".5" y=".5" width="71" height="67" rx="3" fill="url(#shell)" stroke="#203b42"/><circle cx="36" cy="34" r="31.5" fill="#255354" opacity=".42" stroke="#a2e7e1"/><circle cx="36" cy="34" r="23" fill="none" stroke="#a5d2c9" opacity=".6"/><rect x="39" y="1" width="25" height="39" rx="1" fill="url(#shutter)" stroke="#53616b"/><path d="M45 4V34H59" fill="none" stroke="#697981"/><rect x="6" y="42" width="60" height="20" rx="2" fill="#20353d"/><path fill="#55CFCA" d="M15 47 Q15.9 51.1 20 52 Q15.9 52.9 15 57 Q14.1 52.9 10 52 Q14.1 51.1 15 47Z"/><text x="43" y="51" font-family="sans-serif" font-size="11" font-weight="800" text-anchor="middle" fill="#DCF3FA">AAC / M4A</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="0 0 230 220" width="32" height="32">
+  <title>Post Apollo M4A MiniDisc</title>
+  <defs>
+    <linearGradient id="mdplastic" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#78B8B7" stop-opacity=".6" />
+      <stop offset=".5" stop-color="#214A4B" stop-opacity=".8" />
+      <stop offset="1" stop-color="#162F35" />
+    </linearGradient>
+    <linearGradient id="mdmetal" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#7d7c88" />
+      <stop offset=".23" stop-color="#DAD7DE" />
+      <stop offset=".45" stop-color="#a3a1ab" />
+      <stop offset=".78" stop-color="#C2BEC8" />
+      <stop offset="1" stop-color="#73707D" />
+    </linearGradient>
+  </defs>
+  <rect x="9" y="12" width="212" height="201" rx="5" fill="#0d1d23" stroke="#527578" />
+  <circle cx="115" cy="108" r="94" fill="#4C777A" stroke="#91B5B5" />
+  <circle cx="115" cy="108" r="90" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="87" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="84" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="81" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="78" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="75" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="72" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="69" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="66" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="63" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="60" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="57" fill="none" stroke="#b4d9d9" stroke-width=".5" opacity=".5" />
+  <circle cx="115" cy="108" r="21" fill="#6b8990" stroke="#a6c6c8" />
+  <path d="M10 10H211L220 19V193L210 210H10Z" fill="url(#mdplastic)" stroke="#8AB3B3" stroke-width="1.2" />
+  <path d="M16 16H209V202H16Z" fill="none" stroke="#75ADAF" stroke-opacity=".4" />
+  <path d="M21 21H43V55H21ZM190 21H208V55H190Z" fill="#152f34" stroke="#658E91" />
+  <rect x="69" y="10" width="92" height="114" rx="2" fill="url(#mdmetal)" stroke="#d6d3dc" />
+  <path d="M73 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M75.8 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M78.6 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M81.4 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M84.2 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M87 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M89.8 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M92.6 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M95.4 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M98.2 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M101 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M103.8 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M106.6 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M109.4 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M112.19999999999999 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M115 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M117.8 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M120.6 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M123.4 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M126.19999999999999 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M129 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M131.8 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M134.6 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M137.39999999999998 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M140.2 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M143 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M145.8 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M148.6 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M151.39999999999998 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <path d="M154.2 15V119" stroke="#ffffff" stroke-opacity=".08" stroke-width=".4" />
+  <rect x="91" y="24" width="48" height="78" rx="1" fill="#17252b" stroke="#6D6976" />
+  <rect x="96" y="28" width="38" height="70" fill="#273f47" />
+  <path d="M77 15V118M153 15V118" stroke="#E0DDE5" stroke-width=".7" />
+  <rect x="25" y="140" width="180" height="52" rx="2" fill="#C9DFD8" stroke="#779F9D" />
+  <text x="34" y="152" font-size="7" letter-spacing="1.7" fill="#294B4C">POST APOLLO</text>
+  <text x="34" y="172" font-size="20" font-weight="bold" fill="#25484B">M4A</text>
+  <text x="194" y="171" text-anchor="end" font-size="8" font-weight="bold" fill="#294B4C">MINI DISC</text>
+  <path d="M34 181H196" stroke="#749291" stroke-width=".8" />
+  <path d="M18 199H35M194 199H211" stroke="#bed8d7" stroke-width="2" />
+  <circle cx="18" cy="131" r="2" fill="#172D32" stroke="#79a3a5" />
+  <circle cx="212" cy="131" r="2" fill="#172D32" stroke="#79a3a5" />
+  <path d="M187 148q0 3 3 3q-3 0 -3 3q0 -3 -3 -3q3 0 3 -3z" fill="#294B4C" />
+</svg>

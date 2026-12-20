@@ -1,1 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><title>Post Apollo HD BLU-RAY</title><defs><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#183556"/><stop offset=".22" stop-color="#75dbda"/><stop offset=".42" stop-color="#266f99"/><stop offset=".57" stop-color="#75dbda"/><stop offset=".77" stop-color="#266f99"/><stop offset="1" stop-color="#183556"/></linearGradient><linearGradient id="sheen" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#C74EC7" stop-opacity=".10"/><stop offset=".28" stop-color="#ED981A" stop-opacity=".14"/><stop offset=".48" stop-color="#F2BE4E" stop-opacity=".02"/><stop offset=".7" stop-color="#55CFCA" stop-opacity=".24"/><stop offset="1" stop-color="#A879ED" stop-opacity=".08"/></linearGradient></defs><g id="disc" ><path id="substrate" fill="url(#metal)" fill-rule="evenodd" d="M60 0 A60 60 0 1 1 59.999 0Z M60 52.5 A7.5 7.5 0 1 0 60 67.5 A7.5 7.5 0 1 0 60 52.5Z"/><path fill="url(#sheen)" fill-rule="evenodd" d="M60 0 A60 60 0 1 1 59.999 0Z M60 52.5 A7.5 7.5 0 1 0 60 67.5 A7.5 7.5 0 1 0 60 52.5Z"/><circle cx="60" cy="60" r="59.25" fill="none" stroke="#183556" stroke-width="1.3" /><circle cx="60" cy="60" r="57.8" fill="none" stroke="#75dbda" stroke-width="0.55" /><circle cx="60" cy="60" r="54" fill="none" stroke="#edfaff" stroke-width="0.35" /><circle cx="60" cy="60" r="51" fill="none" stroke="#edfaff" stroke-width="0.25" /><circle cx="60" cy="60" r="8.2" fill="none" stroke="#183556" stroke-width="1.2" /><circle cx="60" cy="60" r="9.6" fill="none" stroke="#75dbda" stroke-width="1.1" /><circle cx="60" cy="60" r="18" fill="none" stroke="#edfaff" stroke-width="2.5" /><circle cx="60" cy="60" r="20" fill="none" stroke="#75dbda" stroke-width="0.75" /><circle cx="60" cy="60" r="55.5" fill="none" stroke="#55CFCA" stroke-width="1.2" /><g id="printed-label"><path fill="#edfaff" d="M60 14 Q61.08 18.92 66 20 Q61.08 21.08 60 26 Q58.92 21.08 54 20 Q58.92 18.92 60 14Z"/><text x="60" y="33" font-family="sans-serif" font-size="8" font-weight="800" text-anchor="middle" fill="#edfaff">POST APOLLO</text><text x="24" y="55" font-family="sans-serif" font-size="6" font-weight="800" text-anchor="middle" fill="#edfaff">APOLLO</text><text x="24" y="62" font-family="sans-serif" font-size="5" font-weight="600" text-anchor="middle" fill="#edfaff">PICTURES</text><text x="96" y="54" font-family="sans-serif" font-size="6" font-weight="800" text-anchor="middle" fill="#edfaff">HD VIDEO</text><text x="96" y="62" font-family="sans-serif" font-size="4" font-weight="600" text-anchor="middle" fill="#edfaff">OPTICAL</text><rect x="44" y="86" width="32" height="10" rx="1" stroke="#edfaff" stroke-width=".6" fill="none"/><text x="60" y="93" font-family="sans-serif" font-size="5" font-weight="800" text-anchor="middle" fill="#edfaff">BLU-RAY</text></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="3.5 3.5 121 121" width="120" height="120">
+  <title>Post Apollo Blu-ray optical media</title>
+  <defs>
+    <linearGradient id="disc4-3" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#4FA5C1" />
+      <stop offset="0.25" stop-color="#2C749C" />
+      <stop offset="0.5" stop-color="#4397B8" />
+      <stop offset="0.75" stop-color="#2D789E" />
+      <stop offset="1" stop-color="#52A2BD" />
+    </linearGradient>
+    <linearGradient id="glint4-3" x1="0" y1="9" x2="128" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0" />
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".25" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path fill="#08070b" stroke="#625e69" stroke-width=".7" d="M4 65a60 60 0 1 0 120 0a60 60 0 1 0 -120 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="url(#disc4-3)" stroke="#96969b" stroke-width=".8" d="M4 64a60 60 0 1 0 120 0a60 60 0 1 0 -120 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" id="substrate" />
+  <circle cx="64" cy="64" r="58.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width=".6" />
+  <g>
+    <path d="M23.207 22.7791L119.7121 80.0791L119.5025 80.8365L118.6096 83.5396L117.585 86.1956L116.4314 88.7982L115.1514 91.341L113.7483 93.818L112.2252 96.2231L110.586 98.5506L108.8346 100.7948L107.7931 102.0022L9.6681 43.7405L10.415 41.8044L11.5686 39.2018L12.8486 36.659L14.2517 34.182L15.7748 31.7769L17.414 29.4494L19.1654 27.2052L21.0248 25.0496L22.9878 22.9878Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill="url(#glint4-3)" fill-rule="evenodd" />
+    <circle cx="64" cy="64" r="57" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <path d="M39 17Q39 24 46 24Q39 24 39 31Q39 24 32 24Q39 24 39 17Z" fill="#DCF3FA" />
+    <text x="49" y="23" font-size="8" font-weight="bold" font-style="italic" fill="#DCF3FA">Apollo</text>
+    <text x="49" y="31" font-size="7" font-weight="bold" fill="#DCF3FA">Blu-ray</text>
+    <path d="M29 36Q55 44 82 29" stroke="#DCF3FA" stroke-width=".8" fill="none" />
+    <text x="29" y="61" font-size="8.5" font-family="Georgia" font-weight="bold" font-style="italic" text-anchor="middle" fill="#DCF3FA">APOLLO</text>
+    <text x="29" y="69" font-size="4.6" letter-spacing=".8" text-anchor="middle" fill="#DCF3FA">PICTURES</text>
+    <rect x="88" y="56" width="25" height="10" rx=".8" stroke="#DCF3FA" stroke-width=".7" fill="none" />
+    <text x="100.5" y="63" font-size="5.4" font-weight="bold" text-anchor="middle" fill="#DCF3FA">HD VIDEO</text>
+    <text x="100.5" y="73" font-size="4.3" text-anchor="middle" fill="#DCF3FA">1080</text>
+    <text x="64" y="96" font-size="5.8" font-weight="bold" text-anchor="middle" fill="#DCF3FA">POST APOLLO MEDIA</text>
+    <rect x="38" y="100" width="52" height="8" fill="none" stroke="#DCF3FA" stroke-width=".5" />
+    <text x="64" y="105.5" font-size="4.2" text-anchor="middle" fill="#DCF3FA">PERSONAL COLLECTION</text>
+    <text x="64" y="114" font-size="3.8" letter-spacing=".5" text-anchor="middle" fill="#DCF3FA">OPTICAL SERIES</text>
+  </g>
+  <path fill="#316F8C" stroke="#ACA5AE" stroke-width=".6" d="M52 64a12.0 12.0 0 1 0 24.0 0a12.0 12.0 0 1 0 -24.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="#579AB0" stroke="#DEDDE0" stroke-width=".55" d="M53.5 64a10.5 10.5 0 1 0 21.0 0a10.5 10.5 0 1 0 -21.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <circle cx="64" cy="64" r="10.8" fill="none" stroke="#797982" stroke-width=".5" />
+  <circle cx="64" cy="64" r="7.5" fill="none" stroke="#DAD8DF" stroke-width=".65" />
+</svg>

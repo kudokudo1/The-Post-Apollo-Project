@@ -29,7 +29,29 @@ test("loaded disc art and spindle phase share the exact playing lease", () => {
     const deck = read("widgets/MediaDeckW.qml");
     const spindle = read("widgets/MediaDeckOpticalSpindle.qml");
     assert.match(deck,/discArtwork: opticalTransport\.seat \? seatedOpticalArtwork/);
-    assert.match(deck,/opticalTransport\.activeSeat && opticalMpd\.playbackState === "play"/);
+    assert.match(deck,/motorMode: opticalTransport\.ejecting \? "eject"\s+: opticalTransport\.activeSeat \? opticalMpd\.playbackState : "stop"/);
     assert.match(spindle,/rotation: bay\.displayedAngle/g);
-    assert.match(spindle,/running: bay\.spinning && discPlane\.active && bay\.visible/);
+    assert.match(spindle,/running: bay\.motorOnscreen && bay\.visible && discPlane\.active && bay\.motorSpeed > 0/);
+});
+
+test("reference treatments survive at both icon and carrier sizes", () => {
+    for (const [format, marks] of Object.entries({
+        wav: ["RECORDABLE", "8 cm", "APOLLO RECORDINGS"],
+        ogg: ["AUDIO FILE COLLECTION", "M90 57H96L99 60H110V70H90Z"],
+        flac: ["SUPER AUDIO", "HIGH RESOLUTION AUDIO"],
+        mp4: ["DIGITAL VIDEO DISC", "url(#dvdspectrum)", "url(#sheen)"],
+        bluray: ["PERSONAL COLLECTION", "M29 36Q55 44 82 29"],
+        aac: ["MINI DISC", "url(#mdmetal)"],
+        opus: ["DATE", "FROM", "PERSONAL VOICE RECORDING"]
+    })) {
+        const name = formats.artworkName(format);
+        for (const art of [read("assets/media/"+name+".svg"), read("assets/icons/"+name+"-mini.svg")]) {
+            for (const mark of marks) assert.ok(art.includes(mark), name+": "+mark);
+        }
+    }
+    const wave = formats.artworkName("wav");
+    assert.match(read("assets/media/"+wave+".svg"), /viewBox="23\.5 23\.5 81 81"/);
+    assert.match(read("assets/icons/"+wave+"-mini.svg"), /viewBox="3\.5 3\.5 121 121"/);
+    assert.doesNotMatch(read("assets/media/"+wave+".svg"), /Take 01/i);
+    assert.match(read("widgets/MediaDeckW.qml"), /fillText\("Take "\+String\(number\)/);
 });

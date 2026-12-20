@@ -18,6 +18,9 @@ FloatingWindow {
     readonly property bool canTrackNativeDock: bareChassis && visible && !!Quickshell.env("SWAYSOCK")
         && !!screen?.name && dockSeat.width > 0 && dockSeat.height > 0
     readonly property bool nativeDockTracking: moveTicket !== null && !returned
+    property var dockOccluders: []
+    property int placementAttempts: 0
+    property bool initialPlacementPending: false
     property var observedNativeBody: null
     property var nativeBodyFromWitness: witness => witness
     property var moveTicket: null
@@ -33,10 +36,20 @@ FloatingWindow {
         observedNativeBody = null;
         dockDeadline.stop();
     }
-    onVisibleChanged: if (!visible) cancelTracking()
+    onVisibleChanged: {
+        if (!visible) {
+            initialPlacementPending = false;
+            cancelTracking();
+        } else if (bareChassis && dockOccluders.length) {
+            placementAttempts = 0;
+            initialPlacementPending = true;
+        }
+    }
     onDockSeatChanged: if (moveTicket) cancelTracking()
     onScreenChanged: if (moveTicket) cancelTracking()
     function beginNativeMove() {
+        // An actual user grab always takes precedence over the first-map hint.
+        initialPlacementPending = false;
         cancelTracking();
         if (canTrackNativeDock) {
             moveTicket = {serial: ++gestureSerial, output: screen.name, seat: dockSeat};
@@ -44,7 +57,7 @@ FloatingWindow {
         }
         if (!startSystemMove()) {
             cancelTracking();
-            console.warn("PX-6: compositor refused native move");
+            console.warn(moduleName + ": compositor refused native move");
             return;
         }
         readNativeBody();
@@ -59,8 +72,36 @@ FloatingWindow {
     }
     function readNativeBody() {
         if (!canTrackNativeDock || !moveTicket || compositorGeometry.running) return;
-        compositorGeometry.sample = {ticket: moveTicket.serial, afterReturn: returned};
+        requestGeometry({ticket: moveTicket.serial, afterReturn: returned, placement: false});
+    }
+    function requestGeometry(sample) {
+        compositorGeometry.sample = sample;
         compositorGeometry.exec(["swaymsg", "-r", "-t", "get_tree"]);
+    }
+    function requestInitialPlacement() {
+        if (!initialPlacementPending || !visible || moveTicket) return;
+        if (++placementAttempts > 8) { initialPlacementPending = false; return; }
+        if (!canTrackNativeDock || compositorGeometry.running || moveGrip.width < 8) return;
+        requestGeometry({placement: true});
+    }
+    function placeIfObscured(body) {
+        if (!initialPlacementPending || !visible || moveTicket || !body
+                || body.output !== screen?.name) return;
+        initialPlacementPending = false;
+        const viewport = Qt.rect(screen.x, screen.y, screen.width, screen.height);
+        const position = SwayBody.uncoveredPosition(body, viewport, moveGrip, dockOccluders, dockSeat);
+        if (!position) return;
+        // Own process, exact title, unique floating container, same screen,
+        // and only for a new window whose sole grip the dock covers.
+        initialMove.exec(["swaymsg", "[con_id=" + body.id + "]",
+            "move absolute position " + position.x + " px " + position.y + " px"]);
+    }
+    Process { id: initialMove }
+    Timer {
+        running: detached.initialPlacementPending
+        interval: 90
+        repeat: true
+        onTriggered: detached.requestInitialPlacement()
     }
     function acceptNativeBody(request, body) {
         if (!moveTicket || request?.ticket !== moveTicket.serial) return;
@@ -91,7 +132,8 @@ FloatingWindow {
             const witness = code === 0
                 ? SwayBody.read(geometryReply.text, Quickshell.processId, detached.title,
                     detached.implicitWidth, detached.implicitHeight) : null;
-            detached.acceptNativeBody(sample, witness ? detached.nativeBodyFromWitness(witness) : null);
+            if (sample?.placement) detached.placeIfObscured(witness);
+            else detached.acceptNativeBody(sample, witness ? detached.nativeBodyFromWitness(witness) : null);
         }
     }
     Timer { running: detached.nativeDockTracking; interval: 125; repeat: true; onTriggered: detached.readNativeBody() }
@@ -132,7 +174,7 @@ FloatingWindow {
             acceptedButtons: Qt.LeftButton
             hoverEnabled: true
             cursorShape: Qt.SizeAllCursor
-            Accessible.name: "Move detached PX-6"
+            Accessible.name: "Move detached " + detached.moduleName
             onPressed: detached.beginNativeMove()
             onExited: if (detached.moveTicket) detached.lostPointer = true
             onEntered: detached.notifyDockPointerReturn()

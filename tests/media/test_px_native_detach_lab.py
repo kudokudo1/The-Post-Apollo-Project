@@ -17,7 +17,7 @@ class NativeDetachLabContract(unittest.TestCase):
         self.assertIn("MediaDeckW {\n        pxNativeDetachAvailable: true", ordinary)
         self.assertNotIn("px-detach-lab.qml", shell)
         self.assertIn("pxNativeDetachAvailable: true", lab)
-        self.assertEqual(deck.count("Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)"), 2)
+        self.assertEqual(deck.count("Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)"), 3)
         for n in (6, 7):
             self.assertIn(f"property bool px{n}Detached: false", deck)
             self.assertIn(f"property bool px{n}NativeHostRequested: false", deck)
@@ -25,6 +25,9 @@ class NativeDetachLabContract(unittest.TestCase):
             self.assertIn(f"onStatusChanged: if (status === Loader.Error) deck.px{n}Detached = false", deck)
         self.assertIn("else deck.toggleSideMixer();", deck)
         self.assertIn("else deck.toggleRightSidePanel();", deck)
+        self.assertIn("else deck.toggleOpticalBay();", deck)
+        self.assertIn("property bool opticalNativeHostRequested: false", deck)
+        self.assertIn("active: deck.pxNativeDetachAvailable && deck.opticalNativeHostRequested", deck)
 
     def test_native_windows_receive_same_owned_faces(self):
         for number, face, dock in ((6, "mixerFacePanel", "mixerFaceDock"),
@@ -32,10 +35,16 @@ class NativeDetachLabContract(unittest.TestCase):
             self.assertEqual(deck.count(f"id: {face}\n"), 1)
             self.assertIn(f"? px{number}NativeHost.item.faceHost : {dock}", deck)
             self.assertIn(f"onDockRequested: deck.px{number}Detached = false", deck)
+        self.assertEqual(deck.count("id: opticalHousing\n"), 1)
+        self.assertIn("? opticalNativeHost.item.faceHost : opticalBoard", deck)
+        self.assertIn("onDockRequested: deck.opticalDetached = false", deck)
+        self.assertEqual(deck.count("bareChassis: true"), 3)
         self.assertIn("FloatingWindow {", native)
         self.assertIn("detached.startSystemMove()", native)
         self.assertNotIn("drag.target:", native)
-        self.assertEqual(native.count("swaymsg"), 1)
+        self.assertEqual(native.count("swaymsg"), 2)
+        self.assertIn('initialMove.exec(["swaymsg", "[con_id=" + body.id + "]"', native)
+        self.assertIn("initialPlacementPending || !visible || moveTicket", native)
         self.assertIn('compositorGeometry.exec(["swaymsg", "-r", "-t", "get_tree"])', native)
         self.assertIn("Qt.FramelessWindowHint", native)
         self.assertIn("if (!moveTicket || !lostPointer || returned) return;", native)

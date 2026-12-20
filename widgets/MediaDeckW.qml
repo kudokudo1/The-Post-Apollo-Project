@@ -2184,6 +2184,15 @@ PanelWindow {
     property bool px7Detached: false
     property bool px6NativeHostRequested: false
     property bool px7NativeHostRequested: false
+    property bool opticalDetached: false
+    property bool opticalNativeHostRequested: false
+    function toggleNativeOpticalDetach() {
+        if (!pxNativeDetachAvailable || !opticalCanOpen || plugDragLayer.owner) return;
+        if (opticalDetached) { opticalDetached = false; return; }
+        opticalOpen = true;
+        opticalNativeHostRequested = true;
+        if (opticalNativeHost.status !== Loader.Error) opticalDetached = true;
+    }
     function toggleNativeSidecarDetach(recorder) {
         if (!pxNativeDetachAvailable || !menuOpen || plugDragLayer.owner) return;
         if (recorder) {
@@ -2202,7 +2211,12 @@ PanelWindow {
             px6Detached = true;
         }
     }
-    onPxNativeDetachAvailableChanged: if (!pxNativeDetachAvailable) { px6Detached = false; px7Detached = false; }
+    onPxNativeDetachAvailableChanged: if (!pxNativeDetachAvailable) {
+        px6Detached = false;
+        px7Detached = false;
+        opticalDetached = false;
+    }
+    onOpticalOpenChanged: if (!opticalOpen) opticalDetached = false
     onSideMixerOpenChanged: if (!sideMixerOpen) px6Detached = false
     property bool sideMixerOpen: false
     MediaDeckPhysicalSlide {
@@ -3837,6 +3851,37 @@ PanelWindow {
         }
     }
 
+    function nativeSidecarDockRect(x, y, width, height) {
+        return screen && width > 0 && height > 0
+            ? Qt.rect(screen.x + margins.left + x, screen.y + dragScreenTop + y, width, height)
+            : Qt.rect(0, 0, 0, 0);
+    }
+    readonly property var sidecarDockOccluders: !menuOpen ? [] : [
+        nativeSidecarDockRect(deckFrame.x, deckFrame.y, deckFrame.width, deckFrame.height),
+        ...(mixerControlsReady ? [nativeSidecarDockRect(sideMixerReveal.x, sideMixerReveal.y,
+             sideMixerReveal.width, sideMixerReveal.height)] : []),
+        ...(recorderControlsReady ? [nativeSidecarDockRect(rightSidePanel.x, rightSidePanel.y,
+             rightSidePanel.width, rightSidePanel.height)] : []),
+        ...(opticalMotion.ready && opticalReveal.visible
+             ? [nativeSidecarDockRect(opticalReveal.x, opticalReveal.y + usbReceptacleHeight, opticalWidth, opticalHeight)] : [])
+    ]
+
+    // Sway can return pointer focus to the overlay dock rather than the
+    // xdg window beneath it. Passive and scoped to the same etched grip.
+    component NativeSidecarDockReturn: Item {
+        required property var nativeHost
+        readonly property rect gripBox: nativeHost?.moveGrip ?? Qt.rect(0, 0, 0, 0)
+        visible: nativeHost?.nativeDockTracking ?? false
+        x: gripBox.x - 16
+        y: Math.max(0, gripBox.y - 16)
+        width: gripBox.width + 32
+        height: gripBox.height + 32
+        HoverHandler {
+            blocking: false
+            onHoveredChanged: if (hovered) parent.nativeHost?.notifyDockPointerReturn()
+        }
+    }
+
     Loader {
         id: px6NativeHost
         active: deck.pxNativeDetachAvailable && deck.px6NativeHostRequested
@@ -3844,6 +3889,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativeDetachWindow {
             moduleName: "PX-6"
             bareChassis: true
+            dockOccluders: deck.sidecarDockOccluders
             moveGrip: sideMixerReveal.item?.nativeMoveGrip ?? Qt.rect(0, 0, 0, 0)
             dockSeat: deck.screen && deck.mixerControlsReady
                 ? Qt.rect(deck.screen.x + deck.margins.left + deck.mixerChassisOrigin,
@@ -3864,11 +3910,41 @@ PanelWindow {
         onStatusChanged: if (status === Loader.Error) deck.px7Detached = false
         sourceComponent: MediaDeckPxNativeDetachWindow {
             moduleName: "PX-7"
+            bareChassis: true
+            dockOccluders: deck.sidecarDockOccluders
+            moveGrip: rightSidePanel.item?.nativeMoveGrip ?? Qt.rect(0, 0, 0, 0)
+            dockSeat: deck.screen && deck.recorderControlsReady
+                ? Qt.rect(deck.screen.x + deck.margins.left + rightSidePanel.x,
+                          deck.screen.y + deck.dragScreenTop + rightSidePanel.y,
+                          deck.rightSidePanelWidth, deck.sidecarChassisHeight)
+                : Qt.rect(0, 0, 0, 0)
             panelWidth: deck.rightSidePanelWidth
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
             visible: deck.menuOpen && deck.px7Detached && deck.recorderControlsReady
             onDockRequested: deck.px7Detached = false
+        }
+    }
+
+    Loader {
+        id: opticalNativeHost
+        active: deck.pxNativeDetachAvailable && deck.opticalNativeHostRequested
+        onStatusChanged: if (status === Loader.Error) deck.opticalDetached = false
+        sourceComponent: MediaDeckPxNativeDetachWindow {
+            moduleName: "Optical"
+            bareChassis: true
+            dockOccluders: deck.sidecarDockOccluders
+            moveGrip: opticalHousing.nativeMoveGrip
+            dockSeat: deck.screen && opticalMotion.ready && opticalReveal.visible
+                ? Qt.rect(deck.screen.x + deck.margins.left + opticalReveal.x + opticalBoard.x,
+                          deck.screen.y + deck.dragScreenTop + opticalReveal.y + deck.usbReceptacleHeight,
+                          deck.opticalWidth, deck.opticalHeight)
+                : Qt.rect(0, 0, 0, 0)
+            panelWidth: deck.opticalWidth
+            panelHeight: deck.opticalHeight
+            screen: deck.screen
+            visible: deck.menuOpen && deck.opticalDetached && opticalMotion.ready
+            onDockRequested: deck.opticalDetached = false
         }
     }
 
@@ -3891,19 +3967,7 @@ PanelWindow {
             readonly property var channelSurface: mixerFacePanel.channelSurface
             readonly property var routeMenu: mixerFacePanel.px6RouteMenu
             readonly property rect nativeMoveGrip: mixerFacePanel.nativeMoveGrip
-            Item {
-                // The invisible dock can receive Sway's post-grab re-entry
-                // before the native floating surface, since Hi-Fi is overlay.
-                visible: deck.px6Detached && (px6NativeHost.item?.nativeDockTracking ?? false)
-                x: nativeMoveGrip.x - 16
-                y: Math.max(0, nativeMoveGrip.y - 16)
-                width: nativeMoveGrip.width + 32
-                height: nativeMoveGrip.height + 32
-                HoverHandler {
-                    blocking: false
-                    onHoveredChanged: if (hovered) px6NativeHost.item?.notifyDockPointerReturn()
-                }
-            }
+            NativeSidecarDockReturn { nativeHost: px6NativeHost.item }
             DeckSidePanelFace {
                 id: mixerFacePanel
                 objectName: "mediaDeckSideMixerChassis"
@@ -3933,6 +3997,8 @@ PanelWindow {
             readonly property real chassisOffset: recorderFace.x
             readonly property real screenCenterX: recorderFace.recorderScreenCenterX
             readonly property var transport: recorderFace.takeTransport
+            readonly property rect nativeMoveGrip: recorderFace.nativeMoveGrip
+            NativeSidecarDockReturn { nativeHost: px7NativeHost.item }
             DeckSidePanelFace {
                 id: recorderFace
                 objectName: "mediaDeckRightPanelChassis"
@@ -5056,8 +5122,8 @@ PanelWindow {
         readonly property alias px6RouteMenu: px6Menu
         // Move only from the engraving, not the screen, knobs or top jacks.
         readonly property real nativeGripWidth: Math.min(moduleNameEtch.width, Math.round(moduleNameEtch.pixelSize * 3.2))
-        readonly property rect nativeMoveGrip: showsTransport ? Qt.rect(0, 0, 0, 0)
-            : Qt.rect(moduleNameEtch.x + moduleNameEtch.width - nativeGripWidth, moduleNameEtch.y,
+        readonly property rect nativeMoveGrip: Qt.rect(showsTransport ? moduleNameEtch.x
+            : moduleNameEtch.x + moduleNameEtch.width - nativeGripWidth, moduleNameEtch.y,
                 nativeGripWidth, Math.max(0, Math.min(17, moduleNameEtch.height)))
         readonly property var takeTransport: recorderControls.item
         readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
@@ -7649,9 +7715,22 @@ PanelWindow {
             width: deck.opticalWidth
             height: opticalReveal.height
 
+            Item {
+                y: deck.usbReceptacleHeight
+                width: opticalBoard.width
+                height: deck.opticalHeight
+                NativeSidecarDockReturn { nativeHost: opticalNativeHost.item }
+            }
+
             PlasticTopDeck {
+                id: opticalHousing
                 objectName: "mediaDeckOpticalSidecarHousing"
-                x: 0; y: deck.usbReceptacleHeight
+                readonly property rect nativeMoveGrip: Qt.rect(opticalEngraving.x, opticalEngraving.y,
+                    Math.max(0, Math.min(58, opticalEngraving.width)),
+                    Math.max(0, Math.min(17, opticalEngraving.height)))
+                parent: deck.opticalDetached && opticalNativeHost.item
+                    ? opticalNativeHost.item.faceHost : opticalBoard
+                x: 0; y: parent === opticalBoard ? deck.usbReceptacleHeight : 0
                 width: opticalBoard.width; height: deck.opticalHeight
                 straightCornerCut: 10
                 stableGrainHeight: deck.opticalHeight
@@ -7662,6 +7741,7 @@ PanelWindow {
                 sceneLight: deck.plasticSceneLight
 
                 ShelfEngravedText {
+                    id: opticalEngraving
                     x: 13; y: 12
                     text: "OPTICAL"
                     ink: Colors.cyan
@@ -7754,7 +7834,7 @@ PanelWindow {
         enabled: visible
         activeFocusOnTab: enabled
         hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
         cursorShape: Qt.PointingHandCursor
         readonly property bool capInset: pressed || deck.opticalOpen
         Accessible.role: Accessible.Button
@@ -7765,7 +7845,10 @@ PanelWindow {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
-        onClicked: deck.toggleOpticalBay()
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) deck.toggleNativeOpticalDetach();
+            else deck.toggleOpticalBay();
+        }
         SidecarOpenerCap {
             opener: opticalKey
             faceId: "mediaDeckOpticalSideKey"

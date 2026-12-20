@@ -77,19 +77,39 @@ PanelWindow {
         if (cordTrace.boundSocket) cordTrace.stop();
     }
     function middleAvailable(own, mate) {
-        return cordsVisible && !captured && own.visible && mate.visible
-            && (own.hasClaim || mate.hasClaim);
+        return cordsVisible && !captured && !layoutRosterFrozen && !portPolicy?.busy()
+            && own.visible && !!route;
     }
-    function middleAction(own, mate) {
-        if (!middleAvailable(own,mate)) return;
-        if (own.hasClaim && mate.parked) {
-            const p = Qt.point(own.tail.x + own.axis.x * (own.sleeveLength + 18),
-                own.tail.y + own.axis.y * (own.sleeveLength + 18));
-            mate.reelNear(p);
-        } else if (own.hasClaim && mate.hasClaim) {
-            cordTrace.boundSocket = "";
-            cordTrace.boundHead = "";
-            cordTrace.restart();
+    function middleTrace(own, mate) {
+        if (!middleAvailable(own, mate)) return;
+        cordTrace.boundSocket = "";
+        cordTrace.boundHead = "";
+        cordTrace.restart();
+    }
+    function middleReel(own, mate) {
+        if (!middleAvailable(own, mate) || !mate.visible
+                || (own.hasClaim && mate.hasClaim)) return;
+        if (own.hasClaim || mate.hasClaim) {
+            const anchor = own.hasClaim ? own : mate;
+            const loose = own.hasClaim ? mate : own;
+            const p = Qt.point(anchor.tail.x + anchor.axis.x * (anchor.sleeveLength + 18),
+                anchor.tail.y + anchor.axis.y * (anchor.sleeveLength + 18));
+            loose.reelNear(p);
+            return;
+        }
+        // Coil a floating cable beside the head that was clicked. Both heads
+        // stay visible, grabbable and unclaimed; do not activate a socket.
+        if (own.socketKey || mate.socketKey) return;
+        const across = own.sleeveWidth + 12;
+        const along = own.sleeveLength + 12;
+        const dx = own.axis.x, dy = own.axis.y;
+        for (const offset of [[dy*across,-dx*across],[-dy*across,dx*across],
+            [dx*along,dy*along],[-dx*along,-dy*along]]) {
+            const p = Qt.point(own.restSeat.x + offset[0], own.restSeat.y + offset[1]);
+            if (mate.layoutParkingFits(p, own.restAngle)) {
+                mate.reelNear(p, own.restAngle);
+                return;
+            }
         }
     }
     property var initialA: null
@@ -483,12 +503,15 @@ PanelWindow {
             socketKey = "";
             return grip.park({key:headId, screen:lead.sourceScreen, angle, tip});
         }
-        function reelNear(point) {
-            if (!parked || grip.active) return;
+        function reelNear(point, angle) {
+            if (hasClaim || socketKey || grip.active || !paintHead) return;
             reelMotion.stop();
             reelFrom = restSeat;
-            const across = Math.max(sleeveWidth, Math.min(lead.outputWidth - sleeveWidth, point.x));
-            const down = Math.max(sleeveWidth, Math.min(lead.outputHeight - sleeveWidth, point.y));
+            // Stock loose previews also need a real pose for the existing reel.
+            if (!grip.park({key:headId, screen:lead.sourceScreen, tip:reelFrom,
+                    angle:angle ?? restAngle})) return;
+            const across = angle !== undefined ? point.x : Math.max(sleeveWidth, Math.min(lead.outputWidth - sleeveWidth, point.x));
+            const down = angle !== undefined ? point.y : Math.max(sleeveWidth, Math.min(lead.outputHeight - sleeveWidth, point.y));
             reelTo = Qt.point(across,down);
             reelMotion.restart();
         }
@@ -584,8 +607,10 @@ PanelWindow {
         pickupAllowed: lead.cordsVisible && !lead.layoutRosterFrozen && lead.captured===null && !lead.portPolicy?.busy()
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
         cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
+        cordMiddleDoubleAvailable: true
         onPickOutput: lead.pickFirstOutput()
-        onCordMiddleClicked: lead.middleAction(plug, isFirst ? b : a)
+        onCordMiddleClicked: lead.middleTrace(plug, isFirst ? b : a)
+        onCordMiddleDoubleClicked: lead.middleReel(plug, isFirst ? b : a)
         pointerSpace: lead
         Accessible.role: pickerAvailable ? Accessible.Button : Accessible.Graphic
         activeFocusOnTab: enabled && pickerAvailable

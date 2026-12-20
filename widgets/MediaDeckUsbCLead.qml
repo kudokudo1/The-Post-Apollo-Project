@@ -8,7 +8,17 @@ import "MediaDeckCordGeometry.js" as Cord
 PanelWindow {
     id: lead
     required property var sourceScreen
-    required property var ports
+    required property string cordId
+    property var registry: null
+    property string initialSocket: ""
+    property var initialA: null
+    property var initialB: null
+    Component.onCompleted: if (initialSocket) registry?.reserveStock(initialSocket, a.headId, "usb-c")
+    Component.onDestruction: {
+        registry?.release(cordId + ":a"); registry?.release(cordId + ":b");
+        if (registry?.activeHead === cordId + ":a" || registry?.activeHead === cordId + ":b")
+            registry.activeHead = "";
+    }
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(.6, hardwareScale)
     property Item captured: null
@@ -32,9 +42,9 @@ PanelWindow {
         height: head.visible ? Math.ceil(head.height) : 0
         intersection: Intersection.Combine
     }
-    readonly property point cordDirection: Qt.point(0,-1)
+    MediaDeckVisualPatchRegistry { id: steering }
     readonly property var route: a.visible && b.visible
-        ? Cord.solve(a.tail,cordDirection,b.tail,cordDirection) : null
+        ? Cord.solve(a.tail,a.axis,b.tail,b.axis) : null
     MediaDeckRubberLead {
         objectName: "mediaDeckDigitalRubberLead"
         z: -1
@@ -44,21 +54,14 @@ PanelWindow {
         startScale: lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
     }
-    function port(key) { return ports.find(p=>p.key===key && p.visible) ?? null; }
-    function nearest(seat, mate) {
-        let best = null, range = 13;
-        for (const p of ports) {
-            if (!p.visible || p.key===mate) continue;
-            const distance = Math.hypot(seat.x-p.seat.x,seat.y-p.seat.y);
-            if (distance < range) { best = p; range = distance; }
-        }
-        return best;
-    }
-    Plug { id: a; objectName: "mediaDeckDigitalPlugA"; mate: b; socketKey: "px7"; isFirst: true }
-    Plug { id: b; objectName: "mediaDeckDigitalPlugB"; mate: a }
+    Plug { id: a; objectName: lead.initialSocket ? "mediaDeckDigitalPlugA" : headId
+        socketKey: lead.initialSocket; isFirst: true; looseHome: lead.initialA }
+    Plug { id: b; objectName: lead.initialSocket ? "mediaDeckDigitalPlugB" : headId
+        looseHome: lead.initialB }
     component Plug: MediaDeckJackPullArea {
         id: plug
-        required property Item mate
+        readonly property string headId: lead.cordId + (isFirst ? ":a" : ":b")
+        property var looseHome: null
         property bool isFirst: false
         property string socketKey: ""
         property bool parked: false
@@ -66,41 +69,60 @@ PanelWindow {
         property point startSeat
         property point movingSeat
         property var magnet: null
-        readonly property var fitted: lead.port(socketKey)
-        readonly property var initial: lead.port("px7") ?? lead.port("px6")
+        property var approach: null
+        readonly property var fitted: lead.registry?.seated(socketKey, "usb-c", headId) ?? null
+        readonly property var initial: lead.registry?.rows.find(row => row.visible && row.kind === "usb-c") ?? null
         readonly property point seat: pulled ? (magnet?.seat ?? movingSeat)
-            : fitted?.seat ?? (parked ? parkedSeat : initial
+            : fitted?.seat ?? (parked ? parkedSeat : looseHome ?? (initial
                 ? Qt.point(Math.min(lead.width-width,initial.seat.x + width*1.65),initial.seat.y-height*.65)
-                : Qt.point(-1,-1))
-        readonly property point tail: Qt.point(seat.x,seat.y-height)
+                : Qt.point(-1,-1)))
+        property var motion: null
+        property real freeAim: 0
+        readonly property real wantedAngle: pulled && !approach ? freeAim : 0
+        property real drawAngle: wantedAngle
+        Behavior on drawAngle { RotationAnimation { duration: 85; direction: RotationAnimation.Shortest } }
+        readonly property point axis: Qt.point(Math.sin(drawAngle * Math.PI / 180),
+            -Math.cos(drawAngle * Math.PI / 180))
+        readonly property point tail: Qt.point(seat.x + axis.x * height, seat.y + axis.y * height)
         readonly property bool contacting: pulled ? !!magnet : !!fitted
         x: seat.x-width/2
         y: seat.y-height
         width: 27 * lead.scaleFactor
         height: 62 * lead.scaleFactor
-        visible: !!initial && (socketKey === "" || !!fitted) && x>=0 && y>=0
+        visible: (parked || !!looseHome || !!initial) && (socketKey === "" || !!fitted) && x>=0 && y>=0
         enabled: visible
-        pickupAllowed: lead.captured===null
+        pickupAllowed: lead.captured===null && !lead.registry?.activeHead
         pointerSpace: lead.contentItem
         Accessible.role: Accessible.Graphic
         Accessible.name: "Visual USB-C plug " + (isFirst ? "one" : "two")
-        onPullArmed: { lead.captured=plug; startSeat=seat; movingSeat=seat; magnet=null; }
+        onPullArmed: {
+            lead.captured=plug;
+            if (lead.registry) lead.registry.activeHead = headId;
+            startSeat=seat; movingSeat=seat; magnet=null; approach=null;
+            motion=steering.startingMotion(90);
+            freeAim=0;
+        }
         onPullMoved: delta => {
             movingSeat=Qt.point(Math.max(width/2,Math.min(lead.width-width/2,startSeat.x+delta.x)),
                 Math.max(height,Math.min(lead.height-4,startSeat.y+delta.y)));
-            magnet=lead.nearest(movingSeat,mate.socketKey);
+            motion=steering.followMotion(motion, delta);
+            freeAim=motion.angle - 90;
+            approach=lead.registry?.nearest(movingSeat,"usb-c",headId,26) ?? null;
+            magnet=lead.registry?.nearest(movingSeat,"usb-c",headId) ?? null;
         }
         onPullEnded: (_position,dropped) => {
             if (lead.captured===plug) lead.captured=null;
+            if (lead.registry?.activeHead === headId) lead.registry.activeHead = "";
             if (dropped) {
-                socketKey=magnet?.key ?? "";
+                socketKey=lead.registry?.drop(movingSeat,"usb-c",headId) ?? "";
                 parked=!socketKey;
                 parkedSeat=movingSeat;
             }
-            magnet=null;
+            magnet=null; approach=null;
         }
         MediaDeckUsbCPlugHousing {
             anchors.fill: parent
+            transform: Rotation { origin.x: plug.width / 2; origin.y: plug.height; angle: plug.drawAngle }
             scaleFactor: lead.scaleFactor
             pressed: plug.pressed
             hovered: plug.containsMouse

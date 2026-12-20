@@ -10,6 +10,9 @@ PanelWindow {
     id: bay
     // One analog cord per bay; keep its mode as heads move or the host tucks.
     property string channelMode: "stereo"
+    property bool detachedCord: false
+    property point detachedA: Qt.point(0, 0)
+    property point detachedB: Qt.point(0, 0)
     required property string widgetId
     required property var sourceScreen
     required property bool hostVisible
@@ -59,8 +62,8 @@ PanelWindow {
     readonly property real edgeRoomRight: (sourceScreen?.width ?? 0) - chassis.x - chassis.width
     readonly property int side: edgeRoomRight >= neededDepth + 30 ? 1 : -1
     readonly property real edgeRoom: side > 0 ? edgeRoomRight : edgeRoomLeft
-    readonly property bool shown: hostVisible && !!sourceScreen && chassis.width > 0
-        && chassis.height >= 118 && edgeRoom >= neededDepth + 12
+    readonly property bool shown: hostVisible && !!sourceScreen && (detachedCord || chassis.width > 0
+        && chassis.height >= 118 && edgeRoom >= neededDepth + 12)
     readonly property real wall: side > 0 ? chassis.x + chassis.width : chassis.x
     readonly property real micY: chassis.y + Math.round(chassis.height * .63) - 24
     readonly property real outY: bottomLeftOutput && !outFacesDown && outOnLeft
@@ -90,7 +93,7 @@ PanelWindow {
     function withRetreat(row) {
         return Object.assign({}, row, {retreatPoint: launcherRetreat, retreatAxis: Qt.point(0, 1)});
     }
-    readonly property var socketRows: [withRetreat(micSocket.row), withRetreat(outSocket.row)]
+    readonly property var socketRows: detachedCord ? [] : [withRetreat(micSocket.row), withRetreat(outSocket.row)]
     property Item capturedHead: null
     // Unpaired displays can steer in exactly the same way without a drop registry.
     MediaDeckVisualPatchRegistry { id: standaloneMotion }
@@ -152,7 +155,7 @@ PanelWindow {
         portScale: bay.componentScale
         x: bay.side > 0 ? bay.wall - 1 : bay.wall + 1 - width
         y: centerY - height / 2
-        visible: bay.shown
+        visible: bay.shown && !bay.detachedCord
         transform: Scale { origin.x: wallPort.width / 2; xScale: bay.side }
         Accessible.role: Accessible.Graphic
         Accessible.name: bay.widgetId + " " + engraving + ", visual only"
@@ -235,15 +238,16 @@ PanelWindow {
         fallbackSeat: bay.lipAt(bay.micY)
         fallbackAngle: -90 * bay.side
         microphone: true
+        available: !bay.detachedCord
         Accessible.name: bay.widgetId + " detachable microphone, visual only"
     }
     PatchHead {
         id: output
         objectName: bay.widgetId + "PatchOutputGrip"
         plugId: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
-        homeRow: outSocket.row
-        fallbackSeat: bay.outLip
-        fallbackAngle: bay.outAngle
+        homeRow: bay.detachedCord ? null : outSocket.row
+        fallbackSeat: bay.detachedCord ? bay.detachedA : bay.outLip
+        fallbackAngle: bay.detachedCord ? 0 : bay.outAngle
         speaker: bay.speakerOutput
         Accessible.name: bay.widgetId + (speaker ? " detachable speaker, visual only" : " removable output cord plug")
     }
@@ -252,9 +256,9 @@ PanelWindow {
         objectName: bay.widgetId + "PatchFreeEndGrip"
         plugId: bay.widgetId + ":loose-end"
         available: !bay.speakerOutput
-        fallbackSeat: bay.looseSeat
-        fallbackAngle: 180
-        launcherHandle: true
+        fallbackSeat: bay.detachedCord ? bay.detachedB : bay.looseSeat
+        fallbackAngle: bay.detachedCord ? 0 : 180
+        launcherHandle: !bay.detachedCord
         Accessible.name: bay.widgetId + " loose unassigned cord end"
     }
 
@@ -348,7 +352,7 @@ PanelWindow {
         y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
         visible: available && ((bay.shown || bay.launcherVisible)
             && (pulled || (hasForeignSeat ? !!foreign?.visible
-                : bay.shown ? (attached || parked || launcherHandle && !!output.cordEnd)
+                : bay.shown ? (bay.detachedCord || attached || parked || launcherHandle && !!output.cordEnd)
                 : !microphone && !speaker && (parked || onLauncher))))
         enabled: visible && (bay.shown || bay.launcherVisible)
         pickupAllowed: bay.capturedHead === null

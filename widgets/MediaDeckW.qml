@@ -5192,15 +5192,22 @@ PanelWindow {
             && y + deck.dragScreenTop >= 0
     }
 
+    readonly property alias digitalCordRegistry: digitalCordBank
+    MediaDeckTypedCordRegistry {
+        id: digitalCordBank
+        rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
+    }
+    function digitalCordPort(socket, key) {
+        return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible,
+            seat: Qt.point(deck.margins.left + socket.x + socket.width / 2,
+                deck.dragScreenTop + socket.y + .7)};
+    }
     MediaDeckUsbCLead {
+        cordId: "stock-px-usbc"
         sourceScreen: deck.screen
         hardwareScale: deck.baseJackScale
-        ports: [digitalPort(recorderUsbC, "px7"), digitalPort(mixerUsbC, "px6")]
-        function digitalPort(socket, key) {
-            return {key, visible: deck.menuOpen && socket.visible,
-                seat: Qt.point(deck.margins.left + socket.x + socket.width / 2,
-                    deck.dragScreenTop + socket.y + .7)};
-        }
+        registry: digitalCordBank
+        initialSocket: "px7"
     }
 
     RecorderTopPatchCollar {

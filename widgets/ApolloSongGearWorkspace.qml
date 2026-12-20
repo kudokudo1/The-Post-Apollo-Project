@@ -5,6 +5,7 @@ import "ApolloSongGearCatalog.js" as Catalog
 // Shell lifetime only. A widget emits create intent; it never owns gear.
 Scope {
     id: workspace
+    property var deck: null
     property var units: []
     property int nextSerial: 1
     function spawn(type, screen) {
@@ -18,10 +19,36 @@ Scope {
         return true;
     }
     Variants {
-        model: workspace.units
+        model: workspace.units.filter(unit => unit.type === "microphone" || unit.type === "speaker")
         ApolloSongLooseGear {
             required property var modelData
             unit: modelData
+        }
+    }
+    Variants {
+        model: workspace.units.filter(unit => unit.type === "analog")
+        MediaDeckWidgetPatchBay {
+            required property var modelData
+            widgetId: modelData.id
+            sourceScreen: modelData.screen
+            hostVisible: true
+            face: Qt.rect(0, 0, 0, 0)
+            detachedCord: true
+            detachedA: Qt.point(modelData.position.x + 12, modelData.position.y)
+            detachedB: Qt.point(modelData.position.x + 72, modelData.position.y)
+            deckWindow: workspace.deck
+        }
+    }
+    Variants {
+        model: workspace.units.filter(unit => unit.type === "usb-c")
+        MediaDeckUsbCLead {
+            required property var modelData
+            cordId: modelData.id
+            sourceScreen: modelData.screen
+            hardwareScale: workspace.deck?.screen === sourceScreen ? workspace.deck.baseJackScale : .8
+            registry: workspace.deck?.screen === sourceScreen ? workspace.deck.digitalCordRegistry : null
+            initialA: Qt.point(modelData.position.x + 12, modelData.position.y + 50)
+            initialB: Qt.point(modelData.position.x + 72, modelData.position.y + 50)
         }
     }
 }

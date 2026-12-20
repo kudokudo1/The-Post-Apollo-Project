@@ -862,8 +862,9 @@ Item {
                 hoverColor: Colors.cyan
                 interactionHoverColor: Colors.yellow
                 litAtRest: true
-                idleWashOpacity: 0.18
-                heldWashOpacity: 0.26
+                idleWashOpacity: VisualLanguage.metalCapIdleWashOpacity
+                hoverWashOpacity: VisualLanguage.metalCapActiveWashOpacity
+                heldWashOpacity: VisualLanguage.metalCapActiveWashOpacity
                 keyDirection: bay.arrowKeyDirection
                 focusedKeyFeedback: true
                 exposedGrabOutline: true

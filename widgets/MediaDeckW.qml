@@ -2186,6 +2186,40 @@ PanelWindow {
     property bool px7NativeHostRequested: false
     property bool opticalDetached: false
     property bool opticalNativeHostRequested: false
+    readonly property Item px6NativeHardware: px6Detached ? px6NativeHost.item?.accessoryHost ?? null : null
+    readonly property Item px7NativeHardware: px7Detached ? px7NativeHost.item?.accessoryHost ?? null : null
+    readonly property Item opticalNativeHardware: opticalDetached ? opticalNativeHost.item?.accessoryHost ?? null : null
+    readonly property real recorderCaseOrigin: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
+
+    function nativeAccessory(frameItem) {
+        if (!frameItem) return null;
+        for (const host of [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item]) {
+            if (!host?.visible) continue;
+            if (CordGeometry.mountedPoint(frameItem, host.accessoryHost, 0, 0)) return host;
+        }
+        return null;
+    }
+    function accessoryRect(item,node,enabled) {
+        const p = enabled ? CordGeometry.mountedPoint(item,node,0,0) : null;
+        return p ? Qt.rect(p.x,p.y,item.width,item.height) : Qt.rect(0,0,0,0);
+    }
+
+    // The same hardware can be mounted in the dock or in its own native
+    // surface. A painted native point without verified geometry is not a target.
+    function outputSocketPoint(item, x, y) {
+        if (!item) return null;
+        const host = nativeAccessory(item);
+        if (host) return host.pointOnOutput(CordGeometry.mountedPoint(item,host.accessoryHost,x,y), deck.screen);
+        const point = CordGeometry.mountedPoint(item, deck.contentItem, x, y);
+        return point ? Qt.point(point.x + margins.left, point.y + dragScreenTop) : null;
+    }
+    function px6SocketPublished() {
+        return !px6Detached || px6NativeHost.item?.hasExactOriginOn(deck.screen) === true;
+    }
+    function px7SocketPublished() {
+        return !px7Detached || px7NativeHost.item?.hasExactOriginOn(deck.screen) === true;
+    }
+
     function toggleNativeOpticalDetach() {
         if (!pxNativeDetachAvailable || !opticalCanOpen || plugDragLayer.owner) return;
         if (opticalDetached) { opticalDetached = false; return; }
@@ -2446,26 +2480,29 @@ PanelWindow {
         Region {
             x: recorderTab.x + recorderTab.thumbLeft - 1
             y: recorderTab.y
-            width: recorderTab.enabled ? recorderTab.thumbWidth + 2 : 0
+            width: !deck.px7Detached && recorderTab.enabled ? recorderTab.thumbWidth + 2 : 0
             height: recorderTab.height
             intersection: Intersection.Combine
         }
         Region {
             x: recorderTab.x
             y: recorderTab.y + recorderTab.height - 7
-            width: recorderTab.enabled ? recorderTab.width : 0
+            width: !deck.px7Detached && recorderTab.enabled ? recorderTab.width : 0
             height: 10
             intersection: Intersection.Combine
         }
-        SpeakerInputMask { module: mixerHangingSpeaker }
-        SpeakerInputMask { module: recorderHangingSpeaker }
+        SpeakerInputMask {
+            module: mixerHangingSpeaker
+            activeHere: !deck.px6Detached
+        }
+        SpeakerInputMask { module: recorderHangingSpeaker; activeHere: !deck.px7Detached }
         SpeakerInputMask { module: hifiSpeaker }
         MixerUpperKeyMask { key: mixerUpperEdgeKey }
         MixerUpperKeyMask { key: mixerLowerEdgeKey }
         Region {
             x: Math.ceil(mixerModeTab.x + 2)
             y: Math.floor(mixerModeTab.y)
-            width: mixerModeTab.enabled ? Math.floor(mixerModeTab.width - 2) : 0
+            width: !deck.px6Detached && mixerModeTab.enabled ? Math.floor(mixerModeTab.width - 2) : 0
             height: mixerModeTab.height
             intersection: Intersection.Combine
         }
@@ -2474,14 +2511,14 @@ PanelWindow {
         Region {
             x: recorderTopMemoKey.x
             y: recorderTopMemoKey.y
-            width: recorderTopMemoKey.available ? recorderTopMemoKey.width : 0
+            width: !deck.px7Detached && recorderTopMemoKey.available ? recorderTopMemoKey.width : 0
             height: recorderTopMemoKey.height
             intersection: Intersection.Combine
         }
         Region {
             x: recorderLiveModeKey.x
             y: recorderLiveModeKey.y
-            width: recorderLiveModeKey.available ? deck.recorderModeKeyOverhang : 0
+            width: !deck.px7Detached && recorderLiveModeKey.available ? deck.recorderModeKeyOverhang : 0
             height: recorderLiveModeKey.height
             intersection: Intersection.Combine
         }
@@ -2532,7 +2569,7 @@ PanelWindow {
         required property Item key
         x: Math.floor(key.x)
         y: Math.floor(key.y)
-        width: key.visible && key.enabled ? Math.ceil(key.width) : 0
+        width: !deck.px6Detached && key.visible && key.enabled ? Math.ceil(key.width) : 0
         height: key.visible && key.enabled ? Math.ceil(key.height) : 0
         intersection: Intersection.Combine
     }
@@ -2540,7 +2577,7 @@ PanelWindow {
         required property bool lower
         x: recorderRocker.x
         y: recorderRocker.y + (lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2)
-        width: deck.recorderControlsReady && recorderRocker.visible ? recorderRocker.width - 11 : 0
+        width: !deck.px7Detached && deck.recorderControlsReady && recorderRocker.visible ? recorderRocker.width - 11 : 0
         height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
         intersection: Intersection.Combine
     }
@@ -2755,18 +2792,20 @@ PanelWindow {
         const mount = grip.housing;
         if (!mount.visible) return false;
         if (mount === recorderTopJack || mount === recorderHangingSpeaker)
-            return deck.recorderControlsReady;
+            return deck.recorderControlsReady && deck.px7SocketPublished();
         if (mount === mixerTopJack || mount === mixerHangingSpeaker || mixerSourcePlugItems.includes(mount))
-            return deck.mixerControlsReady;
+            return deck.mixerControlsReady && deck.px6SocketPublished();
         return grip.hardwareInputAvailable || grip.remotePark;
     }
     function patchSocketPainted(grip) {
         const mount = grip.housing;
         if (!mount.visible) return false;
         if (mount === mixerTopJack || mount === mixerHangingSpeaker || mixerSourcePlugItems.includes(mount))
-            return mount.x + mount.width / 2 > deckFrame.x + deckFrame.width;
+            return deck.px6Detached ? deck.px6SocketPublished()
+                : mount.x + mount.width / 2 > deckFrame.x + deckFrame.width;
         if (mount === recorderTopJack || mount === recorderHangingSpeaker)
-            return mount.x + mount.width / 2 < deckFrame.x;
+            return deck.px7Detached ? deck.px7SocketPublished()
+                : mount.x + mount.width / 2 < deckFrame.x;
         return true;
     }
     function localRetreatPoint(point) {
@@ -2776,9 +2815,7 @@ PanelWindow {
     }
     function paintedJackLip(collar) {
         if (!collar) return null;
-        const point = CordGeometry.mountedPoint(collar, deck.contentItem,
-            collar.width / 2, collar.paintedBottomLip);
-        return point ? Qt.point(point.x + margins.left, point.y + dragScreenTop) : null;
+        return outputSocketPoint(collar, collar.width / 2, collar.paintedBottomLip);
     }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
@@ -2794,11 +2831,13 @@ PanelWindow {
                     // along its outward axis; overlap its antialiased edge.
                     : Qt.point(grip.homeSeat.x + axis.x * 5.4 * grip.paintScale,
                                grip.homeSeat.y + axis.y * 5.4 * grip.paintScale);
-                const retreat = deck.localRetreatPoint(grip.homeSeat);
+                const retreat = (grip.housing === mixerHangingSpeaker && px6Detached)
+                    || (grip.housing === recorderHangingSpeaker && px7Detached)
+                    ? null : deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
                     jointPoint: lip, speakerLip: paintedJackLip(grip.fixedCollar),
                     angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
-                    retreatPoint: retreat.point, retreatAxis: retreat.axis,
+                    retreatPoint: retreat?.point, retreatAxis: retreat?.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
@@ -2856,36 +2895,35 @@ PanelWindow {
                 speakerLip: paintedJackLip(hifiSpeakerAux), angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
-            if (!socket.visible) continue;
-            const center = socket.x + socket.width / 2 + margins.left;
+            if (!socket.visible && !px7Detached) continue;
+            const actual = outputSocketPoint(socket, socket.width / 2, socket.height / 2);
             rows.push({id: socket.patchId, role: socket === recorderTopPatchOne ? "in" : "unassigned", angle: 180,
-                audioSignal: socket === recorderTopPatchOne ? "stereo" : "", 
-                point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
-                jointPoint: paintedJackLip(socket),
-                visible: recorderControlsReady, occupant: ""});
+                audioSignal: socket === recorderTopPatchOne ? "stereo" : "",
+                point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
+                visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut]) {
-            if (!socket.visible) continue;
-            const center = socket.x + socket.width / 2 + margins.left;
+            if (!socket.visible && !px6Detached) continue;
+            const actual = outputSocketPoint(socket, socket.width / 2, socket.height / 2);
             rows.push({id: socket.patchId, role: "out", angle: 0,
                 audioSignal: socket === mixerMixOut ? "stereo" : "",
                 audioEpoch: socket === mixerMixOut ? deck.px6ChannelSurface?.audioOutputEpoch(socket.patchId) || "" : "",
-                point: Qt.point(center, socket.y + socket.height / 2 + dragScreenTop),
-                jointPoint: paintedJackLip(socket),
-                speakerLip: paintedJackLip(socket), visible: mixerControlsReady, speakerClear: socket !== mixerMixOut && socket.speakerClear, occupant: ""});
+                point: actual ?? Qt.point(-1,-1),
+                jointPoint: paintedJackLip(socket), speakerLip: paintedJackLip(socket),
+                visible: !!actual && socket.visible && mixerControlsReady,
+                speakerClear: socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
         if (opticalCanOpen) {
-            const x = opticalReveal.x + opticalBoard.x + opticalLineOut.x;
-            const p = Qt.point(margins.left + x, dragScreenTop + opticalReveal.y
-                + opticalBoard.y + opticalLineOut.y + opticalLineOut.height / 2);
-            const painted = opticalMotion.ready && opticalReveal.visible;
+            const p = outputSocketPoint(opticalLineOut,0,opticalLineOut.height / 2);
+            const painted = !!p && opticalMotion.ready && opticalReveal.visible;
             rows.push({id:"optical:line-out",role:"out",angle:-90,visible:painted,painted,
-                home:"",occupant:"",speakerClear:false,point:p,
-                jointPoint:Qt.point(p.x + opticalLineOut.width * (4.7/6),p.y),
-                retreatPoint:Qt.point(margins.left + deckFrame.x + deckFrame.width - 4,p.y),
+                home:"",occupant:"",speakerClear:false,point:p ?? Qt.point(-1,-1),
+                jointPoint:outputSocketPoint(opticalLineOut,opticalLineOut.width * (4.7/6),opticalLineOut.height / 2),
+                retreatPoint: p && !opticalDetached
+                    ? Qt.point(margins.left + deckFrame.x + deckFrame.width - 4,p.y) : null,
                 retreatAxis:Qt.point(1,0)});
         }
         const ownedRows = rows.map(row => Object.assign({}, row, {coverProvider: deck}));
@@ -2908,11 +2946,13 @@ PanelWindow {
     }
     function px6VisualSocket(mount, collar, role) {
         if (!mount || !collar) return null;
-        const point = Qt.point(margins.left + mount.x + mount.width / 2,
-            dragScreenTop + mount.y + mount.height);
-        const painted = menuOpen && mount.visible && mount.x + mount.width / 2 > deckFrame.x + deckFrame.width;
-        const seam = menuOpen && !painted ? mixerSeamPoint(mount.y + mount.height) : null;
-        return {id: patchSocketId(mount), home: mount.objectName, launcherOwner: deck.internalCordLauncherOwner,
+        const actual = outputSocketPoint(mount, mount.width / 2, mount.height);
+        const point = actual ?? Qt.point(-1,-1);
+        const painted = menuOpen && !!actual && mount.visible
+            && (px6Detached || mount.x + mount.width / 2 > deckFrame.x + deckFrame.width);
+        const seam = menuOpen && !painted && !px6Detached ? mixerSeamPoint(mount.y + mount.height) : null;
+        return {id: patchSocketId(mount), home: mount.objectName,
+            launcherOwner: px6Detached ? null : deck.internalCordLauncherOwner,
             point, jointPoint: paintedJackLip(collar), angle: 180, painted,
             coveredContact: seam ? {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
                 axis: Qt.point(1,0)} : null,
@@ -3020,12 +3060,18 @@ PanelWindow {
         readonly property bool remotePark: !!deck.floatingJacks[housing.objectName]
         readonly property point parking: floating ? deck.jackParkingOffset(housing) : Qt.point(0, 0)
         readonly property int homeAngle: sideRotation || (flipped ? 180 : 0)
+        readonly property var nativeInputHost: floating ? null
+            : housing === mixerHangingSpeaker && deck.px6NativeHardware ? px6NativeHost.item
+            : housing === recorderHangingSpeaker && deck.px7NativeHardware ? px7NativeHost.item : null
         readonly property point visualHomeTip: patchSockets.tipAt(
-            Qt.point(deck.margins.left + housing.x, deck.dragScreenTop + housing.y),
+            nativeInputHost ? deck.outputSocketPoint(housing, 0, 0) ?? Qt.point(-1,-1)
+                : Qt.point(deck.margins.left + housing.x, deck.dragScreenTop + housing.y),
             housing.width, housing.height, homeAngle)
-        readonly property point homeSeat: Qt.point(deck.margins.left + housing.x
-            + (sideRotation ? 5 * paintScale : housing.width / 2),
-            deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
+        readonly property point homeSeat: nativeInputHost ? deck.outputSocketPoint(housing,
+            sideRotation ? 5 * paintScale : housing.width / 2,
+            sideRotation ? housing.height / 2 : flipped ? housing.height : 0) ?? Qt.point(-1,-1)
+            : Qt.point(deck.margins.left + housing.x + (sideRotation ? 5 * paintScale : housing.width / 2),
+                deck.dragScreenTop + housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0))
         readonly property string fittingKind: speaker ? "speaker" : "cable"
         readonly property real neckDepth: (deck.jackHeadHeight - 1) * paintScale
         readonly property bool parked: canPark && deck.unpluggedJacks[housing.objectName] === true
@@ -3033,21 +3079,25 @@ PanelWindow {
 
 
         function deckPosition(p) {
-            return floating ? Qt.point(p.x - deck.margins.left, p.y - deck.dragScreenTop) : p;
+            const point = nativeInputHost ? nativeInputHost.pointOnOutput(p, deck.screen) : p;
+            return (floating || nativeInputHost) && point
+                ? Qt.point(point.x - deck.margins.left, point.y - deck.dragScreenTop) : point;
         }
         function platedSidecarHome(socket) {
             return socket && fixedCollar && !speaker && (housing === mixerTopJack
                 || housing === recorderTopJack || deck.mixerSourcePlugItems.includes(housing)) ? visualHomeTip : null;
         }
         function nearHome(p) {
-            const x = housing.x + (sideRotation ? 5 * paintScale : housing.width / 2);
-            const y = housing.y + (sideRotation ? housing.height / 2 : flipped ? housing.height : 0);
+            if (!p) return false;
+            const x = homeSeat.x - deck.margins.left;
+            const y = homeSeat.y - deck.dragScreenTop;
             const capX = x + (sideRotation ? 22 * paintScale : 0);
             const capY = y + (sideRotation ? 0 : (flipped ? -1 : 1) * 21 * paintScale);
             return Math.min(Math.hypot(p.x - x, p.y - y), Math.hypot(p.x - capX, p.y - capY)) <= 12;
         }
 
-        pointerSpace: floating ? fullScreenPlugPreview.contentItem : plugDragLayer
+        pointerSpace: floating ? fullScreenPlugPreview.contentItem
+            : nativeInputHost ? nativeInputHost.accessoryHost : plugDragLayer
         pickupMinY: sideRotation !== 0 ? 0 : 6
         pickupAllowed: plugDragLayer.owner === null
         onPullArmed: {
@@ -3068,6 +3118,7 @@ PanelWindow {
             const dy = mountAtPress.y + delta.y - housing.y;
             // Preview the magnet only; moving away resumes raw pointer motion.
             const p = deckPosition(Qt.point(pullOrigin.x + delta.x, pullOrigin.y + delta.y));
+            if (!p) return;
             const homeRow = patchSockets.current(deck.patchSocketId(housing));
             const homeBlocked = !!homeRow && !!patchSockets.reservedBy(homeRow.id)
                 && patchSockets.reservedBy(homeRow.id) !== housing.objectName;
@@ -3098,6 +3149,7 @@ PanelWindow {
             plugDragLayer.owner = null;
             if (!release || !canPark) return;
             const local = deckPosition(position);
+            if (!local) return;
             const name = housing.objectName;
             const occupant = patchSockets.reservedBy(deck.patchSocketId(housing));
             const seated = !target && (!occupant || occupant === name)
@@ -3146,15 +3198,16 @@ PanelWindow {
     // Match the visible neck and grille without capturing adjacent controls.
     component SpeakerInputMask: Region {
         required property Item module
+        property bool activeHere: true
         intersection: Intersection.Combine
         x: module.x + 2
         y: module.y + 7
-        width: module.hitArea.enabled ? Math.max(0, module.width - 4) : 0
+        width: activeHere && module.hitArea.enabled ? Math.max(0, module.width - 4) : 0
         height: Math.max(0, module.height - 9)
         Region {
             x: module.x + Math.ceil(module.width * 0.17)
             y: module.y
-            width: module.hitArea.enabled ? Math.floor(module.width * 0.66) : 0
+            width: activeHere && module.hitArea.enabled ? Math.floor(module.width * 0.66) : 0
             height: 7
             intersection: Intersection.Combine
         }
@@ -3639,12 +3692,14 @@ PanelWindow {
     // Two small auxiliary caps straddle the screen's midpoint on the far wall.
     MixerUpperEdgeKey {
         id: mixerUpperEdgeKey
+        parent: deck.px6NativeHardware ? mixerHardwareOrigin : deck.contentItem
         objectName: "mediaDeckPx6UpperEdgeKey"
         controlLabel: "CUE"
         verticalDirection: -1
     }
     MixerUpperEdgeKey {
         id: mixerLowerEdgeKey
+        parent: deck.px6NativeHardware ? mixerHardwareOrigin : deck.contentItem
         objectName: "mediaDeckPx6LowerEdgeKey"
         controlLabel: "AUX"
         verticalDirection: 1
@@ -3734,6 +3789,7 @@ PanelWindow {
     // depth, with the near facet swapping as the hinge crosses neutral.
     MouseArea {
         id: mixerModeTab
+        parent: deck.px6NativeHardware ? mixerHardwareOrigin : deck.contentItem
         objectName: "mediaDeckPx6LowerSideTab"
         x: sideMixerReveal.x + sideMixerReveal.width - 2
         y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight + 26.5)
@@ -3870,7 +3926,7 @@ PanelWindow {
     // xdg window beneath it. Passive and scoped to the same etched grip.
     component NativeSidecarDockReturn: Item {
         required property var nativeHost
-        readonly property rect gripBox: nativeHost?.moveGrip ?? Qt.rect(0, 0, 0, 0)
+        readonly property rect gripBox: nativeHost?.dockGrip ?? nativeHost?.moveGrip ?? Qt.rect(0, 0, 0, 0)
         visible: nativeHost?.nativeDockTracking ?? false
         x: gripBox.x - 16
         y: Math.max(0, gripBox.y - 16)
@@ -3882,15 +3938,35 @@ PanelWindow {
         }
     }
 
+    MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item] }
+
     Loader {
         id: px6NativeHost
         active: deck.pxNativeDetachAvailable && deck.px6NativeHostRequested
         onStatusChanged: if (status === Loader.Error) deck.px6Detached = false
-        sourceComponent: MediaDeckPxNativeDetachWindow {
+        sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-6"
             bareChassis: true
             dockOccluders: deck.sidecarDockOccluders
-            moveGrip: sideMixerReveal.item?.nativeMoveGrip ?? Qt.rect(0, 0, 0, 0)
+            upperBand: Math.ceil(Math.max(deck.usbReceptacleHeight, 7 * deck.sharedJackScale)) + 2
+            lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
+            rightBand: deck.mixerTabOverhang + 2
+            extraInput: [
+                deck.accessoryRect(mixerUpperEdgeKey,accessoryHost,mixerUpperEdgeKey.enabled),
+                deck.accessoryRect(mixerLowerEdgeKey,accessoryHost,mixerLowerEdgeKey.enabled),
+                deck.accessoryRect(mixerModeTab,accessoryHost,mixerModeTab.enabled)
+            ]
+            accessoryInput: mixerHangingSpeaker.hitArea.enabled
+                ? Qt.rect(mixerHangingSpeaker.x - deck.mixerChassisOrigin + 2,
+                    faceTop + panelHeight + 6, mixerHangingSpeaker.width - 4,
+                    mixerHangingSpeaker.height - 8) : Qt.rect(0,0,0,0)
+            accessoryThroat: mixerHangingSpeaker.hitArea.enabled
+                ? Qt.rect(mixerHangingSpeaker.x - deck.mixerChassisOrigin + Math.ceil(mixerHangingSpeaker.width * .17),
+                    faceTop + panelHeight, Math.floor(mixerHangingSpeaker.width * .66), 7) : Qt.rect(0,0,0,0)
+            moveGrip: {
+                const g = sideMixerReveal.item?.nativeMoveGrip;
+                return g ? Qt.rect(g.x,g.y + faceTop,g.width,g.height) : Qt.rect(0,0,0,0);
+            }
             dockSeat: deck.screen && deck.mixerControlsReady
                 ? Qt.rect(deck.screen.x + deck.margins.left + deck.mixerChassisOrigin,
                           deck.screen.y + deck.dragScreenTop + sideMixerReveal.y,
@@ -3908,11 +3984,36 @@ PanelWindow {
         id: px7NativeHost
         active: deck.pxNativeDetachAvailable && deck.px7NativeHostRequested
         onStatusChanged: if (status === Loader.Error) deck.px7Detached = false
-        sourceComponent: MediaDeckPxNativeDetachWindow {
+        sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-7"
             bareChassis: true
             dockOccluders: deck.sidecarDockOccluders
-            moveGrip: rightSidePanel.item?.nativeMoveGrip ?? Qt.rect(0, 0, 0, 0)
+            upperBand: 28
+            lowerBand: Math.ceil(deck.speakerModuleHeight) + 2
+            leftBand: Math.ceil(Math.max(deck.recorderRockerOverhang,deck.recorderModeKeyOverhang)) + 2
+            moveGrip: {
+                const g = rightSidePanel.item?.nativeMoveGrip;
+                return g ? Qt.rect(g.x + leftBand,g.y + faceTop,g.width,g.height) : Qt.rect(0,0,0,0);
+            }
+            accessoryInput: recorderHangingSpeaker.hitArea.enabled
+                ? Qt.rect(recorderHangingSpeaker.x - deck.recorderCaseOrigin + leftBand + 2,
+                    faceTop + panelHeight + 6, recorderHangingSpeaker.width - 4,
+                    recorderHangingSpeaker.height - 8) : Qt.rect(0,0,0,0)
+            accessoryThroat: recorderHangingSpeaker.hitArea.enabled
+                ? Qt.rect(recorderHangingSpeaker.x - deck.recorderCaseOrigin + leftBand + Math.ceil(recorderHangingSpeaker.width * .17),
+                    faceTop + panelHeight, Math.floor(recorderHangingSpeaker.width * .66), 7) : Qt.rect(0,0,0,0)
+            extraInput: {
+                const tab = deck.accessoryRect(recorderTab,accessoryHost,recorderTab.enabled);
+                const rocker = deck.accessoryRect(recorderRocker,accessoryHost,deck.recorderControlsReady);
+                return [
+                    Qt.rect(tab.x+recorderTab.thumbLeft-1,tab.y,tab.width>0?recorderTab.thumbWidth+2:0,tab.height),
+                    Qt.rect(tab.x,tab.y+tab.height-7,tab.width,10),
+                    deck.accessoryRect(recorderTopMemoKey,accessoryHost,recorderTopMemoKey.available),
+                    deck.accessoryRect(recorderLiveModeKey,accessoryHost,recorderLiveModeKey.available),
+                    Qt.rect(rocker.x,rocker.y+2,Math.max(0,rocker.width-11),recorderRocker.laneHeight),
+                    Qt.rect(rocker.x,rocker.y+recorderRocker.lowerStart,Math.max(0,rocker.width-11),recorderRocker.laneHeight)
+                ];
+            }
             dockSeat: deck.screen && deck.recorderControlsReady
                 ? Qt.rect(deck.screen.x + deck.margins.left + rightSidePanel.x,
                           deck.screen.y + deck.dragScreenTop + rightSidePanel.y,
@@ -3930,11 +4031,16 @@ PanelWindow {
         id: opticalNativeHost
         active: deck.pxNativeDetachAvailable && deck.opticalNativeHostRequested
         onStatusChanged: if (status === Loader.Error) deck.opticalDetached = false
-        sourceComponent: MediaDeckPxNativeDetachWindow {
+        sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Optical"
             bareChassis: true
             dockOccluders: deck.sidecarDockOccluders
-            moveGrip: opticalHousing.nativeMoveGrip
+            upperBand: Math.ceil(deck.usbReceptacleHeight) + 2
+            rightBand: Math.ceil(6 * deck.sharedJackScale) + 2
+            moveGrip: {
+                const g = opticalHousing.nativeMoveGrip;
+                return Qt.rect(g.x,g.y + faceTop,g.width,g.height);
+            }
             dockSeat: deck.screen && opticalMotion.ready && opticalReveal.visible
                 ? Qt.rect(deck.screen.x + deck.margins.left + opticalReveal.x + opticalBoard.x,
                           deck.screen.y + deck.dragScreenTop + opticalReveal.y + deck.usbReceptacleHeight,
@@ -4013,21 +4119,47 @@ PanelWindow {
         }
     }
 
-    // Hardware stays at chassis coordinates; the layer edges reveal it.
+    // Docked hardware clips at the Hi-Fi edge. Moving the real mount keeps
+    // its painted collar and routing identity in the same optical position.
     Item {
+        id: mixerHardwareClip
         x: deckFrame.x + deckFrame.width
         width: Math.max(0, deck.width - x)
         height: deck.height
         clip: true
         z: 1
-        Item { id: mixerHardwareOrigin; x: -parent.x }
+
     }
     Item {
+        id: mixerHardwareOrigin
+        parent: deck.px6NativeHardware ?? mixerHardwareClip
+        x: deck.px6NativeHardware ? -deck.mixerChassisOrigin : -parent.x
+        y: deck.px6NativeHardware ? px6NativeHost.item.faceTop - sideMixerReveal.y : 0
+    }
+    Item {
+        id: mixerUnderbodyOrigin
+        parent: deck.px6NativeHardware ?? deck.contentItem
+        x: deck.px6NativeHardware ? -deck.mixerChassisOrigin : 0
+        y: deck.px6NativeHardware ? px6NativeHost.item.faceTop - sideMixerReveal.y : 0
+    }
+    Item {
+        id: recorderHardwareClip
         width: Math.max(0, deckFrame.x)
         height: deck.height
         clip: true
         z: 1
-        Item { id: recorderHardwareOrigin }
+    }
+    Item {
+        id: recorderHardwareOrigin
+        parent: deck.px7NativeHardware ?? recorderHardwareClip
+        x: deck.px7NativeHardware ? px7NativeHost.item.leftBand - deck.recorderCaseOrigin : 0
+        y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
+    }
+    Item {
+        id: recorderUnderbodyOrigin
+        parent: deck.px7NativeHardware ?? deck.contentItem
+        x: deck.px7NativeHardware ? px7NativeHost.item.leftBand - deck.recorderCaseOrigin : 0
+        y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
     }
 
     // Keep the hanging modules on the same moving mounts, but below the
@@ -4037,10 +4169,11 @@ PanelWindow {
     // the sidecar to finish opening.
     SidecarSpeakerModule {
         id: recorderHangingSpeaker
+        parent: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
         levelLight: deck.px7PlaybackSocketLevel
         objectName: "mediaDeckPx7SpeakerModule"
         z: -0.2
-        socketMount: deck.contentItem
+        socketMount: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
         socketForeground: deck.recorderControlsReady
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0)
             + deck.rightSidePanelWidth - width - Math.round(deck.rightSidePanelWidth * 0.075)
@@ -4048,9 +4181,10 @@ PanelWindow {
         // but must never push the socket or its input area up over the chassis.
         mountY: rightSidePanel.y + rightSidePanel.height
         y: mountY
-        height: Math.max(0, Math.min(deck.speakerModuleHeight, deck.speakerScreenBottom - mountY - 2))
+        height: deck.px7Detached ? deck.speakerModuleHeight
+            : Math.max(0, Math.min(deck.speakerModuleHeight, deck.speakerScreenBottom - mountY - 2))
         visible: rightSidePanel.active && rightSidePanel.status === Loader.Ready && height >= 13
-        dragAvailable: deck.recorderControlsReady
+        dragAvailable: deck.recorderControlsReady && deck.px7SocketPublished()
         pickerAvailable: dragAvailable && !rightSidePanel.item?.transport?.scrubbing
         pickerLabel: "Choose the PX-7 saved-take playback output"
         hitName: "mediaDeckPx7SpeakerDrag"
@@ -4061,19 +4195,21 @@ PanelWindow {
 
     SidecarSpeakerModule {
         id: mixerHangingSpeaker
+        parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         levelLight: deck.px6ChannelSurface?.speakerSocketLevel ?? "idle"
         objectName: "mediaDeckPx6SpeakerModule"
         z: -0.2
-        socketMount: deck.contentItem
+        socketMount: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         socketForeground: deck.mixerControlsReady
         x: deck.mixerChassisOrigin + Math.round(deck.sideMixerWidth * 0.075)
         // Seat at the painted bottom seam; a compact screen may shorten the body,
         // but must never push the socket or its input area up over the chassis.
         mountY: sideMixerReveal.y + sideMixerReveal.height
         y: mountY
-        height: Math.max(0, Math.min(deck.speakerModuleHeight, deck.speakerScreenBottom - mountY - 2))
+        height: deck.px6Detached ? deck.speakerModuleHeight
+            : Math.max(0, Math.min(deck.speakerModuleHeight, deck.speakerScreenBottom - mountY - 2))
         visible: sideMixerReveal.active && sideMixerReveal.status === Loader.Ready && height >= 13
-        dragAvailable: deck.mixerControlsReady
+        dragAvailable: deck.mixerControlsReady && deck.px6SocketPublished()
         pickerLabel: deck.px6ChannelSurface?.exactRecorderInput
             ? "PX-6 speaker module (assigned mixer output)" : "PX-6 speaker module (mixer output not connected)"
         hitName: "mediaDeckPx6SpeakerDrag"
@@ -4084,6 +4220,7 @@ PanelWindow {
     // selectors. The existing top REC/LIB input and bottom speaker remain.
     MixerBottomOutputCollar {
         id: mixerAuxOut
+        parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         patchId: "px6:aux-out"
         objectName: "mediaDeckPx6AuxOutSocket"
         accessibleLabel: "PX-6 AUX OUT"
@@ -4091,6 +4228,7 @@ PanelWindow {
     }
     MixerBottomOutputCollar {
         id: mixerCueOut
+        parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         patchId: "px6:cue-out"
         objectName: "mediaDeckPx6CueOutSocket"
         accessibleLabel: "PX-6 CUE OUT"
@@ -4099,6 +4237,7 @@ PanelWindow {
 
     MixerBottomOutputCollar {
         id: mixerMixOut
+        parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         patchId: "px6:main-mix-out"
         objectName: "mediaDeckPx6MainMixOutSocket"
         accessibleLabel: "PX-6 MAIN MIX OUT"
@@ -4111,7 +4250,7 @@ PanelWindow {
         required property int channelIndex
         readonly property bool speakerClear: x + (width - deck.speakerModuleWidth) / 2
                 >= mixerHangingSpeaker.x + mixerHangingSpeaker.width
-            && y + paintedBottomLip + deck.speakerModuleHeight + 1 <= deck.speakerScreenBottom
+            && (deck.px6Detached || y + paintedBottomLip + deck.speakerModuleHeight + 1 <= deck.speakerScreenBottom)
         width: deck.mixerJackPaintWidth
         portScale: deck.sharedJackScale
         x: deck.mixerChassisOrigin + deck.mixerJackFirstCenter
@@ -4119,8 +4258,8 @@ PanelWindow {
         y: mixerHangingSpeaker.mountY
         z: deck.mixerControlsReady ? 1 : -.2
         visible: mixerTopJack.visible
-            && x + width / 2 - 11 * mixerTopJack.scaleFactor >= deckFrame.x + deckFrame.width
-            && y + height <= deck.speakerScreenBottom
+            && (deck.px6Detached || (x + width / 2 - 11 * mixerTopJack.scaleFactor >= deckFrame.x + deckFrame.width
+                && y + height <= deck.speakerScreenBottom))
         Accessible.role: Accessible.Graphic
         Accessible.name: accessibleLabel
     }
@@ -4280,6 +4419,7 @@ PanelWindow {
 
     RecorderModeKey {
         id: recorderLiveModeKey
+        parent: deck.px7NativeHardware ? recorderHardwareOrigin : deck.contentItem
         objectName: "mediaDeckRecorderLiveModeKey"
         capName: "mediaDeckRecorderLiveModeCap"
         shadowName: "mediaDeckPx7LiveModeContactShadow"
@@ -4635,18 +4775,19 @@ PanelWindow {
         replayOwner: receiverReplayPatch
         liveMode: deck.recorderLiveMode
         speakerAttached: !deck.unpluggedJacks[mixerHangingSpeaker.objectName]
-        homePainted: recorderTopJack.visible && deck.menuOpen
-            && recorderTopJack.x + recorderTopJack.width / 2 < deckFrame.x
+        readonly property var replayPoint: deck.outputSocketPoint(recorderTopJack,
+            recorderTopJack.width / 2, recorderTopJack.height)
+        homePainted: recorderTopJack.visible && deck.menuOpen && !!replayPoint
+            && (deck.px7Detached || recorderTopJack.x + recorderTopJack.width / 2 < deckFrame.x)
         homeRow: ({
             id:initialSocket, home:firstId, angle:180, role:"out", painted:homePainted,
             visible:homePainted && deck.recorderControlsReady,
-            point:Qt.point(deck.margins.left + recorderTopJack.x + recorderTopJack.width / 2,
-                deck.dragScreenTop + recorderTopJack.y + recorderTopJack.height),
+            point:replayPoint ?? Qt.point(-1,-1),
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
-            coveredContact:deck.menuOpen && !homePainted
-                ? deck.localRetreatPoint(Qt.point(deck.margins.left + recorderTopJack.x + recorderTopJack.width / 2,
-                    deck.dragScreenTop + recorderTopJack.y + recorderTopJack.height)) : null,
-            launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:dockSide(false)
+            coveredContact:deck.menuOpen && !deck.px7Detached && !homePainted && replayPoint
+                ? deck.localRetreatPoint(replayPoint) : null,
+            launcherOwner: deck.px7Detached ? null : deck.internalCordLauncherOwner,
+            closedLauncherRect:dockSide(false)
         })
         secondHomeRow: {
             const mount = deck.mixerSourcePlugItems[4];
@@ -4734,7 +4875,7 @@ PanelWindow {
         // Sit above the chassis paint, with the bottom lip at its top seam.
         y: sideMixerReveal.y - height + .15
         visible: mixerTopJack.visible && !!sideMixerReveal.item
-            && x >= deckFrame.x + deckFrame.width && y + deck.dragScreenTop >= 0
+            && (deck.px6Detached || (x >= deckFrame.x + deckFrame.width && y + deck.dragScreenTop >= 0))
             && x + width + 3 <= deck.mixerChassisOrigin + deck.mixerJackFirstCenter
                 - 11 * deck.sharedJackScale
     }
@@ -4758,11 +4899,7 @@ PanelWindow {
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
-            .concat(deck.opticalCanOpen ? [{
-                key:"optical:usb-c",kind:"usb-c",visible:deck.opticalOpen && opticalMotion.ready,
-                seat:Qt.point(deck.margins.left + opticalReveal.x + opticalBoard.x + opticalUsbC.x + opticalUsbC.width / 2,
-                    deck.dragScreenTop + opticalReveal.y + opticalBoard.y + opticalUsbC.y + .7), angle:180
-            }] : [])
+            .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -4772,11 +4909,18 @@ PanelWindow {
             return axis?.x > .5 ? -90 : axis?.x < -.5 ? 90 : axis?.y > .5 ? 0 : 180;
         }
     }
+    function opticalUsbPort() {
+        const point = outputSocketPoint(opticalUsbC,opticalUsbC.width / 2,.7);
+        return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalOpen && opticalMotion.ready,
+            seat:point ?? Qt.point(-1,-1),angle:180};
+    }
     function digitalCordPort(socket, key) {
-        return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible, launcherFace: deck.closedCordLauncherFace,
-            launcherOwner: deck.internalCordLauncherOwner,
-            seat: Qt.point(deck.margins.left + socket.x + socket.width / 2,
-                deck.dragScreenTop + socket.y + .7)};
+        const actual = outputSocketPoint(socket, socket.width / 2, .7);
+        const detached = key === "px6" ? px6Detached : px7Detached;
+        return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible && !!actual,
+            launcherFace: detached ? null : deck.closedCordLauncherFace,
+            launcherOwner: detached ? null : deck.internalCordLauncherOwner,
+            seat: actual ?? Qt.point(-1,-1)};
     }
     MediaDeckUsbCLead {
         cordId: "stock-px-usbc"
@@ -4848,6 +4992,7 @@ PanelWindow {
 
     Item {
         id: recorderRocker
+        parent: deck.px7NativeHardware ? recorderHardwareOrigin : deck.contentItem
         objectName: "mediaDeckRecorderRocker"
         readonly property real pivotX: width - 12.5
         readonly property real pivotY: height / 2
@@ -4962,7 +5107,7 @@ PanelWindow {
             // Only the exposed part of the recorder can show its engravings.
             // Allow their original vertical overhang without painting over Hi-Fi.
             y: -32
-            width: Math.max(0, deckFrame.x - recorderRocker.x)
+            width: deck.px7Detached ? recorderRocker.width : Math.max(0, deckFrame.x - recorderRocker.x)
             height: recorderRocker.height + 64
             clip: true
         }
@@ -7807,14 +7952,21 @@ PanelWindow {
                 }
             }
 
+            Item {
+                id: opticalAccessoryMount
+                parent: deck.opticalNativeHardware ?? opticalBoard
+                y: deck.opticalNativeHardware ? opticalNativeHost.item.faceTop - deck.usbReceptacleHeight : 0
+            }
             MediaDeckUsbCReceptacle {
                 id: opticalUsbC
+                parent: opticalAccessoryMount
                 objectName: "mediaDeckOpticalUsbC"
                 deviceLabel: "Optical sidecar"
                 x: 15; y: .15
             }
             MediaDeckJackSocket {
                 id: opticalLineOut
+                parent: opticalAccessoryMount
                 objectName: "mediaDeckOpticalLineOut"
                 x: opticalBoard.width - 1
                 y: opticalBoard.height * .68 - height / 2

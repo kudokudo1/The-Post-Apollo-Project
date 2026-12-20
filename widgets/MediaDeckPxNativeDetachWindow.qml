@@ -23,6 +23,7 @@ FloatingWindow {
     property bool initialPlacementPending: false
     property var observedNativeBody: null
     property var nativeBodyFromWitness: witness => witness
+    property var nativeStartBody: () => null
     property var moveTicket: null
     property bool lostPointer: false
     property bool returned: false
@@ -53,6 +54,14 @@ FloatingWindow {
         cancelTracking();
         if (canTrackNativeDock) {
             moveTicket = {serial: ++gestureSerial, output: screen.name, seat: dockSeat};
+            // Accessory hosts already have a fresh exact body before the
+            // physical grab. Preserve that evidence when the first process
+            // launched during a short return runs only after it reaches dock.
+            const start = nativeStartBody();
+            if (start?.output === moveTicket.output && start.width === dockSeat.width
+                    && start.height === dockSeat.height && Number.isInteger(start.id)
+                    && Math.max(Math.abs(start.x-dockSeat.x),Math.abs(start.y-dockSeat.y)) >= 30)
+                witnessId = start.id;
             dockDeadline.restart();
         }
         if (!startSystemMove()) {

@@ -15067,7 +15067,7 @@ PanelWindow {
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: "EMP Remote IS"
+                            label: "EMP / REMOTE / IS"
                             objectName: "mediaDeckChooseEmpress"
                             Accessible.name: "Use Empress to control an MPRIS player"
                             labelFontSizeMode: Text.HorizontalFit
@@ -15087,7 +15087,10 @@ PanelWindow {
                             objectName: "mediaDeckChooseDiscovery"
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: "DISCOVERY"
+                            label: discoveryPane.displayName.toUpperCase()
+                            Accessible.name: discoveryPane.displayName
+                            labelFontSizeMode: Text.HorizontalFit
+                            labelMinimumPixelSize: 8
                             labelPixelSize: 10
                             selected: modeRow.discovering
                             idleFillColor: deck.plasticMaterial.base

@@ -229,7 +229,7 @@ Item {
             showLabel: !favoriteMode && !String(modeIcon).length
             Accessible.role: Accessible.Button
             Accessible.name: modeName
-            Accessible.description: bay.discovery ? "Cycle the Discovery source" : "Cycle the Hi-Fi browser source"
+            Accessible.description: bay.discovery ? "Cycle the " + bay.discovery.displayName + " source" : "Cycle the Hi-Fi browser source"
             Binding {
                 when: sourceKey.semanticMode
                 sourceKey.idleContentGlowColor: sourceKey.modeLight
@@ -610,7 +610,7 @@ Item {
                 autoScroll: true
                 maximumLength: 120
                 activeFocusOnTab: visible && !readOnly
-                Accessible.name: bay.discovery?.directory ? "Filter Discovery sources" : "Discovery search"
+                Accessible.name: bay.discovery?.directory ? "Filter " + bay.discovery.displayName + " sources" : (bay.discovery?.displayName ?? "") + " search"
                 onTextEdited: if (bay.discovery) bay.discovery.query = text
                 onAccepted: if (bay.discovery) bay.discovery.search()
             }
@@ -637,7 +637,7 @@ Item {
                 visible: bay.searchPowered && (bay.discovery ? (!discoveryInput.text.length && !discoveryInput.activeFocus)
                     : bay.outputMode || (bay.deckHost.catalogSource === "favorites" || bay.deckHost.libraryFavoritesView)
                     || (!searchInput.text.length && !searchInput.activeFocus))
-                text: bay.discovery ? (bay.discovery.directory ? "FILTER DISCOVERY SOURCES"
+                text: bay.discovery ? (bay.discovery.directory ? "FILTER " + bay.discovery.displayName.toUpperCase() + " SOURCES"
                     : "ARTIST / TRACK / GENRE")
                     : bay.outputMode ? "OUTPUT / MOVE TO CHOOSE"
                     : bay.queueMode ? "QUEUE / SCROLL TO CHOOSE"
@@ -873,10 +873,10 @@ Item {
                         Accessible.name: {
                             const key = modelData.key;
                             if (bay.discovery && key === "X") return bay.discovery.officialTrack
-                                ? "Open official Discovery track page" : "Open official Discovery provider site";
-                            if (bay.discovery && key === "Y") return "Download selected Discovery track";
-                            if (bay.discovery && key === "A") return "Choose highlighted Discovery provider";
-                            if (bay.discovery && key === "B") return "Back from Discovery view";
+                                ? "Open official track page" : "Open official provider site";
+                            if (bay.discovery && key === "Y") return "Download selected track";
+                            if (bay.discovery && key === "A") return "Choose highlighted provider";
+                            if (bay.discovery && key === "B") return "Back from " + bay.discovery.displayName;
                             if (bay.outputMode)
                                 return key === "B" ? "Back from Hi-Fi Output" : "Choose highlighted output";
                             if (bay.queueMode)

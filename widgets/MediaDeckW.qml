@@ -14872,6 +14872,8 @@ PanelWindow {
 
     MediaDeckTrayWifiAntenna {
         id: contextWifiAntenna
+        workScreen: deck.screen
+        workMouth: deck.outputSocketPoint(contextWifiAntenna,mouthLocalX,mouthLocalY)
         enforcementReady: true
         ownedAccessReady: deck.hifiInternetReady
         readonly property var nativeOwner: deck.contextNativeOwner

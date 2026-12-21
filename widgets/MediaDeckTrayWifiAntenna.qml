@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Wayland
 import Quickshell.Networking
 import "../components"
 
@@ -12,6 +14,22 @@ Item {
     property real supportDepth: 0
     property var material: null
     property bool statusOpen: false
+    property var workScreen: null
+    property var workMouth: null
+    readonly property real mouthLocalX: width + (radioSwitch.mouth.x - 40) * pocket.scale
+    readonly property real mouthLocalY: height / 2 + (radioSwitch.mouth.y - 32) * pocket.scale
+    readonly property bool workspaceArt: !!workScreen && !!workMouth && attachedToHiFi
+    property var looseNose: null
+    property var looseScreen: null
+    function parkOnOutput(x, y) {
+        const room = 4 + 58 * pocket.scale;
+        return Qt.point(Math.max(room, Math.min(workScreen.width - room, x)),
+                        Math.max(room, Math.min(workScreen.height - room, y)));
+    }
+    function pointNearMouth(p) {
+        return !!p && !!workMouth && Math.hypot(p.x-workMouth.x,p.y-workMouth.y)
+            <= Math.max(5, 8*pocket.scale);
+    }
     // Wired only once the actual Hi-Fi request owners enforce this state.
     // Networking is *read-only* here: never set the computer's Wi-Fi.
     property bool enforcementReady: false
@@ -23,12 +41,12 @@ Item {
     property real elbowSweep: -9
     property real elbowPitch: 0
     function aimElbow(sweep, pitch) {
-        elbowPitch = Math.max(0, Math.min(76, pitch));
-        // Clamp the projected chrome to the actual 40-unit mounting pocket.
-        const reach = Math.max(1, 55 * Math.cos(elbowPitch * Math.PI / 180));
-        const leftStop = Math.asin(Math.min(1, 21 / reach)) * 180 / Math.PI;
-        const rightStop = Math.asin(Math.min(1, 11 / reach)) * 180 / Math.PI;
-        elbowSweep = Math.max(-Math.min(68, leftStop), Math.min(Math.min(58, rightStop), sweep));
+        elbowPitch = Math.max(-180, Math.min(180, pitch));
+        if (workspaceArt) {
+            elbowSweep = Math.max(-180, Math.min(180, sweep));
+            return;
+        }
+        elbowSweep = Math.max(-23, Math.min(12, sweep));
     }
     property bool antennaSeated: true
     readonly property bool internetIntentEnabled: enforcementReady && attachedToHiFi
@@ -65,6 +83,10 @@ Item {
     }
     function unplugAntenna() {
         if (!controlsReady || !antennaSeated) return;
+        if (workspaceArt) {
+            looseScreen = workScreen;
+            looseNose = parkOnOutput(workMouth.x - 16 * pocket.scale, workMouth.y);
+        }
         antennaSeated = false;
         closeStatus();
     }
@@ -85,6 +107,131 @@ Item {
         visible: antenna.supportDepth > 0
         color: antenna.material?.recess ?? "#302539"
         border.color: antenna.material?.edge ?? "#675b70"
+    }
+
+    // Paint the rigid assembly on the correct output, not in the clipped
+    // socket pocket. Only the mast/coupler silhouette accepts input.
+    PanelWindow {
+        id: workspace
+        screen: antenna.workScreen
+        visible: antenna.workspaceArt && antenna.controlsReady
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        focusable: false
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        readonly property point nose: antenna.antennaSeated || antenna.looseScreen !== screen
+            ? (antenna.workMouth ?? Qt.point(-100,-100)) : (antenna.looseNose ?? antenna.workMouth)
+        readonly property real artScale: pocket.scale
+        readonly property point hinge: Qt.point(nose.x + (25-radioSwitch.mouth.x)*artScale,
+                                               nose.y + (56-radioSwitch.mouth.y)*artScale)
+        readonly property real radians: antenna.elbowSweep*Math.PI/180
+        readonly property point mastTip: Qt.point(hinge.x + Math.sin(radians)*55*artScale,
+                                                  hinge.y - Math.cos(radians)*55*artScale)
+        // Narrow segmented input strip follows the rotated shaft. Avoid a
+        // bounding square that would swallow clicks through an angled mast.
+        component MastGripRegion: Region {
+            required property int band
+            readonly property real t: band / 8
+            x: Math.floor(workspace.hinge.x + (workspace.mastTip.x-workspace.hinge.x)*t - 5)
+            y: Math.floor(workspace.hinge.y + (workspace.mastTip.y-workspace.hinge.y)*t - 5)
+            width: 10
+            height: 10
+            intersection: Intersection.Combine
+        }
+        mask: Region {
+            MastGripRegion { band: 0 }
+            MastGripRegion { band: 1 }
+            MastGripRegion { band: 2 }
+            MastGripRegion { band: 3 }
+            MastGripRegion { band: 4 }
+            MastGripRegion { band: 5 }
+            MastGripRegion { band: 6 }
+            MastGripRegion { band: 7 }
+            MastGripRegion { band: 8 }
+            Region {
+                x: Math.floor(workspace.nose.x-14*workspace.artScale)
+                y: Math.floor(workspace.nose.y-6*workspace.artScale)
+                width: Math.ceil(13*workspace.artScale)
+                height: Math.ceil(12*workspace.artScale)
+                intersection: Intersection.Combine
+            }
+        }
+        MouseArea {
+            id: workspaceGrip
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+            hoverEnabled: true
+            preventStealing: true
+            property point pickup
+            property point pickupNose
+            property real pickupSweep
+            property bool pickupRaised
+            property bool moved: false
+            property int gesture: 0 // 1 loose, 2 decide, 3 hinge, 4 telescope
+            property real preview: -1
+            function overAssembly(p) {
+                const m = mastForm.mapFromItem(workspaceGrip,p.x,p.y);
+                if (m.x >= -3 && m.x <= mastForm.width+3 && m.y >= mastForm.headY-4 && m.y <= mastForm.height+3) return m.y <= 32 ? 2 : 3;
+                const n = movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
+                return n.x >= 19 && n.x <= radioSwitch.mouth.x-1 && Math.abs(n.y-56)<=7 ? 3 : 0;
+            }
+            onPressed: mouse => {
+                const part=overAssembly(Qt.point(mouse.x,mouse.y));
+                if (!part) { mouse.accepted=false; return; }
+                pickup=Qt.point(mouse.x,mouse.y); pickupNose=workspace.nose;
+                pickupSweep=antenna.elbowSweep; pickupRaised=antenna.shaftRaised;
+                moved=false; preview=-1;
+                gesture=mouse.button !== Qt.LeftButton ? 0 : antenna.antennaSeated ? part : 1;
+            }
+            function update(mouse) {
+                const dx=mouse.x-pickup.x, dy=mouse.y-pickup.y;
+                if (!gesture || !moved && Math.hypot(dx,dy)<5) return;
+                moved=true;
+                if (gesture===1) {
+                    const desired=Qt.point(pickupNose.x+dx,pickupNose.y+dy);
+                    // Keep the actual port reachable near the viewport edge.
+                    antenna.looseScreen=workspace.screen;
+                    antenna.looseNose=antenna.pointNearMouth(desired) ? desired : antenna.parkOnOutput(desired.x,desired.y);
+                    return;
+                }
+                const angle=pickupSweep*Math.PI/180;
+                const axial=dx*Math.sin(angle)-dy*Math.cos(angle);
+                const lateral=dx*Math.cos(angle)+dy*Math.sin(angle);
+                if (gesture===2) {
+                    if (Math.abs(axial)>=Math.max(5,Math.abs(lateral)*1.28)) gesture=4;
+                    else if (Math.abs(lateral)>=Math.max(5,Math.abs(axial)*1.28)) gesture=3;
+                }
+                if (gesture===3) antenna.aimElbow(Math.atan2(mouse.x-workspace.hinge.x,
+                    workspace.hinge.y-mouse.y)*180/Math.PI,0);
+                if (gesture===4) {
+                    const travel=axial*(pickupRaised?-1:1);
+                    const t=Math.max(0,Math.min(1,(travel-3)/Math.max(1,13*workspace.artScale-3)));
+                    preview=pickupRaised?1-t:t;
+                }
+            }
+            onPositionChanged: mouse => { if (pressed) update(mouse); }
+            onReleased: mouse => {
+                update(mouse);
+                if (gesture===1 && moved && antenna.pointNearMouth(antenna.looseNose))
+                    radioSwitch.seatAt(radioSwitch.mouth);
+                if (gesture===4 && preview>=0 && Math.abs(preview-(pickupRaised?1:0))>=.38)
+                    antenna.setShaftRaised(!pickupRaised);
+                gesture=0; preview=-1;
+            }
+            onCanceled: { gesture=0; preview=-1; moved=true; }
+            onClicked: mouse => {
+                if (moved) return;
+                if (mouse.button===Qt.MiddleButton) antenna.setShaftRaised(false);
+                else if (mouse.button===Qt.RightButton) antenna.unplugAntenna();
+            }
+            onWheel: wheel => {
+                wheel.accepted=antenna.antennaSeated && wheel.angleDelta.y!==0
+                    && !!overAssembly(Qt.point(wheel.x,wheel.y));
+                if (wheel.accepted) antenna.setShaftRaised(wheel.angleDelta.y>0);
+            }
+        }
     }
 
     MouseArea {
@@ -118,6 +265,7 @@ Item {
             return p.x >= mouth.x + 1 && p.x <= 40 && Math.abs(p.y-mouth.y) <= 5;
         }
         function gripAt(x,y) {
+            if (antenna.workspaceArt) return 0;
             const mast = mastForm.mapFromItem(radioSwitch,x,y);
             if (mast.x >= -3 && mast.x <= mastForm.width+3
                     && mast.y >= mastForm.headY-4 && mast.y <= mastForm.height+3)
@@ -266,10 +414,15 @@ Item {
                 id: movingAssembly
                 // The wall ring above never moves. Pull the complete plug,
                 // elbow and shaft out as one assembly, retaining mast state.
-                anchors.fill: parent
+                parent: antenna.workspaceArt ? workspaceGrip : pocket
+                width: 40; height: 64
+                transformOrigin: Item.TopLeft
+                scale: antenna.workspaceArt ? workspace.artScale : 1
+                x: antenna.workspaceArt ? workspace.nose.x-radioSwitch.mouth.x*scale : 0
+                y: antenna.workspaceArt ? workspace.nose.y-radioSwitch.mouth.y*scale : 0
                 transform: Translate {
-                    x: radioSwitch.grab === 4 ? radioSwitch.looseDrag.x : antenna.antennaSeated ? 0 : -4
-                    y: radioSwitch.grab === 4 ? radioSwitch.looseDrag.y : 0
+                    x: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.x : antenna.antennaSeated ? 0 : -4
+                    y: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.y : 0
                     Behavior on x {
                         enabled: radioSwitch.grab !== 4
                         NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
@@ -290,15 +443,11 @@ Item {
                     x: 21.25; y: 1; width: 7.5; height: 55
                     transformOrigin: Item.Bottom
                     rotation: antenna.elbowSweep
-                    transform: Scale {
-                        origin.x: mastForm.width/2
-                        origin.y: mastForm.height
-                        yScale: Math.cos(antenna.elbowPitch * Math.PI / 180)
-                    }
                     // The two nested silver tubes share one centerline. A drag
                     // moves the upper tube and disk, not the fixed L joint.
-                    property real headY: radioSwitch.shaftPreview >= 0
-                        ? 14 - 13*radioSwitch.shaftPreview : antenna.shaftRaised ? 1 : 14
+                    readonly property real shaftPreview: antenna.workspaceArt ? workspaceGrip.preview : radioSwitch.shaftPreview
+                    property real headY: shaftPreview >= 0
+                        ? 14 - 13*shaftPreview : antenna.shaftRaised ? 1 : 14
                     Behavior on headY {
                         enabled: radioSwitch.grab !== 3
                         NumberAnimation { duration: 150; easing.type: Easing.OutCubic }

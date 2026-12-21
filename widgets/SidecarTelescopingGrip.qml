@@ -6,6 +6,13 @@ MouseArea {
     id: grip
     required property real travelLimit
     required property string moduleName
+    property real sideLimit: 0
+    property real requestedSide: 0
+    property real previewSide: -1
+    readonly property real side: clampSide(previewSide >= 0 ? previewSide : requestedSide)
+    function clampSide(value) { return Math.round(Math.max(0,Math.min(sideLimit,value))); }
+    property real pressX: 0
+    property real pressSide: 0
     property real requestedTravel: 0
     property real previewTravel: -1
     readonly property real travel: clamp(previewTravel >= 0 ? previewTravel : requestedTravel)
@@ -21,12 +28,15 @@ MouseArea {
     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
     Accessible.role: Accessible.Slider
     Accessible.name: moduleName + " attached rail extension"
-    Accessible.description: "Drag the collar down or up. The primary rail stays attached."
+    Accessible.description: "Drag the collar to move the module. The primary rail stays attached."
     function clamp(value) { return Math.round(Math.max(0,Math.min(travelLimit,value))); }
     function sceneY(mouse) { return mapToItem(null,mouse.x,mouse.y).y; }
+    function sceneX(mouse) { return mapToItem(null,mouse.x,mouse.y).x; }
     function update(mouse) {
         const dy = sceneY(mouse) - pressY;
-        if (!moved && Math.abs(dy) < 5) return;
+        const dx = sideLimit > 0 ? sceneX(mouse) - pressX : 0;
+        if (!moved && Math.hypot(dx,dy) < 5) return;
+        previewSide = clampSide(pressSide + dx);
         moved = true;
         previewTravel = clamp(pressTravel + dy);
     }
@@ -34,24 +44,31 @@ MouseArea {
     Keys.onUpPressed: requestedTravel = clamp(travel - 8)
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Home) {
+            requestedSide = 0;
             requestedTravel = 0;
             event.accepted = true;
         }
     }
-    onPressed: mouse => {
+    function beginDrag(mouse) {
+        pressX = sceneX(mouse);
+        pressSide = side;
         pressY = sceneY(mouse);
         pressTravel = travel;
         moved = false;
     }
     onPositionChanged: mouse => { if (pressed) update(mouse); }
-    onReleased: mouse => {
+    function finishDrag(mouse) {
         update(mouse);
-        if (moved) requestedTravel = previewTravel;
+        if (moved) { requestedTravel = previewTravel; requestedSide = previewSide; }
+        previewSide = -1;
         previewTravel = -1;
         moved = false;
     }
-    onCanceled: { previewTravel = -1; moved = false; }
-    onEnabledChanged: if (!enabled) { previewTravel = -1; moved = false; }
+    function cancelDrag() { previewTravel = -1; previewSide = -1; moved = false; }
+    onPressed: mouse => beginDrag(mouse)
+    onReleased: mouse => finishDrag(mouse)
+    onCanceled: cancelDrag()
+    onEnabledChanged: if (!enabled) cancelDrag()
     Rectangle {
         anchors.fill: parent
         radius: 2

@@ -3392,7 +3392,11 @@ PanelWindow {
         : Math.max(instrumentOutputPadding, Math.min(idealPx2Left,
             shadowOutputWidth - px2PaintedWithLever - instrumentOutputPadding))
     readonly property real keyboardInstrumentLeft: keyboardLeftOnOutput - deckSurfaceOrigin
-    readonly property real px2PanelLeft: px2LeftOnOutput - deckSurfaceOrigin
+    readonly property real px2HomePanelLeft: px2LeftOnOutput - deckSurfaceOrigin
+    readonly property real px2PanelLeft: px2HomePanelLeft
+        + (!px2Detached && px2Showing ? px2RailGrip.side : 0)
+    readonly property real px2ConnectedSideLimit: Math.max(0, Math.min(96,
+        Math.floor(shadowOutputWidth - instrumentOutputPadding - px2LeftOnOutput - px2PanelWidth)))
 
     readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
         && keyboardPaintedWithLever + 2 * instrumentOutputPadding <= shadowOutputWidth
@@ -15115,39 +15119,46 @@ PanelWindow {
         readonly property int groupWidth: mainSpan + rodGap + smallSpan
         property real entrance: deckFrame.y + deckFrame.height
         property real extension: 0
+        property real side: 0
+        readonly property real verticalSpan: Math.max(0, socketBottom - y)
+        readonly property real armExtension: Math.max(extension, height - verticalSpan + extension)
         readonly property real socketBottom: controller.y + 4
         property real receivingWidth: controller.width
         readonly property real controllerRight: controller.x + receivingWidth
-        readonly property bool seats: x >= controller.x + 3
-            && x + width <= controllerRight - 3
+        readonly property bool seats: x + side >= controller.x + 3
+            && x + side + width <= controllerRight - 3
         z: deckFrame.z - .2
         x: Math.round(rootCenter - groupWidth / 2)
         y: entrance - deck.nativeDockGuideProfile.contact
         width: groupWidth
-        height: Math.max(0, socketBottom - y)
+        height: Math.hypot(verticalSpan, side)
+        transform: Rotation {
+            origin.x: joint.groupWidth / 2
+            angle: -Math.atan2(joint.side, joint.verticalSpan) * 180 / Math.PI
+        }
         visible: dockedOpen && seats && socketBottom > entrance
         KeyboardGuide {
             width: joint.mainSpan
-            height: Math.max(0,joint.height-joint.extension)
+            height: Math.max(0,joint.height-joint.armExtension)
         }
         KeyboardGuide {
             companion: true
             x: joint.mainSpan + joint.rodGap
             width: joint.smallSpan
-            height: Math.max(0,joint.height-joint.extension)
+            height: Math.max(0,joint.height-joint.armExtension)
         }
         KeyboardGuide {
-            visible: joint.extension > 0
+            visible: joint.armExtension > 0
             x: 1
-            y: Math.max(0,joint.height-joint.extension-5)
+            y: Math.max(0,joint.height-joint.armExtension-5)
             width: Math.max(1,joint.mainSpan-2)
             height: joint.height-y
         }
         KeyboardGuide {
-            visible: joint.extension > 0
+            visible: joint.armExtension > 0
             companion: true
             x: joint.mainSpan + joint.rodGap + 1
-            y: Math.max(0,joint.height-joint.extension-5)
+            y: Math.max(0,joint.height-joint.armExtension-5)
             width: 1
             height: joint.height-y
         }
@@ -15166,6 +15177,7 @@ PanelWindow {
         id: px2PrimaryDock
         objectName: "mediaDeckPx2PrimaryHiFiDock"
         extension: px2RailGrip.travel
+        side: px2RailGrip.side
         controller: px2Panel
         // Outside the Hi-Fi speaker, but inside the chassis wall.
         rootCenter: deckFrame.x + deckFrame.width / 2 + 38
@@ -15192,7 +15204,7 @@ PanelWindow {
         readonly property real leftEdge: mixerHangingSpeaker.x + mixerHangingSpeaker.width + 4
         readonly property real rightEdge: mixerAuxOut.x - 3
         rootCenter: (leftEdge + rightEdge) / 2
-        dockedOpen: deck.px2Showing && !deck.px2Detached && px2RailGrip.travel === 0 && deck.mixerControlsReady
+        dockedOpen: deck.px2Showing && !deck.px2Detached && px2RailGrip.travel === 0 && px2RailGrip.side === 0 && deck.mixerControlsReady
             && !deck.px6Detached && rightEdge - leftEdge >= width + 2
     }
     SidecarTelescopingGrip {
@@ -15212,12 +15224,13 @@ PanelWindow {
         id: px2RailGrip
         objectName: "mediaDeckPx2TelescopingGrip"
         moduleName: "PX-2"
-        x: px2PrimaryDock.x + (px2PrimaryDock.width-width)/2
+        x: px2PrimaryDock.x + px2RailGrip.side + (px2PrimaryDock.width-width)/2
         y: px2Panel.y - height - 1
         z: deckFrame.z + .2
+        sideLimit: deck.px2ConnectedSideLimit
         travelLimit: deck.lowerRailTravelLimit(deck.px2HomeDockY,deck.px2PanelHeight,
             deck.px1HomeDockY,deck.keyboardPreviewFits)
-        visible: px2PrimaryDock.visible && travelLimit > 0
+        visible: px2PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0)
             && deck.px2HomeDockY-height-1 >= px2Tab.y + px2Tab.height + 2
         enabled: visible && !plugDragLayer.owner
     }

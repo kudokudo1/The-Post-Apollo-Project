@@ -7574,6 +7574,33 @@ PanelWindow {
         px7MouthNotice="";
         clearPx7LooseProjection();
     }
+    function px7PhysicalEjectTicket() {
+        // Cassette custody wins even if the current cassette cannot eject.
+        if (px7MagazineStage || px7MagazineAdmission || px7MagazineTapes.length || px7Cassette.awaitingFeed)
+            return px7MagazineCanEject && px7MagazineSelection
+                ? {mode:"cassette", receipt:px7MagazineSelection} : null;
+        const menu=px7TopMenu;
+        if (!menuOpen || !rightSidePanelOpen || !recorderControlsReady
+                || !recorderTakeBrowserOpen || px7TapeRackView || !menu
+                || !menu.visible || menu.lidRaised || !menu.glassSettled || menu.closeStackPending
+                || menu.tapeReelBusy() || !menu.canBrowse || menu.slide < 1
+                || recorderInputPickerOpen || recorderOutputPickerOpen || px7TopEmpty
+                || px7TopHover || px7TopLanding || px7MiniDisc.hasCart || !px7TopIdle()) return null;
+        const seated=px7TopSeat;
+        const receipt=seated ?? menu.visibleTopReceipt;
+        if (!receipt || !["take","mini-cdr","data-cdr"].includes(receipt.kind)
+                || !px7TopFits(receipt)) return null;
+        return {mode:seated ? "seated" : "front",receipt,menu,entry:menu.frontEntry};
+    }
+    function executePx7PhysicalEject(pressed) {
+        const current=px7PhysicalEjectTicket();
+        if (!pressed || !current || pressed.mode!==current.mode
+                || pressed.receipt!==current.receipt || pressed.menu!==current.menu
+                || pressed.entry!==current.entry) return false;
+        if (current.mode==="cassette") return ejectPx7MagazineCassette();
+        if (current.mode==="seated") return current.menu.ejectSeatedExact(current.receipt);
+        return current.menu.ejectFront(current.entry,current.receipt);
+    }
     function ejectPx7MagazineCassette() {
         if (!px7MagazineCanEject) return false;
         const tape=px7MagazineSelection, front=px7CassetteAtMouth;
@@ -12674,11 +12701,20 @@ PanelWindow {
             labelPixelSize: Math.max(9,Math.floor(width*.58))
             contentPadding: 0
             plasticMaterial: deckFrame.managedHeaderPlasticMaterial
-            available: deck.px7MagazineCanEject
+            readonly property var ejectTarget: deck.px7PhysicalEjectTicket()
+            property var pressedTarget: null
+            available: !!ejectTarget
             Accessible.role: Accessible.Button
-            Accessible.name: "Eject cassette"+(deck.px7MagazineSelection ? " "+deck.px7MagazineSelection.label : "")
-            Accessible.onPressAction: deck.ejectPx7MagazineCassette()
-            onLeftClicked: deck.ejectPx7MagazineCassette()
+            Accessible.name: ejectTarget?.mode === "cassette"
+                ? "Eject cassette " + ejectTarget.receipt.label
+                : ejectTarget ? "Eject current CD" : "Eject"
+            Accessible.onPressAction: deck.executePx7PhysicalEject(ejectTarget)
+            onPressStateChanged: down => { if (down) pressedTarget = ejectTarget; }
+            onLeftClicked: {
+                const exact=pressedTarget;
+                pressedTarget=null;
+                deck.executePx7PhysicalEject(exact);
+            }
         }
 
         Canvas {

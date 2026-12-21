@@ -43,6 +43,9 @@ ShellRoot {
    const pages=["managedSoulInformation","tesseractMenu","managedPrismInformation"].map(witness.n);
    const shown=pages.filter(page=>page?.visible);
    if (!tray || !source || !back) return;
+   const headerClose=witness.n("managedHeaderClose");
+   const browserA=witness.n("mediaDeckBrowserSelectKey");
+   const browserB=witness.n("mediaDeckBrowserBackKey");
    const openers=["mediaDeckContextTrayOpener","mediaDeckReceiverBayKey","mediaDeckSideMixerKey","mediaDeckRightPanelKey"].map(witness.n);
    const video=witness.n("mediaDeckTinyVideo");
    if(openers.some(item=>!item)) return;
@@ -62,6 +65,16 @@ ShellRoot {
        "mediaDeckContextThumbstick","mediaDeckControlTraySizeTrack"];
      const hardware=names.map(witness.n);
      witness.require(!witness.n("mediaDeckContextTrayRootModes") && source.interactive,"physical Source clearance");
+     witness.require(browserA && browserB && headerClose, "main deck cap family wasn't mounted");
+     const starA=witness.find(browserA,"mediaDeckSelectStarEngraving");
+     const starTray=witness.find(hardware[0],"mediaDeckSelectStarEngraving");
+     witness.require(starA?.available && starTray?.available && starA.symbol==="four-point-star"
+       && starTray.symbol===starA.symbol && !browserA.showLabel && !hardware[0].showLabel,"A legends are not shared native stars");
+     witness.require(browserB.label===headerClose.label&&back.label===headerClose.label
+       && browserB.showLabel&&back.showLabel,"B does not share the actual Close dagger");
+     witness.require(browserA.label==="A"&&hardware[0].label==="A"
+       && browserA.circularMoldedFace&&browserB.circularMoldedFace
+       && hardware[0].circularMoldedFace&&back.circularMoldedFace,"existing cap mechanics changed");
      witness.require(hardware.every(item=>item && item.visible),"hardware hidden");
      witness.require(hardware[0].width===42&&hardware[1].width===33&&hardware[5].width===27,"hardware sizing");
      const box=source.mapToItem(hardware[0].parent,0,0);

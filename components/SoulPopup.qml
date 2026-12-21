@@ -13,16 +13,28 @@ Rectangle {
     // key event escapes to the widget or another pop-up owner.
     property var trayLocalScroller: null
     property var trayManagementChild: () => null
-    readonly property Item trayChildSurface: trayManagementChild()
+    property bool trayLocalTextSize: false
+    property bool traySoulContextEnabled: false
+    property bool trayGuidePage: false
+    property Item trayHelpViewport: null
+    property bool traySoulHelpOpen: false
+    readonly property var traySoulGuide: traySoulContextEnabled ? PrismContext.soulGuide(displayedPrismPage) : null
+    readonly property Item trayChildSurface: (traySoulLoader.item?.visible ? traySoulLoader.item : null)
+        || trayManagementChild()
         || (prismHelpLoader.item?.visible ? prismHelpLoader.item : null)
     readonly property Item trayActiveSurface: trayChildSurface?.trayActiveSurface ?? root
     property int trayActionIndex: -1
     readonly property var trayActions: {
         const actions = [];
-        if (!prismHelpOpen && displayedPrismPage?.key !== "limits")
+        if (trayGuidePage) return actions;
+        if (!prismHelpOpen && !traySoulHelpOpen && displayedPrismPage?.key !== "limits")
             actions.push({kind:"prism", label:"Prism help", key:prism, invoke: () => { root.prismHelpOpen = true; }});
+        if (traySoulGuide && !traySoulHelpOpen)
+            actions.push({kind:"soul", label:"About this Prism page", invoke: () => { root.traySoulHelpOpen = true; }});
         if (headerManagementEnabled && !headerManagementOpen)
             actions.push({kind:"tesseract", label:"Manage this surface", key:cube, invoke: () => root.headerManagementRequested()});
+        else if (trayLocalTextSize && !traySoulHelpOpen)
+            actions.push({kind:"tesseract", label:"Cycle Soul text size", key:cube, invoke: () => root.cycleSize()});
         return actions;
     }
     readonly property var traySelectedAction: trayActions[trayActionIndex] ?? null
@@ -83,12 +95,19 @@ Rectangle {
         ? Math.max(prismHelpLoader.y + prismHelpLoader.height,
                    prismHelpLoader.item.prismDescendantExtent) : 0
     function closePrismHelp() {
+        if (traySoulHelpOpen) {
+            traySoulHelpOpen = false;
+            return true;
+        }
         if (!prismHelpOpen) return false;
         if (visible && prismHelpLoader.item && prismHelpLoader.item.closePrismHelp()) return true;
         prismHelpOpen = false;
         return true;
     }
-    onVisibleChanged: if (!visible) closePrismHelp()
+    onVisibleChanged: if (!visible) {
+        traySoulHelpOpen = false;
+        closePrismHelp();
+    }
     property string title: "SOUL // INFORMATION"
     property int titleFormat: Text.PlainText
     property color titleColor: Colors.yellow
@@ -121,7 +140,7 @@ Rectangle {
         : sizeLevel === 1 ? Math.max(minimumReadableHeight, availableHeight * 0.78)
         : Math.max(minimumReadableHeight, Math.min(naturalHeight, availableHeight * 0.55))))
     visible: contextActive && open && height > 0
-    color: embeddedViewport ? "transparent" : Colors.black
+    color: trayGuidePage ? Colors.dark : embeddedViewport ? "transparent" : Colors.black
     border.color: Colors.yellow
     border.width: embeddedViewport ? 0 : 1
     clip: true
@@ -162,7 +181,8 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26
                 height: 26
-                available: root.visible
+                available: root.visible && !root.trayGuidePage
+                    && (!root.traySoulContextEnabled || root.displayedPrismPage?.key !== "limits")
                 selected: root.prismHelpOpen || root.traySelectedAction?.key === prism
                 onLeftClicked: root.prismHelpOpen = !root.prismHelpOpen
             }
@@ -171,7 +191,9 @@ Rectangle {
                 objectName: root.resizeObjectName
                 width: root.headerManagementEnabled ? 36 : 26
                 anchors.verticalCenter: parent.verticalCenter
-                Accessible.name: root.headerManagementEnabled ? "Manage this surface" : "Cycle information size"
+                Accessible.name: root.headerManagementEnabled ? "Manage this surface"
+                    : root.trayLocalTextSize ? "Cycle Soul text size" : "Cycle information size"
+                available: !root.trayGuidePage
                 managementEnabled: root.headerManagementEnabled
                 selected: root.headerManagementOpen || root.traySelectedAction?.key === cube
                 selectedFillColor: root.headerManagementEnabled ? Colors.black : Colors.yellow
@@ -228,7 +250,7 @@ Rectangle {
             width: Math.max(0, root.width - 2 * root.inset)
             height: Math.max(0, root.height - y - root.inset)
             active: root.visible && !!root.displayedPrismPage
-            visible: active && !root.prismHelpOpen
+            visible: active && !root.prismHelpOpen && !root.traySoulHelpOpen
             sourceComponent: Component {
                 Flickable {
                     id: reading
@@ -377,11 +399,35 @@ Rectangle {
                 child.prismStackTop = Qt.binding(() => prismHelpLoader.y);
                 child.maximumHeight = Qt.binding(() => prismHelpLoader.height);
                 child.trayBackOwnsClose = Qt.binding(() => root.trayBackOwnsClose);
+                child.traySoulContextEnabled = Qt.binding(() => root.traySoulContextEnabled);
+                child.trayHelpViewport = Qt.binding(() => root.trayHelpViewport);
                 child.contextActive = Qt.binding(() => root.visible);
                 child.open = true;
                 child.prismStackViewport.revealHeader(prismHelpLoader.y, child.prismHeaderClearance);
             }
             onStatusChanged: if (status === Loader.Error) root.prismHelpOpen = false
+        },
+        Loader {
+            id: traySoulLoader
+            objectName: "contextualPrismSoulHelp"
+            // The helper owns the same fixed glass as its logical Prism
+            // parent, even when the parent is a node in the overflow stack.
+            parent: root.trayHelpViewport || root
+            anchors.fill: parent
+            z: 700
+            active: root.visible && root.traySoulHelpOpen && !!root.traySoulGuide
+            source: active ? Qt.resolvedUrl("SoulPopup.qml") : ""
+            onLoaded: {
+                item.title = "SOUL // PRISM";
+                item.titleColor = Colors.yellow;
+                item.trayGuidePage = true;
+                item.trayBackOwnsClose = true;
+                item.embeddedViewport = true;
+                item.maximumHeight = Qt.binding(() => traySoulLoader.height);
+                item.prismPage = Qt.binding(() => root.traySoulGuide);
+                item.open = true;
+            }
+            onStatusChanged: if (status === Loader.Error) root.traySoulHelpOpen = false
         },
         Connections {
             target: prismHelpLoader.item

@@ -7,6 +7,7 @@ MouseArea {
     required property real travelLimit
     required property string moduleName
     property real sideLimit: 0
+    property int sideDirection: 1
     property real requestedSide: 0
     property real previewSide: -1
     readonly property real side: clampSide(previewSide >= 0 ? previewSide : requestedSide)
@@ -34,7 +35,7 @@ MouseArea {
     function sceneX(mouse) { return mapToItem(null,mouse.x,mouse.y).x; }
     function update(mouse) {
         const dy = sceneY(mouse) - pressY;
-        const dx = sideLimit > 0 ? sceneX(mouse) - pressX : 0;
+        const dx = sideLimit > 0 ? (sceneX(mouse) - pressX) * sideDirection : 0;
         if (!moved && Math.hypot(dx,dy) < 5) return;
         previewSide = clampSide(pressSide + dx);
         moved = true;

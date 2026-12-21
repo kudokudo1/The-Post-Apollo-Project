@@ -1,6 +1,7 @@
 import "../components/Px7FormatExamples.js" as Px7Examples
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
+import "MediaDeckConnectedRail.js" as ConnectedRail
 import "MediaDeckInstrumentShape.js" as InstrumentShape
 import "ShelfMediaSlotPolicy.js" as ShelfTop
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
@@ -3391,12 +3392,16 @@ PanelWindow {
     readonly property real px2LeftOnOutput: instrumentPairFits ? idealPx2Left
         : Math.max(instrumentOutputPadding, Math.min(idealPx2Left,
             shadowOutputWidth - px2PaintedWithLever - instrumentOutputPadding))
-    readonly property real keyboardInstrumentLeft: keyboardLeftOnOutput - deckSurfaceOrigin
+    readonly property real keyboardHomeInstrumentLeft: keyboardLeftOnOutput - deckSurfaceOrigin
+    readonly property real keyboardInstrumentLeft: keyboardHomeInstrumentLeft
+        - (!px1Detached && keyboardShowing ? px1RailGrip.side : 0)
     readonly property real px2HomePanelLeft: px2LeftOnOutput - deckSurfaceOrigin
     readonly property real px2PanelLeft: px2HomePanelLeft
         + (!px2Detached && px2Showing ? px2RailGrip.side : 0)
-    readonly property real px2ConnectedSideLimit: Math.max(0, Math.min(96,
-        Math.floor(shadowOutputWidth - instrumentOutputPadding - px2LeftOnOutput - px2PanelWidth)))
+    readonly property real px1ConnectedSideLimit: ConnectedRail.outwardLimit(keyboardLeftOnOutput,
+        keyboardHomeInstrumentLeft, keyboardPaintedWithLever, shadowOutputWidth, instrumentOutputPadding, -1, 96)
+    readonly property real px2ConnectedSideLimit: ConnectedRail.outwardLimit(px2LeftOnOutput,
+        px2HomePanelLeft, px2PaintedWithLever, shadowOutputWidth, instrumentOutputPadding, 1, 96)
 
     readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
         && keyboardPaintedWithLever + 2 * instrumentOutputPadding <= shadowOutputWidth
@@ -3433,9 +3438,9 @@ PanelWindow {
     }
     readonly property real px1HomeDockY: keyboardTop + keyboardTab.height
     readonly property real px2HomeDockY: px2Top + px2Tab.height
-    readonly property real lowerKeyboardRight: keyboardInstrumentLeft + keyboardPaintedWithLever
-    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PaintedWithLever + 2
-        && lowerKeyboardRight + 2 > px2PanelLeft
+    readonly property real lowerKeyboardRight: keyboardHomeInstrumentLeft + keyboardPaintedWithLever
+    readonly property bool lowerRailLanesOverlap: keyboardHomeInstrumentLeft < px2HomePanelLeft + px2PaintedWithLever + 2
+        && lowerKeyboardRight + 2 > px2HomePanelLeft
     function lowerRailTravelLimit(home, height, peerHome, reservePeer) {
         // An upper, overlapping rail must stop before the other module's
         // home seat, even if that lower module is currently tucked/extended.
@@ -15121,7 +15126,8 @@ PanelWindow {
         property real extension: 0
         property real side: 0
         readonly property real verticalSpan: Math.max(0, socketBottom - y)
-        readonly property real armExtension: Math.max(extension, height - verticalSpan + extension)
+        readonly property var arm: ConnectedRail.frame(side, verticalSpan)
+        readonly property real armExtension: extension + arm.addedLength
         readonly property real socketBottom: controller.y + 4
         property real receivingWidth: controller.width
         readonly property real controllerRight: controller.x + receivingWidth
@@ -15131,10 +15137,10 @@ PanelWindow {
         x: Math.round(rootCenter - groupWidth / 2)
         y: entrance - deck.nativeDockGuideProfile.contact
         width: groupWidth
-        height: Math.hypot(verticalSpan, side)
+        height: arm.length
         transform: Rotation {
             origin.x: joint.groupWidth / 2
-            angle: -Math.atan2(joint.side, joint.verticalSpan) * 180 / Math.PI
+            angle: joint.arm.angle
         }
         visible: dockedOpen && seats && socketBottom > entrance
         KeyboardGuide {
@@ -15167,6 +15173,7 @@ PanelWindow {
         id: px1PrimaryDock
         objectName: "mediaDeckPx1PrimaryHiFiDock"
         extension: px1RailGrip.travel
+        side: -px1RailGrip.side
         controller: keyboardPreview
         receivingWidth: deck.keyboardPaintedCaseWidth
         // PX-1's wide bed extends left; its inward shoulder faces the deck.
@@ -15194,7 +15201,7 @@ PanelWindow {
         readonly property real leftEdge: deck.recorderCaseOrigin + 8
         readonly property real rightEdge: px7Cassette.x - 3
         rootCenter: (leftEdge + rightEdge) / 2
-        dockedOpen: deck.keyboardShowing && !deck.px1Detached && px1RailGrip.travel === 0 && deck.recorderControlsReady
+        dockedOpen: deck.keyboardShowing && !deck.px1Detached && px1RailGrip.travel === 0 && px1RailGrip.side === 0 && deck.recorderControlsReady
             && !deck.px7Detached && rightEdge - leftEdge >= width + 2
     }
     LowerInstrumentDock {
@@ -15211,12 +15218,14 @@ PanelWindow {
         id: px1RailGrip
         objectName: "mediaDeckPx1TelescopingGrip"
         moduleName: "PX-1"
-        x: px1PrimaryDock.x + (px1PrimaryDock.width-width)/2
+        x: px1PrimaryDock.x - px1RailGrip.side + (px1PrimaryDock.width-width)/2
         y: keyboardPreview.y - height - 1
         z: deckFrame.z + .2
+        sideDirection: -1
+        sideLimit: deck.px1ConnectedSideLimit
         travelLimit: deck.lowerRailTravelLimit(deck.px1HomeDockY,deck.keyboardInstrumentHeight,
             deck.px2HomeDockY,deck.px2BodyFits)
-        visible: px1PrimaryDock.visible && travelLimit > 0
+        visible: px1PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0)
             && deck.px1HomeDockY-height-1 >= keyboardTab.y + keyboardTab.height + 2
         enabled: visible && !plugDragLayer.owner && !(keyboardPreview.item?.heldNote ?? false)
     }

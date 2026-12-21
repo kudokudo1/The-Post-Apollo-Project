@@ -121,10 +121,10 @@ Item {
             && Disc.isDataPlay(portable.token)
             && Disc.entrance(portable.token,portable.pose,opticalPortOnOutput);
     }
-    function returnOptical(cart, mouth, exit) {
+    function returnOptical(cart, mouth, exit, stagedY) {
         if (!Disc.isDataPlay(cart)) return false;
         const x=mouth.x-cart.width/2;
-        return portable.park(cart,Qt.point(x,exit),Qt.point(x,mouth.y-cart.height+5));
+        return portable.park(cart,Qt.point(x,exit),Qt.point(x,Number.isFinite(stagedY) ? stagedY : mouth.y-cart.height+5));
     }
     function canSeat() {
         return ready && mechanismClear && transportIdle && !pending && !loaded
@@ -249,6 +249,8 @@ Item {
         payloadArtwork:portableArt
         cassetteCutouts:false
         mediaNoun:"PX-7 audio cartridge"
+        mountedAccessibleName: reader.loaded ? "PX-7 cartridge. Right-click to eject."
+            : "PX-7 MiniDisc slot. Left-click for a real blank MiniDisc, right-click to import compatible cartridge audio."
         onPoseDragged: {
             reader.opticalPreview=reader.canSeatOptical();
             acceptsSeat=reader.opticalPreview || reader.canSeat();

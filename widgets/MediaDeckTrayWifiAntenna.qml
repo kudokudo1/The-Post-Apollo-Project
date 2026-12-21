@@ -8,6 +8,9 @@ Item {
     objectName: "mediaDeckTrayWifiAntenna"
     required property bool controlsReady
     property Item controlsHost: null
+    property real controlsLeft: -1
+    property real controlsTop: 27
+    property real supportDepth: 0
     property var material: null
     property bool statusOpen: false
     // Wired only once the actual Hi-Fi request owners enforce this state.
@@ -62,6 +65,22 @@ Item {
     }
     onControlsReadyChanged: if (!controlsReady) closeStatus()
     onControlsHostChanged: closeStatus()
+
+    // Only used when the parked sidewall is against the desktop edge.
+    // This short backing flange physically joins the collar to the tray
+    // pocket; it carries no extra input region.
+    Rectangle {
+        objectName: "mediaDeckWifiParkingFlange"
+        readonly property real artScale: Math.min(antenna.width/40,antenna.height/64)
+        x: antenna.width - antenna.supportDepth
+        y: antenna.height/2 + 24*artScale - height/2
+        width: antenna.supportDepth + 3
+        height: Math.max(8,12*artScale)
+        radius: 2
+        visible: antenna.supportDepth > 0
+        color: antenna.material?.recess ?? "#302539"
+        border.color: antenna.material?.edge ?? "#675b70"
+    }
 
     MouseArea {
         id: radioSwitch
@@ -432,8 +451,8 @@ Item {
         id: statusSheet
         objectName: "mediaDeckTrayWifiStatus"
         parent: antenna.controlsHost ?? antenna
-        x: Math.round((parent.width-width)/2)
-        y: 27
+        x: antenna.controlsLeft >= 0 ? antenna.controlsLeft : Math.round((parent.width-width)/2)
+        y: antenna.controlsTop
         width: Math.min(254, parent.width - 16)
         height: 119
         z: 50

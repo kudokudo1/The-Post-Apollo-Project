@@ -12,6 +12,9 @@ PanelWindow {
     property Component payloadArtwork: null
     property bool cassetteCutouts: true
     property string mediaNoun: "PX-7 cassette"
+    property string mountedAccessibleName: mediaNoun + (mountedMiddleClick
+        ? ". Middle-click to feed a staged cassette, or right-click to eject."
+        : ". Pull to remove, slide in to seat, or right-click to eject.")
     property var output: null
     property var parkedOutput: null
     property bool warm: false
@@ -32,6 +35,7 @@ PanelWindow {
     property point departureFrom
     property point departureTo
     property real departureProgress: 1
+    property real upwardDepartureCut: -1
     onDepartureProgressChanged: {
         position = Qt.point(departureFrom.x+(departureTo.x-departureFrom.x)*departureProgress,
             departureFrom.y+(departureTo.y-departureFrom.y)*departureProgress);
@@ -40,6 +44,7 @@ PanelWindow {
         id: cassetteDepart
         target: window; property: "departureProgress"; from: 0; to: 1
         duration: 240; easing.type:Easing.OutCubic
+        onFinished:window.upwardDepartureCut=-1
     }
     property bool acceptsSeat: false
     readonly property rect pose: Qt.rect(position.x,position.y,token?.width ?? 0,token?.height ?? 0)
@@ -80,11 +85,12 @@ PanelWindow {
         transferring = false;
         poseReleased(commit);
     }
-    function park(payload, at, from = null) {
+    function park(payload, at, from = null, upwardCut = -1) {
         if (token || !output || !receiptValid(payload) || ![at.x,at.y].every(Number.isFinite)
                 || at.x < 0 || at.y < 0 || at.x+payload.width > output.width
                 || at.y+payload.height > output.height) return false;
         cassetteDepart.stop();
+        upwardDepartureCut = Number.isFinite(upwardCut) && upwardCut>=0 && from ? upwardCut : -1;
         parkedOutput = output;
         position = at;
         token = payload;
@@ -103,6 +109,7 @@ PanelWindow {
                 || to.x<0 || to.y<0 || to.x+token.width>parkedOutput.width
                 || to.y+token.height>parkedOutput.height) return false;
         cassetteDepart.stop();
+        upwardDepartureCut = -1;
         receiving=mountedProjection=acceptsSeat=false;
         departureFrom=from;
         departureTo=to;
@@ -114,6 +121,7 @@ PanelWindow {
     function retire(expected) {
         if (token !== expected) return false;
         token = null;
+        upwardDepartureCut=-1;
         acceptsSeat = mountedProjection = receiving = false;
         return true;
     }
@@ -126,7 +134,7 @@ PanelWindow {
         property real inset: 0
         x: Math.ceil(window.pose.x+inset)
         y: Math.floor(window.pose.y+bandY)
-        width: !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
+        width: window.upwardDepartureCut<0 && !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
             ? Math.max(0,Math.floor(window.pose.width-2*inset)) : 0
         height: width > 0 ? Math.ceil(bandHeight) : 0
         intersection: Intersection.Combine
@@ -167,9 +175,7 @@ PanelWindow {
             | (window.mountedMiddleClick ? Qt.MiddleButton : Qt.NoButton)
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        Accessible.name: window.mediaNoun + (window.mountedMiddleClick
-            ? ". Middle-click to feed a staged cassette, or right-click to eject."
-            : ". Pull to remove, slide in to seat, or right-click to eject.")
+        Accessible.name: window.mountedAccessibleName
         property point gestureStart
         property bool gestureMoved: false
         onPressed: mouse => {
@@ -201,12 +207,21 @@ PanelWindow {
         x: window.pose.x; y: window.pose.y
         width: window.pose.width; height: window.pose.height
         opacity: window.mountedProjection ? 0 : 1
-        MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
-        Loader { anchors.fill: parent; sourceComponent: window.token ? window.payloadArtwork : null }
+        Item {
+            width:parent.width
+            height:window.upwardDepartureCut>=0
+                ? Math.max(0,Math.min(article.height,window.upwardDepartureCut-article.y)) : article.height
+            clip:window.upwardDepartureCut>=0
+            MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
+            Loader {
+                width:article.width; height:article.height
+                sourceComponent:window.token ? window.payloadArtwork : null
+            }
+        }
         MouseArea {
             id: grip
             anchors.fill: parent
-            enabled: !window.transferring && !window.receiving
+            enabled: window.upwardDepartureCut<0 && !window.transferring && !window.receiving
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor

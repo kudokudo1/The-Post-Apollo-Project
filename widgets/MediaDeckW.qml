@@ -77,7 +77,7 @@ PanelWindow {
     }
     function setOutSelectedOpticalCatalog(request = null, coverPng = "") {
         const candidate=opticalLibraryDisc, mouth=opticalCartridgeMouth();
-        if (!candidate || !mouth || opticalCartridgePacket || opticalCartridgeCdHover
+        if (!candidate || !mouth || opticalCartridgePacket || opticalCartridgeStaged || opticalCartridgeCdHover
                 || bayCassettePreview?.which==="OPTICAL" || bayCassetteAdmission?.target?.which==="OPTICAL"
                 || opticalEjectStage || opticalAudioIntent || opticalDiscPickup.landing
                 || opticalDiscPickup.awaitingSeat || !ownedMpd.permittedRoute || ownedMpd.errorText
@@ -3251,12 +3251,12 @@ PanelWindow {
     readonly property real keyboardSpan: keyboardPlanRight - keyboardPlanLeft
     readonly property real keyboardNormalTop: reservedReceiverChassisHeight + castTop + 1
     readonly property real keyboardUsableBottom: shadowOutputHeight - dragScreenTop - 4
-    // Reserve the painted hanging speaker and the complete travel of a
-    // real available cassette. An empty bay isn't a full record-depth hole.
+    // Keep the lower instrument dock fixed while a cartridge is prepared,
+    // seated, moved into the magazine, or ejected. The legal exit envelope
+    // belongs to the bay, not to the current cartridge receipt.
     readonly property real keyboardEjectClearTop: rightSidePanelCanOpen ? Math.max(
         keyboardNormalTop + Math.ceil(speakerModuleHeight) + 12,
-        recorderFullTapeRoom && !px7Cassette.transferred
-            ? Math.ceil(px7Cassette.y + px7Cassette.height) + 8 : 0,
+        recorderCassetteExitBottom > 0 ? Math.ceil(recorderCassetteExitBottom) + 8 : 0,
         px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y + px7MiniDisc.height) + 8 : 0)
         : keyboardNormalTop
     // Same future mount, whether the upper sidecars happen to be open today.
@@ -3300,7 +3300,7 @@ PanelWindow {
     readonly property bool keyboardDirectSeat: keyboardSeatWidth >= 400
     readonly property real keyboardTop: keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop
     readonly property real keyboardReservedExitWidth: rightSidePanelCanOpen
-        ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderTapeLeft + px7Cassette.tapeWidth)) + 6 : 0
+        ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderCassetteExitRight)) + 6 : 0
     readonly property real keyboardInstrumentWidth: keyboardDirectSeat ? keyboardSeatWidth : Math.min(
         Math.max(0, keyboardFitSpan - keyboardReservedExitWidth),
         Math.max(0, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
@@ -3360,12 +3360,24 @@ PanelWindow {
         px1Detached = false;
         if (pendingNativeDockMap === "px1") pendingNativeDockMap = "";
     }
-    readonly property real px1DockY: keyboardTop + keyboardTab.height
-    readonly property real px2DockY: px2Top + px2Tab.height
+    readonly property real px1HomeDockY: keyboardTop + keyboardTab.height
+    readonly property real px2HomeDockY: px2Top + px2Tab.height
+    readonly property real lowerKeyboardRight: keyboardInstrumentLeft + keyboardPaintedWithLever
+    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PanelWidth + 2
+        && lowerKeyboardRight + 2 > px2PanelLeft
+    function lowerRailTravelLimit(home, height, peerHome, reservePeer) {
+        // An upper, overlapping rail must stop before the other module's
+        // home seat, even if that lower module is currently tucked/extended.
+        const peerStop = reservePeer && lowerRailLanesOverlap && home < peerHome
+            ? peerHome - 22 : keyboardUsableBottom;
+        return Math.max(0, Math.min(136, Math.floor(Math.min(keyboardUsableBottom,peerStop) - home - height)));
+    }
+    readonly property real px1DockY: px1HomeDockY + (!px1Detached && keyboardShowing ? px1RailGrip.travel : 0)
+    readonly property real px2DockY: px2HomeDockY + (!px2Detached && px2Showing ? px2RailGrip.travel : 0)
     implicitWidth: Math.max(normalSurfaceWidth, px2Showing && !px2Detached ? Math.ceil(px2PanelLeft + px2PanelWidth) : 0,
         keyboardShowing && !px1Detached ? Math.ceil(keyboardInstrumentLeft + keyboardPaintedWithLever) : 0)
-    implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2Top + px2Tab.height
-        + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? keyboardTop + keyboardTab.height
+    implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2DockY
+        + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? px1DockY
         + (keyboardShowing ? keyboardInstrumentHeight : 0) : 0)
     mask: Region {
         x: deck.framePaintLeft
@@ -3404,10 +3416,22 @@ PanelWindow {
             intersection: Intersection.Combine
         }
         Region {
-            x: deck.keyboardInstrumentLeft; y: deck.keyboardTop + keyboardTab.height
+            x: deck.keyboardInstrumentLeft; y: deck.px1DockY
             width: deck.keyboardShowing && !deck.px1Detached
                 ? deck.keyboardInstrumentWidth + (keyboardPreview.item?.chassisExtension ?? 0) : 0
             height: deck.keyboardInstrumentHeight
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: px1RailGrip.x; y: px1RailGrip.y
+            width: px1RailGrip.enabled ? px1RailGrip.width : 0
+            height: px1RailGrip.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: px2RailGrip.x; y: px2RailGrip.y
+            width: px2RailGrip.enabled ? px2RailGrip.width : 0
+            height: px2RailGrip.height
             intersection: Intersection.Combine
         }
         Region {
@@ -3480,9 +3504,16 @@ PanelWindow {
         }
         Region {
             x: opticalSourceCartridge.x; y: opticalSourceCartridge.y
-            width: opticalSourceCartridge.visible && !!deck.opticalCartridgePacket ? opticalSourceCartridge.width : 0
+            width: opticalSourceCartridge.visible && !!opticalSourceCartridge.actionablePacket ? opticalSourceCartridge.width : 0
             height: opticalSourceCartridge.height
             intersection: Intersection.Combine
+        }
+        Region {
+            x:opticalSourceCartridge.x + (opticalSourceCartridge.width-opticalSourceCartridge.stagedWidth)/2
+            y:opticalSourceCartridge.y + opticalSourceCartridge.height
+            width:opticalSourceCartridge.visible && !!deck.opticalCartridgeStaged ? opticalSourceCartridge.stagedWidth : 0
+            height:opticalSourceCartridge.stagedHeight
+            intersection:Intersection.Combine
         }
         // An empty dock must not intercept the native nameplate below.
         // Restore the passive return surface only during a real native move.
@@ -4578,6 +4609,21 @@ PanelWindow {
             artwork:Qt.resolvedUrl("../assets/media/mp3-apollo-disc.svg"),diameter:d,coverPng:file.coverPng||""});
         return ejectedTakeDisc.issueShelfMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
     }
+    function setOutShelfCassette(proof, port) {
+        if (!proof || !/^[0-9]+:[0-9]+$/.test(proof.identity ?? "") || !port?.visible
+                || port.screen!==screen || shelfTopPacket) return "FOLDER OR SHELF SLOT NOT AVAILABLE";
+        if (px7LooseTape.token || px7LooseTape.transferring || px7LooseTape.receiving)
+            return "PUT AWAY THE LOOSE CASSETTE FIRST";
+        // Use Tape A's actual format transform, even if its loader is tucked.
+        const scale=loadedMp3Cassette.item?.fitScale
+            ?? Math.min(loadedMp3Cassette.width/280,loadedMp3Cassette.height/165);
+        const preview=PhysicalCassette.preview(proof.folder,scale);
+        const home=preview ? ShelfTop.ejectPosition(port,preview.width,preview.height) : null;
+        if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT FOR A FULL CASSETTE";
+        const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity);
+        return tape && px7LooseTape.park(tape,Qt.point(home.x,home.y),Qt.point(home.x,port.point.y),port.point.y)
+            ? "CASSETTE SET OUT / DRAG TO AN OPEN BAY" : "CASSETTE COULD NOT BE SET OUT";
+    }
     function returnShelfMedia(packet,port,position) {
         const exact=packet?.media;
         if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
@@ -4692,7 +4738,86 @@ PanelWindow {
     }
     readonly property bool opticalCartridgeReady: menuOpen && opticalOpen && opticalMotion.ready
         && !opticalDetached && opticalSourceCartridge.width >= 130 && !!screen
-    property var opticalCartridgePacket: null
+    property var opticalCartridgePacket: null // inserted bare CD or DataPlay
+    property var opticalCartridgeStaged: null
+    property var opticalCartridgeInserting: null
+    property var opticalCassetteMagazine: Object.freeze([])
+    property int opticalCassetteIndex: 0
+    readonly property int opticalCassetteLimit: 8
+    readonly property var opticalCassetteSelected: opticalCassetteMagazine[opticalCassetteIndex] ?? null
+    readonly property var opticalCartridgeDisplayed: opticalCartridgePacket ?? opticalCassetteSelected
+    readonly property string opticalCartridgeActionLabel: opticalCartridgeStaged
+        ? (opticalCartridgeInserting ? "LOADING " : "MIDDLE TO LOAD / RIGHT TO EJECT // ") + opticalCartridgeStaged.label
+        : opticalCartridgePacket ? opticalCartridgePacket.label + " / RIGHT TO EJECT"
+        : opticalCassetteSelected ? (opticalCassetteIndex+1)+"/"+opticalCassetteMagazine.length+" "+opticalCassetteSelected.label
+            + (opticalCassetteMagazine.length>1 ? " / LEFT NEXT" : " / RIGHT EJECT") : ""
+    function opticalCanStageCartridge(width,height) {
+        const p=opticalCartridgeMouth();
+        return p && !opticalCartridgeStaged && !opticalCartridgePacket && !opticalCartridgeInserting
+            && Number.isFinite(height) && height>0 && opticalSourceCartridge.acceptsWidth(width)
+            && p.x-width/2>=0 && p.x+width/2<=screen.width
+            && p.y+opticalSourceCartridge.height+7+height<=screen.height;
+    }
+    function stageOpticalCartridge(packet) {
+        if (!packet?.media || !opticalCanStageCartridge(packet.media.width,packet.media.height)) return false;
+        if (packet.kind==="tape" && (opticalCassetteMagazine.length>=opticalCassetteLimit
+                || opticalCassetteMagazine.some(t=>t.media.id===packet.media.id || t.media.folder===packet.media.folder))) return false;
+        opticalCartridgeStaged=Object.freeze(packet);
+        return true;
+    }
+    function insertOpticalCartridge(exact) {
+        if (!opticalCartridgeReady || opticalCartridgePacket || opticalCartridgeInserting || exact!==opticalCartridgeStaged)
+            return false;
+        if (exact.kind==="tape") {
+            if (opticalCassetteMagazine.length>=opticalCassetteLimit || opticalInsertProof.running) return false;
+            opticalInsertProof.packet=exact;
+            opticalInsertProof.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
+                "--verify-existing-identity",exact.media.folder]);
+        } else startOpticalCartridgeInsertion(exact);
+        return true;
+    }
+    function startOpticalCartridgeInsertion(exact) {
+        if (!opticalCartridgeReady || opticalCartridgePacket || opticalCartridgeInserting || exact!==opticalCartridgeStaged)
+            return;
+        opticalCartridgeInserting=exact;
+        opticalInsertMotion.restart();
+    }
+    function cycleOpticalCassette(exact) {
+        if (!opticalCartridgeStaged && !opticalCartridgePacket && exact===opticalCassetteSelected
+                && opticalCassetteMagazine.length>1)
+            opticalCassetteIndex=(opticalCassetteIndex+1)%opticalCassetteMagazine.length;
+    }
+    Process {
+        id:opticalInsertProof
+        property var packet:null
+        stdout:StdioCollector { id:opticalVerifiedFolder }
+        onExited: code => {
+            const exact=packet;
+            packet=null;
+            if (exact!==deck.opticalCartridgeStaged) return;
+            let proof=null;
+            try { if (code===0) proof=JSON.parse(opticalVerifiedFolder.text); } catch (_) {}
+            if (proof?.version===1 && proof.folder===exact.media.folder && proof.identity===exact.folderIdentity)
+                deck.startOpticalCartridgeInsertion(exact);
+            else opticalTakePort.notice="CASSETTE FOLDER UNAVAILABLE / NOT LOADED";
+        }
+    }
+    Timer {
+        id:opticalInsertMotion
+        interval:180
+        onTriggered: {
+            const exact=deck.opticalCartridgeInserting;
+            if (exact && exact===deck.opticalCartridgeStaged && deck.opticalCartridgeReady
+                    && !deck.opticalCartridgePacket) {
+                if (exact.kind==="tape") {
+                    deck.opticalCassetteIndex=deck.opticalCassetteMagazine.length;
+                    deck.opticalCassetteMagazine=Object.freeze(deck.opticalCassetteMagazine.concat([exact]));
+                } else deck.opticalCartridgePacket=exact;
+                deck.opticalCartridgeStaged=null;
+            }
+            deck.opticalCartridgeInserting=null;
+        }
+    }
     property var opticalCartridgeCdHover: null
     readonly property var opticalCartridgeDisc: opticalCartridgePacket?.kind === "cd"
         ? opticalCartridgePacket.media : null
@@ -4717,7 +4842,7 @@ PanelWindow {
     }
     function opticalCartridgeCdCandidate(source,disc,pointer) {
         const mouth=opticalCartridgeMouth();
-        if (!mouth || opticalCartridgePacket || bayCassetteAdmission?.target?.which==="OPTICAL"
+        if (!mouth || opticalCartridgePacket || opticalCartridgeStaged || bayCassetteAdmission?.target?.which==="OPTICAL"
                 || source.disc!==disc || source.parkedOutput!==screen || pointer.x<0 || pointer.y<0) return null;
         const d=source.parkedRect.width, offset=source.discGrabOffset;
         const label=opticalCartridgeCdLabel(disc);
@@ -4743,19 +4868,25 @@ PanelWindow {
     }
     function ejectOpticalCartridge(exact) {
         const mouth=opticalCartridgeMouth();
-        if (!mouth || !exact || exact!==opticalCartridgePacket) return false;
+        const staged=!!exact && exact===opticalCartridgeStaged;
+        const selected=!!exact && !opticalCartridgeStaged && !opticalCartridgePacket && exact===opticalCassetteSelected;
+        if (!mouth || !exact || opticalCartridgeInserting || (!staged && !selected && exact!==opticalCartridgePacket)) return false;
         const out=Qt.point(mouth.x,mouth.y+opticalSourceCartridge.height+7);
         if (exact.kind==="cd") {
             if (!ejectedTakeDisc.returnCartridge(exact,opticalDiscPileMouth())) return false;
         } else if (exact.kind==="tape") {
             const tape=exact.media;
-            const from=Qt.point(out.x-tape.width/2,mouth.y-tape.height+5);
+            const from=Qt.point(out.x-tape.width/2, staged ? mouth.y+opticalSourceCartridge.height-tape.height*.22 : mouth.y-tape.height+5);
             const to=Qt.point(from.x,out.y);
             if (!px7LooseTape.park(tape,to,from)) return false;
         } else if (exact.kind==="dataplay") {
-            if (!px7MiniDisc.returnOptical(exact.media,mouth,out.y)) return false;
+            if (!px7MiniDisc.returnOptical(exact.media,mouth,out.y,staged ? mouth.y+opticalSourceCartridge.height-exact.media.height*.22 : undefined)) return false;
         } else return false;
-        opticalCartridgePacket=null;
+        if (staged) opticalCartridgeStaged=null;
+        else if (selected) {
+            opticalCassetteMagazine=Object.freeze(opticalCassetteMagazine.filter(item=>item!==exact));
+            opticalCassetteIndex=Math.max(0,Math.min(opticalCassetteIndex,opticalCassetteMagazine.length-1));
+        } else opticalCartridgePacket=null;
         return true;
     }
     function updateOpticalDiscHover(source, disc, pointer, release) {
@@ -5304,9 +5435,13 @@ PanelWindow {
             return true;
         }
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
+            return parkFrontExact(Object.freeze({kind,ref,artwork,number,caption,diameter,identity}),exitPoint);
+        }
+        function parkFrontExact(receipt,exitPoint) {
             notice = "";
+            if (!Object.isFrozen(receipt) || !deck.px7TopFits(receipt)) return false;
             if (outOfStack.concat(deck.px7SeatedDiscs).some(
-                    disc => matches(disc,kind,ref,identity))) {
+                    disc => matches(disc,receipt.kind,receipt.ref,receipt.identity))) {
                 notice = "DISC ALREADY OUT OR SEATED";
                 return false;
             }
@@ -5316,8 +5451,8 @@ PanelWindow {
             }
             const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const plan=planDiscPile(surface,"px7",exitPoint,diameter);
-            if (!plan || !surface.launch(kind,ref,artwork,number,caption,exitPoint,diameter,identity,plan.center)) {
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
                 surface.destroy();
                 notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
@@ -6523,6 +6658,16 @@ PanelWindow {
     readonly property real recorderTapeFitScale: Math.max(0,
         Math.min(loadedMp3Cassette.item?.fitScale ?? 0,
             (recorderTapeRightLimit - recorderTapeMinimumLeft) / Math.max(1, px7Cassette.sourceBounds.width)))
+    // Admission allows up to .6 px beyond the nominal fit. The magazine can
+    // eject a cassette 20 px below the mouth (10 px loose gap + 10 px).
+    readonly property real recorderCassetteExitWidth: recorderTapeFitScale > 0
+        ? px7Cassette.sourceBounds.width * recorderTapeFitScale + .6 : 0
+    readonly property real recorderCassetteExitRight: recorderCassetteExitWidth > 0
+        ? Math.min(recorderTapeRightLimit + .25, recorderTapePreferredLeft + recorderCassetteExitWidth) : 0
+    readonly property real recorderCassetteExitBottom: recorderCassetteExitWidth > 0
+        ? Math.min(shadowOutputHeight - dragScreenTop - 2,
+            px7Cassette.y + 20 + recorderCassetteExitWidth * px7Cassette.sourceBounds.height
+                / Math.max(1, px7Cassette.sourceBounds.width)) : 0
     // The physical slit is visible even without a folder-backed cassette.
     // Keep its opening the same width as a tape would use at this fit.
     readonly property real recorderCassetteMouthWidth: px7Cassette.tapeWidth > 0 ? px7Cassette.tapeWidth
@@ -6606,8 +6751,10 @@ PanelWindow {
     function cassetteBayTarget(which, object) {
         if (which==="OPTICAL") {
             const mouth=opticalCartridgeMouth();
-            if (!mouth || opticalCartridgePacket || opticalCartridgeCdHover || !PhysicalCassette.valid(object)
-                    || px7LooseTape.parkedOutput!==screen || !opticalSourceCartridge.acceptsWidth(object.width))
+            if (!mouth || opticalCartridgeCdHover || !PhysicalCassette.valid(object)
+                    || px7LooseTape.parkedOutput!==screen || !opticalCanStageCartridge(object.width,object.height)
+                    || opticalCassetteMagazine.length>=opticalCassetteLimit
+                    || opticalCassetteMagazine.some(t=>t.media.id===object.id || t.media.folder===object.folder))
                 return null;
             return {which,rect:Qt.rect(mouth.x-object.width/2,mouth.y,object.width,object.height),epoch:""};
         }
@@ -6708,8 +6855,10 @@ PanelWindow {
         px7LooseTape.receiving = true;
         cassetteFolderProof.reply = "";
         cassetteFolderProof.haveReply = cassetteFolderProof.exited = false;
-        cassetteFolderProof.exec(["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--verify-existing",object.folder]);
+        const verify=object.folderIdentity ? [Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+            "tape-exact",object.folder,object.folderIdentity] : [Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
+            target.which==="OPTICAL" ? "--verify-existing-identity" : "--verify-existing",object.folder];
+        cassetteFolderProof.exec(["/usr/bin/python3","-B"].concat(verify));
         return true;
     }
     function finishHiFiCassetteSeat() {
@@ -6729,7 +6878,8 @@ PanelWindow {
             retireCassettePreview();
             return;
         }
-        const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object) : true;
+        const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object)
+            : target.which === "OPTICAL" ? stageOpticalCartridge({kind:"tape",media:exact.object,label:exact.object.label,folderIdentity:exact.folderIdentity}) : true;
         if (placed) {
             if (target.which === "A") {
                 physicalTapeA = exact.object;
@@ -6739,8 +6889,7 @@ PanelWindow {
                     navigationZone = 1;
                 }
                 browserStatus = "TAPE A INSERTED / CLOSE TO PLAY";
-            } else if (target.which==="OPTICAL")
-                opticalCartridgePacket=Object.freeze({kind:"tape",media:exact.object,label:exact.object.label});
+            }
             px7LooseTape.retire(exact.object);
         }
         retireCassettePreview();
@@ -6909,14 +7058,22 @@ PanelWindow {
             try { receipt = JSON.parse(reply); } catch (_) {}
             const target = exact && deck.cassetteBayTarget(exact.target.which,exact.object);
             if (exitCode !== 0 || !deck.sameCassetteBayPose(target,exact?.target)
-                    || receipt?.version !== 1 || receipt.folder !== exact.object.folder) {
+                    || receipt?.version !== 1 || receipt.folder !== exact.object.folder
+                    || (!!exact.object.folderIdentity && receipt.identity!==exact.object.folderIdentity)) {
                 if (exact) deck.browserStatus = exitCode !== 0 || !receipt
                     ? "CASSETTE FOLDER UNAVAILABLE / NOT INSERTED"
                     : "CASSETTE TARGET CHANGED / NOT INSERTED";
                 deck.retireCassettePreview();
                 return;
             }
-            deck.beginVerifiedCassetteLowering(exact);
+            if (exact.target.which==="OPTICAL") {
+                if (!/^[0-9]+:[0-9]+$/.test(receipt.identity ?? "")) {
+                    deck.retireCassettePreview();
+                    return;
+                }
+                deck.bayCassetteAdmission=Object.assign({},exact,{folderIdentity:receipt.identity});
+                deck.beginVerifiedCassetteLowering(deck.bayCassetteAdmission);
+            } else deck.beginVerifiedCassetteLowering(exact);
         }
     }
     Item {
@@ -7380,7 +7537,7 @@ PanelWindow {
         }
         captureOwner:sideRecorderCapture
         formatBlocked:deck.px7SpecialMediaConflict
-        opticalIntakeReady:deck.opticalCartridgeReady && !deck.opticalCartridgePacket
+        opticalIntakeReady:deck.opticalCartridgeReady && !deck.opticalCartridgePacket && !deck.opticalCartridgeStaged
             && !deck.opticalCartridgeCdHover && deck.bayCassetteAdmission?.target?.which!=="OPTICAL"
         opticalPortOnOutput: {
             const p=deck.opticalCartridgeMouth();
@@ -7389,8 +7546,7 @@ PanelWindow {
         }
         confirmOpticalSource: cart => {
             if (!px7MiniDisc.opticalIntakeReady || cart?.kind!=="dataplay-aac") return false;
-            deck.opticalCartridgePacket=Object.freeze({kind:"dataplay",media:cart,label:"DATAPLAY"});
-            return true;
+            return deck.stageOpticalCartridge({kind:"dataplay",media:cart,label:"DATAPLAY"});
         }
         playbackDevice:wavTransport?.resolvedOutput ?? null
         gainPercent:deck.recorderMixerGain
@@ -8589,6 +8745,7 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         property string ejectEntry: ""
         property var ejectReceipt: null
+        property var ejectBrowseReceipt: null
         onPressed: mouse => {
             grabStart=Qt.point(mouse.x,mouse.y);
             latchCanceled=false;
@@ -8596,6 +8753,7 @@ PanelWindow {
             if (mouse.button === Qt.RightButton) {
                 ejectEntry=lidOwner.frontEntry;
                 ejectReceipt=deck.px7TopSeat;
+                ejectBrowseReceipt=lidOwner.visibleTopReceipt;
             }
         }
         onPositionChanged: mouse => {
@@ -8610,7 +8768,7 @@ PanelWindow {
             latchHandled=true;
             lidOwner.toggleLidFromCap();
         }
-        onCanceled: {ejectEntry="";ejectReceipt=null;latchCanceled=true;}
+        onCanceled: {ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
         Accessible.description: "Middle-click to move the glass lid; Menu key or Shift+F10 switches the media view."
         Keys.onPressed: event => {
@@ -8628,10 +8786,11 @@ PanelWindow {
             } else if (mouse.button===Qt.RightButton) {
                 if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
-                else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry);
+                else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
                 else if (!latchCanceled && !lidOwner.frontEntry && !deck.px7TopSeat) lidOwner.rollCarrier();
                 ejectEntry="";
                 ejectReceipt=null;
+                ejectBrowseReceipt=null;
             } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
         }
     }
@@ -10543,25 +10702,10 @@ PanelWindow {
                 function ejectSeatedExact(receipt) {
                     return ejectedTakeDisc.ejectTopExact(receipt,deck.recorderDiscExit(moduleFace));
                 }
-                function ejectFront(entry) {
-                    if (!entry || entry !== frontEntry || !canBrowse || slide < 1
-                            || deck.px7TopEmpty || deck.px7TopSeat) return false;
-                    const kind = entry === miniStock ? "mini-cdr" : entry === dataStock ? "data-cdr"
-                        : entry === voiceStock ? "voice-o-graph" : entry === frontTake ? "take" : "";
-                    if (!kind) return false;
-                    if (kind === "voice-o-graph" && !voiceFits) {
-                        ejectedTakeDisc.notice = "SIX-INCH DISC DOES NOT FIT THIS BAY";
-                        return false;
-                    }
-                    const art = kind === "data-cdr" ? takeAnnulus.dataBlank
-                        : kind === "mini-cdr" ? takeAnnulus.miniBlank
-                        : kind === "voice-o-graph" ? takeAnnulus.voiceBlank : discArtwork;
-                    const size = kind === "data-cdr" ? fullDiameter
-                        : kind === "voice-o-graph" ? voiceDiameter : discDiameter;
-                    return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
-                        discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
-                        deck.recorderDiscExit(moduleFace), size,
-                        kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : entry);
+                function ejectFront(entry, exact) {
+                    if (!entry || entry !== frontEntry || !exact || exact !== visibleTopReceipt
+                            || !canBrowse || slide < 1 || deck.px7TopEmpty || deck.px7TopSeat) return false;
+                    return ejectedTakeDisc.parkFrontExact(exact,deck.recorderDiscExit(moduleFace));
                 }
                 function selectFront(uri) {
                     if (!deck.px7TopSeat && uri && uri === frontTake && canBrowse)
@@ -11313,6 +11457,7 @@ PanelWindow {
                     property point start
                     property string pressedEntry: ""
                     property var pressedReceipt: null
+                    property var pressedBrowseReceipt: null
                     property bool startedOnDisc: false
                     property bool moved: false
                     function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
@@ -11332,6 +11477,7 @@ PanelWindow {
                         moved=false;
                         startedOnDisc=onDisc();
                         pressedReceipt=deck.px7TopSeat;
+                        pressedBrowseReceipt=takeMenu.visibleTopReceipt;
                         pressedEntry=takeMenu.frontEntry;
                     }
                     onPositionChanged: mouse => {
@@ -11342,7 +11488,7 @@ PanelWindow {
                         if (mouse.button===Qt.MiddleButton) takeMenu.toggleLidFromCap();
                         else if (!startedOnDisc) takeMenu.rollCarrier();
                         else if (pressedReceipt) takeMenu.ejectSeatedExact(pressedReceipt);
-                        else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry);
+                        else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry,pressedBrowseReceipt);
                     }
                 }
                 // Keep the same short-middle gesture reachable over the
@@ -11472,7 +11618,7 @@ PanelWindow {
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
                                 : takeMenu.frontEntry === takeMenu.voiceStock && !takeMenu.voiceFits ? "SIX-INCH DISC DOES NOT FIT THIS BAY"
-                                : takeMenu.frontEntry ? "BLANK STOCK • NOT A TAKE" : "NO DISCS IN THE STACK"))
+                                : takeMenu.frontEntry ? "RIGHT-CLICK TO EJECT" : "NO DISCS IN THE STACK"))
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline
@@ -12848,7 +12994,13 @@ PanelWindow {
         width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(138,deck.physicalDiscFullDiameter+8)))
         z: 3
         visible: deck.opticalCartridgeReady
-        packet: deck.opticalCartridgePacket
+        packet: deck.opticalCartridgeDisplayed
+        stagedPacket:deck.opticalCartridgeStaged
+        inserting:!!deck.opticalCartridgeInserting
+        cycleAvailable:!deck.opticalCartridgePacket && deck.opticalCassetteMagazine.length>1
+        mediaStandbyLabel:deck.opticalCartridgeActionLabel
+        onInsertRequested: exact => deck.insertOpticalCartridge(exact)
+        onCycleRequested: exact => deck.cycleOpticalCassette(exact)
         preview: !!deck.opticalCartridgeCdHover || px7MiniDisc.opticalPreview || deck.bayCassettePreview?.which==="OPTICAL"
         onEjectRequested: exact => deck.ejectOpticalCartridge(exact)
     }
@@ -13793,7 +13945,12 @@ PanelWindow {
         enforcementReady: true
         ownedAccessReady: deck.hifiInternetReady
         readonly property var nativeOwner: deck.contextNativeOwner
-        readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
+        readonly property bool parked: !nativeOwner && !deck.contextTrayDetached
+            && !deck.contextTrayMenuOpen && contextTrayMotion.progress <= 0
+        readonly property real physicalWall: nativeOwner ? nativeOwner.leftBand : contextTray.x
+        // Where no outer left room exists, visibly seat the collar on a
+        // small support on the fixed left tray pocket instead of clipping.
+        readonly property real wall: parked && physicalWall < 32 ? 32 : physicalWall
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
         readonly property real openerY: deck.contextTrayOpenerY - hostTop
         // Seat the fixed connector down near the first opener. The mast
@@ -13805,12 +13962,16 @@ PanelWindow {
         y: hostTop + station
         width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
         height: Math.min(deck.contextTrayAntennaHeight, railRoom)
-        visible: deck.menuOpen && contextTrayMotion.ready
+        visible: deck.menuOpen && (parked || contextTray.visible || !!nativeOwner)
             && width >= 20 && height >= 38 && station + height <= deck.contextTrayShellHeight
-        controlsHost: contextTrayChassis
+        supportDepth: parked ? Math.max(0,wall - physicalWall) : 0
+        controlsHost: parked ? deck.contentItem : contextTrayChassis
+        controlsLeft: parked ? deckFrame.x + 13 : -1
+        controlsTop: parked ? deckFrame.y + 32 : 27
         attachedToHiFi: !deck.contextTrayDetached
         material: deck.plasticMaterial
-        controlsReady: visible && (nativeOwner || !deck.contextTrayDetached)
+        controlsReady: visible && (parked || contextTrayMotion.ready)
+            && (nativeOwner || !deck.contextTrayDetached)
         z: nativeOwner ? -.1 : deckFrame.z + .1
     }
     MouseArea {
@@ -13998,6 +14159,7 @@ PanelWindow {
         property int rodGap: 3
         readonly property int groupWidth: mainSpan + rodGap + smallSpan
         property real entrance: deckFrame.y + deckFrame.height
+        property real extension: 0
         readonly property real socketBottom: controller.y + 4
         property real receivingWidth: controller.width
         readonly property real controllerRight: controller.x + receivingWidth
@@ -14011,17 +14173,34 @@ PanelWindow {
         visible: dockedOpen && seats && socketBottom > entrance
         KeyboardGuide {
             width: joint.mainSpan
-            height: joint.height
+            height: Math.max(0,joint.height-joint.extension)
         }
         KeyboardGuide {
             companion: true
             x: joint.mainSpan + joint.rodGap
             width: joint.smallSpan
-            height: joint.height
+            height: Math.max(0,joint.height-joint.extension)
+        }
+        KeyboardGuide {
+            visible: joint.extension > 0
+            x: 1
+            y: Math.max(0,joint.height-joint.extension-5)
+            width: Math.max(1,joint.mainSpan-2)
+            height: joint.height-y
+        }
+        KeyboardGuide {
+            visible: joint.extension > 0
+            companion: true
+            x: joint.mainSpan + joint.rodGap + 1
+            y: Math.max(0,joint.height-joint.extension-5)
+            width: 1
+            height: joint.height-y
         }
     }
     LowerInstrumentDock {
+        id: px1PrimaryDock
         objectName: "mediaDeckPx1PrimaryHiFiDock"
+        extension: px1RailGrip.travel
         controller: keyboardPreview
         receivingWidth: deck.keyboardPaintedCaseWidth
         // PX-1's wide bed extends left; its inward shoulder faces the deck.
@@ -14029,7 +14208,9 @@ PanelWindow {
         dockedOpen: deck.keyboardShowing && !deck.px1Detached
     }
     LowerInstrumentDock {
+        id: px2PrimaryDock
         objectName: "mediaDeckPx2PrimaryHiFiDock"
+        extension: px2RailGrip.travel
         controller: px2Panel
         // Outside the Hi-Fi speaker, but inside the chassis wall.
         rootCenter: deckFrame.x + deckFrame.width / 2 + 38
@@ -14046,7 +14227,7 @@ PanelWindow {
         readonly property real leftEdge: deck.recorderCaseOrigin + 8
         readonly property real rightEdge: px7Cassette.x - 3
         rootCenter: (leftEdge + rightEdge) / 2
-        dockedOpen: deck.keyboardShowing && !deck.px1Detached && deck.recorderControlsReady
+        dockedOpen: deck.keyboardShowing && !deck.px1Detached && px1RailGrip.travel === 0 && deck.recorderControlsReady
             && !deck.px7Detached && rightEdge - leftEdge >= width + 2
     }
     LowerInstrumentDock {
@@ -14056,8 +14237,34 @@ PanelWindow {
         readonly property real leftEdge: mixerHangingSpeaker.x + mixerHangingSpeaker.width + 4
         readonly property real rightEdge: mixerAuxOut.x - 3
         rootCenter: (leftEdge + rightEdge) / 2
-        dockedOpen: deck.px2Showing && !deck.px2Detached && deck.mixerControlsReady
+        dockedOpen: deck.px2Showing && !deck.px2Detached && px2RailGrip.travel === 0 && deck.mixerControlsReady
             && !deck.px6Detached && rightEdge - leftEdge >= width + 2
+    }
+    SidecarTelescopingGrip {
+        id: px1RailGrip
+        objectName: "mediaDeckPx1TelescopingGrip"
+        moduleName: "PX-1"
+        x: px1PrimaryDock.x + (px1PrimaryDock.width-width)/2
+        y: keyboardPreview.y - height - 1
+        z: deckFrame.z + .2
+        travelLimit: deck.lowerRailTravelLimit(deck.px1HomeDockY,deck.keyboardInstrumentHeight,
+            deck.px2HomeDockY,deck.px2BodyFits)
+        visible: px1PrimaryDock.visible && travelLimit > 0
+            && deck.px1HomeDockY-height-1 >= keyboardTab.y + keyboardTab.height + 2
+        enabled: visible && !plugDragLayer.owner && !(keyboardPreview.item?.heldNote ?? false)
+    }
+    SidecarTelescopingGrip {
+        id: px2RailGrip
+        objectName: "mediaDeckPx2TelescopingGrip"
+        moduleName: "PX-2"
+        x: px2PrimaryDock.x + (px2PrimaryDock.width-width)/2
+        y: px2Panel.y - height - 1
+        z: deckFrame.z + .2
+        travelLimit: deck.lowerRailTravelLimit(deck.px2HomeDockY,deck.px2PanelHeight,
+            deck.px1HomeDockY,deck.keyboardPreviewFits)
+        visible: px2PrimaryDock.visible && travelLimit > 0
+            && deck.px2HomeDockY-height-1 >= px2Tab.y + px2Tab.height + 2
+        enabled: visible && !plugDragLayer.owner
     }
     Item {
         x: deck.keyboardInstrumentLeft; y: deck.px1DockY
@@ -15142,7 +15349,7 @@ PanelWindow {
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: "EMP Remote IS"
+                            label: "EMP / REMOTE / IS"
                             objectName: "mediaDeckChooseEmpress"
                             Accessible.name: "Use Empress to control an MPRIS player"
                             labelFontSizeMode: Text.HorizontalFit
@@ -15162,7 +15369,10 @@ PanelWindow {
                             objectName: "mediaDeckChooseDiscovery"
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: "DISCOVERY"
+                            label: discoveryPane.displayName.toUpperCase()
+                            Accessible.name: discoveryPane.displayName
+                            labelFontSizeMode: Text.HorizontalFit
+                            labelMinimumPixelSize: 8
                             labelPixelSize: 10
                             selected: modeRow.discovering
                             idleFillColor: deck.plasticMaterial.base

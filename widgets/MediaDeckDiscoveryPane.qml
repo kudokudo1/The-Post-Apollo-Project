@@ -18,6 +18,7 @@ Item {
     visible: active
     clip: true
 
+    readonly property string displayName: "Discover Apollo"
     readonly property var providers: [
         {key:"jamendo", title:"Jamendo", site:"https://www.jamendo.com/", inDeck:true},
         {key:"soundcloud", title:"SoundCloud", site:"https://soundcloud.com/", searchUrl:"https://soundcloud.com/search/sounds?q="},
@@ -153,7 +154,7 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: 20
         elide: Text.ElideRight
-        text: "DISCOVERY / " + pane.sourceName.toUpperCase()
+        text: (pane.displayName + " / " + pane.sourceName).toUpperCase()
         color: Colors.cyan
         font.pixelSize: 14
     }

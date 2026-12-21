@@ -448,8 +448,42 @@ function unknownEnd(known, width, height, left = 0, top = 0) {
 
 // Paint split only: same Bezier locus and tangent on both sides. Work on
 // the two cubics already solved for point-to-point length; no new solver.
+function routeEndpoint(route, last) {
+    if (!route) return null;
+    const part = Array.isArray(route) ? route[last ? route.length-1 : 0] : route;
+    return last ? part?.b : part?.a;
+}
+
+// The path may have been solved from an older compositor sample. Weld
+// only its visible ends; translate each endpoint's adjacent handle by
+// the same delta so the wire still leaves the sleeve along its axis.
+function weldMovingEnds(route, first, last) {
+    const a = routeEndpoint(route, false), b = routeEndpoint(route, true);
+    if (!a || !b) return route;
+    const da = first ? {x:first.x-a.x,y:first.y-a.y} : {x:0,y:0};
+    const db = last ? {x:last.x-b.x,y:last.y-b.y} : {x:0,y:0};
+    if (!(da.x || da.y || db.x || db.y)) return route;
+    const parts = Array.isArray(route) ? route : [route];
+    const at = (p,t) => ({x:p.x + da.x + (db.x-da.x)*t,
+                          y:p.y + da.y + (db.y-da.y)*t});
+    const changed = parts.map((p,i) => {
+        const l=i/parts.length, r=(i+1)/parts.length, m=(l+r)/2;
+        return Object.assign({},p,{a:at(p.a,l),c0:at(p.c0,l),c1:at(p.c1,m),mid:at(p.mid,m),
+            c2:at(p.c2,m),c3:at(p.c3,r),b:at(p.b,r)});
+    });
+    return Array.isArray(route) ? changed : changed[0];
+}
+
 function cutNativeWeld(route, distance, fromEnd = false) {
-    if (!route || Array.isArray(route) || !(distance > 0)) return null;
+    if (!route || !(distance > 0)) return null;
+    if (Array.isArray(route)) {
+        const i = fromEnd ? route.length-1 : 0;
+        const split = cutNativeWeld(route[i], distance, fromEnd);
+        if (!split) return null;
+        const rest = route.slice();
+        rest[i] = split.rest;
+        return {local:split.local, rest};
+    }
     const lerp = (p,q,t) => ({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
     const cut = (p,t) => {
         const i=lerp(p[0],p[1],t), j=lerp(p[1],p[2],t), k=lerp(p[2],p[3],t);

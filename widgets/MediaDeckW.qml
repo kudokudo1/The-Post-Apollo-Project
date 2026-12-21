@@ -28,6 +28,12 @@ PanelWindow {
     property real opticalSpindleAngle: 0
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
+    property bool hifiInternetIntent: false // the docked, raised antenna supplies this
+    readonly property bool hifiInternetReady: deckInternetLease.ready
+    MediaDeckInternetLease {
+        id:deckInternetLease
+        intent:deck.hifiInternetIntent
+    }
     readonly property bool opticalTransportFocus: opticalOpen && opticalTransport.selected && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
     readonly property var opticalTrackCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
@@ -2026,6 +2032,10 @@ PanelWindow {
         const source = catalogSource === "radio-browser" ? "RADIO"
             : catalogSource === "direct-stream" ? "DIRECT STREAM"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
+        if (catalogSource!=="local-mpd" && !hifiInternetReady) {
+            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA";
+            return;
+        }
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
             return source + " / " + (player.starting ? "PLAYER STARTING" : player.message || "SEARCH TO START PLAYER");
@@ -2235,6 +2245,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: ownedMpd
+        deckInternetScoped: true
+        deckInternetReady: deck.hifiInternetReady
         property double lastRouteObservationAt: -1
         onSnapshotChanged: if (pendingAction === "snapshot" || !snapshot)
             lastRouteObservationAt = snapshot?.session?.observed === true ? Date.now() : -1
@@ -2268,6 +2280,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: splitRadioMpd
+        deckInternetScoped: true
+        deckInternetReady: deck.hifiInternetReady
         ownedDeckRadioRoute: true
         requireOwnedPeer: true
         ownedHifiPeer: managedRadio.peer
@@ -2280,6 +2294,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: sharedMpd
+        deckInternetScoped: true
+        deckInternetReady: deck.hifiInternetReady
         property double lastRouteObservationAt: -1
         onSnapshotChanged: {
             if (pendingAction === "snapshot" || !snapshot) {
@@ -13729,6 +13745,7 @@ PanelWindow {
 
                 MediaDeckDiscoveryPane {
                     id: discoveryPane
+                    internetReady: deck.hifiInternetReady
                     anchors.fill: parent
                     active: modeRow.discovering && deck.menuOpen
                     onDismiss: modeRow.discovering = false

@@ -56,6 +56,7 @@ Scope {
     property string pendingAction: ""
     signal loadFinished(var ref)
     signal libraryFolderRequestFinished(bool accepted, string reason)
+    signal libraryCassettePlayFinished(bool accepted, string reason)
     signal libraryFavoritePlayFinished(bool accepted, string reason)
     signal libraryCassetteEjectFinished(bool accepted, string reason)
     signal deckQueueAddFinished(bool accepted, string reason)
@@ -265,6 +266,13 @@ Scope {
         } else {
             cancelDeferredIntent(candidate.action.toUpperCase() + " NOT SENT // RETRY");
         }
+    }
+
+    function playLibraryCassette(folder, expected) {
+        return ownedHifiRoute && !ownedDeckRadioRoute && !ownedOpticalRoute && requireOwnedPeer
+            && permittedRoute && !!expected && sameOwner(expected,ownerStamp(snapshot))
+            && snapshot?.libraryFolder?.state === "ready" && snapshot.libraryFolder.activeFolder === folder
+            && startRequest("library-cassette-play", ["--folder="+folder], expected, null);
     }
 
     function ejectLibraryCassette(folder, expected, cue) {
@@ -567,6 +575,8 @@ Scope {
             libraryFolderRequestFinished(fresh, errorText);
         if (request.action === "library-favorite-play")
             libraryFavoritePlayFinished(fresh, errorText);
+        if (request.action === "library-cassette-play")
+            libraryCassettePlayFinished(fresh, errorText);
         if (request.action === "library-cassette-eject")
             libraryCassetteEjectFinished(fresh,errorText);
         if (request.action === "queue-add")

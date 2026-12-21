@@ -1448,6 +1448,10 @@ PanelWindow {
 
     function switchLibraryFolder(folder) {
         if (!splitLibraryView || !menuOpen || !managedLibrary.ready) return false;
+        if (bayCassetteAdmission?.target.which === "A") {
+            browserStatus = "TAPE A INSERTION IN PROGRESS";
+            return true;
+        }
         if (libraryPlayerNeedsUpdate) {
             libraryUpgradeFolder = folder;
             browserStatus = "LIBRARY UPDATE NEEDED // EJECT WHEN IDLE";
@@ -2384,6 +2388,12 @@ PanelWindow {
         if (libraryUpdateRunning && playbackController === ownedMpd) return;
         if (action === "play" && tapeAPlaybackBlocked) {
             loadGuardStatus = "CLOSE TAPE A TO PLAY";
+            return;
+        }
+        if (action === "play" && tapeAOwnsLibraryPlay) {
+            const ticket = tapeAPlayTicket;
+            if (!ticket || !ownedMpd.playLibraryCassette(ticket.tape.folder,ticket.owner))
+                browserStatus = "TAPE A NOT PLAYED / VERIFY LIBRARY FOLDER AND OWNER";
             return;
         }
         if (deckQueueOpen && action === "play") {
@@ -6408,13 +6418,32 @@ PanelWindow {
         return Qt.point(global.x-p.x,global.y-p.y);
     }
     // One physical token stays with PX-7, the desktop, or one seated bay.
-    // Tape A is a presentation of the exact already-active Library folder,
-    // never an implicit folder switch. Tape B is an independent silent seat.
+    // Tape A explicitly selects the validated cassette folder if needed.
+    // Tape B is an independent silent seat and never switches Library.
     property var physicalTapeA: null
     property var cassetteEjectPlan: null
     readonly property bool tapeAPlaybackBlocked: !!physicalTapeA && !loadedMp3Cassette.item?.lidClosed
         && libraryFolderState?.activeFolder === physicalTapeA.folder
         && playbackController === ownedMpd
+    readonly property bool tapeAOwnsLibraryPlay: !!physicalTapeA && transportMode === "mpd"
+        && splitLibraryView && playbackController === ownedMpd
+    readonly property var tapeAPlayTicket: {
+        const owner = ownedMpd.ownerStamp(ownedMpd.snapshot);
+        const folder = libraryFolderState;
+        return menuOpen && tapeAOwnsLibraryPlay && !!loadedMp3Cassette.item?.lidClosed
+            && owner && !cassetteEjectPlan && !bayCassetteAdmission && !pendingLoadController
+            && ownedMpd.permittedRoute && !ownedMpd.errorText && !ownedMpd.busy
+            && ownedMpd.snapshot?.session?.observed === true
+            && folder?.state === "ready" && folder.activeFolder === physicalTapeA?.folder
+            ? {tape:physicalTapeA,owner} : null;
+    }
+    Connections {
+        target: ownedMpd
+        function onLibraryCassettePlayFinished(accepted, reason) {
+            if (!deck.tapeAOwnsLibraryPlay) return;
+            deck.browserStatus = accepted ? "TAPE A PLAYING" : "TAPE A NOT PLAYED / " + (reason || "TRY AGAIN");
+        }
+    }
     function cassetteToken(which) {
         return which === "A" ? physicalTapeA : which === "B" ? tapeB.physicalCassette : null;
     }
@@ -6452,26 +6481,59 @@ PanelWindow {
         }
         const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
         if (!PhysicalCassette.valid(object) || !menuOpen || px7LooseTape.parkedOutput !== screen
-                || !bay?.visible || !bay.lidOpen || bay.lidAngle < 105 || bay.loaded) return null;
+                || !bay?.visible || !bay.lidOpen || bay.lidAngle < 105
+                || bay.loaded || !bay.canFitPhysical(object)) return null;
         if (which === "A") {
             const now = Date.now();
             const session = ownedMpd.snapshot?.session;
+            const sameFolder = libraryFolderState?.activeFolder === object.folder;
+            const cassetteSwitch = bayCassetteAdmission?.object === object
+                && bayCassetteAdmission.target.which === "A"
+                && ["request-folder","index-folder"].includes(bayCassetteAdmission.phase);
             if (physicalTapeA || catalogSource !== "local-mpd" || transportMode !== "mpd"
                     || cassetteOwner !== ownedMpd || !ownedMpd.permittedRoute || ownedMpd.errorText
                     || !ownedMpd.ownerStamp(ownedMpd.snapshot)?.epoch
                     || !ownedMpd.lastRouteObservationAt || now-ownedMpd.lastRouteObservationAt > 3200
-                    || libraryFolderState?.state !== "ready" || libraryFolderState.activeFolder !== object.folder
+                    || (!cassetteSwitch && (libraryFolderState?.state !== "ready"
+                        || (!sameFolder && (!splitLibraryView || !managedLibrary.ready || libraryPlayerNeedsUpdate))))
+                    || !!queuedLibraryFolder || !!requestedLibraryFolder
                     || !session?.observed || !["stop","unloaded"].includes(session.state)
                     || ownedMpd.loaded || pendingLoadController || pendingLibraryFavoritePlay
-                    || (ownedMpd.activeRequest && ownedMpd.activeRequest.action !== "snapshot"))
+                    // A folder readback refreshes the visible Queue count.
+                    // Accept that read-only request, not load/seek/play or edits.
+                    || (ownedMpd.activeRequest && !["snapshot","queue"].includes(ownedMpd.activeRequest.action)
+                        && (!cassetteSwitch || ownedMpd.activeRequest.action !== "library-folder-set")))
                 return null;
         } else if (tapeB.seated) return null;
-        const bounds = PhysicalCassette.front;
-        const p = bay.transportItem.mapToItem(contentItem,bounds.x,bounds.y);
-        const rect = Qt.rect(p.x+margins.left,p.y+dragScreenTop,
-            bounds.width*bay.fitScale,bounds.height*bay.fitScale);
-        if (Math.abs(rect.width-object.width) > 1 || Math.abs(rect.height-object.height) > 1) return null;
-        return {which,rect,epoch:which==="A" ? ownedMpd.ownerStamp(ownedMpd.snapshot).epoch : ""};
+        return {which,rect:cassetteBayFaceRect(bay,object.scale),
+            epoch:which==="A" ? ownedMpd.ownerStamp(ownedMpd.snapshot).epoch : "",
+            route:which==="A" ? ownedMpd.routeKey : ""};
+    }
+    function cassetteBayFaceRect(bay, scale) {
+        const face = bay.physicalFrontAt(scale);
+        const p = bay.mapToItem(contentItem,face.x,face.y);
+        return Qt.rect(p.x+margins.left,p.y+dragScreenTop,face.width,face.height);
+    }
+    function reportCassetteBayRefusal(object) {
+        if (!PhysicalCassette.valid(object) || !menuOpen || px7LooseTape.parkedOutput !== screen) return;
+        for (const which of ["A","B"]) {
+            const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
+            if (!bay?.visible) continue;
+            const bed = cassetteBayFaceRect(bay,bay.fitScale);
+            const pose = px7LooseTape.pose;
+            if (Math.abs(pose.x + pose.width/2 - bed.x - bed.width/2) > bed.width*.52
+                    || Math.abs(pose.y + pose.height/2 - bed.y - bed.height/2) > bed.height*.52) continue;
+            if (!bay.lidOpen || bay.lidAngle < 105) browserStatus = "OPEN TAPE " + which + " FULLY BEFORE LOADING";
+            else if (bay.loaded) browserStatus = "TAPE " + which + " ALREADY OCCUPIED";
+            else if (!bay.canFitPhysical(object)) browserStatus = "CASSETTE TOO LARGE FOR TAPE " + which;
+            else if (which === "A" && libraryFolderState?.activeFolder !== object.folder
+                    && (!splitLibraryView || !managedLibrary.ready || libraryPlayerNeedsUpdate))
+                browserStatus = "PREPARE HI-FI LIBRARY BEFORE SWITCHING TAPE A";
+            else if (which === "A" && !cassetteBayTarget(which,object))
+                browserStatus = "STOP LIBRARY PLAYBACK / VERIFY TAPE A OWNER";
+            else browserStatus = "ALIGN CASSETTE WITH THE TAPE " + which + " TRANSPORT";
+            return;
+        }
     }
     function pointFitsCassetteBay(target, pose) {
         if (target.which==="OPTICAL")
@@ -6480,7 +6542,7 @@ PanelWindow {
             && Math.abs(pose.y-target.rect.y) <= Math.max(10,target.rect.height*.26);
     }
     function sameCassetteBayPose(a,b) {
-        return a && b && a.which === b.which && a.epoch === b.epoch
+        return a && b && a.which === b.which && a.epoch === b.epoch && a.route === b.route
             && Math.abs(a.rect.x-b.rect.x) <= 2 && Math.abs(a.rect.y-b.rect.y) <= 2
             && Math.abs(a.rect.width-b.rect.width) <= 1 && Math.abs(a.rect.height-b.rect.height) <= 1;
     }
@@ -6510,7 +6572,7 @@ PanelWindow {
         const target = shown && cassetteBayTarget(shown.which,object);
         if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose) || cassetteFolderProof.running)
             return false;
-        bayCassetteAdmission = {object,target};
+        bayCassetteAdmission = {object,target,phase:"verify-folder"};
         px7LooseTape.receiving = true;
         cassetteFolderProof.reply = "";
         cassetteFolderProof.haveReply = cassetteFolderProof.exited = false;
@@ -6529,10 +6591,23 @@ PanelWindow {
             retireCassettePreview();
             return;
         }
+        if (target.which === "A" && (libraryFolderState?.state !== "ready"
+                || libraryFolderState.activeFolder !== exact.object.folder)) {
+            browserStatus = "TAPE A LIBRARY FOLDER NOT VERIFIED / NOT INSERTED";
+            retireCassettePreview();
+            return;
+        }
         const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object) : true;
         if (placed) {
-            if (target.which === "A") physicalTapeA = exact.object;
-            else if (target.which==="OPTICAL")
+            if (target.which === "A") {
+                physicalTapeA = exact.object;
+                if (exact.switched) {
+                    browserControls.queryText = "";
+                    browseIndex = 0;
+                    navigationZone = 1;
+                }
+                browserStatus = "TAPE A INSERTED / CLOSE TO PLAY";
+            } else if (target.which==="OPTICAL")
                 opticalCartridgePacket=Object.freeze({kind:"tape",media:exact.object,label:exact.object.label});
             px7LooseTape.retire(exact.object);
         }
@@ -6622,6 +6697,54 @@ PanelWindow {
         interval: 20; repeat: true; running: !!deck.cassetteEjectPlan && deck.cassetteEjectPlan.phase !== "audio"
         onTriggered: deck.updateCassetteEject()
     }
+    function beginVerifiedCassetteLowering(exact) {
+        if (exact !== bayCassetteAdmission || px7LooseTape.token !== exact.object) return;
+        if (exact.target.which === "A" && libraryFolderState?.activeFolder !== exact.object.folder) {
+            bayCassetteAdmission = Object.assign({},exact,{phase:"request-folder",until:Date.now()+9000});
+            browserStatus = "TAPE A / INDEXING CASSETTE FOLDER";
+            return;
+        }
+        cassetteSeatDelay.start();
+    }
+    function advanceCassetteFolderSwitch() {
+        const exact = bayCassetteAdmission;
+        if (!exact || !["request-folder","index-folder"].includes(exact.phase)) return;
+        const target = cassetteBayTarget("A",exact.object);
+        if (Date.now() >= exact.until || px7LooseTape.token !== exact.object
+                || !sameCassetteBayPose(target,exact.target)) {
+            browserStatus = "TAPE A TARGET OR LIBRARY CHANGED / NOT INSERTED";
+            retireCassettePreview();
+            return;
+        }
+        const state = libraryFolderState;
+        if (exact.phase === "request-folder") {
+            // The same verified Library controller RPC used by the normal
+            // folder picker. This stages an index; it sends no load or play.
+            if (!ownedMpd.activeRequest && ownedMpd.changeLibraryFolder(exact.object.folder))
+                bayCassetteAdmission = Object.assign({},exact,{phase:"index-folder",switched:true});
+        } else if (state?.requestedFolder === exact.object.folder) {
+            if (state.state === "ready" && state.activeFolder === exact.object.folder) {
+                bayCassetteAdmission = Object.assign({},exact,{phase:"lowering"});
+                cassetteSeatDelay.start();
+            } else if (state.state === "failed") {
+                browserStatus = "TAPE A FOLDER INDEX FAILED / CASSETTE NOT INSERTED";
+                retireCassettePreview();
+            }
+        }
+    }
+    Timer {
+        interval: 90; repeat: true
+        running: ["request-folder","index-folder"].includes(deck.bayCassetteAdmission?.phase ?? "")
+        onTriggered: deck.advanceCassetteFolderSwitch()
+    }
+    Connections {
+        target: ownedMpd
+        function onLibraryFolderRequestFinished(accepted, reason) {
+            if (accepted || deck.bayCassetteAdmission?.phase !== "index-folder") return;
+            deck.browserStatus = "TAPE A FOLDER NOT SWITCHED / " + (reason || "CASSETTE NOT INSERTED");
+            deck.retireCassettePreview();
+        }
+    }
     NumberAnimation {
         id: cassetteSeatDelay
         target: deck; property:"bayCassetteDepth"
@@ -6655,10 +6778,13 @@ PanelWindow {
             const target = exact && deck.cassetteBayTarget(exact.target.which,exact.object);
             if (exitCode !== 0 || !deck.sameCassetteBayPose(target,exact?.target)
                     || receipt?.version !== 1 || receipt.folder !== exact.object.folder) {
+                if (exact) deck.browserStatus = exitCode !== 0 || !receipt
+                    ? "CASSETTE FOLDER UNAVAILABLE / NOT INSERTED"
+                    : "CASSETTE TARGET CHANGED / NOT INSERTED";
                 deck.retireCassettePreview();
                 return;
             }
-            cassetteSeatDelay.start();
+            deck.beginVerifiedCassetteLowering(exact);
         }
     }
     Item {
@@ -6941,6 +7067,7 @@ PanelWindow {
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
         if (commit && object && px7LooseTape.acceptsSeat && beginPx7MagazineAdmission(object)) return;
+        if (commit && object) reportCassetteBayRefusal(object);
         bayCassettePreview = null;
         // Outside release belongs to the desktop, never to an old slot.
         px7LooseTape.mountedProjection = false;
@@ -14775,6 +14902,7 @@ PanelWindow {
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : deck.opticalTransportFocus ? opticalTransport.canRun(modelData.action)
                                     : modelData.action === "play" && deck.tapeAPlaybackBlocked ? false
+                                    : modelData.action === "play" && deck.tapeAOwnsLibraryPlay ? !!deck.tapeAPlayTicket
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
                                     : deck.libraryFavoritesView && modelData.action === "play" ? !!deck.libraryFavoritePlayTicket
                                     : localCanControl
@@ -14790,6 +14918,7 @@ PanelWindow {
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
+                                    cassette:modelData.action === "play" ? deck.tapeAPlayTicket : null,
                                     optical:deck.opticalTransportFocus ? opticalTransport.seat?.queueId ?? "empty" : "",
                                     ticket:weatherTicket
                                 })

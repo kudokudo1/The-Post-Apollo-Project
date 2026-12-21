@@ -75,6 +75,7 @@ def main() -> int:
     queue_play.add_argument("--file", required=True)
     folder = subs.add_parser("library-folder-set")
     folder.add_argument("--folder", required=True)
+    subs.add_parser("library-cassette-play").add_argument("--folder", required=True)
     cassette_eject = subs.add_parser("library-cassette-eject")
     cassette_eject.add_argument("--folder", required=True)
     exact_target(cassette_eject)
@@ -142,7 +143,7 @@ def main() -> int:
 
     if op == "queue_play":
         data = {"queueId": args.queue_id, "ref": ref(args.file)}
-    if op in ("library_folder_set", "library_favorite_play", "library_cassette_eject"):
+    if op in ("library_folder_set", "library_favorite_play", "library_cassette_eject", "library_cassette_play"):
         if not args.owned_hifi or not args.owned_hifi_peer or args.owned_deck_radio:
             parser.error("Folder handoff requires an exact dedicated Library owner")
         data = {"folder": args.folder}
@@ -177,6 +178,8 @@ def main() -> int:
     elif op not in ("play", "library_cassette_eject") and "expectedLoaded" in data:
         parser.error("Exact non-Play targets require the optical seat guard")
 
+    if op == "library_cassette_play" and "expectedController" not in data:
+        parser.error("Cassette play requires the exact Library owner")
     if op == "library_cassette_eject" and ("expectedController" not in data
             or "queueId" not in data.get("expectedLoaded", {}) or args.expect_source != "local-mpd"):
         parser.error("Cassette eject requires the exact Library owner, local cue, and queue ID")

@@ -49,6 +49,25 @@ Item {
     implicitWidth: 280
     implicitHeight: 165
 
+    function mechanismLeft(scale) {
+        const spare = Math.max(0, width - plane.width * scale);
+        return flatPane ? (width - plane.width) / 2 + 10 * scale
+            : insetFromLeft ? Math.min(rearEdgeY >= 0 ? 4 : 10, spare / 2) - plane.width * (1 - scale) / 2
+            : (width - plane.width) / 2;
+    }
+    // Prospective face uses the same center-origin transform as the actual
+    // mechanism, without changing the loose receipt's dimensions.
+    function physicalFrontAt(scale) {
+        const f = Physical.front;
+        const centerX = plane.width / 2, centerY = plane.height / 2;
+        return Qt.rect(mechanismLeft(scale) + centerX + (f.x-centerX)*scale,
+            plane.y + centerY + (f.y-centerY)*scale, f.width*scale, f.height*scale);
+    }
+    function canFitPhysical(cassette) {
+        return Physical.valid(cassette)
+            && cassette.width <= Physical.front.width*fitScale + 1
+            && cassette.height <= Physical.front.height*fitScale + 1;
+    }
     function toggleLid() {
         // During observed playback the latch stays closed. External playback
         // starts close the presentation lid before the mechanical animation.
@@ -67,10 +86,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         // Position the entire scaled mechanism inside the left wall. Leave
         // clearance for the perspective expansion of the outward-swinging lid.
-        readonly property real spareWidth: Math.max(0, bay.width - width * scale)
-        x: bay.flatPane ? (bay.width - width) / 2 + 10 * scale
-            : bay.insetFromLeft ? Math.min(bay.rearEdgeY >= 0 ? 4 : 10, spareWidth / 2) - width * (1 - scale) / 2
-            : (bay.width - width) / 2
+        x: bay.mechanismLeft(scale)
         scale: bay.mechanismScale
 
         // Opaque molded shoulder around an open center. The smoked moving

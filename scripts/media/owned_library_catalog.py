@@ -95,7 +95,8 @@ class FolderScan:
 class OwnedFolderCatalog(LocalMpdSource):
     def __init__(self, backend, initial_folder):
         super().__init__(backend)
-        self.active = initial_folder
+        self.initial_root = Path(initial_folder)
+        self.active = self.initial_root
         self.tracks = None  # Preserve the existing MPD tag + filename index until the first swap.
         self.wanted = None
         self.job = None
@@ -155,6 +156,39 @@ class OwnedFolderCatalog(LocalMpdSource):
         except (OSError, ValueError, RuntimeError):
             raise MediaBackendError("LIBRARY_TRACK_CHANGED", "Track no longer belongs to the selected folder index") from None
         return track_item({"file": raw})
+
+    def cassette_ref(self, ref):
+        """Require that this cue actually belongs to the exact active cassette."""
+        raw = self._valid_ref(ref)
+        if self.tracks is not None and not Path(raw).is_absolute():
+            # MPD presents items under its boot music_directory relatively,
+            # even when this cassette catalogue was indexed with absolute IDs.
+            ref = {**ref, "id": str(self.initial_root / raw)}
+        item = self.inspect(ref)
+        raw = item["ref"]["id"]
+        if self.tracks is None:
+            # The initial MPD catalogue is relative to its verified root.
+            # Verify the actual file rather than treating any queued URI as local.
+            path = self.active / raw
+            try:
+                if (not path.is_relative_to(self.active) or path.resolve(strict=True) != path
+                        or not path.is_file() or path.suffix.lower() not in _AUDIO_SUFFIXES):
+                    raise ValueError()
+            except (OSError, ValueError, RuntimeError):
+                raise MediaBackendError("LIBRARY_TRACK_CHANGED", "Cue is not inside this cassette") from None
+        return item["ref"]
+
+    def first_cassette_ref(self):
+        if self.tracks is None:
+            refs = (row["ref"] for row in self.search("")["items"])
+        else:
+            refs = ({"source": "local-mpd", "kind": "track", "id": raw} for raw in self.tracks)
+        for ref in refs:
+            try:
+                return self.cassette_ref(ref)
+            except MediaBackendError:
+                continue
+        raise MediaBackendError("EMPTY_CASSETTE", "This cassette has no playable tracks")
 
     def prepare(self, media_ref):
         item = self.inspect(media_ref)

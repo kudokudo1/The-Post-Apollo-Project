@@ -43,9 +43,11 @@ Item {
             var maxLeft = Math.max(
                 8, screenWidth - deckPanel.panelWidth - 8
             );
-            deckPanel.panelLeftMargin = Math.max(
+            deckPanel.layoutDefaultLeft = Math.max(
                 8, Math.min(maxLeft, Math.round(50 + dockSceneX))
             );
+            if (!deckPanel.layoutPositionInUse)
+                deckPanel.panelLeftMargin = deckPanel.layoutDefaultLeft;
         }
         mediaRoot.deckOpen = !mediaRoot.deckOpen;
     }

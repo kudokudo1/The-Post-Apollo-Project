@@ -1013,6 +1013,94 @@ PanelWindow {
     property bool resizePreferencesEnabled: false
     property bool resizePreferencesStarted: false
     property bool resizeTouched: false
+    property string layoutPositionOutput: ""
+    readonly property bool layoutPositionInUse: !!screen?.name && layoutPositionOutput === screen.name
+    property int layoutDefaultLeft: 200
+    property bool layoutRecoveryArmed: false
+    property bool layoutPositionLocked: false
+    property bool layoutDimensionLocked: false
+    readonly property bool layoutHasDetached: px6Detached || px7Detached || opticalDetached
+        || contextTrayDetached || contextTrayDetachQueued
+    readonly property bool layoutMotionSettled: [mixerSlide,recorderSlide,receiverReveal,
+        opticalMotion.progress,contextTrayMotion.progress].every(value => value === 0 || value === 1)
+    readonly property bool layoutBusy: !!plugDragLayer.owner || sideRecorderCapture.busy
+        || rightSidePanel.item?.transport?.playing === true
+        || rightSidePanel.item?.transport?.replayPaused === true
+        || rightSidePanel.item?.transport?.captureBusy === true
+        || rightSidePanel.item?.transport?.scrubbing === true
+        || opticalTransport.pending || opticalTransport.ejecting || !!opticalMpd.activeRequest
+        || (opticalTransport.activeSeat && ["play","pause"].includes(opticalMpd.playbackState))
+    readonly property bool layoutReady: menuOpen && !!screen?.name && !layoutHasDetached
+        && layoutMotionSettled && !layoutBusy
+    readonly property bool layoutSameViewport: !!dockedLayout.saved && !!screen
+        && dockedLayout.saved.output === screen.name
+        && dockedLayout.saved.width === screen.width && dockedLayout.saved.height === screen.height
+        && dockedLayout.saved.top === Math.round(desktopTopReservation)
+    MediaDeckDockedLayoutStore {
+        id: dockedLayout
+        enabled: deck.resizePreferencesStarted
+        onStateChanged: Qt.callLater(deck.recoverDockedLayout)
+    }
+    onLayoutReadyChanged: if (layoutReady) Qt.callLater(recoverDockedLayout)
+    onLayoutSameViewportChanged: if (layoutSameViewport) Qt.callLater(recoverDockedLayout)
+    function currentDockedLayout() {
+        if (!layoutReady || panelWidth !== modelWidth || panelLeftMargin !== restingChassisLeft
+                || (sideMixerOpen && !sideMixerCanOpen) || (rightSidePanelOpen && !rightSidePanelCanOpen)
+                || (opticalOpen && !opticalCanOpen) || (receiverBayOpen && receiverBayOpenHeight <= 0)
+                || (contextTrayManualOpen && contextTrayWidth <= 0)
+                || panelTopMargin < 0 || panelTopMargin + chassisHeight > deckUsableHeight) return null;
+        return {version: 1, output: screen.name, width: screen.width, height: screen.height,
+            caseHeight: chassisHeight, top: Math.round(desktopTopReservation), x: panelLeftMargin, y: panelTopMargin, tick: sizeTick,
+            locks: {position: layoutPositionLocked, dimension: layoutDimensionLocked},
+            open: {receiver: receiverBayOpen, px6: sideMixerOpen, px7: rightSidePanelOpen,
+                optical: opticalOpen, tray: contextTrayManualOpen}};
+    }
+    function recoverDockedLayout() {
+        if (!layoutRecoveryArmed || !layoutReady || dockedLayout.state === "loading"
+                || dockedLayout.state === "saving") return false;
+        layoutRecoveryArmed = false;
+        if (!layoutSameViewport || dockedLayout.state !== "ready") return false;
+        const state = dockedLayout.saved;
+        if (state.x + widthForLayoutTick(state.tick) + 8 > screen.width
+                || state.y + state.caseHeight > deckUsableHeight) return false;
+        // Explicit restore wins over the legacy scalar load or queued save.
+        // No layout restore writes either preferences file.
+        sizeSaveTimer.stop();
+        resizeTouched = true;
+        layoutPositionOutput = screen.name;
+        panelLeftMargin = state.x;
+        panelTopMargin = state.y;
+        sizeTick = state.tick;
+        receiverBayOpen = state.open.receiver;
+        sideMixerOpen = state.open.px6;
+        rightSidePanelOpen = state.open.px7;
+        opticalOpen = state.open.optical;
+        contextTrayManualOpen = state.open.tray;
+        layoutPositionLocked = state.locks.position;
+        layoutDimensionLocked = state.locks.dimension;
+        return true;
+    }
+    function requestLayoutPosition(output, x, y) {
+        if (!layoutReady || layoutPositionLocked || !screen || screen.name !== output
+                || !deckFrame.managedManagementOwnerActive || ![x,y].every(Number.isFinite))
+            return false;
+        const left = Math.round(x + framePaintLeft);
+        const top = Math.round(y - desktopTopReservation + castTop);
+        if (left < 8 || left + panelWidth + surfaceRight > screen.width
+                || top < 0 || top + chassisHeight > deckUsableHeight) return false;
+        layoutRecoveryArmed = false;
+        layoutPositionOutput = screen.name;
+        panelLeftMargin = left;
+        panelTopMargin = top;
+        return true;
+    }
+    readonly property string layoutStatus: layoutHasDetached ? "DOCK ALL HI-FI PANELS FIRST"
+        : layoutBusy ? "PAUSE ACTIVE HI-FI CONTROLS FIRST"
+        : dockedLayout.state === "loading" ? "READING SAVED LAYOUT"
+        : dockedLayout.state === "saving" ? "SAVING LAYOUT"
+        : dockedLayout.state === "invalid" || dockedLayout.state === "error" ? "LAYOUT STORAGE UNAVAILABLE"
+        : dockedLayout.saved && !layoutSameViewport ? "SAVED FOR A DIFFERENT DISPLAY OR DISPLAY SIZE"
+        : dockedLayout.saved ? "LAYOUT SAVED FOR THIS DISPLAY" : "NO SAVED HI-FI LAYOUT"
     property int sizeTick: 67
     readonly property var sizeStops: [
         { tick: 0, width: 360, label: "COMPACT" },
@@ -1022,12 +1110,13 @@ PanelWindow {
     ]
     readonly property int maximumPanelWidth: shadowOutputWidth > 0
         ? Math.max(1, shadowOutputWidth - 16) : 640
-    readonly property int modelWidth: {
+    readonly property int modelWidth: widthForLayoutTick(sizeTick)
+    function widthForLayoutTick(tick) {
         for (let i = 1; i < sizeStops.length; ++i) {
             const lo = sizeStops[i - 1], hi = sizeStops[i];
-            if (sizeTick <= hi.tick)
+            if (tick <= hi.tick)
                 return Math.round(lo.width + (hi.width - lo.width)
-                    * (Math.max(lo.tick, sizeTick) - lo.tick) / (hi.tick - lo.tick));
+                    * (Math.max(lo.tick, tick) - lo.tick) / (hi.tick - lo.tick));
         }
         return sizeStops[sizeStops.length - 1].width;
     }
@@ -1051,18 +1140,21 @@ PanelWindow {
         return Number.isInteger(tick) && tick >= 0 && tick <= 100;
     }
     function requestSizeTick(tick) {
-        if (!menuOpen || (deckFrame.managedManagementOpen && !deckFrame.managedManagementOwnerActive)
+        if (!menuOpen || layoutDimensionLocked
+                || (deckFrame.managedManagementOpen && !deckFrame.managedManagementOwnerActive)
                 || !resizeWidthAvailable
                 || !validSizeTick(tick) || tick === sizeTick)
             return false;
         resizeTouched = true;
+        layoutRecoveryArmed = false;
         sizeTick = tick;
         if (resizePreferencesStarted)
             sizeSaveTimer.restart();
         return true;
     }
     Component.onCompleted: if (menuOpen) {
-        if (resizePreferencesEnabled) resizePreferencesStarted = true;
+        if (resizePreferencesEnabled) { resizePreferencesStarted = true; layoutRecoveryArmed = true; }
+        Qt.callLater(recoverDockedLayout);
         favoritePreferencesStarted = true;
     }
     Timer {
@@ -2071,8 +2163,11 @@ PanelWindow {
     onMenuOpenChanged: {
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else favoritePreferencesStarted = true;
-        if (menuOpen && resizePreferencesEnabled)
+        layoutRecoveryArmed = menuOpen && resizePreferencesEnabled;
+        if (layoutRecoveryArmed) {
             resizePreferencesStarted = true;
+            Qt.callLater(recoverDockedLayout);
+        }
         if (menuOpen && transportMode === "mpd")
             playbackController.refresh();
     }
@@ -9357,6 +9452,36 @@ PanelWindow {
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
         prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."
+        positionSupported: deck.resizePreferencesEnabled && !deck.layoutHasDetached
+        geometryOutputName: deck.screen?.name || ""
+        geometryOutput: deck.screen ? Qt.rect(0,0,deck.screen.width,deck.screen.height) : null
+        geometryArea: deck.screen ? Qt.rect(8, Math.round(deck.desktopTopReservation),
+            deck.screen.width - 16, deck.deckUsableHeight) : null
+        geometryFootprint: deck.layoutReady ? ({width: deck.implicitWidth, height: deck.implicitHeight}) : null
+        positionCustom: deck.layoutPositionInUse
+        positionReadout: "HI-FI COMPOSITION"
+        onManagedPositionResetRequested: {
+            if (!deck.layoutReady || deck.layoutPositionLocked || !deckFrame.managedManagementOwnerActive) return;
+            deck.layoutRecoveryArmed = false;
+            deck.layoutPositionOutput = "";
+            deck.panelLeftMargin = deck.layoutDefaultLeft;
+            deck.panelTopMargin = 9;
+        }
+        onManagedPositionRequested: (output,x,y) => deck.requestLayoutPosition(output,x,y)
+        lockSupported: deck.resizePreferencesEnabled && !deck.layoutHasDetached
+        positionLocked: deck.layoutPositionLocked
+        dimensionLocked: deck.layoutDimensionLocked
+        onManagedLocksRequested: (position,dimension) => {
+            if (!deck.layoutReady || !deckFrame.managedManagementOwnerActive) return;
+            deck.layoutRecoveryArmed = false;
+            deck.layoutPositionLocked = position;
+            deck.layoutDimensionLocked = dimension;
+        }
+        persistenceSupported: deck.resizePreferencesEnabled
+        persistenceAvailable: deck.layoutReady && dockedLayout.writable && !!deck.currentDockedLayout()
+        persistenceDeferred: !!dockedLayout.saved && !deck.layoutSameViewport
+        persistenceReadout: deck.layoutStatus
+        onManagedGeometrySaveRequested: dockedLayout.save(deck.currentDockedLayout())
         tesseractResizeParent: true
         tesseractResizeProgress: deck.resizeWidthAvailable ? deck.sizeTick : -1
         tesseractResizeStops: deck.sizeStops

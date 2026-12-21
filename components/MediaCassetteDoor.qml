@@ -29,31 +29,60 @@ Item {
             angle: door.angle
         }
 
-        // Smoked clear lid: no opaque screen or duplicate artwork underneath.
+        // The fitted deck lid is a molded smoked cover, not a second
+        // display. Its uninterrupted dark pane still shows the seated tape.
+        // Standalone cassette views keep their original clear lid finish.
         Rectangle {
+            objectName: "mediaCassetteCoverPane"
             anchors.fill: parent; radius: 6
             gradient: Gradient {
-                GradientStop { position: 0; color: "#27DCF3FA" }
-                GradientStop { position: 0.35; color: "#0755CFCA" }
-                GradientStop { position: 1; color: "#1B907B9D" }
+                GradientStop {
+                    position: 0
+                    color: door.fittedToCassette ? Qt.alpha(Qt.tint("#172229", Qt.alpha(door.highlight, .12)), .64) : "#27DCF3FA"
+                }
+                GradientStop {
+                    position: .35
+                    color: door.fittedToCassette ? Qt.alpha("#10171d", .45) : "#0755CFCA"
+                }
+                GradientStop {
+                    position: 1
+                    color: door.fittedToCassette ? Qt.alpha("#171320", .61) : "#1B907B9D"
+                }
             }
-            border.color: door.edge; border.width: 3
+            border.color: door.fittedToCassette ? Qt.darker(door.edge, 1.43) : door.edge
+            border.width: door.fittedToCassette ? 9 : 3
         }
         Rectangle {
-            anchors.fill: parent; anchors.margins: 4; radius: 3
-            color: "transparent"; border.color: Qt.alpha(door.ink, 0.55); border.width: 0.8
+            visible: door.fittedToCassette
+            anchors.fill: parent; anchors.margins: 2; radius: 5
+            color: "transparent"
+            border.color: Qt.alpha(door.highlight, .30)
+            border.width: .85
         }
         Rectangle {
-            x: 10; y: 9; width: 69; height: 1.2
-            color: Qt.alpha("#DCF3FA", 0.62)
+            anchors.fill: parent; anchors.margins: door.fittedToCassette ? 9 : 4; radius: 3
+            color: "transparent"
+            border.color: door.fittedToCassette ? Qt.alpha(door.highlight, .41) : Qt.alpha(door.ink, .55)
+            border.width: .8
+        }
+        Rectangle {
+            x: 10; y: 9
+            width: door.fittedToCassette ? parent.width - 20 : 69
+            height: 1.2
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.alpha("#DCF3FA", door.fittedToCassette ? .34 : .62) }
+                GradientStop { position: .48; color: Qt.alpha("#DCF3FA", door.fittedToCassette ? .12 : .62) }
+                GradientStop { position: 1; color: Qt.alpha("#DCF3FA", door.fittedToCassette ? .07 : .62) }
+            }
         }
         Rectangle {
             x: 10; y: 10; width: 1; height: 13
-            color: Qt.alpha("#DCF3FA", 0.45)
+            color: Qt.alpha("#DCF3FA", door.fittedToCassette ? .26 : .45)
         }
         Rectangle {
             x: parent.width - 62; y: parent.height - 10; width: 52; height: 1
-            color: Qt.alpha(door.ink, 0.44)
+            color: Qt.alpha(door.ink, door.fittedToCassette ? .27 : .44)
         }
         Rectangle {
             x: (parent.width - width) / 2; y: parent.height - 7

@@ -169,3 +169,18 @@ test("an asymmetric outlet sweeps broadly while positive slack stays fixed", () 
         assert.equal(ctx.spreadElbow(exact,span,1366,980),exact);
     }
 });
+
+
+test("retained lay survives a near-taut reversal without a mid-line jump", () => {
+    const a=p(1100,900), span=650, length=680;
+    let last;
+    for(let i=438;i<=498;i++){
+        const t=i*Math.PI/360, b=p(a.x+span*Math.cos(t),a.y+span*Math.sin(t));
+        const r=ctx.drape(ctx.solve(a,v,b,p(-.6,.8)),length,2500,1800,1);
+        assert.equal(r.a,a);
+        assert.equal(r.b,b);
+        tolerance(ctx.routeLength(r),length);
+        if(last) assert.ok(Math.hypot(r.mid.x-last.x,r.mid.y-last.y)<7,`step at ${i/2}°`);
+        last=r.mid;
+    }
+});

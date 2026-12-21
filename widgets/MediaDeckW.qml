@@ -318,6 +318,10 @@ PanelWindow {
     // This is a paint-only host declaration; it creates no closed socket.
     function cordCoverFor(socketId) {
         if (!menuOpen || !screen || externalCordChassis.width <= 0) return null;
+        if (socketId === "tray:hdmi" && !contextTrayMenuOpen && !contextTrayDetached
+                && contextTrayMotion.progress < .995)
+            return {owner: deck, screen, face: externalCordChassis, edge: "left",
+                    corner: externalCordChassisCorner};
         if (socketId.startsWith("receiver:")) {
             if (receiverReveal >= .995) return null;
             return {owner: deck, screen, face: externalCordChassis, edge: "bottom",
@@ -8573,7 +8577,7 @@ PanelWindow {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
-            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort()])
+            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayHdmiPort()])
             .concat(deck.trayRcaPorts())
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
@@ -8627,6 +8631,20 @@ PanelWindow {
         return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
             seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"tx", dataEpoch:trayUsbBottomEpoch};
     }
+    function trayHdmiPort() {
+        const socket = contextTrayHdmiBottom;
+        const first = socket.visible ? outputSocketPoint(socket, 0, 0) : null;
+        const last = first ? outputSocketPoint(socket, socket.width, socket.height) : null;
+        const whole = first && last && screen && first.x >= 0 && first.y >= 0
+            && last.x <= screen.width && last.y <= screen.height;
+        // The outgoing lip is the outermost shield edge in the 38x11 SVG,
+        // positioned inside the Image's preserved-aspect content.
+        const lip = (socket.height - socket.paintedHeight) / 2 + socket.paintedHeight * (10.25 / 11);
+        const point = whole && socket.status === Image.Ready
+            ? outputSocketPoint(socket, socket.width / 2, lip) : null;
+        return {key: "tray:hdmi", kind: "hdmi", visible: !!point, coverProvider: deck,
+            seat: point ?? Qt.point(-1,-1), angle: 0};
+    }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
         const detached = key === "px6" ? px6Detached : px7Detached;
@@ -8643,6 +8661,16 @@ PanelWindow {
         registry: digitalCordBank
         cordsVisible: deck.cordsVisible
         initialSocket: "px7"
+    }
+
+    MediaDeckHdmiLead {
+        cordId: "stock-tray-hdmi"
+        sourceScreen: deck.screen
+        hardwareScale: deck.baseJackScale
+        registry: digitalCordBank
+        cordsVisible: deck.cordsVisible
+        initialSocket: "tray:hdmi"
+        factoryHangsStraight: true
     }
 
     RecorderTopPatchCollar {
@@ -14578,8 +14606,7 @@ PanelWindow {
         useLabel: "bottom output connector"
     }
 
-    // The separate HDMI fitting is physical artwork only until the Tray
-    // has an HDMI lead/backend. It is never advertised as a USB/analog target.
+    // HDMI has physical cord custody only, independent of USB/audio routing.
     Image {
         id: contextTrayHdmiBottom
         objectName: "mediaDeckContextTrayHdmiBottom"
@@ -14591,10 +14618,11 @@ PanelWindow {
         z: contextTray.z + .01
         visible: contextTrayUsbCBottom.visible
             && deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
+        fillMode: Image.PreserveAspectFit
         source: "../assets/icons/hifi-hdmi-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Control Tray HDMI receptacle (visual only, no signal)"
+        Accessible.name: "Control Tray HDMI receptacle (physical fit only, no signal)"
     }
 
     MediaDeckTrayWifiAntenna {

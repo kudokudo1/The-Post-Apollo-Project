@@ -5,7 +5,11 @@ var entries = [
     { type: "speaker", label: "Speaker", connector: "3.5 mm", head: "speaker", length: 1 },
     { type: "microphone", label: "Mic", connector: "3.5 mm", head: "microphone", length: 1 },
     { type: "analog", label: "3.5 mm", connector: "3.5 mm", head: "analog", length: 2, inlineMode: false },
-    { type: "analog-mode", label: "3.5 ST/MONO", connector: "3.5 mm", head: "analog", length: 2, inlineMode: true }
+    { type: "analog-mode", label: "3.5 ST/MONO", connector: "3.5 mm", head: "analog", length: 2, inlineMode: true },
+    { type: "hdmi", label: "HDMI", connector: "hdmi", head: "hdmi", length: 2 },
+    { type: "rca:right", label: "RCA Red", connector: "rca:right", head: "rca", channel: "right", length: 2 },
+    { type: "rca:video", label: "RCA Yellow", connector: "rca:video", head: "rca", channel: "video", length: 2 },
+    { type: "rca:left", label: "RCA White", connector: "rca:left", head: "rca", channel: "left", length: 2 }
 ];
 function get(type) { return entries.find(row => row.type === type) ?? null; }
 function allocate(type, serial) {

@@ -2999,7 +2999,7 @@ PanelWindow {
         : contextTrayOpticalOnly ? contextTraySoloGrade
         : contextTraySource === "HI-FI" ? contextTrayLinkedGrade : Qt.vector3d(0,0,0)
     function setTrayPictureGrade(channel,value) {
-        if (!tinyVideo.pictureGradeSupported || !trayPictureFaders.visible
+        if (!trayPictureFaders.canAdjust
                 || channel<0 || channel>2 || !Number.isFinite(value)) return;
         const old = contextTrayActiveGrade;
         const level = Math.max(-100,Math.min(100,value));
@@ -12709,7 +12709,11 @@ PanelWindow {
             y: contextSourceKey.bandTop
             width: Math.max(0,Math.min(94,contextTrayChassis.width-x-9))
             height: 36
-            visible: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass && contextTrayCanPresentVideo && width >= 56 && tinyVideo.pictureGradeSupported
+            // Keep the molded H/S/B hardware in place when the signal is
+            // absent, bypassed, or behind a settings screen.
+            visible: width >= 31
+            adjustmentAvailable: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass
+                && contextTrayCanPresentVideo && width >= 56 && tinyVideo.pictureGradeSupported
                 && (tinyVideo.trayOnlyPresenting || (contextTraySource === "HI-FI" && tinyVideo.traySpanning))
             solo: deck.contextTrayOpticalOnly
             grade: deck.contextTrayActiveGrade

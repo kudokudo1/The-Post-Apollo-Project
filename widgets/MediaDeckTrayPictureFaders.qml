@@ -6,10 +6,12 @@ Item {
     id: panel
     objectName: "mediaDeckTrayPictureFaders"
     required property bool solo
+    required property bool adjustmentAvailable
+    readonly property bool canAdjust: visible && adjustmentAvailable
     required property vector3d grade
     required property var material
     signal adjust(int channel, real value)
-    readonly property var labels: ["H","S","L"]
+    readonly property var labels: ["H","S","B"]
     readonly property var names: ["Hue","Saturation","Brightness"]
     readonly property var values: [grade.x,grade.y,grade.z]
     Column {
@@ -28,7 +30,7 @@ Item {
                     selectorProfile: "step"
                     horizontalLayout: true
                     horizontalTrackInset: 1
-                    enabledSlider: panel.visible
+                    enabledSlider: panel.canAdjust
                     currentValue: panel.values[strip.index]
                     minimumValue: -100; maximumValue: 100
                     valueStep: 5
@@ -44,8 +46,13 @@ Item {
                     handlePressedGlowColor: Colors.magenta
                     accentColor: panel.solo ? Colors.cyan : Colors.magenta
                     Accessible.name: panel.names[strip.index] + (panel.solo ? ", optical tray only" : ", linked video")
-                    onValueRequested: value => panel.adjust(strip.index,value)
-                    Connections { target: panel; function onSoloChanged() { fader.cancelStepPreview(); } }
+                    Accessible.description: panel.canAdjust ? "" : "Picture adjustment unavailable"
+                    onValueRequested: value => { if (panel.canAdjust) panel.adjust(strip.index,value); }
+                    Connections {
+                        target: panel
+                        function onSoloChanged() { fader.cancelStepPreview(); }
+                        function onCanAdjustChanged() { if (!panel.canAdjust) fader.cancelStepPreview(); }
+                    }
                 }
                 GohuText {
                     width: 11; height: parent.height
@@ -56,10 +63,11 @@ Item {
                     color: Colors.cyan
                     MouseArea {
                         anchors.fill: parent
+                        enabled: panel.canAdjust
                         Accessible.role: Accessible.Button
                         Accessible.name: "Reset "+panel.names[strip.index]+" to neutral"
-                        Accessible.onPressAction: if (panel.visible) panel.adjust(strip.index,0)
-                        onClicked: if (panel.visible) panel.adjust(strip.index,0)
+                        Accessible.onPressAction: if (panel.canAdjust) panel.adjust(strip.index,0)
+                        onClicked: if (panel.canAdjust) panel.adjust(strip.index,0)
                     }
                 }
             }

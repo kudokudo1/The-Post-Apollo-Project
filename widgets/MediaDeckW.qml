@@ -4530,7 +4530,8 @@ PanelWindow {
         height: 36
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready
             && deck.mixerTabOverhang >= 6
-        enabled: visible && deck.mixerControlsReady
+        enabled: visible && (deck.mixerControlsReady
+            || (!deck.sideMixerOpen && deck.mixerSlide <= 0))
         acceptedButtons: Qt.LeftButton
         preventStealing: true
         hoverEnabled: enabled
@@ -5851,6 +5852,8 @@ PanelWindow {
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
         y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
         width: deck.recorderRockerOverhang
+        // The parked rocker is hardware, but has no active seek transport.
+        opacity: !deck.rightSidePanelOpen && deck.recorderSlide <= 0 ? .48 : 1
         height: Math.round(rightSidePanel.height * 0.53)
         z: 1
 

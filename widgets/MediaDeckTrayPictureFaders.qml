@@ -11,6 +11,7 @@ Item {
     required property vector3d grade
     required property var material
     signal adjust(int channel, real value)
+    readonly property real labelGutter: 12
     readonly property var labels: ["H","S","B"]
     readonly property var names: ["Hue","Saturation","Brightness"]
     readonly property var values: [grade.x,grade.y,grade.z]
@@ -26,7 +27,7 @@ Item {
                 SelectorSlider {
                     id: fader
                     objectName: "mediaDeckTrayPictureFader"+strip.index
-                    x: 12; width: parent.width-x; height: parent.height
+                    x: panel.labelGutter; width: parent.width-x; height: parent.height
                     selectorProfile: "step"
                     horizontalLayout: true
                     horizontalTrackInset: 1
@@ -55,7 +56,7 @@ Item {
                     }
                 }
                 GohuText {
-                    width: 11; height: parent.height
+                    width: panel.labelGutter - 1; height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: panel.labels[strip.index]
                     horizontalAlignment: Text.AlignHCenter

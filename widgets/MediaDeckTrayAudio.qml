@@ -22,6 +22,7 @@ Item {
     property string attempt: ""
     property bool ready: false
     property int gain: 0
+    property bool muted: false
     property string failure: ""
     readonly property string eligibleSource: presented && source?.port === "px6:main-mix-out"
         && /^[a-f0-9]{32}$/.test(source?.epoch || "") ? JSON.stringify([source.wire, source.port, source.epoch]) : ""
@@ -37,6 +38,7 @@ Item {
         outputName = "";
         armedSource = "";
         gain = 0;
+        muted = false;
     }
     onEligibleSourceChanged: {
         if (armedSource !== eligibleSource) disconnect();
@@ -61,6 +63,7 @@ Item {
         if (active && armedSource === eligibleSource && outputSerial === current[0].serial) return;
         failure = "";
         gain = 0;
+        muted = false;
         armedSource = eligibleSource;
         outputName = current[0].name;
         outputSerial = current[0].serial;
@@ -68,6 +71,10 @@ Item {
     function setGain(value) {
         if (active && Number.isInteger(value) && value >= 0 && value <= 100)
             route.write(JSON.stringify(value) + "\n");
+    }
+    function setMuted(value) {
+        if (active && typeof value === "boolean" && value !== muted)
+            route.write(JSON.stringify({mute:value}) + "\n");
     }
     function startRoute() {
         if (route.running || !request || request === attempt) return;
@@ -101,6 +108,7 @@ Item {
                 try { event = JSON.parse(line); } catch (_) { return; }
                 if (event.state === "ready") audio.ready = true;
                 if (event.state === "level" && Number.isInteger(event.level)) audio.gain = event.level;
+                if (event.state === "mute" && typeof event.muted === "boolean") audio.muted = event.muted;
                 if (event.state === "failed") audio.failure = String(event.error || "TRAY OUTPUT UNAVAILABLE");
             }
         }

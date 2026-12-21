@@ -183,6 +183,24 @@ class TrayRoute:
                        env=self.graph.env, check=True, timeout=1,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    def change_control(self, line):
+        request = json.loads(line)
+        muted = (isinstance(request, dict) and request.keys() == {"mute"}
+                 and type(request["mute"]) is bool)
+        value = request["mute"] if muted else level(request)
+        playback = self.verified()
+        if playback is None:
+            raise ValueError("TRAY SOURCE OR OUTPUT LOST")
+        if muted:
+            # As with level, write only to the verified ephemeral Tray stream;
+            # never to the sink, source, another app, or the desktop default.
+            subprocess.run(["/usr/bin/wpctl", "set-mute", str(playback), "1" if value else "0"],
+                           env=self.graph.env, check=True, timeout=1,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"state": "mute", "muted": value}
+        self.write_level(playback, value)
+        return {"state": "level", "level": value}
+
     def run(self):
         with self.cleanup:
             self.enter()
@@ -202,12 +220,7 @@ class TrayRoute:
                     line, pending = pending.split(b"\n", 1)
                     if len(line) > 16:
                         raise ValueError("INVALID TRAY LEVEL")
-                    value = level(json.loads(line))
-                    playback = self.verified()
-                    if playback is None:
-                        raise ValueError("TRAY SOURCE OR OUTPUT LOST")
-                    self.write_level(playback, value)
-                    print(json.dumps({"state": "level", "level": value}), flush=True)
+                    print(json.dumps(self.change_control(line)), flush=True)
                 if len(pending) > 16:
                     raise ValueError("INVALID TRAY LEVEL")
 

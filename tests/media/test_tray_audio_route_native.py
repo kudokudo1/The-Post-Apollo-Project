@@ -93,6 +93,14 @@ def main():
         attenuated = sample(recordings[1])
         assert min(attenuated) > 40 and all(b < a*.8 for a,b in zip(first,attenuated)), (first,attenuated)
         assert max(sample(recordings[0])) < 150 and max(sample(recordings[2])) < 150
+        route.stdin.write('{"mute":true}\n'); route.stdin.flush()
+        assert receipt(route) == {"state":"mute","muted":True}
+        assert max(sample(recordings[1])) < 150, "mute must silence only the verified Tray stream"
+        assert max(sample(recordings[0])) < 150 and max(sample(recordings[2])) < 150
+        route.stdin.write('{"mute":false}\n'); route.stdin.flush()
+        assert receipt(route) == {"state":"mute","muted":False}
+        restored = sample(recordings[1])
+        assert all(.75*a < b < 1.25*a for a,b in zip(attenuated,restored)), (attenuated,restored)
         route.stdin.write("0\n"); route.stdin.flush()
         assert receipt(route)["level"] == 0 and max(sample(recordings[1])) < 150
         assert f.command("wpctl","inspect","@DEFAULT_AUDIO_SINK@") == before_default

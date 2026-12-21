@@ -27,7 +27,7 @@ Item {
         ShelfEngravedText {
             id: badge
             x: 24; y: 17; width: 116; height: 33
-            text: "PX-2"
+            text: "PX//2"
             pixelSize: 22
             ink: Colors.cyan
             recess: panel.material.recess

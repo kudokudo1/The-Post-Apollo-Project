@@ -220,7 +220,7 @@ Item {
                 width: 60; height: 22
                 rotation: -90
                 alignment: Text.AlignHCenter
-                text: "PX-1"
+                text: "PX//1"
                 pixelSize: 16
                 ink: bed.cyan
                 recess: bed.shell.recess; highlight: bed.shell.highlight

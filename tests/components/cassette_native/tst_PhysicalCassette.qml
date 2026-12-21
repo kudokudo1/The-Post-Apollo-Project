@@ -70,5 +70,54 @@ Item {
             verify(px7.physicalTape === token && !px7.transferred);
             compare(px7.stage,2);
         }
+        function test_seated_pull_reseats_or_transfers_the_exact_receipt() {
+            px7.physicalTape = Physical.issue("/generated/Indigo", .81);
+            px7.transferred = false;
+            px7.place(px7.seatDepth, 2);
+            const token = px7.physicalTape;
+            const lip = Qt.point(px7.width / 2, px7.mouthCover + px7.seatedLip / 2);
+            const attempts = [];
+            const movements = [];
+            const commits = [];
+            const take = (pointer, origin, cassette) => {
+                attempts.push(cassette);
+                px7.transferred = true;
+                px7.transferGrab = true;
+            };
+            const move = pointer => movements.push(pointer);
+            const finish = commit => commits.push(commit);
+            px7.takeAway.connect(take);
+            px7.moveAway.connect(move);
+            px7.finishAway.connect(finish);
+            try {
+                px7.pressAt(lip, Qt.LeftButton);
+                const tug = Qt.point(lip.x, lip.y + 5);
+                px7.moveAt(tug);
+                compare(px7.insertion, px7.seatDepth - 5);
+                px7.releaseAt(tug, Qt.LeftButton);
+                compare(px7.stage, 2);
+                compare(px7.insertion, px7.seatDepth);
+                compare(attempts.length, 0);
+
+                px7.pressAt(lip, Qt.LeftButton);
+                const clear = Qt.point(lip.x, lip.y + px7.seatDepth - px7.catchDepth + px7.catchTolerance + 2);
+                px7.moveAt(clear);
+                compare(attempts.length, 1);
+                verify(attempts[0] === token);
+                const parked = Qt.point(clear.x + 24, clear.y + 10);
+                px7.moveAt(parked);
+                px7.releaseAt(parked, Qt.LeftButton);
+                compare(movements.length, 2);
+                compare(commits, [true]);
+                verify(px7.acceptReturned(token));
+                px7.releaseAt(lip, Qt.RightButton);
+                compare(px7.stage, 1);
+                verify(px7.physicalTape === token);
+            } finally {
+                px7.takeAway.disconnect(take);
+                px7.moveAway.disconnect(move);
+                px7.finishAway.disconnect(finish);
+            }
+        }
     }
 }

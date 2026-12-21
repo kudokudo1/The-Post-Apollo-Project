@@ -47,6 +47,7 @@ PanelWindow {
         return { rect:Qt.rect(x,y,d,d), baseY };
     }
     signal startLift(string ticket)
+    signal liftParked()
     signal discMoved(var disc, point pointer)
     signal discReleased(var disc, point pointer)
     function retireExact(expected) {
@@ -55,20 +56,25 @@ PanelWindow {
     }
 
     function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "") {
-        if (!empty || !["take","mini-cdr","data-cdr","voice-o-graph"].includes(kind)
+        if (!["take","mini-cdr","data-cdr","voice-o-graph"].includes(kind)
                 || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
             return false;
-        const plan = planFall(exitPoint,requestedDiameter);
+        return launchRecorderReceipt(Object.freeze({kind,ref:kind==="take" ? ref : "",
+            artwork,number,caption,identity,diameter:requestedDiameter}),exitPoint);
+    }
+
+    function launchRecorderReceipt(receipt,exitPoint) {
+        if (!empty || !receipt) return false;
+        const d=receipt.diameter, plan=planFall(exitPoint,d);
         if (!plan) return false;
-        const d = requestedDiameter;
         discFall.stop();
-        parkedOutput = output;
-        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity, diameter:d});
-        token.width = d;
-        token.x = plan.rect.x;
-        token.y = plan.baseY - Math.min(10,d*.12);
-        discFall.from = token.y;
-        discFall.to = plan.rect.y;
+        parkedOutput=output;
+        disc=receipt;
+        token.width=d;
+        token.x=plan.rect.x;
+        token.y=plan.baseY-Math.min(10,d*.12);
+        discFall.from=token.y;
+        discFall.to=plan.rect.y;
         discFall.start();
         return true;
     }
@@ -211,10 +217,12 @@ PanelWindow {
             // This first release parks the newly freed disc. Only a new grab
             // can reinsert it; a near-spindle release cannot immediately undo it.
             layer.heldMount = null;
+            if (layer.disc) layer.liftParked();
         }
         onCanceled: {
             if (layer.disc) layer.liftRequested = null;
             layer.heldMount = null;
+            if (layer.disc) layer.liftParked();
         }
     }
 

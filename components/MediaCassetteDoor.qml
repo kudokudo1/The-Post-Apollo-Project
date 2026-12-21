@@ -15,6 +15,7 @@ Item {
     readonly property bool steppedCover: flatPane && Math.abs(joinedExtension) > 0
     readonly property real capLeft: steppedCover ? Math.min(0,joinedExtension) + 0.2 : 0
     readonly property real capRight: steppedCover ? face.width + Math.max(0,joinedExtension) - 0.2 : face.width
+    readonly property rect capFootprint: Qt.rect(capLeft, 2, capRight-capLeft, Math.max(0,face.height-8))
     readonly property real joinLeft: joinedExtension < 0 ? 1.3 : 10
     readonly property real joinRight: joinedExtension > 0 ? 1.3 : 10
     readonly property rect baseInsert: Qt.rect(11, 9,
@@ -102,8 +103,8 @@ Item {
                 strokeWidth: 1
                 strokeColor: Qt.darker(door.matte, 1.70)
                 PathSvg {
-                    path: door.chamfer(door.capLeft, 2, door.capRight-door.capLeft,
-                        Math.max(0,face.height-8), 2.4)
+                    path: door.chamfer(door.capFootprint.x, door.capFootprint.y, door.capFootprint.width,
+                        door.capFootprint.height, 2.4)
                         + door.chamfer(door.smokedInsert.x, door.smokedInsert.y,
                             door.smokedInsert.width,door.smokedInsert.height, 1.8)
                 }

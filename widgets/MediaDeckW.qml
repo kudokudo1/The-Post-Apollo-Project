@@ -12249,6 +12249,18 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
+                MediaCassetteFixedSurround {
+                    // Fit inside the original black crease, below both
+                    // moving doors and over only the exposed outer trench.
+                    x: -cassetteSection.leftInset + 2
+                    y: -cassetteSection.topInset + 2
+                    width: Math.max(0,cassetteSection.width - 4)
+                    height: Math.max(0,cassetteSection.height - 4)
+                    leftCover: loadedMp3Cassette.item?.closedCoverReference ?? null
+                    rightCover: tapeB.bay.closedCoverReference
+                    plastic: deck.housingMaterial.base
+                }
+
                 // Each bay gets the same physical footprint and clearance.
                 // Preserve the original recess height and rear edge; no new
                 // deck-size calculation or second status lane is needed.

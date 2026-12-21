@@ -16,15 +16,19 @@ function preview(folder, scale) {
 
 // Mint at the source only, never on drag, mount, or re-eject. This is session
 // identity, not filesystem authorization; the actual bay still checks folder access.
-function issue(folder, scale) {
+function issue(folder, scale, folderIdentity = "") {
     const seed = preview(folder,scale);
-    return seed ? Object.freeze(Object.assign({},seed,{id:"cassette:"+(++nextId)})) : null;
+    if (!seed || (folderIdentity && !/^[0-9]+:[0-9]+$/.test(folderIdentity))) return null;
+    const identity={id:"cassette:"+(++nextId)};
+    if (folderIdentity) identity.folderIdentity=folderIdentity;
+    return Object.freeze(Object.assign({},seed,identity));
 }
 
 function valid(receipt) {
     return !!receipt && typeof receipt.id === "string" && /^cassette:[1-9]\d*$/.test(receipt.id)
         && Object.isFrozen(receipt) && typeof receipt.folder === "string"
         && typeof receipt.label === "string" && receipt.palette === "apollo"
+        && (receipt.folderIdentity===undefined || /^[0-9]+:[0-9]+$/.test(receipt.folderIdentity))
         && Number.isFinite(receipt.scale) && receipt.scale > 0
         && receipt.width === front.width*receipt.scale && receipt.height === front.height*receipt.scale;
 }

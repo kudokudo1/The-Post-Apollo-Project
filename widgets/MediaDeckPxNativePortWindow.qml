@@ -103,10 +103,12 @@ MediaDeckPxNativeDetachWindow {
     readonly property Region stagedMask: Region {}
     mask: stagedDockMap ? stagedMask : hardwareMask
     readonly property Region hardwareMask: Region {
-        x: host.leftBand
-        y: host.upperBand
-        width: host.panelWidth
-        height: host.panelHeight + host.nameplateHeight
+        MediaDeckChamferInputRegion {
+            face: Qt.rect(host.leftBand, host.upperBand, host.panelWidth,
+                host.panelHeight + host.nameplateHeight)
+            corner: host.moduleName === "Hi-Fi Context Tray" ? 9 : 10
+            present: true
+        }
         ExtraInputRegion { index: 0 }
         ExtraInputRegion { index: 1 }
         ExtraInputRegion { index: 2 }

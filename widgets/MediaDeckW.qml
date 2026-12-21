@@ -3018,6 +3018,12 @@ PanelWindow {
             height: contextNativeHost.item?.nativeDockTracking ? contextTray.height : 0
             intersection: Intersection.Combine
         }
+        MediaDeckChamferInputRegion {
+            face: Qt.rect(contextTray.x, contextTray.y, contextTrayChassis.width, contextTrayChassis.height)
+            exposed: Qt.rect(contextTray.x, contextTray.y, contextTray.width, contextTray.height)
+            corner: contextTrayChassis.cut
+            present: contextTray.visible && contextTrayChassis.parent === contextTray
+        }
         ContextNavHit { index: 0 }
         ContextNavHit { index: 1 }
         ContextNavHit { index: 2 }
@@ -3050,11 +3056,18 @@ PanelWindow {
             height: opticalKey.height
             intersection: Intersection.Combine
         }
+        MediaDeckChamferInputRegion {
+            face: Qt.rect(opticalReveal.x + opticalBoard.x, opticalReveal.y + opticalHousing.y,
+                opticalHousing.width, opticalHousing.height)
+            exposed: Qt.rect(opticalReveal.x, opticalReveal.y, opticalReveal.width, opticalReveal.height)
+            corner: opticalHousing.cut
+            present: opticalReveal.visible && opticalHousing.parent === opticalBoard
+        }
         // An empty dock must not intercept the native nameplate below.
         // Restore the passive return surface only during a real native move.
         Region {
             x: opticalReveal.x; y: opticalReveal.y + deck.usbReceptacleHeight
-            width: opticalMotion.ready && (!deck.opticalDetached || opticalNativeHost.item?.nativeDockTracking)
+            width: opticalMotion.ready && opticalNativeHost.item?.nativeDockTracking
                 ? deck.opticalWidth : 0
             height: deck.opticalHeight
             intersection: Intersection.Combine
@@ -3112,17 +3125,23 @@ PanelWindow {
             height: recorderLiveModeKey.height
             intersection: Intersection.Combine
         }
+        MediaDeckChamferInputRegion {
+            face: Qt.rect(rightSidePanel.x + (rightSidePanel.item?.chassisOffset ?? 0),
+                rightSidePanel.y, deck.rightSidePanelWidth, rightSidePanel.height)
+            exposed: Qt.rect(rightSidePanel.x, rightSidePanel.y, rightSidePanel.width, rightSidePanel.height)
+            present: deck.menuOpen && rightSidePanel.active && !!rightSidePanel.item && !deck.px7Detached
+        }
         Region {
             x: rightSidePanel.x
             y: rightSidePanel.y + 10
-            width: deck.recorderControlsReady && (!deck.px7Detached || px7NativeHost.item?.nativeDockTracking) ? rightSidePanel.width : 0
+            width: deck.recorderControlsReady && px7NativeHost.item?.nativeDockTracking ? rightSidePanel.width : 0
             height: deck.rightSidePanelOpen ? rightSidePanel.height - 20 : 0
             intersection: Intersection.Combine
         }
         Region {
             x: rightSidePanel.x + 10
             y: rightSidePanel.y
-            width: deck.recorderControlsReady && (!deck.px7Detached || px7NativeHost.item?.nativeDockTracking) ? rightSidePanel.width - 20 : 0
+            width: deck.recorderControlsReady && px7NativeHost.item?.nativeDockTracking ? rightSidePanel.width - 20 : 0
             height: deck.rightSidePanelOpen ? rightSidePanel.height : 0
             intersection: Intersection.Combine
         }
@@ -3140,17 +3159,23 @@ PanelWindow {
             height: receiverBayKey.enabled ? receiverBayKey.height : 0
             intersection: Intersection.Combine
         }
+        MediaDeckChamferInputRegion {
+            face: Qt.rect(sideMixerReveal.x + sideMixerReveal.width - deck.sideMixerWidth,
+                sideMixerReveal.y, deck.sideMixerWidth, sideMixerReveal.height)
+            exposed: Qt.rect(sideMixerReveal.x, sideMixerReveal.y, sideMixerReveal.width, sideMixerReveal.height)
+            present: deck.menuOpen && sideMixerReveal.active && !!sideMixerReveal.item && !deck.px6Detached
+        }
         Region {
             x: sideMixerReveal.x
             y: sideMixerReveal.y + 10
-            width: deck.mixerControlsReady && (!deck.px6Detached || px6NativeHost.item?.nativeDockTracking) ? sideMixerReveal.width : 0
+            width: deck.mixerControlsReady && px6NativeHost.item?.nativeDockTracking ? sideMixerReveal.width : 0
             height: deck.mixerControlsReady ? sideMixerReveal.height - 20 : 0
             intersection: Intersection.Combine
         }
         Region {
             x: sideMixerReveal.x + 10
             y: sideMixerReveal.y
-            width: deck.mixerControlsReady && (!deck.px6Detached || px6NativeHost.item?.nativeDockTracking) ? sideMixerReveal.width - 20 : 0
+            width: deck.mixerControlsReady && px6NativeHost.item?.nativeDockTracking ? sideMixerReveal.width - 20 : 0
             height: deck.mixerControlsReady ? sideMixerReveal.height : 0
             intersection: Intersection.Combine
         }

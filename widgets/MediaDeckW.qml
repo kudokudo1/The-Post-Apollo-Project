@@ -4180,15 +4180,149 @@ PanelWindow {
         else if (exact.disc.kind === "take") opticalMpd.refresh();
     }
 
+    property var px7TopMenu: null
+    property var px7TopSeat: null
+    property bool px7TopEmpty: false
+    property var px7TopHover: null
+    property var px7TopLanding: null
+    property real px7TopDepth: 0
+    readonly property bool px7TopReady: menuOpen && recorderTakeBrowserOpen && recorderControlsReady
+        && !!px7TopMenu?.topHardwareReady && !!screen
+    onPx7TopReadyChanged: if (!px7TopReady) cancelPx7TopPreview()
+
+    function px7TopPointFor(item,x,y) {
+        if (!px7TopReady || !item) return null;
+        if (px7Detached) {
+            const host = px7NativeHost.item;
+            return host?.hasExactOriginOn(screen)
+                ? host.pointOnOutput(item.mapToItem(host.accessoryHost,x,y),screen) : null;
+        }
+        const tracked = rightSidePanel.x+rightSidePanel.y+margins.left+dragScreenTop;
+        if (!Number.isFinite(tracked)) return null;
+        const p = item.mapToItem(contentItem,x,y);
+        return Qt.point(p.x+margins.left,p.y+dragScreenTop);
+    }
+    function px7TopPoint() {
+        const menu=px7TopMenu;
+        return menu ? px7TopPointFor(menu,menu.width/2,menu.discCenterY) : null;
+    }
+    function px7TopLidCutout() {
+        const cap=px7TopMenu?.topLidCap;
+        const a=cap ? px7TopPointFor(cap,0,0) : null;
+        const b=cap ? px7TopPointFor(cap,cap.width,cap.height) : null;
+        return a && b ? Qt.rect(Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),
+            Math.ceil(Math.abs(a.x-b.x))+1,Math.ceil(Math.abs(a.y-b.y))+1) : Qt.rect(0,0,0,0);
+    }
+    function px7TopIdle() {
+        const port = px7TopMenu?.takePort;
+        return !!port && !port.recording && !port.captureBusy && !port.trashBusy && !port.scrubbing
+            && !port.playing && !port.replayPaused && !port.pendingPlayTake;
+    }
+    function px7TopFits(receipt) {
+        const menu = px7TopMenu, d = receipt?.diameter;
+        if (!menu || !Number.isFinite(d) || d < 32 || d > Math.min(menu.width,menu.height)-8+.01) return false;
+        if (receipt.kind === "take") return !!receipt.identity
+            && menu.takePort.savedTakes.includes(receipt.ref)
+            && menu.takePort.recordPort?.savedTakeIdentities?.[receipt.ref] === receipt.identity;
+        return MediaFormats.isBlankDiscKind(receipt.kind)
+            && receipt.identity === "stock:"+receipt.kind && !receipt.ref && receipt.number === 0;
+    }
+    function px7TopMountedGrip() {
+        if (!px7TopReady || px7TopEmpty || px7TopLanding || !px7TopIdle()) return null;
+        const exact = px7TopSeat ?? px7TopMenu?.visibleTopReceipt;
+        if (!px7TopFits(exact) || !ejectedTakeDisc.freeForTopLift(exact)) return null;
+        const pin=px7TopPoint(), d=exact.diameter;
+        if (!pin || pin.x - d/2 < 0 || pin.y - d/2 < 0
+                || pin.x+d/2 > screen.width || pin.y+d/2 > screen.height) return null;
+        return {ticket:exact.identity,receipt:exact,rect:Qt.rect(pin.x-d/2,pin.y-d/2,d,d)};
+    }
+    function liftPx7Top(ticket,receipt) {
+        const current=px7TopMountedGrip();
+        if (!current || ticket !== current.ticket || receipt !== current.receipt
+                || !px7TopLooseDisc.resolveLift(receipt,{output:screen,diameter:receipt.diameter})) return false;
+        px7TopSeat=null;
+        px7TopEmpty=true;
+        px7TopMenu.takePort.browserSelection="";
+        return true;
+    }
+    function cancelPx7TopPreview() {
+        px7TopSettle.stop();
+        const exact=px7TopLanding ?? px7TopHover;
+        px7TopHover=null;
+        px7TopLanding=null;
+        if (exact?.source && exact.source.disc === exact.disc) exact.source.inDiscTransfer=false;
+    }
+    function seatPx7Top() {
+        const exact=px7TopLanding;
+        if (!exact || !px7TopReady || !px7TopEmpty || !px7TopIdle()
+                || exact.output !== screen || !exact.source || exact.source.disc !== exact.disc
+                || !px7TopFits(exact.disc)) { cancelPx7TopPreview(); return; }
+        if (exact.disc.kind === "take" && !px7TopMenu.takePort.chooseTakeFromBrowser(exact.disc.ref)) {
+            cancelPx7TopPreview(); return;
+        }
+        px7TopMenu.takePort.browserSelection="";
+        px7TopLanding=null;
+        px7TopSeat=exact.disc;
+        px7TopEmpty=false;
+        exact.source.retireExact(exact.disc);
+    }
+    function sharedPortableDiscDrop(source,disc,pointer,released) {
+        if (px7TopLanding) return;
+        const pin=px7TopPoint();
+        const held=px7TopHover?.source === source && px7TopHover?.disc === disc;
+        const gate=held ? 18 : 14;
+        if (pin && disc && source.disc === disc && source.parkedOutput === screen
+                && px7TopEmpty && px7TopIdle() && px7TopFits(disc)
+                && (!px7TopLooseDisc.disc || source === px7TopLooseDisc)
+                && Math.hypot(pointer.x-pin.x,pointer.y-pin.y) <= gate && (!released || held)) {
+            resetOpticalDiscPreview();
+            if (px7TopHover && !held) cancelPx7TopPreview();
+            const receipt={source,disc,output:screen};
+            source.inDiscTransfer=true;
+            px7TopHover=released ? null : receipt;
+            if (released) {
+                px7TopDepth=0;
+                px7TopLanding=receipt;
+                px7TopSettle.restart();
+            }
+            return;
+        }
+        if (held) cancelPx7TopPreview();
+        updateOpticalDiscHover(source,disc,pointer,released);
+    }
+    NumberAnimation {
+        id: px7TopSettle
+        target: deck; property: "px7TopDepth"; from: 0; to: 1
+        duration: 180; easing.type: Easing.InOutCubic
+        onFinished: deck.seatPx7Top()
+    }
+    MediaDeckEjectedTakeDisc {
+        id: px7TopLooseDisc
+        objectName: "mediaDeckPx7TopLift"
+        output: deck.screen
+        mounted: !disc ? deck.px7TopMountedGrip() : null
+        mountedGripName: "Lift the exposed PX-7 disc"
+        mountedCutout: deck.px7TopLidCutout()
+        onStartLift: ticket => { if (!deck.liftPx7Top(ticket,heldMount?.receipt)) refuseLift(); }
+        onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(px7TopLooseDisc,disc,pointer,false)
+        onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(px7TopLooseDisc,disc,pointer,true)
+    }
+
     Scope {
         id: ejectedTakeDisc
         property var windows: []
         property string notice: ""
         readonly property int limit: 16
         readonly property var parkedStock: windows.map(surface => surface.disc)
-            .concat([ejectedOpticalDisc.disc,deck.opticalBlankDisc]).filter(disc => disc && !disc.ref).map(disc => disc.identity)
+            .concat([ejectedOpticalDisc.disc,deck.opticalBlankDisc,px7TopLooseDisc.disc]).filter(disc => disc && !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
+        }
+        function freeForTopLift(exact) {
+            const other = windows.map(surface => surface.disc)
+                .concat([px7TopLooseDisc.disc,ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc]);
+            return px7TopLooseDisc.empty
+                && !other.some(disc => matches(disc,exact.kind,exact.ref,exact.identity));
         }
         function clearWindow(surface) {
             if (!surface || surface.disc || surface.inDiscTransfer || !windows.includes(surface)) return;
@@ -4197,7 +4331,7 @@ PanelWindow {
         }
         function findExit(surface, exitPoint, diameter) {
             if (!surface || !exitPoint) return null;
-            const occupied = windows.concat([ejectedOpticalDisc]).filter(candidate =>
+            const occupied = windows.concat([ejectedOpticalDisc,px7TopLooseDisc]).filter(candidate =>
                 candidate !== surface && candidate.disc && candidate.parkedOutput === deck.screen).map(candidate => candidate.parkedRect);
             const step = diameter + 12;
             let seat = null;
@@ -4218,7 +4352,8 @@ PanelWindow {
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
             notice = "";
             const parked = windows.map(surface => surface.disc);
-            if (parked.concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc]).some(
+            if (parked.concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc,
+                    px7TopLooseDisc.disc,deck.px7TopSeat]).some(
                     disc => matches(disc,kind,ref,identity))) {
                 notice = "DISC ALREADY OUT OR SEATED";
                 return false;
@@ -4244,8 +4379,8 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
-            onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(portable,disc,pointer,false)
-            onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(portable,disc,pointer,true)
+            onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(portable,disc,pointer,false)
+            onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(portable,disc,pointer,true)
             // The exact accepted source retires; other parked discs keep
             // their positions, artwork, and independent grab regions.
             onDiscChanged: if (!disc) Qt.callLater(() => ejectedTakeDisc.clearWindow(portable))
@@ -4269,8 +4404,8 @@ PanelWindow {
             if (ticket !== deck.opticalEjectTicket || !deck.beginOpticalEject(true))
                 refuseLift();
         }
-        onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(ejectedOpticalDisc,disc,pointer,false)
-        onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(ejectedOpticalDisc,disc,pointer,true)
+        onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(ejectedOpticalDisc,disc,pointer,false)
+        onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(ejectedOpticalDisc,disc,pointer,true)
     }
 
     function recorderDiscExit(face) {
@@ -8518,6 +8653,23 @@ PanelWindow {
             visible: active
             sourceComponent: Item {
                 id: takeMenu
+                Binding {
+                    target: deck; property: "px7TopMenu"; value: takeMenu
+                    when: reelTakeScreen.active && moduleFace.showsTransport
+                }
+                readonly property Item topLidCap: menuHub
+                readonly property bool topHardwareReady: lidRaised && glassSettled && !takeReel.presentationBusy
+                readonly property var visibleTopReceipt: {
+                    const kind=frontTake ? "take" : frontEntry===miniStock ? "mini-cdr"
+                        : frontEntry===dataStock ? "data-cdr" : frontEntry===voiceStock ? "voice-o-graph" : "";
+                    if (!kind || (kind==="voice-o-graph" && !voiceFits)) return null;
+                    return Object.freeze({kind,ref:frontTake || "",
+                        identity:frontTake ? takePort.recordPort?.savedTakeIdentities?.[frontTake] ?? "" : frontEntry,
+                        artwork:kind==="take" ? discArtwork : kind==="mini-cdr" ? takeAnnulus.miniBlank
+                            : kind==="data-cdr" ? takeAnnulus.dataBlank : takeAnnulus.voiceBlank,
+                        number:frontTake ? discNumber(frontTake) : 0, caption:frontTake ? caption(frontTake) : stockLabel,
+                        diameter:kind==="data-cdr" ? fullDiameter : kind==="voice-o-graph" ? voiceDiameter : discDiameter});
+                }
                 readonly property var takePort: recorderControls.item
                 readonly property var newestFirst: takePort?.savedTakes?.slice().reverse() || []
                 readonly property real hubRadius: width * 0.15 + 1
@@ -8542,6 +8694,8 @@ PanelWindow {
                     && frontTake === reelPlaybackMotor.paintedPlaybackTake
                     && frontTake === takePort?.playbackTake ? playbackAngle : 0
                 onSeatedDiscAngleChanged: takeAnnulus.requestPaint()
+                onPlaybackAngleChanged: if (deck.px7TopSeat?.ref === takeMenu.takePort?.playbackTake)
+                    takeAnnulus.requestPaint()
                 readonly property color lensInk: frontDisc.pressed || lensCoast.running ? Colors.magenta
                     : frontDisc.containsMouse ? deck.externalHoverOrange : Colors.cyan
                 onLensAngleChanged: glassSheet.requestPaint()
@@ -8592,7 +8746,7 @@ PanelWindow {
                 readonly property bool voiceFits: voiceDiameter > 0 && voiceDiameter <= Math.min(width,height) - 8
                 readonly property real discCenterY: height/2
                 function browseTarget(delta) {
-                    return canBrowse ? entries[frontIndex - delta] || "" : "";
+                    return canBrowse && !deck.px7TopSeat ? entries[frontIndex - delta] || "" : "";
                 }
                 function browse(delta, from, to) {
                     if (!to || from !== frontEntry || to !== browseTarget(delta)) return;
@@ -8608,7 +8762,8 @@ PanelWindow {
                     moveDisc.start();
                 }
                 function ejectFront(entry) {
-                    if (!entry || entry !== frontEntry || !canBrowse || slide < 1) return false;
+                    if (!entry || entry !== frontEntry || !canBrowse || slide < 1
+                            || deck.px7TopEmpty || deck.px7TopSeat) return false;
                     const kind = entry === miniStock ? "mini-cdr" : entry === dataStock ? "data-cdr"
                         : entry === voiceStock ? "voice-o-graph" : entry === frontTake ? "take" : "";
                     if (!kind) return false;
@@ -8647,6 +8802,20 @@ PanelWindow {
                 onFrontEntryChanged: takeAnnulus.requestPaint()
                 onNewestFirstChanged: takeAnnulus.requestPaint()
                 onAvailableStockChanged: takeAnnulus.requestPaint()
+                Connections {
+                    target: deck
+                    function refresh() {
+                        const disc=deck.px7TopLanding?.disc ?? deck.px7TopHover?.disc ?? deck.px7TopSeat;
+                        if (disc && !takeAnnulus.isImageLoaded(disc.artwork))
+                            takeAnnulus.loadImage(disc.artwork,Qt.size(480,480));
+                        takeAnnulus.requestPaint();
+                    }
+                    function onPx7TopEmptyChanged() { refresh(); }
+                    function onPx7TopSeatChanged() { refresh(); }
+                    function onPx7TopLandingChanged() { refresh(); }
+                    function onPx7TopHoverChanged() { refresh(); }
+                    function onPx7TopDepthChanged() { takeAnnulus.requestPaint(); }
+                }
                 Canvas {
                     id: takeAnnulus
                     objectName: "mediaDeckRecorderTakeAnnulus"
@@ -8776,22 +8945,43 @@ PanelWindow {
                         // At rest all layers share the spindle center.
                         // Equal Mini discs disappear behind their neighbor;
                         // the wider Data disc can show its real outer rim.
-                        const cy=takeMenu.discCenterY, entry=takeMenu.frontEntry;
-                        const prior=takeMenu.departingEntry;
-                        const travel=takeMenu.fullDiameter*.82, t=takeMenu.slide;
-                        const returning=prior && t<1 && takeMenu.direction>0;
-                        const base=returning ? prior : entry;
-                        if (base !== takeMenu.dataStock && base !== takeMenu.voiceStock
-                                && takeMenu.availableStock.includes(takeMenu.dataStock))
-                            disc(ctx,takeMenu.dataStock,center,cy,0,.56);
-                        disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
-                            base===entry ? .08 : .19);
-                        if (prior && t<1) {
-                            const lift=takeMenu.discDiameter*.10;
-                            if (returning)
-                                disc(ctx,entry,center-travel*(1-t),cy-lift*(1-t),-.35*(1-t),.08);
-                            else
-                                disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
+                        const exchange=deck.px7TopLanding?.disc ?? deck.px7TopHover?.disc ?? deck.px7TopSeat;
+                        if (exchange) {
+                            const d=exchange.diameter;
+                            const lift=deck.px7TopLanding ? (1-deck.px7TopDepth)*4 : deck.px7TopHover ? 4 : 0;
+                            if (isImageLoaded(exchange.artwork)) {
+                                ctx.save();
+                                ctx.translate(center,center-lift);
+                                if (deck.px7TopSeat && exchange.kind === "take"
+                                        && exchange.ref === takeMenu.takePort?.playbackTake)
+                                    ctx.rotate(takeMenu.playbackAngle);
+                                ctx.drawImage(exchange.artwork,-d/2,-d/2,d,d);
+                                if (exchange.number > 0) {
+                                    ctx.fillStyle="#303d3d";
+                                    ctx.font="italic " + Math.max(7,Math.round(d*.089)) + "px serif";
+                                    ctx.textAlign="center";
+                                    ctx.fillText(MediaFormats.takePrintLabel(exchange.number),0,d*(25/81));
+                                }
+                                ctx.restore();
+                            }
+                        } else if (!deck.px7TopEmpty) {
+                            const cy=takeMenu.discCenterY, entry=takeMenu.frontEntry;
+                            const prior=takeMenu.departingEntry;
+                            const travel=takeMenu.fullDiameter*.82, t=takeMenu.slide;
+                            const returning=prior && t<1 && takeMenu.direction>0;
+                            const base=returning ? prior : entry;
+                            if (base !== takeMenu.dataStock && base !== takeMenu.voiceStock
+                                    && takeMenu.availableStock.includes(takeMenu.dataStock))
+                                disc(ctx,takeMenu.dataStock,center,cy,0,.56);
+                            disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
+                                base===entry ? .08 : .19);
+                            if (prior && t<1) {
+                                const lift=takeMenu.discDiameter*.10;
+                                if (returning)
+                                    disc(ctx,entry,center-travel*(1-t),cy-lift*(1-t),-.35*(1-t),.08);
+                                else
+                                    disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
+                            }
                         }
                         ctx.restore();
                         // Keep the spindle in the original fixed disc plane.
@@ -8954,6 +9144,7 @@ PanelWindow {
                     objectName: "mediaDeckRecorderFrontDisc"
                     anchors.fill: parent
                     enabled: !takeMenu.lidRaised && takeMenu.glassSettled && !takeReel.presentationBusy
+                        && !deck.px7TopEmpty && !deck.px7TopSeat
                     hoverEnabled: true
                     preventStealing: true
                     acceptedButtons: Qt.LeftButton

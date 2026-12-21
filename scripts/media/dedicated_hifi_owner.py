@@ -193,6 +193,12 @@ class OwnedLocalController(MediaController):
         result = super().dispatch(op, args)
         if catalog and op == "snapshot":
             result["libraryFolder"] = catalog.status()
+        if op == "snapshot" and self.optical_take is not None:
+            try:
+                result["opticalTakeReady"] = (not self.loaded and not self.owned_active
+                                              and self.optical_take.can_seat())
+            except (OSError, MediaBackendError):
+                result["opticalTakeReady"] = False
         return result
 
 

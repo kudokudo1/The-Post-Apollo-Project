@@ -27,6 +27,20 @@ PanelWindow {
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
         && !libraryFoldersOpen && !hifiOutputOpen && !pendingLoadController
         && ownedMpd.isOpticalTrack(highlightedItem?.ref) ? highlightedItem : null
+    // A highlighted indexed track is a real loose disc, not an implicit load.
+    // Capture its owner together with its exact ref, so late gesture completion
+    // cannot write to a newer Optical player or select a different row.
+    readonly property var opticalLibraryDisc: opticalSameCatalog && managedOptical.ready && opticalTrackCandidate
+        ? Object.freeze({kind:"library", name:opticalTrackCandidate.ref.id,
+            ref:opticalTrackCandidate.ref, title:opticalTrackCandidate.title, folder:managedOptical.musicFolder,
+            route:opticalMpd.routeKey, epoch:opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch}) : null
+    function canSeatOpticalLibrary(disc) {
+        return disc?.kind === "library" && !!disc.epoch && opticalSameCatalog && managedOptical.ready
+            && managedOptical.musicFolder === disc.folder && opticalMpd.routeKey === disc.route
+            && opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch === disc.epoch
+            && opticalMpd.canPreviewOpticalTrack(disc.ref);
+    }
+
     MediaDeckOpticalTransport {
         id: opticalTransport
         player: opticalMpd
@@ -3891,8 +3905,15 @@ PanelWindow {
             opticalDiscPickup.externalMedia = null;
         }
     }
+    function canSeatOpticalTake(disc) {
+        return !!disc?.ref && !!disc?.identity && managedOptical.ready
+            && !opticalTakePort.media && !opticalTakePort.busy && !tinyVideo.media
+            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
+            && opticalMpd.snapshot?.opticalTakeReady === true;
+    }
     function updateOpticalTakeHover(disc, pointer, release) {
         if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat) return;
+        const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc;
         opticalDiscPickup.externalHover = false;
         ejectedTakeDisc.inDiscTransfer = false;
         opticalDiscPickup.externalMedia = null;
@@ -3901,10 +3922,12 @@ PanelWindow {
         const localOrigin = opticalHousing.mapToItem(contentItem,0,0);
         const dx = pointer.x - margins.left - localOrigin.x - opticalDiscPickup.well.x;
         const dy = pointer.y - dragScreenTop - localOrigin.y - opticalDiscPickup.well.y;
-        if (dx*dx + dy*dy > opticalDiscPickup.snapRadius * opticalDiscPickup.snapRadius) return;
-        if (!managedOptical.ready || opticalTakePort.media || tinyVideo.media || opticalTransport.seat
-                || opticalTransport.pending || opticalTransport.ejecting) {
-            if (release) opticalTakePort.notice = "OPTICAL NOT READY OR ALREADY OCCUPIED";
+        const radius = opticalDiscPickup.snapRadius + (wasCaptured ? 4 : 0);
+        if (dx*dx + dy*dy > radius * radius) return;
+        if (!canSeatOpticalTake(disc)) {
+            if (release) opticalTakePort.notice = opticalMpd.snapshot?.opticalTakeReady === undefined
+                ? "OPTICAL TAKE CHECK NOT AVAILABLE / PREPARE A CURRENT OWNER"
+                : "OPTICAL NOT READY OR ALREADY OCCUPIED";
             return;
         }
         opticalDiscPickup.externalMedia = disc;
@@ -9142,8 +9165,13 @@ PanelWindow {
                     id: opticalDiscPickup
                     objectName: "mediaDeckOpticalDiscPickup"
                     anchors.fill: parent
-                    visible: (!!media || !!externalMedia) && !tinyVideo.selected && !opticalTakePort.media && opticalMotion.ready
-                    media: tinyVideo.media
+                    visible: (!!media || !!externalMedia) && !tinyVideo.selected && !opticalTakePort.media && !opticalTransport.seat
+                        && !opticalTransport.pending && opticalMotion.ready
+                    media: tinyVideo.media ?? deck.opticalLibraryDisc
+                    canSeatMedia: disc => disc?.kind === "library" ? deck.canSeatOpticalLibrary(disc)
+                        : disc?.kind === "take" ? deck.canSeatOpticalTake(disc) : true
+                    commitWaiting: disc => disc?.kind === "library" && opticalMpd.activeRequest?.action === "snapshot"
+                    onSeatTimedOut: opticalTransport.notice = "OPTICAL STATUS STILL PENDING / DRAG AGAIN"
                     spindle: opticalSpindle
                     canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting && !opticalTakePort.media
                         && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
@@ -9155,6 +9183,10 @@ PanelWindow {
                                 externalMedia = null;
                                 ejectedTakeDisc.inDiscTransfer = false;
                             }
+                        } else if (expected?.kind === "library") {
+                            if (deck.canSeatOpticalLibrary(expected)
+                                    && !opticalTransport.seatTrack(expected.ref,expected.title))
+                                opticalTransport.notice = "OPTICAL NOT READY / DRAG DISC AGAIN";
                         } else tinyVideo.seatLocalDvd(expected);
                     }
                     onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia) {
@@ -9176,7 +9208,8 @@ PanelWindow {
                         : managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"
                         : !managedOptical.ready ? (managedOptical.message || "LINE OUT NOT PREPARED")
                         : !deck.opticalSameCatalog && !opticalTransport.seat ? "CHECKING OPTICAL LIBRARY FOLDER"
-                        : opticalTransport.status)
+                        : opticalTransport.notice || (deck.opticalLibraryDisc && !opticalTransport.seat && !opticalTransport.pending
+                            ? "DRAG LIBRARY DISC TO SPINDLE" : opticalTransport.status))
                     font.pixelSize: 9
                     color: Colors.cyan
                     elide: Text.ElideRight
@@ -9188,37 +9221,33 @@ PanelWindow {
                         id: opticalSeatKey
                         objectName: "mediaDeckOpticalSeatWav"
                         width: parent.width - parent.spacing * 2 - 85; height: parent.height
-                        label: managedOptical.ready ? "SEAT DISC" : width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
+                        visible: !managedOptical.ready
+                        label: width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
                         labelPixelSize: 9
-                        Accessible.name: managedOptical.ready ? "Seat the highlighted Library audio disc" : "Prepare Optical Line Out"
-                        interactive: !opticalTakePort.media && !opticalTakePort.busy && !tinyVideo.selected && !tinyVideo.starting && (managedOptical.ready
-                            ? deck.opticalSameCatalog && !!deck.opticalTrackCandidate
-                                && !opticalTransport.pending && !opticalTransport.ejecting
-                                && opticalMpd.canCueOpticalTrack(deck.opticalTrackCandidate.ref)
-                            : managedOptical.canStart)
+                        Accessible.name: "Prepare Optical Line Out"
+                        interactive: !managedOptical.ready && !opticalTakePort.media && !opticalTakePort.busy
+                            && !tinyVideo.selected && !tinyVideo.starting && managedOptical.canStart
                         property string picked: ""
                         onPressStateChanged: down => {
-                            if (down) picked = managedOptical.ready ? deck.opticalTrackCandidate?.ref.id ?? ""
-                                : "prepare:" + managedOptical.musicFolder;
+                            if (down) picked = managedOptical.musicFolder;
                         }
                         onClicked: {
-                            if (tinyVideo.selected || tinyVideo.starting) return;
-                            const item = deck.opticalTrackCandidate;
-                            if (!managedOptical.ready) {
-                                if (picked === "prepare:" + managedOptical.musicFolder && managedOptical.canStart) {
-                                    deck.opticalOwnerProbed = true;
-                                    managedOptical.run(true);
-                                }
-                            } else if (deck.opticalSameCatalog && item && picked === item.ref.id)
-                                opticalTransport.seatTrack(item.ref,item.title);
+                            if (interactive && picked === managedOptical.musicFolder) {
+                                deck.opticalOwnerProbed = true;
+                                managedOptical.run(true);
+                            }
                             picked = "";
                         }
+                    }
+                    Item {
+                        visible: managedOptical.ready
+                        width: opticalSeatKey.width; height: parent.height
                     }
                     ActionButton {
                         objectName: "mediaDeckOpticalSeatDvd"
                         width: 38; height: parent.height
                         label: "DVD"; labelPixelSize: 9; contentPadding: 2
-                        Accessible.name: "Choose a local MP4 and seat it in Optical"
+                        Accessible.name: "Choose a local MP4 to drag onto the Optical spindle"
                         interactive: !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
                             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
                         onTriggered: if (interactive) tinyVideo.choose()

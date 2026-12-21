@@ -1,0 +1,74 @@
+import QtQuick
+import QtTest
+import "../../../widgets"
+
+Item {
+    width: 270; height: 260
+    MediaDeckOpticalSpindle { id: spindle; x: 8; y: 30; width: 254; height: 220 }
+    MediaDeckOpticalDiscPickup {
+        id: pickup
+        anchors.fill: parent
+        media: null
+        spindle: spindle
+        canSeat: true
+        canSeatMedia: receipt => test.ready
+        commitWaiting: receipt => test.waiting
+    }
+    SignalSpy { id: seated; target: pickup; signalName: "seatRequested" }
+    TestCase {
+        id: test
+        name: "OpticalDropOwnership"
+        when: windowShown
+        property bool ready: true
+        property bool waiting: false
+        function library(id, epoch = "exact-owner") {
+            return {kind:"library", name:id, ref:{source:"local-mpd", id},
+                    epoch, route:"optical:peer", folder:"/synthetic"}
+        }
+        function init() {
+            pickup.canSeat = true;
+            test.ready = true;
+            test.waiting = false;
+            pickup.media = library("first.wav");
+            seated.clear();
+        }
+        function cleanup() {
+            pickup.canSeat = false;
+        }
+        function test_sameExactIdentityAcrossObservation() {
+            const captured = pickup.media;
+            verify(pickup.beginLanding(captured));
+            pickup.media = library("first.wav");
+            tryCompare(seated, "count", 1, 1000);
+            compare(seated.signalArguments[0][0], captured);
+        }
+        function test_rejectChangedRow() {
+            verify(pickup.beginLanding(pickup.media));
+            pickup.media = library("neighbor.wav");
+            tryCompare(pickup, "landing", false, 1000);
+            compare(seated.count, 0);
+        }
+        function test_rejectChangedOwner() {
+            verify(pickup.beginLanding(pickup.media));
+            pickup.media = library("first.wav", "new-owner");
+            tryCompare(pickup, "landing", false, 1000);
+            compare(seated.count, 0);
+        }
+        function test_noPreviewWhenNotReady() {
+            test.ready = false;
+            pickup.heldReceipt = pickup.media;
+            verify(!pickup.inZone(pickup.well));
+            verify(!pickup.beginLanding(pickup.media));
+            pickup.heldReceipt = null;
+        }
+        function test_waitForReadOnlyStatus() {
+            test.waiting = true;
+            verify(pickup.beginLanding(pickup.media));
+            tryCompare(pickup, "depth", 1, 1000);
+            compare(seated.count, 0);
+            verify(pickup.landing);
+            test.waiting = false;
+            tryCompare(seated, "count", 1, 1000);
+        }
+    }
+}

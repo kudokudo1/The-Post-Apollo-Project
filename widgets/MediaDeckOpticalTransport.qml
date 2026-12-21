@@ -38,7 +38,8 @@ QtObject {
                 || player.routeKey !== current.route || player.ownerStamp(player.snapshot)?.epoch !== current.epoch
                 || !target?.queueId || target.id !== ref.id || target.source !== ref.source) {
             seat = null;
-            notice = "SEAT FAILED / HIGHLIGHT A DISC AND RETRY";
+            selected = false;
+            notice = "SEAT FAILED / DRAG A DISC AND RETRY";
             return true;
         }
         seat = {ref:current.ref,title:current.title,route:current.route,epoch:current.epoch,queueId:target.queueId};
@@ -57,7 +58,7 @@ QtObject {
         seat = null;
         ejecting = false;
         selected = false;
-        notice = "EJECTED / SEAT ANOTHER DISC";
+        notice = "EJECTED / DRAG ANOTHER DISC";
     }
     function eject() {
         if (!seat || pending || ejecting || player?.activeRequest) return false;

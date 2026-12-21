@@ -371,11 +371,16 @@ Scope {
             && ["play","pause"].includes(session.state) && String(item?.queueId ?? "") === lease.queueId
             && item?.ref?.source === lease.ref.source && item.ref.id === lease.ref.id;
     }
-    function canCueOpticalTrack(ref) {
+    function canPreviewOpticalTrack(ref) {
+        // A read-only observer can finish during the insertion animation;
+        // an actual command or stale/missing route cannot be raced this way.
         return ownedHifiRoute && !ownedDeckRadioRoute && permittedRoute && !errorText
-            && !activeRequest && !commandProcess.running && !queuedIntent && !!ownerStamp(snapshot)
-            && snapshot?.session?.observed === true && ["stop","unloaded"].includes(playbackState)
-            && isOpticalTrack(ref);
+            && (!activeRequest || activeRequest.action === "snapshot") && !queuedIntent
+            && !!ownerStamp(snapshot) && snapshot?.session?.observed === true
+            && ["stop","unloaded"].includes(playbackState) && isOpticalTrack(ref);
+    }
+    function canCueOpticalTrack(ref) {
+        return !activeRequest && !commandProcess.running && canPreviewOpticalTrack(ref);
     }
     function cueOpticalTrack(ref) {
         return canCueOpticalTrack(ref)

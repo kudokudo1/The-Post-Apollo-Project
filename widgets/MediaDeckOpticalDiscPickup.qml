@@ -1,20 +1,33 @@
 import QtQuick
 import "../components"
+import "../components/MediaFormatArtwork.js" as MediaFormats
 
 Item {
     id: pickup
     required property var media
     required property Item spindle
     required property bool canSeat
+    property var canSeatMedia: receipt => true
+    property var commitWaiting: receipt => false
+    signal seatTimedOut()
     property var externalMedia: null
     property bool externalHover: false
     property bool awaitingSeat: false
     readonly property var presentedMedia: landing ? settlingReceipt : (externalHover || awaitingSeat) ? externalMedia : media
-    readonly property real mountedDiameter: presentedMedia?.kind === "take" ? spindle.miniDiameter : spindle.fullDiameter
+    readonly property real mountedDiameter: presentedMedia?.kind === "take"
+        || MediaFormats.spindleKind(MediaFormats.formatFor(presentedMedia?.name ?? "")) === "mini-cd"
+        ? spindle.miniDiameter : spindle.fullDiameter
+    function sameReceipt(a, b) {
+        if (a === b) return true;
+        return a?.kind === "library" && b?.kind === "library" && a.epoch === b.epoch
+            && a.route === b.route && a.folder === b.folder && a.ref.source === b.ref.source
+            && a.ref.id === b.ref.id;
+    }
     function beginLanding(receipt) {
-        if (!canSeat || !receipt || landing || awaitingSeat) return false;
+        if (!canSeat || !receipt || !canSeatMedia(receipt) || landing || awaitingSeat) return false;
         depth = 0;
         elapsed = 0;
+        waited = 0;
         settlingReceipt = receipt;
         return true;
     }
@@ -32,6 +45,7 @@ Item {
     readonly property bool landing: !!settlingReceipt
     readonly property real lift: awaitingSeat ? 0 : landing ? (1 - depth) * 4 : 4
     property real elapsed: 0
+    property real waited: 0
     onCanSeatChanged: if (!canSeat && landing) settlingReceipt = null
     FrameAnimation {
         running: pickup.landing
@@ -42,17 +56,25 @@ Item {
             pickup.depth = t * t * (3 - 2 * t);
             if (t < 1) return;
             const receipt = pickup.settlingReceipt;
-            if (pickup.canSeat && (receipt === pickup.media || receipt === pickup.externalMedia))
-                pickup.seatRequested(receipt);
+            if (pickup.canSeat && pickup.canSeatMedia(receipt)
+                    && (pickup.sameReceipt(receipt,pickup.media) || receipt === pickup.externalMedia)) {
+                if (pickup.commitWaiting(receipt)) {
+                    pickup.waited += Math.max(0,frameTime);
+                    if (pickup.waited < .55) return;
+                    pickup.seatTimedOut();
+                } else pickup.seatRequested(receipt);
+            }
             pickup.settlingReceipt = null;
         }
     }
-    readonly property bool preview: externalHover || (grip.pressed && moved && inZone(finger))
+    readonly property bool preview: externalHover || (grip.pressed && moved && inZone(finger, armed))
+    property bool armed: false
 
-    function inZone(p) {
+    function inZone(p, fromPreview = false) {
         const dx = well.x - p.x, dy = well.y - p.y;
-        return canSeat && spindle.visible && heldReceipt && heldReceipt === media
-            && dx*dx + dy*dy <= snapRadius * snapRadius;
+        const radius = snapRadius + (fromPreview ? 4 : 0);
+        return canSeat && spindle.visible && heldReceipt && sameReceipt(heldReceipt,media)
+            && canSeatMedia(heldReceipt) && dx*dx + dy*dy <= radius * radius;
     }
     function paintPoint(mouse) {
         return grip.mapToItem(pickup,mouse.x,mouse.y);
@@ -97,28 +119,32 @@ Item {
         acceptedButtons: Qt.LeftButton
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         preventStealing: true
-        Accessible.name: "Drag the selected DVD into the Optical spindle"
+        Accessible.name: "Drag the selected disc into the Optical spindle"
         onPressed: mouse => {
             pickup.heldReceipt = pickup.media;
             pickup.finger = pickup.paintPoint(mouse);
             pickup.moved = false;
+            pickup.armed = false;
         }
         onPositionChanged: mouse => {
             if (!pressed) return;
             pickup.finger = pickup.paintPoint(mouse);
             pickup.moved = true;
+            pickup.armed = pickup.inZone(pickup.finger, pickup.armed);
         }
         onReleased: mouse => {
             const p = pickup.paintPoint(mouse);
-            if (pickup.moved && pickup.inZone(p)) {
+            if (pickup.moved && pickup.inZone(p, pickup.armed)) {
                 pickup.beginLanding(pickup.heldReceipt);
             }
             pickup.heldReceipt = null;
             pickup.moved = false;
+            pickup.armed = false;
         }
         onCanceled: {
             pickup.heldReceipt = null;
             pickup.moved = false;
+            pickup.armed = false;
         }
     }
 }

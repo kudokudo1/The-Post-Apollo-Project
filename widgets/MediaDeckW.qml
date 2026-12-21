@@ -2825,9 +2825,12 @@ PanelWindow {
     }
     function contextTrayCompassConfirm() {
         if (!contextTrayCompassOpen || contextTrayCompassIndex < 0) return;
-        const tool = contextTrayCompassTools[contextTrayCompassIndex];
+        chooseContextTrayRoot(contextTrayCompassTools[contextTrayCompassIndex]);
+    }
+    function chooseContextTrayRoot(tool) {
+        if (!menuOpen || !contextTrayMotion.ready) return;
         contextTrayCompassOpen = false;
-        if (tool === "source") deck.cycleContextTraySource();
+        if (tool === "source") cycleContextTraySource();
         else deckFrame.managedChrome.item?.openTrayTool(tool);
     }
     // This is the user's session choice, not the current effective display:
@@ -3058,6 +3061,8 @@ PanelWindow {
         ContextNavHit { index: 1 }
         ContextNavHit { index: 2 }
         ContextNavHit { index: 3 }
+        ContextNavHit { index: 4 }
+        ContextNavHit { index: 5 }
         Region {
             x: contextTray.x + contextSourceKey.x
             y: contextTray.y + contextSourceKey.y
@@ -3065,13 +3070,12 @@ PanelWindow {
             height: !deck.contextTrayDetached && contextSourceKey.interactive ? contextSourceKey.height : 0
             intersection: Intersection.Combine
         }
-        Region {
-            x: contextTray.x + contextSelectorRow.x
-            y: contextTray.y + contextSelectorRow.y
-            width: !deck.contextTrayDetached && contextTrayMotion.ready ? contextSelectorRow.width : 0
-            height: !deck.contextTrayDetached && contextTrayMotion.ready ? contextSelectorRow.height : 0
-            intersection: Intersection.Combine
-        }
+        ContextRootModeHit { key: contextRootSoul }
+        ContextRootModeHit { key: contextRootTesseract }
+        ContextRootModeHit { key: contextRootPrism }
+        ContextRoundActionHit { index: 0 }
+        ContextRoundActionHit { index: 1 }
+        ContextRoundActionHit { index: 2 }
         Region {
             readonly property rect menu: deckFrame.managedChrome.item?.contextualMenuInputRect ?? Qt.rect(0,0,0,0)
             x: contextTray.x + contextTrayGlass.x + contextTrayGlass.contentItem.x + menu.x
@@ -9948,6 +9952,56 @@ PanelWindow {
         }
     }
 
+    component TrayRootModeCap: ActionButton {
+        required property string mode
+        required property color modeInk
+        height: 22
+        available: contextRootModes.ready
+        acceptedButtons: Qt.LeftButton
+        plasticMaterial: deck.plasticMaterial
+        idleContentGlowColor: modeInk
+        accentColor: modeInk
+        labelPixelSize: 7
+        contentPadding: 2
+        Accessible.role: Accessible.Button
+        Accessible.name: "Open root " + label + " mode"
+        onTriggered: deck.chooseContextTrayRoot(mode)
+    }
+    component ContextRoundActionBand: Region {
+        required property Item key
+        required property real from
+        required property real until
+        readonly property bool active: contextTrayMotion.ready && !deck.contextTrayDetached
+            && key?.visible === true && key?.available === true
+        readonly property real inner: Math.max(Math.abs(from - .5), Math.abs(until - .5))
+        readonly property real half: Math.sqrt(Math.max(0, .25 - inner * inner))
+        x: contextTray.x + (key?.parent?.x ?? 0) + (key?.x ?? 0) + Math.ceil((key?.width ?? 0) * (.5 - half))
+        y: contextTray.y + (key?.parent?.y ?? 0) + (key?.y ?? 0) + Math.ceil((key?.height ?? 0) * from)
+        width: active ? Math.floor(key.width * 2 * half) : 0
+        height: active ? Math.max(0,Math.floor(key.height * until) - Math.ceil(key.height * from) + 1) : 0
+        intersection: Intersection.Combine
+    }
+    component ContextRoundActionHit: Region {
+        id: actionHit
+        required property int index
+        readonly property Item cap: deckFrame.managedChrome.item?.contextualActionCaps[index] ?? null
+        width: 0; height: 0
+        intersection: Intersection.Combine
+        ContextRoundActionBand { key: actionHit.cap; from: .03; until: .15 }
+        ContextRoundActionBand { key: actionHit.cap; from: .15; until: .30 }
+        ContextRoundActionBand { key: actionHit.cap; from: .30; until: .70 }
+        ContextRoundActionBand { key: actionHit.cap; from: .70; until: .85 }
+        ContextRoundActionBand { key: actionHit.cap; from: .85; until: .97 }
+    }
+    component ContextRootModeHit: Region {
+        required property Item key
+        readonly property bool active: key.available && !deck.contextTrayDetached
+        x: contextTray.x + contextRootModes.x + key.x
+        y: contextTray.y + contextRootModes.y + key.y
+        width: active ? key.width : 0
+        height: active ? key.height : 0
+        intersection: Intersection.Combine
+    }
     component ContextNavHit: Region {
         required property int index
         readonly property rect bounds: contextTrayNav.inputRects[index] ?? Qt.rect(0,0,0,0)
@@ -10045,10 +10099,39 @@ PanelWindow {
             id: contextTrayTitle
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4; width: Math.min(120, contextTrayChassis.width - 16); height: 19
+            x: 8; y: 4
+            width: Math.max(0, Math.min(120, contextRootModes.x - x - 8)); height: 19
             text: "CONTROL TRAY"
             color: Colors.cyan
             font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+        // Dedicated root Mode controls stay physically above the glass.
+        // The lower contextual caps still operate on the deepest pane.
+        Row {
+            id: contextRootModes
+            objectName: "mediaDeckContextTrayRootModes"
+            parent: contextTrayChassis
+            x: parent.width - width - 8
+            y: 2
+            spacing: 4
+            readonly property bool ready: deck.menuOpen && contextTrayMotion.ready
+                && !!deckFrame.managedChrome.item
+            TrayRootModeCap {
+                id: contextRootSoul
+                objectName: "mediaDeckContextTrayRootSoul"
+                mode: "soul"; label: "SOUL"; width: 29; modeInk: Colors.yellow
+            }
+            TrayRootModeCap {
+                id: contextRootTesseract
+                objectName: "mediaDeckContextTrayRootTesseract"
+                mode: "tesseract"; label: "TESSERACT"; width: 49; modeInk: Colors.magenta
+            }
+            TrayRootModeCap {
+                id: contextRootPrism
+                objectName: "mediaDeckContextTrayRootPrism"
+                mode: "prism"; label: "PRISM"; width: 34; modeInk: Colors.cyan
+            }
         }
         ActionButton {
             id: contextSourceKey
@@ -10062,7 +10145,7 @@ PanelWindow {
             readonly property int reservedDepth: betweenControls ? 0 : height + 4
             x: Math.round((parent.width - width) / 2)
             y: betweenControls ? contextTrayNav.y + 44 : contextTrayNav.y + contextTrayNav.height + 4
-            width: 24; height: width
+            width: 36; height: width
             showLabel: false
             contentPadding: 2
             plasticMaterial: deck.plasticMaterial
@@ -10080,6 +10163,7 @@ PanelWindow {
             onTriggered: deck.cycleContextTraySource()
             Canvas {
                 width: 15; height: 15
+                scale: 1.4
                 anchors.centerIn: parent
                 readonly property string sourceMode: deck.contextTraySource
                 readonly property color ink: contextSourceKey.foregroundColor
@@ -10195,6 +10279,10 @@ PanelWindow {
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
+            beamContextTools: contextSelectorRow.beamContextTools
+            beamPrismAvailable: deckFrame.managedChrome.item?.trayToolAvailable("prism") ?? false
+            beamTesseractAvailable: deckFrame.managedChrome.item?.trayToolAvailable("tesseract") ?? false
+            onBeamToolRequested: kind => deckFrame.managedChrome.item?.activateTrayTool(kind)
             backAvailable: deck.contextTrayCompassOpen || deck.contextTrayCanBack
             compassOpen: deck.contextTrayCompassOpen
             compassSelection: deck.contextTrayCompassIndex
@@ -10211,6 +10299,16 @@ PanelWindow {
             }
             onBack: deck.contextTrayBack()
         }
+        Item {
+            id: contextSoulActionDock
+            objectName: "mediaDeckContextTraySoulActionDock"
+            parent: contextTrayChassis
+            x: contextTrayNav.x + Math.max(contextTrayNav.sizeTrackRight + 4,
+                contextTrayNav.selectCapBounds.x - 6)
+            y: contextTrayNav.y + contextTrayNav.selectCapBounds.y + contextTrayNav.selectCapBounds.height + 4
+            width: 33; height: 33
+            visible: contextTrayNav.visible && y + height <= contextTrayChassis.height - 8
+        }
         Row {
             id: contextSelectorRow
             objectName: "mediaDeckContextSelectorRow"
@@ -10219,6 +10317,15 @@ PanelWindow {
             y: contextTrayNav.y + contextTrayNav.height + 5 + contextSourceKey.reservedDepth
             spacing: 7
             readonly property bool localPopupActions: true
+            readonly property bool roundActionCaps: true
+            // Reversible experiment: restore the original two round caps
+            // by disabling the Beam tool mapping. Keep the footer clearance.
+            property bool beamContextTools: true
+            width: beamContextTools ? 113 : implicitWidth
+            height: beamContextTools ? contextSoulActionDock.height : implicitHeight
+            readonly property Item soulActionHost: contextSoulActionDock
+            // Reserve Soul's old slot without adding artwork or input.
+            leftPadding: contextSoulActionDock.width + spacing
             readonly property bool scopeCovered: deck.contextTrayCompassOpen
         }
     }

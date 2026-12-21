@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../components/PrismArtwork.js" as PrismArtwork
 
 // Same input components and molded face family as Hi-Fi, scoped only to
 // the active tray page. It never forwards navigation to the media browser.
@@ -9,6 +10,18 @@ Item {
     required property var material
     property Item page: null
     signal back()
+    property bool beamContextTools: false
+    property bool beamPrismAvailable: false
+    property bool beamTesseractAvailable: false
+    signal beamToolRequested(string kind)
+    function invokeBeamTool(kind) {
+        if (!enabled || !beamContextTools || compassOpen) return;
+        if ((kind === "prism" && beamPrismAvailable) || (kind === "tesseract" && beamTesseractAvailable))
+            beamToolRequested(kind);
+    }
+    function rgb(c) { return [c.r,c.g,c.b]; }
+    readonly property var prismPalette: [rgb(Colors.white),rgb(Colors.orange),rgb(Colors.yellow),
+        rgb(Colors.green),rgb(Colors.cyan),rgb(Colors.blue),rgb(Colors.purple),rgb(Colors.magenta),rgb(Colors.black)]
     property bool compassOpen: false
     property int compassSelection: -1
     signal toggleCompass()
@@ -23,13 +36,16 @@ Item {
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
     readonly property int sizeLane: 30
+    readonly property rect selectCapBounds: rectFor(selectKey, true)
+    readonly property real sizeTrackRight: sizeTrack.x + sizeTrack.width
     readonly property real centeredKeyGapLeft: Math.max(selectKey.x + selectKey.width, backKey.x + backKey.width) + 4
     // Use the largest possible stick footprint so vertical resize cannot
     // push it into a nearby key or introduce a layout binding loop.
     readonly property real centeredKeyGapRight: Math.max(sizeLane + 79, width - 136 * .64) - 4
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
-                                       rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider)]
+                                       rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider),
+                                       rectFor(beamX, beamX.available), rectFor(beamY, beamY.available)]
     function rectFor(item, on) {
         if (!on) return Qt.rect(0,0,0,0);
         return Qt.rect(item.x,item.y,item.width * item.scale,item.height * item.scale);
@@ -86,16 +102,48 @@ Item {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.back(); }
     }
     TrayFace {
+        id: beamX
         objectName: "mediaDeckContextX"
         keyName:"X"; x: pad.sizeLane + 10; y: 11; width: 29; height: 17
-        available: false
-        Accessible.name: "X: unassigned in the control tray"
+        showLabel: !pad.beamContextTools
+        available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
+        Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
+        onClicked: pad.invokeBeamTool("prism")
+        Accessible.onPressAction: pad.invokeBeamTool("prism")
+        Canvas {
+            objectName: "mediaDeckBeamPrismArtwork"
+            anchors.centerIn: parent
+            width: 14; height: 14
+            visible: pad.beamContextTools
+            opacity: beamX.available ? 1 : .43
+            onAvailableChanged: if (available) requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                PrismArtwork.paint(ctx, width, height, width, height, 0, .65,
+                    pad.prismPalette, .85, false, true);
+            }
+        }
     }
     TrayFace {
+        id: beamY
         objectName: "mediaDeckContextY"
         keyName:"Y"; x: pad.sizeLane + 49; y: 15; width: 17; height: 28
-        available: false
-        Accessible.name: "Y: unassigned in the control tray"
+        showLabel: !pad.beamContextTools
+        available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
+        Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
+        onClicked: pad.invokeBeamTool("tesseract")
+        Accessible.onPressAction: pad.invokeBeamTool("tesseract")
+        Image {
+            objectName: "mediaDeckBeamTesseractArtwork"
+            anchors.centerIn: parent
+            width: 14; height: 14
+            source: Qt.resolvedUrl("../assets/resize/cube-v14a.svg")
+            fillMode: Image.PreserveAspectFit
+            visible: pad.beamContextTools
+            opacity: beamY.available ? 1 : .43
+        }
     }
     GohuText {
         x: sizeTrack.x; y: 1

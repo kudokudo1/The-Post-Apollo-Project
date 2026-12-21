@@ -5341,8 +5341,12 @@ PanelWindow {
     readonly property real recorderTapeFitScale: Math.max(0,
         Math.min(loadedMp3Cassette.item?.fitScale ?? 0,
             (recorderTapeRightLimit - recorderTapeMinimumLeft) / Math.max(1, px7Cassette.sourceBounds.width)))
+    // The physical slit is visible even without a folder-backed cassette.
+    // Keep its opening the same width as a tape would use at this fit.
+    readonly property real recorderCassetteMouthWidth: px7Cassette.tapeWidth > 0 ? px7Cassette.tapeWidth
+        : Math.max(0, px7Cassette.sourceBounds.width * recorderTapeFitScale)
     readonly property real recorderTapeLeft: Math.max(recorderTapeMinimumLeft,
-        Math.min(recorderTapePreferredLeft, Math.floor(recorderTapeRightLimit - px7Cassette.tapeWidth + .01)))
+        Math.min(recorderTapePreferredLeft, Math.floor(recorderTapeRightLimit - recorderCassetteMouthWidth + .01)))
     readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady && px7Cassette.available
         && px7Cassette.bayFitScale > 0
         && recorderTapeLeft + px7Cassette.tapeWidth <= recorderTapeRightLimit + .25
@@ -5707,9 +5711,9 @@ PanelWindow {
         id: px7CassetteLoadingBed
         objectName: "mediaDeckPx7CassetteLoadingBed"
         visible: px7CassetteMouth.visible
-        x: px7Cassette.x - 2
+        x: px7CassetteMouth.x - 2
         y: px7Cassette.y
-        width: px7Cassette.width + 4
+        width: px7CassetteMouth.width + 4
         height: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
         z: px7Cassette.z - .05
         ShapePath {
@@ -5735,10 +5739,10 @@ PanelWindow {
     Shape {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
-        visible: px7Cassette.visible && !deck.px7Detached && px7Cassette.tapeWidth > 0
+        visible: deck.recorderControlsReady && !deck.px7Detached && width > 0
         x: px7Cassette.x
         y: px7Cassette.y - 5
-        width: px7Cassette.width
+        width: deck.recorderCassetteMouthWidth
         height: 9
         z: 1.2
         ShapePath {
@@ -9956,7 +9960,7 @@ PanelWindow {
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderPianoRow {
                 transport: recorderControls.item
-                capColor: mixerFace.anodizedBlack
+                capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }
         }
@@ -9985,7 +9989,7 @@ PanelWindow {
                 onMixerMuteRequested: muted => deck.recorderMixerMuted = muted
                 recordPort: sideRecorderCapture
                 material: deck.plasticMaterial
-                capColor: mixerFace.anodizedBlack
+                capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }
         }

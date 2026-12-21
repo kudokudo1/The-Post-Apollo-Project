@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components"
 
 // Exposed spindle presentation only. A caller supplies typed, square disc art;
@@ -143,8 +144,8 @@ Item {
         y: bay.spindleCenter.y + bay.fullDiameter * .374 - height / 2
     }
 
-    // BC-1's irregular black top plate: low left shelf, high raised
-    // shoulder, then a short right chamfer ending above the hub.
+    // Raised fixed pickup frame. The fitted cover and rail carrier sit
+    // inside this contour and are separate from the spindle's moving tiers.
     Item {
         id: mechanism
         objectName: "mediaDeckOpticalSteppedMechanism"
@@ -206,8 +207,159 @@ Item {
             objectName: "mediaDeckOpticalPickupRaisedFace"
             y: -.7
             edgeInk: "#251f2a"
-            upper: "#35323a"; middle: "#2b282f"; lower: "#201d24"
+            upper: "#332e38"; middle: "#26222b"; lower: "#1f1b25"
         }
+        // The cover and guide rails sit above a molded inner floor. The
+        // floor remains visible in their seams rather than exposing the deck.
+        Shape {
+            objectName: "mediaDeckOpticalPickupSeamFloor"
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "#17141d"; strokeWidth: .85
+                joinStyle: ShapePath.RoundJoin
+                fillGradient: LinearGradient {
+                    x1: 0; y1: mechanism.d*.180; x2: 0; y2: mechanism.d*.473
+                    GradientStop { position: 0; color: "#24202a" }
+                    GradientStop { position: .48; color: "#191620" }
+                    GradientStop { position: 1; color: "#24202a" }
+                }
+                startX: mechanism.d*.015; startY: mechanism.d*.258
+                PathLine { x: mechanism.d*.109; y: mechanism.d*.164 }
+                PathLine { x: mechanism.d*.340; y: mechanism.d*.164 }
+                PathLine { x: mechanism.d*.350; y: mechanism.d*.042 }
+                PathLine { x: mechanism.d*.542; y: mechanism.d*.042 }
+                PathLine { x: mechanism.d*.664; y: mechanism.d*.133 }
+                PathLine { x: mechanism.d*.663; y: mechanism.d*.218 }
+                PathLine { x: mechanism.d*.722; y: mechanism.d*.337 }
+                PathLine { x: mechanism.d*.651; y: mechanism.d*.465 }
+                PathLine { x: mechanism.d*.053; y: mechanism.d*.465 }
+                PathLine { x: mechanism.d*.015; y: mechanism.d*.421 }
+                PathLine { x: mechanism.d*.015; y: mechanism.d*.258 }
+            }
+        }
+        Shape {
+            objectName: "mediaDeckOpticalPickupShield"
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "#14111a"; strokeWidth: 1.15
+                joinStyle: ShapePath.RoundJoin
+                fillGradient: LinearGradient {
+                    x1: 0; y1: mechanism.d*.040; x2: mechanism.d*.25; y2: mechanism.d*.31
+                    GradientStop { position: 0; color: "#5d5663" }
+                    GradientStop { position: .47; color: "#433c49" }
+                    GradientStop { position: 1; color: "#302a38" }
+                }
+                startX: mechanism.d*.356; startY: mechanism.d*.020
+                PathLine { x: mechanism.d*.548; y: mechanism.d*.020 }
+                PathLine { x: mechanism.d*.650; y: mechanism.d*.122 }
+                PathLine { x: mechanism.d*.650; y: mechanism.d*.190 }
+                PathLine { x: mechanism.d*.592; y: mechanism.d*.244 }
+                PathLine { x: mechanism.d*.390; y: mechanism.d*.244 }
+                PathLine { x: mechanism.d*.352; y: mechanism.d*.275 }
+                PathLine { x: mechanism.d*.117; y: mechanism.d*.275 }
+                PathLine { x: mechanism.d*.083; y: mechanism.d*.242 }
+                PathLine { x: mechanism.d*.122; y: mechanism.d*.190 }
+                PathLine { x: mechanism.d*.320; y: mechanism.d*.190 }
+                PathLine { x: mechanism.d*.356; y: mechanism.d*.160 }
+                PathLine { x: mechanism.d*.356; y: mechanism.d*.020 }
+            }
+            ShapePath {
+                strokeColor: "#766979"; strokeWidth: .75; fillColor: "transparent"
+                startX: mechanism.d*.360; startY: mechanism.d*.027
+                PathLine { x: mechanism.d*.545; y: mechanism.d*.027 }
+                PathLine { x: mechanism.d*.643; y: mechanism.d*.124 }
+            }
+            ShapePath {
+                strokeColor: "#554b5d"; strokeWidth: .8; fillColor: "transparent"
+                startX: mechanism.d*.125; startY: mechanism.d*.197
+                PathLine { x: mechanism.d*.322; y: mechanism.d*.197 }
+                PathLine { x: mechanism.d*.355; y: mechanism.d*.173 }
+            }
+        }
+        Shape {
+            objectName: "mediaDeckOpticalRailCarrier"
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "#0e0d15"; strokeWidth: 1.15
+                joinStyle: ShapePath.RoundJoin
+                fillGradient: LinearGradient {
+                    x1: 0; y1: mechanism.d*.303; x2: 0; y2: mechanism.d*.457
+                    GradientStop { position: 0; color: "#514b59" }
+                    GradientStop { position: .59; color: "#363342" }
+                    GradientStop { position: 1; color: "#23212c" }
+                }
+                startX: mechanism.d*.019; startY: mechanism.d*.304
+                PathLine { x: mechanism.d*.482; y: mechanism.d*.304 }
+                PathLine { x: mechanism.d*.503; y: mechanism.d*.318 }
+                PathLine { x: mechanism.d*.551; y: mechanism.d*.318 }
+                PathLine { x: mechanism.d*.572; y: mechanism.d*.340 }
+                PathLine { x: mechanism.d*.572; y: mechanism.d*.419 }
+                PathLine { x: mechanism.d*.521; y: mechanism.d*.454 }
+                PathLine { x: mechanism.d*.090; y: mechanism.d*.454 }
+                PathLine { x: mechanism.d*.070; y: mechanism.d*.434 }
+                PathLine { x: mechanism.d*.019; y: mechanism.d*.434 }
+                PathLine { x: mechanism.d*.019; y: mechanism.d*.304 }
+            }
+            ShapePath {
+                fillColor: "transparent"; strokeColor: "#766c7d"; strokeWidth: .75
+                startX: mechanism.d*.025; startY: mechanism.d*.310
+                PathLine { x: mechanism.d*.478; y: mechanism.d*.310 }
+                PathLine { x: mechanism.d*.497; y: mechanism.d*.325 }
+            }
+        }
+        component Mount: Rectangle {
+            required property real centerX
+            required property real centerY
+            width: mechanism.d*.025; height: width
+            x: centerX - width/2; y: centerY - height/2
+            radius: width/2
+            color: "#201c27"
+            border.width: .65; border.color: "#746878"
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width*.45; height: .55; rotation: -25
+                color: "#a498a9"
+            }
+        }
+        component Relief: Rectangle {
+            radius: Math.min(width,height)*.31
+            color: "#15141c"; border.color: "#433e48"; border.width: .65
+            Rectangle {
+                x: .65; y: .8
+                width: Math.max(.45,parent.width*.25); height: Math.max(.8,parent.height-1.7)
+                radius: width*.4; color: "#0c0b12"
+            }
+            Rectangle {
+                x: .9; y: parent.height-.85
+                width: Math.max(.6,parent.width-1.65); height: .48; color: "#6b6170"
+            }
+        }
+        Relief {
+            objectName: "mediaDeckOpticalShieldMount"
+            x: mechanism.d*.558; y: mechanism.d*.116
+            width: mechanism.d*.016; height: mechanism.d*.036
+        }
+        Relief {
+            objectName: "mediaDeckOpticalShieldReliefRight"
+            x: mechanism.d*.618; y: mechanism.d*.161
+            width: mechanism.d*.015; height: mechanism.d*.046
+        }
+        Relief {
+            objectName: "mediaDeckOpticalShieldKeyway"
+            x: mechanism.d*.1065; y: mechanism.d*.161
+            width: mechanism.d*.024; height: mechanism.d*.022
+            radius: .45
+        }
+        Relief {
+            objectName: "mediaDeckOpticalShieldServiceCut"
+            x: mechanism.d*.4865; y: mechanism.d*.158
+            width: mechanism.d*.019; height: mechanism.d*.021
+            radius: .45
+        }
+        Mount { objectName: "mediaDeckOpticalRailMount"; centerX: mechanism.d*.137; centerY: mechanism.d*.429 }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
@@ -224,8 +376,19 @@ Item {
                 fillColor: "transparent"
                 strokeColor: "#5b535f"
                 strokeWidth: .85
-                startX: mechanism.d * .568; startY: mechanism.d * .009
-                PathLine { x: mechanism.d * .680; y: mechanism.d * .113 }
+                startX: mechanism.d * .348; startY: mechanism.d * .008
+                PathLine { x: mechanism.d * .563; y: mechanism.d * .008 }
+                PathLine { x: mechanism.d * .675; y: mechanism.d * .116 }
+                PathLine { x: mechanism.d * .675; y: mechanism.d * .193 }
+            }
+            ShapePath {
+                fillColor: "transparent"; strokeColor: "#5b535f"; strokeWidth: .82
+                startX: mechanism.d * .009; startY: mechanism.d * .242
+                PathLine { x: mechanism.d * .099; y: mechanism.d * .151 }
+                PathLine { x: mechanism.d * .330; y: mechanism.d * .151 }
+                PathQuad { x: mechanism.d * .334; y: mechanism.d * .131
+                    controlX: mechanism.d * .336; controlY: mechanism.d * .151 }
+                PathLine { x: mechanism.d * .334; y: mechanism.d * .020 }
             }
         }
         Rectangle {
@@ -245,51 +408,197 @@ Item {
                 objectName: "mediaDeckOpticalPickupGuideRail"
                 x: 3; y: parent.height - 2
                 width: Math.max(0,parent.width - 6); height: .74
-                color: "#5e606a"
+                color: "#787987"
             }
             Rectangle {
                 x: 3; y: 2
-                width: Math.max(0,parent.width * .65); height: .72
-                color: "#303743"
+                width: Math.max(0,parent.width - 6); height: .72
+                color: "#485160"
             }
+            // Three separately fitted surfaces behind the original aperture.
+            // This wall ends at the vertical steel hanger, not under the lens.
             Rectangle {
-                objectName: "mediaDeckOpticalLensCarriage"
-                x: parent.width * .63
-                width: parent.width * .26; height: parent.height - 3
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 1
-                border.width: .76
-                border.color: "#62636d"
+                objectName: "mediaDeckOpticalDarkChannelWall"
+                x: 2; y: 2.7; width: Math.max(0,parent.width*.58-2)
+                height: Math.max(1,parent.height-5.2)
                 gradient: Gradient {
-                    GradientStop { position: 0; color: "#4a4a55" }
-                    GradientStop { position: .56; color: "#32343e" }
-                    GradientStop { position: 1; color: "#262630" }
+                    GradientStop { position: 0; color: "#111520" }
+                    GradientStop { position: .56; color: "#20273a" }
+                    GradientStop { position: 1; color: "#1a2130" }
+                }
+            }
+            Item {
+                id: carriage
+                objectName: "mediaDeckOpticalLensCarriage"
+                x: slot.width*.595; y: 0
+                width: slot.width*.265; height: slot.height-.8
+                Rectangle {
+                    anchors { fill: parent; leftMargin: 1; topMargin: 1.05; bottomMargin: .6 }
+                    radius: .6
+                    border.width: .65; border.color: "#25232c"
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#b7b8c2" }
+                        GradientStop { position: .34; color: "#818591" }
+                        GradientStop { position: .65; color: "#4b515e" }
+                        GradientStop { position: 1; color: "#303641" }
+                    }
                 }
                 Rectangle {
-                    x: 2; anchors.verticalCenter: parent.verticalCenter
-                    width: 2.5; height: 1.4; radius: .3
-                    color: "#8a8378"
+                    objectName: "mediaDeckOpticalPickupUpperHanger"
+                    x: .7; y: -1.45
+                    width: parent.width*.87; height: Math.max(2,mechanism.d*.017)
+                    radius: .65
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#8d8992" }
+                        GradientStop { position: .47; color: "#d4d2d4" }
+                        GradientStop { position: 1; color: "#625d68" }
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: Math.max(1.5,parent.height*.54); height: width; radius: width/2
+                        color: "#3e3c45"
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width*.63; height: .45
+                            rotation: 28; color: "#b1adb5"
+                        }
+                    }
                 }
                 Rectangle {
-                    x: parent.width - 4; anchors.verticalCenter: parent.verticalCenter
-                    width: 1.6; height: 2.5; radius: .3
-                    color: "#171924"
+                    x: .9; y: 1.2; width: 1.15; height: Math.max(2,parent.height-2.3)
+                    color: "#9e9eaa"
+                }
+                Rectangle {
+                    x: parent.width-1.75; y: 1.2; width: 1.05; height: Math.max(2,parent.height-2.3)
+                    color: "#9a9da8"
                 }
                 Rectangle {
                     objectName: "mediaDeckOpticalPickupLens"
-                    anchors.centerIn: parent
-                    width: Math.max(3,parent.height * .79); height: width
-                    radius: width / 2
-                    color: "#182333"
-                    border.width: .8
-                    border.color: "#8c8e9e"
+                    anchors.centerIn: parent; anchors.verticalCenterOffset: .95
+                    width: Math.max(3,parent.height*.69); height: width
+                    radius: width/2; color: "#19222d"
+                    border.width: 1; border.color: "#acabb6"
                     Rectangle {
-                        x: parent.width * .30; y: parent.height * .24
-                        width: parent.width * .29; height: width; radius: width/2
-                        color: "#838c9a"
+                        anchors.centerIn: parent
+                        width: parent.width*.6; height: width; radius: width/2
+                        color: "#293841"; border.color: "#637687"; border.width: .55
+                    }
+                    Rectangle {
+                        x: parent.width*.27; y: parent.height*.26
+                        width: parent.width*.23; height: width; radius: width/2
+                        color: "#a8bcc3"
                     }
                 }
             }
+            Rectangle {
+                objectName: "mediaDeckOpticalSpindleSideTerminal"
+                x: slot.width*.877; y: 1.3
+                width: slot.width*.123; height: Math.max(1,slot.height-2.5)
+                radius: .5; border.width: .55; border.color: "#17151d"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#42414b" }
+                    GradientStop { position: .47; color: "#292731" }
+                    GradientStop { position: 1; color: "#14131b" }
+                }
+                Rectangle {
+                    x: .55; y: 1; width: .65; height: parent.height-2
+                    color: "#6a6472"
+                }
+                Rectangle {
+                    x: 1; width: Math.max(.65,parent.width-1)
+                    y: parent.height-2.15; height: .85; color: "#6d6877"
+                }
+            }
+        }
+        GohuText {
+            objectName: "mediaDeckOpticalPickupMicroLegend"
+            x: mechanism.d*.164; y: mechanism.d*.204
+            width: mechanism.d*.268; height: mechanism.d*.035
+            text: "CAPTURE PICKUP"
+            color: "#918a99"
+            font.pixelSize: Math.max(4,Math.floor(mechanism.d*.032))
+            elide: Text.ElideRight
+        }
+        GohuText {
+            id: lowerBrand
+            objectName: "mediaDeckOpticalLowerBrandText"
+            x: mechanism.d*.177; y: mechanism.d*.417
+            width: mechanism.d*.278; height: mechanism.d*.037
+            text: "Post Apollo"
+            color: "#918a99"
+            font.pixelSize: Math.max(4,Math.floor(mechanism.d*.035))
+            elide: Text.ElideRight
+        }
+        Canvas {
+            objectName: "mediaDeckOpticalLowerBrandStar"
+            x: lowerBrand.x + lowerBrand.contentWidth + mechanism.d*.016
+            y: lowerBrand.y + (lowerBrand.height-height)/2
+            width: mechanism.d*.032; height: width
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                const ctx=getContext("2d");
+                ctx.reset();
+                const radius=Math.max(0,width/2-.4);
+                CelestialStar.fill(ctx,width/2,height/2+.4,radius,"#2b2632");
+                CelestialStar.fill(ctx,width/2,height/2,radius,"#91889a");
+            }
+        }
+    }
+
+    // A stationary cast shoulder has an interrupted outer edge at the cut;
+    // the landing ahead of it occludes the recessed bottom of the notch.
+    Shape {
+        id: backing
+        objectName: "mediaDeckOpticalStationarySpindleShoulder"
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        readonly property real outerR: bay.fullDiameter*.165
+        readonly property real innerR: bay.fullDiameter*.139
+        readonly property real cutR: bay.fullDiameter*.144
+        function point(r,a) {
+            const angle=a*Math.PI/180;
+            return Qt.point(bay.spindleCenter.x+r*Math.cos(angle),bay.spindleCenter.y+r*Math.sin(angle));
+        }
+        ShapePath {
+            strokeColor: "#141219"; strokeWidth: 1
+            joinStyle: ShapePath.RoundJoin
+            fillGradient: LinearGradient {
+                x1: bay.spindleCenter.x; y1: bay.spindleCenter.y-backing.outerR
+                x2: bay.spindleCenter.x+backing.outerR; y2: bay.spindleCenter.y+backing.outerR
+                GradientStop { position: 0; color: "#665d69" }
+                GradientStop { position: .52; color: "#3f3844" }
+                GradientStop { position: 1; color: "#1e1a23" }
+            }
+            startX: backing.point(backing.outerR,-77).x
+            startY: backing.point(backing.outerR,-77).y
+            PathArc { x:backing.point(backing.outerR,-59).x; y:backing.point(backing.outerR,-59).y
+                radiusX:backing.outerR; radiusY:backing.outerR }
+            PathLine { x:backing.point(backing.cutR,-52).x; y:backing.point(backing.cutR,-52).y }
+            PathArc { x:backing.point(backing.cutR,-36).x; y:backing.point(backing.cutR,-36).y
+                radiusX:backing.cutR; radiusY:backing.cutR }
+            PathLine { x:backing.point(backing.outerR,-30).x; y:backing.point(backing.outerR,-30).y }
+            PathArc { x:backing.point(backing.outerR,71).x; y:backing.point(backing.outerR,71).y
+                radiusX:backing.outerR; radiusY:backing.outerR }
+            PathLine { x:backing.point(backing.innerR,65).x; y:backing.point(backing.innerR,65).y }
+            PathArc { x:backing.point(backing.innerR,-74).x; y:backing.point(backing.innerR,-74).y
+                radiusX:backing.innerR; radiusY:backing.innerR; direction:PathArc.Counterclockwise }
+            PathLine { x:backing.point(backing.outerR,-77).x; y:backing.point(backing.outerR,-77).y }
+        }
+        ShapePath {
+            // A selective catch defines the notch; don't outline the whole wheel.
+            strokeColor: "#918591"; strokeWidth: .65; fillColor: "transparent"
+            startX: backing.point(backing.outerR-.65,-75).x
+            startY: backing.point(backing.outerR-.65,-75).y
+            PathArc { x:backing.point(backing.outerR-.65,-59).x; y:backing.point(backing.outerR-.65,-59).y
+                radiusX:backing.outerR-.65; radiusY:backing.outerR-.65 }
+            PathLine { x:backing.point(backing.cutR-.55,-52).x; y:backing.point(backing.cutR-.55,-52).y }
+            PathArc { x:backing.point(backing.cutR-.55,-36).x; y:backing.point(backing.cutR-.55,-36).y
+                radiusX:backing.cutR-.55; radiusY:backing.cutR-.55 }
+            PathLine { x:backing.point(backing.outerR-.65,-30).x; y:backing.point(backing.outerR-.65,-30).y }
+            PathArc { x:backing.point(backing.outerR-.65,-6).x; y:backing.point(backing.outerR-.65,-6).y
+                radiusX:backing.outerR-.65; radiusY:backing.outerR-.65 }
         }
     }
 
@@ -299,13 +608,13 @@ Item {
         x: bay.spindleCenter.x - width / 2; y: bay.spindleCenter.y - height / 2
         radius: width / 2
         antialiasing: true
-        color: "#18151b"
+        color: "#333039"
         border.width: 1.5
         border.color: "#08070a"
         Rectangle {
             anchors.fill: parent; anchors.margins: 3
             radius: width / 2; color: "transparent"
-            border.width: 1; border.color: "#403a44"
+            border.width: 1; border.color: "#68606b"
         }
     }
 
@@ -356,9 +665,9 @@ Item {
             border.width: 1
             border.color: "#625668"
             gradient: Gradient {
-                GradientStop { position: 0; color: "#47434b" }
-                GradientStop { position: .49; color: "#29262d" }
-                GradientStop { position: 1; color: "#0c0a10" }
+                GradientStop { position: 0; color: "#68636e" }
+                GradientStop { position: .49; color: "#4b4650" }
+                GradientStop { position: 1; color: "#24212b" }
             }
             Repeater {
                 model: 3
@@ -396,10 +705,24 @@ Item {
             x: bay.spindleCenter.x - width / 2; y: bay.spindleCenter.y - height / 2
             width: bay.centerPinDiameter; height: width
             radius: width / 2
+            // The black seat does not travel with the outer locking
+            // collar; a separate-looking silver center is its fixed tip.
             color: "#09080b"
             border.width: bay.hubRetract * .7
             border.color: "#81788a"
             z: 2
+            Rectangle {
+                objectName: "mediaDeckOpticalMetalPilotTip"
+                anchors.centerIn: parent
+                width: parent.width*.63; height: width
+                radius: width/2
+                border.width: .4; border.color: "#6d6575"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#c6c2cd" }
+                    GradientStop { position: .48; color: "#97919f" }
+                    GradientStop { position: 1; color: "#625b6c" }
+                }
+            }
         }
     }
 }

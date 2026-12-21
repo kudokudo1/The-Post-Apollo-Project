@@ -20,12 +20,20 @@ Rectangle {
     readonly property var trayActions: {
         const actions = [];
         if (!prismHelpOpen && displayedPrismPage?.key !== "limits")
-            actions.push({label:"Prism help", key:prism, invoke: () => { root.prismHelpOpen = true; }});
+            actions.push({kind:"prism", label:"Prism help", key:prism, invoke: () => { root.prismHelpOpen = true; }});
         if (headerManagementEnabled && !headerManagementOpen)
-            actions.push({label:"Manage this surface", key:cube, invoke: () => root.headerManagementRequested()});
+            actions.push({kind:"tesseract", label:"Manage this surface", key:cube, invoke: () => root.headerManagementRequested()});
         return actions;
     }
     readonly property var traySelectedAction: trayActions[trayActionIndex] ?? null
+    function trayInvokeKind(kind) {
+        if (!visible) return false;
+        const action = trayActions.find(candidate => candidate.kind === kind);
+        if (!action) return false;
+        trayActionIndex = -1;
+        action.invoke();
+        return true;
+    }
     function trayFocus(step) {
         if (!visible || !trayActions.length || !step) return false;
         trayActionIndex = trayActionIndex < 0

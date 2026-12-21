@@ -17,12 +17,33 @@ Item {
     property Item contextualMenuHost: null
     property bool contextualBackOwnsClose: false
     property Item contextualControlsHost: null
-    readonly property bool contextualSoulOpen: soul.informationOpen
+    readonly property bool useLocalTrayTools: contextualControlsHost?.localPopupActions === true
+    property bool trayRootSoulOpen: false
+    readonly property bool contextualSoulOpen: useLocalTrayTools ? trayRootSoulOpen : soul.informationOpen
+    function dismissContextSoul() {
+        trayRootSoulOpen = false;
+        soul.dismissInformation();
+    }
+    function trayToolAvailable(kind) {
+        const page = contextualNavigationPage;
+        return contextActive && contextualControlsFit && !contextualControlsHost?.scopeCovered
+            && !!page?.visible && (page.trayActions ?? []).some(candidate => candidate.kind === kind);
+    }
+    function activateTrayTool(kind) {
+        if (trayToolAvailable(kind)) contextualNavigationPage.trayInvokeKind(kind);
+    }
     readonly property Item contextualNavigationPage: currentContextMenu?.trayActiveSurface ?? null
     function toggleContextSoul() {
-        if (!contextActive || !contextualControlsHost || !soul.visible || !soul.available) return false;
+        if (!contextActive || !contextualControlsHost || !soul.visible || (!useLocalTrayTools && !soul.available)) return false;
+        if (useLocalTrayTools) {
+            const next = !trayRootSoulOpen;
+            prismOpen = false;
+            tesseractOpen = false;
+            trayRootSoulOpen = next;
+            return true;
+        }
         if (soul.pinned) {
-            soul.dismissInformation();
+            root.dismissContextSoul();
         } else {
             prismOpen = false;
             tesseractOpen = false;
@@ -37,19 +58,19 @@ Item {
             return;
         }
         if (tool !== "tesseract" && tool !== "prism") return;
-        soul.dismissInformation();
+        root.dismissContextSoul();
         tesseractOpen = tool === "tesseract";
         prismOpen = tool === "prism";
     }
     function closeContextMenus() {
         tesseractOpen = false;
         prismOpen = false;
-        soul.dismissInformation();
+        root.dismissContextSoul();
     }
     readonly property bool contextualMenuOpen: contextActive
-        && (tesseractOpen || prismOpen || soul.informationOpen)
+        && (tesseractOpen || prismOpen || root.contextualSoulOpen)
     readonly property Item currentContextMenu: tesseractOpen ? tesseract
-        : prismOpen ? prismInformation : soul.informationOpen ? information : null
+        : prismOpen ? prismInformation : root.contextualSoulOpen ? information : null
     readonly property rect contextualMenuInputRect: currentContextMenu?.visible
         ? Qt.rect(currentContextMenu.x,currentContextMenu.y,currentContextMenu.width,currentContextMenu.height)
         : Qt.rect(0,0,0,0)
@@ -74,7 +95,7 @@ Item {
     property Component titleComponent
     readonly property bool titleInteractionAvailable: contextActive && geometryReady
         && positionSupported && positionAvailable && !positionLocked
-        && !tesseractOpen && !prismOpen && !soul.informationOpen
+        && !tesseractOpen && !prismOpen && !root.contextualSoulOpen
         && titleSlot.visible && titleSlot.width > 0
         && (!responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits))
     property Component extrasComponent
@@ -111,7 +132,7 @@ Item {
     readonly property bool contextualControlsFit: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.contextFit)
     onContextualControlsFitChanged: if (!contextualControlsFit) {
         prismOpen = false;
-        soul.dismissInformation();
+        root.dismissContextSoul();
     }
     readonly property Item extrasItem: externalExtrasHost
     property string soulExplanation: ""
@@ -227,9 +248,9 @@ Item {
             if (!prismInformation.closePrismHelp()) prismOpen = false;
             return true;
         }
-        if (soul.informationOpen) {
+        if (root.contextualSoulOpen) {
             if (information.closePrismHelp()) return true;
-            soul.dismissInformation();
+            root.dismissContextSoul();
             return true;
         }
         return false;
@@ -237,7 +258,7 @@ Item {
     onContextActiveChanged: if (!contextActive) {
         tesseractOpen = false;
         prismOpen = false;
-        soul.dismissInformation();
+        root.dismissContextSoul();
     }
 
     // Private chrome; the frame owns its lifetime and the body component.
@@ -300,9 +321,10 @@ Item {
                 width: root.enlargedPlasticKeys ? 42 : 32
                 height: root.enlargedPlasticKeys ? 40 : width
                 contextId: root.widgetName
-                available: root.contextActive
-                informationEnabled: !root.tesseractOpen && !root.prismOpen
-                onBeforeInformationToggle: if (root.contextualControlsHost) {
+                available: root.useLocalTrayTools ? root.trayToolAvailable("soul") : root.contextActive
+                informationEnabled: !root.useLocalTrayTools && !root.tesseractOpen && !root.prismOpen
+                onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("soul")
+                onBeforeInformationToggle: if (root.contextualControlsHost && !root.useLocalTrayTools) {
                     root.tesseractOpen = false;
                     root.prismOpen = false;
                 }
@@ -317,13 +339,14 @@ Item {
                 visible: root.contextualControlsFit
                 width: root.enlargedPlasticKeys ? 42 : 34
                 height: root.enlargedPlasticKeys ? 40 : 32
-                available: root.contextActive
-                selected: root.prismOpen
+                available: root.useLocalTrayTools ? root.trayToolAvailable("prism") : root.contextActive
+                selected: !root.useLocalTrayTools && root.prismOpen
                 onLeftClicked: {
+                    if (root.useLocalTrayTools) { root.activateTrayTool("prism"); return; }
                     if (!root.contextActive || !root.contextualControlsFit) return;
                     const next = !root.prismOpen;
                     root.tesseractOpen = false;
-                    soul.dismissInformation();
+                    root.dismissContextSoul();
                     root.prismOpen = next;
                 }
             }
@@ -407,11 +430,12 @@ Item {
                     : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost))
                 objectName: "managedHeaderCube"
                 managementEnabled: true
-                selected: root.tesseractOpen
-                available: root.contextActive
-                onResizeStepRequested: delta => root.stepSize(delta)
+                selected: !root.useLocalTrayTools && root.tesseractOpen
+                available: root.useLocalTrayTools ? root.trayToolAvailable("tesseract") : root.contextActive
+                onResizeStepRequested: delta => { if (!root.useLocalTrayTools) root.stepSize(delta); }
                 onMenuRequested: if (root.contextActive) {
-                    soul.dismissInformation();
+                    if (root.useLocalTrayTools) { root.activateTrayTool("tesseract"); return; }
+                    root.dismissContextSoul();
                     root.prismOpen = false;
                     root.tesseractOpen = !root.tesseractOpen;
                 }
@@ -461,7 +485,7 @@ Item {
             embeddedViewport: !!root.contextualMenuHost
             trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
             trayLocalScroller: informationScroll
-            open: soul.informationOpen
+            open: root.contextualSoulOpen
             contextActive: root.contextActive && !root.tesseractOpen
             title: "SOUL // " + root.widgetName
             width: root.contextualMenuHost ? root.contextualMenuHost.width
@@ -470,7 +494,7 @@ Item {
             compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
             expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
             maximumHeight: root.contextualMenuHost?.height ?? root.height
-            onCloseRequested: soul.dismissInformation()
+            onCloseRequested: root.dismissContextSoul()
             Flickable {
                 id: informationScroll
                 width: parent.width

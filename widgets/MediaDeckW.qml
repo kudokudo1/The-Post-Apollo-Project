@@ -9942,7 +9942,7 @@ PanelWindow {
                 // The dome and cap share one phase. This Canvas never moves
                 // the separate center hit handler or the disc behind the dome.
                 takeReel.paintReelHub(ctx,c,hubVisualPhase,hubFaceOffset,hubDown);
-                if (!reelHubLight.available) return;
+                if (!reelHubLight.available || savedTakeHub) return;
                 ctx.save();
                 // The pressed rim goes under the same lip as the face.
                 if (hubFaceOffset > takeReel.reelHubFaceOffset(c,false)+.15)
@@ -10277,6 +10277,7 @@ PanelWindow {
                     return index >= 0 ? newestFirst.length-index : 0;
                 }
                 property real tapeRackAngle: 0
+                onTapeRackAngleChanged: glassSheet?.requestPaint()
                 readonly property bool tapeRackTurning: carrierRoll.running
                 readonly property real carrierProjection: Math.max(.02,Math.abs(Math.cos(tapeRackAngle*Math.PI/180)))
                 function rollCarrier() {
@@ -10394,6 +10395,30 @@ PanelWindow {
                     function onPx7TopHoverChanged() { refresh(); }
                     function onPx7TopDepthChanged() { takeAnnulus.requestPaint(); }
                 }
+                // Both sides of the inner carrier roll inside the same
+                // stationary recess. Only the glass paints its outer rim.
+                Canvas {
+                    id: commonMediaWell
+                    objectName: "mediaDeckPx7SharedMediaWell"
+                    anchors.fill: parent
+                    readonly property real radius: takeReel.wellRadius
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onRadiusChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx=getContext("2d"), c=width/2;
+                        ctx.reset();
+                        if (radius<=1) return;
+                        const shade=ctx.createRadialGradient(c,c,radius*.53,c,c,radius);
+                        shade.addColorStop(0,"#211229");
+                        shade.addColorStop(1,"#0a050f");
+                        ctx.beginPath();
+                        ctx.arc(c,c,radius,0,Math.PI*2);
+                        ctx.fillStyle=shade;
+                        ctx.fill();
+                    }
+                }
                 Canvas {
                     id: takeAnnulus
                     objectName: "mediaDeckRecorderTakeAnnulus"
@@ -10497,62 +10522,102 @@ PanelWindow {
                         }
                         ctx.restore();
                     }
-                    function lensLabel(ctx,label,size,ink,center,radius,side,halo) {
-                        ctx.save();
-                        ctx.font = (side < 0 ? "bold " : "") + size + "px sans-serif";
-                        ctx.textAlign = "left";
-                        ctx.textBaseline = "middle";
-                        const maxWidth = radius*1.13;
-                        const glyphs = Array.from(label);
-                        let clipped = false;
-                        while (glyphs.length && ctx.measureText(glyphs.join("")+(clipped ? "…" : "")).width > maxWidth) {
+                    function fitEngraving(ctx,label,size,radius,side,fit) {
+                        let px=size;
+                        const weight=side<0 ? "bold " : "";
+                        const maxWidth=radius*1.13;
+                        ctx.font=weight+px+"px sans-serif";
+                        while (fit && px>7 && ctx.measureText(label).width>maxWidth) {
+                            px--;
+                            ctx.font=weight+px+"px sans-serif";
+                        }
+                        const glyphs=Array.from(label);
+                        let clipped=false;
+                        while (glyphs.length && ctx.measureText(glyphs.join("")+(clipped?"…":"")).width>maxWidth) {
                             glyphs.pop();
-                            clipped = true;
+                            clipped=true;
                         }
                         if (clipped) glyphs.push("…");
-                        const advances = glyphs.map(glyph => ctx.measureText(glyph).width);
-                        let x = -advances.reduce((sum,advance) => sum + advance,0)/2;
-                        ctx.lineWidth = 1.75;
-                        ctx.strokeStyle = "#210d29";
-                        ctx.fillStyle = halo ? Qt.alpha(ink,.12) : ink;
+                        return {glyphs,size:px};
+                    }
+                    function lensLabel(ctx,label,size,ink,center,radius,side,halo,fit=false) {
+                        ctx.save();
+                        const glyphs=fitEngraving(ctx,label,size,radius,side,fit).glyphs;
+                        ctx.textAlign="left";
+                        ctx.textBaseline="middle";
+                        const advances=glyphs.map(glyph=>ctx.measureText(glyph).width);
+                        let x=-advances.reduce((sum,advance)=>sum+advance,0)/2;
+                        ctx.lineWidth=1.75;
+                        ctx.strokeStyle="#210d29";
+                        ctx.fillStyle=halo ? Qt.alpha(ink,.12) : ink;
                         if (halo) {
-                            ctx.shadowColor = Qt.alpha(ink,.76);
-                            ctx.shadowBlur = Math.max(4,radius*.10);
+                            ctx.shadowColor=Qt.alpha(ink,.76);
+                            ctx.shadowBlur=Math.max(4,radius*.10);
                         }
                         for (let i=0;i<glyphs.length;i++) {
-                            const u = (x+advances[i]/2)/(radius*.57);
-                            const y = center+side*radius*(.78-.10*u*u);
+                            const u=(x+advances[i]/2)/(radius*.57);
+                            const y=center+side*radius*(.78-.10*u*u);
                             if (!halo) ctx.strokeText(glyphs[i],center+x,y);
                             ctx.fillText(glyphs[i],center+x,y);
-                            x += advances[i];
+                            x+=advances[i];
                         }
                         ctx.restore();
                     }
-                    function lensLabels(ctx,center,radius,halo) {
-                        if (deck.px7TapeRackView) return;
+                    function glassDetailTicks(ctx,center,radius) {
                         ctx.save();
                         ctx.translate(center,center);
-                        // Back of the lid at rest, inner face past its top
-                        // hinge: show the ink from the side the user sees.
                         if (takeMenu.insideGlassFacesViewer) ctx.scale(1,-1);
                         ctx.rotate(takeMenu.lensAngle);
-                        ctx.translate(-center,-center);
-                        if (!halo) {
-                            // Etched registration strokes turn with the glass;
-                            // the room highlights are painted in fixed space.
-                            ctx.strokeStyle = Qt.alpha("#bdc7e4",.54);
-                            ctx.lineWidth = Math.max(1,radius*.012);
-                            for (let i=0;i<3;i++) {
-                                const a = -.46+i*.045;
-                                ctx.beginPath();
-                                ctx.moveTo(center+Math.cos(a)*radius*.87,center+Math.sin(a)*radius*.87);
-                                const end = radius*(i===0 ? .953 : .928);
-                                ctx.lineTo(center+Math.cos(a)*end,center+Math.sin(a)*end);
-                                ctx.stroke();
-                            }
+                        ctx.strokeStyle=Qt.alpha("#bdc7e4",.54);
+                        ctx.lineWidth=Math.max(1,radius*.012);
+                        for (let i=0;i<3;i++) {
+                            const a=-.46+i*.045, end=radius*(i===0 ? .953 : .928);
+                            ctx.beginPath();
+                            ctx.moveTo(Math.cos(a)*radius*.87,Math.sin(a)*radius*.87);
+                            ctx.lineTo(Math.cos(a)*end,Math.sin(a)*end);
+                            ctx.stroke();
                         }
-                        lensLabel(ctx,takeCaptionInk.text,takeCaptionInk.font.pixelSize,takeCaptionInk.color,center,radius,-1,halo);
-                        lensLabel(ctx,takeTrashHint.text,takeTrashHint.font.pixelSize,takeTrashHint.color,center,radius,1,halo);
+                        ctx.restore();
+                    }
+                    function glassDetailCenter(ctx,center) {
+                        // This is an etched glass registration ring, not a
+                        // second cap or an extra outer edge on either face.
+                        const r=center*.27, y=center+takeReel.reelHubFaceOffset(center,false);
+                        const down=takeMenu.menuHubPressed, hot=takeMenu.menuHubHovered;
+                        const ink=reelHubFeedback.rimInk;
+                        ctx.save();
+                        if (down || hot) {
+                            const reach=r+4.5, haze=ctx.createRadialGradient(center,y,r-1.5,center,y,reach);
+                            haze.addColorStop(0,Qt.alpha(ink,0));
+                            haze.addColorStop(.28,Qt.alpha(ink,down ? .43 : .34));
+                            haze.addColorStop(1,Qt.alpha(ink,0));
+                            ctx.beginPath();
+                            ctx.arc(center,y,reach,0,Math.PI*2);
+                            ctx.fillStyle=haze;
+                            ctx.fill();
+                        }
+                        ctx.beginPath();
+                        ctx.arc(center,y,r,0,Math.PI*2);
+                        ctx.strokeStyle=Qt.alpha(ink,down ? .93 : hot ? .78 : .21);
+                        ctx.lineWidth=1.1;
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    function lensLabels(ctx,center,radius,halo) {
+                        if (!halo) glassDetailTicks(ctx,center,radius);
+                        // One engraving face: reverse it with the same
+                        // carrier on both sides, but don't reverse its ink.
+                        const reverse=deck.px7TapeRackView;
+                        ctx.save();
+                        ctx.translate(center,center);
+                        if (takeMenu.insideGlassFacesViewer) ctx.scale(1,-1);
+                        ctx.scale(1,takeMenu.carrierProjection);
+                        if (!reverse) ctx.rotate(takeMenu.lensAngle);
+                        ctx.translate(-center,-center);
+                        lensLabel(ctx,reverse ? tapeRackTitle.caption : takeCaptionInk.text,
+                            takeCaptionInk.font.pixelSize,takeCaptionInk.color,center,radius,-1,halo,reverse);
+                        if (!reverse)
+                            lensLabel(ctx,takeTrashHint.text,takeTrashHint.font.pixelSize,takeTrashHint.color,center,radius,1,halo);
                         ctx.restore();
                     }
                     onPaint: {
@@ -10561,24 +10626,10 @@ PanelWindow {
                         const radius = takeReel.wellRadius;
                         ctx.reset();
                         if (center < 5 || takeMenu.hubRadius >= radius) return;
-                        ctx.beginPath();
-                        ctx.arc(center,center,center-.6,0,Math.PI*2);
-                        ctx.closePath();
-                        ctx.fillStyle = "#100617";
-                        ctx.fill();
-                        ctx.strokeStyle = "#7d6789";
-                        ctx.stroke();
                         ctx.save();
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);
                         ctx.clip();
-                        // Paint rear recess and discs first; no disc overlaps
-                        // the front metal lip or punches through the chassis.
-                        const shade=ctx.createRadialGradient(center,center,radius*.53,center,center,radius);
-                        shade.addColorStop(0,"#211229");
-                        shade.addColorStop(1,"#0a050f");
-                        ctx.fillStyle=shade;
-                        ctx.fillRect(0,0,width,height);
                         // At rest all layers share the spindle center.
                         // Equal Mini discs disappear behind their neighbor;
                         // the wider Data disc can show its real outer rim.
@@ -10778,6 +10829,7 @@ PanelWindow {
                         // The reel cap owns its clearance. The separate
                         // reverse cap sits under the intact transmissive glass.
                         if (!deck.px7TapeRackView) cutHub(ctx,center);
+                        glassDetailCenter(ctx,center);
                     }
                 }
                 // The old flat projection makes an upright glass lid
@@ -10874,6 +10926,12 @@ PanelWindow {
                     target: deck
                     function onPx7TapeRackViewChanged() { glassSheet.requestPaint(); }
                 }
+                Connections {
+                    target: reelHubFeedback
+                    function onRimInkChanged() { glassSheet.requestPaint(); }
+                    function onHubHotChanged() { glassSheet.requestPaint(); }
+                    function onHubDownChanged() { glassSheet.requestPaint(); }
+                }
                 Item {
                     id: tapeRack
                     objectName: "mediaDeckPx7TapeRack"
@@ -10883,13 +10941,6 @@ PanelWindow {
                     transform: Scale { origin.y: takeMenu.height/2; yScale: takeMenu.carrierProjection }
                     readonly property var selected: deck.px7MagazineSelection
                     readonly property var sideSpines: deck.px7MagazineTapes.filter(tape => tape!==selected)
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 4
-                        radius: width/2
-                        color: "#17101f"
-                        border.color: "#564761"
-                    }
                     MediaCassettePhysicalFace {
                         id: selectedRackCassette
                         objectName: "mediaDeckPx7RackSelectedCassette"
@@ -10897,7 +10948,7 @@ PanelWindow {
                         visible: !!physicalCassette
                         transformOrigin: Item.TopLeft
                         x: (parent.width-width*scale)/2
-                        y: parent.height*.12
+                        y: parent.height*.185
                         scale: width>0 ? parent.width*.45/width : 1
                     }
                     Rectangle {
@@ -10986,15 +11037,17 @@ PanelWindow {
                             }
                         }
                     }
-                    Text {
+                    Item {
+                        id: tapeRackTitle
+                        objectName: "mediaDeckPx7RackCurvedTitle"
                         width: parent.width*.66
+                        height: takeCaptionInk.font.pixelSize
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.725
-                        font.pixelSize: Math.max(10,parent.width*.065)
-                        color: Colors.cyan
-                        horizontalAlignment: Text.AlignHCenter
-                        text: tapeRack.selected?.label ?? "NO CASSETTES STORED"
-                        elide: Text.ElideRight
+                        y: parent.height*.11
+                        readonly property string caption: tapeRack.selected?.label ?? "NO CASSETTES STORED"
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: caption
+                        onCaptionChanged: glassSheet.requestPaint()
                     }
                     ActionButton {
                         objectName: "mediaDeckPx7PrepareLibraryCassette"

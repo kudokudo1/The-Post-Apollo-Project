@@ -3360,12 +3360,24 @@ PanelWindow {
         px1Detached = false;
         if (pendingNativeDockMap === "px1") pendingNativeDockMap = "";
     }
-    readonly property real px1DockY: keyboardTop + keyboardTab.height
-    readonly property real px2DockY: px2Top + px2Tab.height
+    readonly property real px1HomeDockY: keyboardTop + keyboardTab.height
+    readonly property real px2HomeDockY: px2Top + px2Tab.height
+    readonly property real lowerKeyboardRight: keyboardInstrumentLeft + keyboardPaintedWithLever
+    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PanelWidth + 2
+        && lowerKeyboardRight + 2 > px2PanelLeft
+    function lowerRailTravelLimit(home, height, peerHome, reservePeer) {
+        // An upper, overlapping rail must stop before the other module's
+        // home seat, even if that lower module is currently tucked/extended.
+        const peerStop = reservePeer && lowerRailLanesOverlap && home < peerHome
+            ? peerHome - 22 : keyboardUsableBottom;
+        return Math.max(0, Math.min(136, Math.floor(Math.min(keyboardUsableBottom,peerStop) - home - height)));
+    }
+    readonly property real px1DockY: px1HomeDockY + (!px1Detached && keyboardShowing ? px1RailGrip.travel : 0)
+    readonly property real px2DockY: px2HomeDockY + (!px2Detached && px2Showing ? px2RailGrip.travel : 0)
     implicitWidth: Math.max(normalSurfaceWidth, px2Showing && !px2Detached ? Math.ceil(px2PanelLeft + px2PanelWidth) : 0,
         keyboardShowing && !px1Detached ? Math.ceil(keyboardInstrumentLeft + keyboardPaintedWithLever) : 0)
-    implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2Top + px2Tab.height
-        + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? keyboardTop + keyboardTab.height
+    implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2DockY
+        + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? px1DockY
         + (keyboardShowing ? keyboardInstrumentHeight : 0) : 0)
     mask: Region {
         x: deck.framePaintLeft
@@ -3404,10 +3416,22 @@ PanelWindow {
             intersection: Intersection.Combine
         }
         Region {
-            x: deck.keyboardInstrumentLeft; y: deck.keyboardTop + keyboardTab.height
+            x: deck.keyboardInstrumentLeft; y: deck.px1DockY
             width: deck.keyboardShowing && !deck.px1Detached
                 ? deck.keyboardInstrumentWidth + (keyboardPreview.item?.chassisExtension ?? 0) : 0
             height: deck.keyboardInstrumentHeight
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: px1RailGrip.x; y: px1RailGrip.y
+            width: px1RailGrip.enabled ? px1RailGrip.width : 0
+            height: px1RailGrip.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: px2RailGrip.x; y: px2RailGrip.y
+            width: px2RailGrip.enabled ? px2RailGrip.width : 0
+            height: px2RailGrip.height
             intersection: Intersection.Combine
         }
         Region {
@@ -13933,6 +13957,7 @@ PanelWindow {
         property int rodGap: 3
         readonly property int groupWidth: mainSpan + rodGap + smallSpan
         property real entrance: deckFrame.y + deckFrame.height
+        property real extension: 0
         readonly property real socketBottom: controller.y + 4
         property real receivingWidth: controller.width
         readonly property real controllerRight: controller.x + receivingWidth
@@ -13946,17 +13971,34 @@ PanelWindow {
         visible: dockedOpen && seats && socketBottom > entrance
         KeyboardGuide {
             width: joint.mainSpan
-            height: joint.height
+            height: Math.max(0,joint.height-joint.extension)
         }
         KeyboardGuide {
             companion: true
             x: joint.mainSpan + joint.rodGap
             width: joint.smallSpan
-            height: joint.height
+            height: Math.max(0,joint.height-joint.extension)
+        }
+        KeyboardGuide {
+            visible: joint.extension > 0
+            x: 1
+            y: Math.max(0,joint.height-joint.extension-5)
+            width: Math.max(1,joint.mainSpan-2)
+            height: joint.height-y
+        }
+        KeyboardGuide {
+            visible: joint.extension > 0
+            companion: true
+            x: joint.mainSpan + joint.rodGap + 1
+            y: Math.max(0,joint.height-joint.extension-5)
+            width: 1
+            height: joint.height-y
         }
     }
     LowerInstrumentDock {
+        id: px1PrimaryDock
         objectName: "mediaDeckPx1PrimaryHiFiDock"
+        extension: px1RailGrip.travel
         controller: keyboardPreview
         receivingWidth: deck.keyboardPaintedCaseWidth
         // PX-1's wide bed extends left; its inward shoulder faces the deck.
@@ -13964,7 +14006,9 @@ PanelWindow {
         dockedOpen: deck.keyboardShowing && !deck.px1Detached
     }
     LowerInstrumentDock {
+        id: px2PrimaryDock
         objectName: "mediaDeckPx2PrimaryHiFiDock"
+        extension: px2RailGrip.travel
         controller: px2Panel
         // Outside the Hi-Fi speaker, but inside the chassis wall.
         rootCenter: deckFrame.x + deckFrame.width / 2 + 38
@@ -13981,7 +14025,7 @@ PanelWindow {
         readonly property real leftEdge: deck.recorderCaseOrigin + 8
         readonly property real rightEdge: px7Cassette.x - 3
         rootCenter: (leftEdge + rightEdge) / 2
-        dockedOpen: deck.keyboardShowing && !deck.px1Detached && deck.recorderControlsReady
+        dockedOpen: deck.keyboardShowing && !deck.px1Detached && px1RailGrip.travel === 0 && deck.recorderControlsReady
             && !deck.px7Detached && rightEdge - leftEdge >= width + 2
     }
     LowerInstrumentDock {
@@ -13991,8 +14035,34 @@ PanelWindow {
         readonly property real leftEdge: mixerHangingSpeaker.x + mixerHangingSpeaker.width + 4
         readonly property real rightEdge: mixerAuxOut.x - 3
         rootCenter: (leftEdge + rightEdge) / 2
-        dockedOpen: deck.px2Showing && !deck.px2Detached && deck.mixerControlsReady
+        dockedOpen: deck.px2Showing && !deck.px2Detached && px2RailGrip.travel === 0 && deck.mixerControlsReady
             && !deck.px6Detached && rightEdge - leftEdge >= width + 2
+    }
+    SidecarTelescopingGrip {
+        id: px1RailGrip
+        objectName: "mediaDeckPx1TelescopingGrip"
+        moduleName: "PX-1"
+        x: px1PrimaryDock.x + (px1PrimaryDock.width-width)/2
+        y: keyboardPreview.y - height - 1
+        z: deckFrame.z + .2
+        travelLimit: deck.lowerRailTravelLimit(deck.px1HomeDockY,deck.keyboardInstrumentHeight,
+            deck.px2HomeDockY,deck.px2BodyFits)
+        visible: px1PrimaryDock.visible && travelLimit > 0
+            && deck.px1HomeDockY-height-1 >= keyboardTab.y + keyboardTab.height + 2
+        enabled: visible && !plugDragLayer.owner && !(keyboardPreview.item?.heldNote ?? false)
+    }
+    SidecarTelescopingGrip {
+        id: px2RailGrip
+        objectName: "mediaDeckPx2TelescopingGrip"
+        moduleName: "PX-2"
+        x: px2PrimaryDock.x + (px2PrimaryDock.width-width)/2
+        y: px2Panel.y - height - 1
+        z: deckFrame.z + .2
+        travelLimit: deck.lowerRailTravelLimit(deck.px2HomeDockY,deck.px2PanelHeight,
+            deck.px1HomeDockY,deck.keyboardPreviewFits)
+        visible: px2PrimaryDock.visible && travelLimit > 0
+            && deck.px2HomeDockY-height-1 >= px2Tab.y + px2Tab.height + 2
+        enabled: visible && !plugDragLayer.owner
     }
     Item {
         x: deck.keyboardInstrumentLeft; y: deck.px1DockY

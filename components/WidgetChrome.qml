@@ -345,6 +345,8 @@ Item {
                 contextId: root.widgetName
                 available: root.useLocalTrayTools ? root.trayToolAvailable("soul") : root.contextActive
                 informationEnabled: !root.useLocalTrayTools && !root.tesseractOpen && !root.prismOpen
+                keyboardSelected: available && root.useLocalTrayTools
+                    && root.contextualNavigationPage?.traySelectedAction?.kind === "soul"
                 onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("soul")
                 onBeforeInformationToggle: if (root.contextualControlsHost && !root.useLocalTrayTools) {
                     root.tesseractOpen = false;

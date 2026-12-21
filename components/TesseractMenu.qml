@@ -17,6 +17,16 @@ SoulPopup {
             : "This slider changes this menu only. The physical Tesseract action (Y) opens the next level for this surface. B goes back one level.",
         rows: [], note: ""
     }) : null
+    // These entries are the existing visible controls, with the same
+    // capabilities as pointer input. Focusing them does not invoke anything.
+    trayExtraActions: [
+        { kind: "size-help", label: "Size help", key: help,
+          enabled: !root.trayPhysicalManagement && help.visible && help.available && help.interactive,
+          invoke: () => help.leftClicked(null) },
+        { kind: "output-sample", label: "Refresh output sample", key: outputSample,
+          enabled: outputSample.visible && outputSample.available && outputSample.interactive,
+          invoke: () => root.observationRequested() }
+    ]
     trayManagementChild: () => nestedLoader.item?.visible ? nestedLoader.item : null
     // First-level widget menus share the full control layout. Child menus
     // keep only their own controls and never inherit a widget capability.
@@ -366,6 +376,7 @@ SoulPopup {
                     SoulButton {
                         id: help
                         objectName: "tesseractSizeHelp"
+                        keyboardSelected: root.traySelectedAction?.kind === "size-help"
                         contextId: root.widgetName + "/dimensions"
                         Accessible.description: "Explain Tesseract size and menu controls"
                     }
@@ -406,12 +417,14 @@ SoulPopup {
                     wrapMode: Text.Wrap
                 }
                 ActionButton {
+                    id: outputSample
                     visible: root.observationSupported || root.showUnsupportedOwnerControls
                     width: parent.width
                     height: 30
                     label: root.observationBusy ? "READING" : "REFRESH OUTPUT SAMPLE"
                     accentColor: Colors.cyan
                     available: root.observationSupported && root.ownerControlsActive && !root.observationBusy
+                    keyboardSelected: root.traySelectedAction?.kind === "output-sample"
                     acceptedButtons: Qt.LeftButton
                     keyboardActivationSignal: "leftClicked"
                     onLeftClicked: root.observationRequested()

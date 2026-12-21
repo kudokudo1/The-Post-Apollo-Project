@@ -3021,6 +3021,9 @@ PanelWindow {
         return point && (point.x!==witnessedLip.x || point.y!==witnessedLip.y)
             ? Qt.point(point.x-witnessedLip.x,point.y-witnessedLip.y) : null;
     }
+    function dockedBottomShoulderDepth() {
+        return Math.max(0, Math.min(1.125, (sharedJackScale - .70) * 11.25));
+    }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiSpeaker)
@@ -3030,7 +3033,8 @@ PanelWindow {
                 const axis = patchSockets.normal(grip.homeAngle);
                 const isSidecarCollar = home === mixerTopJack.objectName || home === recorderTopJack.objectName
                     || mixerSourcePlugItems.includes(grip.housing);
-                const lip = isSidecarCollar && grip.fixedCollar ? deck.paintedJackLip(grip.fixedCollar)
+                const lip = grip.housing === jackHousing ? deck.paintedJackLip(hifiDeckOutCollar)
+                    : isSidecarCollar && grip.fixedCollar ? deck.paintedJackLip(grip.fixedCollar)
                     // Horizontal collar art ends about six scaled pixels
                     // along its outward axis; overlap its antialiased edge.
                     : Qt.point(grip.homeSeat.x + axis.x * 5.4 * grip.paintScale,
@@ -3040,6 +3044,7 @@ PanelWindow {
                     ? null : deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
                     jointPoint: lip, speakerLip: paintedJackLip(grip.fixedCollar),
+                    seatedBodyDepth: grip.housing === jackHousing ? dockedBottomShoulderDepth() : 0,
                     angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
                     retreatPoint: retreat?.point, retreatAxis: retreat?.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
@@ -3126,8 +3131,7 @@ PanelWindow {
                 nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
                 paintedJointOwner: deck, paintedJointItem: socket,
                 // Pull only the settled CUE shoulder up against the foreground lip.
-                seatedBodyDepth: cueOut && !px6Detached
-                    ? Math.max(0, Math.min(1.125, (sharedJackScale - .70) * 11.25)) : 0,
+                seatedBodyDepth: cueOut && !px6Detached ? dockedBottomShoulderDepth() : 0,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
@@ -3712,6 +3716,7 @@ PanelWindow {
             point:Qt.point(deck.margins.left + jackHousing.x + jackHousing.width / 2,
                 deck.dragScreenTop + jackHousing.y),
             jointPoint:deck.paintedJackLip(hifiDeckOutCollar),
+            seatedBodyDepth:deck.dockedBottomShoulderDepth(),
             launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:dockSide(false)
         })
         initialB: deck.hifiTailFits ? Qt.point(deck.margins.left + hifiFreePlug.x + hifiFreePlug.width / 2,

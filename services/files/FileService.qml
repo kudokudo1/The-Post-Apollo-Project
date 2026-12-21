@@ -42,6 +42,7 @@ Scope {
     // AppControl currently serializes scans; keeping the context here makes
     // the provider self-contained without reaching back into host state.
     property string scanActiveDir: currentDir
+    property string browseRowsDirectory: ""
 
     // Favorite reconstruction is asynchronous because filesystem truth comes
     // from the same external provider machinery as normal FILES scans. Requests
@@ -449,7 +450,7 @@ Scope {
             scanActiveDir,
             "-mindepth", "1",
             "-maxdepth", "1",
-            "-printf", "%y\\t%f\\t%p\\t%s\\t%M\\t%T@\\n"
+            "-printf", "%y\\0%f\\0%p\\0%s\\0%M\\0%T@\\0"
         ]);
 
         return true;
@@ -529,27 +530,29 @@ Scope {
             });
         }
 
-        const rawLines = String(text || "").split("\n");
-
-        for (let i = 0; i < rawLines.length; i++) {
-            if (!rawLines[i])
-                continue;
-
-            const fields = rawLines[i].split("\t");
-
-            if (fields.length < 3)
-                continue;
-
-            rows.push(
-                recordFromFields(
-                    fields[0],
-                    fields[1],
-                    fields[2],
-                    Number(fields[3] || 0),
-                    String(fields[4] || ""),
-                    Number(fields[5] || 0)
-                )
-            );
+        const payload = String(text || "");
+        let records;
+        if (recursive) {
+            records = payload.split("\n").filter(line => !!line).map(line => line.split("\t"));
+        } else {
+            // NUL cannot occur in a Linux filename. Preserve names with
+            // literal tabs/newlines instead of inventing or shifting rows.
+            const fields = payload ? payload.split(String.fromCharCode(0)) : [];
+            if (fields.length && fields[fields.length-1] === "") fields.pop();
+            if (fields.length % 6 !== 0 || (payload && !payload.endsWith(String.fromCharCode(0)))) {
+                entries = [];
+                browseRowsDirectory = "";
+                scanError = "UNREADABLE DIRECTORY LISTING";
+                scanLoading = false;
+                return;
+            }
+            records = [];
+            for (let i = 0; i < fields.length; i += 6) records.push(fields.slice(i,i+6));
+        }
+        for (const fields of records) {
+            if (fields.length < 3) continue;
+            rows.push(recordFromFields(fields[0], fields[1], fields[2],
+                Number(fields[3] || 0), String(fields[4] || ""), Number(fields[5] || 0)));
         }
 
         rows.sort(function(a, b) {
@@ -572,6 +575,7 @@ Scope {
                 searchDebounce.restart();
         } else {
             entries = rows;
+            browseRowsDirectory = contextDir;
             scanLoading = false;
         }
     }

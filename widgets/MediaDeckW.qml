@@ -4369,13 +4369,17 @@ PanelWindow {
 
     property var px7TopMenu: null
     property var px7TopSeat: null
-    property bool px7TopEmpty: false
+    readonly property bool px7TopEmpty: !px7TopSeat && !px7TopMenu?.visibleTopReceipt
+    property var px7TopLiftSurface: null
     property var px7TopHover: null
     property var px7TopLanding: null
     property real px7TopDepth: 0
     readonly property bool px7TopReady: menuOpen && recorderTakeBrowserOpen && recorderControlsReady
         && !!px7TopMenu?.topHardwareReady && !!screen
-    onPx7TopReadyChanged: if (!px7TopReady) cancelPx7TopPreview()
+    onPx7TopReadyChanged: {
+        if (px7TopReady) ejectedTakeDisc.prepareTopLift();
+        else cancelPx7TopPreview();
+    }
 
     function px7TopPointFor(item,x,y) {
         if (!px7TopReady || !item) return null;
@@ -4414,21 +4418,20 @@ PanelWindow {
         return MediaFormats.isBlankDiscKind(receipt.kind)
             && receipt.identity === "stock:"+receipt.kind && !receipt.ref && receipt.number === 0;
     }
-    function px7TopMountedGrip() {
-        if (!px7TopReady || px7TopEmpty || px7TopLanding || !px7TopIdle()) return null;
+    function px7TopMountedGrip(source) {
+        if (source !== px7TopLiftSurface || !px7TopReady || px7TopEmpty || px7TopLanding || !px7TopIdle()) return null;
         const exact = px7TopSeat ?? px7TopMenu?.visibleTopReceipt;
-        if (!px7TopFits(exact) || !ejectedTakeDisc.freeForTopLift(exact)) return null;
+        if (!px7TopFits(exact) || !ejectedTakeDisc.freeForTopLift(source,exact)) return null;
         const pin=px7TopPoint(), d=exact.diameter;
         if (!pin || pin.x - d/2 < 0 || pin.y - d/2 < 0
                 || pin.x+d/2 > screen.width || pin.y+d/2 > screen.height) return null;
         return {ticket:exact.identity,receipt:exact,rect:Qt.rect(pin.x-d/2,pin.y-d/2,d,d)};
     }
-    function liftPx7Top(ticket,receipt) {
-        const current=px7TopMountedGrip();
+    function liftPx7Top(source,ticket,receipt) {
+        const current=px7TopMountedGrip(source);
         if (!current || ticket !== current.ticket || receipt !== current.receipt
-                || !px7TopLooseDisc.resolveLift(receipt,{output:screen,diameter:receipt.diameter})) return false;
+                || !source.resolveLift(receipt,{output:screen,diameter:receipt.diameter})) return false;
         px7TopSeat=null;
-        px7TopEmpty=true;
         px7TopMenu.takePort.browserSelection="";
         return true;
     }
@@ -4441,7 +4444,7 @@ PanelWindow {
     }
     function seatPx7Top() {
         const exact=px7TopLanding;
-        if (!exact || !px7TopReady || !px7TopEmpty || !px7TopIdle()
+        if (!exact || !px7TopReady || px7TopSeat || !px7TopIdle()
                 || exact.output !== screen || !exact.source || exact.source.disc !== exact.disc
                 || !px7TopFits(exact.disc)) { cancelPx7TopPreview(); return; }
         if (exact.disc.kind === "take" && !px7TopMenu.takePort.chooseTakeFromBrowser(exact.disc.ref)) {
@@ -4450,7 +4453,6 @@ PanelWindow {
         px7TopMenu.takePort.browserSelection="";
         px7TopLanding=null;
         px7TopSeat=exact.disc;
-        px7TopEmpty=false;
         exact.source.retireExact(exact.disc);
     }
     function sharedPortableDiscDrop(source,disc,pointer,released) {
@@ -4459,8 +4461,7 @@ PanelWindow {
         const held=px7TopHover?.source === source && px7TopHover?.disc === disc;
         const gate=held ? 18 : 14;
         if (pin && disc && source.disc === disc && source.parkedOutput === screen
-                && px7TopEmpty && px7TopIdle() && px7TopFits(disc)
-                && (!px7TopLooseDisc.disc || source === px7TopLooseDisc)
+                && !px7TopSeat && px7TopIdle() && px7TopFits(disc)
                 && Math.hypot(pointer.x-pin.x,pointer.y-pin.y) <= gate && (!released || held)) {
             resetOpticalDiscPreview();
             if (px7TopHover && !held) cancelPx7TopPreview();
@@ -4483,42 +4484,44 @@ PanelWindow {
         duration: 180; easing.type: Easing.InOutCubic
         onFinished: deck.seatPx7Top()
     }
-    MediaDeckEjectedTakeDisc {
-        id: px7TopLooseDisc
-        objectName: "mediaDeckPx7TopLift"
-        output: deck.screen
-        mounted: !disc ? deck.px7TopMountedGrip() : null
-        mountedGripName: "Lift the exposed PX-7 disc"
-        mountedCutout: deck.px7TopLidCutout()
-        onStartLift: ticket => { if (!deck.liftPx7Top(ticket,heldMount?.receipt)) refuseLift(); }
-        onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(px7TopLooseDisc,disc,pointer,false)
-        onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(px7TopLooseDisc,disc,pointer,true)
-    }
-
     Scope {
         id: ejectedTakeDisc
         property var windows: []
         property string notice: ""
         readonly property int limit: 16
-        readonly property var parkedStock: windows.map(surface => surface.disc)
-            .concat([ejectedOpticalDisc.disc,deck.opticalBlankDisc,px7TopLooseDisc.disc]).filter(disc => disc && !disc.ref).map(disc => disc.identity)
+        readonly property var outOfStack: windows.map(surface => surface.disc)
+            .concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc]).filter(disc => !!disc)
+        readonly property var parkedStock: outOfStack.filter(disc => !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
-        function freeForTopLift(exact) {
-            const other = windows.map(surface => surface.disc)
-                .concat([px7TopLooseDisc.disc,ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc]);
-            return px7TopLooseDisc.empty
-                && !other.some(disc => matches(disc,exact.kind,exact.ref,exact.identity));
+        function freeForTopLift(source,exact) {
+            return source.empty && !outOfStack.some(disc => matches(disc,exact.kind,exact.ref,exact.identity));
+        }
+        function prepareTopLift() {
+            if (!deck.px7TopReady || deck.px7TopLiftSurface || windows.length >= limit) return;
+            const spare=px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!spare) return;
+            windows=windows.concat([spare]);
+            deck.px7TopLiftSurface=spare;
+        }
+        function finishTopLift(surface) {
+            if (deck.px7TopLiftSurface !== surface || !surface.disc) return;
+            // The lifted object keeps its own surface and receipt. Only the
+            // now-free input responsibility moves to another empty surface.
+            deck.px7TopLiftSurface=null;
+            prepareTopLift();
         }
         function clearWindow(surface) {
-            if (!surface || surface.disc || surface.inDiscTransfer || !windows.includes(surface)) return;
+            if (!surface || surface === deck.px7TopLiftSurface || surface.disc
+                    || surface.inDiscTransfer || !windows.includes(surface)) return;
             windows = windows.filter(candidate => candidate !== surface);
             surface.destroy();
+            prepareTopLift();
         }
         function findExit(surface, exitPoint, diameter) {
             if (!surface || !exitPoint) return null;
-            const occupied = windows.concat([ejectedOpticalDisc,px7TopLooseDisc]).filter(candidate =>
+            const occupied = windows.concat([ejectedOpticalDisc]).filter(candidate =>
                 candidate !== surface && candidate.disc && candidate.parkedOutput === deck.screen).map(candidate => candidate.parkedRect);
             const step = diameter + 12;
             let seat = null;
@@ -4536,11 +4539,25 @@ PanelWindow {
             }
             return seat;
         }
+        function ejectTopExact(receipt,exitPoint) {
+            if (receipt !== deck.px7TopSeat || !deck.px7TopIdle() || !exitPoint
+                    || windows.length >= limit) return false;
+            const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!surface) return false;
+            const seat=findExit(surface,exitPoint,receipt.diameter);
+            if (!seat || !surface.launchRecorderReceipt(receipt,seat)) {
+                surface.destroy();
+                notice="CLEAR DESKTOP ROOM FOR ANOTHER DISC";
+                return false;
+            }
+            windows=windows.concat([surface]);
+            deck.px7TopSeat=null;
+            deck.px7TopMenu.takePort.browserSelection="";
+            return true;
+        }
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
             notice = "";
-            const parked = windows.map(surface => surface.disc);
-            if (parked.concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc,
-                    px7TopLooseDisc.disc,deck.px7TopSeat]).some(
+            if (outOfStack.concat([deck.px7TopSeat]).some(
                     disc => matches(disc,kind,ref,identity))) {
                 notice = "DISC ALREADY OUT OR SEATED";
                 return false;
@@ -4566,6 +4583,14 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
+            readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
+            mounted: topLiftOwner && !disc ? deck.px7TopMountedGrip(portable) : null
+            mountedGripName: "Lift the exposed PX-7 disc"
+            mountedCutout: topLiftOwner ? deck.px7TopLidCutout() : Qt.rect(0,0,0,0)
+            onStartLift: ticket => {
+                if (!deck.liftPx7Top(portable,ticket,heldMount?.receipt)) refuseLift();
+            }
+            onLiftParked: ejectedTakeDisc.finishTopLift(portable)
             onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(portable,disc,pointer,false)
             onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(portable,disc,pointer,true)
             // The exact accepted source retires; other parked discs keep
@@ -7247,11 +7272,15 @@ PanelWindow {
         Accessible.role: Accessible.Button
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property string ejectEntry: ""
+        property var ejectReceipt: null
         onPressed: mouse => {
             grabStart=Qt.point(mouse.x,mouse.y);
             latchCanceled=false;
             latchHandled=false;
-            if (mouse.button === Qt.RightButton) ejectEntry = lidOwner.frontEntry;
+            if (mouse.button === Qt.RightButton) {
+                ejectEntry=lidOwner.frontEntry;
+                ejectReceipt=deck.px7TopSeat;
+            }
         }
         onPositionChanged: mouse => {
             if (pressed && Math.hypot(mouse.x-grabStart.x,mouse.y-grabStart.y)>5)
@@ -7265,15 +7294,17 @@ PanelWindow {
             latchHandled=true;
             lidOwner.toggleLidFromCap();
         }
-        onCanceled: {ejectEntry="";latchCanceled=true;}
+        onCanceled: {ejectEntry="";ejectReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
         Accessible.onPressAction: lidOwner.closeMenu()
         Keys.onReturnPressed: lidOwner.closeMenu()
         Keys.onSpacePressed: lidOwner.closeMenu()
         onClicked: mouse => {
             if (mouse.button===Qt.RightButton) {
-                lidOwner.ejectFront(ejectEntry);
+                if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
+                else if (!latchCanceled) lidOwner.ejectFront(ejectEntry);
                 ejectEntry="";
+                ejectReceipt=null;
             } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
         }
     }
@@ -9036,8 +9067,12 @@ PanelWindow {
                 readonly property string dataStock: "stock:data-cdr"
                 readonly property string voiceStock: "stock:voice-o-graph"
                 readonly property var availableStock: [miniStock,dataStock,voiceStock]
-                    .filter(entry => !ejectedTakeDisc.parkedStock.includes(entry))
-                readonly property var entries: newestFirst.concat(availableStock)
+                    .filter(entry => (entry !== voiceStock || voiceFits)
+                        && !ejectedTakeDisc.parkedStock.includes(entry))
+                readonly property var entries: newestFirst.filter(ref => {
+                    const identity=takePort?.recordPort?.savedTakeIdentities?.[ref];
+                    return !ejectedTakeDisc.outOfStack.some(disc => ejectedTakeDisc.matches(disc,"take",ref,identity));
+                }).concat(availableStock)
                 property string focusedEntry: ""
                 readonly property int frontIndex: {
                     const intended = entries.indexOf(focusedEntry || String(takePort?.take || ""));
@@ -9085,6 +9120,9 @@ PanelWindow {
                     takePort.browserSelection = "";
                     ejectedTakeDisc.notice = "";
                     moveDisc.start();
+                }
+                function ejectSeatedExact(receipt) {
+                    return ejectedTakeDisc.ejectTopExact(receipt,deck.recorderDiscExit(moduleFace));
                 }
                 function ejectFront(entry) {
                     if (!entry || entry !== frontEntry || !canBrowse || slide < 1
@@ -9959,7 +9997,7 @@ PanelWindow {
             property bool memoHeld: false
             property bool memoPointerHeld: false
             property bool physicalKeyHeld: false
-            readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
+            readonly property color orangeCap: Qt.tint(mixerFace.alloy, Qt.alpha(Colors.orange, 0.89))
             readonly property bool latched: deck.recorderMemoLatch
                 && recorderControls.item?.recordPort?.memoActive === true
             readonly property bool capDown: pressed
@@ -12542,6 +12580,21 @@ PanelWindow {
                 fillVisible: false
                 borderVisible: false
                 clip: true
+
+                Loader {
+                    parent: receiverSection.surfaceItem
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    // Paint the full plate once. The existing receiver
+                    // clip exposes it without stretching grain each frame.
+                    height: deck.receiverBayOpenHeight
+                    active: deck.menuOpen && deck.receiverSurfaceReserved
+                    sourceComponent: MediaDeckAnodizedFace {
+                        objectName: "mediaDeckReceiverAluminum"
+                        cornerCut: 2
+                    }
+                }
 
                 ShelfEngravedText {
                     objectName: "mediaDeckReceiverBayLabel"

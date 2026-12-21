@@ -11,6 +11,7 @@ Item {
     property var material
     property var lighting
     property color cyan: Colors.cyan
+    property string modelMark: "PX//1"
     property string heldNote: ""
     property bool sideLeverDown: false
     readonly property rect sideTabInput: Qt.rect(sideTab.x * face.scale, sideTab.y * face.scale,
@@ -220,7 +221,7 @@ Item {
                 width: 60; height: 22
                 rotation: -90
                 alignment: Text.AlignHCenter
-                text: "PX//1"
+                text: bed.modelMark
                 pixelSize: 16
                 ink: bed.cyan
                 recess: bed.shell.recess; highlight: bed.shell.highlight
@@ -410,12 +411,13 @@ Item {
     component MoldedShoulder: Rectangle {
         objectName: "mediaDeckKeyboardMoldedShoulder"
         readonly property color plastic: bed.shell.base
+        property bool softRise: false
         antialiasing: true
         gradient: Gradient {
             GradientStop { position: 0; color: plastic }
-            GradientStop { position: .18; color: Qt.tint(plastic, Qt.alpha(bed.shell.highlight, .26)) }
-            GradientStop { position: .40; color: Qt.lighter(plastic, 1.34) }
-            GradientStop { position: .70; color: Qt.lighter(plastic, 1.16) }
+            GradientStop { position: .18; color: Qt.tint(plastic, Qt.alpha(bed.shell.highlight, softRise ? .16 : .26)) }
+            GradientStop { position: .40; color: Qt.lighter(plastic, softRise ? 1.23 : 1.34) }
+            GradientStop { position: .70; color: Qt.lighter(plastic, softRise ? 1.11 : 1.16) }
             GradientStop { position: 1; color: plastic }
         }
     }
@@ -426,15 +428,26 @@ Item {
         MoldedShoulder {
             anchors.fill: parent
             radius: aux.round ? width / 2 : 8
+            softRise: true
         }
         Rectangle {
+            id: capPocket
             anchors.fill: parent
-            anchors.margins: aux.round ? 4.3 : 3.3
+            anchors.margins: aux.round ? 4.0 : 3.0
             radius: Math.min(width,height) / 2
-            color: Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,.55))
+            // A narrow pocket, not an outer drop shadow. Leave a slightly
+            // wider strip below the cap so the near-flush top has height.
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,.40)) }
+                GradientStop { position: .62; color: Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,.70)) }
+                GradientStop { position: 1; color: Qt.darker(bed.shell.recess,1.38) }
+            }
         }
         Rectangle {
-            anchors.fill: parent; anchors.margins: aux.round ? 5 : 4
+            id: capTop
+            anchors.fill: capPocket
+            anchors.leftMargin: .85; anchors.rightMargin: .85
+            anchors.topMargin: .65; anchors.bottomMargin: 1.75
             radius: Math.min(width,height) / 2
             border.color: Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
             gradient: Gradient {
@@ -447,8 +460,9 @@ Item {
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 3; width: parent.width * .44; height: 1; radius: .5
-                color: Qt.alpha(bed.shell.highlight, .4)
+                // Light catches the cap edge before it reaches the pocket.
+                y: 1.25; width: capTop.width * .50; height: 1.25; radius: height/2
+                color: Qt.alpha(bed.shell.highlight, .58)
             }
         }
     }
@@ -469,6 +483,15 @@ Item {
         alternateFace: Component {
             Item {
                 anchors.fill: parent
+                MoldedShoulder {
+                    // Naturals rise from their tile. On accidentals the
+                    // same plastic rises around the smaller dark insert.
+                    width: key.accidental ? 32 : parent.width - 4
+                    height: key.accidental ? width : parent.height - 4
+                    anchors.centerIn: parent
+                    radius: key.accidental ? width/2 : 14
+                    softRise: true
+                }
                 Rectangle {
                     objectName: "mediaDeckKeyboardNoteCollar"
                     width: key.accidental ? 25 : parent.width - 6
@@ -476,26 +499,20 @@ Item {
                     radius: key.accidental ? width / 2 : 11
                     anchors.centerIn: parent
                     visible: key.accidental
-                    color: "#25202B"
-                    border.color: "#67546E"
+                    color: Qt.darker(bed.shell.recess,1.15)
+                    border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
-                }
-                MoldedShoulder {
-                    visible: !key.accidental
-                    x: 2; y: 2
-                    width: parent.width - 4; height: parent.height - 4
-                    radius: 14
                 }
                 Rectangle {
                     // Only the narrow contact line follows the moving
                     // natural cap; keep the accidental's own ring and seam.
                     x: key.accidental ? cap.x + 1 : cap.x - .6
-                    y: cap.y + (key.accidental ? (key.held ? 1 : 3) : (key.held ? .15 : .75))
+                    y: cap.y + (key.accidental ? (key.held ? 1 : 3) : (key.held ? .15 : 1.15))
                     width: cap.width + (key.accidental ? 0 : 1.2)
                     height: cap.height + (key.accidental ? 0 : .6)
                     radius: cap.radius
                     color: key.accidental ? Qt.alpha(Colors.black,key.held ? .8 : .58)
-                        : Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,key.held ? .60 : .51))
+                        : Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,key.held ? .53 : .63))
                 }
                 Rectangle {
                     id: cap
@@ -507,14 +524,15 @@ Item {
                     radius: key.accidental ? width / 2 : 13
                     border.width: 1
                     border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
-                        : key.accidental ? "#77677F" : "#b4a9ba"
-                    readonly property color pigment: key.accidental ? Colors.magenta
-                        : Qt.lighter(Qt.tint(bed.shell.base,Qt.alpha(bed.shell.highlight,.66)),1.30)
+                        : key.accidental ? Qt.alpha(bed.shell.highlight,.39) : Qt.alpha(bed.shell.edge,.40)
+                    readonly property color pigment: key.accidental
+                        ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38))
+                        : bed.shell.base
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.lighter(cap.pigment,1.17) }
-                        GradientStop { position: .30; color: cap.pigment }
-                        GradientStop { position: .73; color: Qt.darker(cap.pigment,1.14) }
-                        GradientStop { position: 1; color: Qt.darker(cap.pigment,1.27) }
+                        GradientStop { position: 0; color: Qt.tint(cap.pigment,Qt.alpha(bed.shell.highlight,.28)) }
+                        GradientStop { position: .35; color: cap.pigment }
+                        GradientStop { position: .77; color: cap.pigment }
+                        GradientStop { position: 1; color: Qt.darker(cap.pigment,1.17) }
                     }
                     KeyMoldGrain {
                         anchors.fill: parent; anchors.margins: key.accidental ? 1 : 3
@@ -522,9 +540,9 @@ Item {
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: key.accidental ? 3 : 5; width: parent.width * .47; height: 1
-                        radius: .5
-                        color: Qt.alpha(key.accidental ? Qt.lighter(Colors.magenta,1.36) : "#FFF5FF", .52)
+                        y: key.accidental ? 1.75 : 2.25; width: parent.width * .54; height: 1.2
+                        radius: height/2
+                        color: Qt.alpha(bed.shell.highlight,key.accidental ? .42 : .54)
                         visible: !key.held
                     }
                     GohuText {

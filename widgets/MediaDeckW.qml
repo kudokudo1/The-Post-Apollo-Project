@@ -3373,6 +3373,7 @@ PanelWindow {
     readonly property real keyboardPaintedWithLever: keyboardInstrumentWidth * InstrumentShape.leverWidth / InstrumentShape.deckWidth
     readonly property real px2PanelWidth: keyboardPaintedCaseWidth
     readonly property real px2PanelHeight: keyboardInstrumentHeight
+    readonly property real px2PaintedWithLever: keyboardPaintedWithLever
     readonly property real px2Top: keyboardTop
     readonly property real instrumentGap: 16
     readonly property real instrumentCenter: visualChassisLeft + panelWidth / 2
@@ -3380,14 +3381,14 @@ PanelWindow {
     readonly property real idealPx2Left: instrumentCenter + instrumentGap / 2
     readonly property real instrumentOutputPadding: 4
     readonly property bool instrumentPairFits: idealPx1Left >= instrumentOutputPadding
-        && idealPx2Left + px2PanelWidth <= shadowOutputWidth - instrumentOutputPadding
+        && idealPx2Left + px2PaintedWithLever <= shadowOutputWidth - instrumentOutputPadding
     readonly property real keyboardLeftOnOutput: instrumentPairFits ? idealPx1Left
         : Math.max(instrumentOutputPadding, Math.min(keyboardDirectSeat ? keyboardPlanLeft
             : keyboardPlanLeft + keyboardReservedExitWidth,
             shadowOutputWidth - keyboardPaintedWithLever - instrumentOutputPadding))
     readonly property real px2LeftOnOutput: instrumentPairFits ? idealPx2Left
         : Math.max(instrumentOutputPadding, Math.min(idealPx2Left,
-            shadowOutputWidth - px2PanelWidth - instrumentOutputPadding))
+            shadowOutputWidth - px2PaintedWithLever - instrumentOutputPadding))
     readonly property real keyboardInstrumentLeft: keyboardLeftOnOutput - deckSurfaceOrigin
     readonly property real px2PanelLeft: px2LeftOnOutput - deckSurfaceOrigin
 
@@ -3427,7 +3428,7 @@ PanelWindow {
     readonly property real px1HomeDockY: keyboardTop + keyboardTab.height
     readonly property real px2HomeDockY: px2Top + px2Tab.height
     readonly property real lowerKeyboardRight: keyboardInstrumentLeft + keyboardPaintedWithLever
-    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PanelWidth + 2
+    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PaintedWithLever + 2
         && lowerKeyboardRight + 2 > px2PanelLeft
     function lowerRailTravelLimit(home, height, peerHome, reservePeer) {
         // An upper, overlapping rail must stop before the other module's
@@ -3438,7 +3439,7 @@ PanelWindow {
     }
     readonly property real px1DockY: px1HomeDockY + (!px1Detached && keyboardShowing ? px1RailGrip.travel : 0)
     readonly property real px2DockY: px2HomeDockY + (!px2Detached && px2Showing ? px2RailGrip.travel : 0)
-    implicitWidth: Math.max(normalSurfaceWidth, px2Showing && !px2Detached ? Math.ceil(px2PanelLeft + px2PanelWidth) : 0,
+    implicitWidth: Math.max(normalSurfaceWidth, px2Showing && !px2Detached ? Math.ceil(px2PanelLeft + px2PaintedWithLever) : 0,
         keyboardShowing && !px1Detached ? Math.ceil(keyboardInstrumentLeft + keyboardPaintedWithLever) : 0)
     implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2DockY
         + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? px1DockY
@@ -3470,6 +3471,12 @@ PanelWindow {
             x: px2Panel.x; y: px2Panel.y
             width: deck.px2Showing && !deck.px2Detached ? px2Panel.width : 0
             height: px2Panel.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: px2LeverInput.x; y: px2LeverInput.y
+            width: px2LeverInput.enabled && !deck.px2Detached ? px2LeverInput.width : 0
+            height: px2LeverInput.height
             intersection: Intersection.Combine
         }
 
@@ -6503,6 +6510,7 @@ PanelWindow {
             if (deck.pendingNativeDockMap === "px2") deck.pendingNativeDockMap = "";
         }
         sourceComponent: LowerPanelPortWindow {
+            id: nativePx2
             moduleName: "PX-2 Controls"
             dockId: "px2"
             owned: deck.px2Detached
@@ -6513,6 +6521,10 @@ PanelWindow {
             dockLocal: Qt.rect(deck.px2PanelLeft, deck.px2DockY,
                 Math.ceil(deck.px2PanelWidth), Math.ceil(deck.px2PanelHeight))
             grip: px2Panel.nativeMoveGrip
+            rightBand: Math.max(0, Math.ceil(px2Panel.sideTabOverhang))
+            Binding { target: nativePx2.faceHost; property: "clip"; value: false }
+            extraInput: owned && px2LeverInput.enabled
+                ? [Qt.rect(px2LeverInput.x,px2LeverInput.y,px2LeverInput.width,px2LeverInput.height)] : []
         }
     }
 
@@ -14890,11 +14902,11 @@ PanelWindow {
             }
         }
     }
-    // Keep only mode and track selection here. No sequencer recurrence,
-    // audio leases, patch sockets or linked control behavior are implied.
+    // Same instrument as PX-1; this remains a visual controller preview.
     MediaDeckPx2Preview {
         id: px2Panel
         material: deck.housingMaterial
+        lighting: deck.plasticSceneLight
         z: 13
         visible: deck.px2Showing
         enabled: visible
@@ -15069,29 +15081,44 @@ PanelWindow {
     }
     // Outboard hit area is a sibling: a visual child outside the bed's
     // bounding rectangle is painted by Qt but does not receive pointer hits.
-    MouseArea {
-        id: keyboardLeverInput
-        parent: deck.px1NativeOwner?.accessoryHost ?? deck.contentItem
+    component LowerInstrumentLever: MouseArea {
+        required property Item instrument
+        required property Item dockedPanel
+        required property bool showing
         z: 14
-        x: keyboardPreview.x + (keyboardPreview.item?.sideTabInput.x ?? 0)
-        y: keyboardPreview.y + (keyboardPreview.item?.sideTabInput.y ?? 0)
-        width: keyboardPreview.item?.sideTabInput.width ?? 0
-        height: keyboardPreview.item?.sideTabInput.height ?? 0
-        enabled: deck.keyboardShowing && !!keyboardPreview.item
+        x: dockedPanel.x + (instrument?.sideTabInput.x ?? 0)
+        y: dockedPanel.y + (instrument?.sideTabInput.y ?? 0)
+        width: instrument?.sideTabInput.width ?? 0
+        height: instrument?.sideTabInput.height ?? 0
+        enabled: showing && !!instrument
         visible: enabled
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: "Keyboard side lever, visual preview"
-        Accessible.checked: keyboardPreview.item?.sideLeverDown ?? false
+        Accessible.checked: instrument?.sideLeverDown ?? false
         function toggle() {
-            if (enabled) keyboardPreview.item.sideLeverDown = !keyboardPreview.item.sideLeverDown;
+            if (enabled) instrument.sideLeverDown = !instrument.sideLeverDown;
         }
         Accessible.onPressAction: toggle()
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) toggle(); }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) toggle(); }
         onClicked: toggle()
+    }
+    LowerInstrumentLever {
+        id: keyboardLeverInput
+        parent: deck.px1NativeOwner?.accessoryHost ?? deck.contentItem
+        instrument: keyboardPreview.item
+        dockedPanel: keyboardPreview
+        showing: deck.keyboardShowing
+    }
+    LowerInstrumentLever {
+        id: px2LeverInput
+        parent: deck.px2NativeOwner?.accessoryHost ?? deck.contentItem
+        instrument: px2Panel
+        dockedPanel: px2Panel
+        showing: deck.px2Showing
     }
     WindowPanelFrame {
         id: deckFrame

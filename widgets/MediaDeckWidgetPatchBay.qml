@@ -403,6 +403,7 @@ PanelWindow {
             ]
             MediaDeckJackContactPin {
                 anchors.horizontalCenter: parent.horizontalCenter
+                shoulderY: 7
                 visible: head.tipVisible
             }
             MediaDeckDetachableSpeakerHousing {
@@ -418,7 +419,7 @@ PanelWindow {
                 height: bay.speakerHeight
                 transformOrigin: Item.Top
                 scale: 1 / bay.componentScale
-                collarShoulder: 5.8 * bay.componentScale
+                collarShoulder: head.tipVisible ? 5.8 * bay.componentScale : 1.1
                 visible: head.microphone
                 held: head.pressed
                 hovered: head.containsMouse

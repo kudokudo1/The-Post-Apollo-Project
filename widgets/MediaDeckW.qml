@@ -4835,7 +4835,7 @@ PanelWindow {
         return Qt.point(margins.left+p.x,dragScreenTop+p.y);
     }
     readonly property bool opticalCartridgeReady: menuOpen && opticalOpen && opticalMotion.ready
-        && !opticalDetached && opticalSourceCartridge.width >= 130 && !!screen
+        && !opticalDetached && opticalSourceCartridge.openingWidth >= 32 && !!screen
     property var opticalCartridgePacket: null // inserted bare CD or DataPlay
     property var opticalCartridgeStaged: null
     property var opticalCartridgeInserting: null
@@ -4925,8 +4925,8 @@ PanelWindow {
     }
     function opticalCartridgeMouth() {
         if (!opticalCartridgeReady) return null;
-        return Qt.point(opticalSourceCartridge.x+opticalSourceCartridge.width/2+margins.left,
-            opticalSourceCartridge.y+dragScreenTop);
+        const p = opticalSourceCartridge.mouthCenter;
+        return Qt.point(p.x + margins.left,p.y + dragScreenTop);
     }
     function opticalCartridgeCdLabel(disc) {
         if (!disc || !disc.identity || !disc.artwork) return "";
@@ -7003,7 +7003,9 @@ PanelWindow {
     }
     function beginHiFiCassetteSeat(object) {
         const shown = bayCassettePreview;
-        const target = shown && cassetteBayTarget(shown.which,object);
+        // A fast last move can reach the exact Optical mouth before its
+        // preview is painted. Recheck the released position, not the paint.
+        const target = shown ? cassetteBayTarget(shown.which,object) : cassetteBayTarget("OPTICAL",object);
         if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose) || cassetteFolderProof.running)
             return false;
         bayCassetteAdmission = {object,target,phase:"verify-folder"};
@@ -13586,10 +13588,17 @@ PanelWindow {
     MediaDeckOpticalSourceCartridge {
         id: opticalSourceCartridge
         objectName: "mediaDeckOpticalUndersideCartridge"
+        fusedLips: true
         x: opticalReveal.x+opticalBoard.x+(opticalHousing.width-width)/2
         // Like PX-7's loading rail, the mouth straddles the lower chassis edge.
-        y: opticalReveal.y+opticalHousing.y+opticalHousing.height-height/2
-        width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(138,deck.physicalDiscFullDiameter+8)))
+        y: opticalReveal.y+opticalHousing.y+opticalHousing.height-chassisInset
+        sideClearance: deck.recorderMouthSideClearance
+        bedHeight: px7CassetteMouth.bedHeight
+        // Preserve the disc aperture, but give the shared rail room for
+        // the same cassette face that PX-7 accepts. Never resize a receipt.
+        width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(
+            138,deck.physicalDiscFullDiameter+8,
+            deck.recorderCassetteMouthWidth+2*sideClearance)))
         z: 3
         visible: deck.opticalCartridgeReady
         packet: deck.opticalCartridgeDisplayed

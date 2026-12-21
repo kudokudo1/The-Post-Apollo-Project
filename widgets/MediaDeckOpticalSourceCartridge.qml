@@ -17,6 +17,9 @@ Item {
     signal cycleRequested(var exact)
     property bool preview: false
     property bool outwardUp: false
+    property bool fusedLips: false
+    property real sideClearance: 3
+    property real bedHeight: 9
     readonly property real openingWidth: rail.openingWidth
     readonly property real openingTop: rail.openingTop
     readonly property point mouthCenter: Qt.point(x+width/2,y+openingTop+2)
@@ -37,6 +40,9 @@ Item {
         id: rail
         width: parent.width
         outwardUp: bay.outwardUp
+        fusedLips: bay.fusedLips
+        sideClearance: bay.sideClearance
+        bedHeight: bay.bedHeight
         preview: bay.preview
         actionReceipt: !bay.inserting ? bay.actionablePacket : null
         insertEnabled: !!bay.stagedPacket && !bay.outwardUp
@@ -57,7 +63,7 @@ Item {
         }
     }
     Item {
-        x: 3; y: bay.openingTop; width: bay.openingWidth; height: 4
+        x: bay.sideClearance; y: bay.openingTop; width: bay.openingWidth; height: 4
         clip: true
         visible: !!bay.packet
         MediaCassettePhysicalFace {

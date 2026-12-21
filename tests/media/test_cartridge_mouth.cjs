@@ -31,3 +31,19 @@ assert.doesNotMatch(optical,/MouseArea|ShapePath|showOpening/);
 assert.match(px7,/id: px7CassetteMouth[\s\S]*onActionRequested:.*finishPx7MouthAction/);
 assert.match(window,/id: shelfTopMediaSlot[\s\S]*outwardUp: true[\s\S]*onEjectRequested:.*ejectShelfMedia/);
 console.log("PASS shared lower geometry and exact feed/eject/cycle dispatch; Shelf inverted and eject only");
+const opticalMount=px7.slice(px7.indexOf("id: opticalSourceCartridge"),px7.indexOf("id: opticalKey",px7.indexOf("id: opticalSourceCartridge")));
+const widthExpr=opticalMount.match(/width: (Math\.max\(0,Math\.min\(opticalHousing\.width-20,[\s\S]+?\)\)\))/)[1];
+function mounted(caseWidth,discWidth,tapeWidth) {
+    return vm.runInNewContext(widthExpr,{opticalHousing:{width:caseWidth},
+        deck:{physicalDiscFullDiameter:discWidth,recorderCassetteMouthWidth:tapeWidth},sideClearance:4});
+}
+assert.equal(mounted(225,129,170)-8,170);
+assert.equal(mounted(148,112,105)-8,120);
+assert.equal(mounted(148,129,170),128);
+assert.match(opticalMount,/bedHeight: px7CassetteMouth\.bedHeight/);
+assert.match(window,/id: shelfTopMediaSlot[\s\S]*?y: panel\.y - chassisInset \+ 2/);
+assert.match(opticalMount,/fusedLips: true/);
+assert.doesNotMatch(window,/fusedLips: true/);
+assert.match(core,/objectName: "mediaDeckCartridgeFusedHousing"[\s\S]*MoldedLip \{ y: 1 \}[\s\S]*MoldedLip \{ y: parent.height-height-1 \}[\s\S]*objectName: "mediaDeckCartridgeFusedOpening"/);
+assert.match(core,/y: mouth.openingTop \+ 1 \+ \(mouth.openingDepth-height\)\/2/);
+console.log("PASS Optical fused lips, full cassette-width aperture and Shelf 2px adjustment.");

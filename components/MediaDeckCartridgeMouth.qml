@@ -7,6 +7,7 @@ import "MediaDeckCartridgeGestures.js" as Cartridge
 Item {
     id: mouth
     property bool outwardUp: false
+    property bool fusedLips: false
     property bool preview: false
     property real sideClearance: 3
     property real openingInset: 1
@@ -37,7 +38,7 @@ Item {
         id: bed
         objectName: mouth.bedName
         parent: mouth.bedParent ?? mouth
-        visible: mouth.visible
+        visible: mouth.visible && !mouth.fusedLips
         x: (mouth.bedParent ? mouth.x : 0)-1
         y: (mouth.bedParent ? mouth.y : 0)+mouth.profile.bedY
         width: mouth.width+2
@@ -65,6 +66,7 @@ Item {
     }
     Shape {
         id: rail
+        visible: !mouth.fusedLips
         anchors.fill: parent
         readonly property real unit: height/9
         objectName: "mediaDeckCartridgeLoadingRail"
@@ -97,7 +99,7 @@ Item {
     Item {
         id: trim
         parent: mouth.bedParent ?? mouth
-        visible: mouth.visible
+        visible: mouth.visible && !mouth.fusedLips
         x: mouth.bedParent ? mouth.x : 0
         y: (mouth.bedParent ? mouth.y : 0) +
             (mouth.outwardUp ? mouth.height-5-height : 5)
@@ -112,6 +114,45 @@ Item {
         Rectangle {
             x: Math.round((parent.width-width)/2); width: Math.min(46,parent.width); height: 3; radius: 1
             color: "#0c090f"; border.color: "#5b505e"
+        }
+    }
+    // The docked Optical case has no separate underbody behind its bay.
+    // Carry both rounded lips on one dark housing, across the chassis seam.
+    Loader {
+        active: mouth.fusedLips
+        width: mouth.width
+        height: mouth.height + 3
+        y: -1
+        sourceComponent: Rectangle {
+            objectName: "mediaDeckCartridgeFusedHousing"
+            radius: 3
+            color: "#130e19"
+            border.width: 0.6
+            border.color: "#57485e"
+            component MoldedLip: Rectangle {
+                x: 1
+                width: Math.max(0,parent.width-2)
+                height: 5
+                radius: 2.5
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#514359" }
+                    GradientStop { position: 0.52; color: "#322a3c" }
+                    GradientStop { position: 1; color: "#211a29" }
+                }
+            }
+            MoldedLip { y: 1 }
+            MoldedLip { y: parent.height-height-1 }
+            Rectangle {
+                objectName: "mediaDeckCartridgeFusedOpening"
+                x: mouth.sideClearance
+                y: mouth.openingTop + 1 + (mouth.openingDepth-height)/2
+                width: mouth.openingWidth
+                height: 3
+                radius: 1.5
+                color: "#09070d"
+                border.width: 0.5
+                border.color: mouth.preview ? "#c36aa9" : "#64566c"
+            }
         }
     }
     MouseArea {

@@ -435,7 +435,7 @@ PanelWindow {
         preview: !!root.topMediaPreview
         onEjectRequested: exact => root.ejectShelfMedia(exact)
         x: panel.x + 14
-        y: panel.y - chassisInset
+        y: panel.y - chassisInset + 2
         // A 195px reference CD scales to a 247.65px six-inch postcard.
         // Leave real side clearance, and don't paint over the existing USB-C.
         width: Math.max(0,Math.min(258,usbCSocket.x-x-12))

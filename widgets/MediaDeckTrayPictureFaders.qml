@@ -35,10 +35,13 @@ Item {
                     showIndexReadout: false
                     responsiveHardware: true; responsiveThumbMinLength: 9
                     horizontalTickColor: panel.material.highlight
+                    // Match the horizontal Hi-Fi track grip without changing grade/range.
+                    insetPlastic: panel.material
                     facetedJoystickGrip: true
-                    standardInteractionInk: true
-                    interactionHoverColor: Colors.orange
-                    handleColor: panel.material.highlight
+                    handleColor: Colors.joystickFaceGray
+                    handleGlowColor: Colors.magenta
+                    horizontalHandleHoverGlowColor: Colors.orange
+                    handlePressedGlowColor: Colors.magenta
                     accentColor: panel.solo ? Colors.cyan : Colors.magenta
                     Accessible.name: panel.names[strip.index] + (panel.solo ? ", optical tray only" : ", linked video")
                     onValueRequested: value => panel.adjust(strip.index,value)

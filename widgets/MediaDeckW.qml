@@ -12435,12 +12435,23 @@ PanelWindow {
             parent: contextTrayChassis
             readonly property int footerGap: 7
             readonly property int footerMargin: 10
-            // Keep Source in its own hardware band at every tray size.
-            readonly property int reservedDepth: height + footerGap + footerMargin
+            // Match SET without stealing the taller footer lane used by the
+            // Volume and picture faders. On Compact, narrow both caps together.
+            readonly property int bandHeight: 36
+            readonly property int bandTop: contextTrayNav.y + contextTrayNav.height + footerGap
+            readonly property int reservedDepth: bandHeight + footerGap + footerMargin
                 + (contextSelectorRow.beamContextTools ? 0 : contextSelectorRow.height + 4)
-            x: Math.round((parent.width - width) / 2)
-            y: contextTrayNav.y + contextTrayNav.height + footerGap
-            width: 36; height: width
+            readonly property int buttonGap: 4
+            readonly property int volumeGap: 5
+            x: Math.max(trayVolume.x + 26 + volumeGap + width + buttonGap,
+                Math.round((parent.width - width) / 2))
+            // Center the resting molded face on the Volume track itself,
+            // not on the combined VOL label and slider group.
+            y: trayVolume.y + trayVolumeFader.y + (trayVolumeFader.height - artworkFaceHeight) / 2 - 2
+            width: Math.min(42, Math.max(36, Math.floor((parent.width - 121) / 2)))
+            height: trayVolumeFader.height + 10 // 3 px taller visible molded face.
+            capsuleMoldedFace: true
+            shadeRoundMoldedFace: true
             showLabel: false
             contentPadding: 2
             plasticMaterial: deck.plasticMaterial
@@ -12513,8 +12524,8 @@ PanelWindow {
             id: trayVolume
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
-            x: 11; y: contextSourceKey.y + 2
-            width: Math.min(65, Math.max(0, contextPictureSettings.x - x - 6)); height: 30
+            x: 11; y: contextSourceKey.bandTop + 2
+            width: Math.min(65, Math.max(0, contextPictureSettings.x - x - contextSourceKey.volumeGap)); height: 30
             visible: width >= 26
             ActionButton {
                 objectName: "mediaDeckTrayAudioOutput"
@@ -12530,13 +12541,18 @@ PanelWindow {
                 onTriggered: trayAudio.togglePicker()
             }
             SelectorSlider {
+                id: trayVolumeFader
                 objectName: "mediaDeckTrayAudioVolumeFader"
                 y: 13; width: parent.width; height: 17
                 selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
-                insetPlastic: deck.plasticMaterial
+                insetPlastic: deck.sliderPlastic
+                facetedJoystickGrip: true
+                handleColor: Colors.joystickFaceGray
+                handleGlowColor: Colors.magenta
+                horizontalHandleHoverGlowColor: Colors.orange
+                handlePressedGlowColor: Colors.magenta
                 enabledSlider: trayAudio.active; currentValue: trayAudio.gain
                 onValueRequested: level => trayAudio.setGain(level)
-                opacity: trayAudio.active ? 1 : .58
                 minimumValue: 0; maximumValue: 100; valueStep: 5
                 showIndexReadout: false
                 Accessible.name: "Tray volume"
@@ -12547,9 +12563,11 @@ PanelWindow {
             id: contextPictureSettings
             objectName: "mediaDeckTrayPictureSettings"
             parent: contextTrayChassis
-            x: contextSourceKey.x - width - 5
-            y: contextSourceKey.y + Math.round((contextSourceKey.height-height)/2)
-            width: 30; height: 22
+            x: contextSourceKey.x - width - contextSourceKey.buttonGap
+            y: contextSourceKey.y
+            width: contextSourceKey.width; height: contextSourceKey.height
+            capsuleMoldedFace: true
+            shadeRoundMoldedFace: true
             plasticMaterial: deck.plasticMaterial
             accentColor: Colors.cyan
             label: "SET"
@@ -12565,15 +12583,15 @@ PanelWindow {
         MediaDeckTrayPictureFaders {
             id: trayPictureFaders
             parent: contextTrayChassis
-            x: contextSourceKey.x + contextSourceKey.width + 8
-            y: contextSourceKey.y
+            x: contextSourceKey.x + contextSourceKey.width + 6
+            y: contextSourceKey.bandTop
             width: Math.max(0,Math.min(94,contextTrayChassis.width-x-9))
             height: 36
             visible: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass && contextTrayCanPresentVideo && width >= 56 && tinyVideo.pictureGradeSupported
                 && (tinyVideo.trayOnlyPresenting || (contextTraySource === "HI-FI" && tinyVideo.traySpanning))
             solo: deck.contextTrayOpticalOnly
             grade: deck.contextTrayActiveGrade
-            material: deck.plasticMaterial
+            material: deck.sliderPlastic
             onAdjust: (channel,value) => deck.setTrayPictureGrade(channel,value)
         }
         RecessedScreenPocket {
@@ -12775,7 +12793,7 @@ PanelWindow {
             objectName: "mediaDeckContextSelectorRow"
             parent: contextTrayChassis
             x: Math.max(deck.contextTrayGlassSideMargin, Math.round((contextTrayChassis.width - width) / 2))
-            y: contextSourceKey.y + contextSourceKey.height + 4
+            y: contextSourceKey.bandTop + contextSourceKey.bandHeight + 4
             spacing: 7
             readonly property bool localPopupActions: true
             readonly property bool roundActionCaps: true

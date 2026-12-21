@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Verify one explicitly selected Shelf MP3 or folder cassette, read-only."""
+from contextlib import ExitStack
+from decimal import Decimal, InvalidOperation
+import json
+import os
+from pathlib import Path
+
+from local_embedded_cover import cover_from_fd
+import stat
+import subprocess
+import sys
+
+FLAGS = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
+
+
+def clean(path):
+    raw = str(path)
+    target = Path(path)
+    if not target.is_absolute() or target == Path("/") or raw != target.as_posix() or ".." in target.parts:
+        raise ValueError("invalid path")
+    if len(os.fsencode(raw)) > 4096 or any(ord(c) < 32 for c in raw):
+        raise ValueError("invalid path")
+    return target
+
+
+def open_absolute(stack, path, directory=False):
+    parent = os.open("/", FLAGS | os.O_DIRECTORY)
+    stack.callback(os.close, parent)
+    for index, part in enumerate(path.parts[1:], start=1):
+        flags = FLAGS | (os.O_DIRECTORY if index < len(path.parts) - 1 or directory else os.O_NONBLOCK)
+        parent = os.open(part, flags, dir_fd=parent)
+        stack.callback(os.close, parent)
+    return parent
+
+
+def fingerprint(info):
+    return ":".join(str(x) for x in (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+
+
+def inspect_mp3(path, folder, expected):
+    target, origin = clean(path), clean(folder)
+    if target.parent != origin or target.suffix.lower() != ".mp3":
+        raise ValueError("MP3 must be the selected direct child")
+    with ExitStack() as stack:
+        fd = open_absolute(stack, target)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size < 16 or info.st_mode & 0o111:
+            raise ValueError("not ordinary local audio")
+        exact = fingerprint(info)
+        if isinstance(expected, str):
+            if exact != expected:
+                raise ValueError("MP3 changed")
+        elif expected != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns):
+            raise ValueError("Shelf selection changed")
+        # Decode one frame through a fixed local MP3 demuxer, never playback.
+        subprocess.run(["/usr/bin/ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                        "-protocol_whitelist", "file", "-f", "mp3", "-i", f"/proc/self/fd/{fd}",
+                        "-map", "0:a:0", "-frames:a", "1", "-f", "null", "-"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       pass_fds=(fd,), check=True, timeout=5)
+        cover = cover_from_fd(fd, ['-f','mp3']) if not isinstance(expected,str) else None
+        check = open_absolute(stack, target)
+        if fingerprint(os.fstat(fd)) != exact or fingerprint(os.fstat(check)) != exact:
+            raise ValueError("MP3 changed")
+        return {"path":str(target), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or ""}
+
+
+def inspect_tape(path):
+    target = clean(path)
+    if target == Path.home():
+        raise ValueError("cassette must point to a specific folder")
+    with ExitStack() as stack:
+        fd = open_absolute(stack, target, directory=True)
+        info = os.fstat(fd)
+        if not stat.S_ISDIR(info.st_mode) or not os.access(f"/proc/self/fd/{fd}", os.R_OK | os.X_OK):
+            raise ValueError("backing folder unavailable")
+        return {"folder":str(target), "identity":f"{info.st_dev}:{info.st_ino}"}
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 8 and sys.argv[1] == "cd":
+            _,_,path,folder,dev,ino,size,modified = sys.argv
+            epoch_ns = Decimal(modified) * 1_000_000_000
+            if epoch_ns != int(epoch_ns):
+                raise ValueError("invalid timestamp")
+            result = inspect_mp3(path,folder,(int(dev),int(ino),int(size),int(epoch_ns)))
+        elif len(sys.argv) == 5 and sys.argv[1] == "cd-recheck":
+            result = inspect_mp3(*sys.argv[2:])
+        elif len(sys.argv) == 3 and sys.argv[1] == "tape":
+            result = inspect_tape(sys.argv[2])
+        else:
+            raise ValueError("invalid request")
+        print(json.dumps(result,ensure_ascii=True))
+    except (OSError, ValueError, InvalidOperation, OverflowError, subprocess.SubprocessError):
+        raise SystemExit(65)

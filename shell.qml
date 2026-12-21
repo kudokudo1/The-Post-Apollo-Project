@@ -1127,6 +1127,7 @@ PanelWindow {
 
         Mediaplayer {
             id: sharedMediaDock
+        shelfMediaPortOwner: shelfWindow
             wireRevealEnabled: true
             onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             weatherRadioStatus: weatherStationWindow.weatherRadioStatus
@@ -2585,6 +2586,7 @@ PanelWindow {
     // The file window is independent of the shared tray/Shelf launch panel.
     ShelfW {
         id: shelfWindow
+        shelfMediaDeck: sharedMediaDock.systemMonitorDeck
         onShelfDvdRequested: request => sharedMediaDock.setOutShelfDvd(request)
         opticalUsbLink: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbLink
         opticalUsbAvailable: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbAvailable

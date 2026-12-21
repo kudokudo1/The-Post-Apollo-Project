@@ -75,7 +75,7 @@ Item {
         acceptedButtons: Qt.RightButton
         property var pressedPacket: null
         Accessible.role: Accessible.Button
-        Accessible.name: bay.packet ? "Eject " + bay.packet.label + " from Optical source cartridge" : ""
+        Accessible.name: bay.packet ? "Eject " + bay.packet.label + (bay.outwardUp ? " from Shelf top slot" : " from Optical source cartridge") : ""
         Accessible.onPressAction: if (bay.packet) bay.ejectRequested(bay.packet)
         onPressed: pressedPacket=bay.packet
         onClicked: if (pressedPacket && pressedPacket===bay.packet) bay.ejectRequested(pressedPacket)

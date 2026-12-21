@@ -125,7 +125,6 @@ Item {
     }
     readonly property var responsiveAllocation: allocateResponsiveHeader(header.width, header.spacing, headerTitleReserve,
             (contextualControlsHost ? [close.width] : [cube.width, close.width]).concat(reload.visible ? [reload.width] : [],
-                closeLegend.visible ? [closeLegend.width] : [],
                 identitySlot.visible ? [identitySlot.width] : [],
                 extrasSlot.visible ? [extrasSlot.width] : [],
                 externalExtrasHost.visible ? [externalExtrasHost.width] : [],
@@ -181,7 +180,17 @@ Item {
     property int headerTop: inset
     // Top edge of the visible cap, not the socket or glyph. A housing can
     // use this alignment without repositioning the shared close control.
-    readonly property real closeCapTop: header.y + close.y
+    readonly property real closeCapTop: header.y + (topEdgeClose ? closeSlot.y : close.y)
+    readonly property bool topEdgeClose: headerPlasticMaterial?.closeLegendOnChassis === true
+    readonly property real closeTopOverhang: topEdgeClose ? Math.max(0,headerPlasticMaterial.closeTopOverhang ?? 0) : 0
+    readonly property real closeTopShift: topEdgeClose ? -closeCapTop-closeTopOverhang : 0
+    readonly property rect closeTopHit: Qt.rect(header.x+closeSlot.x, closeCapTop+closeTopShift,
+        topEdgeClose && close.available ? close.width : 0, closeTopOverhang)
+    readonly property Item closeTopHost: topEdgeClose ? headerPlasticMaterial.closeTopHost ?? null : null
+    readonly property point closeTopHostPoint: closeTopHost
+        ? Qt.point(headerPlasticMaterial.closeTopOrigin.x + closeTopHit.x,
+            headerPlasticMaterial.closeTopOrigin.y + closeTopHit.y) : Qt.point(0,0)
+
         + (close.plasticFace ? close.plasticFaceTop : 0)
     property int dividerTopGap: 6
     property int bodyGap: 10
@@ -289,7 +298,6 @@ Item {
                 visible: !titleSlot.visible
                 width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)
                     : Math.max(0, header.width - close.width
-                    - (closeLegend.visible ? closeLegend.width + header.spacing : 0)
                     - (root.contextualControlsHost ? 0 : soul.width + prism.width + cube.width)
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
@@ -463,40 +471,19 @@ Item {
                     root.tesseractOpen = !root.tesseractOpen;
                 }
             }
-            // Fixed artwork on the surrounding header, not on the moving key.
             Item {
-                id: closeLegend
-                objectName: "managedHeaderCloseLegend"
-                visible: root.headerPlasticMaterial?.closeLegendOnChassis === true
-                width: visible ? 23 : 0
+                id: closeSlot
+                visible: !!root.closeTopHost
+                width: close.width
                 height: close.height
-                enabled: false
-                component EngravedCross: GohuText {
-                    anchors.fill: parent
-                    text: close.label
-                    font.pixelSize: close.labelPixelSize
-                    textFormat: Text.PlainText
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    transform: Translate { y: close.labelCenterOffsetY }
-                }
-                EngravedCross {
-                    anchors.verticalCenterOffset: 1
-                    color: root.headerPlasticMaterial?.highlight ?? "transparent"
-                    opacity: .64
-                    topPadding: 2
-                }
-                EngravedCross {
-                    color: Qt.darker(root.headerPlasticMaterial?.recess ?? "#111018", 1.35)
-                    bottomPadding: 3
-                }
-                EngravedCross {
-                    color: Qt.lighter(root.headerPlasticMaterial?.recess ?? "#111018", 1.48)
-                }
             }
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
+                parent: root.closeTopHost ?? header
+                z: root.closeTopHost ? 21 : 0
+                Binding { target: close; property: "x"; value: root.closeTopHostPoint.x; when: !!root.closeTopHost }
+                Binding { target: close; property: "y"; value: root.closeTopHostPoint.y; when: !!root.closeTopHost }
                 showLabel: !closeLegend.visible
                 useStandardActionFace: root.closeBlackBacking
                 interiorGlowEnabled: root.interiorGlowEnabled
@@ -509,6 +496,40 @@ Item {
                 available: root.contextActive
                 onPressStateChanged: pressed => { if (pressed) root.closePointerPressDispatched(); }
                 onCloseRequested: root.closeRequested()
+            }
+        },
+        // Fixed artwork on the surrounding header, not on the moving key.
+        Item {
+            id: closeLegend
+            objectName: "managedHeaderCloseLegend"
+            visible: root.topEdgeClose
+            x: header.x + closeSlot.x + (close.width-width)/2
+            y: root.closeCapTop + root.closeTopShift + close.height + 1
+            width: visible ? 23 : 0
+            height: 22
+            enabled: false
+            Accessible.ignored: true
+            component EngravedCross: GohuText {
+                anchors.fill: parent
+                text: close.label
+                font.pixelSize: close.labelPixelSize
+                textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                transform: Translate { y: close.labelCenterOffsetY }
+            }
+            EngravedCross {
+                anchors.verticalCenterOffset: 1
+                color: root.headerPlasticMaterial?.highlight ?? "transparent"
+                opacity: .64
+                topPadding: 2
+            }
+            EngravedCross {
+                color: Qt.darker(root.headerPlasticMaterial?.recess ?? "#111018", 1.35)
+                bottomPadding: 3
+            }
+            EngravedCross {
+                color: Qt.lighter(root.headerPlasticMaterial?.recess ?? "#111018", 1.48)
             }
         },
         Rectangle {

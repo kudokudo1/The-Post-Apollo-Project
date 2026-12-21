@@ -5687,12 +5687,18 @@ PanelWindow {
             firstAccessibilityLabel: modelData.label + " Receiver send plug"
             secondAccessibilityLabel: modelData.label + " PX-6 plug"
             readonly property var mixerMount: deck.mixerSourcePlugItems[4 - modelData.slot] ?? null
-            homeRow: receiverSendRail.socketRow(modelData, firstId)
+            // This stock descriptor bypasses the published row, so the
+            // painted fit must carry its deck cover provider directly.
+            homeRow: {
+                const row = receiverSendRail.socketRow(modelData, firstId);
+                return row ? Object.assign({}, row, {coverProvider: deck}) : null;
+            }
             homePainted: homeRow?.painted === true
             secondHomeRow: {
                 const row = deck.px6VisualSocket(mixerMount, mixerMount?.externalCollar,
                     modelData.source === "emp" ? "control" : "in");
                 return row ? Object.assign({}, row, {
+                    coverProvider: deck,
                     closedLauncherRect: deck.programLauncherLane(modelData.seat, true)
                 }) : null;
             }

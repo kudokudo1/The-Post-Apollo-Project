@@ -4392,8 +4392,8 @@ PanelWindow {
         else cancelPx7TopPreview();
     }
 
-    function px7TopPointFor(item,x,y) {
-        if (!px7TopReady || !item) return null;
+    function px7TopPointFor(item,x,y,forTape) {
+        if ((forTape ? !px7PlaylistSelection : !px7TopReady) || !item || !screen) return null;
         if (px7Detached) {
             const host = px7NativeHost.item;
             return host?.hasExactOriginOn(screen)
@@ -4468,6 +4468,7 @@ PanelWindow {
     }
     function sharedPortableDiscDrop(source,disc,pointer,released) {
         if (px7TopLanding) return;
+        if (px7PlaylistDrop(source,disc,pointer,released)) return;
         const pin=px7TopPoint();
         const held=px7TopHover?.source === source && px7TopHover?.disc === disc;
         const gate=held ? 18 : 14;
@@ -6009,6 +6010,100 @@ PanelWindow {
     property bool px7TapeRackView: false
     readonly property var px7MagazineSelection: px7MagazineTapes.find(tape => tape.id === px7MagazineSelectedId)
         ?? px7CassetteAtMouth ?? px7Magazine[0] ?? null
+    readonly property var px7PlaylistSelection: menuOpen && recorderTakeBrowserOpen
+        && recorderControlsReady && px7TapeRackView && !px7TopMenu?.tapeRackTurning
+        ? px7MagazineSelection : null
+    property var px7PlaylistRequest: null
+    property var px7PlaylistRows: []
+    property string px7PlaylistMessage: ""
+    property var px7PlaylistHover: null
+    onPx7PlaylistSelectionChanged: {
+        px7PlaylistRows=[];
+        px7PlaylistHover=null;
+        px7PlaylistMessage="";
+        refreshPx7Playlist();
+    }
+    function refreshPx7Playlist() {
+        if (px7PlaylistSelection && !px7PlaylistRequest)
+            startPx7Playlist(px7PlaylistSelection,null);
+    }
+    function startPx7Playlist(cassette,disc) {
+        if (px7PlaylistRequest || cassette!==px7PlaylistSelection || !PhysicalCassette.valid(cassette))
+            return false;
+        px7PlaylistRequest={cassette, disc};
+        const command=["/usr/bin/python3","-B",
+            Quickshell.shellPath("scripts/media/px7_cassette_playlist.py"),
+            "--data",Quickshell.dataDir,"--folder",cassette.folder];
+        if (disc) {
+            command.push("--take",disc.ref,"--identity",disc.identity);
+            px7PlaylistMessage="ADDING REFERENCE…";
+        }
+        px7PlaylistWorker.reply="";
+        px7PlaylistWorker.haveReply=px7PlaylistWorker.exited=false;
+        px7PlaylistWorker.exec(command);
+        return true;
+    }
+    function px7PlaylistDrop(source,disc,pointer,released) {
+        const cassette=px7PlaylistSelection;
+        const face=px7TopMenu?.tapePlaylistTarget;
+        const a=face?.visible ? px7TopPointFor(face,0,0,true) : null;
+        const b=face?.visible ? px7TopPointFor(face,face.width,face.height,true) : null;
+        const over=a && b && pointer.x>=Math.min(a.x,b.x) && pointer.x<=Math.max(a.x,b.x)
+            && pointer.y>=Math.min(a.y,b.y) && pointer.y<=Math.max(a.y,b.y);
+        const held=px7PlaylistHover;
+        px7PlaylistHover=null;
+        if (!over || source.disc!==disc || source.parkedOutput!==screen) return false;
+        if (!disc || disc.kind!=="take"
+                || sideRecorderCapture.savedTakeIdentities?.[disc.ref]!==disc.identity
+                || !sideRecorderCapture.savedTakes.includes(disc.ref)) {
+            if (released) px7PlaylistMessage="VERIFIED PX-7 WAV ONLY";
+            return true;
+        }
+        if (!released) px7PlaylistHover={cassette,disc,source};
+        else if (held?.cassette===cassette && held.disc===disc && held.source===source) {
+            if (!startPx7Playlist(cassette,disc)) px7PlaylistMessage="BUSY // TRY AGAIN";
+        }
+        // Deliberately leave the same original disc on its existing portable surface.
+        return true;
+    }
+    Process {
+        id: px7PlaylistWorker
+        property string reply: ""
+        property bool haveReply: false
+        property bool exited: false
+        property int resultCode: -1
+        stdout: StdioCollector {
+            onStreamFinished: {
+                px7PlaylistWorker.reply=text.length<=160000 ? text : "";
+                px7PlaylistWorker.haveReply=true;
+                px7PlaylistWorker.complete();
+            }
+        }
+        onExited: (code,status) => {
+            resultCode=status===0 ? code : -1;
+            exited=true;
+            complete();
+        }
+        function complete() {
+            if (!haveReply || !exited) return;
+            const request=deck.px7PlaylistRequest;
+            deck.px7PlaylistRequest=null;
+            if (request?.cassette!==deck.px7PlaylistSelection) {
+                deck.refreshPx7Playlist();
+                return;
+            }
+            let packet=null;
+            try { if (resultCode===0) packet=JSON.parse(reply); } catch (_) {}
+            if (Array.isArray(packet?.entries)) deck.px7PlaylistRows=packet.entries;
+            deck.px7PlaylistMessage=({
+                "added":"REFERENCE ADDED",
+                "already-listed":"ALREADY ON TAPE",
+                "listed":"",
+                "cassette-unverified":"CASSETTE UNAVAILABLE",
+                "disc-unverified":"SOURCE UNAVAILABLE"
+            })[packet?.state] ?? "PLAYLIST UNAVAILABLE";
+        }
+    }
     readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && !px7Cassette.transferGrab
         && !px7MagazineAdmission && !bayCassetteAdmission && !cassetteEjectPlan && !px7LooseTape.transferring
     readonly property bool px7MagazineCanEject: !!px7MagazineSelection && px7MagazineMotionReady
@@ -9127,6 +9222,7 @@ PanelWindow {
                     when: reelTakeScreen.active && moduleFace.showsTransport
                 }
                 readonly property Item topLidCap: mirrorLatch.visible ? mirrorLatch : menuHub
+                readonly property Item tapePlaylistTarget: selectedRackCassette
                 readonly property bool topHardwareReady: lidRaised && glassSettled && !takeReel.presentationBusy
                     && !deck.px7TapeRackView
                 readonly property var visibleTopReceipt: {
@@ -9792,6 +9888,7 @@ PanelWindow {
                         border.color: "#564761"
                     }
                     MediaCassettePhysicalFace {
+                        id: selectedRackCassette
                         objectName: "mediaDeckPx7RackSelectedCassette"
                         physicalCassette: tapeRack.selected
                         visible: !!physicalCassette
@@ -9799,6 +9896,45 @@ PanelWindow {
                         x: (parent.width-width*scale)/2
                         y: parent.height*.12
                         scale: width>0 ? parent.width*.45/width : 1
+                    }
+                    Rectangle {
+                        width: selectedRackCassette.width*selectedRackCassette.scale+6
+                        height: selectedRackCassette.height*selectedRackCassette.scale+6
+                        // Selected cassette scales from its top-left, not its center.
+                        x: selectedRackCassette.x-3
+                        y: selectedRackCassette.y-3
+                        visible: !!deck.px7PlaylistHover
+                        color: "transparent"
+                        border.color: Colors.cyan
+                        radius: 3
+                    }
+                    ListView {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height*.415
+                        width: parent.width*.63
+                        height: parent.height*.143
+                        clip: true
+                        model: deck.px7PlaylistRows
+                        delegate: Text {
+                            required property var modelData
+                            width: ListView.view.width
+                            height: Math.max(11,tapeRack.height*.061)
+                            text: modelData.label+(modelData.available ? "" : " // UNAVAILABLE")
+                            elide: Text.ElideRight
+                            color: modelData.available ? Colors.cyan : "#c79caa"
+                            font.pixelSize: Math.max(8,tapeRack.width*.047)
+                        }
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height*.561
+                        width: parent.width*.68
+                        visible: !!tapeRack.selected
+                        text: deck.px7PlaylistMessage || (deck.px7PlaylistRows.length>0 ? "" : "DROP A SAVED WAV")
+                        color: Colors.cyan
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        font.pixelSize: Math.max(8,parent.width*.046)
                     }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter

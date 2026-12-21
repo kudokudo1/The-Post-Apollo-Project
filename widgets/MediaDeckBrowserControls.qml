@@ -848,8 +848,8 @@ Item {
                                 symbol: "four-point-star"
                             }
                         }
-                        labelCenterOffsetX: beanFacesLeft ? 1.5 : 0
-                        labelCenterOffsetY: backKey ? BackLegend.opticalInset(width,labelPixelSize) : 0
+                        labelCenterOffsetX: backKey ? BackLegend.opticalInsetX() : beanFacesLeft ? 1.5 : 0
+                        labelCenterOffsetY: backKey ? BackLegend.opticalInsetY() : 0
                         idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
                         idleForegroundColor: selectKey ? Qt.lighter(Colors.green, 1.35)

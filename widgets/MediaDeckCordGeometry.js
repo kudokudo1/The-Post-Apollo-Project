@@ -144,7 +144,7 @@ function drape(route, length, width, height, preferredSide = 0) {
         return Object.assign({},r,{c1:first,mid:shift(r.mid,by),c2:second,slackSide:sideHint});
     };
     const original=route;
-    route=withTurn(route,turn ? sideHint*Math.max(0,turn-bow*sideHint) : 0);
+    route=withTurn(route, sideHint*Math.max(0,turn-bow*sideHint)*(preferredSide ? 1 : reversal));
     const measured = routeLength(route);
     if (Math.abs(measured-length) <= .6) return route;
     if (measured > length) {

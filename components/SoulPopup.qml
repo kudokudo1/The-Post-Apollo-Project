@@ -8,6 +8,45 @@ Rectangle {
     default property alias bodyData: body.data
     property bool open: false
     property bool embeddedViewport: false
+    // Opt-in clients may navigate real immediate-surface controls. No
+    // key event escapes to the widget or another pop-up owner.
+    property var trayLocalScroller: null
+    property var trayManagementChild: () => null
+    readonly property Item trayChildSurface: trayManagementChild()
+        || (prismHelpLoader.item?.visible ? prismHelpLoader.item : null)
+    readonly property Item trayActiveSurface: trayChildSurface?.trayActiveSurface ?? root
+    property int trayActionIndex: -1
+    readonly property var trayActions: {
+        const actions = [];
+        if (!prismHelpOpen && displayedPrismPage?.key !== "limits")
+            actions.push({label:"Prism help", key:prism, invoke: () => { root.prismHelpOpen = true; }});
+        if (headerManagementEnabled && !headerManagementOpen)
+            actions.push({label:"Manage this surface", key:cube, invoke: () => root.headerManagementRequested()});
+        return actions;
+    }
+    readonly property var traySelectedAction: trayActions[trayActionIndex] ?? null
+    function trayFocus(step) {
+        if (!visible || !trayActions.length || !step) return false;
+        trayActionIndex = trayActionIndex < 0
+            ? (step > 0 ? 0 : trayActions.length - 1)
+            : (trayActionIndex + step + trayActions.length) % trayActions.length;
+        return true;
+    }
+    function trayConfirm() {
+        if (!visible || !traySelectedAction) return false;
+        const action = traySelectedAction;
+        trayActionIndex = -1;
+        action.invoke();
+        return true;
+    }
+    function trayScroll(step) {
+        const scroller = prismReadingLoader.item?.visible ? prismReadingLoader.item : trayLocalScroller;
+        if (!visible || !scroller?.visible || !step) return false;
+        scroller.cancelFlick();
+        const old = scroller.contentY;
+        scroller.contentY = Math.max(0, Math.min(scroller.contentHeight - scroller.height, old + step * 24));
+        return old !== scroller.contentY;
+    }
     property bool contextActive: true
     // Prism is contextual help owned by this immediate information surface.
     // It never opens or controls the global Projector window.
@@ -114,7 +153,7 @@ Rectangle {
                 width: 26
                 height: 26
                 available: root.visible
-                selected: root.prismHelpOpen
+                selected: root.prismHelpOpen || root.traySelectedAction?.key === prism
                 onLeftClicked: root.prismHelpOpen = !root.prismHelpOpen
             }
             ResizeCubeButton {
@@ -124,7 +163,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 Accessible.name: root.headerManagementEnabled ? "Manage this surface" : "Cycle information size"
                 managementEnabled: root.headerManagementEnabled
-                selected: root.headerManagementOpen
+                selected: root.headerManagementOpen || root.traySelectedAction?.key === cube
                 selectedFillColor: root.headerManagementEnabled ? Colors.black : Colors.yellow
                 onLeftClicked: if (!root.headerManagementEnabled) root.cycleSize()
                 onResizeStepRequested: delta => root.resizeBy(delta)

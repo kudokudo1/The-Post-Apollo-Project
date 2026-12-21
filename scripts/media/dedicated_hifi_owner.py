@@ -118,10 +118,57 @@ class OwnedLocalController(MediaController):
             raise MediaBackendError("OPTICAL_TAKE_REFUSED", str(exc) if type(exc) is ValueError
                                     else "THE EXACT PX-7 TAKE COULD NOT BE OPENED") from None
 
+    def eject_library_cassette(self, args):
+        """Stop and unload exactly one verified local cue, not the player."""
+        catalog = self.folder_catalog
+        target = args.get("expectedLoaded")
+        expected = args.get("expectedController")
+        if (set(args) != {"folder", "expectedLoaded", "expectedController"}
+                or not catalog or self.optical_take is not None or "radio-browser" in self.allowed
+                or self.dedicated_gain is None or catalog.state != "ready"
+                or args.get("folder") != str(catalog.active)
+                or not isinstance(expected, dict) or type(expected.get("generation")) is not int
+                or expected != {"ownerEpoch": self.owner_epoch, "generation": self.generation}
+                or not isinstance(target, dict) or set(target) != {"queueId", "ref"}
+                or not isinstance(target["queueId"], str) or not target["queueId"].isdecimal()
+                or type(target["ref"]) is not dict
+                or target["ref"].get("source") != "local-mpd" or target["ref"].get("kind") != "track"):
+            raise MediaBackendError("STALE_TAPE_A", "The selected Library cassette is no longer current")
+
+        loaded = self.loaded
+        backend = self.backends["mpd"]
+        if (not loaded or loaded.get("ref") != target["ref"] or loaded.get("queueId") != target["queueId"]
+                or loaded.get("backend") != backend.id or self.active_backend != backend.id
+                or not self._queue_matches(backend, loaded)):
+            raise MediaBackendError("STALE_TAPE_A", "The exact Library cue is no longer owned")
+        catalog.inspect(target["ref"])
+        prior = backend.observe()
+        if prior.get("state") in ("play", "pause"):
+            current = prior.get("current") or {}
+            if (self.owned_active_id != target["queueId"] or self.owned_active != loaded
+                    or str(current.get("queueId", "")) != target["queueId"] or current.get("ref") != target["ref"]):
+                raise MediaBackendError("OTHER_LIBRARY_PLAYBACK", "Only the exact loaded cassette can be stopped")
+            backend.transport("stop", None)
+        observed = backend.observe()
+        if (observed.get("state") not in ("stop", "unloaded") or self.loaded is not loaded
+                or not self._queue_matches(backend, loaded)):
+            raise MediaBackendError("TAPE_A_STOP_UNCONFIRMED", "The exact cassette stop could not be confirmed")
+        backend.remove(target["queueId"])
+        self.loaded = None
+        if self.owned_active_id == target["queueId"]:
+            self.owned_active_id = None
+            self.owned_active = None
+        if self.owned_active_id is None:
+            self.active_backend = None
+        self._advance()
+        return {"ejected": target, "commandIssued": True, "session": self._session()}
+
     def dispatch(self, op, args=None):
         args = {} if args is None else args
         if not isinstance(args, dict):
             raise MediaBackendError("INVALID_REQUEST", "Expected object")
+        if op == "library_cassette_eject":
+            return self.eject_library_cassette(args)
         if op == "optical_take":
             return self.exchange_optical_take(args)
         if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot"):

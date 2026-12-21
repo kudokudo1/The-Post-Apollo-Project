@@ -558,11 +558,13 @@ PanelWindow {
         : !opticalTransport.pending && !opticalTransport.ejecting
             && (!opticalMpd.activeRequest || opticalMpd.activeRequest.action === "snapshot")
             ? "optical-library:" + JSON.stringify(opticalTransport.seat) : ""
-    readonly property string deckEjectTicket: opticalEjectFocus ? opticalEjectTicket : radioRecoveryMode
+    readonly property string deckEjectTicket: cassetteEjectFocus ? cassetteEjectTicket
+        : opticalEjectFocus ? opticalEjectTicket : radioRecoveryMode
         ? (managedRadio.canRestartRadio && !splitRadioMpd.activeRequest ? "radio:" + managedRadio.peer : "")
-        : hifiEjectTicket || deferredLibraryEjectTicket
-    readonly property bool deckEjectRetainLight: opticalEjectFocus ? !!opticalEjectTicket : radioRecoveryMode ? managedRadio.ready
-        : hifiEjectCheckAllowed && hifiEjectProcess.running
+        : hasPhysicalBayCassette ? "" : hifiEjectTicket || deferredLibraryEjectTicket
+    readonly property bool deckEjectRetainLight: cassetteEjectFocus ? !!cassetteEjectTicket
+        : opticalEjectFocus ? !!opticalEjectTicket : radioRecoveryMode ? managedRadio.ready
+        : !hasPhysicalBayCassette && hifiEjectCheckAllowed && hifiEjectProcess.running
             && hifiEjectProcess.requestKind === "probe" && !!hifiEjectVerified
     readonly property string radioRecoveryHint: !radioRecoveryMode ? ""
         : managedRadio.restarting ? "RESTARTING HI-FI RADIO / LIBRARY UNCHANGED"
@@ -576,6 +578,8 @@ PanelWindow {
     }
     function requestDeckEject(ticket) {
         if (!ticket || ticket !== deckEjectTicket) return false;
+        if (cassetteEjectFocus)
+            return ejectBayCassette(cassetteEjectSelection,cassetteToken(cassetteEjectSelection));
         if (opticalEjectFocus) return beginOpticalEject();
         if (!radioRecoveryMode) {
             if (ticket !== deferredLibraryEjectTicket) return requestHifiEject(ticket);
@@ -1342,6 +1346,7 @@ PanelWindow {
     }
 
     onCatalogSourceChanged: {
+        cassetteEjectSelection = "";
         libraryFolders.opened = false;
         pendingManagedSearch = null;
         if (weatherBrowserVisible) deckQueueOpen = false;
@@ -2123,6 +2128,11 @@ PanelWindow {
             : deck.dedicatedConfigured && (!deck.inDeckDedicated || deck.dedicatedSetupOwner.ready)
         polling: deck.menuOpen && deck.transportMode === "mpd" && routeReady && deck.playbackController === ownedMpd
         onLoadFinished: ref => deck.finishBrowserLoad(ownedMpd,ref)
+        onLibraryCassetteEjectFinished: (accepted, reason) => deck.finishCassetteAudioEject(accepted,reason)
+        onRouteKeyChanged: if (deck.cassetteEjectPlan?.proof.mode === "owned-cue") {
+            deck.cassetteEjectPlan = null;
+            deck.loadGuardStatus = "TAPE A OWNER CHANGED / EJECT NOT CONFIRMED";
+        }
         onActiveRequestChanged: {
             const read = activeRequest;
             if (read && read.action !== "snapshot" && !(read.action === "queue" && read.quiet === true))
@@ -2201,7 +2211,10 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
-        if (!menuOpen) pendingNativeDockMap = "";
+        if (!menuOpen) {
+            pendingNativeDockMap = "";
+            cassetteEjectSelection = "";
+        }
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else favoritePreferencesStarted = true;
         layoutRecoveryArmed = menuOpen && resizePreferencesEnabled;
@@ -5248,6 +5261,47 @@ PanelWindow {
     // Tape A is a presentation of the exact already-active Library folder,
     // never an implicit folder switch. Tape B is an independent silent seat.
     property var physicalTapeA: null
+    property string cassetteEjectSelection: ""
+    property int tapeASeatSerial: 0
+    property int tapeBSeatSerial: 0
+    property var cassetteEjectPlan: null
+    readonly property bool hasPhysicalBayCassette: !!physicalTapeA || !!tapeB.physicalCassette
+    readonly property bool cassetteEjectFocus: menuOpen && !!cassetteToken(cassetteEjectSelection)
+    readonly property string cassetteEjectTicket: {
+        const which = cassetteEjectSelection, object = cassetteToken(which);
+        if (!cassetteEjectFocus || !object || cassetteEjectPlan) return "";
+        const proof = cassetteAudioEjectProof(which,object);
+        return proof ? JSON.stringify(["cassette",which,which === "A" ? tapeASeatSerial : tapeBSeatSerial,
+            object.folder,proof]) : "";
+    }
+    function cassetteToken(which) {
+        return which === "A" ? physicalTapeA : which === "B" ? tapeB.physicalCassette : null;
+    }
+    function selectCassetteEject(which) {
+        if (cassetteToken(which) && !cassetteEjectPlan) {
+            cassetteEjectSelection = which;
+            loadGuardStatus = "";
+            return true;
+        }
+        return false;
+    }
+    function cassetteAudioEjectProof(which,object) {
+        if (which === "B") return {mode:"silent"};
+        const folder = libraryFolderState;
+        if (!folder?.activeFolder || folder.state !== "ready" || !ownedMpd.permittedRoute || ownedMpd.errorText
+                || !ownedMpd.snapshot?.session?.observed) return null;
+        if (folder.activeFolder !== object.folder) return {mode:"other-folder"};
+        const session = ownedMpd.snapshot.session;
+        const owner = ownedMpd.ownerStamp(ownedMpd.snapshot);
+        if (!owner || (ownedMpd.activeRequest && ownedMpd.activeRequest.action !== "snapshot")) return null;
+        if (!ownedMpd.loaded && ["stop","unloaded"].includes(session.state)) return {mode:"silent"};
+        const cue = ownedMpd.playTarget(ownedMpd.snapshot);
+        if (cue?.source !== "local-mpd" || !cue.queueId) return null;
+        if (["play","pause"].includes(session.state) && (!session.ownedByController
+                || String(session.current?.queueId ?? "") !== cue.queueId || session.current?.ref?.id !== cue.id))
+            return null;
+        return {mode:"owned-cue",owner,cue};
+    }
     property var bayCassettePreview: null
     property var bayCassetteAdmission: null
     property real bayCassetteDepth: 0
@@ -5338,25 +5392,101 @@ PanelWindow {
         if (placed) {
             if (target.which === "A") {
                 physicalTapeA = exact.object;
+                tapeASeatSerial++;
                 loadedMp3Cassette.item.lidOpen = false;
-            }
+            } else tapeBSeatSerial++;
+            selectCassetteEject(target.which);
             px7LooseTape.retire(exact.object);
         }
         retireCassettePreview();
     }
-    function ejectBayCassette(which, object) {
+    function cassetteExitPlacement(which, object) {
         const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
-        if (!object || !bay?.lidOpen || !screen || px7LooseTape.token
-                || (which==="A" ? physicalTapeA !== object : tapeB.physicalCassette !== object)) return false;
-        const p = bay.transportItem.mapToItem(contentItem,px7Cassette.sourceBounds.x,px7Cassette.sourceBounds.y);
-        const x = Math.max(2,Math.min(screen.width-object.width-2,p.x+margins.left));
-        const baseY = p.y+dragScreenTop;
-        const up = baseY-object.height-13, down = baseY+object.height+13;
-        const y = up >= 2 ? up : down;
-        if (y+object.height > screen.height-2 || !px7LooseTape.park(object,Qt.point(x,y))) return false;
-        if (which==="A") physicalTapeA = null;
-        else tapeB.releasePhysicalCassette(object);
+        if (!object || !bay?.visible || !screen || px7LooseTape.token) return null;
+        const bounds = px7Cassette.sourceBounds;
+        const p = bay.transportItem.mapToItem(contentItem,bounds.x,bounds.y);
+        const from = Qt.point(p.x+margins.left,p.y+dragScreenTop);
+        if (![from.x,from.y].every(Number.isFinite) || from.x < 0 || from.y < 0
+                || from.x+object.width > screen.width || from.y+object.height > screen.height) return null;
+        const chassis = externalCordChassis;
+        const opticalEdge = opticalOpen && !opticalDetached
+            ? opticalPointOnOutput(opticalHousing.width,0)?.x : 0;
+        const right = Math.max(chassis.x+chassis.width,opticalEdge || 0)+12;
+        const left = chassis.x-object.width-12;
+        const x = right+object.width <= screen.width-6 ? right : left >= 6 ? left : -1;
+        if (x < 0) return null;
+        return {from,to:Qt.point(x,from.y),bay,output:screen};
+    }
+    function ejectBayCassette(which, object) {
+        if (!object || cassetteToken(which) !== object || cassetteEjectPlan) return false;
+        const spot = cassetteExitPlacement(which,object);
+        const proof = cassetteAudioEjectProof(which,object);
+        if (!spot || !proof) {
+            loadGuardStatus = spot ? "CASSETTE OWNER NOT VERIFIED / EJECT NOT SENT"
+                                   : "CLEAR ROOM BESIDE HI-FI TO EJECT";
+            return false;
+        }
+        cassetteEjectPlan = {which,object,spot,proof,phase:"confirm",until:Date.now()+900};
+        if (proof.mode === "owned-cue") {
+            if (ownedMpd.activeRequest?.action === "snapshot") return true;
+            return sendCassetteAudioEject();
+        }
+        finishCassetteAudioEject(true,"");
         return true;
+    }
+    function sendCassetteAudioEject() {
+        const exact = cassetteEjectPlan;
+        if (!exact || exact.phase !== "confirm" || cassetteToken(exact.which) !== exact.object
+                || !cassetteExitPlacement(exact.which,exact.object)
+                || !ownedMpd.ejectLibraryCassette(exact.object.folder,exact.proof.owner,exact.proof.cue)) {
+            cassetteEjectPlan = null;
+            loadGuardStatus = "TAPE A CHANGED / EJECT NOT SENT";
+            return false;
+        }
+        cassetteEjectPlan = Object.assign({},exact,{phase:"audio"});
+        return true;
+    }
+    function finishCassetteAudioEject(accepted, reason) {
+        const exact = cassetteEjectPlan;
+        if (!exact) return;
+        if (!accepted || cassetteToken(exact.which) !== exact.object || !menuOpen
+                || exact.spot.output !== screen || !cassetteExitPlacement(exact.which,exact.object)) {
+            cassetteEjectPlan = null;
+            if (!accepted) loadGuardStatus = reason || "EXACT CASSETTE STOP NOT CONFIRMED";
+            return;
+        }
+        exact.spot.bay.lidOpen = true;
+        cassetteEjectPlan = Object.assign({},exact,{phase:"open",until:Date.now()+1100});
+    }
+    function updateCassetteEject() {
+        const exact = cassetteEjectPlan;
+        if (!exact || exact.phase === "audio") return;
+        if (!menuOpen || cassetteToken(exact.which) !== exact.object || Date.now()>exact.until
+                || exact.spot.output !== screen) {
+            cassetteEjectPlan = null;
+            return;
+        }
+        if (exact.phase === "confirm") {
+            if (!ownedMpd.activeRequest) sendCassetteAudioEject();
+            return;
+        }
+        const fresh = cassetteExitPlacement(exact.which,exact.object);
+        if (!fresh || fresh.bay !== exact.spot.bay || !fresh.bay.lidOpen) {
+            cassetteEjectPlan = null;
+            return;
+        }
+        if (fresh.bay.lidAngle < 105) return;
+        if (px7LooseTape.park(exact.object,fresh.to,fresh.from)) {
+            if (exact.which === "A") physicalTapeA = null;
+            else tapeB.releasePhysicalCassette(exact.object);
+            if (cassetteEjectSelection === exact.which) cassetteEjectSelection = "";
+            loadGuardStatus = "CASSETTE EJECTED";
+        }
+        cassetteEjectPlan = null;
+    }
+    Timer {
+        interval: 20; repeat: true; running: !!deck.cassetteEjectPlan && deck.cassetteEjectPlan.phase !== "audio"
+        onTriggered: deck.updateCassetteEject()
     }
     NumberAnimation {
         id: cassetteSeatDelay
@@ -11308,14 +11438,23 @@ PanelWindow {
                     }
                 }
 
-                ActionButton {
-                    objectName: "mediaDeckTapeAEjectPhysical"
-                    visible: !!deck.physicalTapeA && (loadedMp3Cassette.item?.lidOpen ?? false)
-                    x: loadedMp3Cassette.x + (loadedMp3Cassette.width - width) / 2
-                    y: loadedMp3Cassette.y + loadedMp3Cassette.height - 30
-                    width: 52; height: 16
-                    label: "EJECT"; labelPixelSize: 9
-                    onTriggered: deck.ejectBayCassette("A",deck.physicalTapeA)
+                Repeater {
+                    model: ["A","B"]
+                    delegate: ActionButton {
+                        required property string modelData
+                        objectName: "mediaDeckCassetteSelect" + modelData
+                        readonly property var bay: modelData === "A" ? loadedMp3Cassette.item : tapeB.bay
+                        visible: !!deck.cassetteToken(modelData) && !!bay?.lidClosed
+                        readonly property Item seat: modelData === "A" ? loadedMp3Cassette : tapeB
+                        x: seat.x+(seat.width-width)/2
+                        y: seat.y+seat.height-20
+                        width: 54; height: 14
+                        z: 3
+                        label: "TAPE " + modelData; labelPixelSize: 8
+                        selected: deck.cassetteEjectSelection === modelData
+                        Accessible.name: "Select Tape " + modelData + " for the deck Eject key"
+                        onTriggered: deck.selectCassetteEject(modelData)
+                    }
                 }
 
                 MediaDeckTapeB {

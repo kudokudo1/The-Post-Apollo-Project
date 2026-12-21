@@ -5,6 +5,7 @@ import "../components"
 Item {
     id: barrel
     property string grainObjectName: ""
+    property url artworkSource: "../assets/icons/hifi-underbody-jack.svg"
     property real naturalHeadHeight: 47
     // Playback light reaches the two-strand exit, not the plastic face.
     // Muted is deliberately not a supported exit state.
@@ -29,7 +30,7 @@ Item {
         Image {
             id: plugArtwork
             objectName: "mediaDeckJackBarrelArt"
-            source: visible ? "../assets/icons/hifi-underbody-jack.svg" : ""
+            source: visible ? barrel.artworkSource : ""
             y: -parent.y
             width: parent.width
             height: barrel.naturalHeadHeight

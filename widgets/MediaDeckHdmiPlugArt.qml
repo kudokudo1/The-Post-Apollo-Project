@@ -1,0 +1,55 @@
+import QtQuick
+import QtQuick.Shapes
+
+// HDMI cable-end artwork for previews only. No input handler or socket claim.
+Item {
+    id: art
+    implicitWidth: 33
+    implicitHeight: 45
+    property bool seated: false
+    readonly property real gripEnd: height * .855
+
+    Shape {
+        id: contact
+        objectName: "hdmiMetalContact"
+        visible: !art.seated
+        x: art.width * .14
+        width: art.width * .72
+        y: art.gripEnd - art.height * .038
+        height: art.height - y
+        ShapePath {
+            strokeColor: "#584227"
+            strokeWidth: Math.max(.6, art.width * .023)
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0; x2: contact.width; y2: contact.height
+                GradientStop { position: 0; color: "#806037" }
+                GradientStop { position: .44; color: "#fff0ad" }
+                GradientStop { position: .70; color: "#c19753" }
+                GradientStop { position: 1; color: "#674725" }
+            }
+            startX: 0; startY: 0
+            PathLine { x: contact.width; y: 0 }
+            PathLine { x: contact.width; y: contact.height * .63 }
+            PathLine { x: contact.width * .84; y: contact.height }
+            PathLine { x: contact.width * .16; y: contact.height }
+            PathLine { x: 0; y: contact.height * .63 }
+            PathLine { x: 0; y: 0 }
+        }
+        Rectangle {
+            x: parent.width * .19; y: parent.height * .66
+            width: parent.width * .62; height: parent.height * .13
+            radius: height * .20
+            color: "#6d532e"
+        }
+    }
+
+    // Use the family overmold/ribs/grain; the donor never supplies
+    // either the USB-C contact or the USB-C cord policy.
+    MediaDeckUsbCPlugHousing {
+        objectName: "hdmiMoldedHousing"
+        anchors.fill: parent
+        contacting: art.seated
+        showMetalNose: false
+        waistedGrip: true
+    }
+}

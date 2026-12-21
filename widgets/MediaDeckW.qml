@@ -8547,6 +8547,10 @@ PanelWindow {
     readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
     readonly property bool trayUsbExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
         && !contextTrayDetached && !contextTrayDetachQueued && contextTrayUsbC.visible
+    readonly property bool trayUsbBottomExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
+        && !contextTrayDetached && !contextTrayDetachQueued && contextTrayUsbCBottom.visible
+    property int trayUsbBottomEpoch: 1
+    onTrayUsbBottomExposedChanged: trayUsbBottomEpoch++
     property int trayUsbEpoch: 1
     onTrayUsbExposedChanged: trayUsbEpoch++
     readonly property bool shelfOpticalUsbAvailable: opticalUsbInbox.available
@@ -8563,7 +8567,7 @@ PanelWindow {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
-            .concat([deck.trayUsbPort()])
+            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort()])
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8583,6 +8587,12 @@ PanelWindow {
         const point = trayUsbExposed ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
         return {key:"tray:usb-c-out",kind:"usb-c",visible:!!point,
             seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"tx", dataEpoch:trayUsbEpoch};
+    }
+    function trayUsbBottomPort() {
+        const point = trayUsbBottomExposed
+            ? outputSocketPoint(contextTrayUsbCBottom, contextTrayUsbCBottom.width / 2, .7) : null;
+        return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
+            seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"tx", dataEpoch:trayUsbBottomEpoch};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
@@ -13921,7 +13931,8 @@ PanelWindow {
             // The fixed bottom collar sits outside the clip of the moving
             // tray. Its painted lip remains the authoritative snap position.
             readonly property real mountX: contextSourceKey.volumeLeft + (contextSourceKey.originalFaderSpan - width) / 2
-            readonly property real mountY: contextTrayChassis.height - height * .35
+            // Leave a shallow 10% seam overlap so the collar reads as a mounted fitting.
+            readonly property real mountY: contextTrayChassis.height - height * .10
             x: contextTray.x + mountX
             y: contextTray.y + mountY
             z: contextTray.z + .01
@@ -13933,6 +13944,42 @@ PanelWindow {
                 && mountY >= trayVolume.y + trayVolume.height
             Accessible.role: Accessible.Graphic
             Accessible.name: "Tray stereo audio input (PX-6 Main Mix)"
+        }
+        // These are separate physical RCA apertures, not analog or USB
+        // patch rows. Do not advertise a grab or signal until typed RCA
+        // owners exist. The original 3.5 mm input remains authoritative.
+        Item {
+            id: contextTrayRcaMount
+            objectName: "mediaDeckContextTrayRcaMount"
+            parent: contextTray.parent
+            x: contextTray.x
+            y: trayPatchIn.y
+            z: contextTray.z + .01
+            width: contextTray.width
+            height: rcaBank.height + rcaLegend.height
+            visible: trayPatchIn.visible && deck.contextTrayOutside && contextTrayMotion.ready
+                && !deck.contextTrayDetached && !deck.contextTrayDetachQueued && !!rcaBank.placement
+                && !!deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
+            MediaDeckRcaBank {
+                id: rcaBank
+                objectName: "mediaDeckContextTrayRcaBank"
+                analogRight: trayPatchIn.x + trayPatchIn.width - contextTray.x
+                nextHardwareLeft: Math.min(contextTrayUsbCBottom.x,contextTrayHdmiBottom.x) - contextTray.x
+                chassisWidth: contextTray.width
+            }
+            GohuText {
+                id: rcaLegend
+                objectName: "mediaDeckContextTrayRcaNoSignal"
+                x: rcaBank.x
+                y: rcaBank.height
+                width: rcaBank.width
+                height: 9
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: 7
+                color: "#9a93a1"
+                text: "RCA / NO SIGNAL"
+            }
         }
         ActionButton {
             id: contextSourceKey
@@ -14480,6 +14527,40 @@ PanelWindow {
             && !deck.contextTrayDetached && y + deck.dragScreenTop >= 0
         deviceLabel: "Control Tray"
         useLabel: "output connector"
+    }
+
+    MediaDeckUsbCReceptacle {
+        id: contextTrayUsbCBottom
+        objectName: "mediaDeckContextTrayUsbCOutBottom"
+        parent: contextTray.parent
+        x: contextTrayHdmiBottom.x - 10 - width
+        y: contextTray.y + contextTray.height - .15
+        rotation: 180
+        z: contextTray.z + .01
+        visible: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready
+            && !deck.contextTrayDetached && !deck.contextTrayDetachQueued
+            && deck.screen && y + Math.max(height, contextTrayHdmiBottom.height) + deck.dragScreenTop <= deck.screen.height
+        deviceLabel: "Control Tray"
+        useLabel: "bottom output connector"
+    }
+
+    // The separate HDMI fitting is physical artwork only until the Tray
+    // has an HDMI lead/backend. It is never advertised as a USB/analog target.
+    Image {
+        id: contextTrayHdmiBottom
+        objectName: "mediaDeckContextTrayHdmiBottom"
+        parent: contextTray.parent
+        width: Math.max(18, deck.usbReceptacleWidth * 1.15)
+        height: Math.max(5, deck.usbReceptacleHeight * 1.20)
+        x: contextTray.x + contextTray.width - deck.contextTrayCornerCut - 4 - width
+        y: contextTray.y + contextTray.height - .15
+        z: contextTray.z + .01
+        visible: contextTrayUsbCBottom.visible
+            && deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
+        source: "../assets/icons/hifi-hdmi-receptacle.svg"
+        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Control Tray HDMI receptacle (visual only, no signal)"
     }
 
     MediaDeckTrayWifiAntenna {

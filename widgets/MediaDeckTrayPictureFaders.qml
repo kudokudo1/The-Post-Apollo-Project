@@ -11,7 +11,7 @@ Item {
     required property vector3d grade
     required property var material
     signal adjust(int channel, real value)
-    readonly property real labelGutter: 12
+    property real labelGutter: 12
     readonly property var labels: ["H","S","B"]
     readonly property var names: ["Hue","Saturation","Brightness"]
     readonly property var values: [grade.x,grade.y,grade.z]
@@ -27,7 +27,7 @@ Item {
                 SelectorSlider {
                     id: fader
                     objectName: "mediaDeckTrayPictureFader"+strip.index
-                    x: panel.labelGutter; width: parent.width-x; height: parent.height
+                    x: 0; width: parent.width-panel.labelGutter; height: parent.height
                     selectorProfile: "step"
                     horizontalLayout: true
                     horizontalTrackInset: 1
@@ -53,9 +53,9 @@ Item {
                 }
                 GohuText {
                     objectName: "mediaDeckTrayPictureLabel"+strip.index
-                    // Use the existing 9px right chassis clearance without
-                    // moving the old rail, or consuming any of its travel.
-                    x: parent.width; width: 8; height: parent.height
+                    // Mirror the left mute lane on the far side of these
+                    // tracks. The reset legend remains on the chassis.
+                    x: parent.width - width; width: 9; height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: panel.labels[strip.index]
                     horizontalAlignment: Text.AlignHCenter

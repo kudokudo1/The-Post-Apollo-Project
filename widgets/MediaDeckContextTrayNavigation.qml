@@ -49,12 +49,20 @@ Item {
     signal traySizeTickRequested(int tick)
     readonly property int minimumWidth: 177
     readonly property int sizeLane: 44
+    property real preferredTuneCenter: width
+    // Geometric span of X/Y/A/B itself, excluding both size faders and
+    // the stick. Their reserved lanes only limit safe placement.
+    readonly property int buttonSpan: 90
+    readonly property real buttonRightAtRest: sizeLane + buttonSpan
+    readonly property real buttonShift: Math.max(0,Math.min(12,
+        Math.floor((stick.x - buttonRightAtRest - 6) / 2)))
+    readonly property real buttonLeft: sizeLane + buttonShift
     readonly property int addedSizeTrackDepth: 8
     // Register the right-hand pair lower without growing the button bank
     // or putting a key into the SOURCE lane on a shallow tray.
     readonly property int backDrop: Math.max(0, Math.min(24, Math.floor(height - 88)))
     readonly property int viewDrop: Math.round(backDrop * 17 / 24)
-    readonly property rect backSeat: Qt.rect(sizeLane + 54, 49 + backDrop, 36, 36)
+    readonly property rect backSeat: Qt.rect(buttonLeft + 54, 49 + backDrop, 36, 36)
     readonly property rect selectCapBounds: rectFor(selectKey, true)
     readonly property real sizeTrackRight: hiFiSize.x + hiFiSize.width
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
@@ -96,7 +104,7 @@ Item {
     }
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
-        keyName:"A"; x: pad.sizeLane; y: 33; width: 54; height: width
+        keyName:"A"; x: pad.buttonLeft; y: 33; width: 54; height: width
         showLabel: false
         MediaDeckActionFaceGlyph {
             objectName: "mediaDeckSelectStarEngraving"
@@ -130,7 +138,7 @@ Item {
     TrayFace {
         id: beamX
         objectName: "mediaDeckContextX"
-        keyName:"X"; x: pad.sizeLane + 5; y: 3; width: 43; height: 27
+        keyName:"X"; x: pad.buttonLeft + 5; y: 3; width: 43; height: 27
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
         keyboardSelected: available && pad.focusedActionKind === "prism"
@@ -155,7 +163,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 54; y: 9 + pad.viewDrop; width: 30; height: 40
+        keyName:"Y"; x: pad.buttonLeft + 54; y: 9 + pad.viewDrop; width: 30; height: 40
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         keyboardSelected: available && pad.focusedActionKind === "tesseract"
@@ -277,10 +285,11 @@ Item {
         // Match the normal joystick dimensions and only reduce them at
         // narrower widths, where the added key depth needs breathing room.
         scale: Math.min(.70, (pad.height - pad.addedSizeTrackDepth) / height,
-            (pad.width - Math.max(pad.backSeat.x + pad.backSeat.width + 2,
+            (pad.width - Math.max(pad.buttonRightAtRest + 2,
                 113 + Math.max(0, 204 - pad.width) * .55)) / width)
         transformOrigin: Item.TopLeft
-        x: pad.width - width * scale
+        x: Math.max(Math.min(pad.width - width * scale,pad.buttonRightAtRest + 2),
+            Math.min(pad.width - width * scale,pad.preferredTuneCenter - width * scale / 2))
         y: Math.max(0, hiFiSize.y + hiFiSize.height - height * scale)
         interactive: pad.enabled
         distinctAlternateSelection: true

@@ -121,6 +121,7 @@ PlaybackTransportKey 1.0 PlaybackTransportKey.qml
 DockAnalogClockFace 1.0 DockAnalogClockFace.qml
 MediaCassetteTransport 1.0 MediaCassetteTransport.qml
 MediaCassetteDoor 1.0 MediaCassetteDoor.qml
+MediaCassetteFixedSurround 1.0 MediaCassetteFixedSurround.qml
 MediaCassetteBay 1.0 MediaCassetteBay.qml
 
 MediaFormatIcon 1.0 MediaFormatIcon.qml

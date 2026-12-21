@@ -160,3 +160,39 @@ function paint(ctx, pixelWidth, pixelHeight, faceWidth, faceHeight, padding, bor
         }
     }
 }
+
+
+// Small physical keys use open scribed lines rather than the glass
+// thumbnail and its backing wash. Keep the full-size Prism art unchanged.
+function paintHardwareLine(ctx,width,height,palette) {
+    const g=prismGeometry(), j=g.junction, rad=Math.PI/180;
+    const fraction=Math.min(width,height)/16;
+    const scale=fraction*.156;
+    const offsetX=(width-87*scale)/2, offsetY=(height-83*scale)/2;
+    const point=(x,y)=>[offsetX+x*scale,offsetY+y*scale];
+    const ink=(c)=>"rgb("+c.map(v=>Math.round(v*255)).join(",")+")";
+    function path(points,color,stroke,close=false) {
+        ctx.beginPath();
+        ctx.moveTo(...point(...points[0]));
+        for(let i=1;i<points.length;i++) ctx.lineTo(...point(...points[i]));
+        if(close) ctx.closePath();
+        ctx.strokeStyle=ink(color);
+        ctx.lineWidth=stroke*fraction;
+        ctx.stroke();
+    }
+    const white=palette[0], orange=palette[1], cyan=palette[4], magenta=palette[7];
+    ctx.save();
+    ctx.lineJoin="round";
+    ctx.lineCap="round";
+    // Leave a short entrance break at the glass outline, as on the
+    // canonical Prism symbol. The center and outgoing rays remain sharp.
+    const inY=x=>j[1]+(x-j[0])*Math.tan(g.angles[0]*rad);
+    path(g.triangle,white,.72,true);
+    path([[g.startX,inY(g.startX)],[31,inY(31)]],white,.91);
+    path([[34,inY(34)],j],white,.85);
+    [magenta,cyan,orange].forEach((color,k)=>{
+        const a=g.angles[k+1]*rad;
+        path([j,[g.endX,j[1]+(g.endX-j[0])*Math.tan(a)]],color,.80);
+    });
+    ctx.restore();
+}

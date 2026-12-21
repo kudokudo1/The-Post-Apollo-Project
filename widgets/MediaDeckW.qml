@@ -2747,13 +2747,15 @@ PanelWindow {
         + cassetteSection.height - contentInset
     readonly property real opticalBottom: Math.min(opticalRestBottom,
         sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8)
-    readonly property real opticalUnobstructedHeight: Math.min(sidecarChassisHeight,
-        Math.max(0, opticalRestBottom - opticalRestTop))
+    // Match the shared sidecar case without pushing its lower edge into
+    // the PX-6 patch space. On short displays use only safe upper room,
+    // keeping the protruding USB hardware inside the output.
     readonly property real opticalTop: opticalRestTop - Math.min(
         Math.max(0, opticalRestTop - usbReceptacleHeight - 1),
-        Math.max(0, opticalUnobstructedHeight - (opticalBottom - opticalRestTop)))
+        Math.max(0, sidecarChassisHeight - (opticalBottom - opticalRestTop)))
     readonly property int opticalHeight: Math.max(0,Math.floor(Math.min(sidecarChassisHeight,
         opticalBottom - opticalTop)))
+    readonly property real opticalDockOpenerCenterY: opticalTop + opticalHeight / 2
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
         && opticalWidth >= 148 && opticalHeight >= 144
     // The physical disc keeps this ruler through PX-7, hand-off and Optical.
@@ -2827,7 +2829,8 @@ PanelWindow {
         : Math.max(0, Math.min(contextTrayPreferredWidth, panelWidth - 2 * contentInset))
     // Like the other modules, a little of the actual molded case stays
     // exposed at rest. Its full-size interior is never scaled by the reveal.
-    readonly property int contextTrayTuckedEdge: Math.min(7, Math.max(0, restingChassisLeft - sideKeyOverhang))
+    readonly property int contextTrayTuckedEdge: Math.min(mixerTuckedEdge,
+        Math.max(0, restingChassisLeft - sideKeyOverhang))
     readonly property real contextTraySwitchEdge: contextTrayOutside
         ? contextTray.x : deckFrame.x - contextTrayTuckedEdge
     readonly property int contextTrayGuideGap: contextTrayOutside ? Math.round(sideMixerGap * contextTrayMotion.progress) : 0
@@ -2929,6 +2932,14 @@ PanelWindow {
         const offset = index < 0 ? 0
             : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
         return trayY + contextSwitchRailTop + offset;
+    }
+    readonly property int contextTrayOpenerY: {
+        const railY = contextSwitchY(-1);
+        if (contextNativeOwner || opticalDetached || !opticalCanOpen) return railY;
+        const bevelY = Math.ceil(contextTray.y + contextSwitchInset);
+        const nextCapY = Math.floor(contextSwitchY(0) - contextSwitchGap - contextSwitchCtlHeight);
+        const alignedY = Math.round(opticalDockOpenerCenterY - contextSwitchCtlHeight / 2);
+        return Math.min(nextCapY, Math.max(bevelY, alignedY));
     }
     readonly property bool contextTrayCanBack: contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
@@ -10837,7 +10848,8 @@ PanelWindow {
         x: carried ? nativeOwner.leftBand + nativeOwner.panelWidth
             : opticalReveal.x + opticalBoard.x + opticalBoard.width
         z: carried ? -.1 : opticalReveal.z - .1
-        y: Math.round((carried ? nativeOwner.faceTop : deck.opticalTop) + (deck.opticalHeight - height) / 2)
+        y: Math.round((carried ? nativeOwner.faceTop + deck.opticalHeight / 2
+            : deck.opticalDockOpenerCenterY) - height / 2)
         width: deck.mixerKeyOverhang; height: 42
         visible: deck.menuOpen && deck.opticalCanOpen
         enabled: visible
@@ -11328,8 +11340,7 @@ PanelWindow {
                     ctx.lineCap = "round";
                     ctx.beginPath();
                     if (sourceMode === "PRISM") {
-                        TrayPrismArtwork.paint(ctx, width, height, width, height, 0, .68,
-                            contextTrayNav.prismPalette, .86, false, true);
+                        TrayPrismArtwork.paintHardwareLine(ctx,width,height,contextTrayNav.prismPalette);
                         return;
                     } else if (sourceMode === "OPTICAL") {
                         ctx.arc(7.5,7.5,5.2,0,Math.PI*2);
@@ -11590,7 +11601,7 @@ PanelWindow {
         width: deck.sideKeyOverhang + 4; height: deck.contextSwitchCtlHeight
         x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
             : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(-1)
+        y: deck.contextTrayOpenerY
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
         containmentMask: Item { width: deck.sideKeyOverhang; height: contextTrayOpener.height }
         visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
@@ -11614,17 +11625,6 @@ PanelWindow {
             faceId: "mediaDeckContextTrayOpenerCap"
             overhang: deck.sideKeyOverhang
             latched: deck.contextTrayMenuOpen
-            GohuText {
-                objectName: "mediaDeckContextTrayTabInk"
-                anchors.centerIn: parent
-                anchors.horizontalCenterOffset: contextTrayOpener.capInset ? 0 : -2
-                rotation: -90
-                text: "CTL"
-                color: contextTrayOpener.pressed ? Colors.magenta : Colors.cyan
-                font.pixelSize: 7
-                visible: deck.sideKeyOverhang >= 8
-                Accessible.ignored: true
-            }
         }
     }
 
@@ -11662,16 +11662,6 @@ PanelWindow {
                 overhang: keyboardTab.height
                 latched: deck.keyboardShowing
                 bottomMounted: true
-                GohuText {
-                    objectName: "mediaDeckKeyboardTabInk"
-                    anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: keyboardTab.capInset ? -6 : -2
-                    rotation: 90
-                    text: "KEYS"
-                    color: keyboardTab.capInset ? Colors.magenta : Colors.cyan
-                    font.pixelSize: 8
-                    Accessible.ignored: true
-                }
             }
         }
     }
@@ -11786,7 +11776,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true})
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true
@@ -12373,6 +12363,18 @@ PanelWindow {
                 fillOpacity: 1
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
+
+                MediaCassetteFixedSurround {
+                    // Fit inside the original black crease, below both
+                    // moving doors and over only the exposed outer trench.
+                    x: -cassetteSection.leftInset + 2
+                    y: -cassetteSection.topInset + 2
+                    width: Math.max(0,cassetteSection.width - 4)
+                    height: Math.max(0,cassetteSection.height - 4)
+                    leftCover: loadedMp3Cassette.item?.closedCoverReference ?? null
+                    rightCover: tapeB.bay.closedCoverReference
+                    plastic: deck.housingMaterial.base
+                }
 
                 // Each bay gets the same physical footprint and clearance.
                 // Preserve the original recess height and rear edge; no new

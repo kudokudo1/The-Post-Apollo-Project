@@ -7171,6 +7171,37 @@ PanelWindow {
                             else
                                 disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
+                        // Fixed smoke glass over the disc faces, below the
+                        // molded lip and real hub. Reflections stay in the
+                        // same clipped well and never own a pointer region.
+                        const smoke=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        smoke.addColorStop(0,Qt.rgba(.064,.037,.101,.17));
+                        smoke.addColorStop(.46,Qt.rgba(.064,.037,.101,.07));
+                        smoke.addColorStop(1,Qt.rgba(.042,.024,.071,.15));
+                        ctx.fillStyle=smoke;
+                        ctx.fillRect(0,0,width,height);
+                        const reflection=ctx.createLinearGradient(center-radius*.65,center+radius*.6,
+                            center+radius*.75,center-radius*.78);
+                        reflection.addColorStop(0,"transparent");
+                        reflection.addColorStop(.41,"transparent");
+                        reflection.addColorStop(.61,Qt.rgba(.66,.78,.88,.045));
+                        reflection.addColorStop(.77,Qt.rgba(.73,.82,.92,.14));
+                        reflection.addColorStop(.95,Qt.rgba(.58,.70,.86,.055));
+                        reflection.addColorStop(1,"transparent");
+                        ctx.fillStyle=reflection;
+                        ctx.fillRect(0,0,width,height);
+                        const bevelGlint=ctx.createLinearGradient(center-radius,center-radius,
+                            center+radius,center);
+                        bevelGlint.addColorStop(0,"transparent");
+                        bevelGlint.addColorStop(.56,Qt.rgba(.58,.69,.80,.095));
+                        bevelGlint.addColorStop(.79,Qt.rgba(.75,.83,.92,.29));
+                        bevelGlint.addColorStop(1,"transparent");
+                        ctx.strokeStyle=bevelGlint;
+                        ctx.lineWidth=.9;
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius-Math.max(6,radius*.079),-2.72,-.26);
+                        ctx.stroke();
+
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the
                         // opposite edge only receives a faint reflected lip.

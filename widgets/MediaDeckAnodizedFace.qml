@@ -4,12 +4,14 @@ import "../components"
 // Shared brushed aluminum face. Input, moving cast shadows and reactive
 // rim lighting belong to the calling chassis.
 Canvas {
+    property real cornerCut: 10
+    onCornerCutChanged: requestPaint()
     readonly property color anodizedBlack: Colors.black
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
     function outline(ctx, w, h, inset) {
-        const corner = 10;
+        const corner = cornerCut;
         ctx.beginPath();
         ctx.moveTo(corner, inset);
         ctx.lineTo(w - corner, inset);
@@ -25,7 +27,7 @@ Canvas {
     onPaint: {
         const ctx = getContext("2d");
         ctx.reset();
-        if (width <= 20 || height <= 20)
+        if (width <= 2 * cornerCut || height <= 2 * cornerCut)
             return;
         const w = width, h = height;
         const metal = anodizedBlack;

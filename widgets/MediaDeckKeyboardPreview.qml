@@ -136,6 +136,16 @@ Item {
             }
         }
 
+        // Same brushed face as the PX-6 / PX-7, only across the badge
+        // strip. The keybed, molded walls and hardware inputs stay above it.
+        MediaDeckAnodizedFace {
+            objectName: "mediaDeckKeyboardBadgePlate"
+            x: 18; y: 281
+            width: face.width - 36
+            height: Math.max(0, face.height - y - 2)
+            cornerCut: 5
+        }
+
         Seam {
             objectName: "mediaDeckKeyboardLowerLip"
             x: 20; y: 287; width: 800; height: 3

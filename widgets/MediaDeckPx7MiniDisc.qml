@@ -249,6 +249,8 @@ Item {
         payloadArtwork:portableArt
         cassetteCutouts:false
         mediaNoun:"PX-7 audio cartridge"
+        mountedAccessibleName: reader.loaded ? "PX-7 cartridge. Right-click to eject."
+            : "PX-7 MiniDisc slot. Left-click for a real blank MiniDisc, right-click to import compatible cartridge audio."
         onPoseDragged: {
             reader.opticalPreview=reader.canSeatOptical();
             acceptsSeat=reader.opticalPreview || reader.canSeat();

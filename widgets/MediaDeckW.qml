@@ -11489,17 +11489,6 @@ PanelWindow {
             faceId: "mediaDeckContextTrayOpenerCap"
             overhang: deck.sideKeyOverhang
             latched: deck.contextTrayMenuOpen
-            GohuText {
-                objectName: "mediaDeckContextTrayTabInk"
-                anchors.centerIn: parent
-                anchors.horizontalCenterOffset: contextTrayOpener.capInset ? 0 : -2
-                rotation: -90
-                text: "CTL"
-                color: contextTrayOpener.pressed ? Colors.magenta : Colors.cyan
-                font.pixelSize: 7
-                visible: deck.sideKeyOverhang >= 8
-                Accessible.ignored: true
-            }
         }
     }
 
@@ -11537,16 +11526,6 @@ PanelWindow {
                 overhang: keyboardTab.height
                 latched: deck.keyboardShowing
                 bottomMounted: true
-                GohuText {
-                    objectName: "mediaDeckKeyboardTabInk"
-                    anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: keyboardTab.capInset ? -6 : -2
-                    rotation: 90
-                    text: "KEYS"
-                    color: keyboardTab.capInset ? Colors.magenta : Colors.cyan
-                    font.pixelSize: 8
-                    Accessible.ignored: true
-                }
             }
         }
     }
@@ -11661,7 +11640,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true})
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true

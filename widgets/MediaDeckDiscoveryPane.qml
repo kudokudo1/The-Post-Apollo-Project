@@ -42,6 +42,11 @@ Item {
     readonly property var rows: directory ? providers.filter(x => x.title.toLowerCase().includes(filter))
         : provider.inDeck ? items : []
     readonly property var selectedTrack: provider?.inDeck ? items[selectedIndex] ?? null : null
+    readonly property bool canChoose: active && directory && !!rows[selectedIndex]
+    readonly property bool officialTrack: active && provider?.key === "jamendo"
+        && /^[1-9][0-9]{0,11}$/.test(selectedTrack?.id ?? "")
+    readonly property string officialUrl: !active || !provider ? ""
+        : officialTrack ? "https://www.jamendo.com/track/" + selectedTrack.id : provider.site
     readonly property bool canSave: active && selectedTrack?.download === true
         && /^[1-9][0-9]{0,11}$/.test(selectedTrack.id)
         && selectedTrack.id !== activeDownload && !downloads.includes(selectedTrack.id) && downloads.length < 6
@@ -70,7 +75,7 @@ Item {
         return true;
     }
     function activate() {
-        if (!directory) return openOfficial();
+        if (!canChoose) return false;
         const source = rows[selectedIndex];
         return source ? chooseProvider(providers.findIndex(p => p.key === source.key)) : false;
     }
@@ -92,12 +97,8 @@ Item {
         return true;
     }
     function openOfficial() {
-        if (!active || !provider) return false;
-        const track = selectedTrack;
-        const url = track && /^[1-9][0-9]{0,11}$/.test(track.id)
-            ? "https://www.jamendo.com/track/" + track.id : provider.site;
-        Qt.openUrlExternally(url);
-        return true;
+        if (!officialUrl) return false;
+        return Qt.openUrlExternally(officialUrl);
     }
     function enqueue() {
         const track = selectedTrack;
@@ -218,7 +219,7 @@ Item {
         text: pane.directory ? "A CHOOSE · B BACK · MODE CYCLES SOURCES"
             : pane.provider.inDeck ? pane.downloadStatus || pane.searchStatus
                 || (pane.canSave ? "Y DOWNLOAD · PERSONAL / NONCOMMERCIAL" : "SEARCH JAMENDO · PERSONAL / NONCOMMERCIAL")
-            : "OFFICIAL SITE · OPENS IN BROWSER"
+            : "X OPEN OFFICIAL SITE IN BROWSER"
         textFormat: Text.PlainText
         color: Colors.cyan
         elide: Text.ElideRight

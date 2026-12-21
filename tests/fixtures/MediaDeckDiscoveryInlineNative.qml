@@ -54,6 +54,8 @@ ShellRoot {
             const field = root.named("mediaDeckDiscoveryQuery");
             const shade = root.named("mediaDeckSearchPowerShade");
             const y = root.named("mediaDeckBrowserViewKey");
+            const x = root.named("mediaDeckBrowserLoadKey");
+            const a = root.named("mediaDeckBrowserSelectKey");
             const hasDuplicate = ["mediaDeckDiscoveryActions","mediaDeckDiscoveryBack",
                 "mediaDeckDiscoveryOfficial","mediaDeckDiscoveryDownload"].some(root.named);
             if (pane?.visible && hasDuplicate) return root.fail("retired onscreen action controls are still mounted");
@@ -75,13 +77,20 @@ ShellRoot {
                 if (!root.find(root.display,"mediaDeckDiscoveryPane") || pane.rows.length !== 8 || pane.height < 110
                     || root.chrome.discovery !== pane || !root.chrome.visible || root.key.modeName !== "Catalog")
                     return root.fail("directory not inside original screen/controls");
-                if (y.available) return root.fail("directory download wasn't disabled");
+                if (y.available || x.available) return root.fail("directory offered download or website actions");
                 root.click("mediaDeckBrowserViewKey");
+                root.click("mediaDeckBrowserLoadKey");
+                if (pane.fixtureOpenedUrl) return root.fail("directory X opened a site");
                 if (!pane.directory) return root.fail("Y still cycles in the directory");
                 if (root.click("mediaDeckBrowserSelectKey")) root.phase++;
                 return;
             case 2:
                 if (pane.sourceName !== "Jamendo") return root.fail("physical toggle did not enter Jamendo");
+                if (a.available || !x.available) return root.fail("Jamendo A/X registration");
+                root.click("mediaDeckBrowserSelectKey");
+                if (pane.fixtureOpenedUrl) return root.fail("A opened a duplicate provider site");
+                root.click("mediaDeckBrowserLoadKey");
+                if (pane.fixtureOpenedUrl !== "https://www.jamendo.com/") return root.fail("X did not open Jamendo site");
                 field.forceActiveFocus();
                 field.text = "jazz";
                 field.textEdited();
@@ -94,6 +103,10 @@ ShellRoot {
                     return root.fail("Discovery modified stock browser/transport");
                 if (pane.items.length !== 3 || !y.available)
                     return root.fail("valid selected result did not enable physical Y");
+                if (!x.available || a.available || pane.selectedIndex !== 0)
+                    return root.fail("selected Jamendo track should have X, not a second selection step");
+                root.click("mediaDeckBrowserLoadKey");
+                if (pane.fixtureOpenedUrl !== "https://www.jamendo.com/track/101") return root.fail("X used wrong track URL");
                 if (root.click("mediaDeckBrowserViewKey")) root.phase = 31;
                 return;
             case 31:
@@ -105,6 +118,8 @@ ShellRoot {
                     return root.fail("unavailable Y ran a different action");
                 pane.highlight(2);
                 if (y.available) return root.fail("invalid download ID appeared eligible");
+                root.click("mediaDeckBrowserLoadKey");
+                if (pane.fixtureOpenedUrl !== "https://www.jamendo.com/") return root.fail("unverified track URL was not rejected");
                 pane.highlight(0);
                 pane.activeDownload = "101";
                 if (y.available) return root.fail("active duplicate could be queued");
@@ -117,7 +132,9 @@ ShellRoot {
             case 4:
                 if (pane.sourceName !== "SoundCloud" || root.key.modeName !== "SoundCloud" || !pane.canSearch)
                     return root.fail("physical toggle did not enter SoundCloud");
-                if (y.available) return root.fail("external provider showed a Download action");
+                if (y.available || a.available || !x.available) return root.fail("external provider action eligibility");
+                root.click("mediaDeckBrowserLoadKey");
+                if (pane.fixtureOpenedUrl !== "https://soundcloud.com/") return root.fail("X used wrong official site");
                 if (root.click("mediaDeckCatalogSourceKey")) root.phase++;
                 return;
             case 5:

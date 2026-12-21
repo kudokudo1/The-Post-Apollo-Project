@@ -4,7 +4,23 @@ root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 run=$(mktemp -d /var/tmp/hifi-discovery-run.XXXXXXXX)
 trap 'rm -rf "$run"' EXIT
 cp "$root/tests/fixtures/MediaDeckDiscoveryInlineNative.qml" "$run/shell.qml"
-for path in widgets components assets services modules; do ln -s "$root/$path" "$run/$path"; done
+for path in components assets services modules; do ln -s "$root/$path" "$run/$path"; done
+# Audit the real URL construction and X pointer path; replace only the final
+# desktop-opening effect in a private copy. No browser/network is contacted.
+mkdir -p "$run/widgets"
+for path in "$root"/widgets/*; do
+ [[ ${path##*/} == MediaDeckDiscoveryPane.qml ]] || ln -s "$path" "$run/widgets/${path##*/}"
+done
+python3 - "$root/widgets/MediaDeckDiscoveryPane.qml" "$run/widgets/MediaDeckDiscoveryPane.qml" <<'PYOPEN'
+from pathlib import Path
+import sys
+src = Path(sys.argv[1]).read_text()
+target = "return Qt.openUrlExternally(officialUrl);"
+assert src.count(target) == 1
+src = src.replace("id: pane", 'id: pane\n    property string fixtureOpenedUrl: ""', 1)
+src = src.replace(target, "fixtureOpenedUrl = officialUrl; return true;")
+Path(sys.argv[2]).write_text(src)
+PYOPEN
 mkdir -p "$run/scripts/media"
 for path in "$root"/scripts/*; do
  [[ ${path##*/} == media ]] || ln -s "$path" "$run/scripts/${path##*/}"

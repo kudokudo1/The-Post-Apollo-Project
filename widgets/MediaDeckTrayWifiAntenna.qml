@@ -16,6 +16,14 @@ Item {
     property bool attachedToHiFi: false
     property bool ownedAccessReady: false
     property bool shaftRaised: false
+    // Mechanical pose only. These angles deliberately never participate in
+    // internetIntentEnabled or in the network read-back.
+    property real elbowSweep: -9
+    property real elbowPitch: 0
+    function aimElbow(sweep, pitch) {
+        elbowSweep = Math.max(-18, Math.min(9, sweep));
+        elbowPitch = Math.max(0, Math.min(52, pitch));
+    }
     property bool antennaSeated: true
     readonly property bool internetIntentEnabled: enforcementReady && attachedToHiFi
         && antennaSeated && shaftRaised
@@ -47,6 +55,11 @@ Item {
     function changeAntennaSeat() {
         if (statusOpen && controlsReady) antennaSeated = !antennaSeated;
     }
+    function unplugAntenna() {
+        if (!controlsReady || !antennaSeated) return;
+        antennaSeated = false;
+        closeStatus();
+    }
     onControlsReadyChanged: if (!controlsReady) closeStatus()
     onControlsHostChanged: closeStatus()
 
@@ -57,51 +70,138 @@ Item {
         enabled: antenna.controlsReady
         hoverEnabled: enabled
         activeFocusOnTab: enabled
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         preventStealing: true
-        property real pickupY: 0
+        property int pressKind: Qt.NoButton
+        property point pickup: Qt.point(0,0)
+        property point shaftAxis: Qt.point(0,-1)
         property bool shaftGrab: false
-        property bool draggedShaft: false
+        property bool elbowGrab: false
+        property bool dragCommitted: false
+        property bool consumedDrag: false
+        property real pickupSweep: 0
+        property real pickupPitch: 0
         readonly property real holdThreshold: Math.max(12, height*.14)
-        cursorShape: Qt.PointingHandCursor
+        readonly property real pivotThreshold: 5
+        function overElbow(x,y) {
+            const p = pivotHead.mapFromItem(radioSwitch,x,y);
+            const dx = p.x - pivotHead.width/2, dy = p.y - pivotHead.height/2;
+            return Math.hypot(dx,dy) <= pivotHead.width/2 + 1.4;
+        }
+        function overHardware(x,y) {
+            const mast = mastForm.mapFromItem(radioSwitch,x,y);
+            if (mast.x >= -2 && mast.x <= mastForm.width+2 && mast.y >= mastForm.headY-3
+                    && mast.y <= mastForm.height+2) return true;
+            const base = pivotHead.mapFromItem(radioSwitch,x,y);
+            return base.x >= -1 && base.x <= 20 && base.y >= -4 && base.y <= pivotHead.height+4;
+        }
+        readonly property bool litHardware: (containsMouse && overHardware(mouseX,mouseY))
+            || (pressed && (elbowGrab || shaftGrab))
+        readonly property color interactionInk: pressed ? Colors.magenta : Colors.orange
+        cursorShape: elbowGrab && pressed ? Qt.ClosedHandCursor
+            : overElbow(mouseX,mouseY) ? Qt.OpenHandCursor : Qt.PointingHandCursor
         Accessible.role: Accessible.Button
         Accessible.name: "Show Hi-Fi internet access"
         Accessible.description: antenna.label
-            + ". Drag the mast up or down to control Hi-Fi access. Computer Wi-Fi is read-only here."
+            + ". Middle-click for status, right-click to unplug. Drag the elbow to aim or the mast to telescope. Computer Wi-Fi is read-only here."
         Accessible.onPressAction: antenna.toggleStatus()
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) antenna.toggleStatus(); }
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) antenna.toggleStatus(); }
+        Keys.onLeftPressed: event => { antenna.aimElbow(antenna.elbowSweep-2,antenna.elbowPitch); }
+        Keys.onRightPressed: event => { antenna.aimElbow(antenna.elbowSweep+2,antenna.elbowPitch); }
+        Keys.onUpPressed: event => { antenna.aimElbow(antenna.elbowSweep,antenna.elbowPitch-3); }
+        Keys.onDownPressed: event => { antenna.aimElbow(antenna.elbowSweep,antenna.elbowPitch+3); }
+        function shaftTravel(mouse) {
+            return (mouse.x-pickup.x)*shaftAxis.x + (mouse.y-pickup.y)*shaftAxis.y;
+        }
+        function moveElbow(mouse) {
+            const dx = mouse.x-pickup.x, dy = mouse.y-pickup.y;
+            if (!dragCommitted && Math.hypot(dx,dy) < pivotThreshold) return;
+            dragCommitted = true;
+            consumedDrag = true;
+            antenna.aimElbow(pickupSweep+dx*.55,pickupPitch+dy*.85);
+        }
         onPressed: mouse => {
-            pickupY = mouse.y;
-            draggedShaft = false;
-            const grip = mastForm.mapFromItem(radioSwitch, mouse.x, mouse.y);
-            shaftGrab = antenna.attachedToHiFi && grip.x >= -2 && grip.x <= mastForm.width+2
+            pickup = Qt.point(mouse.x,mouse.y);
+            dragCommitted = false;
+            consumedDrag = false;
+            pressKind = mouse.button;
+            if (pressKind !== Qt.LeftButton) return;
+            elbowGrab = overElbow(mouse.x,mouse.y);
+            pickupSweep = antenna.elbowSweep;
+            pickupPitch = antenna.elbowPitch;
+            const grip = mastForm.mapFromItem(radioSwitch,mouse.x,mouse.y);
+            shaftGrab = !elbowGrab && antenna.attachedToHiFi
+                && grip.x >= -2 && grip.x <= mastForm.width+2
                 && grip.y >= mastForm.headY-3 && grip.y <= 33;
+            const tip = mastForm.mapToItem(radioSwitch,mastForm.width/2,0);
+            const joint = mastForm.mapToItem(radioSwitch,mastForm.width/2,mastForm.height);
+            const dx = tip.x-joint.x, dy = tip.y-joint.y, length = Math.hypot(dx,dy);
+            if (length > 0) shaftAxis = Qt.point(dx/length,dy/length);
         }
         onPositionChanged: mouse => {
-            if (pressed && shaftGrab && Math.abs(mouse.y-pickupY) >= holdThreshold)
-                draggedShaft = true;
+            if (!pressed) return;
+            if (pressKind !== Qt.LeftButton) {
+                if (Math.hypot(mouse.x-pickup.x,mouse.y-pickup.y) >= pivotThreshold)
+                    consumedDrag = true;
+                return;
+            }
+            if (elbowGrab) moveElbow(mouse);
+            else if (shaftGrab && Math.abs(shaftTravel(mouse)) >= holdThreshold)
+                consumedDrag = true;
         }
         onReleased: mouse => {
-            if (shaftGrab && Math.abs(mouse.y-pickupY) >= holdThreshold) {
-                draggedShaft = true;
-                antenna.setShaftRaised(mouse.y < pickupY);
+            if (elbowGrab) moveElbow(mouse);
+            else if (shaftGrab && Math.abs(shaftTravel(mouse)) >= holdThreshold) {
+                consumedDrag = true;
+                antenna.setShaftRaised(shaftTravel(mouse) > 0);
             }
+            elbowGrab = false;
             shaftGrab = false;
         }
-        onCanceled: { shaftGrab = false; draggedShaft = false; }
-        onClicked: if (!draggedShaft) antenna.toggleStatus()
+        onCanceled: {
+            elbowGrab = false;
+            shaftGrab = false;
+            dragCommitted = false;
+            consumedDrag = false;
+            pressKind = Qt.NoButton;
+        }
+        onClicked: mouse => {
+            if (consumedDrag || !overHardware(mouse.x,mouse.y)) return;
+            if (mouse.button === Qt.MiddleButton) antenna.toggleStatus();
+            else if (mouse.button === Qt.RightButton) antenna.unplugAntenna();
+        }
 
         Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: 40; height: 49
+            width: 40; height: 64
+            clip: true
             transformOrigin: Item.Right
             scale: Math.min(radioSwitch.width / width, radioSwitch.height / height)
+            Canvas {
+                objectName: "mediaDeckWifiSocketSpill"
+                x: 20; y: 46; width: 20; height: 18
+                visible: radioSwitch.litHardware && antenna.antennaSeated
+                readonly property color lightInk: radioSwitch.interactionInk
+                onLightInkChanged: requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    const glow = ctx.createRadialGradient(15,10,1,15,10,13.5);
+                    glow.addColorStop(0,Qt.alpha(lightInk,.75));
+                    glow.addColorStop(.40,Qt.alpha(lightInk,.28));
+                    glow.addColorStop(1,Qt.alpha(lightInk,0));
+                    ctx.fillStyle = glow;
+                    ctx.fillRect(0,0,width,height);
+                }
+            }
             // The collar is fixed to the straight sidewall. This is antenna
             // hardware only, not a registered USB or audio connection.
             Rectangle {
-                x: 34; y: 35; width: 6; height: 12; radius: 1.45
+                x: 34; y: 50; width: 6; height: 12; radius: 1.45
                 border.color: "#201726"
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
@@ -126,7 +226,7 @@ Item {
                 }
                 // Round collar nut: pale, knurled and visibly seated in the rim.
                 Rectangle {
-                    x: 30; y: 37; width: 6.4; height: 8; radius: 1.55
+                    x: 30; y: 52; width: 6.4; height: 8; radius: 1.55
                     border.color: "#776E7C"
                     gradient: Gradient {
                         GradientStop { position: 0; color: "#E0D9E1" }
@@ -146,7 +246,7 @@ Item {
                 // Short sleeve and L-elbow stay horizontal. Only the round
                 // pivot carries the chrome mast and its ribbed lower grip.
                 Rectangle {
-                    x: 23; y: 38.35; width: 8.6; height: 5.3; radius: 1.3
+                    x: 23; y: 53.35; width: 8.6; height: 5.3; radius: 1.3
                     border.color: "#524957"
                     gradient: Gradient {
                         GradientStop { position: 0; color: "#E0D9E1" }
@@ -157,9 +257,14 @@ Item {
                 Item {
                     id: mastForm
                     objectName: "mediaDeckWifiTelescopingShaft"
-                    x: 21.25; y: 1; width: 7.5; height: 40
+                    x: 21.25; y: 1; width: 7.5; height: 55
                     transformOrigin: Item.Bottom
-                    rotation: -9
+                    rotation: antenna.elbowSweep
+                    transform: Scale {
+                        origin.x: mastForm.width/2
+                        origin.y: mastForm.height
+                        yScale: Math.cos(antenna.elbowPitch * Math.PI / 180)
+                    }
                     // The two nested silver tubes share one centerline. A drag
                     // moves the upper tube and disk, not the fixed L joint.
                     property real headY: antenna.shaftRaised ? 1 : 14
@@ -182,6 +287,26 @@ Item {
                             GradientStop { position: 0; color: "#77707E" }
                             GradientStop { position: .45; color: "#F1E9EF" }
                             GradientStop { position: 1; color: "#8D8493" }
+                        }
+                    }
+                    Canvas {
+                        objectName: "mediaDeckWifiTipHalo"
+                        x: -2.25; y: mastForm.headY - 3.95
+                        width: 12; height: 10
+                        visible: radioSwitch.litHardware
+                        readonly property color lightInk: radioSwitch.interactionInk
+                        onLightInkChanged: requestPaint()
+                        onVisibleChanged: if (visible) requestPaint()
+                        onAvailableChanged: if (available) requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.reset();
+                            const glow=ctx.createRadialGradient(6,5,1,6,5,5);
+                            glow.addColorStop(0,Qt.alpha(lightInk,.72));
+                            glow.addColorStop(.49,Qt.alpha(lightInk,.49));
+                            glow.addColorStop(1,Qt.alpha(lightInk,0));
+                            ctx.fillStyle=glow;
+                            ctx.fillRect(0,0,width,height);
                         }
                     }
                     Rectangle {
@@ -232,7 +357,21 @@ Item {
                         }
                     }
                     Rectangle {
-                        x: .65; y: 37.1; width: 6.2; height: 3.1; radius: .85
+                        objectName: "mediaDeckWifiNarrowGripCollar"
+                        x: 1.55; y: 37.4; width: 4.4; height: 2.5
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: "#16051F" }
+                            GradientStop { position: .45; color: "#472B56" }
+                            GradientStop { position: 1; color: "#30153E" }
+                        }
+                    }
+                    Rectangle {
+                        objectName: "mediaDeckWifiLowerSilverSleeve"
+                        // 15.1 units vs the ribbed grip's 10.1: both foreshorten
+                        // around the same elbow without moving the case socket.
+                        x: 1.55; y: 39.9; width: 4.4; height: 15.1; radius: .85
+                        border.color: "#635869"
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0; color: "#77707E" }
@@ -240,22 +379,50 @@ Item {
                             GradientStop { position: 1; color: "#958A98" }
                         }
                     }
-                }
-                Rectangle {
-                    x: 21.75; y: 37.75; width: 6.5; height: 6.5; radius: 3.25
-                    color: "#CBC2CE"; border.color: "#807386"
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 3.2; height: .85; rotation: -24
-                        color: "#534B5A"
+                    Repeater {
+                        model: [
+                            {center:21.12, span:3.45, strength:.58},
+                            {center:39.9, span:4.4, strength:.72},
+                            {center:54.5, span:4.4, strength:.46}
+                        ]
+                        delegate: Item {
+                            id: seam
+                            required property var modelData
+                            objectName: "mediaDeckWifiMastSeamLight"
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: modelData.center - height/2
+                            width: modelData.span + .6
+                            height: 2.3
+                            visible: radioSwitch.litHardware
+                            z: 2
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: .8
+                                gradient: Gradient {
+                                    GradientStop { position: 0; color: Qt.alpha(radioSwitch.interactionInk,0) }
+                                    GradientStop { position: .50; color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength*.30) }
+                                    GradientStop { position: 1; color: Qt.alpha(radioSwitch.interactionInk,0) }
+                                }
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: seam.modelData.span; height: .53
+                                radius: .26
+                                color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength)
+                            }
+                        }
                     }
                 }
                 Rectangle {
-                    x: 29; y: 45.8
-                    width: 2.25; height: 2.25; radius: width / 2
-                    color: radioSwitch.pressed ? Colors.magenta
-                        : radioSwitch.containsMouse || radioSwitch.activeFocus ? Colors.yellow
-                        : antenna.enforcementReady && antenna.internetIntentEnabled ? Colors.cyan : "#796885"
+                    id: pivotHead
+                    objectName: "mediaDeckWifiPivotHead"
+                    x: 21.75; y: 52.75; width: 6.5; height: 6.5; radius: 3.25
+                    color: "#CBC2CE"; border.color: "#807386"
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 3.2; height: .85; rotation: -15 + antenna.elbowSweep
+                        color: "#534B5A"
+                    }
                 }
             }
         }

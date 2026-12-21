@@ -2972,7 +2972,7 @@ PanelWindow {
     readonly property real contextTrayOuterHeight: Math.max(0,
         Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
     readonly property int contextTrayAntennaWidth: 88
-    readonly property int contextTrayAntennaHeight: 108
+    readonly property int contextTrayAntennaHeight: 141
     readonly property int contextTrayReservation: contextTrayPreferredWidth
         + Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap

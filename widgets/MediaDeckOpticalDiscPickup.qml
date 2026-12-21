@@ -101,7 +101,10 @@ Item {
     }
     MediaFormatIcon {
         id: looseDisc
-        readonly property real diameter: (pickup.preview || pickup.landing || pickup.awaitingSeat) ? pickup.mountedDiameter * (1 - .06 * pickup.lift / 4) : pickup.looseDiameter
+        // The parked selection is a small UI token. Once lifted, use
+        // the physical ruler through handoff and lowering without a scale morph.
+        readonly property real diameter: (pickup.preview || pickup.landing || pickup.awaitingSeat
+            || (grip.pressed && pickup.moved)) ? pickup.mountedDiameter : pickup.looseDiameter
         readonly property point center: (pickup.preview || pickup.landing || pickup.awaitingSeat) ? Qt.point(pickup.well.x,pickup.well.y - pickup.lift)
             : grip.pressed && pickup.moved ? pickup.finger : pickup.rest
         width: diameter; height: diameter

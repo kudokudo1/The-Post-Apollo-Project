@@ -96,9 +96,7 @@ Item {
         if (!row) return "—";
         if (!row.isDir) return fileProvider.humanBytes(row.sizeBytes);
         const hit=folderMeter.results[Sizes.key(row)];
-        if (detail) return Sizes.resultLabel(hit);
-        if (!hit || !["ready","partial"].includes(hit.state)) return "—";
-        return (hit.state==="partial" ? "≥ " : "")+Sizes.storageLabel(hit.bytes);
+        return Sizes.resultLabel(hit,true);
     }
     property var selectedDirectory: null
     property var folderClick: null
@@ -121,7 +119,7 @@ Item {
         && !/\.desktop$/i.test(selectedEntry.name)
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
+        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "SELECT A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: {
@@ -155,29 +153,28 @@ Item {
         compactPane = "explorer";
         return fileProvider.enterDirectory({isDir:true,path:path});
     }
-    function selectRow(row, armFolder=false, scrollPosition=null) {
+    function selectRow(row, armFolder=false) {
         if (scanning || !row || !rows.includes(row) || row.isParent) return false;
         const folder=row.kind==="d" && row.isDir;
         selectedDirectory=folder ? row : null;
         selectedPath=row.path;
-        folderClick=folder && armFolder && Number.isFinite(scrollPosition)
-            ? Object.freeze({row,path:currentPath,scroll:scrollPosition}) : null;
+        folderClick=folder && armFolder
+            ? Object.freeze({row,path:currentPath}) : null;
         fileFeedback="";
         return true;
     }
-    function openFolder(row=selectedEntry, doubleClick=false, scrollPosition=null) {
+    function openFolder(row=selectedEntry, doubleClick=false) {
         if (!canOpenFolder || row!==selectedEntry || row!==selectedDirectory
                 || !rows.includes(row)) return false;
-        if (doubleClick && (folderClick?.row!==row || folderClick.path!==currentPath
-                || !Number.isFinite(scrollPosition) || Math.abs(folderClick.scroll-scrollPosition)>.25)) return false;
+        if (doubleClick && (folderClick?.row!==row || folderClick.path!==currentPath)) return false;
         folderClick=null;
         return go(row.path,0);
     }
     function folderDetailText(row) {
-        if (!filesView) return "MEASURE CONTENTS IN FILES";
+        if (!filesView) return "X//X";
         const key=Sizes.key(row);
         if (folderMeter.active && ((folderMeter.job && Sizes.key(folderMeter.job.item)===key)
-                || folderMeter.queue.some(item=>Sizes.key(item)===key))) return "MEASURING CONTENTS";
+                || folderMeter.queue.some(item=>Sizes.key(item)===key))) return "…";
         return fileRowSize(row,true);
     }
     function openSelection() {
@@ -200,8 +197,13 @@ Item {
     readonly property bool narrowLayout: width < 420
     readonly property bool shortLayout: height < 300
     property string compactPane: "explorer"
-    readonly property int toolSize: narrowLayout ? 24 : compactLayout ? 26 : 30
-    readonly property int toolHeight: compactLayout ? 24 : 28
+    readonly property real typeScale: Math.max(1,Math.min(1.48,width/540,height/355))
+    function readable(px) { return Math.round(px*typeScale); }
+    readonly property real hardwareScale: (narrowLayout ? .40 : .47)*typeScale
+    readonly property int toolSize: readable(narrowLayout ? 25 : 29)
+    readonly property int toolHeight: readable(compactLayout ? 26 : 28)
+    readonly property int rowIconSize: readable(22)
+    readonly property int mediaIconSize: readable(compactLayout ? 29 : 34)
     readonly property int paneInset: compactLayout ? 4 : 6
     property var material: ({base:"#301C3A", edge:"#584363", highlight:"#907B9D", recess:"#0B0610"})
     property color screenColor: "#0B0410"
@@ -223,7 +225,7 @@ Item {
         Layout.minimumHeight: implicitHeight
         Layout.maximumHeight: implicitHeight
         contentPadding: 2
-        labelPixelSize: 15
+        labelPixelSize: root.readable(16)
         acceptedButtons: Qt.LeftButton
         normalFace: true
         idleFillColor: root.material.base
@@ -233,8 +235,8 @@ Item {
         available: false
         Accessible.name: label
     }
-    // Actual shared CRT hardware key; scale its fixed 84x62 face uniformly.
-    // The layout wrapper permits a wider engraved tab without stretching the key.
+    // The CRT cap still supplies the same input and artwork behavior.
+    // Labeled keys give the full label its own measured face at actual size.
     component HardwareKey: Item {
         id: key
         property string label: ""
@@ -243,10 +245,18 @@ Item {
         property bool available: false
         property bool selected: false
         property bool wide: false
-        property int engravingSize: 11
+        property bool cassetteGlyph: false
+        property int engravingSize: 12
         signal triggered()
-        readonly property real keyScale: root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54
-        implicitWidth: Math.ceil(84 * keyScale)
+        readonly property real keyScale: root.hardwareScale
+        TextMetrics {
+            id: labelMeasure
+            text: key.label
+            font.family: "GohuFont 11 Nerd Font Mono"
+            font.pixelSize: root.readable(Math.max(12,key.engravingSize))
+        }
+        implicitWidth: Math.max(Math.ceil(84 * keyScale),
+            wide && !cassetteGlyph ? Math.ceil(labelMeasure.advanceWidth + root.readable(16)) : 0)
         implicitHeight: Math.ceil(62 * keyScale)
         Layout.preferredWidth: implicitWidth
         Layout.minimumWidth: implicitWidth
@@ -257,8 +267,9 @@ Item {
         DeckButton {
             anchors.centerIn: parent
             uiScale: key.keyScale
-            width: implicitWidth
-            height: implicitHeight
+            width: key.width
+            height: key.height
+            alternateFace: key.wide ? widerKey : null
             available: key.available
             opacity: key.available ? 1 : 0.78
             accessibleLabel: key.accessibleLabel
@@ -281,44 +292,78 @@ Item {
                     color: key.selected ? Colors.yellow : key.accentColor
                     opacity: key.available ? 0.94 : 0.68
                     font.pixelSize: 29
-                },
-                ShelfEngravedText {
-                    visible: key.wide
-                    anchors.fill: parent
-                    anchors.leftMargin: 2
-                    anchors.rightMargin: 2
-                    text: key.label
-                    ink: key.selected ? Colors.yellow : key.accentColor
-                    recess: root.material.recess
-                    highlight: root.material.highlight
-                    opacity: key.available ? 0.94 : 0.68
-                    alignment: Text.AlignHCenter
-                    pixelSize: key.engravingSize
                 }
             ]
             onTriggered: key.triggered()
+            id: engravedButton
+        }
+        Component {
+            id: widerKey
+            Rectangle {
+                anchors.fill: parent
+                color: root.material.recess
+                border.color: root.material.edge
+                Rectangle {
+                    x: 2
+                    y: engravedButton.pressed ? 3 : 1
+                    width: Math.max(0,parent.width-4)
+                    height: Math.max(0,parent.height-4)
+                    radius: 2
+                    color: engravedButton.plastic
+                    border.color: engravedButton.plasticEdge
+                    Rectangle {
+                        x: 3; y: 2; width: Math.max(0,parent.width-6); height: 1
+                        color: root.material.highlight; opacity: .6
+                    }
+                    Loader {
+                        active: key.cassetteGlyph
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width-8,root.readable(28))
+                        height: Math.min(parent.height-6,root.readable(21))
+                        opacity: key.available ? 1 : .70
+                        sourceComponent: MediaCassetteIcon {
+                            cassettePalette: "apollo"
+                            detailed: false
+                            Accessible.ignored: true
+                        }
+                    }
+                    ShelfEngravedText {
+                        visible: !key.cassetteGlyph
+                        anchors.fill: parent
+                        anchors.leftMargin: 4
+                        anchors.rightMargin: 4
+                        text: key.label
+                        ink: key.selected ? Colors.yellow : key.accentColor
+                        recess: root.material.recess
+                        highlight: root.material.highlight
+                        opacity: key.available ? .97 : .78
+                        alignment: Text.AlignHCenter
+                        pixelSize: labelMeasure.font.pixelSize
+                    }
+                }
+            }
         }
     }
     component EngravedStatus: Item {
         id: legend
         property string text: ""
         property int alignment: Text.AlignRight
-        readonly property int fittedPixelSize: largerLegend.advanceWidth <= width ? 12 : 10
+        readonly property int fittedPixelSize: largerLegend.advanceWidth <= width ? root.readable(13) : root.readable(11)
         readonly property bool fittedBold: compactLegend.advanceWidth <= width
-        implicitHeight: 15
+        implicitHeight: root.readable(17)
         Layout.minimumWidth: 0
         TextMetrics {
             id: largerLegend
             text: legend.text
             font.family: "GohuFont 11 Nerd Font Mono"
-            font.pixelSize: 12
+            font.pixelSize: root.readable(13)
             font.bold: true
         }
         TextMetrics {
             id: compactLegend
             text: legend.text
             font.family: largerLegend.font.family
-            font.pixelSize: 10
+            font.pixelSize: root.readable(11)
             font.bold: true
         }
         // No illuminated ink: the offset material lip shapes the recess.
@@ -349,7 +394,7 @@ Item {
     }
     component Heading: GohuText {
         color: Colors.magenta
-        font.pixelSize: 12
+        font.pixelSize: root.readable(13)
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
@@ -391,7 +436,7 @@ Item {
                     // Passive single-line address display. Search donor is not yet confirmed.
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.ceil(62 * (root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54))
+                        Layout.preferredHeight: Math.ceil(62 * root.hardwareScale)
                         Layout.minimumWidth: 0
                         color: root.screenColor
                         border.color: root.material.edge
@@ -418,7 +463,7 @@ Item {
                             text: root.currentPath
                             textFormat: Text.PlainText
                             color: Colors.magenta
-                            font.pixelSize: 11
+                            font.pixelSize: root.readable(12)
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
                         }
@@ -444,7 +489,7 @@ Item {
                             visible:!listingFilter.text && !root.filterEditing
                             text:"FILTER THIS FOLDER"
                             color:Colors.magenta
-                            font.pixelSize:11
+                            font.pixelSize: root.readable(12)
                             verticalAlignment:Text.AlignVCenter
                             elide:Text.ElideRight
                         }
@@ -458,7 +503,7 @@ Item {
                             color:Colors.white
                             clip:true
                             selectByMouse:true
-                            font.pixelSize:11
+                            font.pixelSize: root.readable(12)
                             font.family:"GohuFont 11 Nerd Font Mono"
                             verticalAlignment:TextInput.AlignVCenter
                             onTextEdited:root.fileFilter=text
@@ -576,11 +621,12 @@ Item {
                         delegate: Item {
                             required property var modelData
                             width: placeList.width
-                            height: root.compactLayout ? 21 : 24
+                            height: root.readable(root.compactLayout ? 23 : 26)
                             ActionButton {
                                 objectName: "shelfPlace_" + modelData.name
                                 anchors.fill: parent
                                 label: modelData.name
+                                labelPixelSize: root.readable(12)
                                 selected: modelData.path === root.currentPath
                                 available: !root.scanning
                                 acceptedButtons: Qt.LeftButton
@@ -633,13 +679,14 @@ Item {
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                     GohuText {
-                        visible:root.compactLayout && root.canOpenFolder
+                        visible:root.compactLayout
+                        Layout.preferredHeight:Math.ceil(font.pixelSize*1.4)
                         Layout.fillWidth:true
                         Layout.minimumWidth:0
-                        text:"FOLDER / "+root.selectedEntry?.name+" / "
-                            +(root.selectedEntry?.permissions || "—")+" / "+root.folderDetailText(root.selectedEntry)
+                        text:root.canOpenFolder ? "FOLDER / "+root.selectedEntry?.name+" / "
+                            +(root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "X//X"))+" / "+root.folderDetailText(root.selectedEntry) : ""
                         textFormat:Text.PlainText
-                        font.pixelSize:10
+                        font.pixelSize: root.readable(11)
                         color:Colors.cyan
                         elide:Text.ElideRight
                     }
@@ -658,9 +705,12 @@ Item {
                             flickableDirection: Flickable.VerticalFlick
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.rows
-                            cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
-                            cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
-                            currentIndex: root.rows.indexOf(root.selectedEntry)
+                            cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / root.readable(root.compactLayout ? 86 : 96))) : width
+                            cellHeight: root.gridMode ? root.mediaIconSize+root.readable(34)
+                                : Math.max(root.rowIconSize+6,root.toolHeight)
+                            highlightFollowsCurrentItem: false
+                            onDragStarted: root.folderClick=null
+                            onFlickStarted: root.folderClick=null
                             interactive: true
                             delegate: ActionButton {
                                 id: entryButton
@@ -681,9 +731,8 @@ Item {
                                 onRightClicked: root.selectRow(modelData)
                                 Accessible.name: (modelData.isDir ? "Select folder. Double-click to open: "
                                     : root.filesView ? "Inspect file " : "Inspect media ") + modelData.name
-                                onLeftClicked: root.selectRow(modelData,!files.moving && !files.dragging,files.contentY)
-                                onLeftDoubleClicked: if (!files.moving && !files.dragging)
-                                    root.openFolder(modelData,true,files.contentY)
+                                onLeftClicked: root.selectRow(modelData,true)
+                                onLeftDoubleClicked: root.openFolder(modelData,true)
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
                                 onWheel: event => { root.folderClick=null; listingRail.handleWheel(event); }
@@ -693,7 +742,7 @@ Item {
                                     id: mediaFace
                                     x: root.gridMode ? (parent.width-width)/2 : 5
                                     y: root.gridMode ? 6 : (parent.height-height)/2
-                                    width: root.gridMode ? (root.compactLayout ? 29 : 38) : 22
+                                    width: root.gridMode ? root.mediaIconSize : root.rowIconSize
                                     height: width
                                     fileRecord: entryButton.mediaFolderCassette ? null : modelData
                                 }
@@ -712,23 +761,23 @@ Item {
                                         && (root.filesView || modelData.isDir) && !mediaFace.artworkReady
                                     x: root.gridMode ? 0 : 5
                                     y: root.gridMode ? 5 : 0
-                                    width: root.gridMode ? parent.width : 22
-                                    height: root.gridMode ? 30 : parent.height
+                                    width: root.gridMode ? parent.width : root.rowIconSize
+                                    height: root.gridMode ? root.mediaIconSize : parent.height
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                     text: modelData.isDir ? "\uf07b" : modelData.kind === "l" ? "↗" : "\uf15b"
                                     color: entryButton.selected ? Colors.black : modelData.isDir ? Colors.orange : Colors.cyan
-                                    font.pixelSize: root.gridMode ? 23 : 14
+                                    font.pixelSize: root.readable(root.gridMode ? 23 : 15)
                                 }
                                 GohuText {
-                                    x: root.gridMode ? 3 : 32
-                                    y: root.gridMode ? (root.compactLayout ? 35 : 45) : 0
+                                    x: root.gridMode ? 3 : root.rowIconSize+10
+                                    y: root.gridMode ? root.mediaIconSize+7 : 0
                                     width: Math.max(0, parent.width - x - 3 - (sizeLabel.visible ? sizeLabel.width+4 : 0))
-                                    height: root.gridMode ? (root.compactLayout ? 19 : 22) : parent.height
+                                    height: root.gridMode ? root.readable(21) : parent.height
                                     text: modelData.name
                                     textFormat: Text.PlainText
                                     color: entryButton.selected ? Colors.black : Colors.white
-                                    font.pixelSize: 11
+                                    font.pixelSize: root.readable(12)
                                     elide: Text.ElideRight
                                     horizontalAlignment: root.gridMode ? Text.AlignHCenter : Text.AlignLeft
                                     verticalAlignment: Text.AlignVCenter
@@ -737,11 +786,11 @@ Item {
                                     id:sizeLabel
                                     visible:root.filesView && !root.gridMode && parent.width>=118
                                     x:parent.width-width-5; y:0
-                                    width:Math.min(83,parent.width*.36); height:parent.height
+                                    width:Math.min(root.readable(88),parent.width*.36); height:parent.height
                                     text:root.fileRowSize(modelData)
                                     textFormat:Text.PlainText
                                     color:entryButton.selected ? Colors.black : Colors.cyan
-                                    font.pixelSize:10
+                                    font.pixelSize: root.readable(11)
                                     horizontalAlignment:Text.AlignRight
                                     verticalAlignment:Text.AlignVCenter
                                     elide:Text.ElideRight
@@ -794,7 +843,7 @@ Item {
                         Item {
                             visible: !root.shortLayout && !!root.selectedEntry
                             Layout.fillWidth: true
-                            Layout.preferredHeight: root.compactLayout ? 38 : 52
+                            Layout.preferredHeight: root.readable(root.compactLayout ? 38 : 52)
                             LocalFileMediaArtwork {
                                 anchors.centerIn: parent
                                 height: parent.height
@@ -807,25 +856,25 @@ Item {
                             text: root.selectedEntry ? root.selectedEntry.name : root.filesView ? "Select a file" : "Select media"
                             textFormat: Text.PlainText
                             color: Colors.white
-                            font.pixelSize: 11
+                            font.pixelSize: root.readable(12)
                             wrapMode: Text.WrapAnywhere
                         }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                         Repeater {
                             model: [{label:root.filesView ? "TYPE" : "FORMAT", value:root.formatLabel(root.selectedEntry)},
-                                    {label:root.selectedEntry?.isDir ? "FOLDER CONTENTS ON DISK" : "SIZE",
+                                    {label:root.selectedEntry?.isDir ? "ON DISK" : "SIZE",
                                      value:root.selectedEntry?.isDir ? root.folderDetailText(root.selectedEntry)
                                      : root.filesView ? root.fileRowSize(root.selectedEntry,true)
                                      : root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
                                     {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
-                                .concat(root.filesView || root.selectedEntry?.isDir ? [{label:root.selectedEntry?.isDir ? "FOLDER'S OWN PERMISSIONS" : "PERMISSIONS",
-                                    value:root.selectedEntry?.permissions || "—"}] : [])
+                                .concat(root.filesView || root.selectedEntry?.isDir ? [{label:root.selectedEntry?.isDir ? "FOLDER MODE" : "PERMISSIONS",
+                                    value:root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "X//X")}] : [])
                             delegate: ColumnLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: 2
-                                GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: 10; elide: Text.ElideRight }
-                                GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
+                                GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: root.readable(11); elide: Text.ElideRight }
+                                GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: root.readable(12); wrapMode: Text.WrapAnywhere }
                             }
                         }
                         HardwareKey {
@@ -862,6 +911,7 @@ Item {
                     HardwareKey {
                         objectName: root.cassetteFolderSelected ? "shelfSetOutCassette" : "shelfSetOutFile"
                         label: root.cassetteFolderSelected ? "SET OUT CASSETTE" : "SET OUT FILE"
+                        cassetteGlyph: root.cassetteFolderSelected
                         wide:true
                         accentColor:Colors.cyan
                         available: !root.scanning && (root.cassetteFolderSelected ? root.cassetteAvailable

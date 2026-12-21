@@ -77,3 +77,8 @@ assert.equal(batch.active,false);
 assert.equal(batch.queue.length,0);
 assert.ok(stops>0);
 console.log("SHELF_FILE_SIZE_POLICY_PASS");
+assert.equal(g.resultLabel(undefined,true),"X//X");
+assert.equal(g.resultLabel({state:"error"},true),"X//X");
+assert.equal(g.resultLabel({state:"stale"},true),"X//X");
+assert.equal(g.resultLabel({state:"ready",bytes:0},true),"0 B");
+assert.equal(g.resultLabel(totals[g.key(c)],true),"≥ 87.9 KiB");

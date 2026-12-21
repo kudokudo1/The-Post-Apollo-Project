@@ -2588,7 +2588,28 @@ PanelWindow {
         rightSidePanelOpen = !rightSidePanelOpen;
         return true;
     }
-    readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang,
+    // The context tray is Optical's left-hand counterpart. Reserve this
+    // transparent room without changing the absolute Hi-Fi chassis origin.
+    readonly property int contextTrayMaximumWidth: 300
+    readonly property int contextTrayMargin: 4
+    readonly property int contextTrayMinimumWidth: 160
+    readonly property int contextTrayLeftEnvelope: Math.min(restingChassisLeft,
+        contextTrayMaximumWidth + sideKeyOverhang + contextTrayMargin)
+    readonly property real contextTrayOutsideWidth: Math.min(contextTrayMaximumWidth,
+        Math.max(0, visualChassisLeft - sideKeyOverhang - contextTrayMargin))
+    readonly property bool contextTrayOutside: restingChassisLeft - sideKeyOverhang - contextTrayMargin
+        >= contextTrayMinimumWidth
+    readonly property real contextTrayWidth: contextTrayOutside ? contextTrayOutsideWidth
+        : Math.max(0, Math.min(contextTrayMaximumWidth, panelWidth - 2 * contentInset))
+    readonly property real contextTrayXTravel: contextTrayOutside ? contextTray.width : 0
+    readonly property bool contextTrayMenuOpen: menuOpen
+        && (deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+    MediaDeckPhysicalSlide {
+        id: contextTrayMotion
+        open: deck.contextTrayMenuOpen
+        animate: deck.menuOpen && deck.contextTrayWidth > 0
+    }
+    readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang, contextTrayLeftEnvelope,
         Math.min(chassisLeft, receiverSocketOverhang),
         rightSidePanelCanOpen ? Math.min(chassisLeft,
             recorderSurfaceReserved ? rightSidePanelWidth + recorderPad
@@ -2607,7 +2628,7 @@ PanelWindow {
     // Only the scene moves; the left gutter remains click-through.
     readonly property int deckSurfaceOrigin: rightSidePanelCanOpen
         ? Math.max(0, restingChassisLeft - Math.max(castLeft, sideKeyOverhang,
-            receiverSocketOverhang, rightSidePanelWidth + recorderPad))
+            receiverSocketOverhang, rightSidePanelWidth + recorderPad, contextTrayLeftEnvelope))
         : chassisLeft - surfaceLeft
     // Do not treat the transparent, preallocated pixels as hardware room.
     readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
@@ -2622,6 +2643,14 @@ PanelWindow {
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
 
+        Region {
+            readonly property rect menu: deckFrame.managedChrome.item?.contextualMenuInputRect ?? Qt.rect(0,0,0,0)
+            x: contextTray.x + contextMenuMount.x + menu.x
+            y: contextTray.y + contextMenuMount.y + menu.y
+            width: contextTrayMotion.ready ? Math.max(0, Math.min(menu.width, contextTray.width - contextMenuMount.x - menu.x)) : 0
+            height: contextTrayMotion.ready ? Math.max(0, Math.min(menu.height, contextTray.height - contextMenuMount.y - menu.y)) : 0
+            intersection: Intersection.Combine
+        }
         Region {
             x: opticalKey.x; y: opticalKey.y
             width: opticalKey.enabled && !opticalKey.carried ? opticalKey.width : 0
@@ -8580,10 +8609,11 @@ PanelWindow {
     MouseArea {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
-        x: deckFrame.x - deck.sideKeyOverhang
+        x: deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
         y: rightSidePanelKey.y + rightSidePanelKey.height + 5
         width: deck.sideKeyOverhang + 4
         height: 42
+        z: 52
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
         enabled: visible && deck.sideMixerCanOpen
         activeFocusOnTab: enabled
@@ -8616,10 +8646,11 @@ PanelWindow {
     MouseArea {
         id: receiverBayKey
         objectName: "mediaDeckReceiverBayKey"
-        x: deckFrame.x - deck.sideKeyOverhang
+        x: deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
         y: rightSidePanelKey.y + 2 * (rightSidePanelKey.height + 5)
         width: deck.sideKeyOverhang + 4
         height: 42
+        z: 52
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
         enabled: visible && deck.receiverPreferredHeight > 0
         activeFocusOnTab: enabled
@@ -8649,7 +8680,7 @@ PanelWindow {
     MouseArea {
         id: rightSidePanelKey
         objectName: "mediaDeckRightPanelKey"
-        x: deckFrame.x - deck.sideKeyOverhang
+        x: deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
         // Retain the original nameplate baseline independently of the
         // right-hand status text and independent of the receiver reveal.
         GohuText {
@@ -8663,6 +8694,7 @@ PanelWindow {
                       + (cassetteLegacyLabelMetric.implicitHeight - height) / 2)
         width: deck.sideKeyOverhang + 4
         height: 42
+        z: 52
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
         enabled: deck.rightSidePanelCanOpen
         activeFocusOnTab: enabled
@@ -8841,6 +8873,40 @@ PanelWindow {
         }
     }
 
+    Item {
+        id: contextTray
+        objectName: "mediaDeckContextTray"
+        x: deck.contextTrayOutside ? deckFrame.x - width : deckFrame.x + deck.contentInset
+        y: deck.contextTrayOutside ? Math.max(deck.castTop, deck.opticalTop)
+            : Math.max(deck.opticalTop, deckFrame.y + deckFrame.managedBodyTop)
+        width: Math.round(deck.contextTrayWidth * contextTrayMotion.progress)
+        // Keep the outside tray and its hitmask above PX-7's top hardware.
+        height: deck.contextTrayOutside ? Math.max(0, deck.opticalBottom - y)
+            : Math.max(0, deckFrame.y + deckFrame.height - deck.contentInset - y)
+        visible: deck.menuOpen && width > 0 && height > 0
+        enabled: contextTrayMotion.ready
+        clip: true
+        z: 50
+        PlasticTopDeck {
+            objectName: "mediaDeckContextTrayChassis"
+            width: deck.contextTrayWidth
+            height: contextTray.height
+            straightCornerCut: 9
+            stableGrainHeight: contextTray.height
+            plastic: deck.housingMaterial.base
+            plasticEdge: deck.housingMaterial.edge
+            plasticHighlight: deck.housingMaterial.highlight
+            recessShadow: deck.housingMaterial.recess
+            sceneLight: deck.plasticSceneLight
+        }
+        Item {
+            id: contextMenuMount
+            x: 5; y: 5
+            width: Math.max(0, deck.contextTrayWidth - 10)
+            height: Math.max(0, contextTray.height - 10)
+        }
+    }
+
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"
@@ -8893,6 +8959,7 @@ PanelWindow {
             ink: deckFrame.managedHeadingColor
             glowActive: deck.menuOpen
         }
+        managedContextMenuHost: contextMenuMount
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
         prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."

@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../../components" as Components
+import "../../../components/MediaCassettePhysical.js" as Physical
 
 Item {
     width: 360
@@ -13,6 +14,16 @@ Item {
         frontOn: true
     }
 
+    Component {
+        id: actualBay
+        Components.MediaCassetteBay {
+            flatPane: true
+            flatPaneWidth: width
+            rearEdgeY: 2
+            lidOpen: true
+        }
+    }
+
     TestCase {
         name: "CassetteRelief"
         when: windowShown
@@ -23,6 +34,33 @@ Item {
             wait(50)
             verify(Qt.colorEqual(grabImage(art).pixel(130,72), "#37e519"),
                 "a cover image must not bridge the clear cassette window")
+        }
+        function test_fixed_posts_show_through_occupied_bay_data() {
+            return [{tag:"A-compact", lane:"Tape A", scale:.533333333}, {tag:"B-compact", lane:"Tape B", scale:.533333333},
+                    {tag:"A-standard", lane:"Tape A", scale:.835714285}, {tag:"B-standard", lane:"Tape B", scale:.835714285}];
+        }
+        function test_fixed_posts_show_through_occupied_bay(data) {
+            art.visible = false;
+            const bay = createTemporaryObject(actualBay,art.parent,{
+                width:280*data.scale, height:165*data.scale, lidName:data.lane
+            });
+            tryVerify(() => bay.lidAngle >= 105);
+            const sample = x => {
+                const point = bay.transportItem.mapToItem(bay,x,bay.transportItem.locatingY);
+                return grabImage(bay).pixel(Math.round(point.x),Math.round(point.y));
+            };
+            const posts = bay.transportItem.locatingCenters.map(sample);
+            for (const color of posts) verify(color.r > .4 && color.g > .4 && color.b > .4,"empty mount has a silver post");
+            bay.physicalCassette = Physical.issue("/tmp/tape",data.scale);
+            tryVerify(() => !!bay.cassetteItem);
+            tryCompare(findChild(bay.cassetteItem,"mediaCassetteFrontShell"), "status", Image.Ready);
+            wait(40);
+            for (const [index,x] of bay.transportItem.locatingCenters.entries()) {
+                const color = sample(x), before = posts[index];
+                verify(Math.abs(color.r-before.r) < .07 && Math.abs(color.g-before.g) < .07
+                    && Math.abs(color.b-before.b) < .07, "seated aperture must show its actual post, not a painted shell");
+            }
+            art.visible = true;
         }
         function test_apertures_data() {
             return [{tag:"apollo", palette:"apollo"}, {tag:"retro-apollo", palette:"retro-apollo"}]

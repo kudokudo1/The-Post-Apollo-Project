@@ -578,13 +578,11 @@ PanelWindow {
         : !opticalTransport.pending && !opticalTransport.ejecting
             && (!opticalMpd.activeRequest || opticalMpd.activeRequest.action === "snapshot")
             ? "optical-library:" + JSON.stringify(opticalTransport.seat) : ""
-    readonly property string deckEjectTicket: cassetteEjectFocus ? cassetteEjectTicket
-        : opticalEjectFocus ? opticalEjectTicket : radioRecoveryMode
+    readonly property string deckEjectTicket: opticalEjectFocus ? opticalEjectTicket : radioRecoveryMode
         ? (managedRadio.canRestartRadio && !splitRadioMpd.activeRequest ? "radio:" + managedRadio.peer : "")
-        : hasPhysicalBayCassette ? "" : hifiEjectTicket || deferredLibraryEjectTicket
-    readonly property bool deckEjectRetainLight: cassetteEjectFocus ? !!cassetteEjectTicket
-        : opticalEjectFocus ? !!opticalEjectTicket : radioRecoveryMode ? managedRadio.ready
-        : !hasPhysicalBayCassette && hifiEjectCheckAllowed && hifiEjectProcess.running
+        : physicalTapeA ? "" : hifiEjectTicket || deferredLibraryEjectTicket
+    readonly property bool deckEjectRetainLight: opticalEjectFocus ? !!opticalEjectTicket : radioRecoveryMode ? managedRadio.ready
+        : !physicalTapeA && hifiEjectCheckAllowed && hifiEjectProcess.running
             && hifiEjectProcess.requestKind === "probe" && !!hifiEjectVerified
     readonly property string radioRecoveryHint: !radioRecoveryMode ? ""
         : managedRadio.restarting ? "RESTARTING HI-FI RADIO / LIBRARY UNCHANGED"
@@ -598,8 +596,6 @@ PanelWindow {
     }
     function requestDeckEject(ticket) {
         if (!ticket || ticket !== deckEjectTicket) return false;
-        if (cassetteEjectFocus)
-            return ejectBayCassette(cassetteEjectSelection,cassetteToken(cassetteEjectSelection));
         if (opticalEjectFocus) return beginOpticalEject();
         if (!radioRecoveryMode) {
             if (ticket !== deferredLibraryEjectTicket) return requestHifiEject(ticket);
@@ -1366,7 +1362,6 @@ PanelWindow {
     }
 
     onCatalogSourceChanged: {
-        cassetteEjectSelection = "";
         libraryFolders.opened = false;
         pendingManagedSearch = null;
         if (weatherBrowserVisible) deckQueueOpen = false;
@@ -2211,7 +2206,6 @@ PanelWindow {
     onMenuOpenChanged: {
         if (!menuOpen) {
             pendingNativeDockMap = "";
-            cassetteEjectSelection = "";
         }
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else favoritePreferencesStarted = true;
@@ -2236,6 +2230,10 @@ PanelWindow {
             return;
         }
         if (libraryUpdateRunning && playbackController === ownedMpd) return;
+        if (action === "play" && tapeAPlaybackBlocked) {
+            loadGuardStatus = "CLOSE TAPE A TO PLAY";
+            return;
+        }
         if (deckQueueOpen && action === "play") {
             if (stationQueueMode) playQueuedStation();
             else if (deckQueueCanPlay) playbackController.playDeckQueueRow(deckQueueSelected);
@@ -5262,29 +5260,12 @@ PanelWindow {
     // Tape A is a presentation of the exact already-active Library folder,
     // never an implicit folder switch. Tape B is an independent silent seat.
     property var physicalTapeA: null
-    property string cassetteEjectSelection: ""
-    property int tapeASeatSerial: 0
-    property int tapeBSeatSerial: 0
     property var cassetteEjectPlan: null
-    readonly property bool hasPhysicalBayCassette: !!physicalTapeA || !!tapeB.physicalCassette
-    readonly property bool cassetteEjectFocus: menuOpen && !!cassetteToken(cassetteEjectSelection)
-    readonly property string cassetteEjectTicket: {
-        const which = cassetteEjectSelection, object = cassetteToken(which);
-        if (!cassetteEjectFocus || !object || cassetteEjectPlan) return "";
-        const proof = cassetteAudioEjectProof(which,object);
-        return proof ? JSON.stringify(["cassette",which,which === "A" ? tapeASeatSerial : tapeBSeatSerial,
-            object.id,object.folder,proof]) : "";
-    }
+    readonly property bool tapeAPlaybackBlocked: !!physicalTapeA && !loadedMp3Cassette.item?.lidClosed
+        && libraryFolderState?.activeFolder === physicalTapeA.folder
+        && playbackController === ownedMpd
     function cassetteToken(which) {
         return which === "A" ? physicalTapeA : which === "B" ? tapeB.physicalCassette : null;
-    }
-    function selectCassetteEject(which) {
-        if (cassetteToken(which) && !cassetteEjectPlan) {
-            cassetteEjectSelection = which;
-            loadGuardStatus = "";
-            return true;
-        }
-        return false;
     }
     function cassetteAudioEjectProof(which,object) {
         if (which === "B") return {mode:"silent"};
@@ -5323,10 +5304,10 @@ PanelWindow {
                     || !ownedMpd.lastRouteObservationAt || now-ownedMpd.lastRouteObservationAt > 3200
                     || libraryFolderState?.state !== "ready" || libraryFolderState.activeFolder !== object.folder
                     || !session?.observed || !["stop","unloaded"].includes(session.state)
-                    || ownedMpd.loaded || pendingLoadController
+                    || ownedMpd.loaded || pendingLoadController || pendingLibraryFavoritePlay
                     || (ownedMpd.activeRequest && ownedMpd.activeRequest.action !== "snapshot"))
                 return null;
-        } else if (tapeB.pickerPending || tapeB.seated) return null;
+        } else if (tapeB.seated) return null;
         const bounds = PhysicalCassette.front;
         const p = bay.transportItem.mapToItem(contentItem,bounds.x,bounds.y);
         const rect = Qt.rect(p.x+margins.left,p.y+dragScreenTop,
@@ -5390,12 +5371,7 @@ PanelWindow {
         }
         const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object) : true;
         if (placed) {
-            if (target.which === "A") {
-                physicalTapeA = exact.object;
-                tapeASeatSerial++;
-                loadedMp3Cassette.item.lidOpen = false;
-            } else tapeBSeatSerial++;
-            selectCassetteEject(target.which);
+            if (target.which === "A") physicalTapeA = exact.object;
             px7LooseTape.retire(exact.object);
         }
         retireCassettePreview();
@@ -5479,7 +5455,6 @@ PanelWindow {
         if (px7LooseTape.park(exact.object,fresh.to,fresh.from)) {
             if (exact.which === "A") physicalTapeA = null;
             else tapeB.releasePhysicalCassette(exact.object);
-            if (cassetteEjectSelection === exact.which) cassetteEjectSelection = "";
             loadGuardStatus = "CASSETTE EJECTED";
         }
         cassetteEjectPlan = null;
@@ -11444,31 +11419,13 @@ PanelWindow {
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         physicalCassette: deck.physicalTapeA
+                        onSecondaryRequested: exact => deck.ejectBayCassette("A",exact)
                         media: deck.physicalTapeA ? deck.physicalTapeAMedia : deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge
                         highlight: deck.housingMaterial.highlight
                         recess: deck.housingMaterial.recess
                         ink: Colors.cyan
-                    }
-                }
-
-                Repeater {
-                    model: ["A","B"]
-                    delegate: ActionButton {
-                        required property string modelData
-                        objectName: "mediaDeckCassetteSelect" + modelData
-                        readonly property var bay: modelData === "A" ? loadedMp3Cassette.item : tapeB.bay
-                        visible: !!deck.cassetteToken(modelData) && !!bay?.lidClosed
-                        readonly property Item seat: modelData === "A" ? loadedMp3Cassette : tapeB
-                        x: seat.x+(seat.width-width)/2
-                        y: seat.y+seat.height-20
-                        width: 54; height: 14
-                        z: 3
-                        label: "TAPE " + modelData; labelPixelSize: 8
-                        selected: deck.cassetteEjectSelection === modelData
-                        Accessible.name: "Select Tape " + modelData + " for the deck Eject key"
-                        onTriggered: deck.selectCassetteEject(modelData)
                     }
                 }
 
@@ -11484,17 +11441,9 @@ PanelWindow {
                     flatPaneWidth: loadedMp3Cassette.laneWidth
                     material: deck.housingMaterial
                     ink: Colors.cyan
-                    pickerPending: tapeBPicker.pending
-                    onChooseFolder: initialFolder => tapeBPicker.choose(initialFolder)
-                    onCancelPicker: tapeBPicker.cancel()
                     onEjectPhysicalCassette: exact => deck.ejectBayCassette("B",exact)
                 }
 
-                MediaDeckTapeBPicker {
-                    id: tapeBPicker
-                    onSelected: path => tapeB.seatFolder(path)
-                    onFailed: message => tapeB.status = message
-                }
 
             }
 
@@ -12010,9 +11959,10 @@ PanelWindow {
                                     : tinyVideo.selected ? tinyVideo.canRun(modelData.action)
                                     : deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
+                                    : deck.opticalTransportFocus ? opticalTransport.canRun(modelData.action)
+                                    : modelData.action === "play" && deck.tapeAPlaybackBlocked ? false
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
                                     : deck.libraryFavoritesView && modelData.action === "play" ? !!deck.libraryFavoritePlayTicket
-                                    : deck.opticalTransportFocus ? opticalTransport.canRun(modelData.action)
                                     : localCanControl
                                 pinActivation: true
                                 activationContext: !deck.menuOpen || !canControl ? null : Object.freeze({

@@ -6,7 +6,7 @@ const root=join(__dirname,"../..");
 const q=fs.readFileSync(join(root,"widgets/MediaDeckW.qml"),"utf8");
 const names=["px7MagazineFitIssue","px7MagazinePhysicalFit","px7MagazineEligible","px7MagazineLooseApproach",
  "px7MagazineEntrance","stagePx7MagazineCassette","exactPx7MagazineStage","verifyPx7MagazineStage",
- "finishPx7LooseTape","clearPx7LooseProjection","completePx7MagazineAdmission","finishPx7MouthAction","returnPx7MagazineStage"];
+ "projectPx7LooseTape","finishPx7LooseTape","clearPx7LooseProjection","completePx7MagazineAdmission","finishPx7MouthAction","returnPx7MagazineStage"];
 const funcs=names.map(n=>q.match(new RegExp("    function "+n+"\\([^]*?\\n    \\}"))?.[0]);
 assert.ok(funcs.every(Boolean));
 const tmp=fs.mkdtempSync(join(tmpdir(),"px7-read-only-proof."));
@@ -20,7 +20,7 @@ function prove(...args){
 }
 const issue=prove("tape",dir);
 const screen={width:1000,height:800};
-const Qt={MiddleButton:4,RightButton:2,point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height})};
+const Qt={LeftButton:1,MiddleButton:4,RightButton:2,point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height})};
 const obj=(id,folder,extra={},width=124.025)=>Object.freeze({id,folder,width,height:width*132.5/225.5,...extra});
 const shelf=obj("exact",dir,{folderIdentity:issue.identity});
 const legacy=obj("legacy",legacyDir);
@@ -61,13 +61,19 @@ try{
  assert.equal(c.px7MagazineStage.object,shelf);
  assert.equal(commands.at(-1)[3],"tape-exact");
  loose.pose={x:999,y:999};
+ const stagedBefore=c.px7MagazineStage;
+ c.projectPx7LooseTape();
+ c.finishPx7LooseTape(false);
+ assert.equal(c.px7MagazineStage,stagedBefore);
+ assert.equal(loose.mountedProjection,true);
  c.completePx7MagazineAdmission(backendReply());
  assert.equal(c.px7MagazineStage.directory,issue.identity);
  assert.equal(loose.token,shelf);
  assert.equal(slot.stage,undefined);
  fs.renameSync(dir,join(tmp,"old"));fs.mkdirSync(dir);
  c.px7MouthActionReceipt=shelf;
- assert.ok(c.finishPx7MouthAction(shelf,Qt.MiddleButton));
+ assert.equal(c.finishPx7MouthAction(shelf,Qt.MiddleButton),false);
+ assert.ok(c.finishPx7MouthAction(shelf,Qt.LeftButton));
  c.completePx7MagazineAdmission(backendReply());
  assert.equal(loose.token,shelf);
  assert.equal(c.px7MagazineStage.object,shelf);
@@ -79,7 +85,7 @@ try{
  loose.pose={x:220,y:202};
  c.finishPx7LooseTape(true);
  c.completePx7MagazineAdmission(backendReply());
- assert.ok(c.finishPx7MouthAction(shelf,Qt.MiddleButton));
+ assert.ok(c.finishPx7MouthAction(shelf,Qt.LeftButton));
  c.completePx7MagazineAdmission(backendReply());
  assert.equal(slot.physicalTape,shelf);assert.equal(loose.token,null);assert.equal(slot.stage,2);
  // Legacy issuance learns a new fingerprint exactly once, independent
@@ -89,9 +95,15 @@ try{
  assert.equal(commands.at(-1)[3],"tape");
  c.completePx7MagazineAdmission(backendReply());
  c.px7MouthActionReceipt=legacy;
- assert.ok(c.finishPx7MouthAction(legacy,Qt.MiddleButton));
+ assert.ok(c.finishPx7MouthAction(legacy,Qt.LeftButton));
  assert.equal(commands.at(-1)[3],"tape-exact");
  c.completePx7MagazineAdmission(backendReply());
  assert.equal(slot.physicalTape,legacy);assert.equal(c.px7Magazine[0],shelf);
+ assert.doesNotMatch(funcs.join("\n"), /\b(?:play|startPlayback)\s*\(/);
+ assert.match(q,/mountedLeftClick: !!deck\.px7MagazineStage/);
+ assert.match(q,/const r=px7Cassette\.stagedLoosePose/);
+ const slotSource=fs.readFileSync(join(root,"widgets/MediaDeckPx7Cassette.qml"),"utf8");
+ assert.match(slotSource,/visibleProjection: stagedLooseTape \? stagedLoosePose : projection/);
+ assert.match(slotSource,/physicalCassette: slot\.stagedLooseTape/);
  console.log("PASS exact Shelf + legacy release without cached hover, replacement refusal, Right return, deliberate two-cassette feed and common fit");
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}

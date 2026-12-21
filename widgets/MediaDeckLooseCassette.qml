@@ -25,6 +25,7 @@ PanelWindow {
     property bool warm: false
     property bool mountedMiddleClick: false
     property bool mountedGestureOnly: false
+    property bool mountedLeftClick: false
     property rect mountedGrip: Qt.rect(0,0,0,0)
     property rect heldGrip: Qt.rect(0,0,0,0)
     signal mountedPressed(point pointer, int button)
@@ -179,7 +180,7 @@ PanelWindow {
         id: mountedPointer
         x: window.effectiveMountedGrip.x; y: window.effectiveMountedGrip.y
         width: window.effectiveMountedGrip.width; height: window.effectiveMountedGrip.height
-        acceptedButtons: (window.mountedGestureOnly ? Qt.NoButton : Qt.LeftButton) | Qt.RightButton
+        acceptedButtons: (!window.mountedGestureOnly || window.mountedLeftClick ? Qt.LeftButton : Qt.NoButton) | Qt.RightButton
             | (window.mountedMiddleClick ? Qt.MiddleButton : Qt.NoButton)
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -192,13 +193,14 @@ PanelWindow {
             window.mountedPressed(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
         }
         onPositionChanged: mouse => {
-            if (window.mountedMiddleClick && Math.hypot(mouse.x-gestureStart.x,mouse.y-gestureStart.y)>6)
+            if ((window.mountedMiddleClick || window.mountedGestureOnly) && Math.hypot(mouse.x-gestureStart.x,mouse.y-gestureStart.y)>6)
                 gestureMoved=true;
-            if (pressedButtons & Qt.LeftButton)
+            if (!window.mountedGestureOnly && (pressedButtons & Qt.LeftButton))
                 window.mountedMoved(mapToItem(window.contentItem,mouse.x,mouse.y));
         }
         onReleased: mouse => {
-            if (!window.mountedMiddleClick || mouse.button===Qt.LeftButton || !gestureMoved)
+            if (window.mountedGestureOnly ? !gestureMoved
+                    : (!window.mountedMiddleClick || mouse.button===Qt.LeftButton || !gestureMoved))
                 window.mountedReleased(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
             else window.mountedCanceled();
             window.heldGrip = Qt.rect(0,0,0,0);

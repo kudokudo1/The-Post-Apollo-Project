@@ -7472,10 +7472,6 @@ PanelWindow {
         if (fromLoose) {
             px7LooseTape.acceptsSeat=false;
             px7LooseTape.mountedProjection=true;
-            const left=(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-object.width)/2;
-            px7Cassette.projection=Qt.rect(left,px7Cassette.looseGap-px7Cassette.catchDepth,object.width,object.height);
-            px7Cassette.projectedTape=object;
-            px7Cassette.projectionActive=true;
             px7Cassette.projectionAtMouth=false;
         }
         return verifyPx7MagazineStage(staged,false);
@@ -7502,7 +7498,7 @@ PanelWindow {
     }
     function finishPx7MouthAction(object, button) {
         if (!object || object!==px7MouthActionReceipt || !recorderFullTapeRoom) return false;
-        if (button===Qt.MiddleButton) {
+        if (button===(px7MagazineStage ? Qt.LeftButton : Qt.MiddleButton)) {
             if (!px7MouthCanFeed) return false;
             if (px7MagazineStage) return verifyPx7MagazineStage(px7MagazineStage,true);
             if (px7CassetteAtMouth && px7Cassette.stage===1) {
@@ -7625,6 +7621,7 @@ PanelWindow {
     }
     function projectPx7LooseTape() {
         const object = px7LooseTape.token;
+        if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,object,false)) {
             bayCassettePreview=null;
             px7LooseTape.acceptsSeat=false;
@@ -7650,6 +7647,7 @@ PanelWindow {
     }
     function finishPx7LooseTape(commit) {
         const object = px7LooseTape.token;
+        if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
         if (commit && object && px7MagazineLooseApproach(object)) {
@@ -7674,12 +7672,16 @@ PanelWindow {
         desktopSaveEnabled:desktopMedia.canSave("cassette",px7LooseTape,token)
         onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
         warm: deck.recorderFullTapeRoom
-        mountedMiddleClick: true
+        mountedMiddleClick: !deck.px7MagazineStage
+        mountedLeftClick: !!deck.px7MagazineStage
+        mountedAccessibleName: mountedLeftClick ? "Staged folder cassette. Left-click to feed or right-click to return."
+            : "PX-7 cassette. Pull to remove, middle-click to reseat, or right-click to eject."
+        property var pressedStageReceipt: null
         mountedGestureOnly: !!deck.px7MagazineStage
         mountedGrip: {
             if (!deck.recorderFullTapeRoom) return Qt.rect(0,0,0,0);
             if (deck.px7MagazineStage?.fromLoose) {
-                const r=px7Cassette.projection;
+                const r=px7Cassette.stagedLoosePose;
                 const top=Math.max(px7Cassette.mouthCover,r.y);
                 const p=deck.px7TapeScreenPoint(Qt.point(r.x,top));
                 return Qt.rect(p.x,p.y,r.width,Math.max(0,r.y+r.height-top));
@@ -7688,14 +7690,27 @@ PanelWindow {
             const p = deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
             return Qt.rect(p.x,p.y,px7Cassette.grip.width,px7Cassette.grip.height);
         }
-        onMountedPressed: (pointer,button) => px7Cassette.pressAt(deck.px7TapeLocal(pointer),button)
+        onMountedPressed: (pointer,button) => {
+            pressedStageReceipt=deck.px7MagazineStage?.object ?? null;
+            if (!pressedStageReceipt) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
+        }
         onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
         onMountedReleased: (pointer,button) => {
-            if (button===Qt.MiddleButton || (button===Qt.RightButton && deck.px7MagazineStage))
+            const staged=pressedStageReceipt;
+            pressedStageReceipt=null;
+            if (staged) {
+                if (deck.px7MagazineStage?.object===staged)
+                    deck.finishPx7MouthAction(staged,button);
+                return;
+            }
+            if (button===Qt.MiddleButton)
                 deck.finishPx7MouthAction(deck.px7MouthActionReceipt,button);
             else px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
         }
-        onMountedCanceled: px7Cassette.cancelGrab()
+        onMountedCanceled: {
+            if (!pressedStageReceipt) px7Cassette.cancelGrab();
+            pressedStageReceipt=null;
+        }
         onPoseDragged: deck.projectPx7LooseTape()
         onPoseReleased: commit => deck.finishPx7LooseTape(commit)
     }
@@ -7712,7 +7727,8 @@ PanelWindow {
             deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
         accessReady: deck.recorderFullTapeRoom
-        visible: (available || projectionActive) && deck.recorderControlsReady && bayFitScale > 0
+        stagedLooseTape: deck.px7MagazineStage?.fromLoose ? deck.px7MagazineStage.object : null
+        visible: (available || hasProjection) && deck.recorderControlsReady && bayFitScale > 0
         onStageRequested: object => {
             if (deck.stagePx7MagazineCassette(object,false)) return;
             awaitingFeed=false;
@@ -7787,9 +7803,10 @@ PanelWindow {
         z: 1.2
         preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage
         actionReceipt: deck.px7MouthActionReceipt
+        insertButton: deck.px7MagazineStage ? Qt.LeftButton : Qt.MiddleButton
         insertEnabled: deck.px7MouthCanFeed
         ejectEnabled: deck.px7MouthCanEject
-        actionLabel: insertEnabled ? "Insert staged cassette in PX-7" : "Eject cassette from PX-7"
+        actionLabel: insertEnabled ? "Feed PX-7 folder cassette" : "Eject cassette from PX-7"
         onActionRequested: (exact,button) => deck.finishPx7MouthAction(exact,button)
     }
 

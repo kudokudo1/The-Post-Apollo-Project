@@ -171,7 +171,7 @@ Item {
         return go(row.path,0);
     }
     function folderDetailText(row) {
-        if (!filesView) return "N//A";
+        if (!filesView) return "X//X";
         const key=Sizes.key(row);
         if (folderMeter.active && ((folderMeter.job && Sizes.key(folderMeter.job.item)===key)
                 || folderMeter.queue.some(item=>Sizes.key(item)===key))) return "…";
@@ -684,7 +684,7 @@ Item {
                         Layout.fillWidth:true
                         Layout.minimumWidth:0
                         text:root.canOpenFolder ? "FOLDER / "+root.selectedEntry?.name+" / "
-                            +(root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "N//A"))+" / "+root.folderDetailText(root.selectedEntry) : ""
+                            +(root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "X//X"))+" / "+root.folderDetailText(root.selectedEntry) : ""
                         textFormat:Text.PlainText
                         font.pixelSize: root.readable(11)
                         color:Colors.cyan
@@ -868,7 +868,7 @@ Item {
                                      : root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
                                     {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
                                 .concat(root.filesView || root.selectedEntry?.isDir ? [{label:root.selectedEntry?.isDir ? "FOLDER MODE" : "PERMISSIONS",
-                                    value:root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "N//A")}] : [])
+                                    value:root.selectedEntry?.permissions || (root.selectedEntry ? "X//X" : "X//X")}] : [])
                             delegate: ColumnLayout {
                                 required property var modelData
                                 Layout.fillWidth: true

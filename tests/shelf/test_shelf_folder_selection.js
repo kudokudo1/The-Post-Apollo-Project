@@ -46,7 +46,7 @@ assert.equal(c.folderDetailText(folder),"≥ 5 KiB");
 c.folderMeter={active:true,job:{item:folder},queue:[]};
 assert.equal(c.folderDetailText(folder),"…");
 c.filesView=false;
-assert.equal(c.folderDetailText(folder),"N//A");
+assert.equal(c.folderDetailText(folder),"X//X");
 assert.match(action,/property bool leftDoubleClickEnabled: false/);
 assert.match(action,/onDoubleClicked:[\s\S]+?mouseEvent\.accepted = false;[\s\S]+?actionButton\.leftDoubleClicked\(mouseEvent\)/);
 assert.match(src,/onWheel: event => \{ root\.folderClick=null; listingRail\.handleWheel\(event\); \}/);

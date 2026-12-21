@@ -67,8 +67,7 @@ function storageLabel(bytes) {
 }
 function resultLabel(result, compact=false) {
     if (compact) {
-        if (!result) return "N//A";
-        if (result.state !== "ready" && result.state !== "partial") return "X//X";
+        if (!result || (result.state !== "ready" && result.state !== "partial")) return "X//X";
         return (result.state === "partial" ? "≥ " : "") + storageLabel(result.bytes);
     }
     if (!result) return "NOT MEASURED";

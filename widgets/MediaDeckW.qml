@@ -8020,10 +8020,17 @@ PanelWindow {
             FrameAnimation {
                 id: reelPlaybackMotor
                 readonly property real mediaRate: recorderControls.item?.takePlaybackRate ?? 0
-                running: takeReel.visible && reelPointer.enabled && !reelPointer.pressed
-                    && !reelPointer.coasting && recorderControls.item?.playing === true
-                    && !recorderControls.item.scrubbing && Number.isFinite(mediaRate) && mediaRate > 0
-                onTriggered: reelPointer.applyTurn(Math.min(0.25, frameTime) * (Math.PI / 2) * mediaRate)
+                readonly property var transport: recorderControls.item
+                running: takeReel.visible && (reelPointer.enabled || reelTakeScreen.active)
+                    && !reelPointer.pressed && !reelPointer.coasting
+                    && transport?.playing === true && !!transport.playbackTake && !transport.scrubbing
+                    && Number.isFinite(mediaRate) && mediaRate > 0
+                onTriggered: {
+                    paintedPlaybackTake = transport.playbackTake;
+                    reelPointer.applyTurn(Math.min(0.25, frameTime) * (Math.PI / 2) * mediaRate);
+                }
+                // Preserve the last real take's angle when playback pauses or stops.
+                property string paintedPlaybackTake: ""
             }
 
             function applyTurn(arc) {
@@ -8168,8 +8175,14 @@ PanelWindow {
                 readonly property real hubRadius: width * 0.15 + 1
                 readonly property bool menuHubPressed: menuHub.pressed
                 readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
-                property real lensAngle: 0
+                readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
+                readonly property real lensAngle: playbackAngle + lensHandOffset
+                property real lensHandOffset: 0
                 property real lensVelocity: 0
+                readonly property real seatedDiscAngle: slide >= 1 && !!frontTake
+                    && frontTake === reelPlaybackMotor.paintedPlaybackTake
+                    && frontTake === takePort?.playbackTake ? playbackAngle : 0
+                onSeatedDiscAngleChanged: takeAnnulus.requestPaint()
                 readonly property color lensInk: frontDisc.pressed || lensCoast.running ? Colors.magenta
                     : frontDisc.containsMouse ? deck.externalHoverOrange : Colors.cyan
                 onLensAngleChanged: takeAnnulus.requestPaint()
@@ -8179,7 +8192,7 @@ PanelWindow {
                     interval: 16
                     repeat: true
                     onTriggered: {
-                        takeMenu.lensAngle += takeMenu.lensVelocity * interval / 1000;
+                        takeMenu.lensHandOffset = (takeMenu.lensHandOffset + takeMenu.lensVelocity * interval / 1000) % (2*Math.PI);
                         takeMenu.lensVelocity *= .90;
                         if (Math.abs(takeMenu.lensVelocity) < .08) stop();
                     }
@@ -8282,11 +8295,11 @@ PanelWindow {
                         const d=entry===takeMenu.dataStock ? takeMenu.fullDiameter : takeMenu.discDiameter;
                         ctx.save();
                         ctx.translate(x,y);
-                        ctx.rotate(tilt);
                         ctx.fillStyle = "#08040d";
                         ctx.beginPath();
                         ctx.arc(1,d*.035,d/2,0,Math.PI*2);
                         ctx.fill();
+                        ctx.rotate(tilt);
                         ctx.drawImage(art,-d/2,-d/2,d,d);
                         const number = takeMenu.discNumber(entry);
                         if (number > 0) {
@@ -8391,7 +8404,8 @@ PanelWindow {
                         const base=returning ? prior : entry;
                         if (base !== takeMenu.dataStock)
                             disc(ctx,takeMenu.dataStock,center,cy,0,.56);
-                        disc(ctx,base,center,cy,0,base===entry ? .08 : .19);
+                        disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
+                            base===entry ? .08 : .19);
                         if (prior && t<1) {
                             const lift=takeMenu.discDiameter*.10;
                             if (returning)
@@ -8536,7 +8550,7 @@ PanelWindow {
                         if (lastTime > 0) {
                             const raw = next-lastAngle;
                             const arc = Math.atan2(Math.sin(raw),Math.cos(raw));
-                            takeMenu.lensAngle = (takeMenu.lensAngle+arc) % (2*Math.PI);
+                            takeMenu.lensHandOffset = (takeMenu.lensHandOffset+arc) % (2*Math.PI);
                             const speed = Math.max(-14,Math.min(14,arc*1000/Math.max(12,now-lastTime)));
                             takeMenu.lensVelocity = .4*takeMenu.lensVelocity+.6*speed;
                         }

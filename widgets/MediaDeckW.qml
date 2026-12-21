@@ -6,6 +6,7 @@ import "ShelfMediaSlotPolicy.js" as ShelfTop
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
+import QtQuick.Effects as DomeEffects
 import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
@@ -10993,6 +10994,7 @@ PanelWindow {
                 }
                 onSurfaceProjectionChanged: {
                     glassSheet?.requestPaint();
+                    takeAnnulus?.requestPaint();
                     reelHubFeedback.requestPaint();
                 }
                 property var surfaceVelocity: DomeTrackball.home()
@@ -11475,6 +11477,7 @@ PanelWindow {
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);
                         ctx.clip();
+                        takeMenu.applySurfacePose(ctx,center);
                         // At rest all layers share the spindle center.
                         // Equal Mini discs disappear behind their neighbor;
                         // the wider Data disc can show its real outer rim.
@@ -11530,7 +11533,10 @@ PanelWindow {
                             }
                         }
                         ctx.restore();
-                        // Keep the spindle in the original fixed disc plane.
+                        // Clear the cap and draw the spindle on the same
+                        // projected carrier as the stacked media.
+                        ctx.save();
+                        takeMenu.applySurfacePose(ctx,center);
                         cutHub(ctx,center);
                         if (Math.abs(takeMenu.lidAngle) > .3) {
                             const seen=Math.min(1,Math.abs(takeMenu.lidAngle)/21);
@@ -11548,6 +11554,7 @@ PanelWindow {
                             ctx.fillStyle="#160e20";ctx.fill();
                             ctx.restore();
                         }
+                        ctx.restore();
                     }
                     function cutHub(ctx,center) {
                         ctx.beginPath();
@@ -11565,9 +11572,10 @@ PanelWindow {
                         ctx.arc(center,center,radius,0,Math.PI*2);
                         ctx.clip();
                         lensLabels(ctx,center,radius,false);
-                        // Light belongs to a single fixed glass cap, not to the
-                        // spinning labels. A low-frequency curved light-to-dark
-                        // falloff covers the face even when the well is empty.
+                        // The glass highlights travel with the projected sheet,
+                        // but its outer casing and recess stay fixed.
+                        ctx.save();
+                        takeMenu.applySurfacePose(ctx,center);
                         const glassView=takeMenu.insideGlassFacesViewer ? -1 : 1;
                         const domeX=center-radius*.37, domeY=center-radius*.47*glassView;
                         const dome=ctx.createRadialGradient(domeX,domeY,radius*.025,
@@ -11619,6 +11627,7 @@ PanelWindow {
                         glassReflection(-.20,-.56,-.34,.75,.27,.48);
                         glassReflection(.30,-.65,.23,.39,.17,.25);
                         glassReflection(.53,.55,-.54,.42,.17,.36);
+                        ctx.restore();
 
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the
@@ -11668,9 +11677,13 @@ PanelWindow {
                         ctx.strokeStyle = Qt.alpha(takeMenu.lensInk,lensLit ? .94 : .48);
                         ctx.lineWidth = 1;
                         ctx.stroke();
-                        // Add the emitted halo outside the lens clip; the
-                        // sharp letters remain underneath the glass.
+                        // Keep even the emitted halo inside the solid aperture.
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius,0,Math.PI*2);
+                        ctx.clip();
                         lensLabels(ctx,center,radius,true);
+                        ctx.restore();
                         // The reel cap owns its clearance. The separate
                         // reverse cap sits under the intact transmissive glass.
                         ctx.save();
@@ -11801,151 +11814,166 @@ PanelWindow {
                     function onHubHotChanged() { glassSheet.requestPaint(); }
                     function onHubDownChanged() { glassSheet.requestPaint(); }
                 }
-                Item {
-                    id: tapeRack
-                    objectName: "mediaDeckPx7TapeRack"
-                    anchors.fill: parent
-                    visible: deck.px7TapeRackView
-                    enabled: !takeMenu.tapeRackTurning
-                    transform: Scale { origin.y: takeMenu.height/2; yScale: takeMenu.carrierProjection }
-                    readonly property var selected: deck.px7MagazineSelection
-                    readonly property var sideSpines: deck.px7MagazineTapes.filter(tape => tape!==selected)
-                    MediaCassettePhysicalFace {
-                        id: selectedRackCassette
-                        objectName: "mediaDeckPx7RackSelectedCassette"
-                        physicalCassette: tapeRack.selected
-                        visible: !!physicalCassette
-                        transformOrigin: Item.TopLeft
-                        x: (parent.width-width*scale)/2
-                        y: parent.height*.185
-                        scale: width>0 ? parent.width*.45/width : 1
-                    }
-                    Rectangle {
-                        width: selectedRackCassette.width*selectedRackCassette.scale+6
-                        height: selectedRackCassette.height*selectedRackCassette.scale+6
-                        // Selected cassette scales from its top-left, not its center.
-                        x: selectedRackCassette.x-3
-                        y: selectedRackCassette.y-3
-                        visible: !!deck.px7PlaylistHover
-                        color: "transparent"
-                        border.color: Colors.cyan
-                        radius: 3
-                    }
-                    Rectangle {
-                        id: reverseCap
-                        objectName: "mediaDeckPx7TapeCarrierCap"
-                        anchors.centerIn: parent
-                        anchors.horizontalCenterOffset: takeMenu.surfaceProjection.x
-                        anchors.verticalCenterOffset: takeMenu.surfaceProjection.y
+                    Item {
+                        id: tapeRackAperture
+                        anchors.fill: parent
+                        visible: deck.px7TapeRackView
+                        layer.enabled: visible
+                        layer.effect: DomeEffects.MultiEffect {
+                            maskEnabled: true
+                            maskSource: tapeRackMask
+                        }
+                        Item {
+                            id: tapeRackMask
+                            anchors.fill: parent
+                            visible: false
+                            layer.enabled: true
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: takeReel.wellRadius*2
+                                height: width
+                                radius: width/2
+                                color: "white"
+                            }
+                        }
+                    Item {
+                        id: tapeRack
+                        objectName: "mediaDeckPx7TapeRack"
+                        anchors.fill: parent
+                        visible: deck.px7TapeRackView
+                        enabled: !takeMenu.tapeRackTurning
                         transform: Matrix4x4 {
                             matrix: {
-                                const m=takeMenu.surfaceProjection, x=reverseCap.width/2, y=reverseCap.height/2;
-                                return Qt.matrix4x4(m.a,m.c,0,x-m.a*x-m.c*y, m.b,m.d,0,y-m.b*x-m.d*y,
+                                const m=takeMenu.surfaceProjection, x=tapeRack.width/2, y=tapeRack.height/2;
+                                const projection=takeMenu.carrierProjection;
+                                return Qt.matrix4x4(m.a,m.c,0,x+m.x-m.a*x-m.c*y,
+                                    projection*m.b,projection*m.d,0,y+projection*(m.y-m.b*x-m.d*y),
                                     0,0,1,0, 0,0,0,1);
                             }
                         }
-                        width: parent.width*.14
-                        height: parent.height*.083
-                        radius: height*.4
-                        color: "#342b40"
-                        border.color: "#726780"
+                        readonly property var selected: deck.px7MagazineSelection
+                        readonly property var sideSpines: deck.px7MagazineTapes.filter(tape => tape!==selected)
+                        MediaCassettePhysicalFace {
+                            id: selectedRackCassette
+                            objectName: "mediaDeckPx7RackSelectedCassette"
+                            physicalCassette: tapeRack.selected
+                            visible: !!physicalCassette
+                            transformOrigin: Item.TopLeft
+                            x: (parent.width-width*scale)/2
+                            y: parent.height*.185
+                            scale: width>0 ? parent.width*.45/width : 1
+                        }
                         Rectangle {
+                            width: selectedRackCassette.width*selectedRackCassette.scale+6
+                            height: selectedRackCassette.height*selectedRackCassette.scale+6
+                            // Selected cassette scales from its top-left, not its center.
+                            x: selectedRackCassette.x-3
+                            y: selectedRackCassette.y-3
+                            visible: !!deck.px7PlaylistHover
+                            color: "transparent"
+                            border.color: Colors.cyan
+                            radius: 3
+                        }
+                        Canvas {
+                            id: reverseCap
+                            objectName: "mediaDeckPx7TapeCarrierCap"
                             anchors.fill: parent
-                            anchors.margins: 1
-                            anchors.bottomMargin: takeMenu.menuHubPressed ? 1 : 2
-                            radius: parent.radius-1
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: takeMenu.menuHubPressed ? "#70657f" : "#a293b0" }
-                                GradientStop { position: 1; color: "#50465f" }
+                            readonly property real phase: takeMenu.lensAngle
+                            readonly property real rise: reelHubFeedback.hubFaceOffset
+                            readonly property bool down: takeMenu.menuHubPressed
+                            onPhaseChanged: requestPaint()
+                            onRiseChanged: requestPaint()
+                            onDownChanged: requestPaint()
+                            onVisibleChanged: if (visible) requestPaint()
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            onPaint: {
+                                const ctx=getContext("2d");
+                                ctx.reset();
+                                if (width >= 15) takeReel.paintReelHub(ctx,width/2,phase,rise,down);
                             }
                         }
-                        Rectangle {
-                            width: parent.width*.37
-                            height: 1
-                            anchors.centerIn: parent
-                            radius: .5
-                            color: "#d9b498"
-                        }
-                    }
-                    ListView {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.559
-                        width: parent.width*.63
-                        height: parent.height*.069
-                        visible: !deck.px7PlaylistMessage
-                        clip: true
-                        model: deck.px7PlaylistRows
-                        delegate: Text {
-                            required property var modelData
-                            width: ListView.view.width
-                            height: Math.max(11,tapeRack.height*.061)
-                            text: modelData.label+(modelData.available ? "" : " // UNAVAILABLE")
-                            elide: Text.ElideRight
-                            color: modelData.available ? Colors.cyan : "#c79caa"
-                            font.pixelSize: Math.max(8,tapeRack.width*.047)
-                        }
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.561
-                        width: parent.width*.68
-                        visible: !!tapeRack.selected && (!!deck.px7PlaylistMessage || deck.px7PlaylistRows.length===0)
-                        text: deck.px7PlaylistMessage || (deck.px7PlaylistRows.length>0 ? "" : "DROP A SAVED WAV")
-                        color: Colors.cyan
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        font.pixelSize: Math.max(8,parent.width*.046)
-                    }
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.635
-                        spacing: 3
-                        Repeater {
-                            model: tapeRack.sideSpines
-                            delegate: ActionButton {
+                        ListView {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height*.559
+                            width: parent.width*.63
+                            height: parent.height*.069
+                            visible: !deck.px7PlaylistMessage
+                            clip: true
+                            model: deck.px7PlaylistRows
+                            delegate: Text {
                                 required property var modelData
-                                width: Math.min(48,(tapeRack.width*.61-9)/Math.max(1,tapeRack.sideSpines.length))
-                                height: Math.max(12,Math.round(tapeRack.height*.075))
-                                label: modelData.label.length>8 ? modelData.label.slice(0,7)+"…" : modelData.label
-                                contentPadding: 0
-                                labelPixelSize: 8
-                                Accessible.name: "Show cassette "+modelData.label
-                                Accessible.role: Accessible.Button
-                                Accessible.onPressAction: deck.selectPx7MagazineTape(modelData.id)
-                                onLeftClicked: deck.selectPx7MagazineTape(modelData.id)
+                                width: ListView.view.width
+                                height: Math.max(11,tapeRack.height*.061)
+                                text: modelData.label+(modelData.available ? "" : " // UNAVAILABLE")
+                                elide: Text.ElideRight
+                                color: modelData.available ? Colors.cyan : "#c79caa"
+                                font.pixelSize: Math.max(8,tapeRack.width*.047)
                             }
                         }
-                    }
-                    Item {
-                        id: tapeRackTitle
-                        objectName: "mediaDeckPx7RackCurvedTitle"
-                        width: parent.width*.66
-                        height: takeCaptionInk.font.pixelSize
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.11
-                        readonly property string caption: tapeRack.selected?.label ?? "NO CASSETTES STORED"
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: caption
-                        onCaptionChanged: glassSheet.requestPaint()
-                    }
-                    ActionButton {
-                        objectName: "mediaDeckPx7PrepareLibraryCassette"
-                        visible: deck.canPreparePx7LibraryTape()
-                        width: parent.width*.52
-                        height: Math.max(15,parent.height*.083)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.82
-                        label: "LOAD LIBRARY TAPE"
-                        labelPixelSize: Math.max(8,parent.width*.049)
-                        contentPadding: 0
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Present verified current Library folder as a cassette to insert"
-                        Accessible.onPressAction: deck.preparePx7LibraryTape()
-                        onLeftClicked: deck.preparePx7LibraryTape()
-                    }
-                    WheelHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: event => event.accepted=deck.px7MagazineNext(event.angleDelta.y>0?-1:1)
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height*.561
+                            width: parent.width*.68
+                            visible: !!tapeRack.selected && (!!deck.px7PlaylistMessage || deck.px7PlaylistRows.length===0)
+                            text: deck.px7PlaylistMessage || (deck.px7PlaylistRows.length>0 ? "" : "DROP A SAVED WAV")
+                            color: Colors.cyan
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            font.pixelSize: Math.max(8,parent.width*.046)
+                        }
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height*.635
+                            spacing: 3
+                            Repeater {
+                                model: tapeRack.sideSpines
+                                delegate: ActionButton {
+                                    required property var modelData
+                                    width: Math.min(48,(tapeRack.width*.61-9)/Math.max(1,tapeRack.sideSpines.length))
+                                    height: Math.max(12,Math.round(tapeRack.height*.075))
+                                    label: modelData.label.length>8 ? modelData.label.slice(0,7)+"…" : modelData.label
+                                    contentPadding: 0
+                                    labelPixelSize: 8
+                                    Accessible.name: "Show cassette "+modelData.label
+                                    Accessible.role: Accessible.Button
+                                    Accessible.onPressAction: deck.selectPx7MagazineTape(modelData.id)
+                                    onLeftClicked: deck.selectPx7MagazineTape(modelData.id)
+                                }
+                            }
+                        }
+                        Item {
+                            id: tapeRackTitle
+                            objectName: "mediaDeckPx7RackCurvedTitle"
+                            width: parent.width*.66
+                            height: takeCaptionInk.font.pixelSize
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height*.11
+                            readonly property string caption: tapeRack.selected?.label ?? "NO CASSETTES STORED"
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: caption
+                            onCaptionChanged: glassSheet.requestPaint()
+                        }
+                        ActionButton {
+                            objectName: "mediaDeckPx7PrepareLibraryCassette"
+                            visible: deck.canPreparePx7LibraryTape()
+                            width: parent.width*.52
+                            height: Math.max(15,parent.height*.083)
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height*.82
+                            label: "LOAD LIBRARY TAPE"
+                            labelPixelSize: Math.max(8,parent.width*.049)
+                            contentPadding: 0
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Present verified current Library folder as a cassette to insert"
+                            Accessible.onPressAction: deck.preparePx7LibraryTape()
+                            onLeftClicked: deck.preparePx7LibraryTape()
+                        }
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: event => event.accepted=deck.px7MagazineNext(event.angleDelta.y>0?-1:1)
+                        }
                     }
                 }
                 // The carrier still has a thin edge at ninety degrees.

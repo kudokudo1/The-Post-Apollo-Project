@@ -28,6 +28,21 @@ Image {
         color: "#fff0c7"
         font.pixelSize: Math.max(1, Math.round(art.paintedWidth * (4.5 / 121)))
     }
+    Text {
+        objectName: "mediaFormatDvdSize"
+        readonly property string sizeInk: Formats.fileSizeLabel(art.fileSizeBytes)
+        visible: art.detailed && art.format === "mp4" && art.status === Image.Ready
+            && art.paintedWidth > 0 && sizeInk.length > 0
+        // Preserve the former DVD capacity print coordinates (SVG 99,71).
+        x: (art.width - art.paintedWidth) / 2 + art.paintedWidth * (95.5 / 121) - width / 2
+        y: (art.height - art.paintedHeight) / 2 + art.paintedHeight * (67.5 / 121) - baselineOffset
+        text: sizeInk
+        textFormat: Text.PlainText
+        color: "#56415e"
+        font.family: "Georgia"
+        font.italic: true
+        font.pixelSize: Math.max(1, Math.round(art.paintedWidth * (6.2 / 121)))
+    }
     Accessible.role: Accessible.Graphic
     Accessible.name: format.toUpperCase() + " media"
 }

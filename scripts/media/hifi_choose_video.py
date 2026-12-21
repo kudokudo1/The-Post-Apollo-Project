@@ -25,6 +25,7 @@ def exact(path):
     finally:
         os.close(fd)
     return {"path": str(target), "uri": target.as_uri(), "name": target.name,
+            "fileSizeBytes": info.st_size,
             "identity": ":".join(str(x) for x in (info.st_dev, info.st_ino, info.st_size,
                                                       info.st_mtime_ns, info.st_ctime_ns))}
 

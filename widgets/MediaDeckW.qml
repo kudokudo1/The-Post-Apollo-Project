@@ -8594,7 +8594,7 @@ PanelWindow {
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayHdmiPort()])
-            .concat(deck.trayRcaPorts())
+            .concat(deck.trayRcaPorts(), deck.opticalRcaPorts())
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8606,6 +8606,20 @@ PanelWindow {
         }
     }
     readonly property var trayRcaChannels: ["right", "video", "left"]
+    // Optical receives red/right and white/left audio. Yellow remains
+    // reserved for composite video; no PX-9 video input is exposed here.
+    readonly property var opticalRcaChannels: ["right", "left"]
+    function opticalRcaPorts() {
+        return opticalRcaChannels.map((channel,index) => {
+            const socket = opticalRcaSockets?.itemAt(index);
+            const point = socket?.visible
+                ? outputSocketPoint(socket,socket.contactCenter.x,socket.contactCenter.y) : null;
+            const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
+                && point.x < screen.width && point.y < screen.height;
+            return {key:"optical:rca:"+channel,kind:"rca:"+channel,role:"in",visible:exposed,
+                seat:point ?? Qt.point(-1,-1),angle:-90};
+        });
+    }
     function trayRcaPorts() {
         return trayRcaChannels.map((channel,index) => {
             const socket = rcaBank.socketAt(index);
@@ -13613,6 +13627,26 @@ PanelWindow {
                 visible: opticalMotion.ready
                 deviceLabel: "Optical sidecar"
                 x: 15; y: .15
+            }
+            Repeater {
+                id: opticalRcaSockets
+                model: deck.opticalRcaChannels
+                delegate: MediaDeckRcaConnector {
+                    required property int index
+                    required property string modelData
+                    channel: modelData
+                    parent: opticalAccessoryMount
+                    objectName: "mediaDeckOpticalRca-" + channel
+                    width: opticalLineOut.width
+                    height: opticalLineOut.height
+                    readonly property real pitch: Math.max(24, 29 * deck.sharedJackScale)
+                    x: opticalLineOut.x + (opticalLineOut.width - width) / 2
+                    y: opticalLineOut.y - (2 - index) * pitch
+                    rotation: -90
+                    visible: opticalLineOut.visible && !deck.opticalDetached
+                        && opticalLineOut.y - 2 * pitch >= width / 2 + 5
+                    Accessible.description: "PX-9 audio RCA input; visual fit only"
+                }
             }
             MediaDeckJackSocket {
                 id: opticalLineOut

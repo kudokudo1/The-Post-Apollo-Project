@@ -121,10 +121,10 @@ Item {
             && Disc.isDataPlay(portable.token)
             && Disc.entrance(portable.token,portable.pose,opticalPortOnOutput);
     }
-    function returnOptical(cart, mouth, exit) {
+    function returnOptical(cart, mouth, exit, stagedY) {
         if (!Disc.isDataPlay(cart)) return false;
         const x=mouth.x-cart.width/2;
-        return portable.park(cart,Qt.point(x,exit),Qt.point(x,mouth.y-cart.height+5));
+        return portable.park(cart,Qt.point(x,exit),Qt.point(x,Number.isFinite(stagedY) ? stagedY : mouth.y-cart.height+5));
     }
     function canSeat() {
         return ready && mechanismClear && transportIdle && !pending && !loaded

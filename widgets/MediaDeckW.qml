@@ -14303,6 +14303,7 @@ PanelWindow {
                 borderOpacity: 0.68
 
                 MediaCassetteFixedSurround {
+                    id: cassetteSurround
                     // Fit inside the original black crease, below both
                     // moving doors and over only the exposed outer trench.
                     x: -cassetteSection.leftInset + 2
@@ -14338,6 +14339,7 @@ PanelWindow {
                         flatPane: true
                         flatPaneWidth: loadedMp3Cassette.laneWidth
                         squarePane: true
+                        squareCoverSeal: cassetteSurround.seal
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         physicalCassette: deck.physicalTapeA
@@ -14362,6 +14364,7 @@ PanelWindow {
                     rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                     flatPaneWidth: loadedMp3Cassette.laneWidth
                     squarePane: true
+                    squareCoverSeal: cassetteSurround.seal
                     material: deck.housingMaterial
                     ink: Colors.cyan
                     onEjectPhysicalCassette: exact => deck.ejectBayCassette("B",exact)

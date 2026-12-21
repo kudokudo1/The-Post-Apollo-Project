@@ -14,6 +14,8 @@ Item {
     property bool sideLeverDown: false
     readonly property rect sideTabInput: Qt.rect(sideTab.x * face.scale, sideTab.y * face.scale,
         sideTab.width * face.scale, sideTab.height * face.scale)
+    readonly property rect nativeMoveGrip: Qt.rect(readout.x * face.scale, readout.y * face.scale,
+        readout.width * face.scale, readout.height * face.scale)
     readonly property int whiteCount: 14
     readonly property real chassisExtension: 30 * face.scale
     readonly property real sideTabOverhang: (sideTab.x + sideTab.width - face.width) * face.scale
@@ -170,6 +172,7 @@ Item {
             }
         }
         Item {
+            id: readout
             objectName: "mediaDeckKeyboardScreen"
             x: face.gx(4)+1; y: face.gy(0)+1; width: face.cellWidth*4-2; height: face.cellHeight*2-2
             PlasticEngravedInset {

@@ -10,6 +10,7 @@ Item {
     readonly property var tracks: ["1", "2", "3", "4"]
     property int selectedMode: 0
     property int selectedTrack: 0
+    readonly property rect nativeMoveGrip: Qt.rect(badge.x,badge.y,badge.width,badge.height)
 
     MediaDeckAnodizedFace {
         anchors.fill: parent
@@ -17,6 +18,7 @@ Item {
     }
 
     ShelfEngravedText {
+        id: badge
         x: 12; y: 5
         width: 48; height: 19
         text: "PX-2"

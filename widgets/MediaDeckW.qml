@@ -8241,7 +8241,7 @@ PanelWindow {
         hoverEnabled: true
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         property string ejectEntry: ""
         property var ejectReceipt: null
         onPressed: mouse => {
@@ -8267,13 +8267,24 @@ PanelWindow {
         }
         onCanceled: {ejectEntry="";ejectReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
+        Accessible.description: "Middle-click to move the glass lid; Menu key or Shift+F10 switches the media view."
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                if (!event.isAutoRepeat) lidOwner.rollCarrier();
+                event.accepted=true;
+            }
+        }
         Accessible.onPressAction: lidOwner.closeMenu()
         Keys.onReturnPressed: lidOwner.closeMenu()
         Keys.onSpacePressed: lidOwner.closeMenu()
         onClicked: mouse => {
-            if (mouse.button===Qt.RightButton) {
-                if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
-                else if (!latchCanceled) lidOwner.ejectFront(ejectEntry);
+            if (mouse.button===Qt.MiddleButton) {
+                if (!latchHandled && !latchCanceled && lidOwner.glassSettled) lidOwner.toggleLidFromCap();
+            } else if (mouse.button===Qt.RightButton) {
+                if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
+                else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
+                else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry);
+                else if (!latchCanceled && !lidOwner.frontEntry && !deck.px7TopSeat) lidOwner.rollCarrier();
                 ejectEntry="";
                 ejectReceipt=null;
             } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
@@ -10734,23 +10745,52 @@ PanelWindow {
                     color: "#3c3046"
                     border.color: "#6b5b75"
                 }
-                ActionButton {
-                    id: tapeRackToggle
-                    objectName: "mediaDeckPx7TapeRackToggle"
-                    z: 2
-                    visible: !takeMenu.lidRaised && takeMenu.glassSettled && !takeReel.presentationBusy
-                    x: (parent.width-width)/2
-                    y: parent.height*.04
-                    width: parent.width*.28
-                    height: Math.max(14,parent.height*.08)
-                    contentPadding: 0
-                    available: !takeMenu.tapeRackTurning
-                    label: deck.px7TapeRackView ? "DISCS" : "TAPES"
-                    labelPixelSize: Math.max(8,parent.width*.056)
-                    Accessible.role: Accessible.Button
-                    Accessible.name: deck.px7TapeRackView ? "Show discs in PX-7" : "Show cassette magazine in PX-7"
-                    Accessible.onPressAction: takeMenu.rollCarrier()
-                    onLeftClicked: takeMenu.rollCarrier()
+                // Left/drag interactions still belong to their existing media
+                // surfaces. Right/middle gestures belong to the closed glass,
+                // with an exact visible disc taking priority over the carrier.
+                MouseArea {
+                    id: domeGestures
+                    objectName: "mediaDeckRecorderDomeGestures"
+                    parent: hingedCover
+                    anchors.fill: parent
+                    z: 1
+                    enabled: (!takeMenu.lidRaised && takeMenu.glassSettled && !takeMenu.closeStackPending
+                        && !takeMenu.tapeReelBusy()) || pressed
+                    acceptedButtons: Qt.RightButton | Qt.MiddleButton
+                    property point start
+                    property string pressedEntry: ""
+                    property var pressedReceipt: null
+                    property bool startedOnDisc: false
+                    property bool moved: false
+                    function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
+                    function onDisc() {
+                        if (deck.px7TapeRackView || deck.px7TopEmpty) return false;
+                        const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
+                        return !!disc && radial(start) <= disc.diameter/2;
+                    }
+                    containmentMask: QtObject {
+                        function contains(point: point): bool {
+                            const r=domeGestures.radial(point);
+                            return r > takeMenu.hubRadius && r <= domeGestures.width/2-.6;
+                        }
+                    }
+                    onPressed: mouse => {
+                        start=Qt.point(mouse.x,mouse.y);
+                        moved=false;
+                        startedOnDisc=onDisc();
+                        pressedReceipt=deck.px7TopSeat;
+                        pressedEntry=takeMenu.frontEntry;
+                    }
+                    onPositionChanged: mouse => {
+                        if (pressed && Math.hypot(mouse.x-start.x,mouse.y-start.y)>5) moved=true;
+                    }
+                    onClicked: mouse => {
+                        if (moved || !takeMenu.glassSettled || takeMenu.lidRaised || takeMenu.tapeReelBusy()) return;
+                        if (mouse.button===Qt.MiddleButton) takeMenu.toggleLidFromCap();
+                        else if (!startedOnDisc) takeMenu.rollCarrier();
+                        else if (pressedReceipt) takeMenu.ejectSeatedExact(pressedReceipt);
+                        else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry);
+                    }
                 }
                 MouseArea {
                     id: frontDisc

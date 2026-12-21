@@ -705,16 +705,24 @@ Item {
             x: bay.spindleCenter.x - width / 2; y: bay.spindleCenter.y - height / 2
             width: bay.centerPinDiameter; height: width
             radius: width / 2
-            // The fixed pilot is the same metal as the spring catches.
-            // Only the outer locking collar retracts around it.
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#a19ca6" }
-                GradientStop { position: .48; color: "#797481" }
-                GradientStop { position: 1; color: "#4c4754" }
-            }
-            border.width: .55 + bay.hubRetract * .15
-            border.color: "#332d3b"
+            // The black seat does not travel with the outer locking
+            // collar; a separate-looking silver center is its fixed tip.
+            color: "#09080b"
+            border.width: bay.hubRetract * .7
+            border.color: "#81788a"
             z: 2
+            Rectangle {
+                objectName: "mediaDeckOpticalMetalPilotTip"
+                anchors.centerIn: parent
+                width: parent.width*.63; height: width
+                radius: width/2
+                border.width: .4; border.color: "#6d6575"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#c6c2cd" }
+                    GradientStop { position: .48; color: "#97919f" }
+                    GradientStop { position: 1; color: "#625b6c" }
+                }
+            }
         }
     }
 }

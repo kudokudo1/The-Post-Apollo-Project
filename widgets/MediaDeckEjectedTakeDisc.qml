@@ -11,8 +11,17 @@ PanelWindow {
     property var disc: null
     property var output: null
     property var parkedOutput: null
-    screen: parkedOutput
-    visible: !!disc && !!parkedOutput
+    // Arm only the actual seated face. Keeping this Wayland surface for both
+    // poses avoids losing the implicit grab at the ownership handoff.
+    property var mounted: null // {ticket, rect} in actual output coordinates
+    property var liftRequested: null
+    property var heldMount: null
+    property point liftDown
+    property point liftPointer
+    property bool liftSent: false
+    readonly property var mountGrip: heldMount ?? (!disc ? mounted : null)
+    screen: disc ? parkedOutput : (mountGrip ? output : null)
+    visible: (!!disc && !!parkedOutput) || (!!mountGrip && !!output)
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     focusable: false
@@ -21,6 +30,8 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     property bool inDiscTransfer: false
+    readonly property bool empty: !disc && !discGrip.pressed && !inDiscTransfer
+    signal startLift(string ticket)
     signal discMoved(var disc, point pointer)
     signal discReleased(var disc, point pointer)
     function retireExact(expected) {
@@ -51,6 +62,62 @@ PanelWindow {
         return true;
     }
 
+    function launchOptical(receipt, position) {
+        if (!empty || !receipt || !position?.output || !["dvd", "library", "take"].includes(receipt.kind))
+            return false;
+        const output = position.output;
+        const d = position.diameter, x = position.toX, y = position.y;
+        if (![d, x, y, position.fromX].every(Number.isFinite)
+                || d < 32 || x < 0 || y < 0 || x+d > output.width || y+d > output.height)
+            return false;
+        discFall.stop();
+        discSlide.stop();
+        parkedOutput = output;
+        token.width = d;
+        token.x = position.fromX;
+        token.y = y;
+        disc = receipt;
+        discSlide.from = position.fromX;
+        discSlide.to = x;
+        discSlide.start();
+        return true;
+    }
+
+    function launchOpticalLift(receipt, position) {
+        if (!empty || !receipt || !position?.output || position.output !== output)
+            return false;
+        const d = position.diameter;
+        if (!Number.isFinite(d) || d < 32 || d > output.width || d > output.height)
+            return false;
+        discFall.stop();
+        discSlide.stop();
+        parkedOutput = output;
+        token.width = d;
+        moveLiftDisc();
+        disc = receipt;
+        return true;
+    }
+    function moveLiftDisc() {
+        if (!output || !parkedOutput) return;
+        token.x = Math.max(0,Math.min(output.width-token.width,
+            liftPointer.x + liftRequested.rect.x - liftDown.x));
+        token.y = Math.max(0,Math.min(output.height-token.height,
+            liftPointer.y + liftRequested.rect.y - liftDown.y));
+    }
+    function resolveLift(receipt, position) {
+        if (!liftRequested) return false;
+        const placed = launchOpticalLift(receipt,position);
+        if (!liftGrip.pressed) liftRequested = null;
+        return placed;
+    }
+    function refuseLift() { if (!disc) liftRequested = null; }
+
+    NumberAnimation {
+        id: discSlide
+        target: token; property: "x"; duration: 240
+        easing.type: Easing.OutCubic
+    }
+
     NumberAnimation {
         id: discFall
         target: token; property: "y"; duration: 195
@@ -64,10 +131,15 @@ PanelWindow {
         required property real bottomFraction
         readonly property real inner: Math.max(Math.abs(topFraction-.5),Math.abs(bottomFraction-.5))
         readonly property real half: Math.sqrt(Math.max(0,.25-inner*inner))
-        x: Math.ceil(token.x + token.width*(.5-half))
-        y: Math.ceil(token.y + token.width*topFraction)
-        width: layer.visible && (!layer.inDiscTransfer || discGrip.pressed) ? Math.floor(token.width*(2*half)) : 0
-        height: layer.visible && (!layer.inDiscTransfer || discGrip.pressed) ? Math.ceil(token.width*(bottomFraction-topFraction))+1 : 0
+        property bool forMount: false
+        readonly property rect face: forMount ? (layer.mountGrip?.rect ?? Qt.rect(0,0,0,0))
+            : Qt.rect(token.x,token.y,token.width,token.height)
+        readonly property bool enabledForFace: layer.visible && (forMount ? !!layer.mountGrip
+            : !!layer.disc && (!layer.inDiscTransfer || discGrip.pressed))
+        x: Math.ceil(face.x + face.width*(.5-half))
+        y: Math.ceil(face.y + face.height*topFraction)
+        width: enabledForFace ? Math.floor(face.width*(2*half)) : 0
+        height: enabledForFace ? Math.ceil(face.height*(bottomFraction-topFraction))+1 : 0
         intersection: Intersection.Combine
     }
     mask: Region {
@@ -77,6 +149,56 @@ PanelWindow {
         DiscInputBand { topFraction: .5; bottomFraction: .69 }
         DiscInputBand { topFraction: .69; bottomFraction: .84 }
         DiscInputBand { topFraction: .84; bottomFraction: .975 }
+        DiscInputBand { forMount: true; topFraction: .025; bottomFraction: .16 }
+        DiscInputBand { forMount: true; topFraction: .16; bottomFraction: .31 }
+        DiscInputBand { forMount: true; topFraction: .31; bottomFraction: .5 }
+        DiscInputBand { forMount: true; topFraction: .5; bottomFraction: .69 }
+        DiscInputBand { forMount: true; topFraction: .69; bottomFraction: .84 }
+        DiscInputBand { forMount: true; topFraction: .84; bottomFraction: .975 }
+    }
+
+    MouseArea {
+        id: liftGrip
+        readonly property rect area: layer.mountGrip?.rect ?? Qt.rect(0,0,0,0)
+        x: area.x; y: area.y; width: area.width; height: area.height
+        z: 1
+        enabled: !!layer.mountGrip
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        Accessible.name: "Pull the seated Optical disc off the spindle"
+        function pointer(mouse) { return mapToItem(layer.contentItem,mouse.x,mouse.y); }
+        onPressed: mouse => {
+            layer.heldMount = layer.mounted;
+            layer.liftDown = layer.liftPointer = pointer(mouse);
+            layer.liftSent = false;
+        }
+        onPositionChanged: mouse => {
+            if (!pressed || !layer.heldMount) return;
+            layer.liftPointer = pointer(mouse);
+            const dx = layer.liftPointer.x-layer.liftDown.x, dy = layer.liftPointer.y-layer.liftDown.y;
+            const limit = Math.max(9,Qt.styleHints?.startDragDistance ?? 9);
+            if (!layer.liftSent && dx*dx + dy*dy >= limit*limit) {
+                layer.liftSent = true;
+                layer.liftRequested = layer.heldMount;
+                layer.startLift(layer.heldMount.ticket);
+            }
+            if (layer.disc && layer.liftRequested) layer.moveLiftDisc();
+        }
+        onReleased: mouse => {
+            layer.liftPointer = pointer(mouse);
+            if (layer.disc && layer.liftRequested) {
+                layer.moveLiftDisc();
+                layer.liftRequested = null;
+            }
+            // This first release parks the newly freed disc. Only a new grab
+            // can reinsert it; a near-spindle release cannot immediately undo it.
+            layer.heldMount = null;
+        }
+        onCanceled: {
+            if (layer.disc) layer.liftRequested = null;
+            layer.heldMount = null;
+        }
     }
 
     Item {
@@ -84,7 +206,7 @@ PanelWindow {
         objectName: "mediaDeckDesktopTakeToken"
         width: 0
         height: width
-        opacity: layer.inDiscTransfer ? 0 : 1
+        opacity: !layer.disc || layer.inDiscTransfer ? 0 : 1
         MediaDiscUndersideLip {
             objectName: "mediaDeckDesktopTakeUnderside"
             anchors.fill: parent
@@ -94,6 +216,7 @@ PanelWindow {
             objectName: "mediaDeckDesktopTakeArtwork"
             readonly property int printPixels: layer.disc?.kind === "take" ? 480
                 : layer.disc?.kind === "data-cdr" ? 360 : 300
+            visible: !!layer.disc?.artwork
             anchors.fill: parent
             source: layer.disc?.artwork ?? ""
             fillMode: Image.PreserveAspectFit
@@ -102,6 +225,13 @@ PanelWindow {
             sourceSize: Qt.size(printPixels,printPixels)
             smooth: true
             mipmap: true
+        }
+        MediaFormatIcon {
+            anchors.fill: parent
+            visible: !!layer.disc?.name && !layer.disc?.artwork
+            detailed: true
+            fileName: layer.disc?.name ?? ""
+            fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
         }
         Text {
             objectName: "mediaDeckDesktopTakePrint"
@@ -127,7 +257,7 @@ PanelWindow {
             hoverEnabled: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
-            onPressed: discFall.stop()
+            onPressed: { discFall.stop(); discSlide.stop(); }
             onPositionChanged: mouse => {
                 if (pressedButtons & Qt.LeftButton)
                     layer.discMoved(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));

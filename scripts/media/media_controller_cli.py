@@ -95,6 +95,7 @@ def main() -> int:
         sub.add_argument("uri", help="Exact source-qualified media ID returned by search")
         sub.add_argument("--source", choices=["local-mpd", "youtube", "direct-stream", "radio-browser"], default="local-mpd")
     load = subs.add_parser("load")
+    exact_target(load)
     load.add_argument("--client", default="default", help="Radio selection scope")
     load.add_argument("--uri", default=None,
                       help="Exact MPD library file or approved HTTPS stream URL; otherwise selected media")
@@ -155,7 +156,7 @@ def main() -> int:
             parser.error("Expected controller owner and generation must be supplied together")
         data["expectedController"] = {
             "ownerEpoch": args.expect_owner_epoch, "generation": args.expect_generation}
-    if op in ("play", "pause", "stop", "seek_relative") and any(x is not None for x in
+    if (op in ("play", "pause", "stop", "seek_relative") or (op == "load" and args.optical_seat)) and any(x is not None for x in
                             (args.expect_queue_id, args.expect_stage_id, args.expect_source, args.expect_media_id)):
         if not (args.expect_queue_id or args.expect_stage_id) or not args.expect_source or not args.expect_media_id:
             parser.error("Expected target requires exact queue or stage ID, source and media ID")

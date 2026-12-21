@@ -330,10 +330,12 @@ Item {
             contentGlowIdleOpacity: lit ? (restartWarning ? 0.74 : 0.50) : 0
             contentGlowHoverOpacity: restartWarning ? 0.83 : 0.64
             Accessible.role: Accessible.Button
-            Accessible.name: bay.deckHost.radioRecoveryMode
+            Accessible.name: bay.deckHost.opticalEjectFocus ? "Eject Optical disc to the right"
+                : bay.deckHost.radioRecoveryMode
                 ? (bay.deckHost.radioRecoveryArmed ? "Confirm restart Hi-Fi Radio" : "Restart Hi-Fi Radio")
                 : bay.deckHost.libraryPlayerNeedsUpdate ? "Update idle Library player" : "Eject idle Library player"
-            Accessible.description: bay.deckHost.radioRecoveryMode
+            Accessible.description: bay.deckHost.opticalEjectFocus ? "Stop and place only the seated Optical disc on this display"
+                : bay.deckHost.radioRecoveryMode
                 ? "Press twice to restart only Radio and stop its current station; Library is unchanged"
                 : bay.deckHost.hifiEjectStatus || "Only available for a verified idle older player"
             onTriggered: mouseEvent => {

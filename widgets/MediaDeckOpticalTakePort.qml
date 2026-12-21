@@ -12,12 +12,16 @@ Scope {
     property var deferred: null
     readonly property bool busy: command.running && command.action !== "status"
     signal seatResolved(var disc, bool accepted)
+    signal ejectResolved(var disc, bool accepted)
 
     onPeerChanged: {
+        const exact = media;
+        const abandoned = deferred?.action === "eject";
         deferred = null;
         if (!media) return;
         ticket = null;
         media = null;
+        if (abandoned) ejectResolved(exact,false);
         state = "stop";
         notice = "OPTICAL OWNER CHANGED";
     }
@@ -34,7 +38,7 @@ Scope {
         if (action === "seat" ? !!media || !args.uri || !args.identity : !ticket) return false;
         command.action = action;
         command.peer = peer;
-        command.disc = disc;
+        command.disc = action === "eject" ? media : disc;
         if (action !== "status") notice = "";
         command.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/optical_take_client.py"),
             peer,JSON.stringify(args)]);
@@ -86,12 +90,17 @@ Scope {
                     port.media = null;
                     port.ticket = null;
                     port.notice = "EJECTED";
+                    port.ejectResolved(disc,true);
                 }
             } else {
                 port.notice = String(row?.error?.reason || row?.error?.message || "OPTICAL TAKE IS UNAVAILABLE");
+                if (action === "eject") port.ejectResolved(disc,false);
                 if (action === "status") {
+                    const exact = port.media;
+                    const abandoned = port.deferred?.action === "eject";
                     port.deferred = null;
                     port.media = null;
+                    if (abandoned) port.ejectResolved(exact,false);
                     port.ticket = null;
                     port.state = "stop";
                 }

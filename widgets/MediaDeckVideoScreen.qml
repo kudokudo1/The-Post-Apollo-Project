@@ -102,6 +102,14 @@ Item {
         worker.requestEpoch = epoch;
         worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),"--choose"]);
     }
+    function seatParkedDvd(expected) {
+        if (!deckOpen || worker.running || media || !valid(expected)) return false;
+        // The matching Optical desk owner only provides descriptors it
+        // ejected itself. Play still re-verifies the local file identity.
+        media = expected;
+        seated = true;
+        return true;
+    }
     function seatLocalDvd(expected) {
         if (!deckOpen || selected || worker.running || !media || media !== expected) return false;
         seated = true;

@@ -475,6 +475,8 @@ Rectangle {
     signal triggered(var mouseEvent)
     signal clicked(var mouseEvent)
     signal leftClicked(var mouseEvent)
+    property bool leftDoubleClickEnabled: false
+    signal leftDoubleClicked(var mouseEvent)
     signal rightClicked(var mouseEvent)
     signal leftHeld(var mouseEvent)
     signal hoverEntered()
@@ -987,6 +989,17 @@ Rectangle {
             } else if (mouseEvent.button === Qt.RightButton) {
                 actionButton.rightClicked(mouseEvent);
             }
+        }
+
+        onDoubleClicked: function(mouseEvent) {
+            if (!actionButton.leftDoubleClickEnabled || !actionButton.interactive
+                    || holdConsumed || mouseEvent.button !== Qt.LeftButton) {
+                // Unhandled double-clicks retain Qt's preceding behavior:
+                // the second press/release/click is still sent normally.
+                mouseEvent.accepted = false;
+                return;
+            }
+            actionButton.leftDoubleClicked(mouseEvent);
         }
 
         onWheel: function(wheelEvent) {

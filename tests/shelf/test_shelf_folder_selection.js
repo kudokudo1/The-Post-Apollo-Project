@@ -1,0 +1,51 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const src=fs.readFileSync("widgets/ShelfExplorerLayout.qml","utf8");
+const action=fs.readFileSync("components/ActionButton.qml","utf8");
+const moved=[];
+const folder={kind:"d",isDir:true,path:"/fixtures/Music",id:"row"}, other={...folder,path:"/fixtures/Other"};
+const file={kind:"f",path:"/fixtures/tone.wav"};
+const c=vm.createContext({rows:[folder,other,file],scanning:false,currentPath:"/fixtures",
+    selectedPath:"",selectedDirectory:null,folderClick:null,filesView:true,fileFeedback:"",
+    Sizes:{key:row=>row?.path},fileRowSize:()=>"AT LEAST 5 KiB ON DISK",
+    folderMeter:{active:false,queue:[]},
+    go:(path,step)=>(moved.push([path,step]),true)});
+Object.defineProperty(c,"selectedEntry",{get:()=>c.rows.find(r=>r.path===c.selectedPath &&
+    (c.selectedDirectory ? r===c.selectedDirectory : !r.isDir))||null});
+Object.defineProperty(c,"canOpenFolder",{get:()=>!c.scanning && c.selectedEntry?.kind==="d"});
+function get(source,name) {
+    const a=source.indexOf("function "+name+"(");
+    assert.notEqual(a,-1);
+    let j=source.indexOf("{",a),depth=0;
+    do{const ch=source[j++];if(ch==="{")depth++;if(ch==="}")depth--;}while(depth);
+    return source.slice(a,j);
+}
+for(const name of ["selectRow","openFolder","folderDetailText"]) vm.runInContext(get(src,name),c);
+assert.equal(c.selectRow(folder,true,15),true);
+assert.equal(c.selectedEntry,folder);
+assert.deepEqual(moved,[]);
+assert.equal(c.openFolder(other,true,15),false);
+assert.equal(c.openFolder(folder,true,41),false);
+assert.equal(c.openFolder(folder,true,15),true);
+assert.equal(c.openFolder(folder,true,15),false);
+assert.deepEqual(moved,[[folder.path,0]]);
+assert.equal(c.selectRow(other),true); // right-click still selects but does not arm double
+assert.equal(c.openFolder(other,true,15),false);
+assert.equal(c.openFolder(),true); // explicit Open Folder button
+c.selectRow(folder,true,8);
+c.rows=[{...folder},other,file]; // listing refreshed/replaced at the same path
+assert.equal(c.openFolder(folder,true,8),false);
+assert.equal(c.openFolder(),false);
+assert.equal(c.selectRow(file,true,8),true);
+assert.equal(c.openFolder(),false);
+assert.equal(c.selectedEntry,file);
+assert.equal(c.folderDetailText(folder),"AT LEAST 5 KiB ON DISK");
+c.folderMeter={active:true,job:{item:folder},queue:[]};
+assert.equal(c.folderDetailText(folder),"MEASURING CONTENTS");
+c.filesView=false;
+assert.equal(c.folderDetailText(folder),"MEASURE CONTENTS IN FILES");
+assert.match(action,/property bool leftDoubleClickEnabled: false/);
+assert.match(action,/onDoubleClicked:[\s\S]+?mouseEvent\.accepted = false;[\s\S]+?actionButton\.leftDoubleClicked\(mouseEvent\)/);
+assert.match(src,/onWheel: event => \{ root\.folderClick=null; listingRail\.handleWheel\(event\); \}/);
+console.log("SHELF_FOLDER_SELECTION_PASS");

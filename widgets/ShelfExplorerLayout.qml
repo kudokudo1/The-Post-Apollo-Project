@@ -100,7 +100,12 @@ Item {
         if (!hit || !["ready","partial"].includes(hit.state)) return "—";
         return (hit.state==="partial" ? "≥ " : "")+Sizes.storageLabel(hit.bytes);
     }
-    readonly property var selectedEntry: rows.find(row => row.path === selectedPath) ?? null
+    property var selectedDirectory: null
+    property var folderClick: null
+    readonly property var selectedEntry: rows.find(row => row.path === selectedPath
+        && (selectedDirectory ? row===selectedDirectory : !row.isDir)) ?? null
+    readonly property bool canOpenFolder: selectedEntry?.kind==="d" && !selectedEntry.isParent
+        && canNavigate(selectedEntry.path)
     property var knownMediaPlaces: []
     readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces)
     readonly property string parentLocation: filesView ? fileProvider.parentPath(currentPath)
@@ -120,7 +125,7 @@ Item {
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: {
-        selectedPath=""; fileFeedback="";
+        selectedPath=""; selectedDirectory=null; folderClick=null; fileFeedback="";
         if (filesView) {closeFilter();fileFilter="";}
     }
     onProviderRowsChanged: {
@@ -150,11 +155,30 @@ Item {
         compactPane = "explorer";
         return fileProvider.enterDirectory({isDir:true,path:path});
     }
-    function selectRow(row) {
-        const exact = row && rows.find(candidate => candidate.path === row.path && candidate.id === row.id);
-        if (!exact) return;
-        if (exact.isDir) go(exact.path, 0);
-        else { selectedPath = exact.path; fileFeedback = ""; }
+    function selectRow(row, armFolder=false, scrollPosition=null) {
+        if (scanning || !row || !rows.includes(row) || row.isParent) return false;
+        const folder=row.kind==="d" && row.isDir;
+        selectedDirectory=folder ? row : null;
+        selectedPath=row.path;
+        folderClick=folder && armFolder && Number.isFinite(scrollPosition)
+            ? Object.freeze({row,path:currentPath,scroll:scrollPosition}) : null;
+        fileFeedback="";
+        return true;
+    }
+    function openFolder(row=selectedEntry, doubleClick=false, scrollPosition=null) {
+        if (!canOpenFolder || row!==selectedEntry || row!==selectedDirectory
+                || !rows.includes(row)) return false;
+        if (doubleClick && (folderClick?.row!==row || folderClick.path!==currentPath
+                || !Number.isFinite(scrollPosition) || Math.abs(folderClick.scroll-scrollPosition)>.25)) return false;
+        folderClick=null;
+        return go(row.path,0);
+    }
+    function folderDetailText(row) {
+        if (!filesView) return "MEASURE CONTENTS IN FILES";
+        const key=Sizes.key(row);
+        if (folderMeter.active && ((folderMeter.job && Sizes.key(folderMeter.job.item)===key)
+                || folderMeter.queue.some(item=>Sizes.key(item)===key))) return "MEASURING CONTENTS";
+        return fileRowSize(row,true);
     }
     function openSelection() {
         if (!canOpenSelection || scanning) return false;
@@ -608,6 +632,17 @@ Item {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
+                    GohuText {
+                        visible:root.compactLayout && root.canOpenFolder
+                        Layout.fillWidth:true
+                        Layout.minimumWidth:0
+                        text:"FOLDER / "+root.selectedEntry?.name+" / "
+                            +(root.selectedEntry?.permissions || "—")+" / "+root.folderDetailText(root.selectedEntry)
+                        textFormat:Text.PlainText
+                        font.pixelSize:10
+                        color:Colors.cyan
+                        elide:Text.ElideRight
+                    }
                     Item {
                         id: listingViewport
                         Layout.fillWidth: true
@@ -625,7 +660,7 @@ Item {
                             model: root.rows
                             cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
                             cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
-                            currentIndex: root.rows.findIndex(row => row.path === root.selectedPath)
+                            currentIndex: root.rows.indexOf(root.selectedEntry)
                             interactive: true
                             delegate: ActionButton {
                                 id: entryButton
@@ -637,28 +672,44 @@ Item {
                                 objectName: (root.filesView ? "shelfFile_" : "shelfMedia_") + index
                                 accentColor: Colors.cyan
                                 idleFillColor: root.screenColor
-                                selected: root.selectedPath === modelData.path
+                                selected: root.selectedEntry === modelData
                                 contentGlowEnabled: false
                                 softGlowEnabled: false
                                 wideGlowEnabled: false
                                 acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
-                                onRightClicked: { root.selectedPath = modelData.path; root.fileFeedback = ""; }
-                                Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder (right-click to select for cassette) " : "Inspect file ")
-                                    : modelData.isDir ? "Open media folder " : "Inspect media ") + modelData.name
-                                onLeftClicked: root.selectRow(modelData)
+                                leftDoubleClickEnabled: modelData.kind==="d" && modelData.isDir && !modelData.isParent
+                                onRightClicked: root.selectRow(modelData)
+                                Accessible.name: (modelData.isDir ? "Select folder. Double-click to open: "
+                                    : root.filesView ? "Inspect file " : "Inspect media ") + modelData.name
+                                onLeftClicked: root.selectRow(modelData,!files.moving && !files.dragging,files.contentY)
+                                onLeftDoubleClicked: if (!files.moving && !files.dragging)
+                                    root.openFolder(modelData,true,files.contentY)
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
-                                onWheel: event => listingRail.handleWheel(event)
+                                onWheel: event => { root.folderClick=null; listingRail.handleWheel(event); }
+                                readonly property bool mediaFolderCassette: !root.filesView
+                                    && modelData.kind==="d" && modelData.isDir && !modelData.isParent
                                 LocalFileMediaArtwork {
                                     id: mediaFace
                                     x: root.gridMode ? (parent.width-width)/2 : 5
                                     y: root.gridMode ? 6 : (parent.height-height)/2
                                     width: root.gridMode ? (root.compactLayout ? 29 : 38) : 22
                                     height: width
-                                    fileRecord: modelData
+                                    fileRecord: entryButton.mediaFolderCassette ? null : modelData
+                                }
+                                Loader {
+                                    x:mediaFace.x; y:mediaFace.y
+                                    width:mediaFace.width; height:mediaFace.height
+                                    active:entryButton.mediaFolderCassette
+                                    sourceComponent:MediaCassetteIcon {
+                                        cassettePalette:"apollo"
+                                        detailed:false
+                                        Accessible.ignored:true
+                                    }
                                 }
                                 GohuText {
-                                    visible: (root.filesView || modelData.isDir) && !mediaFace.artworkReady
+                                    visible: !entryButton.mediaFolderCassette
+                                        && (root.filesView || modelData.isDir) && !mediaFace.artworkReady
                                     x: root.gridMode ? 0 : 5
                                     y: root.gridMode ? 5 : 0
                                     width: root.gridMode ? parent.width : 22
@@ -762,11 +813,13 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                         Repeater {
                             model: [{label:root.filesView ? "TYPE" : "FORMAT", value:root.formatLabel(root.selectedEntry)},
-                                    {label:root.filesView && root.selectedEntry?.isDir ? "FOLDER SIZE" : "SIZE",
-                                     value:root.filesView ? root.fileRowSize(root.selectedEntry,true)
+                                    {label:root.selectedEntry?.isDir ? "FOLDER CONTENTS ON DISK" : "SIZE",
+                                     value:root.selectedEntry?.isDir ? root.folderDetailText(root.selectedEntry)
+                                     : root.filesView ? root.fileRowSize(root.selectedEntry,true)
                                      : root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
                                     {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
-                                .concat(root.filesView ? [{label:"PERMISSIONS", value:root.selectedEntry?.permissions || "—"}] : [])
+                                .concat(root.filesView || root.selectedEntry?.isDir ? [{label:root.selectedEntry?.isDir ? "FOLDER'S OWN PERMISSIONS" : "PERMISSIONS",
+                                    value:root.selectedEntry?.permissions || "—"}] : [])
                             delegate: ColumnLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
@@ -774,6 +827,13 @@ Item {
                                 GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: 10; elide: Text.ElideRight }
                                 GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
                             }
+                        }
+                        HardwareKey {
+                            visible:root.filesView && root.canOpenFolder && !folderMeter.active
+                            label:"MEASURE ONE"; wide:true; accentColor:Colors.cyan
+                            available:folderMeter.ready && !!Sizes.destination(root.selectedEntry,root.currentPath)
+                            accessibleLabel:"Measure the selected folder contents"
+                            onTriggered:root.measureRowsNow(false)
                         }
                     }
                 }
@@ -813,6 +873,14 @@ Item {
                             if (root.cassetteFolderSelected) root.cassetteRequested(root.selectedEntry);
                             else root.fileOutletRequested(root.selectedEntry);
                         }
+                    }
+                    HardwareKey {
+                        visible:root.canOpenFolder
+                        objectName:"shelfOpenFolder"
+                        label:"OPEN FOLDER"; wide:true; accentColor:Colors.yellow
+                        available:root.canOpenFolder
+                        accessibleLabel:"Open the selected folder"
+                        onTriggered:root.openFolder()
                     }
                     EngravedStatus {
                         Layout.fillWidth:true

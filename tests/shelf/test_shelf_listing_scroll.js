@@ -13,7 +13,7 @@ function fn(source,name) {
     return source.slice(n,j);
 }
 assert.match(button,/onWheel:\s*function\(wheelEvent\)\s*\{\s*actionButton\.wheel\(wheelEvent\)/);
-assert.match(shelf,/delegate:\s*ActionButton[\s\S]+?onWheel:\s*event\s*=>\s*listingRail\.handleWheel\(event\)/);
+assert.match(shelf,/delegate:\s*ActionButton[\s\S]+?onWheel:\s*event\s*=>\s*(?:\{[^\n]*;\s*)?listingRail\.handleWheel\(event\)/);
 assert.match(shelf,/flickableDirection:\s*Flickable\.VerticalFlick/);
 assert.match(shelf,/anchors\.rightMargin:\s*listingRail\.reservedExtent/);
 assert.match(shelf,/NeonScrollBar\s*\{[\s\S]+?flickable: files[\s\S]+?accountForContentOrigin: true[\s\S]+?handleStyle: "star"[\s\S]+?keyboardEnabled: false/);

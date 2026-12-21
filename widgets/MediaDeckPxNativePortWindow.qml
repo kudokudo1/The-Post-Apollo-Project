@@ -58,6 +58,19 @@ MediaDeckPxNativeDetachWindow {
         id:witness.id, output:witness.output, x:witness.x + leftBand, y:witness.y + upperBand,
         width:witness.width - leftBand - rightBand, height:witness.height - upperBand - lowerBand
     })
+    acceptStagedWitness: witness => {
+        host.lastBodyWitnessAt = Date.now();
+        host.body = host.nativeBodyFromWitness(witness);
+    }
+    stagedBufferAtDock: viewport => {
+        const x = Math.round(dockSeat.x-leftBand), y = Math.round(dockSeat.y-faceTop);
+        // Reject unsuitable outputs instead of making up a new placement.
+        if (dockSeat.width !== panelWidth || dockSeat.height !== panelHeight
+                || x < viewport.x || y < viewport.y
+                || x+implicitWidth > viewport.x+viewport.width
+                || y+implicitHeight > viewport.y+viewport.height) return null;
+        return Qt.point(x,y);
+    }
     readonly property rect dockGrip: Qt.rect(moveGrip.x-leftBand,moveGrip.y-upperBand,
         moveGrip.width,moveGrip.height)
     Binding { target: host.faceHost; property: "anchors.leftMargin"; value: host.leftBand }
@@ -87,7 +100,9 @@ MediaDeckPxNativeDetachWindow {
         height: limits.height
         intersection: Intersection.Combine
     }
-    mask: Region {
+    readonly property Region stagedMask: Region {}
+    mask: stagedDockMap ? stagedMask : hardwareMask
+    readonly property Region hardwareMask: Region {
         x: host.leftBand
         y: host.upperBand
         width: host.panelWidth

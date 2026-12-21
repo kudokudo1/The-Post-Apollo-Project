@@ -2161,6 +2161,7 @@ PanelWindow {
     readonly property string empressAudioStatus: empressStream?.statusText || "SELECT AN EMPRESS PLAYER"
 
     onMenuOpenChanged: {
+        if (!menuOpen) pendingNativeDockMap = "";
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else favoritePreferencesStarted = true;
         layoutRecoveryArmed = menuOpen && resizePreferencesEnabled;
@@ -2462,12 +2463,35 @@ PanelWindow {
         return !px7Detached || px7NativeHost.item?.hasExactOriginOn(deck.screen) === true;
     }
 
+    property string pendingNativeDockMap: ""
+    onScreenChanged: pendingNativeDockMap = ""
+    Timer {
+        interval: 2400
+        running: !!deck.pendingNativeDockMap
+        onTriggered: deck.pendingNativeDockMap = ""
+    }
+    function beginNativeDetach(which) {
+        if (pendingNativeDockMap) return;
+        if (Quickshell.env("SWAYSOCK")) pendingNativeDockMap = which;
+        else finishNativeDetach(which, true);
+    }
+    function finishNativeDetach(which, positioned) {
+        if (pendingNativeDockMap && pendingNativeDockMap !== which) return;
+        if (positioned && menuOpen) {
+            if (which === "px6") px6Detached = true;
+            else if (which === "px7") px7Detached = true;
+            else if (which === "optical") opticalDetached = true;
+            else if (which === "tray") contextTrayDetached = true;
+        }
+        // Keep the native surface mapped across the state change.
+        if (pendingNativeDockMap === which) pendingNativeDockMap = "";
+    }
     function toggleNativeOpticalDetach() {
         if (!pxNativeDetachAvailable || !opticalCanOpen || plugDragLayer.owner) return;
         if (opticalDetached) { opticalDetached = false; return; }
         opticalOpen = true;
         opticalNativeHostRequested = true;
-        if (opticalNativeHost.status !== Loader.Error) opticalDetached = true;
+        if (opticalNativeHost.status !== Loader.Error) beginNativeDetach("optical");
     }
     function toggleNativeSidecarDetach(recorder) {
         if (!pxNativeDetachAvailable || !menuOpen || plugDragLayer.owner) return;
@@ -2477,23 +2501,30 @@ PanelWindow {
             rightSidePanelOpen = true;
             px7NativeHostRequested = true;
             if (px7NativeHost.status === Loader.Error) return;
-            px7Detached = true;
+            beginNativeDetach("px7");
         } else {
             if (px6Detached) { px6Detached = false; return; }
             if (!sideMixerCanOpen) return;
             sideMixerOpen = true;
             px6NativeHostRequested = true;
             if (px6NativeHost.status === Loader.Error) return;
-            px6Detached = true;
+            beginNativeDetach("px6");
         }
     }
     onPxNativeDetachAvailableChanged: if (!pxNativeDetachAvailable) {
+        pendingNativeDockMap = "";
         px6Detached = false;
         px7Detached = false;
         opticalDetached = false;
     }
-    onOpticalOpenChanged: if (!opticalOpen) opticalDetached = false
-    onSideMixerOpenChanged: if (!sideMixerOpen) px6Detached = false
+    onOpticalOpenChanged: if (!opticalOpen) {
+        opticalDetached = false;
+        if (pendingNativeDockMap === "optical") pendingNativeDockMap = "";
+    }
+    onSideMixerOpenChanged: if (!sideMixerOpen) {
+        px6Detached = false;
+        if (pendingNativeDockMap === "px6") pendingNativeDockMap = "";
+    }
     property bool sideMixerOpen: false
     MediaDeckPhysicalSlide {
         id: mixerMotion
@@ -2676,6 +2707,7 @@ PanelWindow {
             + mixerTabOverhang : 0)
     onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
+        if (pendingNativeDockMap === "px7") pendingNativeDockMap = "";
         px7Detached = false;
         recorderLiveMode = false;
         recorderTakeBrowserOpen = false;
@@ -2788,9 +2820,14 @@ PanelWindow {
         contextDetachedWidth = Math.round(contextTray.width);
         contextDetachedHeight = Math.round(contextTray.height);
         contextTrayNativeRequested = true;
-        if (contextNativeHost.status !== Loader.Error) contextTrayDetached = true;
+        if (contextNativeHost.status !== Loader.Error) beginNativeDetach("tray");
     }
-    onContextTrayDetachAvailableChanged: if (!contextTrayDetachAvailable) contextTrayDetachQueued = false
+    onContextTrayDetachAvailableChanged: if (!contextTrayDetachAvailable) {
+        contextTrayDetachQueued = false;
+        if (pendingNativeDockMap === "tray") pendingNativeDockMap = "";
+    }
+    onContextTrayMenuOpenChanged: if (!contextTrayMenuOpen && pendingNativeDockMap === "tray")
+        pendingNativeDockMap = ""
     Connections {
         target: deck
         function onMenuOpenChanged() {
@@ -4494,7 +4531,10 @@ PanelWindow {
     Loader {
         id: contextNativeHost
         active: deck.pxNativeDetachAvailable && deck.contextTrayNativeRequested
-        onStatusChanged: if (status === Loader.Error) deck.contextTrayDetached = false
+        onStatusChanged: if (status === Loader.Error) {
+            deck.contextTrayDetached = false;
+            if (deck.pendingNativeDockMap === "tray") deck.pendingNativeDockMap = "";
+        }
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Hi-Fi Context Tray"
             bareChassis: true
@@ -4519,7 +4559,9 @@ PanelWindow {
             panelWidth: deck.contextDetachedWidth
             panelHeight: deck.contextDetachedHeight
             screen: deck.screen
-            visible: deck.menuOpen && deck.contextTrayDetached && contextTrayMotion.ready
+            stagedDockMap: deck.pendingNativeDockMap === "tray"
+            visible: deck.menuOpen && (deck.contextTrayDetached || stagedDockMap) && contextTrayMotion.ready
+            onStagedMapFinished: positioned => deck.finishNativeDetach("tray", positioned)
             onDockRequested: deck.contextTrayDetached = false
         }
     }
@@ -4527,7 +4569,10 @@ PanelWindow {
     Loader {
         id: px6NativeHost
         active: deck.pxNativeDetachAvailable && deck.px6NativeHostRequested
-        onStatusChanged: if (status === Loader.Error) deck.px6Detached = false
+        onStatusChanged: if (status === Loader.Error) {
+            deck.px6Detached = false;
+            if (deck.pendingNativeDockMap === "px6") deck.pendingNativeDockMap = "";
+        }
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-6"
             bareChassis: true
@@ -4561,7 +4606,9 @@ PanelWindow {
             panelWidth: deck.sideMixerWidth
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
-            visible: deck.menuOpen && deck.px6Detached && deck.mixerControlsReady
+            stagedDockMap: deck.pendingNativeDockMap === "px6"
+            visible: deck.menuOpen && (deck.px6Detached || stagedDockMap) && deck.mixerControlsReady
+            onStagedMapFinished: positioned => deck.finishNativeDetach("px6", positioned)
             onDockRequested: deck.px6Detached = false
         }
     }
@@ -4569,7 +4616,10 @@ PanelWindow {
     Loader {
         id: px7NativeHost
         active: deck.pxNativeDetachAvailable && deck.px7NativeHostRequested
-        onStatusChanged: if (status === Loader.Error) deck.px7Detached = false
+        onStatusChanged: if (status === Loader.Error) {
+            deck.px7Detached = false;
+            if (deck.pendingNativeDockMap === "px7") deck.pendingNativeDockMap = "";
+        }
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "PX-7"
             bareChassis: true
@@ -4610,7 +4660,9 @@ PanelWindow {
             panelWidth: deck.rightSidePanelWidth
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
-            visible: deck.menuOpen && deck.px7Detached && deck.recorderControlsReady
+            stagedDockMap: deck.pendingNativeDockMap === "px7"
+            visible: deck.menuOpen && (deck.px7Detached || stagedDockMap) && deck.recorderControlsReady
+            onStagedMapFinished: positioned => deck.finishNativeDetach("px7", positioned)
             onDockRequested: deck.px7Detached = false
         }
     }
@@ -4618,7 +4670,10 @@ PanelWindow {
     Loader {
         id: opticalNativeHost
         active: deck.pxNativeDetachAvailable && deck.opticalNativeHostRequested
-        onStatusChanged: if (status === Loader.Error) deck.opticalDetached = false
+        onStatusChanged: if (status === Loader.Error) {
+            deck.opticalDetached = false;
+            if (deck.pendingNativeDockMap === "optical") deck.pendingNativeDockMap = "";
+        }
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Optical"
             bareChassis: true
@@ -4640,7 +4695,9 @@ PanelWindow {
             panelWidth: deck.opticalWidth
             panelHeight: deck.opticalHeight
             screen: deck.screen
-            visible: deck.menuOpen && deck.opticalDetached && opticalMotion.ready
+            stagedDockMap: deck.pendingNativeDockMap === "optical"
+            visible: deck.menuOpen && (deck.opticalDetached || stagedDockMap) && opticalMotion.ready
+            onStagedMapFinished: positioned => deck.finishNativeDetach("optical", positioned)
             onDockRequested: deck.opticalDetached = false
         }
     }

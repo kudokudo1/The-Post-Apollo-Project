@@ -3021,9 +3021,6 @@ PanelWindow {
         return point && (point.x!==witnessedLip.x || point.y!==witnessedLip.y)
             ? Qt.point(point.x-witnessedLip.x,point.y-witnessedLip.y) : null;
     }
-    function dockedBottomShoulderDepth() {
-        return Math.max(0, Math.min(1.125, (sharedJackScale - .70) * 11.25));
-    }
     function visiblePatchSockets() {
         if (!deck.menuOpen || !deck.screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiSpeaker)
@@ -3044,7 +3041,8 @@ PanelWindow {
                     ? null : deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
                     jointPoint: lip, speakerLip: paintedJackLip(grip.fixedCollar),
-                    seatedBodyDepth: grip.housing === jackHousing ? dockedBottomShoulderDepth() : 0,
+                    seatedBodyDepth: grip.housing === jackHousing ? dockedSidecarBodyDepth(sharedJackScale, false)
+                        : grip.housing === recorderTopJack ? dockedSidecarBodyDepth(sharedJackScale, px7Detached) : 0,
                     angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
                     retreatPoint: retreat?.point, retreatAxis: retreat?.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
@@ -3111,6 +3109,7 @@ PanelWindow {
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
                 nativeHeadSeat: nativeAnalogCordSeat(socket),
                 paintedJointOwner: deck, paintedJointItem: socket,
+                seatedBodyDepth: dockedSidecarBodyDepth(sharedJackScale, px7Detached),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
@@ -3130,8 +3129,8 @@ PanelWindow {
                 jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
                 nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
                 paintedJointOwner: deck, paintedJointItem: socket,
-                // Pull only the settled CUE shoulder up against the foreground lip.
-                seatedBodyDepth: cueOut && !px6Detached ? dockedBottomShoulderDepth() : 0,
+                // Settle the CUE shoulder into its foreground lip only after the fit.
+                seatedBodyDepth: cueOut ? dockedSidecarBodyDepth(sharedJackScale, px6Detached) : 0,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
@@ -3176,6 +3175,11 @@ PanelWindow {
         const collar = weather ? weatherRadioJack?.externalCollar : mixerSystemCollar;
         return px6VisualSocket(mount, collar, weather ? "in" : "control");
     }
+    // Shared measured shoulder settle for docked sidecar mounts. No fit,
+    // preview, or native-window pose depends on this painted inset.
+    function dockedSidecarBodyDepth(scale, detached) {
+        return detached ? 0 : Math.max(0, Math.min(1.125, (scale - .70) * 11.25));
+    }
     function px6VisualSocket(mount, collar, role) {
         if (!mount || !collar) return null;
         const actual = outputSocketPoint(mount, mount.width / 2, mount.height);
@@ -3192,7 +3196,7 @@ PanelWindow {
             // Settle the rubber shoulder into the collar; logical contact
             // and the pin-visible grasp position stay at the exact lip.
             // Preserve the silver band when compact scaling leaves only a pixel.
-            seatedBodyDepth: px6Detached ? 0 : Math.max(0, Math.min(1.125, (mount.scaleFactor - .70) * 11.25)),
+            seatedBodyDepth: dockedSidecarBodyDepth(mount.scaleFactor, px6Detached),
             coveredContact: seam ? {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
                 axis: Qt.point(1,0)} : null,
             visible: painted && mixerControlsReady, role};
@@ -3468,6 +3472,23 @@ PanelWindow {
         intersection: Intersection.Combine
     }
 
+    MediaDeckEjectedTakeDisc {
+        id: ejectedTakeDisc
+        output: deck.screen
+    }
+
+    function recorderDiscExit(face) {
+        if (!screen || !face || !recorderControlsReady) return null;
+        const native = px7NativeHost.item;
+        if (px7Detached) {
+            if (!native?.hasExactOriginOn(screen)) return null;
+            return native.pointOnOutput(face.mapToItem(native.accessoryHost,
+                face.width / 2, face.height - 1), screen);
+        }
+        const p = face.mapToItem(contentItem, face.width / 2, face.height - 1);
+        return Qt.point(margins.left + p.x, dragScreenTop + p.y);
+    }
+
     // The initiating deck owns the pointer grab. This surface only paints
     // the preview; its empty input region never blocks the rest of the UI.
     PanelWindow {
@@ -3716,7 +3737,7 @@ PanelWindow {
             point:Qt.point(deck.margins.left + jackHousing.x + jackHousing.width / 2,
                 deck.dragScreenTop + jackHousing.y),
             jointPoint:deck.paintedJackLip(hifiDeckOutCollar),
-            seatedBodyDepth:deck.dockedBottomShoulderDepth(),
+            seatedBodyDepth:deck.dockedSidecarBodyDepth(deck.sharedJackScale, false),
             launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:dockSide(false)
         })
         initialB: deck.hifiTailFits ? Qt.point(deck.margins.left + hifiFreePlug.x + hifiFreePlug.width / 2,
@@ -5080,6 +5101,7 @@ PanelWindow {
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
             nativeHeadSeat:deck.nativeAnalogCordSeat(recorderReplayCollar),
             paintedJointOwner:deck, paintedJointItem:recorderReplayCollar,
+            seatedBodyDepth:deck.dockedSidecarBodyDepth(deck.sharedJackScale, deck.px7Detached),
             coveredContact:deck.menuOpen && !deck.px7Detached && !homePainted && replayPoint
                 ? deck.localRetreatPoint(replayPoint) : null,
             launcherOwner: deck.px7Detached ? null : deck.internalCordLauncherOwner,
@@ -5216,6 +5238,7 @@ PanelWindow {
         return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
+            seatedBodyDepth: dockedSidecarBodyDepth(baseJackScale, detached),
             seat: actual ?? Qt.point(-1,-1), nativeHeadSeat: deck.nativeCordSeat(socket,socket.width/2,.7)};
     }
     MediaDeckUsbCLead {
@@ -7073,6 +7096,18 @@ PanelWindow {
                     takePort.browserSelection = "";
                     moveDisc.start();
                 }
+                function ejectFront(entry) {
+                    if (!entry || entry !== frontEntry || !canBrowse || slide < 1) return false;
+                    const kind = entry === miniStock ? "mini-cdr" : entry === dataStock ? "data-cdr"
+                        : entry === frontTake ? "take" : "";
+                    if (!kind) return false;
+                    const art = kind === "data-cdr" ? takeAnnulus.dataBlank
+                        : kind === "mini-cdr" ? takeAnnulus.miniBlank : discArtwork;
+                    const size = kind === "data-cdr" ? fullDiameter : discDiameter;
+                    return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
+                        discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
+                        deck.recorderDiscExit(moduleFace), Math.round(size * .8));
+                }
                 function selectFront(uri) {
                     if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
                 }
@@ -7179,6 +7214,37 @@ PanelWindow {
                             else
                                 disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
+                        // Fixed smoke glass over the disc faces, below the
+                        // molded lip and real hub. Reflections stay in the
+                        // same clipped well and never own a pointer region.
+                        const smoke=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        smoke.addColorStop(0,Qt.rgba(.064,.037,.101,.17));
+                        smoke.addColorStop(.46,Qt.rgba(.064,.037,.101,.07));
+                        smoke.addColorStop(1,Qt.rgba(.042,.024,.071,.15));
+                        ctx.fillStyle=smoke;
+                        ctx.fillRect(0,0,width,height);
+                        const reflection=ctx.createLinearGradient(center-radius*.65,center+radius*.6,
+                            center+radius*.75,center-radius*.78);
+                        reflection.addColorStop(0,"transparent");
+                        reflection.addColorStop(.41,"transparent");
+                        reflection.addColorStop(.61,Qt.rgba(.66,.78,.88,.045));
+                        reflection.addColorStop(.77,Qt.rgba(.73,.82,.92,.14));
+                        reflection.addColorStop(.95,Qt.rgba(.58,.70,.86,.055));
+                        reflection.addColorStop(1,"transparent");
+                        ctx.fillStyle=reflection;
+                        ctx.fillRect(0,0,width,height);
+                        const bevelGlint=ctx.createLinearGradient(center-radius,center-radius,
+                            center+radius,center);
+                        bevelGlint.addColorStop(0,"transparent");
+                        bevelGlint.addColorStop(.56,Qt.rgba(.58,.69,.80,.095));
+                        bevelGlint.addColorStop(.79,Qt.rgba(.75,.83,.92,.29));
+                        bevelGlint.addColorStop(1,"transparent");
+                        ctx.strokeStyle=bevelGlint;
+                        ctx.lineWidth=.9;
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius-Math.max(6,radius*.079),-2.72,-.26);
+                        ctx.stroke();
+
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the
                         // opposite edge only receives a faint reflected lip.
@@ -7302,11 +7368,20 @@ PanelWindow {
                     hoverEnabled: true
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    property string ejectEntry: ""
+                    onPressed: mouse => { if (mouse.button === Qt.RightButton) ejectEntry = takeMenu.frontEntry; }
+                    onCanceled: ejectEntry = ""
                     Accessible.name: "Back to the PX-7 reel"
                     Accessible.onPressAction: takeMenu.closeMenu()
                     Keys.onReturnPressed: takeMenu.closeMenu()
                     Keys.onSpacePressed: takeMenu.closeMenu()
-                    onClicked: takeMenu.closeMenu()
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            takeMenu.ejectFront(ejectEntry);
+                            ejectEntry = "";
+                        } else takeMenu.closeMenu();
+                    }
                 }
             }
         }

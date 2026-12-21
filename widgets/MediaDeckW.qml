@@ -2965,18 +2965,52 @@ PanelWindow {
     // A very small output gets just enough width for the control pad and
     // SIZE rail, rather than growing to the full width of the main screen.
     readonly property int contextTrayMinimumWidth: 191
-    readonly property int contextTrayPreferredWidth: Math.max(contextTrayMinimumWidth,
+    readonly property int contextTrayNominalWidth: Math.max(contextTrayMinimumWidth,
         rightSidePanelWidth > 0 ? rightSidePanelWidth : preferredSidecarWidth)
+    // Existing matched format remains the default. A local explicit override
+    // belongs only to the tray; it does not change Hi-Fi's saved size format.
+    property var contextTraySessionSize: null
+    readonly property int contextTraySizeTick: contextTraySessionSize?.tick ?? 50
+    readonly property int contextTrayAccessoryReach: Math.max(sideKeyOverhang, contextTrayAntennaWidth)
+        + contextTrayMargin + sideMixerGap
+    readonly property int contextTrayMaximumOuterWidth: shadowOutputWidth > 0
+        ? Math.max(contextTrayMinimumWidth, shadowOutputWidth - panelWidth
+            - contextTrayRequiredRight - contextTrayAccessoryReach) : 4096
+    readonly property int contextTrayPreferredWidth: contextTraySessionSize
+        ? Math.max(contextTrayMinimumWidth, Math.min(contextTraySessionSize.width, contextTrayMaximumOuterWidth))
+        : contextTrayNominalWidth
+    readonly property real contextTrayPreferredHeight: contextTraySessionSize?.height ?? sidecarChassisHeight
     readonly property real contextTrayHardwareClearance: sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8
     readonly property real contextTrayOuterTop: Math.max(castTop,
-        Math.min(opticalTop, contextTrayHardwareClearance - sidecarChassisHeight))
+        Math.min(opticalTop, contextTrayHardwareClearance - contextTrayPreferredHeight))
     readonly property real contextTrayOuterHeight: Math.max(0,
-        Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
+        Math.min(contextTrayPreferredHeight, contextTrayHardwareClearance - contextTrayOuterTop))
+    readonly property bool contextTrayOwnSizeAvailable: layoutReady && !layoutDimensionLocked
+        && !layoutPositionLocked && !pendingNativeDockMap && contextTrayMotion.ready && contextTrayOutside
+        && contextTrayHardwareClearance - castTop >= 330 && contextTrayMaximumOuterWidth > contextTrayMinimumWidth
+    function requestContextTraySize(tick) {
+        if (!contextTrayOwnSizeAvailable || !validSizeTick(tick) || tick === contextTraySizeTick) return false;
+        // Midpoint restores the hardware-matched chassis. Request geometry
+        // is bounded before committing so the tray cannot force in-deck fallback.
+        if (tick === 50) {
+            contextTraySessionSize = null;
+            return true;
+        }
+        const factor = .825 + .0035 * tick;
+        const originWidth = contextTraySessionSize?.originWidth ?? contextTrayNominalWidth;
+        const originHeight = contextTraySessionSize?.originHeight ?? sidecarChassisHeight;
+        const requestedWidth = Math.round(originWidth * factor);
+        const requestedHeight = Math.round(originHeight * factor);
+        const width = Math.max(contextTrayMinimumWidth, Math.min(requestedWidth, contextTrayMaximumOuterWidth));
+        const height = Math.max(330, Math.min(requestedHeight, contextTrayHardwareClearance - castTop));
+        if (width === contextTrayWidth && height === contextTrayOuterHeight) return false;
+        layoutRecoveryArmed = false;
+        contextTraySessionSize = Object.freeze({tick,width,height,originWidth,originHeight});
+        return true;
+    }
     readonly property int contextTrayAntennaWidth: 88
     readonly property int contextTrayAntennaHeight: 141
-    readonly property int contextTrayReservation: contextTrayPreferredWidth
-        + Math.max(sideKeyOverhang, contextTrayAntennaWidth)
-        + contextTrayMargin + sideMixerGap
+    readonly property int contextTrayReservation: contextTrayPreferredWidth + contextTrayAccessoryReach
     readonly property int contextTrayRequiredRight: Math.round(Math.max(0,
         baseChassisHeight - managedHeaderHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap)
         * (1 - displayHeightShare - cassetteHeightShare) * 420 / 605) + sidecarPad
@@ -3490,6 +3524,7 @@ PanelWindow {
         ContextNavHit { index: 3 }
         ContextNavHit { index: 4 }
         ContextNavHit { index: 5 }
+        ContextNavHit { index: 6 }
         Region {
             x: contextTray.x + contextSourceKey.x
             y: contextTray.y + contextSourceKey.y
@@ -14005,6 +14040,9 @@ PanelWindow {
             onCompassDirection: (horizontal,vertical) => deck.contextTrayCompassMove(horizontal,vertical)
             onCompassConfirm: deck.contextTrayCompassConfirm()
             readonly property var sizeOwner: deckFrame.managedChrome.item
+            traySizeTick: deck.contextTraySizeTick
+            traySizeAvailable: deck.contextTrayOwnSizeAvailable
+            onTraySizeTickRequested: tick => deck.requestContextTraySize(tick)
             ownerSizeTick: sizeOwner?.tesseractResizeProgress ?? -1
             ownerSizeAvailable: !!sizeOwner && sizeOwner.contextActive && sizeOwner.geometryReady
                 && sizeOwner.tesseractResizeParent && !sizeOwner.dimensionLocked

@@ -44,6 +44,9 @@ Item {
     property real ownerSizeTick: -1
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
+    property int traySizeTick: 50
+    property bool traySizeAvailable: false
+    signal traySizeTickRequested(int tick)
     readonly property int minimumWidth: 177
     readonly property int sizeLane: 44
     readonly property int addedSizeTrackDepth: 8
@@ -53,11 +56,12 @@ Item {
     readonly property int viewDrop: Math.round(backDrop * 17 / 24)
     readonly property rect backSeat: Qt.rect(sizeLane + 54, 49 + backDrop, 36, 36)
     readonly property rect selectCapBounds: rectFor(selectKey, true)
-    readonly property real sizeTrackRight: sizeTrack.x + sizeTrack.width
+    readonly property real sizeTrackRight: hiFiSize.x + hiFiSize.width
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
-                                       rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider),
-                                       rectFor(beamX, beamX.available), rectFor(beamY, beamY.available)]
+                                       rectFor(stick, stick.interactive), rectFor(hiFiSize, hiFiSize.enabledSlider),
+                                       rectFor(beamX, beamX.available), rectFor(beamY, beamY.available),
+                                       rectFor(traySize, traySize.enabledSlider)]
     function rectFor(item, on) {
         if (!on) return Qt.rect(0,0,0,0);
         return Qt.rect(item.x,item.y,item.width * item.scale,item.height * item.scale);
@@ -202,32 +206,23 @@ Item {
             }
         }
     }
-    GohuText {
-        x: sizeTrack.x; y: 1
-        width: sizeTrack.width
-        text: "SIZE"
-        color: sizeTrack.enabledSlider ? Colors.magenta : pad.material.highlight
-        horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: 7
-    }
-    SelectorSlider {
-        id: sizeTrack
-        objectName: "mediaDeckControlTraySizeTrack"
-        x: 3
-        y: 12
-        width: 37
-        height: Math.max(0, pad.height - 17)
+    component CaseSizeFader: SelectorSlider {
+        required property string caseLabel
+        y: 13
+        width: 18
+        height: Math.max(0, pad.height - 18)
         selectorProfile: "step"
         minimumValue: 0
         maximumValue: 100
         valueStep: 1
-        currentValue: Math.max(0, pad.ownerSizeTick)
-        enabledSlider: pad.enabled && pad.ownerSizeAvailable && validStepDomain
-        responsiveHardware: true
-        responsiveThumbMinLength: 34
-        energizedValueFill: true
+        // Same slim brushed channel hardware as PX-6, without its audio meter.
+        slimVerticalTrack: true
+        quietVerticalGripLight: true
+        emissiveVerticalRail: true
+        insetMetalVerticalTrack: true
         compactVerticalStep: true
-        compactVerticalRailInset: 5
+        compactVerticalRailInset: 0
+        responsiveHardware: true
         insetPlastic: Object.assign({}, pad.material, {shallowSliderBevel:true,
             deeperInnerCornerFacets:true, solidUnpowered:true, unpoweredGrayWash:.10})
         accentColor: Colors.magenta
@@ -237,10 +232,41 @@ Item {
         handleColor: Colors.joystickFaceGray
         facetedJoystickGrip: true
         focusBorderColor: Colors.magenta
-        Accessible.name: "Hi-Fi size"
-        onValueRequested: value => {
-            if (enabledSlider) pad.sizeTickRequested(Math.round(value));
+
+        ShelfEngravedText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: -12
+            width: parent.width + 2
+            height: 11
+            text: parent.caseLabel
+            ink: Colors.cyan
+            recess: pad.material.recess
+            highlight: pad.material.highlight
+            alignment: Text.AlignHCenter
+            pixelSize: 6
+            sharpDeepCut: true
+            luminousCut: true
         }
+    }
+    CaseSizeFader {
+        id: traySize
+        objectName: "mediaDeckControlTrayOwnSizeTrack"
+        caseLabel: "TRAY"
+        x: 2
+        currentValue: pad.traySizeTick
+        enabledSlider: pad.enabled && pad.traySizeAvailable && validStepDomain
+        Accessible.name: "Control Tray size"
+        onValueRequested: value => { if (enabledSlider) pad.traySizeTickRequested(Math.round(value)); }
+    }
+    CaseSizeFader {
+        id: hiFiSize
+        objectName: "mediaDeckControlTraySizeTrack"
+        caseLabel: "HI-FI"
+        x: 22
+        currentValue: Math.max(0,pad.ownerSizeTick)
+        enabledSlider: pad.enabled && pad.ownerSizeAvailable && validStepDomain
+        Accessible.name: "Hi-Fi size"
+        onValueRequested: value => { if (enabledSlider) pad.sizeTickRequested(Math.round(value)); }
     }
     SelectorJoystick {
         id: stick
@@ -255,7 +281,7 @@ Item {
                 113 + Math.max(0, 204 - pad.width) * .55)) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale
-        y: Math.max(0, sizeTrack.y + sizeTrack.height - height * scale)
+        y: Math.max(0, hiFiSize.y + hiFiSize.height - height * scale)
         interactive: pad.enabled
         distinctAlternateSelection: true
         selectOnStationaryRelease: true

@@ -7,6 +7,7 @@ MediaFormatIcon {
     readonly property bool artworkReady: !!artworkName && status === Image.Ready
     format: Formats.supportedLocalMediaFormat(fileRecord)
     detailed: false
+    coverPng: fileRecord?.coverPng ?? ""
     visible: artworkReady
     readonly property int iconRasterSize: Math.min(256,
         Math.max(64,Math.ceil(Math.max(width,height)*Screen.devicePixelRatio)))

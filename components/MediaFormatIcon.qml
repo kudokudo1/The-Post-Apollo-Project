@@ -11,6 +11,7 @@ Image {
     // its rotor; portable detailed art owns its own underside instead.
     property bool undersideLipEnabled: true
     property double fileSizeBytes: -1
+    property string coverPng: "" // exact media-owner receipt, never a path or URL
     readonly property string artworkName: Formats.artworkName(format)
     readonly property string spindleKind: Formats.spindleKind(format)
     source: artworkName ? Qt.resolvedUrl(detailed || !Formats.hasMiniArtwork(artworkName)
@@ -30,6 +31,18 @@ Image {
         width: art.paintedWidth
         height: art.paintedHeight
         sourceComponent: MediaDiscUndersideLip {}
+    }
+    Loader {
+        id: coverPrint
+        objectName: "mediaFormatDiscCoverPrint"
+        readonly property var mask: Formats.discCoverMask(art.format, art.detailed)
+        active: !!mask && art.status === Image.Ready && art.paintedWidth > 0
+            && !!Formats.coverPngUrl(art.coverPng)
+        x: (art.width - width) / 2
+        y: (art.height - height) / 2
+        width: art.paintedWidth
+        height: art.paintedHeight
+        sourceComponent: MediaDiscCoverPrint { discMask: coverPrint.mask; coverPng: art.coverPng }
     }
     // Position follows the painted SVG rather than the surrounding Item.
     Text {

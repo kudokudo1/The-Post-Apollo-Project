@@ -9,6 +9,8 @@ import stat
 import subprocess
 import sys
 
+from dataplay_face import make_face
+from local_embedded_cover import extract_attached_cover, is_attached_cover
 from hifi_choose_directory import CANCEL, INVALID, UNAVAILABLE, prefer_native_wayland, show_over_deck
 
 
@@ -16,7 +18,7 @@ def fingerprint(info: os.stat_result) -> str:
     return ":".join(str(x) for x in (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
 
 
-def verify(path: str, expected: str | None = None) -> dict:
+def verify(path: str, expected: str | None = None, *, decorate=False) -> dict:
     target = Path(path)
     suffix = target.suffix.lower()
     if (suffix not in (".aea", ".aac", ".m4a") or not target.is_absolute()
@@ -39,12 +41,16 @@ def verify(path: str, expected: str | None = None) -> dict:
         demux, container, codec, kind = demuxers[suffix]
         probe = subprocess.run([
             "/usr/bin/ffprobe", "-v", "error", "-protocol_whitelist", "file",
-            *demux, "-show_entries", "format=format_name:stream=codec_name,codec_type",
+            *demux, "-show_entries", "format=format_name:format_tags=title:stream=index,codec_name,codec_type,width,height:stream_disposition=attached_pic",
             "-of", "json", f"/proc/self/fd/{fd}",
         ], stdin=subprocess.DEVNULL, capture_output=True, pass_fds=(fd,), check=True, timeout=5)
         media = json.loads(probe.stdout)
+        streams = media.get("streams", [])
+        audio = [s for s in streams if s.get("codec_type") == "audio"]
+        covers = [s for s in streams if kind == "dataplay-aac" and is_attached_cover(s)]
         if (container not in media.get("format", {}).get("format_name", "").split(",")
-                or media.get("streams") != [{"codec_name": codec, "codec_type": "audio"}]):
+                or len(audio) != 1 or audio[0].get("codec_name") != codec
+                or len(covers) > 1 or len(streams) != 1 + len(covers)):
             raise ValueError("expected exactly one supported audio stream")
         # Decode a bounded first frame privately to reject well-labeled corrupt
         # media that exposes headers but cannot be played at all.
@@ -53,10 +59,17 @@ def verify(path: str, expected: str | None = None) -> dict:
             "-protocol_whitelist", "file", *demux, "-i", f"/proc/self/fd/{fd}",
             "-map", "0:a:0", "-frames:a", "1", "-f", "null", "-",
         ], stdin=subprocess.DEVNULL, capture_output=True, pass_fds=(fd,), check=True, timeout=5)
+        display = {}
+        if decorate and kind == "dataplay-aac":
+            title = media.get("format", {}).get("tags", {}).get("title") or target.stem
+            if not isinstance(title, str):
+                title = target.stem
+            image = extract_attached_cover(fd, demux, covers[0]) if covers else None
+            display["face"] = make_face(title[:250], info.st_size, image)
         if fingerprint(os.fstat(fd)) != receipt or fingerprint(target.lstat()) != receipt:
             raise ValueError("source changed during verification")
         return {"kind": kind, "path": str(target), "uri": target.as_uri(),
-                "name": target.name, "identity": receipt, "codec": codec, "format": container}
+                "name": target.name, "identity": receipt, "codec": codec, "format": container, **display}
     finally:
         os.close(fd)
 
@@ -105,7 +118,7 @@ def choose():
     try:
         if dialog.run() != Gtk.ResponseType.OK:
             return CANCEL, None
-        return 0, verify(dialog.get_filename())
+        return 0, verify(dialog.get_filename(), decorate=True)
     finally:
         dialog.destroy()
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture only one explicit live playback node and store a local WAV take."""
+"""Capture only one explicit live playback node and store a local WAV or explicitly requested Voice-O-Graph Opus take."""
 from __future__ import annotations
 
 import argparse
@@ -29,6 +29,9 @@ RATE = 48000
 CHANNELS = 2
 FRAME_BYTES = 4
 MAX_SECONDS = 30 * 60
+# Optional installed capability; never search PATH or fall back to another codec.
+OPUS_ENCODER = "/usr/bin/ffmpeg"
+MEDIA_PROBE = "/usr/bin/ffprobe"
 
 
 METER_WINDOW_MS = 85
@@ -151,9 +154,9 @@ def private_folder(path, *, create=True):
     return path
 
 
-def take_name(memo=False):
+def take_name(memo=False, extension="wav"):
     prefix = "PX-7 Memo " if memo else "Hi-Fi Take "
-    return prefix + datetime.now().strftime("%Y-%m-%d %H%M%S ") + uuid4().hex[:8] + ".wav"
+    return prefix + datetime.now().strftime("%Y-%m-%d %H%M%S ") + uuid4().hex[:8] + "." + extension
 
 
 TAKE_NAME = re.compile(r"(?:Hi-Fi Take|PX-7 Memo) [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{6} [0-9a-f]{8}[.]wav")
@@ -210,6 +213,78 @@ def recent_takes(path):
     return [uri for uri, _ in newest], dict(newest)
 
 
+def end_child(child):
+    if child is not None and child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=.4)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+
+
+def opus_available():
+    if not all(os.path.isfile(tool) and os.access(tool, os.X_OK)
+               for tool in (OPUS_ENCODER, MEDIA_PROBE)):
+        return False
+    try:
+        def advertised(option, pattern):
+            raw = subprocess.check_output([OPUS_ENCODER, "-hide_banner", option],
+                stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, text=True)
+            return any(re.match(pattern, line) for line in raw.splitlines())
+        return (advertised("-encoders", r"\s*A[.A-Z]{5}\s+libopus(?:\s|$)")
+                and advertised("-muxers", r"\s*E\s+opus(?:\s|$)"))
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def run_conversion(argv, guard_parent, cancelled, seconds):
+    with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, preexec_fn=guard_parent) as child:
+        try:
+            deadline = time.monotonic() + seconds
+            while child.poll() is None:
+                if cancelled():
+                    return False
+                if time.monotonic() >= deadline:
+                    raise ValueError("OPUS ENCODER TIMED OUT")
+                time.sleep(.025)
+            if cancelled():
+                return False
+            if child.returncode:
+                raise ValueError("OPUS ENCODING FAILED")
+            return True
+        finally:
+            end_child(child)
+
+
+def encode_opus(source, output, guard_parent, cancelled, frames):
+    # FFmpeg reads the already captured private stereo PCM, not the system graph.
+    if not run_conversion(
+        [OPUS_ENCODER, "-nostdin", "-v", "error", "-f", "wav", "-i", source,
+         "-map", "0:a:0", "-ar", "48000", "-ac", "2", "-c:a", "libopus",
+         "-b:a", "128k", "-f", "opus", "-y", output], guard_parent, cancelled, 120
+    ):
+        return False
+    if not is_private_take(Path(output).lstat()):
+        raise ValueError("OPUS OUTPUT IS NOT A PRIVATE TAKE")
+    try:
+        media = json.loads(subprocess.check_output(
+            [MEDIA_PROBE, "-v", "error", "-show_entries",
+             "stream=codec_name,sample_rate,channels:format=format_name,duration",
+             "-of", "json", output], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=4, preexec_fn=guard_parent))
+        kind = media["format"]
+        [audio] = media["streams"]
+        if (kind["format_name"], audio["codec_name"], audio["sample_rate"], audio["channels"]) != (
+                "ogg", "opus", "48000", 2
+        ) or not abs(float(kind["duration"]) - frames / RATE) < .15:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        raise ValueError("OPUS OUTPUT DID NOT VERIFY") from None
+    return not cancelled()
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -218,11 +293,24 @@ def main():
     mode.add_argument("--mic-memo", action="store_true")
     mode.add_argument("--mic-record", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
+    mode.add_argument("--opus-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--format", choices=("wav", "opus"), default="wav")
     args = parser.parse_args()
+    if args.opus_capability:
+        # Read only fixed executable capability paths. Never create the directory.
+        emit(state="opus-capability", available=opus_available())
+        return 0
+    opus = args.format == "opus"
+    if opus and (args.mic_memo or args.list_takes or args.meter_take is not None
+                  or args.trash_take is not None):
+        parser.error("OPUS is only available for an explicit new recording.")
+    if opus and not opus_available():
+        emit(state="error", reason="OPUS ENCODER NOT AVAILABLE")
+        return 1
     if args.meter_take is not None:
         try:
             return meter_saved_take(args.directory, args.meter_take)
@@ -258,8 +346,11 @@ def main():
 
     child = None
     partial = None
+    encoded = None
+    explicit_stop = False
     try:
         folder = private_folder(args.directory)
+        folder_info = folder.stat() if opus else None
         memo = args.mic_memo
         output = None
         if microphone:
@@ -291,6 +382,11 @@ def main():
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, preexec_fn=guard_parent)
 
+        def verify_capture():
+            latest = nodes()
+            return (record_link(latest, output, capture_name) if patch
+                    else linked(latest, serial, target, capture_name, memo=microphone))
+
         started_at = time.monotonic()
         next_verify = 0
         frames = 0
@@ -306,12 +402,10 @@ def main():
             take.setframerate(RATE)
             poll.register(child.stdout, selectors.EVENT_READ, "audio")
             poll.register(sys.stdin, selectors.EVENT_READ, "control")
-            while not stop and child.poll() is None and (now := time.monotonic()) - started_at < MAX_SECONDS:
+            while not stop and not explicit_stop and child.poll() is None and (now := time.monotonic()) - started_at < MAX_SECONDS:
                 if now >= next_verify:
                     try:
-                        latest = nodes()
-                        verified = (record_link(latest, output, capture_name) if patch
-                                    else linked(latest, serial, target, capture_name, memo=microphone))
+                        verified = verify_capture()
                     except ValueError:
                         if approved:
                             break  # finish only frames already read under the pinned link
@@ -328,7 +422,12 @@ def main():
                 for key, _ in poll.select(.10):
                     if key.data == "control":
                         line = sys.stdin.readline(80)
-                        if not line or line.strip() == "stop":
+                        if line.strip() == "stop":
+                            explicit_stop = True
+                            if not opus:
+                                stop = True
+                            break
+                        if not line or (opus and line.strip() == "cancel"):
                             stop = True
                             break
                         if approved and not memo and line.strip() in {"pause", "resume"}:
@@ -353,6 +452,29 @@ def main():
                                 left_peak = right_peak = 0.0
                                 next_meter = now + METER_WINDOW_MS / 1000
                         chunks = chunks[used:]
+        if opus:
+            if stop or not explicit_stop or not frames:
+                emit(state="cancelled")
+                return 0
+            if child.poll() is not None or not verify_capture():
+                raise ValueError("OPUS SOURCE CHANGED BEFORE STOP")
+            end_child(child)
+            child = None
+            fd, encoded = tempfile.mkstemp(prefix=".take-", suffix=".opus", dir=folder)
+            os.close(fd)
+            if not encode_opus(partial, encoded, guard_parent, lambda: stop, frames) or stop:
+                emit(state="cancelled")
+                return 0
+            current = private_folder(folder, create=False).stat()
+            if (folder_info.st_dev, folder_info.st_ino) != (current.st_dev, current.st_ino):
+                raise ValueError("OPUS SAVE LOCATION CHANGED")
+            final = folder / take_name(extension="opus")
+            os.link(encoded, final, follow_symlinks=False)
+            Path(encoded).unlink()
+            encoded = None
+            emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
+                 format="ogg", codec="opus", path=str(final), identity=take_identity(final.lstat()))
+            return 0
         if frames == 0:
             if microphone and stop:
                 emit(state="cancelled")
@@ -367,15 +489,10 @@ def main():
         emit(state="error", reason=str(exc) if isinstance(exc, ValueError) else "RECORDING UNAVAILABLE")
         return 1
     finally:
-        if child is not None and child.poll() is None:
-            child.terminate()
-            try:
-                child.wait(timeout=.4)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-        if partial:
-            Path(partial).unlink(missing_ok=True)
+        end_child(child)
+        for temporary in (partial, encoded):
+            if temporary:
+                Path(temporary).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

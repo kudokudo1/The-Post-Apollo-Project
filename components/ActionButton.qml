@@ -80,6 +80,10 @@ Rectangle {
     property bool keepAvailableLabelInks: false
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
     property bool circularMoldedFace: false
+    // Paint a low capsule without squaring the available artwork or
+    // replacing the caller's original input rectangle.
+    property bool capsuleMoldedFace: false
+    readonly property bool roundedMoldedPaint: circularMoldedFace || capsuleMoldedFace
     property bool shadeRoundMoldedFace: false
     property bool roundMoldedRimGlow: false
     property color roundMoldedOuterGlowColor: redDismissHeld ? Colors.red : activeBorderColor
@@ -429,7 +433,7 @@ Rectangle {
 
     implicitWidth: 112
     implicitHeight: 30
-    radius: circularMoldedFace ? Math.min(width,height)/2 : 0
+    radius: roundedMoldedPaint ? Math.min(width,height)/2 : 0
     clip: false
 
     opacity:
@@ -548,8 +552,8 @@ Rectangle {
                     }
                 }
                 objectName: "moldedActionKeySocket"
-                radius: actionButton.circularMoldedFace ? Math.min(width,height)/2 : 0
-                antialiasing: actionButton.circularMoldedFace
+                radius: actionButton.roundedMoldedPaint ? Math.min(width,height)/2 : 0
+                antialiasing: actionButton.roundedMoldedPaint
                 color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                 border.color: actionButton.plasticMaterial ? actionButton.plasticMaterial.edge : "transparent"
                 border.width: 1
@@ -602,8 +606,8 @@ Rectangle {
                     height: actionButton.artworkFaceHeight
                     id: moldedCap
                     objectName: "moldedActionKeyFace"
-                    radius: actionButton.circularMoldedFace ? width/2 : 0
-                    antialiasing: actionButton.circularMoldedFace
+                    radius: actionButton.roundedMoldedPaint ? Math.min(width,height)/2 : 0
+                    antialiasing: actionButton.roundedMoldedPaint
                     color: actionButton.redDismissHeld && actionButton.moldedSemanticPress
                         ? Qt.tint(actionButton.plasticMaterial.base, Qt.alpha(actionButton.pressedFillColor, 0.36))
                         : !actionButton.moldedMaterialLocked
@@ -611,7 +615,7 @@ Rectangle {
                         ? actionButton.fillColor : actionButton.plasticMaterial ? actionButton.plasticMaterial.base : "transparent"
                     // Shade the surface from the same color as the cap.
                     // Keeping the tone in the pigment avoids a second rim.
-                    gradient: actionButton.shadeRoundMoldedFace && actionButton.circularMoldedFace ? moldedDepth : null
+                    gradient: actionButton.shadeRoundMoldedFace && actionButton.roundedMoldedPaint ? moldedDepth : null
                     Gradient {
                         id: moldedDepth
                         GradientStop { position: 0.00; color: Qt.lighter(moldedCap.color, 1.17) }
@@ -626,6 +630,7 @@ Rectangle {
                     PlasticGrain {
                         anchors.fill: parent; anchors.margins: 1
                         circularClip: actionButton.circularMoldedFace
+                        capsuleClip: actionButton.capsuleMoldedFace
                         strength: 0.11; density: 0.075; mottleStrength: 0.040
                     }
                     Loader {
@@ -645,6 +650,9 @@ Rectangle {
                         visible: !actionButton.circularMoldedFace
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 2; height: 1
+                        anchors.leftMargin: actionButton.capsuleMoldedFace
+                            ? Math.ceil(actionButton.capChordInset(2*parent.radius,2))+1 : 2
+                        anchors.rightMargin: anchors.leftMargin
                         color: actionButton.moldedRimFeedbackActive ? actionButton.stateContentGlowColor
                             : actionButton.plasticMaterial ? actionButton.plasticMaterial.highlight : "transparent"
                         opacity: actionButton.moldedFaceInset ? 0.45 : 0.9
@@ -705,15 +713,15 @@ Rectangle {
                         visible: !actionButton.hideMoldedBottomShadow
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         anchors.margins: 1; height: 2
-                        anchors.leftMargin: actionButton.circularMoldedFace
-                            ? Math.ceil(actionButton.capChordInset(parent.width, 1))+1 : 1
+                        anchors.leftMargin: actionButton.roundedMoldedPaint
+                            ? Math.ceil(actionButton.capChordInset(2*parent.radius, 1))+1 : 1
                         anchors.rightMargin: anchors.leftMargin
                         color: actionButton.plasticMaterial ? actionButton.plasticMaterial.recess : "transparent"
                     }
                     Rectangle {
                         objectName: "moldedActionKeyPressedShade"
                         radius: parent.radius
-                        antialiasing: actionButton.circularMoldedFace
+                        antialiasing: actionButton.roundedMoldedPaint
                         anchors.fill: parent
                         visible: actionButton.moldedPressedRimActive
                         color: Colors.black
@@ -999,7 +1007,7 @@ Rectangle {
         visible: active
         sourceComponent: Rectangle {
             color: "transparent"
-            radius: actionButton.circularMoldedFace ? Math.min(width,height)/2 : 0
+            radius: actionButton.roundedMoldedPaint ? Math.min(width,height)/2 : 0
             border.width: 1
             border.color: actionButton.activeBorderColor
             layer.enabled: true

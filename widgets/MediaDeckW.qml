@@ -12390,6 +12390,8 @@ PanelWindow {
             y: trayVolume.y + trayVolumeFader.y + (trayVolumeFader.height - artworkFaceHeight) / 2 - 2
             width: Math.min(42, Math.max(36, Math.floor((parent.width - 121) / 2)))
             height: trayVolumeFader.height + 10 // 3 px taller visible molded face.
+            capsuleMoldedFace: true
+            shadeRoundMoldedFace: true
             showLabel: false
             contentPadding: 2
             plasticMaterial: deck.plasticMaterial
@@ -12500,6 +12502,8 @@ PanelWindow {
             x: contextSourceKey.x - width - contextSourceKey.buttonGap
             y: contextSourceKey.y
             width: contextSourceKey.width; height: contextSourceKey.height
+            capsuleMoldedFace: true
+            shadeRoundMoldedFace: true
             plasticMaterial: deck.plasticMaterial
             accentColor: Colors.cyan
             label: "SET"

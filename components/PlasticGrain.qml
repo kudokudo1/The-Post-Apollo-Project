@@ -5,6 +5,7 @@ import QtQuick
 // Extracted for shared use; original CRT source remains unchanged.
 Canvas {
     property bool circularClip: false
+    property bool capsuleClip: false
     property var clipPolygons: []
     property real straightCornerCut: 0
     property real straightTopCornerRise: straightCornerCut
@@ -22,6 +23,7 @@ Canvas {
     onHeightChanged: requestPaint()
     onClipPolygonsChanged: requestPaint()
     onCircularClipChanged: requestPaint()
+    onCapsuleClipChanged: requestPaint()
     onStraightCornerCutChanged: requestPaint()
     onStraightTopCornerRiseChanged: requestPaint()
     onDensityChanged: requestPaint()
@@ -49,6 +51,11 @@ Canvas {
                     ctx.lineTo(polygon[i][0], polygon[i][1]);
                 ctx.closePath();
             }
+            ctx.clip();
+        } else if (capsuleClip && width > 0 && height > 0) {
+            const radius = Math.min(width,height) / 2;
+            ctx.beginPath();
+            ctx.roundedRect(0, 0, width, height, radius, radius);
             ctx.clip();
         } else if (circularClip && width > 0 && height > 0) {
             ctx.beginPath();

@@ -10,6 +10,18 @@ Item {
     property bool gridMode: true
     property bool filesView: false
     signal viewRequested()
+    signal editRequested(string action, var entry)
+    signal editSubmitted(string name)
+    signal editCanceled()
+    property string editAction: ""
+    property string editOriginal: ""
+    property bool editReady: false
+    readonly property bool canEditFolder: filesView && !scanning && !fileProvider.scanError
+        && fileProvider.browseRowsDirectory === currentPath
+        && (currentPath === homePath || currentPath.startsWith(homePath + "/"))
+    onEditActionChanged: changeName.text = editOriginal
+    onEditOriginalChanged: changeName.text = editOriginal
+    onEditReadyChanged: if (editReady) { changeName.forceActiveFocus(); changeName.selectAll(); }
     property string fileFeedback: ""
     property string selectedPath: ""
     property bool dvdAvailable: false
@@ -456,7 +468,8 @@ Item {
                             contentGlowEnabled: false
                             softGlowEnabled: false
                             wideGlowEnabled: false
-                            acceptedButtons: Qt.LeftButton
+                            acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+                            onRightClicked: { root.selectedPath = modelData.path; root.fileFeedback = ""; }
                             Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder " : "Inspect file ")
                                 : "Inspect media ") + modelData.name
                             onLeftClicked: root.selectRow(modelData)
@@ -594,6 +607,19 @@ Item {
                         available: root.canOpenSelection
                         onTriggered: root.openSelection()
                     }
+                    HardwareKey {
+                        visible: root.filesView
+                        label: "NEW FOLDER"; wide: true
+                        available: root.canEditFolder && !root.editAction
+                        onTriggered: root.editRequested("mkdir", null)
+                    }
+                    HardwareKey {
+                        visible: root.filesView
+                        label: "RENAME"; wide: true
+                        available: root.canEditFolder && !root.editAction && !!root.selectedEntry
+                            && (root.selectedEntry.kind === "f" || root.selectedEntry.kind === "d")
+                        onTriggered: root.editRequested("rename", root.selectedEntry)
+                    }
                     EngravedStatus {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
@@ -601,6 +627,29 @@ Item {
                         text: root.browseStatus
                     }
                     Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                }
+                RowLayout {
+                    visible: root.filesView && !!root.editAction
+                    Layout.fillWidth: true
+                    TextInput {
+                        id: changeName
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.toolHeight
+                        clip: true
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Colors.white
+                        selectionColor: Colors.cyan
+                        enabled: root.editReady
+                        Accessible.name: root.editAction === "rename" ? "New name" : "Folder name"
+                        onAccepted: if (root.editReady && text.length) root.editSubmitted(text)
+                        Keys.onEscapePressed: root.editCanceled()
+                    }
+                    HardwareKey {
+                        label: root.editAction === "rename" ? "SAVE NAME" : "CREATE"; wide: true
+                        available: root.editReady && !!changeName.text
+                        onTriggered: root.editSubmitted(changeName.text)
+                    }
+                    HardwareKey { label: "CANCEL"; wide: true; available: true; onTriggered: root.editCanceled() }
                 }
                 EngravedStatus {
                     visible: root.narrowLayout

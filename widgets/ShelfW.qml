@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import "../components"
 import "../services/files"
@@ -21,7 +22,67 @@ PanelWindow {
         if (filesView) ordinaryFiles.refreshBrowse();
         else shelfFiles.refreshBrowse();
     }
-    onFilesViewChanged: refreshActiveFiles()
+    property var editor: null
+    property var editorRequest: null
+    property bool editingReady: !!editor && !!editor.receipt && !editorRequest
+    function cancelEditor() { editor = null; }
+    function requestEdit(action, entry) {
+        if (!menuOpen || !filesView || editor || editorRequest || !fileBody.canEditFolder
+                || (action !== "mkdir" && action !== "rename")) return;
+        if (action === "rename" && (!entry || entry !== fileBody.selectedEntry || !entry.identity)) return;
+        const draft = {action, path: ordinaryFiles.currentDir, entry, receipt: null};
+        editor = draft;
+        editorRequest = {draft, preparing: true};
+        fileEditProcess.exec(["/usr/bin/python3", Quickshell.shellPath("scripts/shelf_file_mutation.py"),
+            "prepare", "--folder=" + draft.path, "--old=" + (entry ? entry.name : "")]);
+    }
+    function submitEdit(newName) {
+        if (!editingReady || !menuOpen || !filesView || ordinaryFiles.currentDir !== editor.path
+                || !fileBody.canEditFolder || (editor.entry && fileBody.selectedEntry !== editor.entry)) return;
+        const draft = editor;
+        editorRequest = {draft, preparing: false};
+        fileEditProcess.exec(["/usr/bin/python3", Quickshell.shellPath("scripts/shelf_file_mutation.py"),
+            draft.action, "--folder=" + draft.path, "--old=" + (draft.entry ? draft.entry.name : ""),
+            "--new=" + newName, "--receipt=" + JSON.stringify(draft.receipt)]);
+    }
+    Process {
+        id: fileEditProcess
+        stdout: StdioCollector { id: fileEditResult }
+        onExited: code => {
+            const request = root.editorRequest;
+            root.editorRequest = null;
+            if (!request) return;
+            let result = null;
+            try { if (!code) result = JSON.parse(fileEditResult.text); } catch (_) {}
+            if (request.draft !== root.editor) {
+                if (!request.preparing && result?.ok && ordinaryFiles.currentDir === request.draft.path)
+                    ordinaryFiles.refreshBrowse();
+                return;
+            }
+            if (request.preparing) {
+                if (result?.ok && (!root.editor.entry
+                    || (root.editor.entry.identity[0] === result.result.source[0]
+                    && root.editor.entry.identity[1] === result.result.source[1]))) {
+                    root.editor = {action: request.draft.action, path: request.draft.path,
+                        entry: request.draft.entry, receipt: result.result};
+                } else {
+                    root.cancelEditor();
+                    fileBody.fileFeedback = result?.message || "SELECTION CHANGED";
+                }
+            } else if (result?.ok) {
+                root.cancelEditor();
+                fileBody.fileFeedback = request.draft.action === "mkdir" ? "FOLDER CREATED" : "RENAMED";
+                ordinaryFiles.refreshBrowse();
+            } else {
+                fileBody.fileFeedback = result?.message || "CHANGE COULD NOT BE COMPLETED";
+            }
+        }
+    }
+    Connections {
+        target: ordinaryFiles
+        function onCurrentDirChanged() { root.cancelEditor(); }
+    }
+    onFilesViewChanged: { cancelEditor(); refreshActiveFiles(); }
     signal shelfDvdRequested(var request)
     property var pendingDvd: null
     property string dvdFeedback: ""
@@ -46,7 +107,7 @@ PanelWindow {
         shelfDvdRequested(ticket);
         return true;
     }
-    onMenuOpenChanged: refreshActiveFiles()
+    onMenuOpenChanged: { if (!menuOpen) cancelEditor(); refreshActiveFiles(); }
     readonly property int viewportWidth: screen ? screen.width : 560
     readonly property int viewportHeight: screen ? screen.height : 625
     readonly property int maximumWidth: Math.max(1, viewportWidth - 30)
@@ -82,7 +143,7 @@ PanelWindow {
     implicitHeight: shelfGeometry.height
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: editor ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     mask: Region {
         x: panel.x
         y: panel.y
@@ -164,7 +225,7 @@ PanelWindow {
         tesseractResizeProgress: root.canResize ? root.sizeTick : -1
         tesseractResizeStops: root.sizeStops
         onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
-        soulExplanation: "Browse local folders and inspect real file details. Opening a folder reads its immediate contents only. Shelf does not change or play files."
+        soulExplanation: "Browse local folders and inspect real file details. Opening a folder reads its immediate contents only. Files can create folders and rename items inside Home without replacing an existing name."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()
         // Two continuous physical housings, behind the shared chrome.
@@ -256,6 +317,12 @@ PanelWindow {
                 filesView: true
                 gridMode: false
                 fileProvider: ordinaryFiles
+                editAction: root.editor?.action || ""
+                editOriginal: root.editor?.entry?.name || ""
+                editReady: root.editingReady
+                onEditRequested: (action, entry) => root.requestEdit(action, entry)
+                onEditSubmitted: name => root.submitEdit(name)
+                onEditCanceled: root.cancelEditor()
                 onViewRequested: root.filesView = false
                 material: panel.shelfMaterial
                 screenColor: panel.fillColor

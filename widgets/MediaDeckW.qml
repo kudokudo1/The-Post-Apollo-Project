@@ -3102,6 +3102,17 @@ PanelWindow {
         height: deck.menuOpen ? deckFrame.height : 0
 
         Region {
+            // The body already owns the rest of the existing Close cap.
+            readonly property var chrome: deckFrame.managedChrome.item
+            readonly property rect cap: chrome?.closeTopHit ?? Qt.rect(0,0,0,0)
+            readonly property point origin: chrome?.closeTopHostPoint ?? Qt.point(0,0)
+            x: Math.floor(origin.x); y: Math.floor(origin.y)
+            width: deck.menuOpen ? Math.ceil(cap.width) : 0
+            height: deck.menuOpen ? Math.ceil(cap.height) : 0
+            intersection: Intersection.Combine
+        }
+
+        Region {
             x: keyboardTab.x; y: keyboardTab.y
             width: keyboardTab.enabled ? keyboardTab.width : 0
             height: keyboardTab.height
@@ -11910,7 +11921,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true})
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: Math.min(4, deck.castTop), closeTopHost: deck.contentItem, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true

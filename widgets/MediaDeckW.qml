@@ -7369,6 +7369,41 @@ PanelWindow {
                         ctx.fill();
                         ctx.restore();
                     }
+                    function lensLabel(ctx,label,size,ink,center,radius,side,halo) {
+                        ctx.save();
+                        ctx.font = (side < 0 ? "bold " : "") + size + "px sans-serif";
+                        ctx.textAlign = "left";
+                        ctx.textBaseline = "middle";
+                        const maxWidth = radius*1.13;
+                        const glyphs = Array.from(label);
+                        let clipped = false;
+                        while (glyphs.length && ctx.measureText(glyphs.join("")+(clipped ? "…" : "")).width > maxWidth) {
+                            glyphs.pop();
+                            clipped = true;
+                        }
+                        if (clipped) glyphs.push("…");
+                        const advances = glyphs.map(glyph => ctx.measureText(glyph).width);
+                        let x = -advances.reduce((sum,advance) => sum + advance,0)/2;
+                        ctx.lineWidth = 1.75;
+                        ctx.strokeStyle = "#210d29";
+                        ctx.fillStyle = halo ? Qt.alpha(ink,.12) : ink;
+                        if (halo) {
+                            ctx.shadowColor = Qt.alpha(ink,.76);
+                            ctx.shadowBlur = Math.max(4,radius*.10);
+                        }
+                        for (let i=0;i<glyphs.length;i++) {
+                            const u = (x+advances[i]/2)/(radius*.57);
+                            const y = center+side*radius*(.78-.10*u*u);
+                            if (!halo) ctx.strokeText(glyphs[i],center+x,y);
+                            ctx.fillText(glyphs[i],center+x,y);
+                            x += advances[i];
+                        }
+                        ctx.restore();
+                    }
+                    function lensLabels(ctx,center,radius,halo) {
+                        lensLabel(ctx,takeCaptionInk.text,takeCaptionInk.font.pixelSize,takeCaptionInk.color,center,radius,-1,halo);
+                        lensLabel(ctx,takeTrashHint.text,takeTrashHint.font.pixelSize,takeTrashHint.color,center,radius,1,halo);
+                    }
                     onPaint: {
                         const ctx = getContext("2d");
                         const center = width / 2;
@@ -7411,61 +7446,41 @@ PanelWindow {
                             else
                                 disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
-                        // The lens is fixed while the discs move beneath it.
-                        // A curved white shoulder, a broad soft wash and the
-                        // opposite-edge reflection read as one domed surface.
-                        const domeX=center-radius*.35, domeY=center-radius*.58;
-                        const dome=ctx.createRadialGradient(domeX,domeY,radius*.026,
-                            domeX,domeY,radius*1.23);
-                        dome.addColorStop(0,Qt.rgba(.86,.92,1,.28));
-                        dome.addColorStop(.27,Qt.rgba(.65,.80,.94,.16));
-                        dome.addColorStop(.61,Qt.rgba(.56,.69,.88,.055));
-                        dome.addColorStop(1,"transparent");
+                        lensLabels(ctx,center,radius,false);
+                        // Light belongs to a single fixed glass cap, not to the
+                        // spinning labels. A low-frequency curved light-to-dark
+                        // falloff covers the face even when the well is empty.
+                        const domeX=center-radius*.37, domeY=center-radius*.47;
+                        const dome=ctx.createRadialGradient(domeX,domeY,radius*.025,
+                            domeX,domeY,radius*1.55);
+                        dome.addColorStop(0,Qt.rgba(.75,.86,1,.37));
+                        dome.addColorStop(.32,Qt.rgba(.63,.77,.96,.27));
+                        dome.addColorStop(.56,Qt.rgba(.48,.63,.86,.105));
+                        dome.addColorStop(.72,Qt.rgba(.28,.36,.64,.035));
+                        dome.addColorStop(1,Qt.rgba(.047,.032,.10,.34));
                         ctx.fillStyle=dome;
                         ctx.fillRect(0,0,width,height);
 
-                        const crescent=ctx.createLinearGradient(center-radius*.78,center-radius*.34,
-                            center+radius*.52,center-radius*.82);
-                        crescent.addColorStop(0,"transparent");
-                        crescent.addColorStop(.19,Qt.rgba(.74,.87,1,.45));
-                        crescent.addColorStop(.44,Qt.rgba(.91,.96,1,.86));
-                        crescent.addColorStop(.72,Qt.rgba(.78,.88,1,.50));
-                        crescent.addColorStop(1,"transparent");
-                        ctx.fillStyle=crescent;
-                        ctx.beginPath();
-                        ctx.moveTo(center-radius*.83,center-radius*.27);
-                        ctx.bezierCurveTo(center-radius*.72,center-radius*.70,
-                            center-radius*.27,center-radius*.96,center+radius*.49,center-radius*.79);
-                        ctx.bezierCurveTo(center-radius*.07,center-radius*.84,
-                            center-radius*.60,center-radius*.69,center-radius*.83,center-radius*.27);
-                        ctx.closePath();
-                        ctx.fill();
-
-                        const highlight=ctx.createLinearGradient(center-radius*.84,center-radius*.26,
-                            center+radius*.51,center-radius*.82);
-                        highlight.addColorStop(0,"transparent");
-                        highlight.addColorStop(.30,Qt.rgba(.87,.94,1,.85));
-                        highlight.addColorStop(.54,Qt.rgba(.97,.99,1,.97));
-                        highlight.addColorStop(1,"transparent");
-                        ctx.strokeStyle=highlight;
-                        ctx.lineWidth=Math.max(1.25,radius*.023);
-                        ctx.beginPath();
-                        ctx.moveTo(center-radius*.80,center-radius*.34);
-                        ctx.bezierCurveTo(center-radius*.65,center-radius*.73,
-                            center-radius*.20,center-radius*.93,center+radius*.48,center-radius*.80);
-                        ctx.stroke();
-
-                        const reflectedRim=ctx.createLinearGradient(center-radius*.70,center,
-                            center+radius*.83,center+radius*.62);
-                        reflectedRim.addColorStop(0,"transparent");
-                        reflectedRim.addColorStop(.42,Qt.rgba(.46,.61,.83,.15));
-                        reflectedRim.addColorStop(.70,Qt.rgba(.68,.80,.96,.46));
-                        reflectedRim.addColorStop(1,"transparent");
-                        ctx.strokeStyle=reflectedRim;
-                        ctx.lineWidth=Math.max(.9,radius*.017);
-                        ctx.beginPath();
-                        ctx.arc(center,center,radius*.79,.35,2.68);
-                        ctx.stroke();
+                        // Two reflected softboxes on the same curved surface.
+                        // Feather in both directions, rather than drawing an
+                        // opaque edge stripe that makes the cap read as metal.
+                        function glassReflection(x,y,angle,longAxis,shortAxis,opacity) {
+                            ctx.save();
+                            ctx.translate(center+radius*x,center+radius*y);
+                            ctx.rotate(angle);
+                            ctx.scale(radius*longAxis,radius*shortAxis);
+                            const light=ctx.createRadialGradient(0,0,0,0,0,1);
+                            light.addColorStop(0,Qt.rgba(.91,.96,1,opacity));
+                            light.addColorStop(.32,Qt.rgba(.79,.89,1,opacity*.80));
+                            light.addColorStop(.66,Qt.rgba(.64,.78,.99,opacity*.32));
+                            light.addColorStop(1,Qt.rgba(.60,.76,.96,0));
+                            ctx.fillStyle=light;
+                            ctx.fillRect(-1,-1,2,2);
+                            ctx.restore();
+                        }
+                        glassReflection(-.20,-.56,-.34,.75,.27,.48);
+                        glassReflection(.30,-.65,.23,.39,.17,.25);
+                        glassReflection(.53,.55,-.54,.42,.17,.36);
 
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the
@@ -7505,6 +7520,9 @@ PanelWindow {
                         ctx.arc(center,center,radius,0,Math.PI*2);
                         ctx.strokeStyle = Qt.alpha(Colors.cyan,.48);
                         ctx.stroke();
+                        // Add the emitted halo outside the lens clip; the
+                        // sharp letters remain underneath the glass.
+                        lensLabels(ctx,center,radius,true);
                         // Cut this Canvas only: show the real stationary hub
                         // underneath while the discs slide under the lip.
                         ctx.beginPath();
@@ -7547,7 +7565,10 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.floor(parent.height * .84)
                     spacing: 0
+                    opacity: 0
                     Text {
+                        id: takeCaptionInk
+                        onTextChanged: takeAnnulus?.requestPaint()
                         width: parent.width
                         text: takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : takeMenu.stockLabel
                         horizontalAlignment: Text.AlignHCenter
@@ -7560,6 +7581,8 @@ PanelWindow {
                     }
                     Text {
                         id: takeTrashHint
+                        onTextChanged: takeAnnulus?.requestPaint()
+                        onColorChanged: takeAnnulus?.requestPaint()
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"

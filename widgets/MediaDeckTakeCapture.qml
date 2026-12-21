@@ -317,10 +317,12 @@ Item {
     readonly property bool paused: phase === "paused"
     readonly property bool busy: worker.running
     readonly property bool canPause: recording && !memoActive
-    readonly property bool canRecord: canMemo && (recordSource === "mic"
+    property bool exampleDiscSeated: false
+    readonly property bool canRecord: canMemo && !exampleDiscSeated && (recordSource === "mic"
         || (recordSource === "px6" && !!patchTicket)
         || (recordSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
+        : exampleDiscSeated ? "EXAMPLE DISC / NO RECORDING"
         : recordSource === "mic" ? "RECORD FROM MICROPHONE"
         : recordSource === "px6" ? (patchTicket ? "RECORD FROM PATCH IN" : "PATCH IN / NO VERIFIED SOURCE")
         : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")

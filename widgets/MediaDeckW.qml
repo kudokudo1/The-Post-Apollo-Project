@@ -2344,6 +2344,7 @@ PanelWindow {
         objectName: "mediaDeckTakeCapture"
         specialMediaConflict: deck.px7SpecialMediaConflict
         seatedMiniDiscBlank: px7MiniDisc.ready ? px7MiniDisc.blank : null
+        exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind)
         onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
         onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
@@ -5266,6 +5267,8 @@ PanelWindow {
         if (receipt.kind === "voice-o-graph-opus")
             return receipt === px7VoiceRecordedDisc && Px7Voice.isFilled(receipt)
                 && Math.abs(d-px7VoiceDiameter)<.6;
+        const example = Px7DiscStack.exampleFor(receipt.kind);
+        if (example) return Px7DiscStack.fitsExample(receipt,menu.fullDiameter,menu.exampleArt(example));
         if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
         if (receipt.kind === "take") return !!Px7DiscStack.wavForTop(receipt,menu.takePort.savedTakes,
             menu.takePort.recordPort?.savedTakeIdentities);
@@ -10989,6 +10992,10 @@ PanelWindow {
                 readonly property bool topHardwareReady: lidRaised && glassSettled && !takeReel.presentationBusy
                     && !deck.px7TapeRackView
                 readonly property var visibleTopReceipt: {
+                    if (!frontTake) {
+                        const example = exampleAt(frontEntry);
+                        if (example) return Px7DiscStack.makeExample(frontEntry,fullDiameter,exampleArt(example));
+                    }
                     const kind=frontTake ? "take" : frontEntry===miniStock ? "mini-cdr"
                         : frontEntry===dataStock ? "data-cdr" : frontEntry===voiceStock ? "voice-o-graph" : "";
                     if (!kind || (kind==="voice-o-graph" && !voiceFits)) return null;
@@ -11172,7 +11179,15 @@ PanelWindow {
                 readonly property string miniStock: "stock:mini-cdr"
                 readonly property string dataStock: "stock:data-cdr"
                 readonly property string voiceStock: "stock:voice-o-graph"
-                readonly property var availableStock: [miniStock,dataStock,voiceStock]
+                readonly property var exampleStock: Px7DiscStack.exampleKeys()
+                function exampleAt(entry) {
+                    return typeof entry === "string" && entry.startsWith("stock:")
+                        ? Px7DiscStack.exampleFor(entry.slice(6)) : null;
+                }
+                function exampleArt(example) {
+                    return Qt.resolvedUrl("../assets/media/"+example.art);
+                }
+                readonly property var availableStock: [miniStock,dataStock,voiceStock].concat(exampleStock)
                     .filter(entry => (entry !== voiceStock || (voiceFits && !deck.px7VoiceRecordedDisc))
                         && !ejectedTakeDisc.parkedStock.includes(entry)
                         && !deck.px7SeatedDiscs.some(disc => disc.identity === entry))
@@ -11190,7 +11205,7 @@ PanelWindow {
                 readonly property string frontTake: newestFirst.includes(frontEntry) ? frontEntry : ""
                 readonly property string stockLabel: frontEntry === miniStock ? "BLANK MINI CD-R"
                     : frontEntry === dataStock ? "BLANK DATA CD-R"
-                    : frontEntry === voiceStock ? "BLANK VOICE-O-GRAPH" : "NO DISCS IN THE STACK"
+                    : frontEntry === voiceStock ? "BLANK VOICE-O-GRAPH" : (exampleAt(frontEntry)?.caption ?? "NO DISCS IN THE STACK")
                 function discNumber(uri) {
                     const index=newestFirst.indexOf(uri);
                     return index >= 0 ? newestFirst.length-index : 0;
@@ -11232,7 +11247,7 @@ PanelWindow {
                 readonly property bool voiceFits: voiceDiameter > 0 && voiceDiameter <= Math.min(width,height) - 8
                 // Stock already on the desktop/Optical is not in this
                 // stack. Use the largest real stock that can sit here.
-                readonly property var backingStock: [voiceStock,dataStock,miniStock]
+                readonly property var backingStock: [voiceStock,dataStock,...exampleStock,miniStock]
                     .filter(entry => availableStock.includes(entry) && (entry!==voiceStock || voiceFits))
                 readonly property string physicalFloor: backingStock[0] || ""
                 readonly property real discCenterY: height/2
@@ -11360,6 +11375,8 @@ PanelWindow {
                         loadImage(dataBlank, Qt.size(360,360));
                         loadImage(miniBlank, Qt.size(300,300));
                         loadImage(voiceBlank, Qt.size(360,360));
+                        for (const key of takeMenu.exampleStock)
+                            loadImage(takeMenu.exampleArt(takeMenu.exampleAt(key)),Qt.size(360,360));
                         loadPhysicalArt(deck.px7TopSeat);
                         for (const rear of visiblePhysicalBacking(deck.px7TopSeat)) loadPhysicalArt(rear);
                         requestPaint();
@@ -11408,10 +11425,12 @@ PanelWindow {
                     }
                     function disc(ctx, entry, x, y, tilt, brightness, rearLip) {
                         if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
-                        const art=entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
+                        const example=takeMenu.exampleAt(entry);
+                        const art=example ? takeMenu.exampleArt(example)
+                            : entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
                             : entry===takeMenu.voiceStock ? voiceBlank : artwork;
                         if (!isImageLoaded(art)) return;
-                        const d=entry===takeMenu.dataStock ? takeMenu.fullDiameter
+                        const d=example || entry===takeMenu.dataStock ? takeMenu.fullDiameter
                             : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter;
                         ctx.save();
                         ctx.translate(x,y);
@@ -12305,7 +12324,10 @@ PanelWindow {
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
-                            : ejectedTakeDisc.notice || desktopMedia.notice || (deck.px7TopSeat
+                            : ejectedTakeDisc.notice || desktopMedia.notice
+                                || (Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) ? "EXAMPLE / NO AUDIO"
+                                    : takeMenu.exampleAt(takeMenu.frontEntry) && !deck.px7TopSeat
+                                        ? "EXAMPLE / RIGHT-CLICK TO EJECT" : "") || (deck.px7TopSeat
                                 ? deck.px7SeatedDiscs.length + (deck.px7SeatedDiscs.length === 1 ? " DISC SEATED" : " DISCS SEATED")
                                     + (deck.px7SeatedDiscs.length > 1 && !deck.px7TopIdle() ? " / STOP TO CYCLE" : "")
                                 : sideRecorderCapture.trashStatus || (takeMenu.frontTake

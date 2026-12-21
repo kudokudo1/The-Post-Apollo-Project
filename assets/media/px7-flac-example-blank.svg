@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="3.5 3.5 121 121" width="120" height="120">
+  <title>Post Apollo FLAC / SACD-style blank example</title>
+  <defs>
+    <linearGradient id="disc4-1" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#DCE4D0" />
+      <stop offset="0.25" stop-color="#86AAA4" />
+      <stop offset="0.5" stop-color="#E3DFCA" />
+      <stop offset="0.75" stop-color="#9EAAB9" />
+      <stop offset="1" stop-color="#C5B8C9" />
+    </linearGradient>
+    <linearGradient id="glint4-1" x1="0" y1="9" x2="128" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0" />
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".25" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path fill="#08070b" stroke="#625e69" stroke-width=".7" d="M4 65a60 60 0 1 0 120 0a60 60 0 1 0 -120 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="url(#disc4-1)" stroke="#697b79" stroke-width="1.1" d="M4 64a60 60 0 1 0 120 0a60 60 0 1 0 -120 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" id="substrate" />
+  <circle cx="64" cy="64" r="58.5" fill="none" stroke="#ffffff" stroke-opacity=".72" stroke-width=".85" />
+  <g>
+    <path d="M23.207 22.7791L119.7121 80.0791L119.5025 80.8365L118.6096 83.5396L117.585 86.1956L116.4314 88.7982L115.1514 91.341L113.7483 93.818L112.2252 96.2231L110.586 98.5506L108.8346 100.7948L107.7931 102.0022L9.6681 43.7405L10.415 41.8044L11.5686 39.2018L12.8486 36.659L14.2517 34.182L15.7748 31.7769L17.414 29.4494L19.1654 27.2052L21.0248 25.0496L22.9878 22.9878Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill="url(#glint4-1)" fill-rule="evenodd" />
+    <circle cx="64" cy="64" r="57" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <path transform="translate(32 23) scale(1.4)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#263D3C" />
+    <text x="43" y="26" font-size="7.5" font-weight="bold" letter-spacing=".8" fill="#263D3C">POST APOLLO</text>
+    <path d="M23 35H105M23 93H105" stroke="#263D3C" stroke-width=".65" />
+    <text x="25" y="61" font-size="6.2" text-anchor="middle" fill="#263D3C">DISC</text>
+    <text x="25" y="69" font-size="6.2" text-anchor="middle" fill="#263D3C">STYLE</text>
+    <text x="103" y="62" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#263D3C">FLAC</text>
+    <text x="103" y="70" font-size="4.6" text-anchor="middle" fill="#263D3C">STYLE</text>
+    <text x="64" y="103" font-family="Georgia" font-size="8.2" text-anchor="middle" letter-spacing=".6" fill="#263D3C">SACD-STYLE</text>
+    <text x="64" y="110" font-size="4.2" text-anchor="middle" fill="#263D3C">EXAMPLE / NO AUDIO</text>
+  </g>
+  <path fill="#192629" stroke="#ACA5AE" stroke-width=".6" d="M40 64a24.0 24.0 0 1 0 48.0 0a24.0 24.0 0 1 0 -48.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <circle cx="64" cy="64" r="21.7" fill="none" stroke="#B9CBC1" stroke-width=".65" />
+  <circle cx="64" cy="64" r="19.6" fill="none" stroke="#C2D6CB" stroke-width="1.2" stroke-dasharray="1 1.5" />
+  <path fill="#B9C2C0" stroke="#DEDDE0" stroke-width=".55" d="M47.8 64a16.2 16.2 0 1 0 32.4 0a16.2 16.2 0 1 0 -32.4 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <circle cx="64" cy="64" r="10.8" fill="none" stroke="#797982" stroke-width=".5" />
+  <circle cx="64" cy="64" r="7.5" fill="none" stroke="#DAD8DF" stroke-width=".65" />
+</svg>

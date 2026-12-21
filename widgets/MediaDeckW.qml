@@ -13718,7 +13718,12 @@ PanelWindow {
         enforcementReady: true
         ownedAccessReady: deck.hifiInternetReady
         readonly property var nativeOwner: deck.contextNativeOwner
-        readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
+        readonly property bool parked: !nativeOwner && !deck.contextTrayDetached
+            && !deck.contextTrayMenuOpen && contextTrayMotion.progress <= 0
+        readonly property real physicalWall: nativeOwner ? nativeOwner.leftBand : contextTray.x
+        // Where no outer left room exists, visibly seat the collar on a
+        // small support on the fixed left tray pocket instead of clipping.
+        readonly property real wall: parked && physicalWall < 32 ? 32 : physicalWall
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
         readonly property real openerY: deck.contextTrayOpenerY - hostTop
         // Seat the fixed connector down near the first opener. The mast
@@ -13730,12 +13735,16 @@ PanelWindow {
         y: hostTop + station
         width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
         height: Math.min(deck.contextTrayAntennaHeight, railRoom)
-        visible: deck.menuOpen && contextTrayMotion.ready
+        visible: deck.menuOpen && (parked || contextTray.visible || !!nativeOwner)
             && width >= 20 && height >= 38 && station + height <= deck.contextTrayShellHeight
-        controlsHost: contextTrayChassis
+        supportDepth: parked ? Math.max(0,wall - physicalWall) : 0
+        controlsHost: parked ? deck.contentItem : contextTrayChassis
+        controlsLeft: parked ? deckFrame.x + 13 : -1
+        controlsTop: parked ? deckFrame.y + 32 : 27
         attachedToHiFi: !deck.contextTrayDetached
         material: deck.plasticMaterial
-        controlsReady: visible && (nativeOwner || !deck.contextTrayDetached)
+        controlsReady: visible && (parked || contextTrayMotion.ready)
+            && (nativeOwner || !deck.contextTrayDetached)
         z: nativeOwner ? -.1 : deckFrame.z + .1
     }
     MouseArea {

@@ -14,6 +14,7 @@ PanelWindow {
     // Arm only the actual seated face. Keeping this Wayland surface for both
     // poses avoids losing the implicit grab at the ownership handoff.
     property var mounted: null // {ticket, rect} in actual output coordinates
+    property rect mountedCutout: Qt.rect(0,0,0,0) // native controls above a seated disc only
     property var liftRequested: null
     property var heldMount: null
     property point liftDown
@@ -181,6 +182,12 @@ PanelWindow {
         DiscInputBand { forMount: true; topFraction: .5; bottomFraction: .69 }
         DiscInputBand { forMount: true; topFraction: .69; bottomFraction: .84 }
         DiscInputBand { forMount: true; topFraction: .84; bottomFraction: .975 }
+        Region {
+            x: layer.mountedCutout.x; y: layer.mountedCutout.y
+            width: layer.mountGrip && !layer.disc && !liftGrip.pressed ? layer.mountedCutout.width : 0
+            height: layer.mountedCutout.height
+            intersection: Intersection.Subtract
+        }
     }
 
     MouseArea {

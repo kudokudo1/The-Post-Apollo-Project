@@ -4,7 +4,7 @@ import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components"
 
 // Exposed spindle presentation only. A caller supplies typed, square disc art;
-// it owns pickup/drop and media state. No drive, transport or input area here.
+// it owns pickup/drop and media state. The lens gesture emits an owned seek intent.
 Item {
     id: bay
     objectName: "mediaDeckOpticalSpindleBay"
@@ -17,6 +17,14 @@ Item {
     property real portableDiameter: 0
     property real hubRetract: 0
     property Component discArtwork
+    property string scrubTicket: ""
+    property real scrubDuration: 0
+    property real scrubPosition: 0
+    signal scrubRequested(string ticket, real fraction)
+    readonly property rect scrubRect: carriage.available
+        ? Qt.rect(carriage.x,carriage.y,carriage.width,carriage.height) : Qt.rect(0,0,0,0)
+    readonly property real indicatedPosition: carriageScrub.pressed && carriageScrub.gestureTicket
+        ? carriageScrub.previewFraction * scrubDuration : scrubPosition
     property real spindleAngle: 0
     // These inputs describe the observed optical player, never a request.
     property string motorSeatKey: ""
@@ -430,7 +438,17 @@ Item {
             Item {
                 id: carriage
                 objectName: "mediaDeckOpticalLensCarriage"
-                x: slot.width*.595; y: 0
+                readonly property real parkedX: slot.width*.595
+                readonly property real startX: slot.width*.11
+                readonly property bool available: !!bay.scrubTicket && bay.scrubDuration > 0
+                // Keep the actionable carriage visible in front of the
+                // seated disc. The fixed track and housing remain behind it.
+                parent: available ? bay : slot
+                z: available ? 4 : 0
+                x: !available ? parkedX : mechanism.x + slot.x + startX + (parkedX-startX)
+                    * (carriageScrub.pressed && carriageScrub.gestureTicket
+                        ? carriageScrub.previewFraction : Math.max(0, Math.min(1,bay.scrubPosition/bay.scrubDuration)))
+                y: available ? mechanism.y + slot.y : 0
                 width: slot.width*.265; height: slot.height-.8
                 Rectangle {
                     anchors { fill: parent; leftMargin: 1; topMargin: 1.05; bottomMargin: .6 }
@@ -487,6 +505,45 @@ Item {
                         x: parent.width*.27; y: parent.height*.26
                         width: parent.width*.23; height: width; radius: width/2
                         color: "#a8bcc3"
+                    }
+                }
+                MouseArea {
+                    id: carriageScrub
+                    objectName: "mediaDeckOpticalCarriageScrub"
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    enabled: !!bay.scrubTicket && bay.scrubDuration > 0
+                    cursorShape: enabled ? Qt.SizeHorCursor : Qt.ArrowCursor
+                    preventStealing: true
+                    property string gestureTicket: ""
+                    property real offset: 0
+                    property real startingFraction: 0
+                    property real previewFraction: 0
+                    function update(mx) {
+                        if (!gestureTicket || gestureTicket !== bay.scrubTicket) return;
+                        const rail = carriage.parkedX - carriage.startX;
+                        if (rail <= 0) return;
+                        previewFraction = Math.max(0, Math.min(1,
+                            (mapToItem(slot,mx,0).x - offset - carriage.startX)/rail));
+                    }
+                    onPressed: mouse => {
+                        if (!enabled) { mouse.accepted = false; return; }
+                        offset = mouse.x;
+                        previewFraction = Math.max(0, Math.min(1,bay.scrubPosition/bay.scrubDuration));
+                        startingFraction = previewFraction;
+                        gestureTicket = bay.scrubTicket;
+                    }
+                    onPositionChanged: mouse => { if (pressed) update(mouse.x); }
+                    onReleased: mouse => {
+                        const intent = gestureTicket;
+                        gestureTicket = "";
+                        if (intent && intent === bay.scrubTicket && Math.abs(startingFraction-previewFraction) > .005)
+                            bay.scrubRequested(intent,previewFraction);
+                    }
+                    onCanceled: gestureTicket = ""
+                    Connections {
+                        target: bay
+                        function onScrubTicketChanged() { carriageScrub.gestureTicket = ""; }
                     }
                 }
             }

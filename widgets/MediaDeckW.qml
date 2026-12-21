@@ -3124,7 +3124,7 @@ PanelWindow {
             face: Qt.rect(opticalReveal.x + opticalBoard.x, opticalReveal.y + opticalHousing.y,
                 opticalHousing.width, opticalHousing.height)
             exposed: Qt.rect(opticalReveal.x, opticalReveal.y, opticalReveal.width, opticalReveal.height)
-            corner: opticalHousing.cut
+            corner: opticalMetal.cornerCut
             present: opticalReveal.visible && opticalHousing.parent === opticalBoard
         }
         // An empty dock must not intercept the native nameplate below.
@@ -4255,6 +4255,15 @@ PanelWindow {
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
         mounted: deck.opticalMountedGrip()
+        mountedCutout: {
+            const rect = opticalSpindle.scrubRect;
+            const observed = opticalReveal.x + opticalReveal.y + opticalBoard.x
+                + opticalHousing.x + opticalHousing.y + margins.left + dragScreenTop;
+            if (!rect.width || !Number.isFinite(observed)) return Qt.rect(0,0,0,0);
+            const origin = deck.opticalPointOnOutput(opticalSpindle.x+rect.x,opticalSpindle.y+rect.y);
+            return origin ? Qt.rect(Math.floor(origin.x),Math.floor(origin.y),
+                Math.ceil(rect.width)+1,Math.ceil(rect.height)+1) : Qt.rect(0,0,0,0);
+        }
         onStartLift: ticket => {
             if (ticket !== deck.opticalEjectTicket || !deck.beginOpticalEject(true))
                 refuseLift();
@@ -10025,6 +10034,10 @@ PanelWindow {
                 x: 0; y: parent === opticalBoard ? deck.usbReceptacleHeight : 0
                 width: opticalBoard.width; height: deck.opticalHeight
                 readonly property bool opticalControlsReady: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                readonly property string dvdElapsed: {
+                    const elapsed = Math.floor(opticalSpindle.indicatedPosition/1000);
+                    return Math.floor(elapsed/60) + ":" + String(elapsed%60).padStart(2,"0");
+                }
                 readonly property bool chassisPressed: opticalKey.pressed
                     || opticalFacePress.active || opticalSeatKey.pressed || opticalDvdKey.pressed
                 readonly property bool chassisHovered: opticalFaceHover.hovered || opticalKey.containsMouse
@@ -10101,6 +10114,11 @@ PanelWindow {
                         }
                     }
                     spindleAngle: deck.opticalSpindleAngle
+                    scrubTicket: opticalHousing.opticalControlsReady && !deck.opticalEjectStage
+                        ? tinyVideo.scrubTicket : ""
+                    scrubDuration: tinyVideo.scrubDuration
+                    scrubPosition: tinyVideo.scrubPosition
+                    onScrubRequested: (ticket, fraction) => tinyVideo.seekOwnedDvd(ticket,fraction)
                     motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
                     motorSeatKey: opticalTakePort.media ? JSON.stringify(opticalTakePort.ticket) : tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
                         ? JSON.stringify([opticalTransport.seat.route, opticalTransport.seat.epoch,
@@ -10179,8 +10197,9 @@ PanelWindow {
                     text: deck.opticalVoiceBlank ? "VOICE-O-GRAPH / BLANK" : opticalTakePort.notice || (opticalTakePort.media
                         ? (opticalTakePort.state === "play" ? "PX-7 TAKE PLAYING" : "PX-7 TAKE SEATED / PRESS PLAY")
                         : opticalTakePort.busy ? "CHECKING EXACT PX-7 TAKE" : "") || tinyVideo.feedback || (tinyVideo.selected
-                        ? (tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
-                            : "DVD SEATED / PRESS PLAY")
+                        ? ((tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
+                            : "DVD SEATED / PRESS PLAY") + (opticalSpindle.scrubTicket
+                                ? "  " + opticalHousing.dvdElapsed : ""))
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
                         : tinyVideo.media ? "DRAG DVD TO SPINDLE"
                         : managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"

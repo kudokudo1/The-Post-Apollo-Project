@@ -17,6 +17,16 @@ Item {
     readonly property string ticket: selected ? JSON.stringify([epoch,media?.identity ?? ""]) : ""
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
+    // Only the verified, loaded DVD that owns this preview can seek.
+    readonly property string scrubTicket: selected && !starting && (playing || paused)
+        && player.seekable && player.duration > 0 && String(player.source) === media?.uri ? ticket : ""
+    readonly property real scrubDuration: scrubTicket ? player.duration : 0
+    readonly property real scrubPosition: scrubTicket ? player.position : 0
+    function seekOwnedDvd(expected, fraction) {
+        if (!expected || expected !== scrubTicket || !Number.isFinite(fraction)) return false;
+        player.position = Math.round(Math.max(0, Math.min(1, fraction)) * player.duration);
+        return true;
+    }
     readonly property bool starting: worker.running
     readonly property alias videoSurface: surface
     readonly property alias videoAperture: aperture

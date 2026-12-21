@@ -7,6 +7,7 @@ Rectangle {
     id: root
     default property alias bodyData: body.data
     property bool open: false
+    property bool embeddedViewport: false
     property bool contextActive: true
     // Prism is contextual help owned by this immediate information surface.
     // It never opens or controls the global Projector window.
@@ -68,13 +69,13 @@ Rectangle {
     readonly property real availableHeight: Math.max(0, maximumHeight - Math.max(0, y - fullTop))
     y: sizeLevel === 2 ? fullTop : sizeLevel === 1 ? expandedTop : compactTop
     height: Math.max(0, Math.min(availableHeight,
-        sizeLevel === 2 ? availableHeight
+        embeddedViewport || sizeLevel === 2 ? availableHeight
         : sizeLevel === 1 ? Math.max(minimumReadableHeight, availableHeight * 0.78)
         : Math.max(minimumReadableHeight, Math.min(naturalHeight, availableHeight * 0.55))))
     visible: contextActive && open && height > 0
-    color: Colors.black
+    color: embeddedViewport ? "transparent" : Colors.black
     border.color: Colors.yellow
-    border.width: 1
+    border.width: embeddedViewport ? 0 : 1
     clip: true
     z: 400
 

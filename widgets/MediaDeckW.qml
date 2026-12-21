@@ -14465,6 +14465,7 @@ PanelWindow {
             visible: width >= minimumWidth && height >= 82
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
+            selectCapBase: deckFrame.managedHeaderPlasticMaterial.base
             preferredTuneCenter: trayPictureFaders.x + (trayPictureFaders.width - trayPictureFaders.labelGutter) / 2 - x
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
             beamContextTools: contextSelectorRow.beamContextTools

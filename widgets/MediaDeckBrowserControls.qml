@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckSelectCapPalette.js" as SelectCap
 import "MediaDeckBackLegend.js" as BackLegend
 import "../components"
 
@@ -807,7 +808,7 @@ Item {
                         Component.onDestruction: {
                             if (bay.shortcutSelectFace === physicalFace) bay.shortcutSelectFace = null;
                         }
-                        idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.omnitrix, 0.92))
+                        idleFillColor: selectKey ? SelectCap.fill(bay.roundFaceCapColor, Colors.omnitrix)
                             : backKey ? mediaBackCapFill
                             : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
@@ -849,11 +850,11 @@ Item {
                         labelCenterOffsetY: backKey ? BackLegend.opticalInsetY() : 0
                         idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
-                        idleForegroundColor: selectKey ? Qt.lighter(Colors.green, 1.35)
+                        idleForegroundColor: selectKey ? SelectCap.legend(Colors.green)
                             : backKey ? mediaBackLegendInk : idleContentGlowColor
                         keepAvailableLabelInks: circularMoldedFace
-                        contentGlowIdleOpacity: circularMoldedFace ? 0.61 : VisualLanguage.actionContentIdleOpacity
-                        contentGlowHoverOpacity: circularMoldedFace ? 0.78 : VisualLanguage.actionContentHoverOpacity
+                        contentGlowIdleOpacity: selectKey && circularMoldedFace ? SelectCap.idleGlow : circularMoldedFace ? 0.61 : VisualLanguage.actionContentIdleOpacity
+                        contentGlowHoverOpacity: selectKey && circularMoldedFace ? SelectCap.hoverGlow : circularMoldedFace ? 0.78 : VisualLanguage.actionContentHoverOpacity
                         labelPixelSize: selectKey ? 16 : backKey ? BackLegend.pixelSize(width) : 13
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)

@@ -6,6 +6,12 @@ Item {
     id: door
     property real angle: 0
     property bool fittedToCassette: false
+    property bool flatPane: false
+    property real flatPaneWidth: 244
+    // Display-safe coordinates on the actual moving pane, not a second
+    // panel. The hinge and lower grip are outside this usable rectangle.
+    readonly property rect paneAperture: Qt.rect(4, 3,
+        Math.max(0, face.width - 8), Math.max(0, face.height - 9))
     property color plastic: "#211B29"
     property color edge: "#584363"
     property color highlight: "#907B9D"
@@ -14,14 +20,15 @@ Item {
     implicitHeight: 165
     property real hingeY: 9
     readonly property alias lidFace: face
+    readonly property alias panePaintItem: panePaintAperture
 
     Item {
         id: face
         objectName: "mediaCassetteClearLid"
-        x: door.fittedToCassette ? 15 : 8
+        x: door.flatPane ? 130 - width / 2 : door.fittedToCassette ? 15 : 8
         y: door.hingeY
-        width: door.fittedToCassette ? 230 : 254
-        height: door.fittedToCassette ? 151 - door.hingeY : 148
+        width: door.flatPane ? door.flatPaneWidth : door.fittedToCassette ? 230 : 254
+        height: door.flatPane ? 159 - door.hingeY : door.fittedToCassette ? 151 - door.hingeY : 148
         transform: Rotation {
             origin.x: face.width / 2; origin.y: 0
             axis.x: 1; axis.y: 0; axis.z: 0
@@ -37,13 +44,14 @@ Item {
             anchors.fill: parent
             radius: 4
             gradient: Gradient {
-                GradientStop { position: 0; color: "#C5293038" }
-                GradientStop { position: 1; color: "#D423282E" }
+                GradientStop { position: 0; color: door.flatPane ? "#AB242A35" : "#C5293038" }
+                GradientStop { position: 1; color: door.flatPane ? "#B51D222C" : "#D423282E" }
             }
             border.color: "#1A1D23"
-            border.width: 2
+            border.width: door.flatPane ? 1 : 2
             Rectangle {
                 anchors.fill: parent
+                visible: !door.flatPane
                 anchors.margins: 1.1
                 radius: 3
                 color: "transparent"
@@ -82,9 +90,17 @@ Item {
                 color: Qt.alpha(door.ink, 0.44)
             }
         }
+        Item {
+            id: panePaintAperture
+            objectName: "mediaCassetteFlatPaneAperture"
+            x: door.paneAperture.x; y: door.paneAperture.y
+            width: door.paneAperture.width; height: door.paneAperture.height
+            visible: door.flatPane && door.angle < 0.5
+            clip: true
+        }
         Rectangle {
-            x: (parent.width - width) / 2; y: parent.height - 7
-            width: 48; height: 7; radius: 2
+            x: (parent.width - width) / 2; y: parent.height - height
+            width: door.flatPane ? 58 : 48; height: door.flatPane ? 3.5 : 7; radius: door.flatPane ? 0.8 : 2
             color: door.fittedToCassette ? "#303137" : door.plastic
             border.color: door.fittedToCassette ? "#54545D" : door.highlight
             border.width: 0.8

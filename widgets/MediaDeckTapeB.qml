@@ -8,6 +8,7 @@ Item {
     required property var material
     property real rearEdgeY: 10
     property bool insetFromLeft: false
+    property real flatPaneWidth: 0
     property color ink: "#55CFCA"
     readonly property alias bay: mechanism
     readonly property string folder: mountedFolder
@@ -54,6 +55,9 @@ Item {
         anchors.fill: parent
         rearEdgeY: tape.rearEdgeY
         insetFromLeft: tape.insetFromLeft
+        flatPane: tape.flatPaneWidth > 0
+        lidName: "Tape B"
+        flatPaneWidth: tape.flatPaneWidth
         media: tape.seated ? { identity: tape.folder, title: tape.folderTitle,
             artist: "TAPE B", album: "", playing: false, positionSeconds: -1, durationSeconds: -1 } : null
         plastic: tape.material.base
@@ -65,6 +69,7 @@ Item {
 
     Text {
         text: "TAPE B"
+        visible: tape.flatPaneWidth <= 0 || mechanism.lidOpen
         y: 14
         color: tape.ink
         font.pixelSize: 10
@@ -72,6 +77,7 @@ Item {
     }
 
     Row {
+        visible: tape.flatPaneWidth <= 0 || mechanism.lidOpen
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 14

@@ -1,0 +1,31 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const root = path.resolve(__dirname,"../..");
+const source = name => fs.readFileSync(path.join(root,"widgets",name),"utf8");
+const rail = vm.createContext({});
+vm.runInContext(source("MediaDeckConnectedRail.js").replace(/^\.pragma library\n/,""),rail);
+const fit = rail.outwardLimit;
+assert.equal(fit(140,31,610,1440,4,-1,96),31,"no negative surface-local position");
+assert.equal(fit(40,120,610,1440,4,-1,96),36,"no crossing output left margin");
+assert.equal(fit(820,510,500,1366,4,1,96),42,"no crossing output right margin");
+assert.equal(fit(820,510,500,1920,4,1,96),96,"bounded when more output is free");
+assert.equal(fit(0,0,200,200,4,-1,96),0);
+assert.equal(fit(0,0,200,200,4,1,96),0);
+assert.equal(fit(0,0,0,100,4,1,96),0);
+for (const x of [-96,-42,0,42,96]) for(const y of [8,24,140]){
+    const a=rail.frame(x,y), t=a.angle*Math.PI/180;
+    assert.ok(Math.abs(-a.length*Math.sin(t)-x)<1e-9);
+    assert.ok(Math.abs(a.length*Math.cos(t)-y)<1e-9);
+    assert.ok(a.addedLength >= 0);
+}
+const deck=source("MediaDeckW.qml");
+assert.match(deck,/side: -px1RailGrip.side/);
+assert.match(deck,/side: px2RailGrip.side/);
+assert.match(deck,/dockLocal: Qt.rect\(deck.keyboardInstrumentLeft, deck.px1DockY,/);
+assert.match(deck,/dockLocal: Qt.rect\(deck.px2PanelLeft, deck.px2DockY,/);
+assert.match(deck,/keyboardHomeInstrumentLeft < px2HomePanelLeft/);
+assert.match(deck,/extension: px1RailGrip.travel/);
+assert.match(deck,/extension: px2RailGrip.travel/);
+console.log("PASS shared connected rail bounds, projected endpoints, and lower host binding");

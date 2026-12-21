@@ -4157,11 +4157,69 @@ PanelWindow {
         else if (exact.disc.kind === "take") opticalMpd.refresh();
     }
 
-    MediaDeckEjectedTakeDisc {
+    Scope {
         id: ejectedTakeDisc
-        output: deck.screen
-        onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(ejectedTakeDisc,disc,pointer,false)
-        onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(ejectedTakeDisc,disc,pointer,true)
+        property var windows: []
+        property string notice: ""
+        readonly property int limit: 16
+        function matches(disc, kind, ref, identity) {
+            return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
+        }
+        function clearWindow(surface) {
+            if (!surface || surface.disc || surface.inDiscTransfer || !windows.includes(surface)) return;
+            windows = windows.filter(candidate => candidate !== surface);
+            surface.destroy();
+        }
+        function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
+            notice = "";
+            const parked = windows.map(surface => surface.disc);
+            if (parked.concat([ejectedOpticalDisc.disc,opticalTakePort.media]).some(
+                    disc => matches(disc,kind,ref,identity))) {
+                notice = "DISC ALREADY OUT OR SEATED IN OPTICAL";
+                return false;
+            }
+            if (windows.length >= limit || !exitPoint) {
+                notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
+                return false;
+            }
+            const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!surface) return false;
+            const occupied = windows.concat([ejectedOpticalDisc]).filter(candidate =>
+                candidate.disc && candidate.parkedOutput === deck.screen).map(candidate => candidate.parkedRect);
+            const step = diameter + 12;
+            let seat = null;
+            search: for (const row of [0,-1,1,-2,2,-3,3]) {
+                for (const column of [0,1,-1,2,-2,3,-3,4,-4,5,-5]) {
+                    const candidate = Qt.point(exitPoint.x + step*column,exitPoint.y + step*row);
+                    const plan = surface.planFall(candidate,diameter);
+                    if (plan && !occupied.some(r => plan.rect.x < r.x+r.width+4
+                            && plan.rect.x+plan.rect.width+4 > r.x && plan.rect.y < r.y+r.height+4
+                            && plan.rect.y+plan.rect.height+4 > r.y)) {
+                        seat = candidate;
+                        break search;
+                    }
+                }
+            }
+            if (!seat || !surface.launch(kind,ref,artwork,number,caption,seat,diameter,identity)) {
+                surface.destroy();
+                notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
+                return false;
+            }
+            windows = windows.concat([surface]);
+            return true;
+        }
+    }
+    Component {
+        id: px7LooseDiscSurface
+        MediaDeckEjectedTakeDisc {
+            id: portable
+            output: deck.screen
+            onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(portable,disc,pointer,false)
+            onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(portable,disc,pointer,true)
+            // The exact accepted source retires; other parked discs keep
+            // their positions, artwork, and independent grab regions.
+            onDiscChanged: if (!disc) Qt.callLater(() => ejectedTakeDisc.clearWindow(portable))
+        }
     }
     MediaDeckEjectedTakeDisc {
         id: ejectedOpticalDisc
@@ -8362,6 +8420,7 @@ PanelWindow {
                     // Keep the loaded take; a hidden or blank disc isn't a
                     // STOP trash target until a real take is selected again.
                     takePort.browserSelection = "";
+                    ejectedTakeDisc.notice = "";
                     moveDisc.start();
                 }
                 function ejectFront(entry) {
@@ -8726,7 +8785,7 @@ PanelWindow {
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
-                            : sideRecorderCapture.trashStatus || (takeMenu.frontTake
+                            : ejectedTakeDisc.notice || sideRecorderCapture.trashStatus || (takeMenu.frontTake
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
                                 : (takeMenu.newestFirst.length ? "STOCK • NOT A TAKE" : "NO SAVED TAKES"))

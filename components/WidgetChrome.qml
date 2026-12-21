@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // DW1: shared presentation and contextual menus, not a window or service owner.
 // Consumers supply acknowledged state and handle requests in their own window.
@@ -527,6 +528,8 @@ Item {
             height: 22
             enabled: false
             Accessible.ignored: true
+            readonly property bool powerLit: root.headerPlasticMaterial?.closeTopPowerInk === true
+                && close.available && (close.hovered || close.pressed)
             component EngravedCross: GohuText {
                 anchors.fill: parent
                 text: close.label
@@ -547,7 +550,23 @@ Item {
                 bottomPadding: 3
             }
             EngravedCross {
+                visible: !closeLegend.powerLit
                 color: Qt.lighter(root.headerPlasticMaterial?.recess ?? "#111018", 1.48)
+            }
+            EngravedCross {
+                objectName: "managedHeaderClosePowerInk"
+                visible: closeLegend.powerLit
+                color: close.pressed ? Colors.black : Colors.red
+                layer.enabled: visible
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: Colors.red
+                    shadowOpacity: .82
+                    shadowBlur: .55
+                    blurMax: 7
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                }
             }
         },
         Rectangle {

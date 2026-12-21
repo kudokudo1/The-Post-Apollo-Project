@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckSelectCapPalette.js" as SelectCap
 import "MediaDeckBackLegend.js" as BackLegend
 import "../components"
 import "../components/PrismArtwork.js" as PrismArtwork
@@ -9,6 +10,7 @@ Item {
     id: pad
     objectName: "mediaDeckContextNavigator"
     required property var material
+    property color selectCapBase: material.base
     property Item page: null
     signal back()
     property bool beamContextTools: false
@@ -105,6 +107,11 @@ Item {
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
         keyName:"A"; x: pad.buttonLeft; y: 33; width: 54; height: width
+        idleFillColor: SelectCap.fill(pad.selectCapBase, Colors.omnitrix)
+        idleContentGlowColor: Colors.omnitrix
+        idleForegroundColor: SelectCap.legend(Colors.green)
+        contentGlowIdleOpacity: SelectCap.idleGlow
+        contentGlowHoverOpacity: SelectCap.hoverGlow
         showLabel: false
         MediaDeckActionFaceGlyph {
             objectName: "mediaDeckSelectStarEngraving"

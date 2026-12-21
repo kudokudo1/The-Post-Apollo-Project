@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 22">
+  <defs>
+    <linearGradient id="metal">
+      <stop stop-color="#4a3715"/><stop offset=".22" stop-color="#c49b3f"/>
+      <stop offset=".46" stop-color="#ffd550"/><stop offset=".68" stop-color="#91712c"/>
+      <stop offset="1" stop-color="#32250f"/>
+    </linearGradient>
+  </defs>
+  <!-- The Hi-Fi output jack's metal collar, rotated to seat on the right wall. -->
+  <g transform="matrix(0 1 -1 0 6.5 -4)">
+    <path d="M6.5 1.7h17l2 1.75L23.5 6h-17l-2-2.55Z" fill="url(#metal)" stroke="#201726" stroke-width=".8"/>
+    <path d="M7 2.65h16" fill="none" stroke="#ffebaa" stroke-width=".55" opacity=".72"/>
+  </g>
+</svg>

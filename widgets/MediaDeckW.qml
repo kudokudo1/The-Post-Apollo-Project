@@ -8574,6 +8574,7 @@ PanelWindow {
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort()])
+            .concat(deck.trayRcaPorts())
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8582,6 +8583,32 @@ PanelWindow {
                     dataRole:port.dataRole, dataEpoch:port.dataEpoch})))
         function digitalCordBankAngle(axis) {
             return axis?.x > .5 ? -90 : axis?.x < -.5 ? 90 : axis?.y > .5 ? 0 : 180;
+        }
+    }
+    readonly property var trayRcaChannels: ["right", "video", "left"]
+    function trayRcaPorts() {
+        return trayRcaChannels.map((channel,index) => {
+            const socket = rcaBank.socketAt(index);
+            const point = contextTrayRcaMount.visible && socket?.visible
+                ? outputSocketPoint(socket,socket.contactCenter.x,socket.contactCenter.y) : null;
+            const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
+                && point.x < screen.width && point.y < screen.height;
+            return {key:"tray:rca:"+channel,kind:"rca:"+channel,visible:exposed,
+                seat:point ?? Qt.point(-1,-1),angle:0,
+                paintedJointOwner:deck, paintedJointItem:socket};
+        });
+    }
+    Instantiator {
+        model: deck.trayRcaChannels
+        delegate: MediaDeckRcaLead {
+            required property var modelData
+            channel: modelData
+            cordId: "stock-tray-rca-" + channel
+            initialSocket: "tray:rca:" + channel
+            sourceScreen: deck.screen
+            registry: digitalCordBank
+            hardwareScale: deck.sharedJackScale
+            cordsVisible: deck.cordsVisible && contextTrayRcaMount.visible
         }
     }
     function opticalUsbPort() {
@@ -13951,9 +13978,8 @@ PanelWindow {
             Accessible.role: Accessible.Graphic
             Accessible.name: "Tray stereo audio input (PX-6 Main Mix)"
         }
-        // These are separate physical RCA apertures, not analog or USB
-        // patch rows. Do not advertise a grab or signal until typed RCA
-        // owners exist. The original 3.5 mm input remains authoritative.
+        // The collars admit only their exact passive RCA channel profile.
+        // The original 3.5 mm input remains a separate audio owner.
         Item {
             id: contextTrayRcaMount
             objectName: "mediaDeckContextTrayRcaMount"
@@ -13972,6 +13998,8 @@ PanelWindow {
                 analogRight: trayPatchIn.x + trayPatchIn.width - contextTray.x
                 nextHardwareLeft: Math.min(contextTrayUsbCBottom.x,contextTrayHdmiBottom.x) - contextTray.x
                 chassisWidth: contextTray.width
+                socketWidth: trayPatchIn.width
+                socketHeight: trayPatchIn.height
             }
             GohuText {
                 id: rcaLegend

@@ -1,0 +1,96 @@
+import QtQuick
+import "MediaDeckJackDimensions.js" as Jack
+import "MediaDeckRcaGeometry.js" as Rca
+import "MediaDeckTypedCordPolicy.js" as Typed
+
+// Passive, channel-keyed fittings. ApolloSong owns all cable motion, grips,
+// previews and park/trace behavior. No audio or video lease is published.
+MediaDeckApolloSongCord {
+    id: lead
+    required property string channel
+    required property var registry
+    readonly property var spec: Rca.itemFor(channel)
+    readonly property string fittingKind: Rca.fittingKind(channel)
+    policyRows: registry?.rows ?? []
+    layoutCatalogued: false // No persisted layout contract yet for RCA.
+    layoutConnector: fittingKind
+    endpointLabel: spec ? spec.label + " RCA (visual only)" : "RCA (visual only)"
+    firstLooseAngle: 0
+    secondLooseAngle: 0
+    factoryHangsStraight: true
+    headWidth: Jack.barrelSpan
+    headLength: 10 + Jack.barrelLength - 6 + 4
+    drawDepth: 10 + Jack.barrelLength - 8
+    artPivot: 0
+    artAngleOffset: 0
+    minimumScale: .24
+
+    function contact(row) {
+        if (!row || row.kind !== fittingKind || !fittingKind) return null;
+        const r = row.angle * Math.PI / 180;
+        const shoulder = 10 * scaleFactor;
+        const axis = Qt.point(-Math.sin(r), Math.cos(r));
+        const lip = row.seat;
+        return Object.assign({},row,{insertionLip:lip,
+            seat:Qt.point(lip.x-axis.x*shoulder,lip.y-axis.y*shoulder),
+            previewOutset:10, extraSeatedOverlap:.30});
+    }
+    function rowFor(key) {
+        if (!fittingKind) return null;
+        const rows=policyRows.filter(row => row.key === key && row.kind === fittingKind);
+        return rows.length === 1 ? rows[0] : null;
+    }
+    portPolicy: ({
+        row: key => lead.contact(lead.rowFor(key)),
+        firstOpen: key => {
+            const row = lead.rowFor(key);
+            // Use the actual collar mouth for the untouched mate's hanger.
+            return row?.visible ? row : null;
+        },
+        reserve: (key,head) => {
+            if (lead.rowFor(key)) lead.registry?.reserveStock(key,head,lead.fittingKind);
+        },
+        owns: (key,head) => !!lead.fittingKind && lead.registry?.claims?.[key] === head,
+        seated: (key,head) => lead.contact(lead.registry?.seated(key,lead.fittingKind,head)),
+        nearest: (point,head,limit) => lead.contact(lead.registry?.nearest(point,lead.fittingKind,head,limit)),
+        homeNeck: (point,head,limit) => {
+            const bank = lead.registry;
+            if (!lead.fittingKind || !bank) return null;
+            let closest = null, best = limit;
+            for (const row of lead.policyRows) {
+                if (Typed.admitted(lead.policyRows,bank.claims,row.key,lead.fittingKind,head) !== row) continue;
+                const fit=lead.contact(row);
+                if (!fit) continue;
+                const r=fit.angle*Math.PI/180, tail=lead.drawDepth*lead.scaleFactor;
+                const dist=Math.hypot(point.x-fit.seat.x+Math.sin(r)*tail,
+                                      point.y-fit.seat.y-Math.cos(r)*tail);
+                if (dist < best) { best=dist; closest=fit; }
+            }
+            return closest;
+        },
+        commit: (key,head) => lead.registry?.commit(key,lead.fittingKind,head),
+        retreated: head => null,
+        busy: () => !!lead.registry?.activeHead,
+        setActive: (head,active) => {
+            const bank=lead.registry;
+            if (bank && (active || bank.activeHead === head)) bank.activeHead = active ? head : "";
+        },
+        release: head => lead.registry?.release(head)
+    })
+    plugArt: Component {
+        Item {
+            id: assembly
+            MediaDeckRcaConnector {
+                channel: lead.channel
+                plugFace: true
+                seated: assembly.parent.pinSeated
+                width: Jack.barrelSpan
+                height: lead.headLength
+                transform: Scale {
+                    xScale: assembly.parent.connectorScale
+                    yScale: assembly.parent.connectorScale
+                }
+            }
+        }
+    }
+}

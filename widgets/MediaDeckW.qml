@@ -9439,7 +9439,7 @@ PanelWindow {
             x: deck.contextTrayGlassSideMargin
             y: 25
             width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
-            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - 48))
+            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(116,contextSelectorRow.height+86)))
             housingPalette: deck.housingMaterial
             inset: 14
             fillColor: Colors.dark
@@ -9508,9 +9508,9 @@ PanelWindow {
             id: contextTrayNav
             parent: contextTrayChassis
             x: Math.round((contextTrayChassis.width - width) / 2)
-            y: contextSelectorRow.y + contextSelectorRow.height + 5
+            y: contextTrayGlass.y + contextTrayGlass.height + 5
             width: Math.max(0, Math.min(218 + sizeLane, contextTrayChassis.width - 18))
-            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - 5))
+            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - contextSelectorRow.height - 10))
             visible: width >= 143 + sizeLane && height >= 74
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
@@ -9536,8 +9536,10 @@ PanelWindow {
             objectName: "mediaDeckContextSelectorRow"
             parent: contextTrayChassis
             x: Math.max(deck.contextTrayGlassSideMargin, Math.round((contextTrayChassis.width - width) / 2))
-            y: contextTrayGlass.y + contextTrayGlass.height + 6
+            y: contextTrayNav.y + contextTrayNav.height + 5
             spacing: 7
+            readonly property bool localPopupActions: true
+            readonly property bool scopeCovered: deck.contextTrayCompassOpen
         }
     }
 

@@ -68,9 +68,10 @@ ShellRoot {
             const fader=h.find(gain,"mpris-explicit-volume-slider");
             if (h.phase===0) {
                 if (!(a && b && a.ready && b.ready && a.audio && b.audio && a.audio.volume > .1 && b.audio.volume > .1)) return;
-                const button=h.find(deck.contentItem,"mediaDeckModeRow")?.children.find(n=>n.label==="USE MPRIS");
+                const button=h.find(deck.contentItem,"mediaDeckChooseEmpress");
                 const owned=h.find(deck.contentItem,"hifi-owned-refresh");
                 if (!button || !owned || !cord || !lib || !rad || deck.receiverReveal < 0.995) return;
+                if (!h.check(button.label === "EMP Remote IS", "exact visible EMP Remote IS label")) return;
                 const bank=h.find(deck.contentItem,"mediaDeckReceiverSocketBank");
                 if (!h.check(bank && bank.sockets===7 && bank.dropIndex(bank.socketCenter(3))===3,
                         "exactly seven physical positions, top four accept drops")) return;

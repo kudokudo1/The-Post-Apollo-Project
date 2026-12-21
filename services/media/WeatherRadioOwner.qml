@@ -108,6 +108,26 @@ Item {
             setGain(entry.value);
     }
 
+    // A bounded copy of the current Weather directory page. Public station
+    // IDs support stable highlighting; no URL, queue ID or controller stamp
+    // is exposed to the Deck.
+    readonly property var deckStationOffer: {
+        const stamp = radio.stamp();
+        const rows = radio.browse?.items;
+        if (!radio.separate || !radio.ready || !stamp || !Array.isArray(rows))
+            return [];
+        const seen = new Set();
+        const offer = [];
+        for (const item of rows.slice(0, 50)) {
+            const ref = radio.stationRef(item?.ref);
+            const title = typeof item?.title === "string" ? item.title.trim().slice(0, 100) : "";
+            if (!ref || !title || seen.has(ref.id) || item.playback?.available === false) continue;
+            seen.add(ref.id);
+            offer.push({ref, stamp, publicRow:Object.freeze({key:ref.id, title, ticket:Object.freeze({})})});
+        }
+        return offer;
+    }
+
     readonly property QtObject deckControlPort: QtObject {
         readonly property var gainTicket: radio.mixerGainTicket
         readonly property int gainPercent: gainTicket && Number.isInteger(radio.gain?.percent)
@@ -122,6 +142,18 @@ Item {
                 return true;
             }
             return radio.setGain(value);
+        }
+        readonly property var stationRows: radio.deckStationOffer.map(row => row.publicRow)
+        readonly property string selectedStationKey: radio.separate && radio.ready
+            ? radio.stationRef(radio.selection)?.id ?? "" : ""
+        readonly property bool stationCommandsReady: radio.separate && radio.ready && !radio.busy
+        function requestStation(action, ticket) {
+            if (!stationCommandsReady || !ticket || (action !== "select" && action !== "load"))
+                return false;
+            const offer = radio.deckStationOffer.find(row => row.publicRow.ticket === ticket);
+            if (!offer || (action === "load" && selectedStationKey !== offer.ref.id))
+                return false;
+            return radio.issue(action, {ref:offer.ref, expectedController:offer.stamp});
         }
         readonly property var tickets: Object.freeze({
             play:radio.deckActionProof?.play?.ticket ?? null,

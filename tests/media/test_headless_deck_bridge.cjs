@@ -113,7 +113,7 @@ test("control bay exposes four explicit browser actions beside the track and thu
         ["Y", "Cycle browser view", "mediaDeckBrowserViewKey"]
     ]);
     assert.match(ui, /available: bay\.canActivateFaceKey\(modelData\.key\)/);
-    assert.match(ui, /onClicked: bay\.activateFaceKey\(modelData\.key\)/);
+    assert.match(ui, /onClicked: \{\s*if \(weatherOnPress !== bay\.weatherTune\) return;\s*if \(weatherOnPress\) bay\.activateFaceKey\(modelData\.key, weatherPressTicket\);\s*else bay\.activateFaceKey\(modelData\.key\);/);
     assert.match(ui, /if \(combinedBrowserKeys && letter === "A"\) return deckHost\.selectAndLoadHighlighted\(\)/);
     assert.match(ui, /if \(combinedBrowserKeys && letter === "X"\) \{\s*deckHost\.selectHighlighted\(\)/);
     assert.match(deck, /highlightedLoadCandidate: navigationZone === 1\s*&& isLoadableBrowserRef\(highlightedItem\?\.ref\) \? highlightedItem\.ref : null/);
@@ -493,4 +493,18 @@ test("Weather scope opts the same lower keys into exact held transport, with no 
     assert.match(owner,/ticket !== current\.ticket\s*\|\| radio\.busy/);
     assert.match(owner,/args:\{expectedController, expectedLoaded\}/);
     assert.match(owner,/const args = \{expectedController, expectedCurrent\}/);
+});
+
+
+test("Weather tuning uses a bounded passive directory and exact owner confirmation", () => {
+    const owner = fs.readFileSync(path.join(base, "services/media/WeatherRadioOwner.qml"), "utf8");
+    const tuner = fs.readFileSync(path.join(base, "widgets/MediaDeckWeatherTuner.qml"), "utf8");
+    assert.match(owner, /rows\.slice\(0, 50\)/);
+    assert.match(owner, /!radio\.separate \|\| !radio\.ready/);
+    assert.match(owner, /stationRows: radio\.deckStationOffer\.map\(row => row\.publicRow\)/);
+    assert.match(owner, /row\.publicRow\.ticket === ticket/);
+    assert.match(owner, /action === "load" && selectedStationKey !== offer\.ref\.id/);
+    assert.match(deck, /ticket === weatherTuneTicket\(letter\)/);
+    assert.match(tuner, /onClicked: mouse =>/);
+    assert.doesNotMatch(tuner, /onPositionChanged:|onEntered:|requestStation\(|issue\("play"/);
 });

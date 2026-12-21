@@ -1,0 +1,127 @@
+import QtQuick
+import "../components"
+
+// Same input components and molded face family as Hi-Fi, scoped only to
+// the active tray page. It never forwards navigation to the media browser.
+Item {
+    id: pad
+    objectName: "mediaDeckContextNavigator"
+    required property var material
+    property Item page: null
+    signal back()
+    readonly property bool canConfirm: enabled && !!page?.traySelectedAction
+    readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, enabled),
+                                       rectFor(stick, stick.interactive)]
+    function rectFor(item, on) {
+        if (!on) return Qt.rect(0,0,0,0);
+        return Qt.rect(item.x,item.y,item.width * item.scale,item.height * item.scale);
+    }
+    Keys.onEscapePressed: event => {
+        pad.back();
+        event.accepted = true;
+    }
+
+    component TrayFace: ActionButton {
+        required property string keyName
+        readonly property bool roundKey: keyName === "A" || keyName === "B"
+        label: keyName
+        circularMoldedFace: roundKey
+        beanMoldedFace: !roundKey
+        beanFacesLeft: keyName === "Y"
+        beanArcAroundNeighbor: beanMoldedFace
+        shadeRoundMoldedFace: roundKey
+        roundMoldedRimGlow: roundKey
+        hideMoldedBottomShadow: true
+        deepRoundMoldedSocket: roundKey
+        moldedInkStates: true
+        moldedSemanticPress: roundKey
+        matchMoldedHitShape: true
+        redDismissPress: keyName === "B"
+        raisedUnavailableMoldedCap: true
+        keepAvailableLabelInks: true
+        idleContentGlowColor: keyName === "A" ? Colors.omnitrix
+            : keyName === "B" ? Colors.red : keyName === "Y" ? Colors.yellow : Colors.cyan
+        idleFillColor: roundKey ? Qt.tint(pad.material.base,
+            Qt.alpha(keyName === "A" ? Colors.omnitrix : Colors.red, .82)) : pad.material.base
+        idleBorderColor: pad.material.edge
+        plasticMaterial: ({base:idleFillColor, edge:idleBorderColor,
+            highlight:pad.material.highlight, recess:pad.material.recess})
+        labelPixelSize: roundKey ? 13 : 11
+        activeFocusOnTab: available
+    }
+    TrayFace {
+        id: selectKey; objectName: "mediaDeckContextA"
+        keyName:"A"; x: 5; y: 32; width: 37; height: width
+        available: pad.canConfirm
+        Accessible.name: available ? "A: " + pad.page.traySelectedAction.label : "A: select a tray action with the stick"
+        onClicked: pad.page?.trayConfirm()
+        Accessible.onPressAction: if (available) pad.page?.trayConfirm()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.page?.trayConfirm(); }
+    }
+    TrayFace {
+        id: backKey; objectName: "mediaDeckContextB"
+        keyName:"B"; x: 47; y: 48; width: 28; height: width
+        available: pad.enabled
+        Accessible.name: "B: Back one level in the control tray"
+        onClicked: pad.back()
+        Accessible.onPressAction: if (available) pad.back()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.back(); }
+    }
+    TrayFace {
+        objectName: "mediaDeckContextX"
+        keyName:"X"; x: 10; y: 11; width: 29; height: 17
+        available: false
+        Accessible.name: "X: unassigned in the control tray"
+    }
+    TrayFace {
+        objectName: "mediaDeckContextY"
+        keyName:"Y"; x: 49; y: 15; width: 17; height: 28
+        available: false
+        Accessible.name: "Y: unassigned in the control tray"
+    }
+    SelectorJoystick {
+        id: stick
+        objectName: "mediaDeckContextThumbstick"
+        // Render the same mechanism at a bounded scale, including its hit
+        // shape, so the glass and row above remain at their original size.
+        width: 136; height: 160
+        scale: Math.min(.64, pad.height / height, (pad.width - 79) / width)
+        transformOrigin: Item.TopLeft
+        x: pad.width - width * scale
+        interactive: pad.enabled && !!pad.page
+        exposedGrabOutline: true
+        focusedKeyFeedback: true
+        litAtRest: true
+        hoverColor: Colors.cyan
+        idleWashOpacity: VisualLanguage.metalCapIdleWashOpacity
+        hoverWashOpacity: VisualLanguage.metalCapActiveWashOpacity
+        heldWashOpacity: VisualLanguage.metalCapActiveWashOpacity
+        Accessible.name: "Control tray thumbstick: left or right selects an action, up or down scrolls"
+        property bool nudged: false
+        onDraggingChanged: if (!dragging) nudged = false
+        onMoved: (x,y) => {
+            // A deliberate short nudge responds at this smaller physical
+            // scale, then hands sustained repeat back to SelectorJoystick.
+            if (!dragging || nudged || Math.hypot(dragX, dragY) < 23) return;
+            nudged = true;
+            emittedStep = true;
+            if (Math.abs(x) >= Math.abs(y)) pad.page?.trayFocus(Math.sign(x));
+            else pad.page?.trayScroll(Math.sign(y));
+        }
+        onStepped: (horizontal,vertical) => {
+            if (horizontal) pad.page?.trayFocus(horizontal);
+            if (vertical) pad.page?.trayScroll(vertical);
+        }
+        onRotated: steps => pad.page?.trayFocus(Math.sign(steps))
+        onFlicked: (x,y) => { if (Math.abs(y) > Math.abs(x)) pad.page?.trayScroll(Math.sign(y) * 3); }
+        onSelectionRequested: if (pad.canConfirm) pad.page?.trayConfirm()
+    }
+    GohuText {
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: 4 }
+        width: Math.max(0,stick.x - 7)
+        text: pad.page?.traySelectedAction ? "A " + pad.page.traySelectedAction.label.toUpperCase() : ""
+        color: Colors.cyan
+        font.pixelSize: 7
+        elide: Text.ElideRight
+    }
+}

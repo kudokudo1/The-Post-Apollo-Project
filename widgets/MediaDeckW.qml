@@ -2656,9 +2656,12 @@ PanelWindow {
         return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchTop - contextTray.y
                                    : contextSwitchTop) + offset;
     }
-    readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.currentContextMenu?.trayChildSurface
+    readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready || !contextTrayCanBack) return;
+        // The root page closes to neutral; CTL alone folds the tray.
+        if (!deckFrame.managedChrome.item?.currentContextMenu?.trayChildSurface)
+            contextTrayManualOpen = true;
         deckFrame.dismissMenus();
     }
     function toggleContextSoulShortcut() {
@@ -9353,6 +9356,7 @@ PanelWindow {
             glowActive: deck.menuOpen
         }
         managedContextMenuHost: contextMenuMount
+        managedContextBackOwnsClose: true
         managedContextControlsHost: contextSelectorRow
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."

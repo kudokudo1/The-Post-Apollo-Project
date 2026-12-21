@@ -8,6 +8,7 @@ Rectangle {
     default property alias bodyData: body.data
     property bool open: false
     property bool embeddedViewport: false
+    property bool trayBackOwnsClose: false
     // Opt-in clients may navigate real immediate-surface controls. No
     // key event escapes to the widget or another pop-up owner.
     property var trayLocalScroller: null
@@ -137,7 +138,8 @@ Rectangle {
             height: root.headerManagementEnabled ? 36 : 26
             spacing: 4
             SoulPopupText {
-                width: Math.max(0, parent.width - prism.width - cube.width - close.width - 3 * parent.spacing)
+                width: Math.max(0, parent.width - prism.width - cube.width - 2 * parent.spacing
+                    - (root.trayBackOwnsClose ? 0 : close.width + parent.spacing))
                 height: parent.height
                 text: root.title
                 textFormat: root.titleFormat
@@ -176,6 +178,8 @@ Rectangle {
                 washSafePerimeter: root.headerManagementEnabled || normalFace || (!redActionFace && !wideGlowEnabled)
                 wideGlowEnabled: !root.headerManagementEnabled && redActionFace
                 objectName: root.closeObjectName
+                visible: !root.trayBackOwnsClose
+                enabled: visible
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26
                 height: 26
@@ -364,6 +368,7 @@ Rectangle {
                 child.prismStackLeft = Qt.binding(() => prismHelpLoader.x);
                 child.prismStackTop = Qt.binding(() => prismHelpLoader.y);
                 child.maximumHeight = Qt.binding(() => prismHelpLoader.height);
+                child.trayBackOwnsClose = Qt.binding(() => root.trayBackOwnsClose);
                 child.contextActive = Qt.binding(() => root.visible);
                 child.open = true;
                 child.prismStackViewport.revealHeader(prismHelpLoader.y, child.prismHeaderClearance);

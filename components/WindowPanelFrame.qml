@@ -64,6 +64,7 @@ Item {
     property string managedCloseAccessibleName: "Close " + widgetName
     property string managedReloadAccessibleName: "Reload " + widgetName
     property Item managedContextMenuHost: null
+    property bool managedContextBackOwnsClose: false
     property Item managedContextControlsHost: null
     property string soulExplanation: ""
     property string prismExplanation: ""
@@ -209,6 +210,7 @@ Item {
                 reloadAccessibleName: panelFrame.managedReloadAccessibleName
                 borderColor: panelFrame.borderColor
                 contextualMenuHost: panelFrame.managedContextMenuHost
+                contextualBackOwnsClose: panelFrame.managedContextBackOwnsClose
                 contextualControlsHost: panelFrame.managedContextControlsHost
                 soulExplanation: panelFrame.soulExplanation
                 prismExplanation: panelFrame.prismExplanation

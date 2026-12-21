@@ -4,17 +4,28 @@
 var shellWidthMm = 68;
 var shellHeightMm = 72;
 var mediaDiameterMm = 64;
+var dataplayWidthMm = 42.5;
+var dataplayHeightMm = 33.5;
+var dataplayThicknessMm = 3;
+var dataplayMediaMm = 32;
+function isDataPlay(token) { return token?.kind==="dataplay-aac"; }
+
+function codecFits(proof) {
+    return proof?.kind === "minidisc-atrac1" && proof.codec === "atrac1" && proof.format === "aea"
+        || isDataPlay(proof) && proof.codec === "aac" && ["aac","m4a"].includes(proof.format);
+}
 
 function issue(proof, pixelsPerMm) {
-    if (proof?.kind !== "minidisc-atrac1" || proof.codec !== "atrac1"
+    if (!codecFits(proof)
             || !/^file:\/\/\//.test(proof.uri) || !/^[0-9]+(?::[0-9]+){4}$/.test(proof.identity)
             || typeof proof.path !== "string" || !proof.path.startsWith("/")
             || typeof proof.name !== "string" || !Number.isFinite(pixelsPerMm) || pixelsPerMm <= 0)
         return null;
     return Object.freeze({
-        kind: proof.kind, codec: proof.codec, uri: proof.uri, path: proof.path,
+        kind: proof.kind, codec: proof.codec, format: proof.format, uri: proof.uri, path: proof.path,
         identity: proof.identity, name: proof.name, scale:pixelsPerMm,
-        width:shellWidthMm*pixelsPerMm, height:shellHeightMm*pixelsPerMm
+        width:(isDataPlay(proof) ? dataplayWidthMm : shellWidthMm)*pixelsPerMm,
+        height:(isDataPlay(proof) ? dataplayHeightMm : shellHeightMm)*pixelsPerMm
     });
 }
 
@@ -30,13 +41,14 @@ function isBlank(token) {
 }
 function valid(token) {
     return !!token && Object.isFrozen(token) && token.scale > 0
-        && token.width === shellWidthMm*token.scale && token.height === shellHeightMm*token.scale
-        && (token.kind === "minidisc-atrac1" && token.codec === "atrac1" && typeof token.identity === "string"
+        && token.width === (isDataPlay(token) ? dataplayWidthMm : shellWidthMm)*token.scale
+        && token.height === (isDataPlay(token) ? dataplayHeightMm : shellHeightMm)*token.scale
+        && (codecFits(token) && typeof token.identity === "string"
             || token.kind === "blank-minidisc" && /^px7-blank-minidisc:[1-9][0-9]*$/.test(token.id));
 }
 
 function same(token, proof) {
-    return valid(token) && !isBlank(token) && proof?.kind === token.kind && proof.codec === token.codec
+    return valid(token) && !isBlank(token) && proof?.kind === token.kind && proof.codec === token.codec && proof.format === token.format
         && proof.uri === token.uri && proof.identity === token.identity && proof.path === token.path;
 }
 

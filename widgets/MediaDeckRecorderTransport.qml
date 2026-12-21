@@ -203,6 +203,12 @@ Item {
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property string playbackTake: voiceDiscMode
         ? (voiceLeaseUsable ? voicePlaybackReceipt.ref : "") : String(player.source || "")
+    // Pin the saved receipt when the owning player opens its file. Don't
+    // switch the visible PCM proof to a newer replacement at the same URI.
+    property string openedWaveIdentity: ""
+    readonly property string exactWavePlayback: !voiceDiscMode && playing && !scrubbing
+        && openedWaveIdentity && playbackTake === String(take)
+        && recordPort?.savedTakeIdentities?.[playbackTake] === openedWaveIdentity ? playbackTake : ""
     readonly property real takePlaybackRate: player.mediaStatus === MediaPlayer.StalledMedia
         || player.mediaStatus === MediaPlayer.LoadingMedia ? 0 : player.playbackRate
     readonly property bool replayPaused: player.playbackState === MediaPlayer.PausedState
@@ -385,6 +391,8 @@ Item {
         source: recorder.voiceDiscMode
             ? (recorder.voiceLeaseUsable ? recorder.voiceLeaseUri : "")
             : recorder.hasTake ? recorder.take : ""
+        onSourceChanged: recorder.openedWaveIdentity = !recorder.voiceDiscMode
+            ? (recorder.recordPort?.savedTakeIdentities?.[String(source)] ?? "") : ""
         audioOutput: recorder.outputRouteReady ? takeAudio : null
         onMediaStatusChanged: if (recorder.voiceLeaseUsable && mediaStatus===MediaPlayer.EndOfMedia)
             recorder.releaseVoicePlayback()

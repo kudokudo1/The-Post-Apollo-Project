@@ -4600,14 +4600,24 @@ PanelWindow {
 
                 // The far end darkens as the metal rocks into the case. Put
                 // the corresponding bevel above or below the face, not beside it.
-                Rectangle {
+                Shape {
+                    id: fxNearFacet
                     objectName: "mediaDeckPx6FxHingeNearFacet"
-                    x: 1
-                    y: fxLever.lowerEdgeNear ? parent.height - 1 : 1 - height
-                    width: parent.width - 2
+                    y: fxLever.lowerEdgeNear ? fxLever.height - .5 : 1 - height
+                    width: fxLever.width
                     height: fxLever.facetDepth
-                    radius: 1.15
-                    color: mixerModeTab.metal(fxLever.lowerEdgeNear ? "#62596a" : "#a194a9")
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeWidth: -1
+                        fillColor: mixerModeTab.metal(fxLever.lowerEdgeNear ? "#4F4359" : "#A194A9")
+                        // Both ends taper back into the face's chamfer. The
+                        // depth strip is physically on the near edge.
+                        PathSvg {
+                            path: "M .5 0 H " + (fxNearFacet.width - 2.8)
+                                + " L " + (fxNearFacet.width - 1.8) + " " + fxNearFacet.height
+                                + " H 1.3 Z"
+                        }
+                    }
                 }
                 Item {
                     id: fxHingeFace
@@ -4633,6 +4643,28 @@ PanelWindow {
                                     + (fxCapMetal.height - 3) + " L " + (fxCapMetal.width - 3)
                                     + " " + (fxCapMetal.height - .5) + " H .5 V .5 H "
                                     + (fxCapMetal.width - 3) + " Z"
+                            }
+                        }
+                    }
+                    // Engrave the two lip lines in the moving face's local
+                    // frame. Their lighting remains top/light and bottom/
+                    // shadow, but both share the lever's actual rotation.
+                    Repeater {
+                        model: [true, false]
+                        delegate: Shape {
+                            id: lip
+                            required property bool modelData
+                            objectName: modelData ? "mediaDeckPx6FxUpperLip" : "mediaDeckPx6FxLowerLip"
+                            x: .85
+                            y: modelData ? .85 : parent.height - 1.6
+                            width: Math.max(0, parent.width - 3.8)
+                            height: .75
+                            ShapePath {
+                                strokeWidth: .72
+                                strokeColor: mixerModeTab.metal(lip.modelData ? "#AE9FB4" : "#241829")
+                                fillColor: "transparent"
+                                startX: 0; startY: lip.height / 2
+                                PathLine { x: lip.width; y: lip.height / 2 }
                             }
                         }
                     }

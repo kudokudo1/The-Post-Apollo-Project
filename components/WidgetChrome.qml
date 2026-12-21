@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 // DW1: shared presentation and contextual menus, not a window or service owner.
 // Consumers supply acknowledged state and handle requests in their own window.
@@ -553,20 +552,27 @@ Item {
                 visible: !closeLegend.powerLit
                 color: Qt.lighter(root.headerPlasticMaterial?.recess ?? "#111018", 1.48)
             }
+            // Paint a tiny glyph-shaped halo beneath the engraving so it
+            // remains visible on the software as well as GPU renderer.
+            Repeater {
+                model: closeLegend.powerLit ? [
+                    [-1.15,0,.36],[1.15,0,.36],[0,-1.15,.36],[0,1.15,.36],
+                    [-1,-1,.24],[1,1,.24],[-1,1,.24],[1,-1,.24],
+                    [-2,0,.13],[2,0,.13],[0,-2,.13],[0,2,.13]
+                ] : []
+                delegate: EngravedCross {
+                    required property var modelData
+                    anchors.leftMargin: modelData[0]
+                    anchors.rightMargin: -modelData[0]
+                    anchors.topMargin: modelData[1]
+                    anchors.bottomMargin: -modelData[1]
+                    color: Qt.alpha(Colors.red, modelData[2])
+                }
+            }
             EngravedCross {
                 objectName: "managedHeaderClosePowerInk"
                 visible: closeLegend.powerLit
                 color: close.pressed ? Colors.black : Colors.red
-                layer.enabled: visible
-                layer.effect: MultiEffect {
-                    shadowEnabled: true
-                    shadowColor: Colors.red
-                    shadowOpacity: .82
-                    shadowBlur: .55
-                    blurMax: 7
-                    shadowHorizontalOffset: 0
-                    shadowVerticalOffset: 0
-                }
             }
         },
         Rectangle {

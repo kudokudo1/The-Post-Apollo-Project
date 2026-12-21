@@ -7471,6 +7471,22 @@ PanelWindow {
                 readonly property real hubRadius: width * 0.15 + 1
                 readonly property bool menuHubPressed: menuHub.pressed
                 readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
+                property real lensAngle: 0
+                property real lensVelocity: 0
+                readonly property color lensInk: frontDisc.pressed || lensCoast.running ? Colors.magenta
+                    : frontDisc.containsMouse ? deck.externalHoverOrange : Colors.cyan
+                onLensAngleChanged: takeAnnulus.requestPaint()
+                onLensInkChanged: takeAnnulus.requestPaint()
+                Timer {
+                    id: lensCoast
+                    interval: 16
+                    repeat: true
+                    onTriggered: {
+                        takeMenu.lensAngle += takeMenu.lensVelocity * interval / 1000;
+                        takeMenu.lensVelocity *= .90;
+                        if (Math.abs(takeMenu.lensVelocity) < .08) stop();
+                    }
+                }
                 function closeMenu() { deck.recorderTakeBrowserOpen = false; }
 
                 readonly property string miniStock: "stock:mini-cdr"
@@ -7621,8 +7637,27 @@ PanelWindow {
                         ctx.restore();
                     }
                     function lensLabels(ctx,center,radius,halo) {
+                        ctx.save();
+                        ctx.translate(center,center);
+                        ctx.rotate(takeMenu.lensAngle);
+                        ctx.translate(-center,-center);
+                        if (!halo) {
+                            // Etched registration strokes turn with the glass;
+                            // the room highlights are painted in fixed space.
+                            ctx.strokeStyle = Qt.alpha("#bdc7e4",.54);
+                            ctx.lineWidth = Math.max(1,radius*.012);
+                            for (let i=0;i<3;i++) {
+                                const a = -.46+i*.045;
+                                ctx.beginPath();
+                                ctx.moveTo(center+Math.cos(a)*radius*.87,center+Math.sin(a)*radius*.87);
+                                const end = radius*(i===0 ? .953 : .928);
+                                ctx.lineTo(center+Math.cos(a)*end,center+Math.sin(a)*end);
+                                ctx.stroke();
+                            }
+                        }
                         lensLabel(ctx,takeCaptionInk.text,takeCaptionInk.font.pixelSize,takeCaptionInk.color,center,radius,-1,halo);
                         lensLabel(ctx,takeTrashHint.text,takeTrashHint.font.pixelSize,takeTrashHint.color,center,radius,1,halo);
+                        ctx.restore();
                     }
                     onPaint: {
                         const ctx = getContext("2d");
@@ -7738,7 +7773,17 @@ PanelWindow {
                         ctx.restore();
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);
-                        ctx.strokeStyle = Qt.alpha(Colors.cyan,.48);
+                        const lensLit = frontDisc.pressed || frontDisc.containsMouse || lensCoast.running;
+                        if (lensLit) {
+                            ctx.strokeStyle = Qt.alpha(takeMenu.lensInk,.18);
+                            ctx.lineWidth = 6;
+                            ctx.stroke();
+                            ctx.strokeStyle = Qt.alpha(takeMenu.lensInk,.34);
+                            ctx.lineWidth = 3;
+                            ctx.stroke();
+                        }
+                        ctx.strokeStyle = Qt.alpha(takeMenu.lensInk,lensLit ? .94 : .48);
+                        ctx.lineWidth = 1;
                         ctx.stroke();
                         // Add the emitted halo outside the lens clip; the
                         // sharp letters remain underneath the glass.
@@ -7755,27 +7800,65 @@ PanelWindow {
                 MouseArea {
                     id: frontDisc
                     objectName: "mediaDeckRecorderFrontDisc"
-                    x: (takeMenu.width-width)/2
-                    y: takeMenu.discCenterY-height/2
-                    width: takeMenu.discDiameter
-                    height: width
-                    enabled: !!takeMenu.frontTake && takeMenu.canBrowse
+                    anchors.fill: parent
                     hoverEnabled: true
-                    activeFocusOnTab: enabled
+                    preventStealing: true
+                    acceptedButtons: Qt.LeftButton
+                    activeFocusOnTab: !!takeMenu.frontTake && takeMenu.canBrowse
                     property string pressTake: ""
+                    property point pressPoint
+                    property real lastAngle: 0
+                    property double lastTime: 0
+                    property bool spun: false
                     readonly property string caption: takeMenu.caption(takeMenu.frontTake)
+                    function radial(x,y) { return Math.hypot(x-width/2,y-height/2); }
+                    function angle(x,y) { return Math.atan2(y-height/2,x-width/2); }
                     containmentMask: QtObject {
                         function contains(point: point): bool {
-                            return Math.hypot(point.x-frontDisc.width/2,point.y-frontDisc.height/2)
-                                <= frontDisc.width/2
-                                && Math.hypot(frontDisc.x+point.x-takeMenu.width/2,
-                                              frontDisc.y+point.y-takeMenu.height/2) > takeMenu.hubRadius;
+                            const r = frontDisc.radial(point.x,point.y);
+                            return r > takeMenu.hubRadius && r <= takeMenu.fullDiameter/2 + 3;
                         }
                     }
-                    onPressed: pressTake = takeMenu.frontTake
-                    onClicked: takeMenu.selectFront(pressTake)
+                    onPressed: mouse => {
+                        lensCoast.stop();
+                        takeMenu.lensVelocity = 0;
+                        pressTake = radial(mouse.x,mouse.y) <= takeMenu.discDiameter/2 ? takeMenu.frontTake : "";
+                        pressPoint = Qt.point(mouse.x,mouse.y);
+                        lastAngle = angle(mouse.x,mouse.y);
+                        lastTime = Date.now();
+                        spun = false;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return;
+                        const r = radial(mouse.x,mouse.y), now = Date.now();
+                        if (r <= takeMenu.hubRadius) { lastTime = 0; return; }
+                        const next = angle(mouse.x,mouse.y);
+                        if (!spun && Math.hypot(mouse.x-pressPoint.x,mouse.y-pressPoint.y) < 6) return;
+                        spun = true;
+                        if (lastTime > 0) {
+                            const raw = next-lastAngle;
+                            const arc = Math.atan2(Math.sin(raw),Math.cos(raw));
+                            takeMenu.lensAngle = (takeMenu.lensAngle+arc) % (2*Math.PI);
+                            const speed = Math.max(-14,Math.min(14,arc*1000/Math.max(12,now-lastTime)));
+                            takeMenu.lensVelocity = .4*takeMenu.lensVelocity+.6*speed;
+                        }
+                        lastAngle = next;
+                        lastTime = now;
+                    }
+                    onReleased: mouse => {
+                        if (spun) {
+                            if (lastTime > 0 && Date.now()-lastTime < 110 && Math.abs(takeMenu.lensVelocity)>.30)
+                                lensCoast.start();
+                        } else if (radial(mouse.x,mouse.y)>takeMenu.hubRadius
+                                   && radial(mouse.x,mouse.y)<=takeMenu.discDiameter/2) {
+                            takeMenu.selectFront(pressTake);
+                        }
+                        pressTake = "";
+                    }
+                    onCanceled: { pressTake = ""; spun = false; takeMenu.lensVelocity = 0; }
                     Accessible.role: Accessible.Button
-                    Accessible.name: "Load take " + caption
+                    Accessible.name: takeMenu.frontTake ? "Load take " + caption : "Saved Takes glass"
+                    Accessible.description: "Drag around the glass to turn it without moving the disc"
                     Accessible.onPressAction: takeMenu.selectFront(takeMenu.frontTake)
                     Keys.onReturnPressed: takeMenu.selectFront(takeMenu.frontTake)
                     Keys.onSpacePressed: takeMenu.selectFront(takeMenu.frontTake)

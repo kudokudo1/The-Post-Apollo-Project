@@ -10408,8 +10408,7 @@ PanelWindow {
                     id: cassetteStatus
                     objectName: "mediaDeckCassetteStatus"
                     anchors.top: parent.top
-                    x: Math.min(parent.width, loadedMp3Cassette.x
-                        + (loadedMp3Cassette.item?.mechanismRight ?? parent.width) + 24)
+                    x: Math.min(parent.width, tapeB.x + tapeB.width + 8)
                     width: Math.max(0, parent.width - x)
                     spacing: 4
                     clip: true
@@ -10442,6 +10441,30 @@ PanelWindow {
                         font.pixelSize: 11
                         elide: Text.ElideRight
                     }
+                }
+
+                // Keep the source/title readout beside the new mechanism. Its
+                // contents still describe the selected source, never Tape B.
+                MediaDeckTapeB {
+                    id: tapeB
+                    objectName: "mediaDeckTapeB"
+                    x: Math.min(parent.width, loadedMp3Cassette.x
+                        + (loadedMp3Cassette.item?.mechanismRight ?? parent.width) + 12)
+                    width: Math.max(0, Math.min((parent.width - x) * 0.61, (parent.height + 28) * 1.70))
+                    y: -14
+                    height: parent.height + 28
+                    visible: deck.menuOpen && width >= 50 && height >= 38
+                    material: deck.housingMaterial
+                    ink: Colors.cyan
+                    pickerPending: tapeBPicker.pending
+                    onChooseFolder: initialFolder => tapeBPicker.choose(initialFolder)
+                    onCancelPicker: tapeBPicker.cancel()
+                }
+
+                MediaDeckTapeBPicker {
+                    id: tapeBPicker
+                    onSelected: path => tapeB.seatFolder(path)
+                    onFailed: message => tapeB.status = message
                 }
 
             }

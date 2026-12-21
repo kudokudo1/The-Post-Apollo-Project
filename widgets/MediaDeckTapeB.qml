@@ -1,0 +1,115 @@
+import QtQuick
+import "../components"
+import "../services/media/HifiSetupPolicy.js" as Policy
+
+// Independent, read-only cassette seat. This has no route to Tape A's player.
+Item {
+    id: tape
+    required property var material
+    property color ink: "#55CFCA"
+    readonly property alias bay: mechanism
+    readonly property string folder: mountedFolder
+    readonly property bool seated: mountedFolder !== ""
+    property string mountedFolder: ""
+    property string status: ""
+    property bool pickerPending: false
+    signal chooseFolder(string initialFolder)
+    signal cancelPicker()
+    readonly property string folderTitle: mountedFolder.split("/").filter(part => part !== "").pop() || ""
+
+    function seatFolder(path) {
+        if (!visible || !mechanism.lidOpen)
+            return false;
+        const cleaned = Policy.cleanFolder(path);
+        if (!cleaned)
+            return false;
+        mountedFolder = cleaned;
+        mechanism.lidOpen = false;
+        status = "";
+        return true;
+    }
+
+    function eject() {
+        if (!mechanism.lidOpen || !seated || pickerPending)
+            return false;
+        mountedFolder = "";
+        status = "";
+        return true;
+    }
+
+    function choose() {
+        if (!visible || !mechanism.lidOpen || pickerPending)
+            return;
+        status = "";
+        chooseFolder(mountedFolder);
+    }
+
+    onVisibleChanged: if (!visible && pickerPending) cancelPicker()
+
+    MediaCassetteBay {
+        id: mechanism
+        objectName: "mediaDeckTapeBMechanism"
+        anchors.fill: parent
+        rearEdgeY: 10
+        media: tape.seated ? { identity: tape.folder, title: tape.folderTitle,
+            artist: "TAPE B", album: "", playing: false, positionSeconds: -1, durationSeconds: -1 } : null
+        plastic: tape.material.base
+        edge: tape.material.edge
+        highlight: tape.material.highlight
+        recess: tape.material.recess
+        ink: tape.ink
+    }
+
+    Text {
+        text: "TAPE B"
+        y: 14
+        color: tape.ink
+        font.pixelSize: 10
+        anchors.horizontalCenter: parent.horizontalCenter
+    }
+
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 14
+        spacing: 7
+        Repeater {
+            model: mechanism.lidOpen ? (tape.seated ? ["FOLDER", "EJECT", "CLOSE"] : ["FOLDER", "CLOSE"])
+                : [tape.seated ? tape.folderTitle : "OPEN"]
+            delegate: Text {
+                required property string modelData
+                text: modelData
+                objectName: "mediaDeckTapeBAction-" + (!mechanism.lidOpen ? "OPEN" : modelData)
+                width: mechanism.lidOpen ? implicitWidth : Math.min(implicitWidth, tape.width)
+                height: 15
+                font.pixelSize: 10
+                color: link.containsMouse || activeFocus ? "#FF9C57" : tape.ink
+                activeFocusOnTab: visible
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) activate(); }
+                Keys.onSpacePressed: event => { if (!event.isAutoRepeat) activate(); }
+                elide: Text.ElideRight
+                Accessible.role: Accessible.Button
+                Accessible.name: !mechanism.lidOpen ? "Open Tape B" : modelData
+                function activate() {
+                    if (!mechanism.lidOpen) mechanism.toggleLid();
+                    else if (modelData === "FOLDER") tape.choose();
+                    else if (modelData === "EJECT") tape.eject();
+                    else mechanism.toggleLid();
+                }
+                Accessible.onPressAction: activate()
+                MouseArea { id: link; anchors.fill: parent; hoverEnabled: true; onClicked: parent.activate() }
+            }
+        }
+    }
+    Text {
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: tape.width
+        horizontalAlignment: Text.AlignHCenter
+        font.pixelSize: 9
+        color: "#FF9C57"
+        elide: Text.ElideRight
+        anchors.bottomMargin: 30
+        text: tape.status
+    }
+}

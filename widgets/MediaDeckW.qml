@@ -13116,7 +13116,7 @@ PanelWindow {
                 clip: deck.opticalBlankDisc?.kind !== "voice-o-graph"
                     && opticalDiscPickup.presentedMedia?.kind !== "voice-o-graph"
                     && opticalDiscPickup.settlingReceipt?.kind !== "voice-o-graph"
-                readonly property rect nativeMoveGrip: Qt.rect(opticalEngraving.x, opticalEngraving.y,
+                readonly property rect nativeMoveGrip: Qt.rect(opticalEngraving.x, 12,
                     Math.max(0, Math.min(58, opticalEngraving.implicitWidth)),
                     Math.max(0, Math.min(17, opticalEngraving.height)))
                 parent: deck.opticalDetached && opticalNativeHost.item
@@ -13164,13 +13164,26 @@ PanelWindow {
                 MediaDeckAnodizedTitle {
                     id: opticalEngraving
                     objectName: "mediaDeckOpticalEngraving"
-                    x: 13; y: 12
-                    width: Math.max(0, Math.min(126,parent.width - x - 8))
-                    text: "PX//9  OPTICAL"
+                    x: 13; y: 7
+                    width: Math.max(0, Math.min(parent.width-x-8, Math.ceil(implicitWidth)+16))
+                    text: "PX//9"
                     ink: opticalHousing.chassisInk
                     lit: opticalHousing.chassisLit
                     recess: deck.housingMaterial.recess
                     highlight: deck.housingMaterial.highlight
+                    // Same width-dependent badge scale as the PX//6 engraving.
+                    pixelSize: Math.max(10, Math.min(24,
+                        Math.floor((deck.sideMixerWidth-deck.mixerScreenWidth-26)/2.6)))
+                }
+                MediaDeckAnodizedTitle {
+                    id: opticalRoleEngraving
+                    x: opticalEngraving.x; y: opticalEngraving.y + opticalEngraving.height - 2
+                    width: Math.max(0, Math.min(parent.width-x-8, Math.ceil(implicitWidth)+10))
+                    text: "OPTICAL"
+                    ink: opticalEngraving.ink
+                    lit: opticalEngraving.lit
+                    recess: opticalEngraving.recess
+                    highlight: opticalEngraving.highlight
                     pixelSize: 14
                 }
                 MediaDeckOpticalSpindle {
@@ -13272,7 +13285,9 @@ PanelWindow {
                             && !deck.awaitingParkedLibrary) deck.resetOpticalDiscPreview()
                 }
                 HiFiScreenText {
-                    x: 76; y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height - 54 : 14
+                    x: deck.opticalBlankDisc?.kind === "voice-o-graph" ? 76
+                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
+                    y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height - 54 : 14
                     width: Math.max(0,parent.width-x-10)
                     text: deck.opticalBlankDisc ? deck.opticalBlankDisc.caption + " / NO PLAYBACK" : opticalTakePort.notice || (opticalTakePort.media
                         ? (opticalTakePort.state === "play" ? "OPTICAL DISC PLAYING" : "OPTICAL DISC SEATED / PRESS PLAY")

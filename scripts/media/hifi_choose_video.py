@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 """Choose or reverify one explicitly selected ordinary local MP4."""
+from contextlib import ExitStack
+from decimal import Decimal, InvalidOperation
 import json
 import os
 from pathlib import Path
@@ -7,32 +9,51 @@ import stat
 import sys
 
 from local_embedded_cover import cover_from_fd
+from shelf_media_source import clean, open_absolute
 from hifi_choose_directory import CANCEL, INVALID, UNAVAILABLE, prefer_native_wayland, show_over_deck
 
 
-def exact(path, reject_executable=False, *, decorate=False, expected_shelf=None):
+def exact(path, reject_executable=False, *, decorate=False, expected_shelf=None, shelf_parent=None):
     target = Path(path)
     if (not target.is_absolute() or target.suffix.lower() != ".mp4"
             or any(ord(c) < 32 for c in path) or len(os.fsencode(path)) > 4096
             or target.resolve(strict=True) != target):
         raise ValueError("local MP4 required")
-    fd = os.open(target, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
+    with ExitStack() as stack:
+        flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
+        if shelf_parent is None:
+            fd = os.open(target, flags)
+        else:
+            folder, dev, ino = shelf_parent
+            parent_fd = open_absolute(stack, folder, directory=True)
+            directory = os.fstat(parent_fd)
+            if (directory.st_dev, directory.st_ino) != (dev, ino):
+                raise ValueError("selected Shelf directory changed")
+            fd = os.open(target.name, flags, dir_fd=parent_fd)
+        stack.callback(os.close, fd)
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_size < 12
                 or (reject_executable and info.st_mode & 0o111)):
             raise ValueError("invalid MP4 input")
         if os.read(fd, 12)[4:8] != b"ftyp":
             raise ValueError("file is not an MP4 container")
-        if expected_shelf is not None and expected_shelf != (info.st_size, info.st_mtime_ns // 1_000_000_000):
-            raise ValueError("Shelf row changed")
+        if expected_shelf is not None:
+            observed = (info.st_size, info.st_mtime_ns // 1_000_000_000) if shelf_parent is None else (
+                info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+            if expected_shelf != observed:
+                raise ValueError("Shelf row changed")
         cover = cover_from_fd(fd, ["-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"]) if decorate else ""
-        final = target.lstat()
+        if shelf_parent is None:
+            final = target.lstat()
+        else:
+            current_parent = open_absolute(stack, folder, directory=True)
+            current = os.fstat(current_parent)
+            if (current.st_dev, current.st_ino) != (dev, ino):
+                raise ValueError("selected Shelf directory changed during import")
+            final = os.stat(target.name, dir_fd=current_parent, follow_symlinks=False)
         if (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) != (
                 final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns):
             raise ValueError("file changed during import")
-    finally:
-        os.close(fd)
     return {"path": str(target), "uri": target.as_uri(), "name": target.name,
             "fileSizeBytes": info.st_size, "coverPng": cover or "",
             "identity": ":".join(str(x) for x in (info.st_dev, info.st_ino, info.st_size,
@@ -78,6 +99,20 @@ def main(args):
             value = exact(args[1], reject_executable=True, decorate=True,
                           expected_shelf=(int(args[3]), int(args[4])))
             status = 0
+        elif len(args) == 9 and args[0] == "--inspect-shelf-exact":
+            target, folder = clean(args[1]), clean(args[2])
+            home = clean(Path.home())
+            roots = (home / "Music", home / "Videos")
+            if (target.parent != folder or not (folder == home
+                    or any(folder == root or root in folder.parents for root in roots))):
+                return INVALID
+            stamp = Decimal(args[4]) * 1_000_000_000
+            if not stamp.is_finite() or stamp != int(stamp):
+                return INVALID
+            value = exact(args[1], reject_executable=True, decorate=True,
+                          expected_shelf=(int(args[5]), int(args[6]), int(args[3]), int(stamp)),
+                          shelf_parent=(folder, int(args[7]), int(args[8])))
+            status = 0
         elif len(args) == 3 and args[0] == "--verify":
             value = exact(args[1])
             status = 0 if value["identity"] == args[2] else INVALID
@@ -86,7 +121,7 @@ def main(args):
         if status == 0:
             print(json.dumps(value, ensure_ascii=True))
         return status
-    except (OSError, ValueError, TypeError, RuntimeError):
+    except (OSError, ValueError, TypeError, RuntimeError, InvalidOperation, OverflowError):
         return INVALID
 
 

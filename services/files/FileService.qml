@@ -47,6 +47,11 @@ Scope {
     // in the same find invocation, without exposing the scanned directory as a row.
     property bool measureDirectoryWitness: false
     property var measuredDirectoryIdentity: []
+    // Shelf Media opts into a descriptor-pinned, non-recursive read; Files
+    // and the rest of the existing browse/search clients keep their policy.
+    property bool shelfMediaBrowse: false
+    property string shelfCassetteRoot: ""
+    property var browseDirectoryIdentity: []
 
     // Favorite reconstruction is asynchronous because filesystem truth comes
     // from the same external provider machinery as normal FILES scans. Requests
@@ -446,18 +451,25 @@ Scope {
         scanLoading = true;
         scanError = "";
         measuredDirectoryIdentity = [];
+        browseDirectoryIdentity = [];
         scanActiveDir = String(currentDir || "/");
 
         // %y type, %f basename, %p full path, %s bytes,
         // %M permissions, %T@ mtime, %D device, %i inode.
-        scanProcess.exec([
-            "find",
-            scanActiveDir,
-            "-mindepth", measureDirectoryWitness ? "0" : "1",
-            "-maxdepth", "1",
-            "-printf", "%y\\0%f\\0%p\\0%s\\0%M\\0%T@\\0%D\\0%i\\0"
-                + (measureDirectoryWitness ? "%C@\\0" : "")
-        ]);
+        if (shelfMediaBrowse) {
+            const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_browse.py"),scanActiveDir];
+            if (shelfCassetteRoot) command.push(shelfCassetteRoot);
+            scanProcess.exec(command);
+        } else {
+            scanProcess.exec([
+                "find",
+                scanActiveDir,
+                "-mindepth", measureDirectoryWitness ? "0" : "1",
+                "-maxdepth", "1",
+                "-printf", "%y\\0%f\\0%p\\0%s\\0%M\\0%T@\\0%D\\0%i\\0"
+                    + (measureDirectoryWitness ? "%C@\\0" : "")
+            ]);
+        }
 
         return true;
     }
@@ -545,7 +557,7 @@ Scope {
             // literal tabs/newlines instead of inventing or shifting rows.
             const fields = payload ? payload.split(String.fromCharCode(0)) : [];
             if (fields.length && fields[fields.length-1] === "") fields.pop();
-            const stride = measureDirectoryWitness ? 9 : 8;
+            const stride = measureDirectoryWitness && !shelfMediaBrowse ? 9 : 8;
             if (fields.length % stride !== 0 || (payload && !payload.endsWith(String.fromCharCode(0)))) {
                 entries = [];
                 browseRowsDirectory = "";
@@ -556,12 +568,25 @@ Scope {
             records = [];
             for (let i = 0; i < fields.length; i += stride) records.push(fields.slice(i,i+stride));
         }
-        if (!recursive && measureDirectoryWitness) {
+        if (!recursive && measureDirectoryWitness && !shelfMediaBrowse) {
             const witness=records.shift();
             if (witness?.[2]===contextDir) {
                 if (witness[0]==="d" && /^[0-9]+$/.test(witness[6]) && /^[0-9]+$/.test(witness[7]))
                     measuredDirectoryIdentity=[witness[6],witness[7]];
             }
+        }
+        if (!recursive && shelfMediaBrowse) {
+            const witness=records.shift();
+            if (!witness || witness[0]!=="P" || witness[2]!==contextDir
+                    || !/^[0-9]+$/.test(witness[6]) || !/^[0-9]+$/.test(witness[7])) {
+                entries=[];
+                browseRowsDirectory="";
+                browseDirectoryIdentity=[];
+                scanError="UNREADABLE DIRECTORY LISTING";
+                scanLoading=false;
+                return;
+            }
+            browseDirectoryIdentity=[witness[6],witness[7]];
         }
         for (const fields of records) {
             if (fields.length < 3) continue;
@@ -570,7 +595,7 @@ Scope {
             if (!recursive) {
                 record.identity = [fields[6], fields[7]];
                 record.modifiedExact = String(fields[5] || "");
-                if (measureDirectoryWitness) record.changeExact = String(fields[8] || "");
+                if (measureDirectoryWitness && !shelfMediaBrowse) record.changeExact = String(fields[8] || "");
             }
             rows.push(record);
         }

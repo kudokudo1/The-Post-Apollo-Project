@@ -16,6 +16,18 @@ Item {
     // of its own chassis. Do not change their function or their owner.
     property Item contextualMenuHost: null
     property Item contextualControlsHost: null
+    readonly property bool contextualSoulOpen: soul.informationOpen
+    function toggleContextSoul() {
+        if (!contextActive || !contextualControlsHost || !soul.visible || !soul.available) return false;
+        if (soul.pinned) {
+            soul.dismissInformation();
+        } else {
+            prismOpen = false;
+            tesseractOpen = false;
+            soul.pinInformation();
+        }
+        return true;
+    }
     function closeContextMenus() {
         tesseractOpen = false;
         prismOpen = false;
@@ -277,6 +289,10 @@ Item {
                 contextId: root.widgetName
                 available: root.contextActive
                 informationEnabled: !root.tesseractOpen && !root.prismOpen
+                onBeforeInformationToggle: if (root.contextualControlsHost) {
+                    root.tesseractOpen = false;
+                    root.prismOpen = false;
+                }
             }
             PrismButton {
                 id: prism

@@ -3,7 +3,7 @@ import QtQuick.Shapes
 import "../components"
 
 // Visual instrument: only the note caps have input. The preview readout
-// reports their held state; the dials and auxiliary buttons are inactive.
+// reports their held state; the side lever only demonstrates mechanical travel.
 Item {
     id: bed
     objectName: "mediaDeckKeyboardBed"
@@ -11,7 +11,11 @@ Item {
     property var lighting
     property color cyan: Colors.cyan
     property string heldNote: ""
+    property bool sideLeverDown: false
+    readonly property rect sideTabInput: Qt.rect(sideTab.x * face.scale, sideTab.y * face.scale,
+        sideTab.width * face.scale, sideTab.height * face.scale)
     readonly property int whiteCount: 14
+    readonly property real sideTabOverhang: (sideTab.x + sideTab.width - face.width) * face.scale
     readonly property var shell: material || Colors.shelfPlastic
 
     Item {
@@ -187,27 +191,48 @@ Item {
         // The lower-right seat borrows the PX-6 FX lever silhouette,
         // without pretending there is an FX path or an actionable switch.
         Item {
+            id: sideTab
             objectName: "mediaDeckKeyboardLowerSideTab"
-            x: 817; y: 236; width: 18; height: 39
-            PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 2 }
-            Rectangle {
-                x: 3; y: 4; width: 12; height: 32; radius: 1
-                color: "#62596A"
-            }
+            // Match PX-6: bury the mounting edge in the wall, not the cap.
+            x: face.width - 2; y: 236; width: 18; height: 39
             Shape {
-                x: 2; y: 3; width: 13; height: 31
+                anchors.fill: parent
                 ShapePath {
                     strokeWidth: -1
-                    fillGradient: LinearGradient {
-                        x1: 13; y1: 0; x2: 0; y2: 0
-                        GradientStop { position: 0; color: "#AAA1B3" }
-                        GradientStop { position: .31; color: "#71677D" }
-                        GradientStop { position: .80; color: "#4A4058" }
-                        GradientStop { position: 1; color: "#2A1F32" }
-                    }
-                    PathSvg { path: "M 12.5 3 V 28 L 10 30.5 H .5 V .5 H 10 Z" }
+                    fillColor: bed.shell.recess
+                    PathSvg { path: "M 0 1 H 3 L 16 4 V 35 L 3 38 H 0 Z" }
                 }
             }
+            Item {
+                id: sideCap
+                objectName: "mediaDeckKeyboardSideLeverCap"
+                x: 1; y: 2; width: 14; height: 31
+                transform: MediaDeckSideLeverProjection { id: keyHinge; down: bed.sideLeverDown }
+                Shape {
+                    anchors.fill: parent
+                    ShapePath {
+                        strokeWidth: -1
+                        fillColor: "#412F49"
+                        PathSvg { path: "M .5 29 H 12.5 L 10 32.25 H .5 Z" }
+                    }
+                }
+                Shape {
+                    anchors.fill: parent
+                    ShapePath {
+                        strokeWidth: -1
+                        fillGradient: LinearGradient {
+                            x1: 13; y1: 0; x2: 0; y2: 0
+                            GradientStop { position: 0; color: "#AAA1B3" }
+                            GradientStop { position: .31; color: "#71677D" }
+                            GradientStop { position: .80; color: "#4A4058" }
+                            GradientStop { position: 1; color: "#2A1F32" }
+                        }
+                        PathSvg { path: "M 12.5 3 V 28 L 10 30.5 H .5 V .5 H 10 Z" }
+                    }
+                }
+                Rectangle { x: 1; y: 1.25; width: 8.5; height: .6; color: "#AE9FB4" }
+            }
+
         }
     }
 

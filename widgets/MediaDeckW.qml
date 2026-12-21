@@ -3018,7 +3018,8 @@ PanelWindow {
     readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
     readonly property bool keyboardShowing: keyboardPreviewFits && keyboardPreviewOpen
     onKeyboardPreviewFitsChanged: if (!keyboardPreviewFits) keyboardPreviewOpen = false
-    implicitWidth: Math.max(normalSurfaceWidth, keyboardShowing ? keyboardUnionRight : 0)
+    implicitWidth: Math.max(normalSurfaceWidth, keyboardShowing ? Math.max(keyboardUnionRight,
+        Math.ceil(keyboardInstrumentLeft + keyboardInstrumentWidth + (keyboardPreview.item?.sideTabOverhang ?? 0))) : 0)
     implicitHeight: Math.max(normalSurfaceHeight, keyboardPreviewFits ? keyboardTop + keyboardTab.height
         + (keyboardShowing ? keyboardInstrumentHeight : 0) : 0)
     mask: Region {
@@ -3037,6 +3038,12 @@ PanelWindow {
             x: deck.keyboardInstrumentLeft; y: deck.keyboardTop + keyboardTab.height
             width: deck.keyboardShowing ? deck.keyboardInstrumentWidth : 0
             height: deck.keyboardInstrumentHeight
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: keyboardLeverInput.x; y: keyboardLeverInput.y
+            width: keyboardLeverInput.enabled ? keyboardLeverInput.width : 0
+            height: keyboardLeverInput.height
             intersection: Intersection.Combine
         }
         Region {
@@ -4763,7 +4770,6 @@ PanelWindow {
         onEnabledChanged: if (!enabled && activeFocus) controlKeys.forceActiveFocus(Qt.OtherFocusReason)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         property point pressOrigin: Qt.point(0, 0)
-        readonly property real leverAngle: deck.mixerFxBypassed ? 36 : -31
         readonly property bool interactionFeedback: enabled && (containsMouse || pressed)
         function metal(base) {
             if (!interactionFeedback)
@@ -4804,36 +4810,24 @@ PanelWindow {
             Item {
                 id: fxLever
                 objectName: "mediaDeckPx6FxTiltLever"
-                x: 1
+                x: 1; y: 1
                 width: mixerModeTab.width - 4
-                // Account for foreshortening and leave room for the near facet.
-                readonly property real facetExtension: Math.max(0, facetDepth - 1)
-                readonly property real hingeCos: Math.cos(tilt * Math.PI / 180)
-                height: Math.max(0, parent.height / Math.max(.75, hingeCos) - facetExtension)
-                y: (parent.height - height + (lowerEdgeNear ? -facetExtension : facetExtension)) / 2
-                property real tilt: mixerModeTab.leverAngle
-                readonly property real facetDepth: 1.25 + 3.1 * Math.abs(Math.sin(tilt * Math.PI / 180))
-                readonly property bool lowerEdgeNear: tilt < 0
-                Behavior on tilt { NumberAnimation { duration: 115; easing.type: Easing.OutCubic } }
-                transform: Rotation {
-                    origin.x: fxLever.width / 2
-                    origin.y: fxLever.parent.height / 2 - fxLever.y
-                    axis.x: 1; axis.y: 0; axis.z: 0
-                    angle: fxLever.tilt
-                }
+                height: Math.max(0, parent.height - 7)
+                readonly property real facetDepth: .8 + 1.45 * hinge.dip
+                transform: MediaDeckSideLeverProjection { id: hinge; down: deck.mixerFxBypassed }
 
-                // The far end darkens as the metal rocks into the case. Put
-                // the corresponding bevel above or below the face, not beside it.
+                // The lower edge is part of the moving cap, not a painted
+                // shadow left behind on the fixed wall.
                 Shape {
                     id: fxNearFacet
                     objectName: "mediaDeckPx6FxHingeNearFacet"
-                    y: fxLever.lowerEdgeNear ? fxLever.height - .5 : 1 - height
+                    y: fxLever.height - .5
                     width: fxLever.width
                     height: fxLever.facetDepth
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeWidth: -1
-                        fillColor: mixerModeTab.metal(fxLever.lowerEdgeNear ? "#4F4359" : "#A194A9")
+                        fillColor: mixerModeTab.metal("#4F4359")
                         // Both ends taper back into the face's chamfer. The
                         // depth strip is physically on the near edge.
                         PathSvg {
@@ -10650,6 +10644,7 @@ PanelWindow {
         }
     }
     Loader {
+        id: keyboardPreview
         z: 13
         active: deck.keyboardShowing
         x: deck.keyboardInstrumentLeft
@@ -10661,6 +10656,31 @@ PanelWindow {
             lighting: deck.plasticSceneLight
             cyan: Colors.cyan
         }
+    }
+    // Outboard hit area is a sibling: a visual child outside the bed's
+    // bounding rectangle is painted by Qt but does not receive pointer hits.
+    MouseArea {
+        id: keyboardLeverInput
+        z: 14
+        x: keyboardPreview.x + (keyboardPreview.item?.sideTabInput.x ?? 0)
+        y: keyboardPreview.y + (keyboardPreview.item?.sideTabInput.y ?? 0)
+        width: keyboardPreview.item?.sideTabInput.width ?? 0
+        height: keyboardPreview.item?.sideTabInput.height ?? 0
+        enabled: deck.keyboardShowing && !!keyboardPreview.item
+        visible: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.PointingHandCursor
+        activeFocusOnTab: true
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: "Keyboard side lever, visual preview"
+        Accessible.checked: keyboardPreview.item?.sideLeverDown ?? false
+        function toggle() {
+            if (enabled) keyboardPreview.item.sideLeverDown = !keyboardPreview.item.sideLeverDown;
+        }
+        Accessible.onPressAction: toggle()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) toggle(); }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) toggle(); }
+        onClicked: toggle()
     }
     WindowPanelFrame {
         id: deckFrame

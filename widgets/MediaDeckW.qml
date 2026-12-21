@@ -3040,6 +3040,8 @@ PanelWindow {
                     ? null : deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
                     jointPoint: lip, speakerLip: paintedJackLip(grip.fixedCollar),
+                    seatedBodyDepth: grip.housing === recorderTopJack
+                        ? dockedSidecarBodyDepth(sharedJackScale, px7Detached) : 0,
                     angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
                     retreatPoint: retreat?.point, retreatAxis: retreat?.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
@@ -3106,6 +3108,7 @@ PanelWindow {
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
                 nativeHeadSeat: nativeAnalogCordSeat(socket),
                 paintedJointOwner: deck, paintedJointItem: socket,
+                seatedBodyDepth: dockedSidecarBodyDepth(sharedJackScale, px7Detached),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
@@ -3169,6 +3172,11 @@ PanelWindow {
         const collar = weather ? weatherRadioJack?.externalCollar : mixerSystemCollar;
         return px6VisualSocket(mount, collar, weather ? "in" : "control");
     }
+    // Shared measured shoulder settle for docked sidecar mounts. No fit,
+    // preview, or native-window pose depends on this painted inset.
+    function dockedSidecarBodyDepth(scale, detached) {
+        return detached ? 0 : Math.max(0, Math.min(1.125, (scale - .70) * 11.25));
+    }
     function px6VisualSocket(mount, collar, role) {
         if (!mount || !collar) return null;
         const actual = outputSocketPoint(mount, mount.width / 2, mount.height);
@@ -3185,7 +3193,7 @@ PanelWindow {
             // Settle the rubber shoulder into the collar; logical contact
             // and the pin-visible grasp position stay at the exact lip.
             // Preserve the silver band when compact scaling leaves only a pixel.
-            seatedBodyDepth: px6Detached ? 0 : Math.max(0, Math.min(1.125, (mount.scaleFactor - .70) * 11.25)),
+            seatedBodyDepth: dockedSidecarBodyDepth(mount.scaleFactor, px6Detached),
             coveredContact: seam ? {point: Qt.point(margins.left + seam.x, dragScreenTop + seam.y),
                 axis: Qt.point(1,0)} : null,
             visible: painted && mixerControlsReady, role};
@@ -5072,6 +5080,7 @@ PanelWindow {
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
             nativeHeadSeat:deck.nativeAnalogCordSeat(recorderReplayCollar),
             paintedJointOwner:deck, paintedJointItem:recorderReplayCollar,
+            seatedBodyDepth:deck.dockedSidecarBodyDepth(deck.sharedJackScale, deck.px7Detached),
             coveredContact:deck.menuOpen && !deck.px7Detached && !homePainted && replayPoint
                 ? deck.localRetreatPoint(replayPoint) : null,
             launcherOwner: deck.px7Detached ? null : deck.internalCordLauncherOwner,
@@ -5208,6 +5217,7 @@ PanelWindow {
         return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
+            seatedBodyDepth: dockedSidecarBodyDepth(baseJackScale, detached),
             seat: actual ?? Qt.point(-1,-1), nativeHeadSeat: deck.nativeCordSeat(socket,socket.width/2,.7)};
     }
     MediaDeckUsbCLead {

@@ -2,18 +2,18 @@ import QtQuick
 
 // Art only. The owner places the fixed port and independently moves the plug
 // and mast; this Canvas has no input region, timer or radio state.
-Canvas {
+Item {
     id: hardware
+    readonly property int renderDensity: 3
     required property string part
     property real headY: 14
     property bool seated: true
     readonly property real mouthX: 34
     readonly property real mouthY: 56
 
-    onHeadYChanged: requestPaint()
-    onSeatedChanged: requestPaint()
-    onPartChanged: requestPaint()
-    onAvailableChanged: if (available) requestPaint()
+    onHeadYChanged: inkCanvas.requestPaint()
+    onSeatedChanged: inkCanvas.requestPaint()
+    onPartChanged: inkCanvas.requestPaint()
 
     function shape(ctx, x, y, w, h, r, ink) {
         ctx.beginPath();
@@ -23,12 +23,12 @@ Canvas {
     }
     function alloy(ctx,x,y,w,h,horizontal) {
         const ink = ctx.createLinearGradient(x,y,x+(horizontal?w:0),y+(horizontal?0:h));
-        ink.addColorStop(0, "#5a5366");
-        ink.addColorStop(.18, "#9d96a6");
-        ink.addColorStop(.41, "#ece8ef");
-        ink.addColorStop(.56, "#d0cad8");
-        ink.addColorStop(.8, "#918899");
-        ink.addColorStop(1, "#4a4257");
+        // Match the shared fixed-jack metal rather than the old lavender cast.
+        ink.addColorStop(0, "#443B4A");
+        ink.addColorStop(.22, "#B4AEB8");
+        ink.addColorStop(.46, "#E0D9E1");
+        ink.addColorStop(.68, "#77707E");
+        ink.addColorStop(1, "#2E2636");
         return ink;
     }
 
@@ -94,11 +94,11 @@ Canvas {
         // The grip is one molded shape. Its flared lip and carved lines do not
         // add rings outside the profile or interrupt the continuous sidewall.
         const mold = ctx.createLinearGradient(.66,0,width-.66,0);
-        mold.addColorStop(0,"#181320");
-        mold.addColorStop(.24,"#302739");
-        mold.addColorStop(.49,"#51445b");
-        mold.addColorStop(.72,"#352a3e");
-        mold.addColorStop(1,"#191322");
+        // Match the current molded cable overgrip palette.
+        mold.addColorStop(0,"#16051F");
+        mold.addColorStop(.28,"#30153E");
+        mold.addColorStop(.64,"#472B56");
+        mold.addColorStop(1,"#16051F");
         const c = width/2;
         ctx.beginPath();
         ctx.moveTo(c-2.36,29.93);
@@ -112,8 +112,8 @@ Canvas {
         ctx.fill();
         for (let i = 0; i < 3; ++i) {
             const lineY = 33.22 + i*1.7;
-            shape(ctx,c-2.13,lineY,4.26,.43,.19,"#16121d");
-            shape(ctx,c-1.85,lineY+.44,3.7,.24,.11,"#695c73");
+            shape(ctx,c-2.13,lineY,4.26,.43,.19,"#16051F");
+            shape(ctx,c-1.85,lineY+.44,3.7,.24,.11,"#79637F");
         }
         // Distinct rear band, almost flush with the sleeve it meets.
         shape(ctx,c-2.26,40.6,4.52,3.8,.36,"#241d2c");
@@ -121,12 +121,26 @@ Canvas {
         shape(ctx,c-2.11,43.62,4.22,.34,.13,"#393143");
     }
 
-    onPaint: {
-        const ctx = getContext("2d");
-        ctx.reset();
-        ctx.clearRect(0,0,width,height);
-        if (part === "fixed") fixedPort(ctx);
-        else if (part === "plug") plug(ctx);
-        else if (part === "shaft") mast(ctx);
+    Canvas {
+        id: inkCanvas
+        // Preserve the 40×64 mechanical coordinates but raster the tiny
+        // machining lines at 3× before the final scale / hinge transform.
+        width: hardware.width * hardware.renderDensity
+        height: hardware.height * hardware.renderDensity
+        transformOrigin: Item.TopLeft
+        scale: 1 / hardware.renderDensity
+        antialiasing: true
+        onAvailableChanged: if (available) requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.clearRect(0,0,width,height);
+            ctx.scale(hardware.renderDensity,hardware.renderDensity);
+            if (hardware.part === "fixed") hardware.fixedPort(ctx);
+            else if (hardware.part === "plug") hardware.plug(ctx);
+            else if (hardware.part === "shaft") hardware.mast(ctx);
+        }
     }
 }

@@ -135,3 +135,37 @@ test("a vertical reversed lead curves beside the sleeve rather than retracing it
         tolerance(ctx.routeLength(r),budget);
     }
 });
+
+test("an asymmetric outlet sweeps broadly while positive slack stays fixed", () => {
+    function maxTurn(r) {
+        const samples=[];
+        let prior=r.a,distance=0,next=0;
+        for(const [a,b,c,d] of [[r.a,r.c0,r.c1,r.mid],[r.mid,r.c2,r.c3,r.b]]) {
+            for(let i=0;i<=256;i++){
+                const t=i/256,u=1-t;
+                const at=k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k];
+                const x=at("x"),y=at("y");
+                distance+=Math.hypot(x-prior.x,y-prior.y);
+                if(distance>=next){samples.push(p(x,y));next+=2;}
+                prior=p(x,y);
+            }
+        }
+        const headings=samples.slice(1).map((f,i)=>Math.atan2(f.y-samples[i].y,f.x-samples[i].x));
+        const changes=headings.slice(1).map((v,i)=>Math.abs(Math.atan2(Math.sin(v-headings[i]),Math.cos(v-headings[i]))));
+        return Math.max(...changes.map((_,i)=>changes.slice(i,i+5).reduce((a,b)=>a+b,0)));
+    }
+    for (const [span,slack] of [[60,30],[130,60],[650,60]]) {
+        const a=p(300,400),b=p(300+span,400),length=span+slack;
+        const base=ctx.drape(ctx.solve(a,v,b,p(-1,0)),length,1366,980,1);
+        const broad=ctx.spreadElbow(base,length,1366,980);
+        assert.equal(broad.a,a);
+        assert.equal(broad.b,b);
+        assert.equal(broad.c0.x,a.x);
+        assert.ok(broad.c0.y>a.y && broad.c3.x<b.x && broad.c3.y===b.y);
+        assert.equal(broad.slackSide,base.slackSide);
+        assert.ok(maxTurn(broad)<.81*maxTurn(base),`turn not broadly distributed at ${span}`);
+        tolerance(ctx.routeLength(broad),length);
+        const exact=ctx.drape(ctx.solve(a,v,b,p(-1,0)),span,1366,980,1);
+        assert.equal(ctx.spreadElbow(exact,span,1366,980),exact);
+    }
+});

@@ -10580,6 +10580,15 @@ PanelWindow {
                         && !deck.contextTrayDetached && !deck.contextTrayDetachQueued && !deck.contextTrayCompassOpen
                         && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                         ? contextVideoAperture : null
+                    lowerAperture: {
+                        const bay = loadedMp3Cassette.item;
+                        // Video borrows only the left closed cover. The tape
+                        // latch and an actual/pending owner reclaim it first.
+                        return bay?.visible && bay.flatPane && !bay.loaded
+                            && !bay.lidOpen && bay.lidClosed && !bay.lidPressed
+                            && !deck.pendingLoadController && !deck.pendingLoadRef
+                            ? bay.doorItem?.panePaintItem : null;
+                    }
                     z: 12
                 }
             }

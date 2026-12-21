@@ -20,6 +20,7 @@ Item {
     property string bedName: "mediaDeckCartridgeLoadingBed"
     property var actionReceipt: null
     property bool insertEnabled: false
+    property int insertButton: Qt.MiddleButton
     property bool ejectEnabled: false
     property bool cycleEnabled: false
     property string actionLabel: ""
@@ -161,10 +162,10 @@ Item {
         width: mouth.hitWidth
         height: mouth.hitHeight
         enabled: !!mouth.actionReceipt && (mouth.insertEnabled || mouth.ejectEnabled || mouth.cycleEnabled)
-        acceptedButtons: (mouth.insertEnabled ? Qt.MiddleButton : Qt.NoButton)
+        acceptedButtons: (mouth.insertEnabled ? mouth.insertButton : Qt.NoButton)
             | (mouth.ejectEnabled ? Qt.RightButton : Qt.NoButton)
             | (mouth.cycleEnabled ? Qt.LeftButton : Qt.NoButton)
-        readonly property var buttons: ({feed:Qt.MiddleButton,eject:Qt.RightButton,cycle:Qt.LeftButton})
+        readonly property var buttons: ({feed:mouth.insertButton,eject:Qt.RightButton,cycle:Qt.LeftButton})
         readonly property var allowed: ({feed:mouth.insertEnabled,eject:mouth.ejectEnabled,cycle:mouth.cycleEnabled})
         property var heldAction: null
         property bool moved: false
@@ -172,7 +173,7 @@ Item {
         Accessible.name: mouth.actionLabel
         Accessible.onPressAction: {
             if (mouth.actionReceipt && enabled)
-                mouth.actionRequested(mouth.actionReceipt, mouth.insertEnabled ? Qt.MiddleButton
+                mouth.actionRequested(mouth.actionReceipt, mouth.insertEnabled ? mouth.insertButton
                     : mouth.ejectEnabled ? Qt.RightButton : Qt.LeftButton);
         }
         onPressed: mouse => {

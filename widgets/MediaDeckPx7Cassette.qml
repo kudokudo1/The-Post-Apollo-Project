@@ -15,6 +15,13 @@ Item {
     property bool projectionActive: false
     property bool projectionAtMouth: false
     property var projectedTape: null
+    property var stagedLooseTape: null
+    readonly property rect stagedLoosePose: stagedLooseTape
+        ? Qt.rect((sourceBounds.width*bayFitScale-stagedLooseTape.width)/2,
+            looseGap-catchDepth,stagedLooseTape.width,stagedLooseTape.height)
+        : Qt.rect(0,0,0,0)
+    readonly property rect visibleProjection: stagedLooseTape ? stagedLoosePose : projection
+    readonly property bool hasProjection: !!stagedLooseTape || projectionActive
     property real startX: 0
     signal takeAway(point pointer, point tapeOrigin, var cassette)
     signal moveAway(point pointer)
@@ -66,13 +73,13 @@ Item {
     Item {
         id: tape
         objectName: "mediaDeckPx7FolderCassette"
-        x: slot.projectionActive ? slot.projection.x : 0
-        width: slot.projectionActive ? slot.projection.width : slot.tapeWidth
-        height: slot.projectionActive ? slot.projection.height : slot.tapeHeight
-        visible: slot.transferGrab || slot.projectionActive || (slot.accessReady && !slot.transferred)
-        opacity: slot.transferred && !slot.projectionActive ? 0 : 1
-        y: slot.projectionActive ? slot.projection.y : slot.looseGap - slot.insertion
-        Accessible.name: slot.awaitingFeed ? "Staged folder cassette. Middle-click to feed, or right-click to return."
+        x: slot.hasProjection ? slot.visibleProjection.x : 0
+        width: slot.hasProjection ? slot.visibleProjection.width : slot.tapeWidth
+        height: slot.hasProjection ? slot.visibleProjection.height : slot.tapeHeight
+        visible: slot.transferGrab || slot.hasProjection || (slot.accessReady && !slot.transferred)
+        opacity: slot.transferred && !slot.hasProjection ? 0 : 1
+        y: slot.hasProjection ? slot.visibleProjection.y : slot.looseGap - slot.insertion
+        Accessible.name: slot.awaitingFeed ? "Staged folder cassette. Left-click to feed, or right-click to return."
             : slot.stage === 2 ? "Seated folder cassette. Pull down to remove, or right-click to pop."
             : slot.stage === 1 ? "Ejected folder cassette. Middle-click to return to its seat."
             : "Slide the current Library folder cassette up to stage it at PX-7."
@@ -80,7 +87,7 @@ Item {
         MediaCassettePhysicalFace {
             id: tapeArt
             objectName: "mediaDeckPx7FullCassetteArt"
-            physicalCassette: slot.projectionActive && slot.projectedTape ? slot.projectedTape : slot.faceReceipt
+            physicalCassette: slot.stagedLooseTape ?? (slot.hasProjection && slot.projectedTape ? slot.projectedTape : slot.faceReceipt)
         }
     }
 

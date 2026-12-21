@@ -581,11 +581,25 @@ PanelWindow {
         readonly property var factoryLooseMouth: !isFirst ? lead.factoryLauncher : null
         onFactoryLooseMouthChanged: rememberLooseHome()
         property var savedLoosePose: null
+        property var savedLooseScreen: null
+        readonly property var loosePoseScreen: lead.sourceScreen
+        onLoosePoseScreenChanged: rememberLooseHome()
         function rememberLooseHome() {
-            const straight = lead.factoryHangsStraight && !isFirst && !!initial && initial.angle === 0;
-            const origin = straight ? initial.seat : factoryLooseMouth?.point ?? initial?.seat;
-            if (!looseHome && (!savedLoosePose || straight) && origin && !socketKey && !parked && !grip.active)
-                savedLoosePose = Cord.looseHang(origin, lead.sourceScreen, sleeveLength, sleeveWidth, straight);
+            if (looseHome || socketKey || parked || grip.active) return;
+            if (savedLooseScreen !== loosePoseScreen) {
+                savedLoosePose = null;
+                savedLooseScreen = loosePoseScreen;
+            }
+            const metal = initial?.seat;
+            const validMetal = lead.known({point: metal}) && (metal.x !== 0 || metal.y !== 0);
+            // Launcher evidence is a cold-start fallback only. Once mapped,
+            // the physical outlet owns an untouched tail's hanging pose.
+            const origin = validMetal ? metal : !savedLoosePose ? factoryLooseMouth?.point : null;
+            if (!lead.known({point: origin}) || (origin.x === 0 && origin.y === 0)) return;
+            const straight = validMetal && lead.factoryHangsStraight && !isFirst && initial.angle === 0;
+            const pose = Cord.looseHang(origin, loosePoseScreen, sleeveLength, sleeveWidth, straight);
+            if (pose && (pose.tip.x !== savedLoosePose?.tip.x || pose.tip.y !== savedLoosePose?.tip.y
+                        || pose.angle !== savedLoosePose?.angle)) savedLoosePose = pose;
         }
         onInitialChanged: rememberLooseHome()
         readonly property point restSeat: fitted?.seat ?? (parked ? grip.parkedPose.tip

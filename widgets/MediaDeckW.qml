@@ -1,3 +1,4 @@
+import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components/PrismArtwork.js" as TrayPrismArtwork
@@ -4538,22 +4539,23 @@ PanelWindow {
     }
     function updateOpticalDiscHover(source, disc, pointer, release) {
         if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat || opticalEjectStage) return;
-        const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc;
-        if (!disc || !menuOpen || !opticalOpen || !opticalMotion.ready || source.parkedOutput !== screen) {
+        const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc
+            && opticalTransferOrigin === source;
+        if (!disc || source.disc !== disc || !menuOpen || !opticalOpen || !opticalMotion.ready || source.parkedOutput !== screen) {
             resetOpticalDiscPreview();
             return;
         }
         const well = opticalPointOnOutput(opticalDiscPickup.well.x,opticalDiscPickup.well.y);
-        if (!well) { resetOpticalDiscPreview(); return; }
-        const dx = pointer.x-well.x, dy = pointer.y-well.y;
-        // A displayed snap uses the same centered admission as release.
-        // The little hysteresis only holds an already-valid preview.
+        const center = OpticalDropGeometry.carriedCenter(pointer,source.discGrabOffset,source.parkedRect,screen);
+        // Match the hole of the carried disc, not the pixel the user grabbed.
+        // Keep the original physical admission radius and preview hysteresis.
         const radius = MediaFormats.isBlankDiscKind(disc.kind)
             ? Math.max(7,opticalSpindle.centerPinDiameter) + (wasCaptured ? 4 : 0)
             : opticalDiscPickup.snapRadius + (wasCaptured ? 4 : 0);
-        if (dx*dx + dy*dy > radius*radius || !canDropOpticalDisc(disc)) {
+        const aligned = OpticalDropGeometry.withinSpindle(well,center,radius);
+        if (!aligned || !canDropOpticalDisc(disc)) {
             resetOpticalDiscPreview();
-            if (release && dx*dx + dy*dy <= radius*radius)
+            if (release && aligned)
                 opticalTakePort.notice = "OPTICAL NOT READY OR ALREADY OCCUPIED";
             return;
         }

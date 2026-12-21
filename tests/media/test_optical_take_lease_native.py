@@ -1,6 +1,7 @@
 import math, os, pathlib, select, socket, struct, subprocess, sys, time, wave
 from headless_mpd import MpdBackend
 from optical_take_lease import OpticalTakeLease
+from dedicated_hifi_owner import OwnedLocalController
 from hifi_record_take import take_identity
 
 root=pathlib.Path(sys.argv[1]); catalog=root/'catalog'; catalog.mkdir()
@@ -29,17 +30,29 @@ try:
         time.sleep(.04)
     backend=PrivateMpd()
     lease=OpticalTakeLease(backend,takes,run)
+    owner=OwnedLocalController(backend=backend,dedicated_gain=None,optical_take=lease)
+    fresh=owner.dispatch("snapshot")
+    assert fresh["session"]["state"]=="unloaded" and fresh["opticalTakeReady"] is True
     try: lease.seat(song.as_uri(),"0:0:0:0:0")
     except ValueError: pass
     else: raise AssertionError('stale identity admitted')
     assert backend.queue()==[]
-    library_id=backend.add(other.as_uri())
+    backend.command("update")
+    for _ in range(100):
+        if backend.command("find", "file", other.name):
+            break
+        time.sleep(.03)
+    else:
+        raise AssertionError("temporary catalog did not index")
+    library_id=backend.add(other.name)
+    assert owner.dispatch("snapshot")["opticalTakeReady"] is False
     try: lease.seat(song.as_uri(),take_identity(song.stat()))
     except ValueError: pass
     else: raise AssertionError("existing Optical queue was taken over")
     assert backend.queue()[0]["queueId"]==library_id
     backend.remove(library_id)
     ticket=lease.seat(song.as_uri(),take_identity(song.stat()))
+    assert owner.dispatch("snapshot")["opticalTakeReady"] is False
     assert backend.observe()["state"]=="stop"
     try: assert os.read(reader,65536)==b''
     except BlockingIOError: pass
@@ -59,6 +72,7 @@ try:
     left,right=(max(abs(p[n]) for p in pcm) for n in (0,1))
     assert 1900<=left<=2001 and 480<=right<=501,(left,right)
     lease.eject()
+    assert owner.dispatch("snapshot")["opticalTakeReady"] is True
     assert backend.queue()==[]
     assert song.exists() and list(run.iterdir())==[]
     ticket=lease.seat(song.as_uri(),take_identity(song.stat()))

@@ -59,9 +59,13 @@ class OpticalTakeLease:
         return str(current.get("queueId")) == self.queue_id \
             and current.get("ref", {}).get("id") == str(self.alias)
 
+    def can_seat(self):
+        observed = self.backend.observe()
+        return (self.fd is None and observed.get("state") in ("stop", "unloaded")
+                and observed.get("queueLength") == 0)
+
     def seat(self, uri: str, identity: str):
-        if (self.fd is not None or self.backend.observe()["state"] not in ("stop", "unloaded")
-                or self.backend.queue()):
+        if not self.can_seat() or self.backend.queue():
             raise ValueError("OPTICAL BUSY")
         self._private_dir(self.recorder_root)
         self._private_dir(self.runtime)

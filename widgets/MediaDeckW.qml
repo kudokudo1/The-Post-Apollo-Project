@@ -12992,10 +12992,8 @@ PanelWindow {
         id: keyboardTab
         objectName: "mediaDeckKeyboardTab"
         z: deckFrame.z - .1
-        x: Math.round(deck.keyboardUnionLeft
-            + (Math.min(deck.keyboardInstrumentWidth, deck.rightSidePanelCanOpen
-                ? deck.rightSidePanelWidth : deck.keyboardInstrumentWidth) - width) / 2)
-        y: deck.keyboardTop
+        x: Math.round(deckFrame.x + deckFrame.width / 3 - width / 2)
+        y: deckFrame.y + deckFrame.height
         width: 73
         height: 17
         visible: deck.keyboardPreviewFits
@@ -13031,8 +13029,8 @@ PanelWindow {
         id: px2Tab
         objectName: "mediaDeckPx2Tab"
         z: deckFrame.z - .1
-        x: Math.round(deck.px2PanelLeft + (deck.px2PanelWidth - width) / 2)
-        y: deck.px2Top
+        x: Math.round(deckFrame.x + deckFrame.width * 2 / 3 - width / 2)
+        y: deckFrame.y + deckFrame.height
         width: 60; height: 17
         visible: deck.px2BodyFits
         enabled: visible && !plugDragLayer.owner
@@ -13117,7 +13115,7 @@ PanelWindow {
                 objectName: "mediaDeckKeyboardGuide" + index
                 x: rightPair ? parent.rightMount + (companion ? 0 : deck.nativeDockGuideProfile.companion + deck.nativeDockGuideProfile.gap)
                     : parent.leftMount + (companion ? deck.nativeDockGuideProfile.main + deck.nativeDockGuideProfile.gap : 0)
-                y: keyboardTab.y - deck.nativeDockGuideProfile.contact
+                y: deck.keyboardTop - deck.nativeDockGuideProfile.contact
                 width: companion ? deck.nativeDockGuideProfile.companion : deck.nativeDockGuideProfile.main
                 height: Math.max(0, parent.bedTop - y + 5)
             }

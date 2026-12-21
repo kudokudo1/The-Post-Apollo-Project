@@ -444,13 +444,13 @@ Scope {
         scanActiveDir = String(currentDir || "/");
 
         // %y type, %f basename, %p full path, %s bytes,
-        // %M permissions, %T@ mtime.
+        // %M permissions, %T@ mtime, %D device, %i inode.
         scanProcess.exec([
             "find",
             scanActiveDir,
             "-mindepth", "1",
             "-maxdepth", "1",
-            "-printf", "%y\\0%f\\0%p\\0%s\\0%M\\0%T@\\0"
+            "-printf", "%y\\0%f\\0%p\\0%s\\0%M\\0%T@\\0%D\\0%i\\0"
         ]);
 
         return true;
@@ -539,7 +539,7 @@ Scope {
             // literal tabs/newlines instead of inventing or shifting rows.
             const fields = payload ? payload.split(String.fromCharCode(0)) : [];
             if (fields.length && fields[fields.length-1] === "") fields.pop();
-            if (fields.length % 6 !== 0 || (payload && !payload.endsWith(String.fromCharCode(0)))) {
+            if (fields.length % 8 !== 0 || (payload && !payload.endsWith(String.fromCharCode(0)))) {
                 entries = [];
                 browseRowsDirectory = "";
                 scanError = "UNREADABLE DIRECTORY LISTING";
@@ -547,12 +547,14 @@ Scope {
                 return;
             }
             records = [];
-            for (let i = 0; i < fields.length; i += 6) records.push(fields.slice(i,i+6));
+            for (let i = 0; i < fields.length; i += 8) records.push(fields.slice(i,i+8));
         }
         for (const fields of records) {
             if (fields.length < 3) continue;
-            rows.push(recordFromFields(fields[0], fields[1], fields[2],
-                Number(fields[3] || 0), String(fields[4] || ""), Number(fields[5] || 0)));
+            const record = recordFromFields(fields[0], fields[1], fields[2],
+                Number(fields[3] || 0), String(fields[4] || ""), Number(fields[5] || 0));
+            if (!recursive) record.identity = [fields[6], fields[7]];
+            rows.push(record);
         }
 
         rows.sort(function(a, b) {

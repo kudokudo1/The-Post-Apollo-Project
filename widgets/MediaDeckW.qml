@@ -4534,7 +4534,8 @@ PanelWindow {
         if (!file || !/\.mp3$/i.test(file.name) || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
                 || !port?.visible || port.screen!==screen || shelfTopPacket || opticalTransport.seat?.shelfSource?.identity===file.identity
                 || opticalTakePort.media?.shelfSource?.identity===file.identity
-                || ejectedOpticalDisc.disc?.shelfSource?.identity===file.identity || !Number.isFinite(d)) return false;
+                || ejectedTakeDisc.outOfStack.some(disc=>disc.shelfSource?.identity===file.identity)
+                || !Number.isFinite(d)) return false;
         const exact=Object.freeze({kind:"library",name:file.name,title:file.name,caption:file.name,
             ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
             shelfSource:Object.freeze(file),identity:file.identity,
@@ -4569,7 +4570,8 @@ PanelWindow {
     }
     function setOutShelfDvd(request) {
         if (!request || typeof request.finish !== "function") return false;
-        if (shelfDvdInspect.running || !ejectedOpticalDisc.empty || tinyVideo.media?.path === request.path) {
+        if (shelfDvdInspect.running || !ejectedOpticalDisc.empty || tinyVideo.media?.path === request.path
+                || ejectedTakeDisc.outOfStack.some(disc=>disc.video?.path===request.path)) {
             request.finish(false,"AN OPTICAL DISC IS ALREADY OUT OR THIS DVD IS SEATED");
             return false;
         }
@@ -4599,7 +4601,8 @@ PanelWindow {
             if (!tinyVideo.valid(media) || media.path !== request.path) {
                 request.finish(false,"LOCAL MP4 UNAVAILABLE OR CHANGED"); return;
             }
-            if (!ejectedOpticalDisc.empty || !screen || screen !== request.output || tinyVideo.media?.path === media.path) {
+            if (!ejectedOpticalDisc.empty || !screen || screen !== request.output || tinyVideo.media?.path === media.path
+                    || ejectedTakeDisc.outOfStack.some(disc=>disc.video?.path===media.path)) {
                 request.finish(false,"CLEAR THE OPTICAL DISC AREA"); return;
             }
             const d = physicalDiscFullDiameter;
@@ -4753,10 +4756,16 @@ PanelWindow {
     // selected by the deck's multipurpose Eject key.
     readonly property var opticalMountedReceipt: opticalBlankDisc ?? opticalTakePort.media
         ?? (tinyVideo.selected ? tinyVideo.media : opticalTransport.seat)
-    function opticalMountedGrip() {
+    property var opticalLiftSurface: null
+    readonly property bool opticalLiftWanted: !!opticalMountedReceipt && menuOpen && opticalOpen && opticalMotion.ready
+    onOpticalLiftWantedChanged: {
+        if (opticalLiftWanted) ejectedTakeDisc.prepareOpticalLift();
+        else ejectedTakeDisc.releaseOpticalSpare();
+    }
+    function opticalMountedGrip(source) {
         const receipt = opticalMountedReceipt;
         if (!menuOpen || !receipt || opticalEjectStage || !opticalOpen || !opticalMotion.ready
-                || opticalDiscPickup.landing || !ejectedOpticalDisc.empty)
+                || opticalDiscPickup.landing || source!==opticalLiftSurface || !source?.empty)
             return null;
         const face = opticalSpindle.seatedDiscRect;
         // Explicitly observe the real mounted transform. mapToItem alone
@@ -4778,11 +4787,22 @@ PanelWindow {
         return {ticket:"optical-mounted", receipt:receipt, output:screen,
             rect:Qt.rect(topLeft.x,topLeft.y,face.width,face.height)};
     }
-    function rejectOpticalEject() {
-        opticalEjectStage = null;
-        ejectedOpticalDisc.refuseLift();
+    function opticalMountedScrubCutout() {
+        const rect = opticalSpindle.scrubRect;
+        const observed = opticalReveal.x + opticalReveal.y + opticalBoard.x
+            + opticalHousing.x + opticalHousing.y + margins.left + dragScreenTop;
+        if (!rect.width || !Number.isFinite(observed)) return Qt.rect(0,0,0,0);
+        const origin = opticalPointOnOutput(opticalSpindle.x+rect.x,opticalSpindle.y+rect.y);
+        return origin ? Qt.rect(Math.floor(origin.x),Math.floor(origin.y),
+            Math.ceil(rect.width)+1,Math.ceil(rect.height)+1) : Qt.rect(0,0,0,0);
     }
-    function beginOpticalEject(lift = false) {
+    function rejectOpticalEject() {
+        const lift=opticalEjectStage?.liftSource;
+        opticalEjectStage = null;
+        lift?.refuseLift();
+        ejectedTakeDisc.releaseOpticalSpare();
+    }
+    function beginOpticalEject(lift = false, liftSource = null) {
         if (!opticalOpen || !opticalMotion.ready) {
             opticalTakePort.notice = "OPEN OPTICAL TO EJECT THIS DISC";
             return false;
@@ -4791,7 +4811,7 @@ PanelWindow {
         const origin = opticalPointOnOutput(opticalDiscPickup.well.x,opticalDiscPickup.well.y);
         const edge = opticalPointOnOutput(opticalHousing.width,opticalDiscPickup.well.y);
         const current = opticalMountedReceipt;
-        if (opticalEjectStage || !current || !origin || !edge || !face?.width || (lift && !ejectedOpticalDisc.empty)) {
+        if (opticalEjectStage || !current || !origin || !edge || !face?.width || (lift && (liftSource!==opticalLiftSurface || !liftSource?.empty))) {
             opticalTakePort.notice = "CLEAR THE OPTICAL DISC DROP AREA TO EJECT";
             return false;
         }
@@ -4808,7 +4828,7 @@ PanelWindow {
             : Object.freeze({kind:"library", name:current.ref.id, title:current.title,
                 ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId, coverPng:current.coverPng, shelfSource:current.shelfSource,
                 folder:managedOptical.musicFolder});
-        opticalEjectStage = {current, disc, lift, mouth, position:{output:screen, diameter:d,
+        opticalEjectStage = {current, disc, lift, liftSource, mouth, position:{output:screen, diameter:d,
             fromX:origin.x-d/2,toX,y}, expires:Date.now()+650};
         if (MediaFormats.isBlankDiscKind(disc.kind)) {
             finishOpticalEject(current,true);
@@ -4858,15 +4878,18 @@ PanelWindow {
         const exact = opticalEjectStage;
         opticalEjectStage = null;
         if (!accepted || !exact || exact.current !== current) {
-            ejectedOpticalDisc.refuseLift();
+            exact?.liftSource?.refuseLift();
+            ejectedTakeDisc.releaseOpticalSpare();
             return;
         }
-        const placed = exact.lift ? ejectedOpticalDisc.resolveLift(exact.disc,exact.position)
+        const placed = exact.lift ? exact.liftSource.resolveLift(exact.disc,exact.position)
             : exact.position.output === screen && ejectedTakeDisc.parkOpticalEject(
                 exact.disc,exact.mouth,exact.position.diameter);
         if (!placed) opticalTakePort.notice = "OPTICAL DISC COULD NOT PARK ON THIS OUTPUT";
         else if (exact.disc === opticalBlankDisc) opticalBlankDisc = null;
         else if (exact.disc.kind === "take") opticalMpd.refresh();
+        if (exact.lift && !exact.liftSource.heldMount && placed)
+            ejectedTakeDisc.finishOpticalLift(exact.liftSource);
     }
 
     function opticalDiscPileMouth() {
@@ -5098,12 +5121,36 @@ PanelWindow {
             deck.px7TopLiftSurface=null;
             prepareTopLift();
         }
+        function prepareOpticalLift() {
+            if (!deck.opticalLiftWanted || deck.opticalLiftSurface || windows.length >= limit) return;
+            const spare=px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!spare) return;
+            windows=windows.concat([spare]);
+            deck.opticalLiftSurface=spare;
+        }
+        function releaseOpticalSpare() {
+            const spare=deck.opticalLiftSurface;
+            if (deck.opticalLiftWanted || !spare || spare.disc || spare.heldMount
+                    || deck.opticalEjectStage?.liftSource===spare) return;
+            deck.opticalLiftSurface=null;
+            clearWindow(spare);
+        }
+        function finishOpticalLift(surface) {
+            if (deck.opticalLiftSurface!==surface) return;
+            if (!surface.disc) { releaseOpticalSpare(); return; }
+            // Retain the existing window, exact receipt and painted position.
+            // Only the empty spindle-grip responsibility changes hands.
+            surface.opticalAutoEject=true;
+            deck.opticalLiftSurface=null;
+            prepareOpticalLift();
+        }
         function clearWindow(surface) {
-            if (!surface || surface === deck.px7TopLiftSurface || surface.disc
+            if (!surface || surface === deck.px7TopLiftSurface || surface === deck.opticalLiftSurface || surface.disc
                     || surface.inDiscTransfer || !windows.includes(surface)) return;
             windows = windows.filter(candidate => candidate !== surface);
             surface.destroy();
             prepareTopLift();
+            prepareOpticalLift();
         }
         function inSamePile(surface, kind, mouth) {
             return surface.ejectPile===kind && surface.parkedOutput===deck.screen
@@ -5252,11 +5299,13 @@ PanelWindow {
             property bool opticalAutoEject: false
             pilePickable: !ejectPile || ejectedTakeDisc.pileTop(ejectPile,ejectPileMouth)===portable
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
-            mounted: topLiftOwner && !disc ? deck.px7TopMountedGrip(portable) : null
-            mountedGripName: "Lift the exposed PX-7 disc"
+            readonly property bool opticalLiftOwner: deck.opticalLiftSurface===portable
+            mounted: disc ? null : opticalLiftOwner ? deck.opticalMountedGrip(portable)
+                : topLiftOwner ? deck.px7TopMountedGrip(portable) : null
+            mountedGripName: opticalLiftOwner ? "Pull the seated Optical disc off the spindle" : "Lift the exposed PX-7 disc"
             mountedOccluders: {
                 const under=mounted?.rect;
-                if (!topLiftOwner || !under) return [];
+                if ((!topLiftOwner && !opticalLiftOwner) || !under) return [];
                 return ejectedTakeDisc.windows.concat([ejectedOpticalDisc]).filter(peer => {
                     if (peer===portable || peer.parkedOutput!==output) return false;
                     const r=peer.looseInputRect;
@@ -5264,11 +5313,19 @@ PanelWindow {
                         && r.y<under.y+under.height && r.y+r.height>under.y;
                 });
             }
-            mountedCutout: topLiftOwner ? deck.px7TopLidCutout() : Qt.rect(0,0,0,0)
+            mountedCutout: opticalLiftOwner ? deck.opticalMountedScrubCutout()
+                : topLiftOwner ? deck.px7TopLidCutout() : Qt.rect(0,0,0,0)
             onStartLift: ticket => {
-                if (!deck.liftPx7Top(portable,ticket,heldMount?.receipt)) refuseLift();
+                if (opticalLiftOwner) {
+                    const press=heldMount, now=deck.opticalMountedGrip(portable);
+                    if (ticket!=="optical-mounted" || !press || !now || press.receipt!==now.receipt
+                            || press.output!==now.output || !deck.beginOpticalEject(true,portable)) refuseLift();
+                } else if (!deck.liftPx7Top(portable,ticket,heldMount?.receipt)) refuseLift();
             }
-            onLiftParked: ejectedTakeDisc.finishTopLift(portable)
+            onLiftParked: {
+                if (opticalLiftOwner) ejectedTakeDisc.finishOpticalLift(portable);
+                else ejectedTakeDisc.finishTopLift(portable);
+            }
             onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(portable,disc,pointer,false)
             onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(portable,disc,pointer,true)
             // The exact accepted source retires; other parked discs keep
@@ -5283,26 +5340,7 @@ PanelWindow {
         // Prime the output before Shelf or Optical produces a loose DVD.
         // An empty disc mask stays click-through while this surface is warm.
         screen: parkedOutput ?? output
-        visible: !!screen && (!!disc || !!mountGrip || shelfDvdInspect.running
-            || (deck.menuOpen && deck.opticalOpen))
-        mounted: deck.opticalMountedGrip()
-        mountedCutout: {
-            const rect = opticalSpindle.scrubRect;
-            const observed = opticalReveal.x + opticalReveal.y + opticalBoard.x
-                + opticalHousing.x + opticalHousing.y + margins.left + dragScreenTop;
-            if (!rect.width || !Number.isFinite(observed)) return Qt.rect(0,0,0,0);
-            const origin = deck.opticalPointOnOutput(opticalSpindle.x+rect.x,opticalSpindle.y+rect.y);
-            return origin ? Qt.rect(Math.floor(origin.x),Math.floor(origin.y),
-                Math.ceil(rect.width)+1,Math.ceil(rect.height)+1) : Qt.rect(0,0,0,0);
-        }
-        onStartLift: ticket => {
-            const press = heldMount;
-            const current = deck.opticalMountedGrip();
-            if (ticket !== "optical-mounted" || !current || !press
-                    || press.receipt !== current.receipt || press.output !== current.output
-                    || !deck.beginOpticalEject(true))
-                refuseLift();
-        }
+        visible: !!screen && (!!disc || shelfDvdInspect.running || (deck.menuOpen && deck.opticalOpen))
         onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(ejectedOpticalDisc,disc,pointer,false)
         onDiscReleased: (disc,pointer) => deck.sharedPortableDiscDrop(ejectedOpticalDisc,disc,pointer,true)
     }

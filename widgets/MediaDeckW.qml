@@ -9863,7 +9863,7 @@ PanelWindow {
             property bool memoHeld: false
             property bool memoPointerHeld: false
             property bool physicalKeyHeld: false
-            readonly property color orangeCap: Qt.tint(mixerFace.anodizedBlack, Qt.alpha(Colors.orange, 0.89))
+            readonly property color orangeCap: Qt.tint(mixerFace.alloy, Qt.alpha(Colors.orange, 0.89))
             readonly property bool latched: deck.recorderMemoLatch
                 && recorderControls.item?.recordPort?.memoActive === true
             readonly property bool capDown: pressed

@@ -26,113 +26,55 @@ Item {
         transformOrigin: Item.TopLeft
 
         readonly property real extendedWidth: width + 30
-        PlasticTopDeck {
-            width: face.extendedWidth
-            height: face.height
-            plastic: bed.shell.base
-            plasticEdge: bed.shell.edge
-            plasticHighlight: bed.shell.highlight
-            recessShadow: bed.shell.recess
-            straightCornerCut: 16
-            sceneLight: bed.lighting
-        }
-        PlasticTopDeck {
-            anchors.fill: parent
-            anchors.margins: 12
-            anchors.bottomMargin: 27
-            plastic: Qt.darker(bed.shell.base, 1.32)
-            plasticEdge: bed.shell.edge
-            plasticHighlight: Qt.darker(bed.shell.highlight, 1.18)
-            recessShadow: bed.shell.recess
-            straightCornerCut: 7
-            sceneLight: bed.lighting
-        }
+        readonly property real gridLeft: 18
+        readonly property real gridTop: 14
+        readonly property real cellWidth: 802/17
+        readonly property real cellHeight: 46
+        function gx(column) { return gridLeft + cellWidth*column; }
+        function gy(row) { return gridTop + cellHeight*row; }
 
-        // The full lower plate shares the actual PX-6/PX-7 brushed face.
-        // The upper controls still sit on their original molded plastic.
+        // One uninterrupted chamfered, brushed casting surrounds every tile.
         MediaDeckAnodizedFace {
             objectName: "mediaDeckKeyboardLowerChassisPlate"
-            x: 12; y: 157
-            width: face.extendedWidth - 21
-            height: Math.max(0,face.height-y-5)
-            cornerCut: 9
+            width: face.extendedWidth
+            height: face.height
+            cornerCut: 13
+            alloy: "#b9b5bc"
         }
-        Seam {
-            objectName: "mediaDeckKeyboardSideBadgeSeam"
-            vertical: true
-            x: 824; y: 18; width: 2; height: face.height - 35
-        }
-
-        // Stepped lines divide the hardware, control strip and keybed,
-        // laid into the molded deck rather than drawn across key caps.
-        Rectangle {
-            objectName: "mediaDeckKeyboardContinuousDialBackplate"
-            x: 349; y: 18; width: 421; height: 86
-            radius: 2
-            color: tiles.materialWhite
-            border.width: 1.25
-            border.color: tiles.grout
-        }
-        Rectangle {
-            objectName: "mediaDeckKeyboardAdjacentButtonBackplate"
-            x: 772; y: 18; width: 49; height: 86
-            radius: 2
-            color: "#d6d0d8"
-            border.width: 1.25
-            border.color: tiles.grout
-        }
-        Rectangle {
-            x: 772; y: 61; width: 49; height: 1.25
-            color: tiles.grout
-        }
-        Seam { objectName: "mediaDeckKeyboardControlSeam"; x: 20; y: 106; width: 800; height: 3 }
-        Seam { objectName: "mediaDeckKeyboardKeySeam"; x: 20; y: 155; width: 800; height: 3 }
-        Seam { x: 164; y: 19; width: 3; height: 82; vertical: true }
-        Seam { x: 157; y: 162; width: 3; height: 115; vertical: true }
-        Seam { x: 429.5; y: 19; width: 1.4; height: 87; vertical: true }
-        Seam { x: 570.5; y: 19; width: 1.4; height: 87; vertical: true }
-        Seam { x: 770; y: 19; width: 2; height: 87; vertical: true }
-
-        // Keys, the utility row, and the knob deck share registered
-        // dividers. Offsets are resolved between rows, never over glass
-        // or across an existing key's input/face.
-        Shape {
-            objectName: "mediaDeckKeyboardScreenStopJoint"
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: "transparent"; strokeColor: tiles.grout; strokeWidth: 1.55
-                startX: tiles.x+4*tiles.pitch; startY: tiles.y
-                PathLine { x: 349.5; y: 150 }
-                PathLine { x: 349.5; y: 106.5 }
-                PathLine { x: 338; y: 106.5 }
-                PathLine { x: 338; y: 95 }
+        Canvas {
+            objectName: "mediaDeckKeyboardTileGrid"
+            x: face.gridLeft; y: face.gridTop
+            width: face.cellWidth*17; height: face.cellHeight*6
+            onPaint: {
+                const ctx=getContext("2d");
+                const w=face.cellWidth, h=face.cellHeight;
+                ctx.reset();
+                ctx.fillStyle="#eeebea";
+                ctx.fillRect(0,0,width,height);
+                ctx.strokeStyle="#211b22";
+                ctx.lineWidth=1.65;
+                ctx.beginPath();
+                ctx.rect(.85,.85,width-1.7,height-1.7);
+                const rules=[
+                    [0,2,17,2],[0,3,17,3],[0,4,17,4],
+                    [2,0,2,2],[4,0,4,2],[8,0,8,2],
+                    [10,0,10,2],[12,0,12,2],[14,0,14,2],[16,0,16,2],
+                    [2,1,4,1],[3,1,3,2],[16,1,17,1],
+                    [0,5,3,5],[1,3,1,6],[2,3,2,6],[3,3,3,6]
+                ];
+                for(let c=1;c<17;c++) rules.push([c,2,c,3]);
+                for(let c=4;c<17;c++) rules.push([c,4,c,6]);
+                for(const c of [4.5,5.5,7,8.5,10,11.5,12.5,14,15.5])
+                    rules.push([c,3,c,4]);
+                for(const r of rules) {
+                    ctx.moveTo(r[0]*w,r[1]*h);
+                    ctx.lineTo(r[2]*w,r[3]*h);
+                }
+                ctx.stroke();
             }
         }
-        Shape {
-            objectName: "mediaDeckKeyboardDialRegistration"
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: "transparent"; strokeColor: tiles.grout; strokeWidth: 1.55
-                startX: tiles.x+7*tiles.pitch; startY: tiles.y
-                PathLine { x: 489.5; y: 153 }
-                PathLine { x: 489.5; y: 108 }
-                PathLine { x: 500.5; y: 108 }
-                PathLine { x: 500.5; y: 19 }
-            }
-            ShapePath {
-                fillColor: "transparent"; strokeColor: tiles.grout; strokeWidth: 1.55
-                startX: tiles.x+11*tiles.pitch; startY: tiles.y
-                PathLine { x: 677.5; y: 152 }
-                PathLine { x: 677.5; y: 108 }
-                PathLine { x: 645; y: 108 }
-                PathLine { x: 645; y: 19 }
-            }
-        }
-
         Item {
-            x: 24; y: 22; width: 66; height: 75
+            x: face.gx(0)+12; y: face.gy(0)+8; width: face.cellWidth*2-24; height: face.cellHeight*2-16
             PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 4 }
             Rectangle {
                 anchors.fill: parent; anchors.margins: 5; radius: 3
@@ -151,15 +93,16 @@ Item {
         }
         Item {
             objectName: "mediaDeckKeyboardSpeakerCaps"
-            x: 97; y: 23; width: 60; height: 73
+            x: face.gx(2); y: face.gy(0); width: face.cellWidth*2; height: face.cellHeight*2
             // Four physical preview caps share the speaker segment.
             Repeater {
                 model: 4
                 delegate: AuxiliaryCap {
                     required property int index
                     objectName: "mediaDeckKeyboardSpeakerCap" + index
-                    x: (index % 2) * 29; y: Math.floor(index / 2) * 34 + 3
-                    width: 26; height: 29
+                    x: (index % 2) * face.cellWidth + (face.cellWidth-width)/2
+                    y: Math.floor(index / 2) * face.cellHeight + (face.cellHeight-height)/2
+                    width: 31; height: 32
                     round: index % 2 === 0
                 }
             }
@@ -170,13 +113,14 @@ Item {
                 required property int index
                 required property color modelData
                 objectName: "mediaDeckKeyboardDial" + index
-                x: 360 + index * 71; y: 22; width: 68; height: 76
+                x: face.gx(8+2*index); y: face.gy(0)+1
+                width: face.cellWidth*2; height: face.cellHeight*2-2
                 modeInk: modelData
             }
         }
         Item {
             objectName: "mediaDeckKeyboardScreen"
-            x: 173; y: 25; width: 165; height: 70
+            x: face.gx(4)+1; y: face.gy(0)+1; width: face.cellWidth*4-2; height: face.cellHeight*2-2
             PlasticEngravedInset {
                 anchors.fill: parent
                 material: bed.shell
@@ -193,30 +137,24 @@ Item {
                 font.pixelSize: 15
                 color: bed.heldNote ? Colors.magenta : bed.cyan
             }
+            GohuText {
+                x: 12; y: parent.height-20
+                text: "PERFORMANCE"
+                font.pixelSize: 10
+                color: "#a4a0ae"
+            }
         }
-        ShelfEngravedText {
-            x: 655; y: 69; width: 109
-            text: "PERFORMANCE"
-            alignment: Text.AlignRight
-            pixelSize: 13
-            ink: "#352c3b"
-            recess: bed.shell.recess; highlight: bed.shell.highlight
-        }
-        // Three aligned caps, with the existing rightmost strip cap as the
-        // bottom member. The two added preview caps have no actions.
         Repeater {
             model: 2
             delegate: AuxiliaryCap {
                 required property int index
                 objectName: "mediaDeckKeyboardRightColumn" + index
-                x: 776; y: 28 + index * 44; width: 38; height: 31
+                x: face.gx(16)+(face.cellWidth-width)/2
+                y: face.gy(index)+(face.cellHeight-height)/2
+                width: 33; height: 33
             }
         }
 
-        Seam {
-            objectName: "mediaDeckKeyboardLowerLip"
-            x: 20; y: 287; width: 800; height: 3
-        }
         Item {
             x: 825; y: 207
             width: face.extendedWidth - x - 9
@@ -240,7 +178,8 @@ Item {
             delegate: AuxiliaryCap {
                 required property int index
                 objectName: index === 16 ? "mediaDeckKeyboardRightColumn2" : ""
-                x: 24 + index * 47; y: 116; width: 38; height: 31
+                x: face.gx(index)+(face.cellWidth-width)/2; y: face.gy(2)+(face.cellHeight-height)/2
+                width: 34; height: 34
                 round: index < 4
             }
         }
@@ -248,15 +187,16 @@ Item {
             model: 9
             delegate: AuxiliaryCap {
                 required property int index
-                x: 21 + index % 3 * 45; y: 168 + Math.floor(index / 3) * 37
-                width: 39; height: 32
+                x: face.gx(index % 3)+(face.cellWidth-width)/2
+                y: face.gy(3+Math.floor(index/3))+(face.cellHeight-height)/2
+                width: 34; height: 34
                 round: index % 3 === 0
             }
         }
 
         Item {
             id: tiles
-            x: 166; y: 164; width: 646; height: 114
+            x: face.gx(3); y: face.gy(3); width: 14*face.cellWidth; height: 3*face.cellHeight
             readonly property real pitch: width / bed.whiteCount
             // Starting on F gives a real 3–2–3–2 pattern across 14 white keys.
             readonly property var notes: ["F","G","A","B","C","D","E"]
@@ -265,64 +205,12 @@ Item {
                 const octave = 3 + Math.floor((index + 3) / notes.length);
                 return name + (accidental ? " sharp " : "") + octave;
             }
-            readonly property color grout: "#211b27"
-            readonly property color materialWhite: "#f0edf0"
-            Rectangle {
-                objectName: "mediaDeckKeyboardWhiteTileBed"
-                anchors.fill: parent
-                anchors.margins: -1
-                color: tiles.materialWhite
-                border.width: 1.25
-                border.color: parent.grout
-            }
-            Rectangle {
-                x: 0; y: 34; width: parent.width; height: 1.4
-                color: parent.grout
-            }
-            // The upper group joints have their own fixed pitch. The two
-            // offset joints jog just below the accidentals, then register
-            // with natural-key seams 5/6, 7/8 and 12/13.
-            Repeater {
-                model: [[4,5],[7,7],[11,12]]
-                delegate: Item {
-                    id: joint
-                    required property int index
-                    required property var modelData
-                    objectName: "mediaDeckKeyboardGroupSeam" + index
-                    readonly property int upperPitch: modelData[0]
-                    readonly property int lowerPitch: modelData[1]
-                    anchors.fill: parent
-                    Shape {
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            fillColor: "transparent"
-                            strokeColor: tiles.grout
-                            strokeWidth: 1.3
-                            capStyle: ShapePath.FlatCap
-                            startX: joint.upperPitch * tiles.pitch; startY: 0
-                            PathLine { x: joint.upperPitch * tiles.pitch; y: 33 }
-                            PathLine { x: joint.lowerPitch * tiles.pitch; y: 33 }
-                            PathLine { x: joint.lowerPitch * tiles.pitch; y: 36 }
-                        }
-                    }
-                }
-            }
-            Repeater {
-                model: bed.whiteCount - 1
-                delegate: Rectangle {
-                    required property int index
-                    x: (index + 1) * parent.pitch
-                    y: 35; width: 1.25; height: Math.max(0,parent.height-y)
-                    color: parent.grout
-                }
-            }
             Repeater {
                 model: bed.whiteCount
                 delegate: KeyCap {
                     required property int index
-                    x: index * parent.pitch + 2; y: 37
-                    width: parent.pitch - 4; height: 77
+                    x: index * parent.pitch + 2; y: face.cellHeight+2
+                    width: parent.pitch - 4; height: 2*face.cellHeight-4
                     label: parent.noteLabel(index,false)
                     accidental: false
                     stamped: index % 7 === 4
@@ -332,7 +220,7 @@ Item {
                 model: [0,1,2,4,5,7,8,9,11,12]
                 delegate: KeyCap {
                     required property int modelData
-                    x: (modelData + 1) * parent.pitch - width / 2; y: 3
+                    x: (modelData + 1) * parent.pitch - width / 2; y: (face.cellHeight-height)/2
                     width: 30; height: 29
                     label: parent.noteLabel(modelData,true)
                     accidental: true
@@ -387,29 +275,11 @@ Item {
         }
     }
 
-    component Seam: Item {
-        id: seam
-        property bool vertical: false
-        Rectangle { anchors.fill: parent; color: bed.shell.recess }
-        Rectangle {
-            x: seam.vertical ? 2 : 0; y: seam.vertical ? 0 : 2
-            width: seam.vertical ? 1 : parent.width
-            height: seam.vertical ? parent.height : 1
-            color: Qt.alpha(bed.shell.highlight, 0.54)
-        }
-    }
-
     component Dial: Item {
         id: dial
         required property color modeInk
         // PX-6's fixed metallic collar / pedestal / raised dish language;
         // one uninterrupted cap and one edge index, not a center split.
-        Rectangle {
-            objectName: "mediaDeckKeyboardDialGridCell"
-            anchors.fill: parent; anchors.margins: 3
-            radius: 2; color: "transparent"
-            border.color: Qt.alpha(tiles.grout,.18)
-        }
         Rectangle {
             objectName: "mediaDeckKeyboardDialFixedCollar"
             anchors.centerIn: parent; width: 58; height: width; radius: width / 2
@@ -484,8 +354,9 @@ Item {
                     height: key.accidental ? width : parent.height - 6
                     radius: key.accidental ? width / 2 : 11
                     anchors.centerIn: parent
-                    color: key.accidental ? "#25202B" : "#32283C"
-                    border.color: key.accidental ? "#67546E" : "#6D5B79"
+                    visible: key.accidental
+                    color: "#25202B"
+                    border.color: "#67546E"
                     border.width: 1
                 }
                 Rectangle {
@@ -493,7 +364,8 @@ Item {
                     // the independent cap sinks; its hitbox never shrinks.
                     x: cap.x + 1; y: cap.y + (key.held ? 1 : 3)
                     width: cap.width; height: cap.height; radius: cap.radius
-                    color: Qt.alpha(Colors.black,key.held ? .8 : .58)
+                    color: Qt.alpha(Colors.black,key.accidental ? (key.held ? .8 : .58)
+                        : (key.held ? .34 : .22))
                 }
                 Rectangle {
                     id: cap
@@ -505,7 +377,7 @@ Item {
                     radius: key.accidental ? width / 2 : 13
                     border.width: 1
                     border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
-                        : key.accidental ? "#77677F" : "#A394AE"
+                        : key.accidental ? "#77677F" : "#b4a9ba"
                     gradient: Gradient {
                         GradientStop { position: 0; color: key.accidental ? "#51445A" : "#E6DFE9" }
                         GradientStop { position: .22; color: key.accidental ? "#3F3249" : "#D7CCD9" }

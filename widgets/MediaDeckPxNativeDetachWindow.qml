@@ -27,6 +27,9 @@ FloatingWindow {
         && !!screen?.name && dockSeat.width > 0 && dockSeat.height > 0
     readonly property bool nativeDockTracking: moveTicket !== null && !returned
     property var dockOccluders: []
+    // Some sidecars have essential tabs beyond the move grip. Check their
+    // combined envelope only at map time; the actual dock gesture is unchanged.
+    property rect initialPlacementRegion: moveGrip
     property int placementAttempts: 0
     property bool initialPlacementPending: false
     property var observedNativeBody: null
@@ -108,7 +111,7 @@ FloatingWindow {
                 || body.output !== screen?.name) return;
         initialPlacementPending = false;
         const viewport = Qt.rect(screen.x, screen.y, screen.width, screen.height);
-        const position = SwayBody.uncoveredPosition(body, viewport, moveGrip, dockOccluders, dockSeat);
+        const position = SwayBody.uncoveredPosition(body, viewport, initialPlacementRegion, dockOccluders, dockSeat);
         if (!position) return;
         // Own process, exact title, unique floating container, same screen,
         // and only for a new window whose sole grip the dock covers.

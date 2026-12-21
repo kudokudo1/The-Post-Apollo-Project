@@ -9,19 +9,20 @@ Item {
     required property var material
     property Item page: null
     signal back()
+    property bool backAvailable: false
     property real ownerSizeTick: -1
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
     readonly property int sizeLane: 30
     readonly property bool canConfirm: enabled && !!page?.traySelectedAction
-    readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, enabled),
+    readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
                                        rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider)]
     function rectFor(item, on) {
         if (!on) return Qt.rect(0,0,0,0);
         return Qt.rect(item.x,item.y,item.width * item.scale,item.height * item.scale);
     }
     Keys.onEscapePressed: event => {
-        pad.back();
+        if (backKey.available) pad.back();
         event.accepted = true;
     }
 
@@ -65,8 +66,8 @@ Item {
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
         keyName:"B"; x: pad.sizeLane + 47; y: 48; width: 28; height: width
-        available: pad.enabled
-        Accessible.name: "B: Back one level in the control tray"
+        available: pad.enabled && pad.backAvailable
+        Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
         onClicked: pad.back()
         Accessible.onPressAction: if (available) pad.back()
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.back(); }

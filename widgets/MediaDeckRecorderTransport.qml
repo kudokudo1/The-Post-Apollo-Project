@@ -125,6 +125,7 @@ Item {
     readonly property bool captureBusy: recordPort?.busy === true
     readonly property bool transportKeyPressed: (pianoOwner || localPianoLoader.item)?.transportKeyPressed === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
+    readonly property string playbackTake: String(player.source || "")
     readonly property real takePlaybackRate: player.mediaStatus === MediaPlayer.StalledMedia
         || player.mediaStatus === MediaPlayer.LoadingMedia ? 0 : player.playbackRate
     readonly property bool replayPaused: player.playbackState === MediaPlayer.PausedState

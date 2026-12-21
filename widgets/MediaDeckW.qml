@@ -2644,6 +2644,12 @@ PanelWindow {
         return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchTop - contextTray.y
                                    : contextSwitchTop) + offset;
     }
+    function contextTrayBack() {
+        if (!menuOpen || !contextTrayMotion.ready) return;
+        if (deckFrame.dismissMenus() && deckFrame.managedChrome.item?.contextualMenuOpen) return;
+        contextTrayDetached = false;
+        contextTrayManualOpen = false;
+    }
     function toggleContextSoulShortcut() {
         if (!menuOpen) return;
         if (contextTrayMotion.ready) {
@@ -2748,6 +2754,9 @@ PanelWindow {
             height: contextNativeHost.item?.nativeDockTracking ? contextTray.height : 0
             intersection: Intersection.Combine
         }
+        ContextNavHit { index: 0 }
+        ContextNavHit { index: 1 }
+        ContextNavHit { index: 2 }
         Region {
             x: contextTray.x + contextSelectorRow.x
             y: contextTray.y + contextSelectorRow.y
@@ -9021,6 +9030,16 @@ PanelWindow {
         }
     }
 
+    component ContextNavHit: Region {
+        required property int index
+        readonly property rect bounds: contextTrayNav.inputRects[index] ?? Qt.rect(0,0,0,0)
+        readonly property bool active: contextTrayMotion.ready && !deck.contextTrayDetached && contextTrayNav.visible
+        x: contextTray.x + contextTrayNav.x + bounds.x
+        y: contextTray.y + contextTrayNav.y + bounds.y
+        width: active ? bounds.width : 0
+        height: active ? bounds.height : 0
+        intersection: Intersection.Combine
+    }
     Item {
         id: contextTray
         objectName: "mediaDeckContextTray"
@@ -9083,6 +9102,19 @@ PanelWindow {
                 color: Colors.cyan
                 font.pixelSize: 11
             }
+        }
+        MediaDeckContextTrayNavigation {
+            id: contextTrayNav
+            parent: contextTrayChassis
+            x: Math.round((contextTrayChassis.width - width) / 2)
+            y: contextSelectorRow.y + contextSelectorRow.height + 5
+            width: Math.max(0, Math.min(218, contextTrayChassis.width - 18))
+            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - 5))
+            visible: width >= 143 && height >= 74
+            enabled: contextTrayMotion.ready
+            material: deck.plasticMaterial
+            page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
+            onBack: deck.contextTrayBack()
         }
         Row {
             id: contextSelectorRow

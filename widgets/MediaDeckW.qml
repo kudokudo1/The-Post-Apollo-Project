@@ -2251,6 +2251,7 @@ PanelWindow {
         id: sideRecorderCapture
         seatedVoiceOGraphBlank: deck.px7VoiceRecordClaim
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
+        onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
         objectName: "mediaDeckTakeCapture"
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
@@ -4567,24 +4568,25 @@ PanelWindow {
         && rightSidePanelOpen && recorderTakeBrowserOpen && !px7TapeRackView
         && px7VoiceExactSeatFits && !px7VoiceRecordedDisc && !px7TopLanding && !px7TopHover
         && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning ? px7VoiceSeatedBlank : null
-    property bool px7VoiceCommitting: false
-    onPx7VoiceRecordClaimChanged: {
-        const captured=sideRecorderCapture.capturedVoiceOGraphBlank;
-        if (!px7VoiceCommitting && captured && captured!==px7VoiceRecordClaim) sideRecorderCapture.interruptCapture();
-    }
+    property var px7VoicePendingFill: null
     function finishPx7VoiceRecording(blank,proof) {
         const exact=px7VoiceRecordClaim;
         if (!exact || blank!==exact || exact.disc!==px7TopSeat || px7VoiceRecordedDisc) return false;
         const filled=Px7Voice.fill(exact,blank,proof);
         if (!filled) return false;
-        px7VoiceCommitting=true;
-        try {
-            px7VoiceRecordedDisc=filled;
-            px7TopSeat=filled;
-            return true;
-        } finally {
-            px7VoiceCommitting=false;
-        }
+        // The port still owns its captured blank during the saved event.
+        // Let it finish first so a legitimate fill never looks like an eject.
+        px7VoicePendingFill={exact,filled};
+        return true;
+    }
+    function commitPx7VoiceRecording() {
+        const pending=px7VoicePendingFill;
+        px7VoicePendingFill=null;
+        if (!pending || pending.exact!==px7VoiceRecordClaim || pending.exact.disc!==px7TopSeat
+                || px7VoiceRecordedDisc) return false;
+        px7VoiceRecordedDisc=pending.filled;
+        px7TopSeat=pending.filled;
+        return true;
     }
 
     readonly property bool px7TopEmpty: !px7TopSeat && !px7TopMenu?.visibleTopReceipt

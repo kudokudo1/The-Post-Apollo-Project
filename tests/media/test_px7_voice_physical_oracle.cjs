@@ -34,4 +34,19 @@ assert.match(transport, /return recordPort\.startVoiceOGraphCapture\(voiceRecord
 assert.match(transport, /capturedVoiceClaim===voiceRecordClaim && recordPort\.stopVoiceOGraphCapture/);
 assert.match(transport, /if \(capturedVoiceClaim\) recordPort\?\.interruptCapture\(\)/);
 assert.match(transport, /recorder\.voiceLeaseUsable \? recorder\.voiceLeaseUri/);
+const lifecycle = deck.slice(deck.indexOf("    function finishPx7VoiceRecording"),
+    deck.indexOf("    readonly property bool px7TopEmpty"));
+vm.runInContext(lifecycle + `
+const Px7Voice={fill};
+let px7TopSeat=original, px7VoiceRecordClaim=exact, px7VoiceRecordedDisc=null, px7VoicePendingFill=null;
+const start = finishPx7VoiceRecording(exact,proof);
+const beforeExit = px7TopSeat===original && !px7VoiceRecordedDisc;
+px7VoiceRecordClaim=null;
+const closed = !commitPx7VoiceRecording() && px7TopSeat===original && !px7VoicePendingFill;
+px7VoiceRecordClaim=exact;
+const complete = finishPx7VoiceRecording(exact,proof) && commitPx7VoiceRecording();
+this.lifecycle = [start,beforeExit,closed,complete,px7TopSeat===px7VoiceRecordedDisc,
+                  isFilled(px7TopSeat),!commitPx7VoiceRecording()];
+`,context);
+assert(context.lifecycle.every(Boolean), String(context.lifecycle));
 console.log("PX7_VOICE_PHYSICAL_ORACLE pass");

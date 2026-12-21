@@ -12,6 +12,7 @@ Item {
     property rect projection: Qt.rect(0,0,0,0)
     property bool projectionActive: false
     property bool projectionAtMouth: false
+    property var projectedTape: null
     property real startX: 0
     signal takeAway(point pointer, point tapeOrigin, var cassette)
     signal moveAway(point pointer)
@@ -90,7 +91,7 @@ Item {
         MediaCassettePhysicalFace {
             id: tapeArt
             objectName: "mediaDeckPx7FullCassetteArt"
-            physicalCassette: slot.faceReceipt
+            physicalCassette: slot.projectionActive && slot.projectedTape ? slot.projectedTape : slot.faceReceipt
         }
     }
 

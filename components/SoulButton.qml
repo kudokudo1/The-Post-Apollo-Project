@@ -25,6 +25,8 @@ ActionButton {
         property bool held: false
     }
     function dismissInformation() { pinState.held = false }
+    function pinInformation() { pinState.held = true }
+    signal beforeInformationToggle()
     onContextIdChanged: dismissInformation()
     onVisibleChanged: if (!visible) dismissInformation()
     onAvailableChanged: if (!available) dismissInformation()
@@ -35,7 +37,9 @@ ActionButton {
     Connections {
         target: root
         function onLeftClicked(mouseEvent) {
-            if (root.informationEnabled && root.visible && root.available && root.interactive)
+            if (!root.visible || !root.available || !root.interactive) return;
+            root.beforeInformationToggle();
+            if (root.informationEnabled)
                 pinState.held = !pinState.held
         }
     }

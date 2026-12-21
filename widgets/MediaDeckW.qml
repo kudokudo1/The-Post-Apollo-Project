@@ -3125,6 +3125,9 @@ PanelWindow {
                 jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
                 nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
                 paintedJointOwner: deck, paintedJointItem: socket,
+                // Pull only the settled CUE shoulder up against the foreground lip.
+                seatedBodyDepth: cueOut && !px6Detached
+                    ? Math.max(0, Math.min(1.125, (sharedJackScale - .70) * 11.25)) : 0,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }

@@ -113,6 +113,7 @@ MediaDeckPxNativeDetachWindow {
         ExtraInputRegion { index: 3 }
         ExtraInputRegion { index: 4 }
         ExtraInputRegion { index: 5 }
+        ExtraInputRegion { index: 6 }
         Region {
             x: host.accessoryInput.x
             y: host.accessoryInput.y

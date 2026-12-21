@@ -3003,6 +3003,14 @@ PanelWindow {
             activeHere: !deck.px6Detached
         }
         SpeakerInputMask { module: recorderHangingSpeaker; activeHere: !deck.px7Detached }
+        Region {
+            readonly property bool activeHere: px7Cassette.visible && !deck.px7Detached
+            x: px7Cassette.x + px7Cassette.grip.x
+            y: px7Cassette.y + px7Cassette.grip.y
+            width: activeHere ? px7Cassette.grip.width : 0
+            height: activeHere ? px7Cassette.grip.height : 0
+            intersection: Intersection.Combine
+        }
         SpeakerInputMask { module: hifiSpeaker }
         MixerUpperKeyMask { key: mixerUpperEdgeKey }
         MixerUpperKeyMask { key: mixerLowerEdgeKey }
@@ -4685,13 +4693,17 @@ PanelWindow {
             extraInput: {
                 const tab = deck.accessoryRect(recorderTab,accessoryHost,recorderTab.enabled);
                 const rocker = deck.accessoryRect(recorderRocker,accessoryHost,deck.recorderControlsReady);
+                const cassette = deck.accessoryRect(px7Cassette,accessoryHost,px7Cassette.visible);
+                const grip = px7Cassette.grip;
                 return [
                     Qt.rect(tab.x+recorderTab.thumbLeft-1,tab.y,tab.width>0?recorderTab.thumbWidth+2:0,tab.height),
                     Qt.rect(tab.x,tab.y+tab.height-7,tab.width,10),
                     deck.accessoryRect(recorderTopMemoKey,accessoryHost,recorderTopMemoKey.available),
                     deck.accessoryRect(recorderLiveModeKey,accessoryHost,recorderLiveModeKey.available),
                     Qt.rect(rocker.x,rocker.y+2,Math.max(0,rocker.width-11),recorderRocker.laneHeight),
-                    Qt.rect(rocker.x,rocker.y+recorderRocker.lowerStart,Math.max(0,rocker.width-11),recorderRocker.laneHeight)
+                    Qt.rect(rocker.x,rocker.y+recorderRocker.lowerStart,Math.max(0,rocker.width-11),recorderRocker.laneHeight),
+                    Qt.rect(cassette.x+grip.x,cassette.y+grip.y,
+                        cassette.width > 0 ? grip.width : 0,cassette.width > 0 ? grip.height : 0)
                 ];
             }
             dockSeat: deck.screen && deck.recorderControlsReady
@@ -4850,6 +4862,17 @@ PanelWindow {
         parent: deck.px7NativeHardware ?? deck.contentItem
         x: deck.px7NativeHardware ? px7NativeHost.item.leftBand - deck.recorderCaseOrigin : 0
         y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
+    }
+
+    MediaDeckPx7Cassette {
+        id: px7Cassette
+        objectName: "mediaDeckPx7CassetteSlot"
+        parent: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
+        x: deck.recorderCaseOrigin + Math.round(deck.rightSidePanelWidth * .24)
+        y: rightSidePanel.y + rightSidePanel.height
+        libraryFolder: deck.libraryFolderState?.activeFolder || ""
+        visible: available && deck.recorderControlsReady
+            && (deck.px7Detached || y + height <= deck.speakerScreenBottom)
     }
 
     // Keep the hanging modules on the same moving mounts, but below the

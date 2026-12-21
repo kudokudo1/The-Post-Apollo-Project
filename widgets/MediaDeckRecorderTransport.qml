@@ -346,6 +346,8 @@ Item {
     }
 
     function takeCaption(uri) {
+        const custom = recordPort?.takeLabels?.label(uri,recordPort?.savedTakeIdentities?.[uri]);
+        if (custom) return custom;
         let basename;
         try { basename = decodeURIComponent(uri.slice(uri.lastIndexOf("/") + 1)); }
         catch (_) { return "Saved take"; }

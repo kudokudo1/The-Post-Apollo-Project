@@ -9,6 +9,7 @@ import Quickshell.Io
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
+import "../components/Px7VoiceOGraph.js" as Px7Voice
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
@@ -179,14 +180,18 @@ PanelWindow {
     readonly property var hifiDeckOutChoice: ({nickname: "START LIBRARY IN DECK OUT MODE"})
     readonly property bool hifiDeckOutCanStart: splitLibraryView && managedLibrary.canStartDeckOut
     readonly property var librarySpeakerChoice: ({nickname: "START LIBRARY IN PX-6 PATCH MODE"})
+    readonly property var hifiSpeakerAuxChoice: ({nickname: "START LIBRARY IN SPEAKER + AUX MODE"})
+    readonly property bool hifiSpeakerAuxCanStart: splitLibraryView && managedLibrary.canStartSpeakerAux
     readonly property var radioDeckOutChoice: ({nickname: "START RADIO IN PX-6 PATCH MODE"})
     readonly property bool radioDeckOutCanStart: splitRadioView && managedRadio.canStartRadioDeckOut
         && !libraryDeckOut.socket
     readonly property var hifiOutputRows: hifiSetup.outputOptions.concat(
-        hifiDeckOutCanStart ? [hifiDeckOutChoice, librarySpeakerChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [])
+        hifiDeckOutCanStart ? [hifiDeckOutChoice, librarySpeakerChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [],
+        hifiSpeakerAuxCanStart ? [hifiSpeakerAuxChoice] : [])
     readonly property int hifiOutputIndex: hifiOutputRows.indexOf(hifiOutputHighlight)
     readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice || hifiOutputHighlight === librarySpeakerChoice
-        ? hifiDeckOutCanStart : hifiOutputHighlight === radioDeckOutChoice
+        ? hifiDeckOutCanStart : hifiOutputHighlight === hifiSpeakerAuxChoice
+            ? hifiSpeakerAuxCanStart : hifiOutputHighlight === radioDeckOutChoice
             ? radioDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && (hifiSetup.outputChoiceAvailable || hifiDeckOutCanStart || radioDeckOutCanStart)
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible
@@ -244,6 +249,11 @@ PanelWindow {
             deck.px6PatchInFlight = "";
             Qt.callLater(deck.refreshPx6Patch);
         }
+    }
+    MediaDeckTrayAudio {
+        id: trayAudio
+        source: patchSockets.audioSourceFor("tray:audio-in")
+        presented: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready && !deck.contextTrayDetached
     }
     function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
     readonly property string px7PlaybackSocketLevel: {
@@ -311,6 +321,12 @@ PanelWindow {
             hifiOutputOpen = false;
             browserStatus = speaker ? "LIBRARY / STARTING PX-6 PATCH MODE · SILENT UNTIL PATCHED"
                 : "DECK OUT / STARTING LIBRARY · SILENT UNTIL PATCHED";
+            return true;
+        }
+        if (node === hifiSpeakerAuxChoice) {
+            if (!hifiSpeakerAuxCanStart || !managedLibrary.startSpeakerAux()) return false;
+            hifiOutputOpen = false;
+            browserStatus = "LIBRARY / STARTING SPEAKER + AUX · PLAY SEPARATELY";
             return true;
         }
         if (node === radioDeckOutChoice) {
@@ -1447,7 +1463,7 @@ PanelWindow {
     PersistentHifiPlayer {
         id: managedLibrary
         role: "library"
-        observing: deck.splitHifiPlayers && (deck.menuOpen || libraryDeckOut.observeWhileHidden)
+        observing: deck.splitHifiPlayers && (deck.menuOpen || libraryDeckOut.observeWhileHidden || speakerAuxReady)
         output: hifiSetup.output || deck.dedicatedSetupOwner?.suggestedOutput || null
         musicFolder: hifiSetup.folder || deck.dedicatedSetupOwner?.savedFolder || ""
         onLibrarySpeakerStartResolved: (ready, detail) => {
@@ -2263,7 +2279,14 @@ PanelWindow {
 
     MediaDeckTakeCapture {
         id: sideRecorderCapture
+        seatedVoiceOGraphBlank: deck.px7VoiceRecordClaim
+        onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
+        onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
         objectName: "mediaDeckTakeCapture"
+        specialMediaConflict: deck.px7SpecialMediaConflict
+        seatedMiniDiscBlank: px7MiniDisc.ready ? px7MiniDisc.blank : null
+        onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
+        onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
         readonly property var replayOwner: rightSidePanel.item?.transport
@@ -2883,7 +2906,10 @@ PanelWindow {
         Math.min(opticalTop, contextTrayHardwareClearance - sidecarChassisHeight))
     readonly property real contextTrayOuterHeight: Math.max(0,
         Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
-    readonly property int contextTrayReservation: contextTrayPreferredWidth + sideKeyOverhang
+    readonly property int contextTrayAntennaWidth: 40
+    readonly property int contextTrayAntennaHeight: 38
+    readonly property int contextTrayReservation: contextTrayPreferredWidth
+        + Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap
     readonly property int contextTrayRequiredRight: Math.round(Math.max(0,
         baseChassisHeight - managedHeaderHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap)
@@ -2895,7 +2921,9 @@ PanelWindow {
     readonly property bool contextTraySurfaceReserved: contextTrayOutside
         && (contextTrayMenuOpen || contextTrayMotion.progress > 0)
     readonly property int contextTrayLeftEnvelope: contextTrayOutside
-        ? Math.min(restingChassisLeft, contextTrayReservation) : 0
+        ? contextTraySurfaceReserved && !rightSidePanelCanOpen
+            ? contextTrayReservation : Math.min(restingChassisLeft, contextTrayReservation)
+        : 0
     readonly property real contextTrayWidth: contextTrayOutside ? contextTrayPreferredWidth
         : Math.max(0, Math.min(contextTrayPreferredWidth, panelWidth - 2 * contentInset))
     // Like the other modules, a little of the actual molded case stays
@@ -3012,9 +3040,10 @@ PanelWindow {
         const alignedY = Math.round(opticalDockOpenerCenterY - contextSwitchCtlHeight / 2);
         return Math.min(nextCapY, Math.max(bevelY, alignedY));
     }
-    readonly property bool contextTrayCanBack: contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
+    readonly property bool contextTrayCanBack: trayAudio.choosing || contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready) return;
+        if (trayAudio.choosing) { trayAudio.choosing = false; return; }
         if (contextTrayPictureSettingsOpen) { contextTrayPictureSettingsOpen = false; return; }
         if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
         if (!contextTrayCanBack) return;
@@ -3134,9 +3163,9 @@ PanelWindow {
     readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
     // Keep main's real loose tape reservation, even when KEYS is tucked.
-    readonly property real normalSurfaceHeight: recorderFullTapeRoom
-        ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
-        : baselineSurfaceHeight
+    readonly property real normalSurfaceHeight: Math.max(baselineSurfaceHeight,
+        recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
+        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Fit the measured 2.8:1 instrument without distorting key travel.
     // The open instrument may cover occasional underbody hardware, but
     // starts below the main transport. Keep a short centered fit right
@@ -3211,6 +3240,13 @@ PanelWindow {
             x: contextTray.x; y: contextTray.y
             width: contextNativeHost.item?.nativeDockTracking ? contextTray.width : 0
             height: contextNativeHost.item?.nativeDockTracking ? contextTray.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: Math.floor(contextWifiAntenna.x); y: Math.floor(contextWifiAntenna.y)
+            width: !deck.contextTrayDetached && contextWifiAntenna.controlsReady
+                ? Math.ceil(contextWifiAntenna.width) : 0
+            height: Math.ceil(contextWifiAntenna.height)
             intersection: Intersection.Combine
         }
         MediaDeckChamferInputRegion {
@@ -3738,6 +3774,8 @@ PanelWindow {
         if (hifiSpeakerAux.visible) {
             const home = hifiSpeaker.objectName;
             rows.push({id: "hifi:speaker-aux", role: "out", home,
+                audioSignal: managedLibrary.speakerAuxReady ? "stereo" : "", audioDestination: "px6:patch-in",
+                audioEpoch: managedLibrary.speakerAuxReady ? managedLibrary.audioEpoch : "",
                 // An offset compact mount belongs to the home speaker itself.
                 // A different straight-seated speaker must clear the controls.
                 speakerClear: hifiSpeaker.canAcceptStraightSpeaker,
@@ -3779,6 +3817,14 @@ PanelWindow {
                 seatedBodyDepth: cueOut ? dockedSidecarBodyDepth(sharedJackScale, px6Detached) : 0,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
+        }
+        if (trayPatchIn) {
+            const actual = outputSocketPoint(trayPatchIn, trayPatchIn.width / 2, trayPatchIn.height / 2);
+            rows.push({id:"tray:audio-in",role:"in",angle:0,audioSignal:"stereo",
+                point:actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(trayPatchIn),
+                paintedJointOwner:deck, paintedJointItem:trayPatchIn,
+                visible:!!actual && trayPatchIn.visible && trayAudio.presented,
+                painted:!!actual && trayPatchIn.visible, occupant:""});
         }
         if (mixerPatchIn) {
             const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
@@ -4568,6 +4614,48 @@ PanelWindow {
 
     property var px7TopMenu: null
     property var px7TopSeat: null
+    property var px7VoiceRecordedDisc: null
+    readonly property bool px7SpecialMediaConflict: px7VoiceDiscMode && px7MiniDisc.hasCart
+    property var px7MiniDiscPendingFill: null
+    function commitPx7MiniDiscRecording() {
+        const pending=px7MiniDiscPendingFill;
+        px7MiniDiscPendingFill=null;
+        if (!pending || px7SpecialMediaConflict || pending.blank!==px7MiniDisc.blank)
+            return false;
+        return px7MiniDisc.recordingFinished(pending.blank,pending.receipt);
+    }
+
+    readonly property real px7VoiceDiameter: physicalDiscFullDiameter * (152.4 / 120)
+    readonly property bool px7VoiceExactSeatFits: !!px7TopMenu?.voiceFits
+        && !!px7TopSeat && Math.abs(px7TopSeat.diameter-px7VoiceDiameter)<.6
+    readonly property var px7VoiceSeatedBlank: Px7Voice.blank(px7TopSeat)
+    readonly property bool px7VoiceDiscMode: !!px7VoiceSeatedBlank || px7TopSeat===px7VoiceRecordedDisc
+        && !!px7VoiceRecordedDisc
+    readonly property var px7VoiceRecordClaim: menuOpen && recorderControlsReady
+        && rightSidePanelOpen && recorderTakeBrowserOpen && !px7TapeRackView
+        && px7VoiceExactSeatFits && !px7SpecialMediaConflict && !px7VoiceRecordedDisc && !px7TopLanding && !px7TopHover
+        && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning ? px7VoiceSeatedBlank : null
+    property var px7VoicePendingFill: null
+    function finishPx7VoiceRecording(blank,proof) {
+        const exact=px7VoiceRecordClaim;
+        if (!exact || blank!==exact || exact.disc!==px7TopSeat || px7VoiceRecordedDisc) return false;
+        const filled=Px7Voice.fill(exact,blank,proof);
+        if (!filled) return false;
+        // The port still owns its captured blank during the saved event.
+        // Let it finish first so a legitimate fill never looks like an eject.
+        px7VoicePendingFill={exact,filled};
+        return true;
+    }
+    function commitPx7VoiceRecording() {
+        const pending=px7VoicePendingFill;
+        px7VoicePendingFill=null;
+        if (!pending || pending.exact!==px7VoiceRecordClaim || pending.exact.disc!==px7TopSeat
+                || px7VoiceRecordedDisc) return false;
+        px7VoiceRecordedDisc=pending.filled;
+        px7TopSeat=pending.filled;
+        return true;
+    }
+
     readonly property bool px7TopEmpty: !px7TopSeat && !px7TopMenu?.visibleTopReceipt
     property var px7TopLiftSurface: null
     property var px7TopHover: null
@@ -4606,11 +4694,16 @@ PanelWindow {
     function px7TopIdle() {
         const port = px7TopMenu?.takePort;
         return !!port && !port.recording && !port.captureBusy && !port.trashBusy && !port.scrubbing
-            && !port.playing && !port.replayPaused && !port.pendingPlayTake;
+            && !port.playing && !port.replayPaused && !port.pendingPlayTake && !port.voicePlayPending
+            && !px7MiniDisc.playing && !px7MiniDisc.paused && !px7MiniDisc.pending;
     }
     function px7TopFits(receipt) {
         const menu = px7TopMenu, d = receipt?.diameter;
         if (!menu || !Number.isFinite(d) || d < 32 || d > Math.min(menu.width,menu.height)-8+.01) return false;
+        if (receipt.kind === "voice-o-graph-opus")
+            return receipt === px7VoiceRecordedDisc && Px7Voice.isFilled(receipt)
+                && Math.abs(d-px7VoiceDiameter)<.6;
+        if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
         if (receipt.kind === "take") return !!receipt.identity
             && menu.takePort.savedTakes.includes(receipt.ref)
             && menu.takePort.recordPort?.savedTakeIdentities?.[receipt.ref] === receipt.identity;
@@ -4704,6 +4797,8 @@ PanelWindow {
             .concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc,deck.opticalCartridgeDisc]).filter(disc => !!disc)
         readonly property var parkedStock: outOfStack.filter(disc => !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
+            if (kind==="voice-o-graph" || kind==="voice-o-graph-opus")
+                return disc?.identity===Px7Voice.stockId;
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function freeForTopLift(source,exact) {
@@ -5087,7 +5182,9 @@ PanelWindow {
         dragAvailable: visible
         hitName: "mediaDeckHiFiSpeakerDrag"
         glowName: "mediaDeckHiFiSpeakerHoverBleed"
-        pickerLabel: "Removable Hi-Fi speaker, visual only"
+        pickerLabel: managedLibrary.speakerAuxReady
+            ? "Hi-Fi speaker AUX; patch to PX-6 PATCH IN with a different selected speaker"
+            : "Removable Hi-Fi speaker; AUX requires Library Speaker + AUX mode"
         Accessible.role: Accessible.Graphic
         Accessible.name: "Hi-Fi speaker with unpatched auxiliary socket"
 
@@ -5653,7 +5750,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Hi-Fi Context Tray"
             bareChassis: true
-            leftBand: deck.sideKeyOverhang + 4
+            leftBand: Math.max(deck.sideKeyOverhang + 4, deck.contextTrayAntennaWidth + 2)
             rightBand: deck.sideMixerGap + 4
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
             dockOccluders: deck.sidecarDockOccluders.concat(
@@ -5661,9 +5758,10 @@ PanelWindow {
             moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: moveGrip
-            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey].map(
+            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,contextWifiAntenna].map(
                 item => item.enabled && item.parent === shadowHost
-                    ? Qt.rect(item.x,item.y,deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
+                    && (item !== contextWifiAntenna || item.controlsReady)
+                    ? Qt.rect(item.x,item.y,item === contextWifiAntenna ? item.width : deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
             dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
                 && deck.contextDetachedHeight <= contextTray.height + 1
                 ? deck.nativeSidecarDockRect(contextTray.x, contextTray.y,
@@ -6387,7 +6485,7 @@ PanelWindow {
         return true;
     }
     function px7MagazineEntrance(object) {
-        if (!menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
+        if (px7MiniDisc.hasCart || px7MiniDisc.pending?.op==="seat" || !menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
                 || px7LooseTape.parkedOutput!==screen || !PhysicalCassette.valid(object)) return null;
         const returning=px7Cassette.transferred && object===px7Cassette.physicalTape;
         if (!returning && !px7MagazineOwnable(object)) return null;
@@ -6541,6 +6639,36 @@ PanelWindow {
         }
         onMoveAway: pointer => px7LooseTape.move(deck.px7TapeScreenPoint(pointer))
         onFinishAway: commit => px7LooseTape.finish(commit)
+    }
+
+    MediaDeckPx7MiniDisc {
+        id:px7MiniDisc
+        objectName:"mediaDeckPx7MiniDisc"
+        x:px7Cassette.x
+        y:px7Cassette.y+3
+        width:recorderCassetteMouthWidth
+        height:Math.max(8,Math.min(depthVisible || 8,16))
+        z:1.1
+        output:deck.screen
+        ready:deck.menuOpen && deck.recorderControlsReady && deck.rightSidePanelOpen
+            && !deck.px7Detached && width>0 && !!deck.screen
+        mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineAdmission
+            && !px7Cassette.transferGrab && !px7LooseTape.transferring
+        readonly property var wavTransport:rightSidePanel.item?.transport
+        transportIdle:!!wavTransport && !wavTransport.playing
+            && !wavTransport.replayPaused && !wavTransport.recording
+            && !wavTransport.captureBusy && !wavTransport.scrubbing
+            && sideRecorderCapture.phase==="idle"
+        pixelsPerMm:deck.physicalDiscFullDiameter/120
+        portOnOutput: {
+            const home=deck.px7TapeScreenPoint(Qt.point(0,3));
+            return Qt.rect(home.x,home.y,width,height);
+        }
+        captureOwner:sideRecorderCapture
+        formatBlocked:deck.px7SpecialMediaConflict
+        playbackDevice:wavTransport?.resolvedOutput ?? null
+        gainPercent:deck.recorderMixerGain
+        muted:deck.recorderMixerMuted
     }
 
     // The cassette is sandwiched between the lower loading bed and
@@ -7371,6 +7499,17 @@ PanelWindow {
 
     property var externalUsbCPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
+    readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
+    readonly property bool shelfOpticalUsbAvailable: opticalUsbInbox.available
+    readonly property bool opticalUsbExposed: menuOpen && opticalOpen && opticalMotion.ready && opticalUsbC.visible
+    property int opticalUsbEpoch: 1
+    onOpticalUsbExposedChanged: opticalUsbEpoch++
+    MediaDeckOpticalUsbInbox {
+        id: opticalUsbInbox
+        link: deck.shelfOpticalUsbLink
+        output: deck.screen
+    }
+    function receiveShelfUsb(request) { return opticalUsbInbox.receive(request); }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
@@ -7379,15 +7518,16 @@ PanelWindow {
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
                 .map(port => ({key:port.id, kind:"usb-c", visible:port.visible,
-                    seat:port.point, angle:digitalCordBankAngle(port.outward), launcherFace:port.launcherFace})))
+                    seat:port.point, angle:digitalCordBankAngle(port.outward), launcherFace:port.launcherFace,
+                    dataRole:port.dataRole, dataEpoch:port.dataEpoch})))
         function digitalCordBankAngle(axis) {
             return axis?.x > .5 ? -90 : axis?.x < -.5 ? 90 : axis?.y > .5 ? 0 : 180;
         }
     }
     function opticalUsbPort() {
         const point = outputSocketPoint(opticalUsbC,opticalUsbC.width / 2,.7);
-        return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalOpen && opticalMotion.ready,
-            seat:point ?? Qt.point(-1,-1),angle:180};
+        return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalUsbExposed,
+            seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"rx", dataEpoch:opticalUsbEpoch};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
@@ -8673,9 +8813,14 @@ PanelWindow {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
                           leftMargin: 7; rightMargin: 7 }
-                text: deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
+                text: deck.px7SpecialMediaConflict ? "REMOVE ONE RECORDER MEDIUM"
+                    : px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
+                        : px7MiniDisc.playing ? "PLAYING ATRAC1"
+                        : px7MiniDisc.paused ? "ATRAC1 PAUSED" : px7MiniDisc.status)
+                    : deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
                     ? liveMic.headline : (recorderControls.item?.headline || "RECORDER")
-                color: recorderControls.item?.recording || liveMic.phase === "live" ? Colors.red : Colors.cyan
+                color: px7MiniDisc.recording || recorderControls.item?.recording || liveMic.phase === "live"
+                    ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -9556,7 +9701,7 @@ PanelWindow {
                 readonly property string dataStock: "stock:data-cdr"
                 readonly property string voiceStock: "stock:voice-o-graph"
                 readonly property var availableStock: [miniStock,dataStock,voiceStock]
-                    .filter(entry => (entry !== voiceStock || voiceFits)
+                    .filter(entry => (entry !== voiceStock || (voiceFits && !deck.px7VoiceRecordedDisc))
                         && !ejectedTakeDisc.parkedStock.includes(entry))
                 readonly property var entries: newestFirst.filter(ref => {
                     const identity=takePort?.recordPort?.savedTakeIdentities?.[ref];
@@ -9580,7 +9725,8 @@ PanelWindow {
                 readonly property bool tapeRackTurning: carrierRoll.running
                 readonly property real carrierProjection: Math.max(.02,Math.abs(Math.cos(tapeRackAngle*Math.PI/180)))
                 function rollCarrier() {
-                    if (!glassSettled || lidRaised || closeStackPending || tapeReelBusy()) return;
+                    if (!glassSettled || lidRaised || closeStackPending || tapeReelBusy()
+                            || sideRecorderCapture.capturedVoiceOGraphBlank) return;
                     carrierRoll.start();
                 }
                 function tapeReelBusy() { return takeReel.presentationBusy || carrierRoll.running; }
@@ -9607,7 +9753,7 @@ PanelWindow {
                 readonly property real fullDiameter: Math.max(0,Math.min(deck.physicalDiscFullDiameter,Math.min(width,height)-8))
                 readonly property real discDiameter: fullDiameter*2/3
                 // Six inches / 152.4 mm on the same ruler as the 120 mm CD.
-                readonly property real voiceDiameter: deck.physicalDiscFullDiameter * (152.4 / 120)
+                readonly property real voiceDiameter: deck.px7VoiceDiameter
                 readonly property bool voiceFits: voiceDiameter > 0 && voiceDiameter <= Math.min(width,height) - 8
                 // Stock already on the desktop/Optical is not in this
                 // stack. Use the largest real stock that can sit here.
@@ -9842,7 +9988,7 @@ PanelWindow {
                             if (isImageLoaded(exchange.artwork)) {
                                 ctx.save();
                                 ctx.translate(center,center-lift);
-                                if (deck.px7TopSeat && exchange.kind === "take"
+                                if (deck.px7TopSeat && (exchange.kind === "take" || exchange.kind === "voice-o-graph-opus")
                                         && exchange.ref === takeMenu.takePort?.playbackTake)
                                     ctx.rotate(takeMenu.playbackAngle);
                                 ctx.drawImage(exchange.artwork,-d/2,-d/2,d,d);
@@ -11269,6 +11415,8 @@ PanelWindow {
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderPianoRow {
                 transport: recorderControls.item
+                miniDisc: px7MiniDisc
+                specialMediaConflict: deck.px7SpecialMediaConflict
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }
@@ -11297,6 +11445,14 @@ PanelWindow {
                 onMixerGainRequested: percent => deck.recorderMixerGain = percent
                 onMixerMuteRequested: muted => deck.recorderMixerMuted = muted
                 recordPort: sideRecorderCapture
+                voiceDiscMode: deck.px7VoiceDiscMode
+                specialMediaConflict: deck.px7SpecialMediaConflict
+                voiceRecordClaim: deck.px7VoiceRecordClaim
+                // Changing the face of the dome never changes the seated
+                // disc or interrupts previously approved local playback.
+                voicePlaybackReceipt: deck.px7TopSeat===deck.px7VoiceRecordedDisc
+                    && Math.abs((deck.px7TopSeat?.diameter || 0)-deck.px7VoiceDiameter)<.6
+                    ? deck.px7VoiceRecordedDisc : null
                 material: deck.plasticMaterial
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
@@ -11643,7 +11799,33 @@ PanelWindow {
                 Row {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
                     height: 22; spacing: 6
-                    Item { width: parent.width-parent.spacing-38; height: parent.height }
+                    GohuText {
+                        width: Math.max(0, parent.width - (opticalUsbInbox.receipt ? 143 : 44))
+                        height: parent.height
+                        text: opticalUsbInbox.receipt ? opticalUsbInbox.notice + " / " + opticalUsbInbox.receipt.name
+                            + " / " + opticalUsbInbox.receipt.bytes + " B" : opticalUsbInbox.notice
+                        textFormat: Text.PlainText
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        font.pixelSize: 8
+                        color: Colors.cyan
+                    }
+                    ActionButton {
+                        objectName: "opticalUsbVerifyReceipt"
+                        visible: !!opticalUsbInbox.receipt
+                        width: 45; height: parent.height; label: "VERIFY"
+                        contentPadding: 2; labelPixelSize: 8
+                        Accessible.name: "Verify the received USB-C MP4 without seating or playing"
+                        onTriggered: opticalUsbInbox.verify()
+                    }
+                    ActionButton {
+                        objectName: "opticalUsbClearReceipt"
+                        visible: !!opticalUsbInbox.receipt
+                        width: 42; height: parent.height; label: "CLEAR"
+                        contentPadding: 2; labelPixelSize: 8
+                        Accessible.name: "Remove the private received USB-C copy"
+                        onTriggered: opticalUsbInbox.clear()
+                    }
                     ActionButton {
                         id: opticalDvdKey
                         objectName: "mediaDeckOpticalSeatDvd"
@@ -12143,16 +12325,35 @@ PanelWindow {
             font.pixelSize: 11
             elide: Text.ElideRight
         }
-        MediaDeckTrayWifiAntenna {
-            id: contextWifiAntenna
+        GohuText {
             parent: contextTrayChassis
-            x: parent.width - width - 11
-            y: 3
-            width: Math.min(94, Math.max(0, parent.width - contextTrayTitle.x - contextTrayTitle.width - 21))
-            height: 20
-            visible: width >= 64
-            controlsReady: deck.menuOpen && contextTrayMotion.ready
-            material: deck.plasticMaterial
+            x: Math.max(contextTrayTitle.x + contextTrayTitle.width + 5, parent.width - width - 11)
+            y: 4
+            width: 59
+            height: 19
+            visible: x + width <= parent.width - 7
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight
+            text: contextWifiAntenna.label
+            font.pixelSize: 8
+            color: contextWifiAntenna.requestFailed ? Colors.orange
+                : contextWifiAntenna.powered ? Colors.cyan : "#898390"
+        }
+        HiFiJackFixedCollar {
+            id: trayPatchIn
+            parent: contextTrayChassis
+            objectName: "mediaDeckTrayAudioIn"
+            // Reserve the drop zone below the Tray, not above its screen-edge header.
+            x: trayVolume.x + (trayVolume.width - width) / 2
+            y: parent.height - height - 1
+            width: 14
+            portScale: deck.sharedJackScale * .7
+            levelLight: trayAudio.active ? "live" : "idle"
+            visible: trayAudio.presented && trayVolume.visible
+                && x >= deck.contextTrayCornerCut
+                && y >= trayVolume.y + trayVolume.height
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Tray stereo audio input (PX-6 Main Mix)"
         }
         ActionButton {
             id: contextSourceKey
@@ -12235,28 +12436,37 @@ PanelWindow {
             }
         }
         Item {
+            id: trayVolume
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
             x: 11; y: contextSourceKey.y + 2
             width: Math.min(65, Math.max(0, contextPictureSettings.x - x - 6)); height: 30
             visible: width >= 26
-            Accessible.role: Accessible.Slider
-            Accessible.name: "Tray volume"
-            Accessible.description: "No tray audio route"
-            enabled: false
-            GohuText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "VOL"; font.pixelSize: 7; color: "#93869c"
+            ActionButton {
+                objectName: "mediaDeckTrayAudioOutput"
+                x: 0; width: parent.width; height: 12
+                label: trayAudio.active ? "VOL" : trayAudio.eligibleSource ? "OUTPUT" : "VOL"
+                labelPixelSize: 7; contentPadding: 0
+                plasticMaterial: deck.plasticMaterial
+                accentColor: trayAudio.active ? Colors.cyan : "#93869c"
+                interactive: !!trayAudio.eligibleSource
+                Accessible.name: "Choose separate Tray audio output"
+                Accessible.description: trayAudio.status
+                Accessible.onPressAction: if (interactive) trayAudio.togglePicker()
+                onTriggered: trayAudio.togglePicker()
             }
             SelectorSlider {
-                y: 9; width: parent.width; height: 17
+                objectName: "mediaDeckTrayAudioVolumeFader"
+                y: 13; width: parent.width; height: 17
                 selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
                 insetPlastic: deck.plasticMaterial
-                enabledSlider: false; currentValue: 0
-                opacity: .58
-                minimumValue: 0; maximumValue: 100; valueStep: 10
+                enabledSlider: trayAudio.active; currentValue: trayAudio.gain
+                onValueRequested: level => trayAudio.setGain(level)
+                opacity: trayAudio.active ? 1 : .58
+                minimumValue: 0; maximumValue: 100; valueStep: 5
                 showIndexReadout: false
-                Accessible.ignored: true
+                Accessible.name: "Tray volume"
+                Accessible.description: trayAudio.status
             }
         }
         ActionButton {
@@ -12337,6 +12547,48 @@ PanelWindow {
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
+            }
+            Rectangle {
+                objectName: "mediaDeckTrayAudioOutputPage"
+                anchors.fill: parent
+                visible: trayAudio.choosing
+                z: 9
+                color: "#100b19"
+                MouseArea { anchors.fill: parent }
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 4
+                    HiFiScreenText {
+                        width: parent.width
+                        text: "TRAY AUDIO / SEPARATE OUTPUT"
+                        color: Colors.cyan; font.pixelSize: 8
+                    }
+                    ListView {
+                        width: parent.width
+                        height: Math.max(0,parent.height - 43)
+                        clip: true
+                        model: trayAudio.outputs
+                        delegate: ActionButton {
+                            required property var modelData
+                            label: modelData.name
+                            width: ListView.view.width
+                            height: 20
+                            onTriggered: trayAudio.choose(modelData)
+                        }
+                        HiFiScreenText {
+                            visible: !trayAudio.outputs.length
+                            text: "NO SEPARATE OUTPUT AVAILABLE"
+                            font.pixelSize: 8; color: Colors.orange
+                        }
+                    }
+                    ActionButton {
+                        label: "DISCONNECT"
+                        width: parent.width; height: 18
+                        interactive: !!trayAudio.outputSerial
+                        onTriggered: { trayAudio.disconnect(); trayAudio.choosing = false; }
+                    }
+                }
             }
             Rectangle {
                 objectName: "mediaDeckTrayPictureSettingsPage"
@@ -12465,6 +12717,29 @@ PanelWindow {
         }
     }
 
+    MediaDeckTrayWifiAntenna {
+        id: contextWifiAntenna
+        readonly property var nativeOwner: deck.contextNativeOwner
+        readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
+        readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
+        readonly property real openerY: deck.contextTrayOpenerY - hostTop
+        // Put the hardware above the left selector rail when there is room.
+        // On a short rail, snug it above the source tabs, below the opener.
+        readonly property real station: openerY >= 12 + height + 2 ? 12
+            : Math.max(12, openerY + deck.contextSwitchCtlHeight + 2)
+        readonly property real nextKeyY: deck.contextSwitchY(0) - hostTop
+        readonly property bool clearOfRail: station + height <=
+            (station < openerY ? openerY - 2 : nextKeyY - 2)
+        parent: nativeOwner?.shadowHost ?? deck.contentItem
+        x: wall - width
+        y: hostTop + station
+        width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
+        height: deck.contextTrayAntennaHeight
+        visible: deck.menuOpen && contextTrayMotion.ready
+            && width >= 20 && clearOfRail && station + height <= deck.contextTrayShellHeight
+        controlsReady: visible && (nativeOwner || !deck.contextTrayDetached)
+        z: nativeOwner ? -.1 : deckFrame.z + .1
+    }
     MouseArea {
         id: contextTrayOpener
         objectName: "mediaDeckContextTrayOpener"

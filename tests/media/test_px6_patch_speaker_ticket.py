@@ -11,7 +11,7 @@ bridge = importlib.import_module("px6_patch_input")
 
 class SpeakerTicket(unittest.TestCase):
     def test_wrongSelectedSpeakerAndOldPatchStreamStopBeforeLinkPlanning(self):
-        producer = Mock(node_id=33)
+        producer = Mock(node_id=33, local_speaker_serial="196")
         manifest = {"output":"112", "strips":{"patch":{"id":41,"serial":"81"}}}
         with patch.object(bridge,"resolve_output",return_value=producer), \
                 patch.object(bridge,"secure_read",return_value=json.dumps(manifest)), \
@@ -20,6 +20,12 @@ class SpeakerTicket(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"SPEAKER CHANGED"):
                     bridge.plan([], "optical:line-out", "a"*32, stale)
             sink.assert_not_called()
+            # A valid ticket cannot bypass the AUX separation already in main.
+            producer.local_speaker_serial = "112"
+            with self.assertRaisesRegex(ValueError,"REQUIRE DIFFERENT SPEAKERS"):
+                bridge.plan([], "hifi:line-out", "a"*32, [41,"81","112"])
+            sink.assert_not_called()
+            producer.local_speaker_serial = "196"
             # A matching ticket proceeds to the normal ownership/graph checks.
             with self.assertRaises(KeyError):
                 bridge.plan([], "optical:line-out", "a"*32, [41,"81","112"])

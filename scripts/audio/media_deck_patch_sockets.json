@@ -115,6 +115,12 @@
       "label": "PX-6 post-fader Main Mix Out"
     },
     {
+      "id": "tray:audio-in",
+      "direction": "in",
+      "signal": "stereo",
+      "label": "Control Tray audio input"
+    },
+    {
       "id": "px7:patch-1",
       "direction": "in",
       "signal": "stereo",

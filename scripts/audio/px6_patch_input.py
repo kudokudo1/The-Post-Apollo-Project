@@ -30,7 +30,7 @@ class Route:
 def plan(entries, port, epoch, expected_speaker=None):
     if port == DESTINATION:
         raise ValueError("PATCH IN CANNOT FEED ITS OWN MIX")
-    producer = resolve_output(entries, port, epoch)
+    producer = resolve_output(entries, port, epoch, for_px6_patch=True)
     mix = json.loads(secure_read(owner_manifest(DESTINATION)))
     output = mix["output"]
     if not isinstance(output, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", output):
@@ -39,6 +39,8 @@ def plan(entries, port, epoch, expected_speaker=None):
         strip = mix["strips"]["patch"]
         if expected_speaker != [strip["id"], strip["serial"], output]:
             raise ValueError("PATCH IN SPEAKER CHANGED")
+    if producer.local_speaker_serial == output:
+        raise ValueError("HI-FI AUX AND PX-6 REQUIRE DIFFERENT SPEAKERS")
     exact_sink(entries, int(output), fixture=os.environ.get("PA_PATCHBAY_PRIVATE") == "1")
     consumer = resolve_output(entries, DESTINATION, mix["audioOutputs"][DESTINATION]["epoch"])
     target = mix["inputs"]["patch"]

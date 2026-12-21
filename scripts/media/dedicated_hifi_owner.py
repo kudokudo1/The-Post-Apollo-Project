@@ -448,7 +448,11 @@ def exited(pidfd: int) -> bool:
 
 OPTICAL_BUS = "post-apollo-hifi-optical-line-out"
 
-def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False, *, optical=False, recorder_root=None) -> None:
+def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False, *, optical=False, recorder_root=None, use_speaker_aux=False) -> None:
+    if use_speaker_aux and (guarded_radio or use_deck_out or use_px6_lib or optical or recorder_root is not None
+                            or not name or serial is None):
+        raise RuntimeError("Choose only the explicit Library speaker/AUX mode and one exact speaker")
+    speaker_selection = (name, serial) if use_speaker_aux else None
     if optical and (guarded_radio or use_deck_out or use_px6_lib or name is not None or serial is not None):
         raise RuntimeError("Optical Line Out is isolated and cannot target another output")
     if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
@@ -469,25 +473,33 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                 "PIPEWIRE_RUNTIME_DIR": str(root), "PIPEWIRE_REMOTE": "pipewire-0",
                 "LC_ALL": "C.UTF-8"}
         graph = Graph(base)
-        with pin_graph(runtime, root) as pidfd, (deck_bus(graph, bus_name=OPTICAL_BUS if optical else DECK_OUT)
-                           if optical or use_deck_out or use_px6_lib else nullcontext()) as provision:
+        bus_name = (OPTICAL_BUS if optical else "post-apollo-hifi-library-speaker-source"
+                    if use_speaker_aux else DECK_OUT)
+        with pin_graph(runtime, root) as pidfd, (deck_bus(graph, bus_name=bus_name)
+                           if optical or use_deck_out or use_px6_lib or use_speaker_aux else nullcontext()) as provision:
+            if speaker_selection:
+                selected_sink(base,*speaker_selection)
             bridge = None
             if use_px6_lib:
                 from hifi_library_px6 import LibrarySpeakerBridge, LibraryPx6Patch
                 bridge = LibrarySpeakerBridge(runtime)
                 bridge.verify_output(graph.snapshot())
             if provision:
-                name, serial = (OPTICAL_BUS if optical else DECK_OUT), graph_serial(provision[0])
+                name, serial = bus_name, graph_serial(provision[0])
             selected_sink(base, name, serial)
             config.write_text(dedicated_config(root, target=name, music=music, output_name=output_name), encoding="utf-8")
             config.chmod(0o600)
             mpd = subprocess.Popen([str(MPD), "--no-daemon", str(config)],
                 env=strict_mpd_env(root, serial, base, output_name=output_name), stdin=subprocess.DEVNULL)
             relay = RadioStreamRelay() if guarded_radio else None
-            deck_out = None
+            deck_out = speaker_aux = None
             try:
+                if speaker_selection:
+                    from hifi_speaker_aux_feed import SpeakerAuxFeed
+                    speaker_aux = SpeakerAuxFeed(graph,provision,mpd,speaker_name=speaker_selection[0],
+                        speaker_serial=speaker_selection[1],manifest=destination.with_suffix(".aux-audio.json"))
                 deck_out = (LibraryPx6Patch(graph, *provision, mpd, speaker_bridge=bridge) if bridge is not None
-                            else LibraryDeckOut(graph, *provision, mpd) if provision and not optical else None)
+                            else LibraryDeckOut(graph, *provision, mpd) if provision and not optical and not use_speaker_aux else None)
                 for _ in range(100):
                     if exited(pidfd) or mpd.poll() is not None:
                         raise RuntimeError("Dedicated daemon or PipeWire stopped")
@@ -520,6 +532,8 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                             controller.tick_optical_take()
                             if deck_out:
                                 deck_out.tick()
+                            if speaker_aux:
+                                speaker_aux.tick()
                     finally:
                         try:
                             if owned_socket(destination) == identity:
@@ -527,6 +541,8 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                         except FileNotFoundError:
                             pass
             finally:
+                if speaker_aux:
+                    speaker_aux.close()
                 if deck_out:
                     deck_out.unpatch()
                 if relay is not None:
@@ -549,6 +565,8 @@ def main() -> int:
     parser.add_argument("--deck-out", action="store_true", help="Explicit opt-in: start local Library into a silent private Deck Out bus")
     parser.add_argument("--px6-lib", action="store_true", help="Explicit opt-in: dedicated Library through Receiver into PX-6 LIB")
     parser.add_argument("--recorder-take-root", type=Path)
+    parser.add_argument("--speaker-aux", action="store_true",
+                        help="Explicit isolated Library speaker mode, still requires exact --sink-node and --sink-serial")
     parser.add_argument("--optical-line-out", action="store_true",
                         help="Explicit opt-in: separate local Optical player, silent line out only")
     parser.add_argument("--sink-node", help="Exact current PipeWire output node.name")
@@ -556,7 +574,7 @@ def main() -> int:
     args = parser.parse_args()
     if not args.run:
         parser.error("requires explicit --run; does not start with the shell")
-    if args.deck_out and args.px6_lib:
+    if sum((args.deck_out, args.px6_lib, args.speaker_aux, args.optical_line_out)) > 1:
         parser.error("Choose only one Library patch mode")
     if (args.deck_out or args.px6_lib) and (args.guarded_deck_radio or args.sink_node is not None or args.sink_serial is not None):
         parser.error("Deck Out is Library-only and cannot also target an ordinary output")
@@ -568,7 +586,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib, optical=args.optical_line_out, recorder_root=args.recorder_take_root)
+        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib, optical=args.optical_line_out, recorder_root=args.recorder_take_root, use_speaker_aux=args.speaker_aux)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

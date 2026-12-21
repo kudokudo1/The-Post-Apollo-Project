@@ -27,6 +27,14 @@ Item {
     property bool dvdAvailable: false
     property string dvdFeedback: ""
     signal dvdRequested(var row)
+    property bool usbConnected: false
+    property bool usbAvailable: false
+    property string usbFeedback: ""
+    signal usbRequested(var row)
+    readonly property bool canSendUsb: !filesView && usbAvailable && !scanning && !!selectedEntry
+        && /\.mp4$/i.test(selectedEntry.name) && selectedEntry.sizeBytes >= 12
+        && selectedEntry.sizeBytes <= 268435456 && !!selectedEntry.identity && !!selectedEntry.modifiedExact
+        && [homePath,homePath+"/Music",homePath+"/Videos"].includes(currentPath)
     readonly property bool canSetOutDvd: !filesView && dvdAvailable && !scanning && !!selectedEntry
         && /\.mp4$/i.test(selectedEntry.name)
     required property var fileProvider
@@ -47,7 +55,7 @@ Item {
         && !/\.desktop$/i.test(selectedEntry.name)
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || (rows.length + " ITEMS")) : (dvdFeedback || (rows.length + " MEDIA ITEMS"))
+        : filesView ? (fileFeedback || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || (rows.length + " MEDIA ITEMS"))
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: { selectedPath = ""; fileFeedback = ""; }
@@ -599,6 +607,13 @@ Item {
                         accessibleLabel: "Set the selected MP4 out as a DVD to drag onto Optical"
                         available: root.canSetOutDvd
                         onTriggered: root.dvdRequested(root.selectedEntry)
+                    }
+                    HardwareKey {
+                        visible: !root.filesView && root.usbConnected
+                        objectName: "shelfSendOpticalUsb"; label: "SEND USB"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
+                        available: root.canSendUsb
+                        onTriggered: root.usbRequested(root.selectedEntry)
                     }
                     HardwareKey {
                         visible: root.filesView

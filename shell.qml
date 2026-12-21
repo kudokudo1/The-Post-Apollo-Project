@@ -2586,6 +2586,9 @@ PanelWindow {
     ShelfW {
         id: shelfWindow
         onShelfDvdRequested: request => sharedMediaDock.setOutShelfDvd(request)
+        opticalUsbLink: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbLink
+        opticalUsbAvailable: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbAvailable
+        onShelfUsbRequested: request => sharedMediaDock.systemMonitorDeck.receiveShelfUsb(request)
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: shelfWindow

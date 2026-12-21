@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckBackLegend.js" as BackLegend
 import "../components"
 import "../components/PrismArtwork.js" as PrismArtwork
 
@@ -86,6 +87,12 @@ Item {
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
         keyName:"A"; x: pad.sizeLane + 5; y: 32; width: 42; height: width
+        showLabel: false
+        MediaDeckActionFaceGlyph {
+            objectName: "mediaDeckSelectStarEngraving"
+            cap: selectKey
+            symbol: "four-point-star"
+        }
         available: pad.canConfirm
         Accessible.name: available ? (pad.compassOpen ? "A: open selected tray shortcut" : "A: " + pad.page.traySelectedAction.label) : "A: select a tray action with the stick"
         onClicked: pad.confirm()
@@ -95,6 +102,9 @@ Item {
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
         keyName:"B"; x: pad.sizeLane + 51; y: 49; width: 33; height: width
+        label: BackLegend.glyph
+        labelPixelSize: BackLegend.pixelSize(width)
+        labelCenterOffsetY: BackLegend.opticalInset(width,labelPixelSize)
         available: pad.enabled && pad.backAvailable
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
         onClicked: pad.back()

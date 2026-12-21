@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckBackLegend.js" as BackLegend
 import "../components"
 
 // Physical-style browser controls. Search entry and media actions live
@@ -836,8 +837,19 @@ Item {
                         width: selectKey ? faceCluster.selectSize + faceCluster.selectCapGrowth : backKey ? faceCluster.keySize
                             : beanFacesLeft ? faceCluster.beanHeight : faceCluster.beanWidth
                         height: beanMoldedFace ? (beanFacesLeft ? faceCluster.beanWidth : faceCluster.beanHeight) : width
-                        label: modelData.key
+                        label: backKey ? BackLegend.glyph : modelData.key
+                        showLabel: !selectKey
+                        Loader {
+                            anchors.fill: parent
+                            active: physicalFace.selectKey
+                            sourceComponent: MediaDeckActionFaceGlyph {
+                                objectName: "mediaDeckSelectStarEngraving"
+                                cap: physicalFace
+                                symbol: "four-point-star"
+                            }
+                        }
                         labelCenterOffsetX: beanFacesLeft ? 1.5 : 0
+                        labelCenterOffsetY: backKey ? BackLegend.opticalInset(width,labelPixelSize) : 0
                         idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
                         idleForegroundColor: selectKey ? Qt.lighter(Colors.green, 1.35)
@@ -845,7 +857,7 @@ Item {
                         keepAvailableLabelInks: circularMoldedFace
                         contentGlowIdleOpacity: circularMoldedFace ? 0.61 : VisualLanguage.actionContentIdleOpacity
                         contentGlowHoverOpacity: circularMoldedFace ? 0.78 : VisualLanguage.actionContentHoverOpacity
-                        labelPixelSize: selectKey ? 16 : 13
+                        labelPixelSize: selectKey ? 16 : backKey ? BackLegend.pixelSize(width) : 13
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)
                         activeFocusOnTab: available || activeFocus

@@ -2521,7 +2521,7 @@ PanelWindow {
     readonly property real deckUsableHeight: Math.max(0,
         shadowOutputHeight - Math.max(0, desktopTopReservation))
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
-    readonly property int closeTopTabDepth: 8
+    readonly property int closeTopTabDepth: 10
     readonly property int effectivePanelTop: Math.max(panelTopMargin, closeTopTabDepth)
     readonly property int castTop: Math.max(closeTopTabDepth, Math.min(14, panelTopMargin))
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
@@ -13109,7 +13109,7 @@ PanelWindow {
             readonly property bool actionPressed: !!parent?.actionPressed
             Item {
                 width: tab.height
-                height: tab.width
+                height: Math.min(38, tab.width)
                 anchors.centerIn: parent
                 rotation: 90
                 Item {
@@ -13146,21 +13146,21 @@ PanelWindow {
         height: bottomMounted ? opener.width : opener.height
         x: opener.capInset ? Math.min(travelInset, overhang) : 0
         radius: 3
-        color: powerCloseStyle && openInk ? Colors.black
+        color: powerCloseStyle ? (openInk ? Colors.black : "#8e3038")
             : openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
         border.color: powerCloseStyle && (openInk || hoverAccent) ? Qt.alpha(Colors.red, .68)
             : openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: cap.powerCloseStyle && cap.openInk ? Colors.black
+                color: cap.powerCloseStyle ? (cap.openInk ? Colors.black : "#a74149")
                     : cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterLight, .85)
                                    : deck.recorderPlatterLight
             }
             GradientStop { position: .55; color: cap.color }
             GradientStop {
                 position: 1
-                color: cap.powerCloseStyle && cap.openInk ? Colors.black
+                color: cap.powerCloseStyle ? (cap.openInk ? Colors.black : "#642128")
                     : cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterShade, .70)
                                    : deck.recorderPlatterShade
             }
@@ -13197,15 +13197,15 @@ PanelWindow {
             height: cap.powerCloseStyle ? Math.max(0,parent.height - 14)
                 : cap.bottomMounted ? Math.min(48, parent.height - 8) : parent.height - 8
             radius: .5
-            color: !cap.opener.enabled ? deck.recorderPlatterLip
-                : cap.powerCloseStyle ? (cap.openInk ? Colors.black : Colors.red)
+            color: cap.powerCloseStyle ? (cap.openInk ? "#131013" : "#350e15")
+                : !cap.opener.enabled ? deck.recorderPlatterLip
                 : cap.opener.capInset ? Colors.magenta
                 : cap.opener.containsMouse ? deck.externalHoverOrange : Colors.cyan
             opacity: !cap.opener.enabled ? .4 : cap.openInk ? 1 : .95
             HeldOpenerNotchGlow {
                 objectName: cap.faceId + "NotchGlow"
                 pressTint: cap.powerCloseStyle ? Colors.red : Colors.magenta
-                visible: cap.openInk || (cap.powerCloseStyle && cap.hoverAccent)
+                visible: !cap.powerCloseStyle && cap.openInk
             }
         }
     }

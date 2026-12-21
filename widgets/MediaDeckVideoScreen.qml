@@ -16,6 +16,38 @@ Item {
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
     readonly property bool starting: worker.running
     readonly property alias videoSurface: surface
+    readonly property alias videoAperture: aperture
+    property Item adjacentAperture: null
+    // A GPU scene texture can be sampled by both apertures without adding
+    // another player or clock. The software scene graph uses the normal view.
+    readonly property rect adjacentRect: {
+        if (!adjacentAperture || !visible || !selected || !media
+                || GraphicsInfo.api === GraphicsInfo.Software)
+            return Qt.rect(0,0,0,0);
+        function trackPosition(item) {
+            // mapToItem alone does not bind to ancestor geometry.
+            for (let part=item; part; part=part.parent) {
+                const observed = part.x + part.y + part.width + part.height;
+                if (!Number.isFinite(observed)) return false;
+            }
+            return true;
+        }
+        if (!trackPosition(aperture) || !trackPosition(adjacentAperture))
+            return Qt.rect(0,0,0,0);
+        const relative = adjacentAperture.mapToItem(aperture,0,0);
+        const x = Math.round(relative.x), y = Math.round(relative.y);
+        const w = adjacentAperture.width, h = adjacentAperture.height;
+        // Require a real gap and shared scanlines. A tucked or overlapping
+        // fallback tray should not change the main video camera.
+        return w > 0 && h > 0 && x+w < 0 && y < aperture.height && y+h > 0
+            ? Qt.rect(x,y,w,h) : Qt.rect(0,0,0,0);
+    }
+    readonly property bool spanning: adjacentRect.width > 0
+    readonly property real spanLeft: spanning ? adjacentRect.x : 0
+    readonly property real spanTop: spanning ? Math.min(0,adjacentRect.y) : 0
+    readonly property rect traySourceRect: Qt.rect(adjacentRect.x-spanLeft,adjacentRect.y-spanTop,
+        adjacentRect.width,adjacentRect.height)
+    readonly property Item spanSource: spanning ? surface : null
 
     function dismiss() {
         epoch++;
@@ -103,13 +135,30 @@ Item {
         }
     }
     Rectangle {
+        id: aperture
         anchors.fill: parent
         anchors.topMargin: 22
         anchors.bottomMargin: 20
         visible: preview.selected
         color: "#08060a"
         clip: true
-        VideoOutput { id: surface; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectFit }
+        VideoOutput {
+            id: surface
+            width: aperture.width-preview.spanLeft
+            height: preview.spanning
+                ? Math.max(aperture.height,preview.adjacentRect.y+preview.adjacentRect.height)-preview.spanTop
+                : aperture.height
+            fillMode: preview.spanning ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+        }
+        Loader {
+            anchors.fill: parent
+            active: preview.spanning
+            sourceComponent: ShaderEffectSource {
+                sourceItem: preview.spanSource
+                sourceRect: Qt.rect(-preview.spanLeft,-preview.spanTop,aperture.width,aperture.height)
+                hideSource: true
+            }
+        }
     }
     Text {
         x: 2; width: parent.width - 4; height: 18; y: 2

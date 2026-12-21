@@ -2805,20 +2805,23 @@ PanelWindow {
         && (contextTrayManualOpen || (deckFrame.managedChrome.item?.contextualMenuOpen ?? false))
     readonly property bool contextTrayDetachAvailable: menuOpen && pxNativeDetachAvailable
         && contextTrayOutside && !!nativeDockGuideFit(sideMixerGap,contextTray.height)
-    readonly property real contextSwitchRestTop: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
-        + cassetteSection.contentItem.y + (cassetteLegacyLabelMetric.implicitHeight - rightSidePanelKey.height) / 2)
-    // The cassette provides the tucked anchor only. Once exposed, keep
-    // the switch bank on the tray's own rail, not on the Receiver layout.
-    readonly property real contextSwitchLocalTop: Math.max(0,
-        Math.min(40, contextTrayShellHeight - (3 * rightSidePanelKey.height + 10) - 4))
-    readonly property real contextSwitchTop: {
-        const target = contextTray.y + contextSwitchLocalTop;
-        return Math.round(contextSwitchRestTop
-            + (target - contextSwitchRestTop) * contextTrayMotion.progress);
-    }
-    function contextSwitchY(offset) {
-        return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchLocalTop
-                                   : contextSwitchTop) + offset;
+    // Four physical caps, one rail carved into the tray's left edge.
+    // Keep the same origin under the two bevels even while the crop
+    // slides, the Receiver folds, or the real tray gets reparented.
+    readonly property int contextTrayCornerCut: 9
+    readonly property int contextSwitchInset: contextTrayCornerCut + 4
+    readonly property int contextSwitchGap: 5
+    readonly property real contextSwitchScale: Math.max(0, Math.min(1,
+        (contextTrayShellHeight - 2 * contextSwitchInset - 3 * contextSwitchGap) / (30 + 3 * 42)))
+    readonly property int contextSwitchCtlHeight: Math.floor(30 * contextSwitchScale)
+    readonly property int contextSwitchCapHeight: Math.floor(42 * contextSwitchScale)
+    readonly property bool contextSwitchRailFits: contextSwitchCtlHeight >= 16 && contextSwitchCapHeight >= 22
+    readonly property int contextSwitchRailHeight: contextSwitchCtlHeight + 3 * (contextSwitchGap + contextSwitchCapHeight)
+    function contextSwitchY(index) {
+        const trayY = contextNativeOwner ? contextNativeOwner.faceTop : contextTray.y;
+        const offset = index < 0 ? 0
+            : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
+        return trayY + contextSwitchInset + offset;
     }
     readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
@@ -4695,8 +4698,8 @@ PanelWindow {
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: Qt.rect(leftBand - deck.sideKeyOverhang, moveGrip.y,
                 moveGrip.x + moveGrip.width - (leftBand - deck.sideKeyOverhang),
-                Math.max(moveGrip.height, faceTop + deck.contextSwitchTop - contextTray.y
-                    + 2 * (rightSidePanelKey.height + 5) + receiverBayKey.height - moveGrip.y))
+                Math.max(moveGrip.height, faceTop + deck.contextSwitchInset
+                    + deck.contextSwitchRailHeight - moveGrip.y))
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey].map(
                 item => item.enabled && item.parent === shadowHost
                     ? Qt.rect(item.x,item.y,deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
@@ -9329,12 +9332,12 @@ PanelWindow {
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
         x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
             : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(rightSidePanelKey.height + 5)
+        y: deck.contextSwitchY(1)
         width: deck.sideKeyOverhang + 4
-        height: 42
+        height: deck.contextSwitchCapHeight
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
         containmentMask: Item { width: deck.sideKeyOverhang; height: sideMixerKey.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
         enabled: visible && deck.sideMixerCanOpen
         activeFocusOnTab: enabled
         hoverEnabled: enabled
@@ -9369,12 +9372,12 @@ PanelWindow {
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
         x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
             : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(2 * (rightSidePanelKey.height + 5))
+        y: deck.contextSwitchY(2)
         width: deck.sideKeyOverhang + 4
-        height: 42
+        height: deck.contextSwitchCapHeight
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
         containmentMask: Item { width: deck.sideKeyOverhang; height: receiverBayKey.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
         enabled: visible && deck.receiverPreferredHeight > 0
         activeFocusOnTab: enabled
         hoverEnabled: enabled
@@ -9406,20 +9409,12 @@ PanelWindow {
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
         x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
             : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        // Retain the original nameplate baseline independently of the
-        // right-hand status text and independent of the receiver reveal.
-        GohuText {
-            id: cassetteLegacyLabelMetric
-            visible: false
-            text: "CASSETTE BAY"
-            font.pixelSize: 16
-        }
         y: deck.contextSwitchY(0)
         width: deck.sideKeyOverhang + 4
-        height: 42
+        height: deck.contextSwitchCapHeight
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
         containmentMask: Item { width: deck.sideKeyOverhang; height: rightSidePanelKey.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
         enabled: deck.rightSidePanelCanOpen
         activeFocusOnTab: enabled
         hoverEnabled: enabled
@@ -9634,7 +9629,7 @@ PanelWindow {
             objectName: "mediaDeckContextTrayChassis"
             width: deck.contextTrayShellWidth
             height: deck.contextTrayShellHeight
-            straightCornerCut: 9
+            straightCornerCut: deck.contextTrayCornerCut
             stableGrainHeight: height
             plastic: deck.housingMaterial.base
             plasticEdge: deck.housingMaterial.edge
@@ -9876,13 +9871,13 @@ PanelWindow {
         id: contextTrayOpener
         objectName: "mediaDeckContextTrayOpener"
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
-        width: deck.sideKeyOverhang + 4; height: 30
+        width: deck.sideKeyOverhang + 4; height: deck.contextSwitchCtlHeight
         x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
             : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(-35)
+        y: deck.contextSwitchY(-1)
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
         containmentMask: Item { width: deck.sideKeyOverhang; height: contextTrayOpener.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton | (deck.contextTrayDetachAvailable || deck.contextTrayDetached ? Qt.RightButton : Qt.NoButton)
         cursorShape: Qt.PointingHandCursor

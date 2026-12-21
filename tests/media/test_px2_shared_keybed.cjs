@@ -1,0 +1,36 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const read = name => fs.readFileSync(path.join(__dirname,"../../widgets",name),"utf8");
+const deck = read("MediaDeckW.qml");
+const keybed = read("MediaDeckKeyboardPreview.qml");
+const px2 = read("MediaDeckPx2Preview.qml");
+const shape = vm.runInNewContext(read("MediaDeckInstrumentShape.js").replace(/^\.pragma library\n/,"")+"\n({deckWidth,caseWidth,leverWidth})");
+assert.equal((px2.match(/MediaDeckKeyboardPreview\s*\{/g)||[]).length,1);
+assert.match(px2,/modelMark: "PX\/\/2"/);
+assert.match(keybed,/property string modelMark: "PX\/\/1"/);
+assert.match(keybed,/text: bed.modelMark/);
+assert.match(keybed,/readonly property int whiteCount: 14/);
+assert.doesNotMatch(px2,/modes|tracks|ControlBank|AnodizedFace/);
+const bodyExpr = px2.match(/width: (panel\.width[^\n]+)/)[1];
+for (const extent of [400,576,810,1110]) {
+    const scale = extent/shape.deckWidth;
+    const panel = {width: shape.caseWidth*scale};
+    const keyWidth=vm.runInNewContext(bodyExpr,{panel,InstrumentShape:shape});
+    assert.ok(Math.abs(keyWidth-extent)<1e-8);
+    assert.ok(Math.abs(panel.width+keyWidth*(shape.leverWidth-shape.caseWidth)/shape.deckWidth-shape.leverWidth*scale)<1e-8);
+}
+assert.match(deck,/id: px2LeverInput[\s\S]*?instrument: px2Panel/);
+assert.match(deck,/extraInput: owned && px2LeverInput.enabled/);
+assert.match(deck,/idealPx2Left \+ px2PaintedWithLever <= shadowOutputWidth/);
+assert.match(deck,/px2Showing && !px2Detached \? Math.ceil\(px2PanelLeft \+ px2PaintedWithLever\)/);
+console.log("PASS PX-1/PX-2 shared note bed, model variants, case and lever geometry, docked and detached input wiring.");
+const note = keybed.slice(keybed.indexOf("component KeyCap: DeckButton"));
+assert.match(note,/softRise: true/);
+assert.match(note,/mediaDeckKeyboardNoteCollar/);
+assert.match(note,/key.accidental\s*\? Qt.tint\(bed.shell.recess,Qt.alpha\(Colors.magenta,.38\)\)\s*: bed.shell.base/);
+assert.match(note,/keyTravel: 4/);
+assert.match(note,/key.held \? Colors.magenta : key.hovered \? Colors.orange/);
+assert.ok(note.indexOf("MoldedShoulder {") < note.indexOf('objectName: "mediaDeckKeyboardNoteCollar"'));
+console.log("PASS molded natural key and inset accidental share the plastic shoulder without changing travel.");

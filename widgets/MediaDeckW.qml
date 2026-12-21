@@ -7229,6 +7229,55 @@ PanelWindow {
     }
 
 
+    component RecorderLidCapPointer: MouseArea {
+        id: capHit
+        required property Item lidOwner
+        pressAndHoldInterval: 650
+        property point grabStart: Qt.point(0,0)
+        property bool latchCanceled: false
+        property bool latchHandled: false
+        containmentMask: QtObject {
+            function contains(point: point): bool {
+                const x=(2*point.x/capHit.width)-1, y=(2*point.y/capHit.height)-1;
+                return x*x+y*y<=1;
+            }
+        }
+        hoverEnabled: true
+        activeFocusOnTab: enabled
+        Accessible.role: Accessible.Button
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        property string ejectEntry: ""
+        onPressed: mouse => {
+            grabStart=Qt.point(mouse.x,mouse.y);
+            latchCanceled=false;
+            latchHandled=false;
+            if (mouse.button === Qt.RightButton) ejectEntry = lidOwner.frontEntry;
+        }
+        onPositionChanged: mouse => {
+            if (pressed && Math.hypot(mouse.x-grabStart.x,mouse.y-grabStart.y)>5)
+                latchCanceled=true;
+        }
+        onPressAndHold: mouse => {
+            if (mouse.button!==Qt.LeftButton || latchCanceled || !lidOwner.glassSettled) {
+                mouse.accepted=false;
+                return;
+            }
+            latchHandled=true;
+            lidOwner.toggleLidFromCap();
+        }
+        onCanceled: {ejectEntry="";latchCanceled=true;}
+        Accessible.name: "Back to the PX-7 reel"
+        Accessible.onPressAction: lidOwner.closeMenu()
+        Keys.onReturnPressed: lidOwner.closeMenu()
+        Keys.onSpacePressed: lidOwner.closeMenu()
+        onClicked: mouse => {
+            if (mouse.button===Qt.RightButton) {
+                lidOwner.ejectFront(ejectEntry);
+                ejectEntry="";
+            } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
+        }
+    }
+
     component DeckSidePanelFace: Item {
         id: moduleFace
         readonly property var channelSurface: px6ChannelLoader.item
@@ -8150,7 +8199,9 @@ PanelWindow {
             property real faceSplit: 0
             property real domeRise: 1
             property bool ownsEntrance: false
-            readonly property bool presentationBusy: splitCover.running || raiseDome.running || joinCover.running
+            readonly property bool presentationBusy: splitCover.running || raiseDome.running
+                || lowerDome.running || joinCover.running
+            readonly property real wellRadius: Math.max(0,width/2-4)
             readonly property real enclosedDomeDrop: (1-domeRise)*12
             readonly property real enclosedDomeScale: 1-(1-domeRise)*.115
             onFaceSplitChanged: requestPaint()
@@ -8160,19 +8211,26 @@ PanelWindow {
                 domeRise = 0;
                 splitCover.start();
             }
+            function lowerStack() {
+                if (presentationBusy || !deck.recorderTakeBrowserOpen || !deck.recorderControlsReady) return;
+                ownsEntrance=true;
+                faceSplit=1;
+                lowerDome.start();
+            }
             Connections {
                 target: deck
                 function onRecorderTakeBrowserOpenChanged() {
                     if (!deck.recorderTakeBrowserOpen && takeReel.ownsEntrance
                             && !splitCover.running && deck.recorderControlsReady) {
                         raiseDome.stop();
+                        lowerDome.stop();
                         joinCover.start();
                     }
                 }
                 function onRecorderControlsReadyChanged() {
                     if (deck.recorderControlsReady) return;
                     takeReel.ownsEntrance=false;
-                    splitCover.stop();raiseDome.stop();joinCover.stop();
+                    splitCover.stop();raiseDome.stop();lowerDome.stop();joinCover.stop();
                     takeReel.faceSplit=0;
                     takeReel.domeRise=1;
                 }
@@ -8191,6 +8249,13 @@ PanelWindow {
                 id: raiseDome
                 target: takeReel; property: "domeRise"; from: 0; to: 1
                 duration: 235; easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                id: lowerDome
+                target: takeReel; property: "domeRise"; to: 0
+                duration: 235; easing.type: Easing.InOutCubic
+                // Keep the live glass layers visible until below the bore.
+                onFinished: if (deck.recorderTakeBrowserOpen) deck.recorderTakeBrowserOpen=false
             }
             NumberAnimation {
                 id: joinCover
@@ -8513,7 +8578,7 @@ PanelWindow {
                 // The shutter is decorative and fits inside the original
                 // circular recess. The actual media receive no transform.
                 ctx.save();
-                ctx.beginPath();ctx.arc(c,c,c-2,0,Math.PI*2);ctx.clip();
+                ctx.beginPath();ctx.arc(c,c,wellRadius,0,Math.PI*2);ctx.clip();
                 const bedInk=ctx.createRadialGradient(c,c,c*.21,c,c,c);
                 bedInk.addColorStop(0,"#31253c");
                 bedInk.addColorStop(1,"#0e0814");
@@ -8540,7 +8605,7 @@ PanelWindow {
                 // them. Fade it in/out only between the matched endpoints.
                 const lipStrength=Math.min(1,faceSplit*7,(1-faceSplit)*8);
                 if (lipStrength > .01) {
-                    const cut=c-2;
+                    const cut=wellRadius;
                     const occlusion=ctx.createRadialGradient(c,c,cut-10,c,c,cut);
                     occlusion.addColorStop(0,"transparent");
                     occlusion.addColorStop(.5,Qt.alpha("#0f0915",.20*lipStrength));
@@ -8603,12 +8668,18 @@ PanelWindow {
             anchors.fill: takeReel
             z: reelTakeScreen.active || pickerRing.visible ? 1 : 0
             readonly property bool savedTakeHub: reelTakeScreen.active && !!reelTakeScreen.item
+            opacity: savedTakeHub ? (reelTakeScreen.item?.closeStackPending ? Math.min(1,takeReel.domeRise*2.1) : 1)
+                : joinCover.running ? 1-takeReel.faceSplit : 1
             transform: [
                 Rotation {
                     origin.x: reelHubFeedback.width/2
                     origin.y: reelTakeScreen.item?.hingeY ?? 0
                     axis.x: 1; axis.y: 0; axis.z: 0
                     angle: reelTakeScreen.item?.lidAngle ?? 0
+                },
+                Scale {
+                    origin.y: reelTakeScreen.item?.hingeY ?? 0
+                    yScale: reelTakeScreen.item?.lidViewportScale ?? 1
                 },
                 Scale {
                     origin.x: reelHubFeedback.width/2; origin.y: reelHubFeedback.height/2
@@ -8876,7 +8947,7 @@ PanelWindow {
                     target: deck; property: "px7TopMenu"; value: takeMenu
                     when: reelTakeScreen.active && moduleFace.showsTransport
                 }
-                readonly property Item topLidCap: menuHub
+                readonly property Item topLidCap: mirrorLatch.visible ? mirrorLatch : menuHub
                 readonly property bool topHardwareReady: lidRaised && glassSettled && !takeReel.presentationBusy
                 readonly property var visibleTopReceipt: {
                     const kind=frontTake ? "take" : frontEntry===miniStock ? "mini-cdr"
@@ -8896,7 +8967,17 @@ PanelWindow {
                 // ownership. Hold the cap deliberately to flip the cover.
                 property bool lidRaised: false
                 readonly property real hingeY: 7
-                readonly property real raisedLidAngle: -82
+                property bool closeStackPending: false
+                readonly property real raisedLidAngle: -113
+                readonly property bool insideGlassFacesViewer: lidAngle < -90
+                // The past-vertical leaf would otherwise strike the dock's
+                // paint clip. Shorten its screen projection, not the metal
+                // hinge, so the cap stays in the real input surface.
+                readonly property real lidViewportScale: {
+                    if (!insideGlassFacesViewer) return 1;
+                    const rise=(height-hingeY)*-Math.cos(lidAngle*Math.PI/180);
+                    return Math.min(1,Math.max(12,takeReel.y+hingeY-8)/(rise+2));
+                }
                 readonly property bool glassSettled: Math.abs(lidAngle - (lidRaised ? raisedLidAngle : 0)) < .5
                 property real lidAngle: lidRaised ? raisedLidAngle : 0
                 Behavior on lidAngle {
@@ -8906,9 +8987,12 @@ PanelWindow {
                     takeAnnulus.requestPaint();
                     domeProfile.requestPaint();
                 }
+                onInsideGlassFacesViewerChanged: glassSheet.requestPaint()
+                onGlassSettledChanged: if (glassSettled && closeStackPending && !lidRaised)
+                    takeReel.lowerStack()
 
-                readonly property bool menuHubPressed: menuHub.pressed
-                readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
+                readonly property bool menuHubPressed: menuHub.pressed || mirrorLatch.pressed
+                readonly property bool menuHubHovered: (menuHub.containsMouse || mirrorLatch.containsMouse) && !menuHubPressed
                 readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
                 readonly property real lensAngle: playbackAngle + lensHandOffset
                 property real lensHandOffset: 0
@@ -8933,7 +9017,20 @@ PanelWindow {
                         if (Math.abs(takeMenu.lensVelocity) < .08) stop();
                     }
                 }
-                function closeMenu() { deck.recorderTakeBrowserOpen = false; }
+                function toggleLidFromCap() {
+                    lensCoast.stop();
+                    lidRaised=!lidRaised;
+                }
+                function closeMenu() {
+                    if (closeStackPending || takeReel.presentationBusy) return;
+                    closeStackPending=true;
+                    lensCoast.stop();
+                    if (lidRaised || !glassSettled) {
+                        lidRaised=false;
+                    } else {
+                        takeReel.lowerStack();
+                    }
+                }
 
                 readonly property string miniStock: "stock:mini-cdr"
                 readonly property string dataStock: "stock:data-cdr"
@@ -9137,6 +9234,9 @@ PanelWindow {
                     function lensLabels(ctx,center,radius,halo) {
                         ctx.save();
                         ctx.translate(center,center);
+                        // Back of the lid at rest, inner face past its top
+                        // hinge: show the ink from the side the user sees.
+                        if (takeMenu.insideGlassFacesViewer) ctx.scale(1,-1);
                         ctx.rotate(takeMenu.lensAngle);
                         ctx.translate(-center,-center);
                         if (!halo) {
@@ -9160,7 +9260,7 @@ PanelWindow {
                     onPaint: {
                         const ctx = getContext("2d");
                         const center = width / 2;
-                        const radius = center - 4;
+                        const radius = takeReel.wellRadius;
                         ctx.reset();
                         if (center < 5 || takeMenu.hubRadius >= radius) return;
                         ctx.beginPath();
@@ -9262,7 +9362,7 @@ PanelWindow {
                         ctx.globalCompositeOperation = "source-over";
                     }
                     function paintGlass(ctx) {
-                        const center=width/2, radius=center-4;
+                        const center=width/2, radius=takeReel.wellRadius;
                         ctx.reset();
                         if (center<5 || takeMenu.hubRadius>=radius) return;
                         ctx.save();
@@ -9273,7 +9373,8 @@ PanelWindow {
                         // Light belongs to a single fixed glass cap, not to the
                         // spinning labels. A low-frequency curved light-to-dark
                         // falloff covers the face even when the well is empty.
-                        const domeX=center-radius*.37, domeY=center-radius*.47;
+                        const glassView=takeMenu.insideGlassFacesViewer ? -1 : 1;
+                        const domeX=center-radius*.37, domeY=center-radius*.47*glassView;
                         const dome=ctx.createRadialGradient(domeX,domeY,radius*.025,
                             domeX,domeY,radius*1.55);
                         dome.addColorStop(0,Qt.rgba(.75,.86,1,.37));
@@ -9289,8 +9390,8 @@ PanelWindow {
                         // opaque edge stripe that makes the cap read as metal.
                         function glassReflection(x,y,angle,longAxis,shortAxis,opacity) {
                             ctx.save();
-                            ctx.translate(center+radius*x,center+radius*y);
-                            ctx.rotate(angle);
+                            ctx.translate(center+radius*x,center+radius*y*glassView);
+                            ctx.rotate(angle*glassView);
                             ctx.scale(radius*longAxis,radius*shortAxis);
                             const light=ctx.createRadialGradient(0,0,0,0,0,1);
                             light.addColorStop(0,Qt.rgba(.91,.96,1,opacity));
@@ -9318,7 +9419,7 @@ PanelWindow {
                         ctx.fillStyle=recess;
                         ctx.fillRect(0,0,width,height);
 
-                        const innerWall=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        const innerWall=ctx.createLinearGradient(0,center-radius*glassView,0,center+radius*glassView);
                         innerWall.addColorStop(0,Qt.rgba(.025,.014,.032,.89));
                         innerWall.addColorStop(.36,Qt.rgba(.032,.017,.047,.54));
                         innerWall.addColorStop(.68,Qt.rgba(.039,.025,.053,.16));
@@ -9329,7 +9430,7 @@ PanelWindow {
                         ctx.arc(center,center,radius-wall*.41,0,Math.PI*2);
                         ctx.stroke();
 
-                        const ledge=ctx.createLinearGradient(0,center-radius,0,center+radius);
+                        const ledge=ctx.createLinearGradient(0,center-radius*glassView,0,center+radius*glassView);
                         ledge.addColorStop(0,Qt.rgba(.045,.025,.075,.62));
                         ledge.addColorStop(.58,Qt.rgba(.09,.07,.115,.19));
                         ledge.addColorStop(1,Qt.rgba(.45,.38,.49,.41));
@@ -9368,7 +9469,9 @@ PanelWindow {
                     id: domeProfile
                     objectName: "mediaDeckRecorderRaisedGlassProfile"
                     z: 1
-                    anchors.fill: parent
+                    y: -Math.ceil(Math.max(0,takeReel.y))
+                    width: parent.width
+                    height: parent.height-y
                     visible: Math.abs(takeMenu.lidAngle) > 36
                     onVisibleChanged: if (visible) requestPaint()
                     onWidthChanged: requestPaint()
@@ -9382,21 +9485,28 @@ PanelWindow {
                         const crownZ=r*.215*Math.sin(theta*Math.PI/180)*blend;
                         if (crownZ<.2) return;
                         const center=hingedCover.mapToItem(domeProfile,c,c);
-                        const front=hingedCover.mapToItem(domeProfile,c,c+r);
-                        const projectedRadius=Math.max(1,front.y-center.y);
+                        const free=hingedCover.mapToItem(domeProfile,c,c+r);
+                        const hinged=hingedCover.mapToItem(domeProfile,c,c-r);
+                        // Once the leaf is past upright its free edge is
+                        // above the hinge in view. The glass still bulges in
+                        // the same physical direction; test the other half
+                        // of the curved profile instead of inverting it.
+                        const near=free.y>=hinged.y ? 1 : -1;
+                        const lower=near===1 ? free : hinged;
+                        const projectedRadius=Math.abs(free.y-hinged.y)/2;
                         const far=[], curved=[];
-                        let floor=front.y;
+                        let floor=lower.y;
                         for (let i=0;i<=40;++i) {
                             const x=-1+i/20, span=Math.sqrt(Math.max(0,1-x*x));
                             const v=Math.min(span,projectedRadius/(2*crownZ));
-                            const edge=hingedCover.mapToItem(domeProfile,c+x*r,c+span*r);
-                            const ridge=hingedCover.mapToItem(domeProfile,c+x*r,c+v*r);
+                            const edge=hingedCover.mapToItem(domeProfile,c+x*r,c+near*span*r);
+                            const ridge=hingedCover.mapToItem(domeProfile,c+x*r,c+near*v*r);
                             const y=Math.max(edge.y,ridge.y+crownZ*(span*span-v*v));
                             far.push(edge);
                             curved.push(Qt.point(ridge.x,y));
                             floor=Math.max(floor,y);
                         }
-                        if (floor-front.y<.4) return;
+                        if (floor-lower.y<.4) return;
                         const glass=ctx.createLinearGradient(0,center.y,0,floor+1);
                         glass.addColorStop(0,Qt.rgba(.36,.47,.67,.10*blend));
                         glass.addColorStop(.55,Qt.rgba(.45,.55,.73,.34*blend));
@@ -9418,7 +9528,8 @@ PanelWindow {
                 Item {
                     id: hingedCover
                     z: 1
-                    opacity: .75 + .25*takeReel.domeRise
+                    opacity: takeMenu.closeStackPending ? Math.min(1,takeReel.domeRise*2.1)
+                        : .75 + .25*takeReel.domeRise
                     objectName: "mediaDeckRecorderHingedGlass"
                     anchors.fill: parent
                     transform: [
@@ -9427,6 +9538,10 @@ PanelWindow {
                             origin.y: takeMenu.hingeY
                             axis.x: 1; axis.y: 0; axis.z: 0
                             angle: takeMenu.lidAngle
+                        },
+                        Scale {
+                            origin.y: takeMenu.hingeY
+                            yScale: takeMenu.lidViewportScale
                         },
                         Scale {
                             origin.x: hingedCover.width/2; origin.y: hingedCover.height/2
@@ -9448,7 +9563,7 @@ PanelWindow {
                     id: frontDisc
                     objectName: "mediaDeckRecorderFrontDisc"
                     anchors.fill: parent
-                    enabled: !takeMenu.lidRaised && takeMenu.glassSettled && !takeReel.presentationBusy
+                    enabled: !takeMenu.lidRaised && takeMenu.glassSettled && !takeMenu.closeStackPending && !takeReel.presentationBusy
                         && !deck.px7TopEmpty && !deck.px7TopSeat
                     hoverEnabled: true
                     preventStealing: true
@@ -9551,62 +9666,43 @@ PanelWindow {
                         font.pixelSize: Math.max(6,Math.min(9,Math.floor(takeMenu.width*.049)))
                     }
                 }
-                MouseArea {
+                RecorderLidCapPointer {
                     id: menuHub
+                    lidOwner: takeMenu
                     objectName: "mediaDeckRecorderBackToReel"
-                    // This small hit area belongs to the physical lid, and
-                    // follows its projection. It never expands past the face.
                     parent: hingedCover
                     z: 2
-                    enabled: (takeMenu.glassSettled && !takeReel.presentationBusy) || pressed
-                    pressAndHoldInterval: 650
-                    property point grabStart: Qt.point(0,0)
-                    property bool latchCanceled: false
-                    property bool latchHandled: false
-                    readonly property real radius: takeMenu.width * 0.135
-                    width: radius * 2
+                    enabled: (!takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
+                        && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
+                    width: takeMenu.width*.27
                     height: width
                     anchors.centerIn: parent
-                    containmentMask: QtObject {
-                        function contains(point: point): bool {
-                            return Math.hypot(point.x - menuHub.radius, point.y - menuHub.radius) <= menuHub.radius;
-                        }
+                }
+                RecorderLidCapPointer {
+                    id: mirrorLatch
+                    lidOwner: takeMenu
+                    objectName: "mediaDeckRecorderMirrorLatch"
+                    // Past upright the same ellipse projects above the reel
+                    // item. Keep this exact hit on the chassis instead of
+                    // making the whole glass/upper region accept clicks.
+                    parent: moduleFace
+                    z: 3
+                    visible: takeMenu.insideGlassFacesViewer || pressed
+                    enabled: (visible && takeMenu.glassSettled && !takeMenu.closeStackPending
+                        && !takeReel.presentationBusy) || pressed
+                    readonly property rect projection: {
+                        // Item map helpers do not observe changes in their
+                        // transform automatically; sample actual geometry.
+                        const pose=takeMenu.lidAngle+takeMenu.lidViewportScale+takeReel.x+takeReel.y
+                            +takeReel.domeRise+menuHub.width;
+                        if (!Number.isFinite(pose)) return Qt.rect(0,0,0,0);
+                        const r=menuHub.width/2;
+                        const l=menuHub.mapToItem(moduleFace,0,r), q=menuHub.mapToItem(moduleFace,r*2,r);
+                        const t=menuHub.mapToItem(moduleFace,r,0), b=menuHub.mapToItem(moduleFace,r,r*2);
+                        return Qt.rect(Math.min(l.x,q.x),Math.min(t.y,b.y),Math.abs(q.x-l.x),Math.abs(t.y-b.y));
                     }
-                    hoverEnabled: true
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    property string ejectEntry: ""
-                    onPressed: mouse => {
-                        grabStart=Qt.point(mouse.x,mouse.y);
-                        latchCanceled=false;
-                        latchHandled=false;
-                        if (mouse.button === Qt.RightButton) ejectEntry = takeMenu.frontEntry;
-                    }
-                    onPositionChanged: mouse => {
-                        if (pressed && Math.hypot(mouse.x-grabStart.x,mouse.y-grabStart.y) > 5)
-                            latchCanceled=true;
-                    }
-                    onPressAndHold: mouse => {
-                        if (mouse.button !== Qt.LeftButton || latchCanceled || !takeMenu.glassSettled) {
-                            mouse.accepted=false;
-                            return;
-                        }
-                        latchHandled=true;
-                        lensCoast.stop();
-                        takeMenu.lidRaised = !takeMenu.lidRaised;
-                    }
-                    onCanceled: { ejectEntry=""; latchCanceled=true; }
-                    Accessible.name: "Back to the PX-7 reel"
-                    Accessible.onPressAction: takeMenu.closeMenu()
-                    Keys.onReturnPressed: takeMenu.closeMenu()
-                    Keys.onSpacePressed: takeMenu.closeMenu()
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton) {
-                            takeMenu.ejectFront(ejectEntry);
-                            ejectEntry = "";
-                        } else if (!latchHandled && !latchCanceled) takeMenu.closeMenu();
-                    }
+                    x: projection.x; y: projection.y
+                    width: projection.width; height: projection.height
                 }
             }
         }

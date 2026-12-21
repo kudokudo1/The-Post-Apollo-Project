@@ -11950,8 +11950,11 @@ PanelWindow {
                             idleBorderColor: deck.plasticMaterial.edge
                             width: (modeRow.width - 2 * modeRow.spacing) / 3
                             height: parent.height
-                            label: width >= 102 ? "USE MPRIS" : "EMPRESS"
+                            label: "EMP Remote IS"
                             objectName: "mediaDeckChooseEmpress"
+                            Accessible.name: "Use Empress to control an MPRIS player"
+                            labelFontSizeMode: Text.HorizontalFit
+                            labelMinimumPixelSize: 8
                             moldedLeftSocketLip: Qt.tint(deck.plasticMaterial.edge, Qt.alpha(deck.plasticMaterial.highlight, 0.76))
                             moldedLeftSocketHoverFollowsRim: true
                             labelPixelSize: 11

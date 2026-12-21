@@ -3083,9 +3083,10 @@ PanelWindow {
     readonly property int contextTrayCornerCut: 9
     readonly property int contextSwitchInset: contextTrayCornerCut + 4
     readonly property int contextSwitchGap: 5
+    readonly property int moduleOpenerHeight: 42
     readonly property real contextSwitchScale: Math.max(0, Math.min(1,
-        (contextTrayShellHeight - 2 * contextSwitchInset - 3 * contextSwitchGap) / (30 + 3 * 42)))
-    readonly property int contextSwitchCtlHeight: Math.floor(30 * contextSwitchScale)
+        (contextTrayShellHeight - 2 * contextSwitchInset - 3 * contextSwitchGap) / (moduleOpenerHeight + 3 * 42)))
+    readonly property int contextSwitchCtlHeight: Math.floor(moduleOpenerHeight * contextSwitchScale)
     readonly property int contextSwitchCapHeight: Math.floor(42 * contextSwitchScale)
     readonly property bool contextSwitchRailFits: contextSwitchCtlHeight >= 16 && contextSwitchCapHeight >= 22
     readonly property int contextSwitchRailHeight: contextSwitchCtlHeight + 3 * (contextSwitchGap + contextSwitchCapHeight)
@@ -3097,9 +3098,17 @@ PanelWindow {
             : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
         return trayY + contextSwitchRailTop + offset;
     }
+    readonly property bool pairDockedModuleOpeners: !contextTrayDetached && !opticalDetached
+        && opticalCanOpen && contextSwitchRailFits && sideKeyOverhang >= 5
+    readonly property int pairedModuleOpenerOutset: Math.min(sideKeyOverhang,mixerKeyOverhang)
+    readonly property int contextTrayOpenerOutset: pairDockedModuleOpeners
+        ? pairedModuleOpenerOutset : sideKeyOverhang
+    readonly property int opticalOpenerOutset: pairDockedModuleOpeners
+        ? pairedModuleOpenerOutset : mixerKeyOverhang
+    readonly property int opticalOpenerHeight: pairDockedModuleOpeners ? contextSwitchCtlHeight : moduleOpenerHeight
     readonly property int contextTrayOpenerY: {
         const railY = contextSwitchY(-1);
-        if (contextNativeOwner || opticalDetached || !opticalCanOpen) return railY;
+        if (!pairDockedModuleOpeners) return railY;
         const bevelY = Math.ceil(contextTray.y + contextSwitchInset);
         const nextCapY = Math.floor(contextSwitchY(0) - contextSwitchGap - contextSwitchCtlHeight);
         const alignedY = Math.round(opticalDockOpenerCenterY - contextSwitchCtlHeight / 2);
@@ -3409,7 +3418,7 @@ PanelWindow {
         }
         Region {
             x: contextTrayOpener.x; y: contextTrayOpener.y
-            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? deck.sideKeyOverhang : 0
+            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? deck.contextTrayOpenerOutset : 0
             height: contextTrayOpener.height
             intersection: Intersection.Combine
         }
@@ -6232,7 +6241,9 @@ PanelWindow {
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,contextWifiAntenna].map(
                 item => item.enabled && item.parent === shadowHost
                     && (item !== contextWifiAntenna || item.controlsReady)
-                    ? Qt.rect(item.x,item.y,item === contextWifiAntenna ? item.width : deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
+                    ? Qt.rect(item.x,item.y,item === contextWifiAntenna ? item.width
+                        : item === contextTrayOpener ? deck.contextTrayOpenerOutset : deck.sideKeyOverhang,item.height)
+                    : Qt.rect(0,0,0,0))
             dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
                 && deck.contextDetachedHeight <= contextTray.height + 1
                 ? deck.nativeSidecarDockRect(contextTray.x, contextTray.y,
@@ -12728,7 +12739,7 @@ PanelWindow {
         z: carried ? -.1 : opticalReveal.z - .1
         y: Math.round((carried ? nativeOwner.faceTop + deck.opticalHeight / 2
             : deck.opticalDockOpenerCenterY) - height / 2)
-        width: deck.mixerKeyOverhang; height: 42
+        width: deck.opticalOpenerOutset; height: deck.opticalOpenerHeight
         visible: deck.menuOpen && deck.opticalCanOpen
         enabled: visible
         activeFocusOnTab: enabled
@@ -12758,8 +12769,9 @@ PanelWindow {
             SidecarOpenerCap {
                 width: parent.width
                 opener: opticalKey
+                objectName: "mediaDeckOpticalOpenerCap"
                 faceId: "mediaDeckOpticalSideKey"
-                overhang: deck.mixerKeyOverhang
+                overhang: deck.opticalOpenerOutset
                 latched: deck.opticalOpen
             }
         }
@@ -13630,12 +13642,13 @@ PanelWindow {
         id: contextTrayOpener
         objectName: "mediaDeckContextTrayOpener"
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
-        width: deck.sideKeyOverhang + 4; height: deck.contextSwitchCtlHeight
-        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
-            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
+        width: deck.contextTrayOpenerOutset + opticalKey.underlap
+        height: deck.contextSwitchCtlHeight
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.contextTrayOpenerOutset
+            : deck.contextTraySwitchEdge - deck.contextTrayOpenerOutset
         y: deck.contextTrayOpenerY
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
-        containmentMask: Item { width: deck.sideKeyOverhang; height: contextTrayOpener.height }
+        containmentMask: Item { width: deck.contextTrayOpenerOutset; height: contextTrayOpener.height }
         visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton | (deck.contextTrayDetachAvailable || deck.contextTrayDetached ? Qt.RightButton : Qt.NoButton)
@@ -13653,9 +13666,10 @@ PanelWindow {
             else deck.toggleContextTray();
         }
         SidecarOpenerCap {
+            objectName: "mediaDeckContextTrayOpenerCap"
             opener: contextTrayOpener
             faceId: "mediaDeckContextTrayOpenerCap"
-            overhang: deck.sideKeyOverhang
+            overhang: deck.contextTrayOpenerOutset
             latched: deck.contextTrayMenuOpen
         }
     }

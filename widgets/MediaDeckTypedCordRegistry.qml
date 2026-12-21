@@ -19,6 +19,25 @@ QtObject {
         dataCables = Object.assign({},dataCables,
             {[id]:{token, a, b, headA, headB, generation:++dataSequence}});
     }
+    // These are logical readbacks from committed connector claims, not
+    // permission to copy data or a hover/cable-art inference.
+    function committedDataPairs(tx, rx, prefix = "") {
+        const result = [];
+        for (const [id, entry] of Object.entries(dataCables)) {
+            const forward = entry.a === tx && entry.b === rx;
+            const reverse = entry.b === tx && entry.a === rx;
+            if ((!forward && !reverse) || !entry.headA || !entry.headB || entry.headA === entry.headB
+                    || [entry.headA,entry.headB].includes(activeHead)) continue;
+            const source = seated(tx, "usb-c", forward ? entry.headA : entry.headB);
+            const destination = seated(rx, "usb-c", forward ? entry.headB : entry.headA);
+            if (!source || !destination || source.dataRole !== "tx" || destination.dataRole !== "rx"
+                    || !source.dataEpoch || !destination.dataEpoch) continue;
+            const ticket=[id,entry.generation,source.dataEpoch,destination.dataEpoch];
+            if (prefix) ticket.unshift(prefix);
+            result.push(JSON.stringify(ticket));
+        }
+        return result;
+    }
     readonly property var shelfOpticalPairs: {
         const result = [];
         for (const [id, entry] of Object.entries(dataCables)) {
@@ -36,6 +55,9 @@ QtObject {
         return result;
     }
     readonly property string shelfOpticalLink: shelfOpticalPairs.length === 1 ? shelfOpticalPairs[0] : ""
+
+    readonly property var trayOpticalPairs: committedDataPairs("tray:usb-c-out","optical:usb-c","tray-to-optical")
+    readonly property string trayOpticalLink: trayOpticalPairs.length === 1 ? trayOpticalPairs[0] : ""
 
     property var rows: []
     property var claims: ({})

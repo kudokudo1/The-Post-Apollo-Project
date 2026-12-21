@@ -8391,7 +8391,8 @@ PanelWindow {
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
         Accessible.role: Accessible.Graphic
-        Accessible.name: deviceLabel + " USB-C receptacle (visual only)"
+        property string useLabel: "receptacle (visual only)"
+        Accessible.name: deviceLabel + " USB-C " + useLabel
     }
 
     MediaDeckUsbCReceptacle {
@@ -8425,6 +8426,11 @@ PanelWindow {
     property var externalUsbCPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
     readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
+    readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
+    readonly property bool trayUsbExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
+        && !contextTrayDetached && !contextTrayDetachQueued && contextTrayUsbC.visible
+    property int trayUsbEpoch: 1
+    onTrayUsbExposedChanged: trayUsbEpoch++
     readonly property bool shelfOpticalUsbAvailable: opticalUsbInbox.available
     readonly property bool opticalUsbExposed: menuOpen && opticalOpen && opticalMotion.ready && opticalUsbC.visible
     property int opticalUsbEpoch: 1
@@ -8439,6 +8445,7 @@ PanelWindow {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
+            .concat([deck.trayUsbPort()])
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8453,6 +8460,11 @@ PanelWindow {
         const point = outputSocketPoint(opticalUsbC,opticalUsbC.width / 2,.7);
         return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalUsbExposed,
             seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"rx", dataEpoch:opticalUsbEpoch};
+    }
+    function trayUsbPort() {
+        const point = trayUsbExposed ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
+        return {key:"tray:usb-c-out",kind:"usb-c",visible:!!point,
+            seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"tx", dataEpoch:trayUsbEpoch};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
@@ -14106,6 +14118,20 @@ PanelWindow {
             leftPadding: contextSoulActionDock.width + spacing
             readonly property bool scopeCovered: deck.contextTrayCompassOpen
         }
+    }
+
+    // A top-edge fitting sits outside the clipped tray face.
+    MediaDeckUsbCReceptacle {
+        id: contextTrayUsbC
+        objectName: "mediaDeckContextTrayUsbCOut"
+        parent: contextTray.parent
+        x: contextTray.x + Math.round(contextTray.width * .72 - width / 2)
+        y: contextTray.y - height + .15
+        z: contextTray.z + .01
+        visible: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready
+            && !deck.contextTrayDetached && y + deck.dragScreenTop >= 0
+        deviceLabel: "Control Tray"
+        useLabel: "output connector"
     }
 
     MediaDeckTrayWifiAntenna {

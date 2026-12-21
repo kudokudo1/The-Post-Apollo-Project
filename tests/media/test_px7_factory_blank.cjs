@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,"../..");
 const read=f=>fs.readFileSync(path.join(root,f),"utf8");
 const deckCode=read("widgets/MediaDeckW.qml");
 const launch=deckCode.slice(deckCode.indexOf("        function parkFrontExact("),
-    deckCode.indexOf("\n    }\n    Component {",deckCode.indexOf("        function parkFrontExact(")));
+    deckCode.indexOf("\n    }",deckCode.indexOf("        function parkFrontExact(")));
 const takeMenu=deckCode.slice(deckCode.indexOf("                function ejectFront("),
     deckCode.indexOf("                function selectFront("));
 const miniSource=read("components/Px7MiniDisc.js").replace(/^\.pragma library/m,"");

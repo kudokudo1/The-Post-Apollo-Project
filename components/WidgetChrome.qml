@@ -181,6 +181,7 @@ Item {
     // Top edge of the visible cap, not the socket or glyph. A housing can
     // use this alignment without repositioning the shared close control.
     readonly property real closeCapTop: header.y + (topEdgeClose ? closeSlot.y : close.y)
+    readonly property Component closeTopOpenerArt: headerPlasticMaterial?.closeTopOpenerArt ?? null
     readonly property bool topEdgeClose: headerPlasticMaterial?.closeLegendOnChassis === true
     readonly property real closeTopOverhang: topEdgeClose ? Math.max(0,headerPlasticMaterial.closeTopOverhang ?? 0) : 0
     readonly property real closeTopShift: topEdgeClose ? -closeCapTop-closeTopOverhang : 0
@@ -480,6 +481,7 @@ Item {
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
+                opacity: root.closeTopOpenerArt ? 0 : 1
                 parent: root.closeTopHost ?? header
                 z: root.closeTopHost ? 21 : 0
                 Binding { target: close; property: "x"; value: root.closeTopHostPoint.x; when: !!root.closeTopHost }
@@ -489,8 +491,8 @@ Item {
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
-                width: root.enlargedPlasticKeys ? 42 : implicitWidth
-                height: root.enlargedPlasticKeys ? 40 : width * 16 / 17
+                width: root.closeTopOpenerArt ? 42 : root.enlargedPlasticKeys ? 42 : implicitWidth
+                height: root.closeTopOpenerArt ? root.closeTopOverhang : root.enlargedPlasticKeys ? 40 : width * 16 / 17
                 objectName: "managedHeaderClose"
                 Accessible.name: root.closeAccessibleName
                 available: root.contextActive
@@ -498,13 +500,25 @@ Item {
                 onCloseRequested: root.closeRequested()
             }
         },
+        Loader {
+            parent: root.closeTopHost ?? root
+            active: !!root.closeTopOpenerArt
+            visible: active && close.visible
+            z: root.headerPlasticMaterial?.closeTopArtZ ?? 0
+            x: root.closeTopHostPoint.x
+            y: root.closeTopHostPoint.y
+            width: close.width
+            height: close.height + 4
+            readonly property Item action: close
+            sourceComponent: root.closeTopOpenerArt
+        },
         // Fixed artwork on the surrounding header, not on the moving key.
         Item {
             id: closeLegend
             objectName: "managedHeaderCloseLegend"
             visible: root.topEdgeClose
             x: header.x + closeSlot.x + (close.width-width)/2
-            y: root.closeCapTop + root.closeTopShift + close.height + 1
+            y: root.closeCapTop + root.closeTopShift + close.height + (root.closeTopOpenerArt ? 4 : 1)
             width: visible ? 23 : 0
             height: 22
             enabled: false

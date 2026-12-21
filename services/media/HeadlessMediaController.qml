@@ -42,6 +42,7 @@ Scope {
     signal loadFinished(var ref)
     signal libraryFolderRequestFinished(bool accepted, string reason)
     signal libraryFavoritePlayFinished(bool accepted, string reason)
+    signal libraryCassetteEjectFinished(bool accepted, string reason)
     signal deckQueueAddFinished(bool accepted, string reason)
     signal deckQueueRemoveFinished(bool accepted, string reason)
     // Snapshot polling is read-only observation, not a user-initiated load.
@@ -167,7 +168,8 @@ Scope {
         pendingAction = action;
         requestRoute = routeKey;
         activeRequest = {action: action, route: routeKey, generation: routeGeneration,
-                         client: radioClient, deferred: !!expected, loadReported: false, quiet: quiet};
+                         client: radioClient, deferred: !!expected, loadReported: false, quiet: quiet,
+                         exactTarget: target};
         commandProcess.exec(argv);
         return true;
     }
@@ -242,6 +244,14 @@ Scope {
         } else {
             cancelDeferredIntent(candidate.action.toUpperCase() + " NOT SENT // RETRY");
         }
+    }
+
+    function ejectLibraryCassette(folder, expected, cue) {
+        return ownedHifiRoute && !ownedDeckRadioRoute && !ownedOpticalRoute && requireOwnedPeer
+            && permittedRoute && !!expected && sameOwner(expected,ownerStamp(snapshot))
+            && cue?.source === "local-mpd" && samePlayTarget(cue,playTarget(snapshot))
+            && snapshot?.libraryFolder?.activeFolder === folder
+            && startRequest("library-cassette-eject", ["--folder="+folder], expected, cue);
     }
 
     function playLibraryFavorite(folder, path) {
@@ -454,7 +464,16 @@ Scope {
             return commandFailed(payload.error
                 ? String(payload.error.code || "CONTROLLER REFUSED") : "CONTROLLER REFUSED");
         if (!activeRequest?.quiet) errorText = "";
-        if (pendingAction === "snapshot") {
+        if (pendingAction === "library-cassette-eject") {
+            const receipt = payload.result.ejected, expected = activeRequest?.exactTarget;
+            if (!expected || receipt?.queueId !== expected.queueId || receipt.ref?.source !== expected.source
+                    || receipt.ref?.id !== expected.id || payload.result.commandIssued !== true
+                    || payload.result.session?.observed !== true
+                    || !["stop","unloaded"].includes(payload.result.session.state))
+                return commandFailed("EXACT CASSETTE EJECT NOT CONFIRMED");
+            snapshot = Object.assign({},snapshot || {},{loaded:null,session:payload.result.session,
+                ownerEpoch:payload.ownerEpoch,generation:payload.generation});
+        } else if (pendingAction === "snapshot") {
             snapshot = payload.result;
         } else if (pendingAction === "queue") {
             const stamp = ownerStamp(payload);
@@ -527,6 +546,8 @@ Scope {
             libraryFolderRequestFinished(fresh, errorText);
         if (request.action === "library-favorite-play")
             libraryFavoritePlayFinished(fresh, errorText);
+        if (request.action === "library-cassette-eject")
+            libraryCassetteEjectFinished(fresh,errorText);
         if (request.action === "queue-add")
             deckQueueAddFinished(fresh, errorText);
         if (request.action === "queue-remove")

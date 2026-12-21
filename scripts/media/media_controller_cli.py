@@ -74,6 +74,9 @@ def main() -> int:
     queue_play.add_argument("--file", required=True)
     folder = subs.add_parser("library-folder-set")
     folder.add_argument("--folder", required=True)
+    cassette_eject = subs.add_parser("library-cassette-eject")
+    cassette_eject.add_argument("--folder", required=True)
+    exact_target(cassette_eject)
     favorite_play = subs.add_parser("library-favorite-play")
     favorite_play.add_argument("--folder", required=True)
     favorite_play.add_argument("--file", required=True)
@@ -138,7 +141,7 @@ def main() -> int:
 
     if op == "queue_play":
         data = {"queueId": args.queue_id, "ref": ref(args.file)}
-    if op in ("library_folder_set", "library_favorite_play"):
+    if op in ("library_folder_set", "library_favorite_play", "library_cassette_eject"):
         if not args.owned_hifi or not args.owned_hifi_peer or args.owned_deck_radio:
             parser.error("Folder handoff requires an exact dedicated Library owner")
         data = {"folder": args.folder}
@@ -156,7 +159,7 @@ def main() -> int:
             parser.error("Expected controller owner and generation must be supplied together")
         data["expectedController"] = {
             "ownerEpoch": args.expect_owner_epoch, "generation": args.expect_generation}
-    if (op in ("play", "pause", "stop", "seek_relative") or (op == "load" and args.optical_seat)) and any(x is not None for x in
+    if (op in ("play", "pause", "stop", "seek_relative", "library_cassette_eject") or (op == "load" and args.optical_seat)) and any(x is not None for x in
                             (args.expect_queue_id, args.expect_stage_id, args.expect_source, args.expect_media_id)):
         if not (args.expect_queue_id or args.expect_stage_id) or not args.expect_source or not args.expect_media_id:
             parser.error("Expected target requires exact queue or stage ID, source and media ID")
@@ -170,9 +173,12 @@ def main() -> int:
         if "expectedController" not in data or (op != "load" and "expectedLoaded" not in data):
             parser.error("Optical transport requires its exact controller and media identity")
         data["opticalSeat"] = True
-    elif op != "play" and "expectedLoaded" in data:
+    elif op not in ("play", "library_cassette_eject") and "expectedLoaded" in data:
         parser.error("Exact non-Play targets require the optical seat guard")
 
+    if op == "library_cassette_eject" and ("expectedController" not in data
+            or "queueId" not in data.get("expectedLoaded", {}) or args.expect_source != "local-mpd"):
+        parser.error("Cassette eject requires the exact Library owner, local cue, and queue ID")
     if args.owned_hifi_peer is not None and not args.owned_hifi:
         parser.error("--owned-hifi-peer requires --owned-hifi")
     if args.owned_deck_radio != bool(args.owned_deck_radio_peer):

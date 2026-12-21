@@ -22,6 +22,18 @@ PanelWindow {
     property bool transferring: false
     property bool mountedProjection: false
     property bool receiving: false
+    property point departureFrom
+    property point departureTo
+    property real departureProgress: 1
+    onDepartureProgressChanged: {
+        position = Qt.point(departureFrom.x+(departureTo.x-departureFrom.x)*departureProgress,
+            departureFrom.y+(departureTo.y-departureFrom.y)*departureProgress);
+    }
+    NumberAnimation {
+        id: cassetteDepart
+        target: window; property: "departureProgress"; from: 0; to: 1
+        duration: 240; easing.type:Easing.OutCubic
+    }
     property bool acceptsSeat: false
     readonly property rect pose: Qt.rect(position.x,position.y,token?.width ?? 0,token?.height ?? 0)
     // Creating a new layer surface during a Wayland press can drop the
@@ -61,13 +73,21 @@ PanelWindow {
         transferring = false;
         poseReleased(commit);
     }
-    function park(payload, at) {
+    function park(payload, at, from = null) {
         if (token || !output || !payload?.folder || ![at.x,at.y].every(Number.isFinite)
                 || at.x < 0 || at.y < 0 || at.x+payload.width > output.width
                 || at.y+payload.height > output.height) return false;
+        cassetteDepart.stop();
         parkedOutput = output;
         position = at;
         token = payload;
+        if (from) {
+            departureFrom = from;
+            departureTo = at;
+            departureProgress = 0;
+            position = from;
+            cassetteDepart.start();
+        }
         return true;
     }
     function retire(expected) {
@@ -168,13 +188,24 @@ PanelWindow {
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: "Move the loose PX-7 cassette"
             Accessible.description: window.token?.folder ?? ""
-            onPressed: mouse => { window.offset = Qt.point(mouse.x,mouse.y); }
+            property point down
+            property bool dragged: false
+            onPressed: mouse => {
+                cassetteDepart.stop();
+                window.offset = Qt.point(mouse.x,mouse.y);
+                down = mapToItem(window.contentItem,mouse.x,mouse.y);
+                dragged = false;
+            }
             onPositionChanged: mouse => {
-                if (pressed) window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
+                if (!pressed) return;
+                const p = mapToItem(window.contentItem,mouse.x,mouse.y);
+                const dx = p.x-down.x, dy = p.y-down.y;
+                dragged = dragged || dx*dx+dy*dy >= 16;
+                if (dragged) window.move(p);
             }
             onReleased: mouse => {
-                window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
-                window.finish();
+                if (dragged) window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
+                window.finish(dragged);
             }
             onCanceled: window.finish(false)
         }

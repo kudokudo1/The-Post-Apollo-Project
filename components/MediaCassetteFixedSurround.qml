@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
 
-// One molded intermediate chassis piece. The wide opening stays clear of
-// the original tape wells and hinge sweep; the moving glass never lives here.
+// One opaque molded frame with a separate opening for each door. The
+// uninterrupted center web is fixed chassis, never part of moving glass.
 Shape {
     id: insert
     objectName: "mediaDeckCassetteFixedSurround"
@@ -25,20 +25,26 @@ Shape {
     }
     readonly property rect leftBounds: coverBounds(leftCover)
     readonly property rect rightBounds: coverBounds(rightCover)
-    readonly property rect opening: {
-        if (leftBounds.width <= 0 || rightBounds.width <= 0) return Qt.rect(0,0,0,0);
-        const x = Math.max(0,Math.min(leftBounds.x,rightBounds.x)-seal);
-        const y = Math.max(0,Math.min(leftBounds.y,rightBounds.y)-seal);
-        const right = Math.min(width,Math.max(leftBounds.x+leftBounds.width,rightBounds.x+rightBounds.width)+seal);
-        const bottom = Math.min(height,Math.max(leftBounds.y+leftBounds.height,rightBounds.y+rightBounds.height)+seal);
+    function windowFor(bounds) {
+        if (bounds.width <= 0 || bounds.height <= 0) return Qt.rect(0,0,0,0);
+        const x=Math.max(0,bounds.x-seal), y=Math.max(0,bounds.y-seal);
+        const right=Math.min(width,bounds.x+bounds.width+seal);
+        const bottom=Math.min(height,bounds.y+bounds.height+seal);
         return Qt.rect(x,y,Math.max(0,right-x),Math.max(0,bottom-y));
+    }
+    readonly property rect leftOpening: windowFor(leftBounds)
+    readonly property rect rightOpening: windowFor(rightBounds)
+    readonly property real dividerWidth: rightOpening.x-leftOpening.x-leftOpening.width
+    function cut(opening) {
+        return contour(opening.x,opening.y,opening.width,opening.height,0);
     }
     function contour(x,y,w,h,c) {
         const r=x+w,b=y+h,k=Math.min(c,w/2,h/2);
         return "M "+(x+k)+" "+y+" L "+(r-k)+" "+y+" L "+r+" "+(y+k)+" L "+r+" "+(b-k)
             +" L "+(r-k)+" "+b+" L "+(x+k)+" "+b+" L "+x+" "+(b-k)+" L "+x+" "+(y+k)+" Z ";
     }
-    visible: opening.width > 0 && opening.height > 0
+    visible: leftOpening.width > 0 && leftOpening.height > 0
+        && rightOpening.width > 0 && rightOpening.height > 0 && dividerWidth > 0
     ShapePath {
         fillRule: ShapePath.OddEvenFill
         strokeWidth: .85
@@ -52,8 +58,7 @@ Shape {
         }
         PathSvg {
             path: insert.contour(0,0,insert.width,insert.height,5)
-                + insert.contour(insert.opening.x,insert.opening.y,
-                    insert.opening.width,insert.opening.height,2)
+                + insert.cut(insert.leftOpening) + insert.cut(insert.rightOpening)
         }
     }
 }

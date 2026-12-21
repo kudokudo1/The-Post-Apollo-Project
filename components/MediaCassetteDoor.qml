@@ -9,10 +9,11 @@ Item {
     property bool fittedToCassette: false
     property bool flatPane: false
     property real flatPaneWidth: 244
+    property bool squarePane: false
     // Positive extends the right lip of Tape A; negative extends the
     // left lip of Tape B. Never move either hinge or tape mechanism.
     property real joinedExtension: 0
-    readonly property bool steppedCover: flatPane && Math.abs(joinedExtension) > 0
+    readonly property bool steppedCover: flatPane && (squarePane || Math.abs(joinedExtension) > 0)
     readonly property real capLeft: steppedCover ? Math.min(0,joinedExtension) + 0.2 : 0
     readonly property real capRight: steppedCover ? face.width + Math.max(0,joinedExtension) - 0.2 : face.width
     readonly property rect capFootprint: Qt.rect(capLeft, 2, capRight-capLeft, Math.max(0,face.height-8))
@@ -79,7 +80,7 @@ Item {
                 strokeWidth: 0.9
                 strokeColor: Qt.darker(door.matte, 1.52)
                 PathSvg {
-                    path: door.chamfer(0, 0, face.width, face.height, 4)
+                    path: door.chamfer(0, 0, face.width, face.height, door.squarePane ? 0 : 4)
                         + door.chamfer(door.baseInsert.x, door.baseInsert.y,
                             door.baseInsert.width, door.baseInsert.height, 3)
                 }
@@ -104,7 +105,7 @@ Item {
                 strokeColor: Qt.darker(door.matte, 1.70)
                 PathSvg {
                     path: door.chamfer(door.capFootprint.x, door.capFootprint.y, door.capFootprint.width,
-                        door.capFootprint.height, 2.4)
+                        door.capFootprint.height, door.squarePane ? 0 : 2.4)
                         + door.chamfer(door.smokedInsert.x, door.smokedInsert.y,
                             door.smokedInsert.width,door.smokedInsert.height, 1.8)
                 }
@@ -205,7 +206,13 @@ Item {
         model: [32, 213]
         delegate: Rectangle {
             required property int modelData
-            x: modelData; y: door.hingeY - 4; width: 25; height: 8; radius: 3
+            objectName: door.squarePane ? "mediaCassetteInteriorHingeSupport" : ""
+            // The wide doors cover the fixed hinge shoulder on their outer
+            // face. Show it only from the inside once the lid tips back.
+            visible: !door.squarePane || door.angle >= 90
+            z: door.squarePane ? -1 : 0
+            x: modelData; y: door.hingeY + (door.squarePane ? 1 : -4)
+            width: 25; height: 8; radius: 3
             gradient: Gradient {
                 GradientStop { position: 0; color: door.highlight }
                 GradientStop { position: 0.48; color: door.edge }

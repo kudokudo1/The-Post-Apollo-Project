@@ -13675,7 +13675,6 @@ PanelWindow {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
                     readonly property real bayGap: 16
-                    readonly property real joinedLidExtension: (bayGap - 3) / 2
                     // Use the flat pocket up to its narrow sidewalls. The
                     // glass is independent of the real, unstretched tape
                     // geometry beneath it.
@@ -13692,7 +13691,7 @@ PanelWindow {
                     sourceComponent: MediaCassetteBay {
                         flatPane: true
                         flatPaneWidth: loadedMp3Cassette.laneWidth
-                        joinedLidExtension: loadedMp3Cassette.joinedLidExtension
+                        squarePane: true
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         physicalCassette: deck.physicalTapeA
@@ -13716,7 +13715,7 @@ PanelWindow {
                     visible: loadedMp3Cassette.visible
                     rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                     flatPaneWidth: loadedMp3Cassette.laneWidth
-                    joinedLidExtension: -loadedMp3Cassette.joinedLidExtension
+                    squarePane: true
                     material: deck.housingMaterial
                     ink: Colors.cyan
                     onEjectPhysicalCassette: exact => deck.ejectBayCassette("B",exact)

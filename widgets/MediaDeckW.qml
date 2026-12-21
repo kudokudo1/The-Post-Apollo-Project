@@ -6347,7 +6347,7 @@ PanelWindow {
                 x: parent === mixerFaceDock ? parent.width - width : 0
                 width: deck.sideMixerWidth
                 height: parent.height
-                heading: "PX-6"
+                heading: "PX//6"
                 rightFacing: true
             }
         }
@@ -6378,7 +6378,7 @@ PanelWindow {
                 width: deck.rightSidePanelWidth
                 enabled: deck.recorderControlsReady
                 height: parent.height
-                heading: "PX-7"
+                heading: "PX//7"
                 showsTransport: true
             }
         }
@@ -12380,8 +12380,8 @@ PanelWindow {
                     id: opticalEngraving
                     objectName: "mediaDeckOpticalEngraving"
                     x: 13; y: 12
-                    width: Math.max(0, Math.min(76,parent.width - x - 8))
-                    text: "OPTICAL"
+                    width: Math.max(0, Math.min(126,parent.width - x - 8))
+                    text: "PX//9  OPTICAL"
                     ink: opticalHousing.chassisInk
                     lit: opticalHousing.chassisLit
                     recess: deck.housingMaterial.recess
@@ -13032,9 +13032,11 @@ PanelWindow {
             parent: contextTrayChassis
             x: 8; y: 4
             width: Math.max(0, Math.min(120, parent.width - x - 8)); height: 19
-            text: "CONTROL TRAY"
+            text: "PX//3  CONTROL TRAY"
             color: Colors.cyan
             font.pixelSize: 11
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 9
             elide: Text.ElideRight
         }
         GohuText {
@@ -13619,7 +13621,7 @@ PanelWindow {
         GohuText {
             anchors.centerIn: parent
             z: 1
-            text: deck.px2NeedsRoom ? "NO ROOM" : "PX-2"
+            text: deck.px2NeedsRoom ? "NO ROOM" : "PX//2"
             font.pixelSize: 8
             color: deck.px2NeedsRoom ? Colors.orange : px2Tab.capInset ? Colors.magenta : Colors.cyan
         }

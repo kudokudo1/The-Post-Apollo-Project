@@ -13246,7 +13246,27 @@ PanelWindow {
             fillOpacity: 1
             borderColor: Colors.cyan
             borderOpacity: .68
-            Item { id: contextMenuMount; anchors.fill: parent; clip: true }
+            Item {
+                id: contextMenuMount
+                anchors.fill: parent
+                anchors.bottomMargin: contextMenuActionHint.height
+                clip: true
+            }
+            HiFiScreenText {
+                id: contextMenuActionHint
+                objectName: "mediaDeckContextMenuActionHint"
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 7; bottomMargin: 0 }
+                height: 14
+                z: 1
+                visible: !deck.contextTrayCompassOpen && (deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+                    && text.length > 0
+                clip: true
+                text: contextTrayNav.actionHint
+                color: Colors.cyan
+                font.pixelSize: 7
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+            }
             Item {
                 id: contextVideoAperture
                 objectName: "mediaDeckTrayVideoAperture"

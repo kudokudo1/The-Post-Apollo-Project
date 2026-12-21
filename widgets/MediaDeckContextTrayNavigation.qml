@@ -277,12 +277,7 @@ Item {
         onFlicked: (x,y) => { if (!pad.compassOpen && Math.abs(y) > Math.abs(x)) pad.page?.trayScroll(Math.sign(y) * 3); }
         onSelectionRequested: if (pad.canConfirm) pad.confirm()
     }
-    GohuText {
-        anchors { left: parent.left; bottom: parent.bottom; leftMargin: pad.sizeLane + 4 }
-        width: Math.max(0,stick.x - pad.sizeLane - 7)
-        text: !pad.compassOpen && pad.page?.traySelectedAction ? "A " + pad.page.traySelectedAction.label.toUpperCase() : ""
-        color: Colors.cyan
-        font.pixelSize: 7
-        elide: Text.ElideRight
-    }
+    // The selected action belongs to the glass, not the physical key bank.
+    readonly property string actionHint: !compassOpen && page?.traySelectedAction
+        ? "A " + page.traySelectedAction.label.toUpperCase() : ""
 }

@@ -7,6 +7,9 @@ Image {
     property string fileName: ""
     property string format: Formats.formatFor(fileName)
     property bool detailed: false
+    // A spinning bay can paint this depth in fixed scene coordinates below
+    // its rotor; portable detailed art owns its own underside instead.
+    property bool undersideLipEnabled: true
     property double fileSizeBytes: -1
     readonly property string artworkName: Formats.artworkName(format)
     readonly property string spindleKind: Formats.spindleKind(format)
@@ -16,6 +19,18 @@ Image {
     fillMode: Image.PreserveAspectFit
     smooth: true
     sourceSize: Qt.size(detailed ? 480 : 64, detailed ? 480 : 64)
+    Loader {
+        id: portableLip
+        objectName: "mediaFormatDiscUndersideLip"
+        z: -1
+        active: art.undersideLipEnabled && art.detailed && !!art.spindleKind
+            && art.status === Image.Ready && art.paintedWidth > 0
+        x: (art.width - width) / 2
+        y: (art.height - height) / 2
+        width: art.paintedWidth
+        height: art.paintedHeight
+        sourceComponent: MediaDiscUndersideLip {}
+    }
     // Position follows the painted SVG rather than the surrounding Item.
     Text {
         readonly property string sizeInk: Formats.fileSizeLabel(art.fileSizeBytes)

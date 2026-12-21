@@ -1,0 +1,67 @@
+// Evaluate the actual shell factory/catalog rather than simulate a route.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const dir = path.resolve(__dirname, "../../widgets");
+const read = name => fs.readFileSync(path.join(dir, name), "utf8");
+const catalog = vm.createContext({});
+vm.runInContext(read("ApolloSongGearCatalog.js").replace(/^\.pragma library\n/, ""), catalog);
+const workspace = read("ApolloSongGearWorkspace.qml");
+const spawnSource = workspace.slice(workspace.indexOf("    function spawn("), workspace.indexOf("    Variants {"));
+const studio = {units:[],nextSerial:1,layoutRosterBusy:false};
+const scope = {Catalog:catalog};
+for (const property of Object.keys(studio))
+    Object.defineProperty(scope, property, {get:()=>studio[property], set:value=>{studio[property]=value;}});
+const spawn = vm.runInNewContext("(" + spawnSource.trim() + ")", scope);
+const screen = {width:1366,height:980,name:"isolated"};
+const newKinds = ["hdmi","rca:right","rca:video","rca:left"];
+const oldTypes = ["usb-c","speaker","microphone","analog","analog-mode"];
+for (const [index, type] of [...oldTypes, ...newKinds].entries()) {
+    assert.ok(spawn(type, screen, null), type);
+    const unit = studio.units[index];
+    assert.equal(unit.id,"apollosong-gear-"+(index+1));
+    assert.equal(unit.type,type);
+    assert.equal(unit.screen,screen);
+    assert.equal(unit.layoutEnds,undefined,"spawn never restores or claims a seat");
+}
+assert.equal(catalog.get("hdmi").connector,"hdmi");
+for (const type of newKinds.slice(1)) {
+    assert.equal(catalog.get(type).connector,type);
+    assert.equal(catalog.get(type).channel,type.split(":")[1]);
+}
+assert.match(workspace,/unit\.head === "rca"\)\s*MediaDeckRcaLead\s*\{/);
+assert.match(workspace,/unit\.type === "hdmi"\)\s*MediaDeckHdmiLead\s*\{/);
+assert.match(workspace,/registry: workspace\.onDeckOutput\(sourceScreen\)/);
+assert.doesNotMatch(workspace.slice(workspace.indexOf('unit.type === "hdmi"')),/initialSocket|commit\(/);
+assert.match(read("MediaDeckHdmiLead.qml"),/layoutCatalogued: false/);
+const menu = read("ApolloMixerW.qml");
+assert.match(menu,/model: gearButtons\.visible \? Gear\.entries : \[\]/);
+const flow = menu.slice(menu.indexOf("id: gearButtons"),menu.indexOf("id: layoutsPane"));
+const columns = flow.match(/property int columnCount: (.+)/)[1];
+const button = flow.match(/property real buttonWidth: (.+)/)[1];
+for (const width of [214,344,504,760,1040]) {
+    const size = {width,spacing:5};
+    size.columnCount = vm.runInNewContext(columns,size);
+    const buttonWidth = vm.runInNewContext(button,size);
+    const usedCols = Math.min(catalog.entries.length,size.columnCount);
+    assert.ok(usedCols*buttonWidth+(usedCols-1)*size.spacing <= width);
+    assert.ok(buttonWidth >= 90);
+}
+const request = flow.match(/mixer.gearRequested\(modelData\.type,\s*Qt.rect\(([^)]+)\)\);/)[0];
+const intents = [];
+for (const type of newKinds)
+    vm.runInNewContext(request,{modelData:{type},r:{x:10,y:20,width:30,height:40},
+        mixer:{viewportWidth:520,width:420,gearRequested:(...args)=>intents.push(args)},
+        Qt:{rect:(...rect)=>rect}});
+assert.deepEqual(intents.map((i)=>i[0]),newKinds);
+assert.deepEqual(intents[0][1],[110,20,30,40]);
+for (const type of ["antenna","composite","rca-unsupported","data"])
+    assert.equal(spawn(type,screen,null),false,type);
+while (studio.units.length < 12) assert.ok(spawn("analog",screen,null));
+assert.equal(spawn("hdmi",screen,null),false);
+assert.equal(new Set(studio.units.map(x=>x.position.x+","+x.position.y)).size,12);
+assert.ok(spawn("usb-c",{name:"second",width:360,height:340},null),"separate output retains capacity");
+studio.layoutRosterBusy=true;
+assert.equal(spawn("hdmi",screen,null),false,"do not mutate an in-flight restore");
+console.log("PASS real Gear spawn, separate output budget, no implicit seats and unchanged preset admission.");

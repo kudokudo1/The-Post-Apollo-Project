@@ -190,4 +190,36 @@ Scope {
             secondLooseAngle: modelData.layoutEnds?.[1]?.angle ?? 180
         }
     }
+    Variants {
+        model: workspace.units.filter(unit => unit.type === "hdmi")
+        MediaDeckHdmiLead {
+            required property var modelData
+            cordId: modelData.id
+            cordsVisible: workspace.deck?.cordsVisible !== false
+            layoutRosterFrozen: workspace.layoutRosterBusy
+            sourceScreen: modelData.screen
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 50)
+            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 50)
+            firstLooseAngle: 180
+        }
+    }
+    Variants {
+        model: workspace.units.filter(unit => unit.head === "rca")
+        MediaDeckRcaLead {
+            required property var modelData
+            cordId: modelData.id
+            channel: modelData.channel
+            cordsVisible: workspace.deck?.cordsVisible !== false
+            layoutRosterFrozen: workspace.layoutRosterBusy
+            sourceScreen: modelData.screen
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 8)
+            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 8)
+            firstLooseAngle: 0
+            secondLooseAngle: 0
+        }
+    }
 }

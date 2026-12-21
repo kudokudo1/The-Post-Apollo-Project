@@ -254,44 +254,55 @@ PanelWindow {
 
             managedBody: Component {
                 Item {
-                    Row {
+                    Column {
                         id: gearDrawer
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.margins: 8
-                        height: 28
                         spacing: 5
-                        Controls.Button {
-                            text: mixer.gearDrawerOpen ? "GEAR −" : "GEAR +"
-                            width: 67; height: parent.height
-                            onClicked: {
-                                mixer.gearDrawerOpen = !mixer.gearDrawerOpen;
-                                if (mixer.gearDrawerOpen) mixer.layoutsOpen = false;
-                            }
-                        }
-                        Controls.Button {
-                            text: "CORD LAYOUTS"
-                            visible: !mixer.gearDrawerOpen
-                            width: 109; height: parent.height
-                            enabled: !!mixer.cordLayouts
-                            onClicked: {
-                                mixer.layoutsOpen = !mixer.layoutsOpen;
-                                if (mixer.layoutsOpen) mixer.cordLayouts.perform("list");
-                            }
-                        }
-                        Repeater {
-                            model: mixer.gearDrawerOpen ? Gear.entries : []
+                        Row {
+                            height: 28
+                            spacing: gearDrawer.spacing
                             Controls.Button {
-                                required property var modelData
-                                width: Math.max(45, Math.min(91, (gearDrawer.width - 67 - gearDrawer.spacing * Gear.entries.length) / Gear.entries.length))
-                                height: gearDrawer.height
-                                text: modelData.label
-                                Accessible.name: "Spawn loose " + modelData.label + " (visual only)"
+                                text: mixer.gearDrawerOpen ? "GEAR −" : "GEAR +"
+                                width: 67; height: parent.height
                                 onClicked: {
-                                    const r = outputPane.gearLandingRect(mixer.contentItem);
-                                    mixer.gearRequested(modelData.type,
-                                        Qt.rect(mixer.viewportWidth - mixer.width + r.x, r.y, r.width, r.height));
+                                    mixer.gearDrawerOpen = !mixer.gearDrawerOpen;
+                                    if (mixer.gearDrawerOpen) mixer.layoutsOpen = false;
+                                }
+                            }
+                            Controls.Button {
+                                text: "CORD LAYOUTS"
+                                visible: !mixer.gearDrawerOpen
+                                width: 109; height: parent.height
+                                enabled: !!mixer.cordLayouts
+                                onClicked: {
+                                    mixer.layoutsOpen = !mixer.layoutsOpen;
+                                    if (mixer.layoutsOpen) mixer.cordLayouts.perform("list");
+                                }
+                            }
+                        }
+                        Flow {
+                            id: gearButtons
+                            visible: mixer.gearDrawerOpen
+                            width: gearDrawer.width
+                            spacing: gearDrawer.spacing
+                            readonly property int columnCount: Math.max(1, Math.floor((width + spacing) / (90 + spacing)))
+                            readonly property real buttonWidth: Math.floor((width - (columnCount - 1) * spacing) / columnCount)
+                            Repeater {
+                                model: gearButtons.visible ? Gear.entries : []
+                                Controls.Button {
+                                    required property var modelData
+                                    width: gearButtons.buttonWidth
+                                    height: 28
+                                    text: modelData.label
+                                    Accessible.name: "Spawn loose " + modelData.label + " (visual only)"
+                                    onClicked: {
+                                        const r = outputPane.gearLandingRect(mixer.contentItem);
+                                        mixer.gearRequested(modelData.type,
+                                            Qt.rect(mixer.viewportWidth - mixer.width + r.x, r.y, r.width, r.height));
+                                    }
                                 }
                             }
                         }

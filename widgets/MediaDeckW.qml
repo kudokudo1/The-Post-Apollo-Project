@@ -3338,9 +3338,14 @@ PanelWindow {
     }
     readonly property real px1HomeDockY: keyboardTop + keyboardTab.height
     readonly property real px2HomeDockY: px2Top + px2Tab.height
-    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PanelWidth + 8
-        && keyboardInstrumentLeft + keyboardInstrumentWidth
-            + Math.max(13,keyboardPreview.item?.sideTabOverhang ?? 0) + 8 > px2PanelLeft
+    // Use the farther of the painted case and outboard lever, not two
+    // overlapping safety margins. The closed-bed fallback is the existing
+    // 46-unit outboard lever reach at the keyboard's 840-unit art scale.
+    readonly property real lowerKeyboardRight: keyboardInstrumentLeft + keyboardInstrumentWidth
+        + Math.max(keyboardPreview.item?.chassisExtension ?? 0,
+            keyboardPreview.item?.sideTabOverhang ?? keyboardInstrumentWidth * 46 / 840)
+    readonly property bool lowerRailLanesOverlap: keyboardInstrumentLeft < px2PanelLeft + px2PanelWidth + 2
+        && lowerKeyboardRight + 2 > px2PanelLeft
     function lowerRailTravelLimit(home, height, peerHome, reservePeer) {
         // An upper, overlapping rail must stop before the other module's
         // home seat, even if that lower module is currently tucked/extended.

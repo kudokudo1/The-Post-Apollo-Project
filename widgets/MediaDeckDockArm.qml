@@ -1,0 +1,134 @@
+import QtQuick
+import "MediaDeckConnectedRail.js" as Rail
+
+// Passive paired/docked guide art. Endpoint coordinates are in the mount
+// owner's content layer; this item never owns a drag, overlap mask or route.
+Item {
+    id: arm
+    required property point dockPoint
+    required property point modulePoint
+    property bool horizontal: false
+    property bool companion: false
+    property real thickness: 20
+    property real gap: 0
+    property int seatOverlap: 4
+    property int mainSpan: 7
+    property int smallSpan: 3
+    property int rodGap: 3
+    property real extension: 0
+    readonly property real groupWidth: mainSpan + rodGap + smallSpan
+    readonly property point leftPoint: dockPoint.x <= modulePoint.x ? dockPoint : modulePoint
+    readonly property point rightPoint: dockPoint.x <= modulePoint.x ? modulePoint : dockPoint
+    readonly property var vertical: Rail.frame(modulePoint.x - dockPoint.x,
+        Math.max(0, modulePoint.y - dockPoint.y))
+    readonly property real armExtension: extension + vertical.addedLength
+    x: horizontal ? leftPoint.x : dockPoint.x - groupWidth / 2
+    y: horizontal ? leftPoint.y : dockPoint.y
+    width: horizontal ? Math.hypot(rightPoint.x-leftPoint.x, rightPoint.y-leftPoint.y) : groupWidth
+    height: horizontal ? thickness : vertical.length
+    transform: Rotation {
+        origin.x: arm.horizontal ? 0 : arm.groupWidth / 2
+        angle: arm.horizontal ? Math.atan2(arm.rightPoint.y-arm.leftPoint.y,
+            arm.rightPoint.x-arm.leftPoint.x) * 180 / Math.PI : arm.vertical.angle
+    }
+    component KeyboardGuide: Rectangle {
+        property bool companion: false
+        radius: companion ? 2 : 3
+        border.color: "#42354e"
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#9e91a8" }
+            GradientStop { position: .28; color: "#685c76" }
+            GradientStop { position: .70; color: "#3e334d" }
+            GradientStop { position: 1; color: "#21172c" }
+        }
+        Rectangle {
+            anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: parent.companion ? 1 : 2; color: "#231830"; opacity: .8
+        }
+    }
+        KeyboardGuide {
+            visible: !arm.horizontal
+            width: arm.mainSpan
+            height: Math.max(0,arm.height-arm.armExtension)
+        }
+        KeyboardGuide {
+            visible: !arm.horizontal
+            companion: true
+            x: arm.mainSpan + arm.rodGap
+            width: arm.smallSpan
+            height: Math.max(0,arm.height-arm.armExtension)
+        }
+        KeyboardGuide {
+            visible: !arm.horizontal && arm.armExtension > 0
+            x: 1
+            y: Math.max(0,arm.height-arm.armExtension-5)
+            width: Math.max(1,arm.mainSpan-2)
+            height: arm.height-y
+        }
+        KeyboardGuide {
+            visible: !arm.horizontal && arm.armExtension > 0
+            companion: true
+            x: arm.mainSpan + arm.rodGap + 1
+            y: Math.max(0,arm.height-arm.armExtension-5)
+            width: 1
+            height: arm.height-y
+        }
+            Rectangle {
+                x: 0
+                y: 2
+                width: parent.width
+                height: parent.height
+                radius: 2
+                color: "#200e29"
+                opacity: 0.55
+                visible: arm.horizontal
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: arm.horizontal
+                radius: 2
+                border.color: "#42354e"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#9e91a8" }
+                    GradientStop { position: 0.28; color: "#685c76" }
+                    GradientStop { position: 0.70; color: "#3e334d" }
+                    GradientStop { position: 1; color: "#21172c" }
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                    height: arm.companion ? 1 : 2
+                    color: "#231830"
+                    opacity: 0.8
+                }
+                // Both shells occlude the guides, but leave a lit piece of
+                // brushed metal in the gap. The right-hand cast reaches
+                // farther onto it, opposite the deck's upper-right light.
+                Rectangle {
+                    objectName: "mediaDeckSlideLinkLeftSeatShadow"
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    width: arm.seatOverlap + Math.min(7, arm.gap * 0.32)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#dc110919" }
+                        GradientStop { position: 0.42; color: "#aa110919" }
+                        GradientStop { position: 1; color: "#00110919" }
+                    }
+                }
+                Rectangle {
+                    objectName: "mediaDeckSlideLinkRightSeatShadow"
+                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
+                    width: arm.seatOverlap + Math.min(11, arm.gap * 0.43)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#00110919" }
+                        GradientStop { position: 0.63; color: "#b8110919" }
+                        GradientStop { position: 1; color: "#ee110919" }
+                    }
+                }
+            }
+}

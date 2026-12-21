@@ -6107,7 +6107,7 @@ PanelWindow {
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
         model: 16
-        delegate: Item {
+        delegate: MediaDeckDockArm {
             id: recorderSlideLink
             required property int index
             readonly property bool contextSide: index >= 12
@@ -6117,82 +6117,28 @@ PanelWindow {
             readonly property bool extendsRight: mixerSide || opticalSide
             readonly property Item panel: contextSide ? contextTray : opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
             parent: opticalSide ? opticalDockGuides : deck.contentItem
-            readonly property int gap: contextSide ? deck.contextTrayGuideGap : opticalSide ? deck.opticalRevealGap
+            gap: contextSide ? deck.contextTrayGuideGap : opticalSide ? deck.opticalRevealGap
                 : mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
             readonly property real bodyTop: opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
             readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
             readonly property bool lower: index % 4 >= 2
-            readonly property bool companion: index % 2 === 1
+            companion: index % 2 === 1
             readonly property int mainThickness: deck.nativeDockGuideProfile.main
             readonly property int mainInset: deck.nativeDockGuideProfile.inset
             objectName: (contextSide ? "mediaDeckContext" : opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
-            readonly property int seatOverlap: 4
             readonly property int companionThickness: deck.nativeDockGuideProfile.companion
             readonly property int pairGap: deck.nativeDockGuideProfile.gap
             readonly property int edgeInset: companion ? mainInset + mainThickness + pairGap : mainInset
-            x: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
-            y: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - height)
-            width: gap + seatOverlap * 2
-            height: companion ? companionThickness : mainThickness
+            horizontal: true
+            thickness: companion ? companionThickness : mainThickness
+            readonly property real railLeft: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
+            readonly property real railY: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - thickness)
+            dockPoint: Qt.point(extendsRight ? railLeft : railLeft + gap + seatOverlap * 2, railY)
+            modulePoint: Qt.point(extendsRight ? railLeft + gap + seatOverlap * 2 : railLeft, railY)
             // The gap closes over the hardware. It never joins the input mask.
             visible: ((opticalSide || contextSide) ? panel.visible : panel.status === Loader.Ready)
                 && !!deck.nativeDockGuideFit(gap, bodyHeight)
-            Rectangle {
-                x: 0
-                y: 2
-                width: parent.width
-                height: parent.height
-                radius: 2
-                color: "#200e29"
-                opacity: 0.55
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: 2
-                border.color: "#42354e"
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "#9e91a8" }
-                    GradientStop { position: 0.28; color: "#685c76" }
-                    GradientStop { position: 0.70; color: "#3e334d" }
-                    GradientStop { position: 1; color: "#21172c" }
-                }
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: recorderSlideLink.companion ? 1 : 2
-                    color: "#231830"
-                    opacity: 0.8
-                }
-                // Both shells occlude the guides, but leave a lit piece of
-                // brushed metal in the gap. The right-hand cast reaches
-                // farther onto it, opposite the deck's upper-right light.
-                Rectangle {
-                    objectName: "mediaDeckSlideLinkLeftSeatShadow"
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                    anchors.topMargin: 1
-                    anchors.bottomMargin: 1
-                    width: recorderSlideLink.seatOverlap + Math.min(7, recorderSlideLink.gap * 0.32)
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#dc110919" }
-                        GradientStop { position: 0.42; color: "#aa110919" }
-                        GradientStop { position: 1; color: "#00110919" }
-                    }
-                }
-                Rectangle {
-                    objectName: "mediaDeckSlideLinkRightSeatShadow"
-                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                    anchors.topMargin: 1
-                    anchors.bottomMargin: 1
-                    width: recorderSlideLink.seatOverlap + Math.min(11, recorderSlideLink.gap * 0.43)
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#00110919" }
-                        GradientStop { position: 0.63; color: "#b8110919" }
-                        GradientStop { position: 1; color: "#ee110919" }
-                    }
-                }
-            }
         }
     }
 
@@ -15092,82 +15038,26 @@ PanelWindow {
     }
     // Turn the existing brushed slide-guide finish vertically. Both rail
     // roots are on the Hi-Fi chassis; PX-6 does not own a keyboard mount.
-    component KeyboardGuide: Rectangle {
-        property bool companion: false
-        radius: companion ? 2 : 3
-        border.color: "#42354e"
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#9e91a8" }
-            GradientStop { position: .28; color: "#685c76" }
-            GradientStop { position: .70; color: "#3e334d" }
-            GradientStop { position: 1; color: "#21172c" }
-        }
-        Rectangle {
-            anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            width: parent.companion ? 1 : 2; color: "#231830"; opacity: .8
-        }
-    }
     // Both lower controllers mate directly at the Hi-Fi case seam.
     // These guides are passive paint, not a second input or a detachment
     // control. Their roots remain on Hi-Fi when either upper sidecar moves.
-    component LowerInstrumentDock: Item {
+    component LowerInstrumentDock: MediaDeckDockArm {
         id: joint
         required property Item controller
         required property real rootCenter
         required property bool dockedOpen
-        // The bottom-edge stock has a much smaller pitch than the
-        // full-height PX-6/7 slide guide; fit it between socket and corner.
-        property int mainSpan: 7
-        property int smallSpan: 3
-        property int rodGap: 3
-        readonly property int groupWidth: mainSpan + rodGap + smallSpan
         property real entrance: deckFrame.y + deckFrame.height
-        property real extension: 0
         property real side: 0
-        readonly property real verticalSpan: Math.max(0, socketBottom - y)
-        readonly property var arm: ConnectedRail.frame(side, verticalSpan)
-        readonly property real armExtension: extension + arm.addedLength
         readonly property real socketBottom: controller.y + 4
         property real receivingWidth: controller.width
         readonly property real controllerRight: controller.x + receivingWidth
         readonly property bool seats: x + side >= controller.x + 3
             && x + side + width <= controllerRight - 3
         z: deckFrame.z - .2
-        x: Math.round(rootCenter - groupWidth / 2)
-        y: entrance - deck.nativeDockGuideProfile.contact
-        width: groupWidth
-        height: arm.length
-        transform: Rotation {
-            origin.x: joint.groupWidth / 2
-            angle: joint.arm.angle
-        }
+        readonly property real pinX: Math.round(rootCenter - groupWidth / 2) + groupWidth / 2
+        dockPoint: Qt.point(pinX, entrance - deck.nativeDockGuideProfile.contact)
+        modulePoint: Qt.point(pinX + side, socketBottom)
         visible: dockedOpen && seats && socketBottom > entrance
-        KeyboardGuide {
-            width: joint.mainSpan
-            height: Math.max(0,joint.height-joint.armExtension)
-        }
-        KeyboardGuide {
-            companion: true
-            x: joint.mainSpan + joint.rodGap
-            width: joint.smallSpan
-            height: Math.max(0,joint.height-joint.armExtension)
-        }
-        KeyboardGuide {
-            visible: joint.armExtension > 0
-            x: 1
-            y: Math.max(0,joint.height-joint.armExtension-5)
-            width: Math.max(1,joint.mainSpan-2)
-            height: joint.height-y
-        }
-        KeyboardGuide {
-            visible: joint.armExtension > 0
-            companion: true
-            x: joint.mainSpan + joint.rodGap + 1
-            y: Math.max(0,joint.height-joint.armExtension-5)
-            width: 1
-            height: joint.height-y
-        }
     }
     LowerInstrumentDock {
         id: px1PrimaryDock

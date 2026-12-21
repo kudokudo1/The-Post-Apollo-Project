@@ -116,6 +116,7 @@ VerticalRockerSwitch 1.0 VerticalRockerSwitch.qml
 MediaTransportGlyph 1.0 MediaTransportGlyph.qml
 MediaCassetteIcon 1.0 MediaCassetteIcon.qml
 MediaCassetteArtwork 1.0 MediaCassetteArtwork.qml
+MediaCassettePhysicalFace 1.0 MediaCassettePhysicalFace.qml
 PlaybackTransportKey 1.0 PlaybackTransportKey.qml
 DockAnalogClockFace 1.0 DockAnalogClockFace.qml
 MediaCassetteTransport 1.0 MediaCassetteTransport.qml

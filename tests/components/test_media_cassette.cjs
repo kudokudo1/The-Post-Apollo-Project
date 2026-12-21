@@ -125,7 +125,7 @@ test('missing times are not invented; observed playing can animate unknown-durat
     assert.equal(project(loaded,{...session,elapsed:'300'},true,'shared').positionSeconds,200);
 });
 
-test('deck keeps the bay and source readout mounted but only loads real cassette artwork', () => {
+test('deck keeps a mounted bay and separates physical cassette from observed track artwork', () => {
     const deck = read('widgets/MediaDeckW.qml');
     const bay = read('components/MediaCassetteBay.qml');
     assert.match(deck,/cassetteOwner: splitHifiPlayers \? ownedMpd/);
@@ -137,16 +137,12 @@ test('deck keeps the bay and source readout mounted but only loads real cassette
     assert.ok(railStart > 0 && cassetteStart > railStart && cassetteEnd > cassetteStart);
     const cassette = deck.slice(cassetteStart, cassetteEnd);
     const loaderStart = cassette.indexOf('id: loadedMp3Cassette');
-    const statusStart = cassette.indexOf('id: cassetteStatus');
-    assert.ok(loaderStart >= 0 && statusStart > loaderStart);
-    const loader = cassette.slice(loaderStart, statusStart);
+    const tapeBStart = cassette.indexOf('objectName: "mediaDeckTapeB"');
+    assert.ok(loaderStart >= 0 && tapeBStart > loaderStart);
+    const loader = cassette.slice(loaderStart, tapeBStart);
     assert.match(loader,/active: deck\.menuOpen\s*\n\s*visible: active/);
-    assert.match(loader,/sourceComponent: MediaCassetteBay[\s\S]*?media: deck\.cassetteView/);
-    const status = cassette.slice(statusStart);
-    assert.match(status,/x: Math\.min\(parent\.width, loadedMp3Cassette\.x/);
-    assert.match(status,/width: Math\.max\(0, parent\.width - x\)/);
-    for (const label of ['RADIO','WEATHER','YOUTUBE','EMPRESS','LIBRARY'])
-        assert.ok(status.includes('"' + label + '"'), label + ' has a visible source label');
+    assert.match(loader,/sourceComponent: MediaCassetteBay[\s\S]*?physicalCassette: deck\.physicalTapeA/);
+    assert.match(loader,/media: deck\.physicalTapeA \? deck\.physicalTapeAMedia : deck\.cassetteView/);
     assert.match(bay,/readonly property bool loaded: !!media/);
     assert.match(bay,/id: cassetteLoader\s*\n[\s\S]*?active: bay\.loaded && bay\.visible\s*\n\s*sourceComponent: MediaCassetteArtwork/);
     assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[\s\S]*?visible: deck\.transportMode === "mpris"\s*enabled: visible/);
@@ -171,7 +167,8 @@ test('lid pivots outward from the fixed upper edge and only animates reels for o
     assert.match(door,/axis\.x: 1; axis\.y: 0; axis\.z: 0/);
     assert.match(door,/^\s*angle: door\.angle$/m);
     assert.match(door,/color: "transparent"; border\.color: Qt\.alpha\(door\.ink/);
-    assert.match(bay,/hingeY: bay\.rearEdgeY < 0 \|\| bay\.fitScale <= 0 \? 9/);
+    assert.match(bay,/hingeY: bay\.rearEdgeY < 0 \|\| bay\.mechanismScale <= 0 \? 9/);
+    assert.match(bay,/mechanismScale: physicalCassette\?\.scale \?\? fitScale/);
     assert.match(bay,/engaged: loaded && playbackActive && lidClosed/);
     assert.match(bay,/onPlaybackActiveChanged: if \(playbackActive\) lidOpen = false/);
     assert.match(bay,/playing: bay\.engaged/);

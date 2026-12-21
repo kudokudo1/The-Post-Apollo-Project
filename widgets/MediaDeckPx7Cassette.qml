@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../components/MediaCassettePhysical.js" as Physical
 
 Item {
     id: slot
@@ -12,26 +13,29 @@ Item {
     property bool projectionActive: false
     property bool projectionAtMouth: false
     property real startX: 0
-    signal takeAway(point pointer, point tapeOrigin)
+    signal takeAway(point pointer, point tapeOrigin, var cassette)
     signal moveAway(point pointer)
     signal finishAway(bool commit)
     property real connectorOffset: 0
     readonly property int connectorWidth: 46
     readonly property int connectorHeight: 3
     readonly property rect sourceBounds: tapeArt.frontPaintBounds
-    property string folder: ""
+    property var physicalTape: null
+    readonly property string folder: physicalTape?.folder ?? ""
+    readonly property var faceReceipt: physicalTape ?? Physical.preview(libraryFolder,bayFitScale)
     property int stage: 0 // loose, ejected, or seated
     property real insertion: 0
     property real startY: 0
     property real startInsertion: 0
     property bool snapPreview: false
     property int looseGap: 10
-    readonly property real tapeHeight: sourceBounds.height * bayFitScale
-    readonly property real tapeWidth: sourceBounds.width * bayFitScale
+    readonly property real tapeScale: faceReceipt?.scale ?? 0
+    readonly property real tapeHeight: faceReceipt?.height ?? 0
+    readonly property real tapeWidth: faceReceipt?.width ?? 0
     readonly property real mouthCover: 4  // front rail's visible overlap below the case
     // The print's bottom trapezoid starts at y=121.5 and ends at
     // the front outline's base. Keep the complete grip beyond the rail.
-    readonly property real seatedLip: (sourceBounds.y+sourceBounds.height-121.5)*bayFitScale
+    readonly property real seatedLip: (sourceBounds.y+sourceBounds.height-121.5)*tapeScale
     readonly property real popLip: Math.max(seatedLip+mouthCover+10,tapeHeight*.43)
     readonly property real catchDepth: looseGap + tapeHeight - popLip
     readonly property real seatDepth: looseGap + tapeHeight - (seatedLip+mouthCover)
@@ -46,7 +50,7 @@ Item {
     clip: false
 
     function acceptReturned(expected) {
-        if (!transferred || !expected || expected.folder !== folder) return false;
+        if (!transferred || !Physical.valid(expected) || expected !== physicalTape) return false;
         transferred = false;
         transferGrab = false;
         place(seatDepth,2);
@@ -83,17 +87,10 @@ Item {
             : slot.stage === 1 ? "Ejected folder cassette. Slide up and release to seat."
             : "Slide the current Library folder cassette up into PX-7."
         Accessible.description: slot.representedFolder
-        MediaCassetteArtwork {
+        MediaCassettePhysicalFace {
             id: tapeArt
             objectName: "mediaDeckPx7FullCassetteArt"
-            x: -slot.sourceBounds.x * slot.bayFitScale
-            y: -slot.sourceBounds.y * slot.bayFitScale
-            width: implicitWidth * slot.bayFitScale
-            height: implicitHeight * slot.bayFitScale
-            frontOn: true
-            cassettePalette: "apollo"
-            mediaIdentity: slot.representedFolder
-            playing: false
+            physicalCassette: slot.faceReceipt
         }
     }
 
@@ -102,14 +99,14 @@ Item {
         startX = p.x;
         startY = p.y;
         startInsertion = insertion;
-        if (!folder) folder = libraryFolder;
+        if (!physicalTape) physicalTape = Physical.issue(libraryFolder,bayFitScale);
     }
     function moveAt(p) {
         if (stage === 2) return;
         if (transferGrab) { moveAway(p); return; }
         const travel = startY - p.y;
         if (travel < -12 || Math.abs(p.x-startX) > 24) {
-            takeAway(p,Qt.point(tape.x,tape.y));
+            if (physicalTape) takeAway(p,Qt.point(tape.x,tape.y),physicalTape);
             return;
         }
         const depth = startInsertion + travel;

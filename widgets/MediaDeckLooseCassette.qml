@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../components/MediaCassettePhysical.js" as Physical
 
 PanelWindow {
     id: window
@@ -51,10 +52,10 @@ PanelWindow {
     signal poseReleased(bool commit)
 
     function takeOut(payload, anchor, pointer) {
-        if (token || !output || !payload?.folder || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
+        if (token || !output || !Physical.valid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
                 || payload.width > output.width || payload.height > output.height) return false;
         parkedOutput = output;
-        token = Object.freeze(payload);
+        token = payload;
         position = anchor;
         offset = Qt.point(pointer.x-anchor.x,pointer.y-anchor.y);
         transferring = true;
@@ -74,7 +75,7 @@ PanelWindow {
         poseReleased(commit);
     }
     function park(payload, at, from = null) {
-        if (token || !output || !payload?.folder || ![at.x,at.y].every(Number.isFinite)
+        if (token || !output || !Physical.valid(payload) || ![at.x,at.y].every(Number.isFinite)
                 || at.x < 0 || at.y < 0 || at.x+payload.width > output.width
                 || at.y+payload.height > output.height) return false;
         cassetteDepart.stop();
@@ -170,15 +171,7 @@ PanelWindow {
         x: window.pose.x; y: window.pose.y
         width: window.pose.width; height: window.pose.height
         opacity: window.mountedProjection ? 0 : 1
-        MediaCassetteArtwork {
-            x: -frontPaintBounds.x*(window.token?.scale ?? 0)
-            y: -frontPaintBounds.y*(window.token?.scale ?? 0)
-            width: implicitWidth*(window.token?.scale ?? 0)
-            height: implicitHeight*(window.token?.scale ?? 0)
-            frontOn: true
-            cassettePalette: "apollo"
-            mediaIdentity: window.token?.folder ?? ""
-        }
+        MediaCassettePhysicalFace { physicalCassette: window.token }
         MouseArea {
             id: grip
             anchors.fill: parent

@@ -19,7 +19,8 @@ MediaDeckApolloSongCord {
         if (!row) return null;
         // The typed row is already the painted mouth for USB-C, not the
         // analog shoulder's inset pin origin. Leave that geometry intact.
-        return Object.assign({}, row, {insertionLip: row.seat, extraSeatedOverlap: .55});
+        return Object.assign({}, row, {insertionLip: row.seat,
+            extraSeatedOverlap: .55 + (row.seatedBodyDepth ?? 0)});
     }
     portPolicy: ({
         row: key => digital.policyRows.find(row => row.key === key && row.kind === "usb-c"),

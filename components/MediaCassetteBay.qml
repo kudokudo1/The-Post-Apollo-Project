@@ -24,6 +24,12 @@ Item {
     property bool insetFromLeft: false
     property bool flatPane: false
     property real flatPaneWidth: 0
+    property real joinedLidExtension: 0
+    // An unpainted reference for layout only. It lets the shared frame
+    // hold its crop while either lid rotates out and stops receiving video.
+    readonly property alias closedPaneReference: closedPaneGeometry
+    readonly property Item closedPaneDisplay: flatPane && visible
+        && !lidOpen && lidAngle === 0 && !lidPressed ? door.panePaintItem : null
     property string lidName: "cassette"
     // Local Y of the host recess’s rear edge, or -1 for the standalone tray.
     property real rearEdgeY: -1
@@ -194,6 +200,13 @@ Item {
                 }
             }
         }
+        Item {
+            id: closedPaneGeometry
+            x: door.lidFace.x + door.paneAperture.x
+            y: door.lidFace.y + door.paneAperture.y
+            width: door.paneAperture.width
+            height: door.paneAperture.height
+        }
         MediaCassetteDoor {
             id: door
             anchors.fill: parent
@@ -201,6 +214,7 @@ Item {
             fittedToCassette: bay.rearEdgeY >= 0
             flatPane: bay.flatPane
             flatPaneWidth: bay.flatPaneWidth > 0 && bay.mechanismScale > 0 ? bay.flatPaneWidth / bay.mechanismScale : 244
+            joinedExtension: bay.mechanismScale > 0 ? bay.joinedLidExtension / bay.mechanismScale : 0
             hingeY: bay.rearEdgeY < 0 || bay.mechanismScale <= 0 ? 9
                 : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.mechanismScale) / 2) / bay.mechanismScale
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink
@@ -252,9 +266,9 @@ Item {
     MouseArea {
         id: flatLatch
         objectName: bay.flatPane ? "mediaCassetteLidLatch" : ""
-        x: (bay.width - bay.flatPaneWidth) / 2
+        x: (bay.width - bay.flatPaneWidth) / 2 + Math.min(0,bay.joinedLidExtension)
         y: bay.rearEdgeY
-        width: bay.flatPaneWidth
+        width: bay.flatPaneWidth + Math.abs(bay.joinedLidExtension)
         height: Math.max(0, door.lidFace.height * bay.mechanismScale)
         visible: bay.flatPane
         enabled: visible && !bay.playbackActive

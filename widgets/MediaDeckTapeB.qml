@@ -9,6 +9,7 @@ Item {
     property real rearEdgeY: 10
     property bool insetFromLeft: false
     property real flatPaneWidth: 0
+    property real joinedLidExtension: 0
     property color ink: "#55CFCA"
     readonly property alias bay: mechanism
     property var physicalCassette: null
@@ -35,6 +36,7 @@ Item {
         insetFromLeft: tape.insetFromLeft
         flatPane: tape.flatPaneWidth > 0
         lidName: "Tape B"
+        joinedLidExtension: tape.joinedLidExtension
         flatPaneWidth: tape.flatPaneWidth
         physicalCassette: tape.physicalCassette
         onSecondaryRequested: exact => tape.ejectPhysicalCassette(exact)

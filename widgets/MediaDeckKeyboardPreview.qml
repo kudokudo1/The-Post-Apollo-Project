@@ -159,7 +159,7 @@ Item {
             }
         }
         Repeater {
-            model: [Colors.blue, Colors.yellow, Colors.green, Colors.orange]
+            model: [Colors.cyan, Colors.omnitrix, Colors.white, Colors.orange]
             delegate: Dial {
                 required property int index
                 required property color modelData

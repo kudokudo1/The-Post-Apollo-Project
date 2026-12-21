@@ -474,3 +474,42 @@ function cutNativeWeld(route, distance, fromEnd = false) {
     return {local:join(half[0],half[1]),
         rest:fromEnd ? join(first,remainder.reverse()) : join(remainder,second)};
 }
+
+// Let one right-angle outlet sweep into an already-aligned outlet, without
+// adding cord, rotating a plug, or crossing to the other side of the lay.
+function spreadElbow(route,length,width,height) {
+    if (!route || !(length>0)) return route;
+    const a=route.a,b=route.b,dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy);
+    const slack=length-span;
+    if (span<24 || slack<1 || slack>span*1.12) return route;
+    const heading=(p,q)=>{const x=q.x-p.x,y=q.y-p.y,d=Math.max(.001,Math.hypot(x,y));
+        return {x:x/d,y:y/d};};
+    const u=heading(a,route.c0),v=heading(b,route.c3);
+    const outwardA=(u.x*dx+u.y*dy)/span,outwardB=-(v.x*dx+v.y*dy)/span;
+    const normalA=(-u.x*dy+u.y*dx)/span,normalB=(-v.x*dy+v.y*dx)/span;
+    const profile=(across,along)=>smoothUnit((.46-Math.abs(across))/.36)*smoothUnit((along-.7)/.29);
+    const first=profile(outwardA,outwardB),second=profile(outwardB,outwardA);
+    const centered=(-dy*(route.mid.x-(a.x+b.x)/2)+dx*(route.mid.y-(a.y+b.y)/2))/span;
+    const weight=smoothUnit((slack-1)/5)*smoothUnit((span*1.12-slack)/Math.max(6,span*.25))
+        *(first*smoothUnit(centered*normalA/5)+second*smoothUnit(centered*normalB/5));
+    if (weight<.01) return route;
+    const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+    const scaleA=.10+.9*(1-Math.abs(outwardA)),scaleB=.10+.9*(1-Math.abs(outwardB));
+    const at=reach=>{
+        const h0={x:a.x+u.x*reach*scaleA,y:a.y+u.y*reach*scaleA};
+        const h1={x:b.x+v.x*reach*scaleB,y:b.y+v.y*reach*scaleB};
+        const q=mix(a,h0,.5),r=mix(h0,h1,.5),s=mix(h1,b,.5);
+        const p=mix(q,r,.5),o=mix(r,s,.5);
+        return Object.assign({},route,{c0:mix(route.c0,q,weight),c1:mix(route.c1,p,weight),
+            mid:mix(route.mid,mix(p,o,.5),weight),c2:mix(route.c2,o,weight),c3:mix(route.c3,s,weight)});
+    };
+    let lo=0,hi=Math.min(span*1.1,slack*8+40);
+    const cap=at(hi), base=at(lo);
+    if (routeLength(cap)<length) return drape(cap,length,width,height,route.slackSide || Math.sign(centered));
+    if (routeLength(base)>length) return base;
+    for(let j=0;j<9;j++){
+        const m=(lo+hi)/2;
+        if(routeLength(at(m))<length)lo=m;else hi=m;
+    }
+    return at((lo+hi)/2);
+}

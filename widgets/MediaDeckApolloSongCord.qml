@@ -366,22 +366,17 @@ PanelWindow {
     // a pending layout/route update cannot pull the wire out of the plug.
     readonly property var dockedPaintRoute: {
         const r=route;
-        if (!r || Array.isArray(r) || captured || a.nativeSeat || b.nativeSeat) return r;
-        const weldA=a.fitted && a.paintHead, weldB=b.fitted && b.paintHead;
-        if (!weldA && !weldB) return r;
-        const da=weldA ? {x:a.seatedPaintFrame.junction.x-r.a.x,y:a.seatedPaintFrame.junction.y-r.a.y} : {x:0,y:0};
-        const db=weldB ? {x:b.seatedPaintFrame.junction.x-r.b.x,y:b.seatedPaintFrame.junction.y-r.b.y} : {x:0,y:0};
-        const old=presentedFrame?.first;
-        if (factoryHangsStraight && a.fitted && b.floatingEnd && !b.parked && old
-                && !b.looseHome && a.lipPaintDelta) {
-            // A factory hanger moves with its deck until explicitly parked.
-            db.x=da.x; db.y=da.y;
+        if (!r) return r;
+        const first = a.fitted && !a.pulled && a.paintHead ? a.seatedPaintFrame.junction : null;
+        let last = b.fitted && !b.pulled && b.paintHead ? b.seatedPaintFrame.junction : null;
+        if (!first && !last) return r;
+        if (first && !last && !captured && factoryHangsStraight && b.floatingEnd
+                && !b.parked && !b.looseHome && a.lipPaintDelta) {
+            // A factory hanger follows its deck until explicitly parked.
+            const start = Cord.routeEndpoint(r, false), end = Cord.routeEndpoint(r, true);
+            last = {x:end.x+first.x-start.x, y:end.y+first.y-start.y};
         }
-        if (!(da.x || da.y || db.x || db.y)) return r;
-        const center={x:(da.x+db.x)*.5,y:(da.y+db.y)*.5};
-        const at=(p,d)=>({x:p.x+d.x,y:p.y+d.y});
-        return {a:at(r.a,da),c0:at(r.c0,da),c1:at(r.c1,center),mid:at(r.mid,center),
-            c2:at(r.c2,center),c3:at(r.c3,db),b:at(r.b,db)};
+        return Cord.weldMovingEnds(r,first,last);
     }
     readonly property bool traceLight: (cordTrace.running && (!cordTrace.boundSocket
             || traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
@@ -390,9 +385,10 @@ PanelWindow {
     // attached end, leaving the authoritative route and hit islands untouched.
     readonly property var nativeWeld: {
         const atA = a.nativeWeldMoving, atB = b.nativeWeldMoving;
-        if (atA === atB || !route) return null;
-        const cut = Cord.cutNativeWeld(route, 24, atB)
-            ?? Cord.cutNativeWeld(route, 13, atB) ?? Cord.cutNativeWeld(route, 6, atB);
+        const welded = dockedPaintRoute;
+        if (atA === atB || !welded) return null;
+        const cut = Cord.cutNativeWeld(welded, 24, atB)
+            ?? Cord.cutNativeWeld(welded, 13, atB) ?? Cord.cutNativeWeld(welded, 6, atB);
         return cut ? {isFirst: atA, local:cut.local, rest:cut.rest} : null;
     }
     MediaDeckRubberLead {
@@ -683,8 +679,10 @@ PanelWindow {
             const frame=(isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame;
             const adjusted=!isFirst && lead.factoryHangsStraight && floatingEnd && !parked && !looseHome
                 && !lead.captured && a.lipPaintDelta && lead.dockedPaintRoute && lead.route;
-            return adjusted ? rebaseWeld(frame,lead.dockedPaintRoute.b.x-lead.route.b.x,
-                lead.dockedPaintRoute.b.y-lead.route.b.y) : frame;
+            if (!adjusted) return frame;
+            const moved = Cord.routeEndpoint(lead.dockedPaintRoute, true);
+            const old = Cord.routeEndpoint(lead.route, true);
+            return rebaseWeld(frame,moved.x-old.x,moved.y-old.y);
         }
         onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)

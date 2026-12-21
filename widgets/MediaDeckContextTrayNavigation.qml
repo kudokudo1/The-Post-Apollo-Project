@@ -23,6 +23,10 @@ Item {
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
     readonly property int sizeLane: 30
+    readonly property real centeredKeyGapLeft: Math.max(selectKey.x + selectKey.width, backKey.x + backKey.width) + 4
+    // Use the largest possible stick footprint so vertical resize cannot
+    // push it into a nearby key or introduce a layout binding loop.
+    readonly property real centeredKeyGapRight: Math.max(sizeLane + 79, width - 136 * .64) - 4
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
                                        rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider)]

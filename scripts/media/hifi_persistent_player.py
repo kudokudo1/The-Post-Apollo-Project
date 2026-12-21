@@ -99,7 +99,7 @@ def inspect(role):
     return result
 
 
-def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, library_speaker=False):
+def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, library_speaker=False, recorder_root=None):
     if deck_out and (role != "library" or sink is not None or serial is not None):
         raise RuntimeError("Deck Out is available only for a new dedicated Library")
     if library_speaker and (role != "library" or deck_out or radio_patch or sink is not None or serial is not None):
@@ -136,6 +136,11 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
                        else ["--sink-node", sink, "--sink-serial", str(serial)])
         if role in ("library", "optical"):
             command.extend(["--music-directory", str(directory)])
+        if role == "optical" and recorder_root:
+            trusted = Path(recorder_root)
+            if not trusted.is_absolute() or trusted.name != "hi-fi-takes":
+                raise RuntimeError("Optical requires the exact private PX-7 take folder")
+            command.extend(["--recorder-take-root",str(trusted)])
         result = subprocess.run(command, text=True, capture_output=True, timeout=5)
         if result.returncode and inspect(role)["state"] == "idle":
             return {"state": "unavailable", "message": "Could not start the dedicated player"}
@@ -211,6 +216,7 @@ def main():
     parser.add_argument("--sink")
     parser.add_argument("--serial", type=int)
     parser.add_argument("--folder")
+    parser.add_argument("--recorder-take-root")
     parser.add_argument("--deck-out", action="store_true")
     parser.add_argument("--expected-peer")
     parser.add_argument("--px6-deck-out", action="store_true")
@@ -225,7 +231,7 @@ def main():
             result = restart_radio(args.expected_peer)
         else:
             result = (inspect(args.role) if args.action == "probe"
-                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out, args.px6_lib))
+                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out, args.px6_lib, args.recorder_take_root))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         result = {"state": "unavailable",
                   "message": str(error) if type(error) is RuntimeError else "Dedicated player could not be verified"}

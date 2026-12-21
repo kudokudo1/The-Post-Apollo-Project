@@ -429,7 +429,8 @@ Item {
                 parent: root.contextualControlsHost || (root.statusHeaderOrder ? statusCubeHost
                     : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost))
                 objectName: "managedHeaderCube"
-                managementEnabled: true
+                managementEnabled: !root.useLocalTrayTools
+                onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("tesseract")
                 selected: !root.useLocalTrayTools && root.tesseractOpen
                 available: root.useLocalTrayTools ? root.trayToolAvailable("tesseract") : root.contextActive
                 onResizeStepRequested: delta => { if (!root.useLocalTrayTools) root.stepSize(delta); }
@@ -485,6 +486,9 @@ Item {
             embeddedViewport: !!root.contextualMenuHost
             trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
             trayLocalScroller: informationScroll
+            trayLocalTextSize: root.useLocalTrayTools
+            traySoulContextEnabled: root.useLocalTrayTools
+            trayHelpViewport: root.contextualMenuHost
             open: root.contextualSoulOpen
             contextActive: root.contextActive && !root.tesseractOpen
             title: "SOUL // " + root.widgetName
@@ -514,6 +518,7 @@ Item {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Colors.white
+                    font.pixelSize: information.trayLocalTextSize ? 11 + 2 * information.sizeLevel : 11
                 }
             }
         },
@@ -522,6 +527,8 @@ Item {
             parent: root.contextualMenuHost || root
             objectName: "managedPrismInformation"
             embeddedViewport: !!root.contextualMenuHost
+            traySoulContextEnabled: root.useLocalTrayTools
+            trayHelpViewport: root.contextualMenuHost
             trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
             open: root.prismOpen
             contextActive: root.contextActive && root.contextualControlsFit

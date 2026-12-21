@@ -19,8 +19,16 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter) {
-        if (!output || !exitPoint || discGrip.pressed
+    property bool inDiscTransfer: false
+    signal discMoved(var disc, point pointer)
+    signal discReleased(var disc, point pointer)
+    function retireExact(expected) {
+        if (disc === expected) disc = null;
+        inDiscTransfer = false;
+    }
+
+    function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "") {
+        if (!output || !exitPoint || discGrip.pressed || inDiscTransfer
                 || ![exitPoint.x,exitPoint.y,requestedDiameter].every(Number.isFinite)
                 || !["take","mini-cdr","data-cdr"].includes(kind)
                 || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
@@ -32,7 +40,7 @@ PanelWindow {
         const y = Math.round(exitPoint.y + 2);
         discFall.stop();
         parkedOutput = output;
-        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption});
+        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity});
         token.width = d;
         token.x = x;
         token.y = y - Math.min(10,d*.12);
@@ -57,8 +65,8 @@ PanelWindow {
         readonly property real half: Math.sqrt(Math.max(0,.25-inner*inner))
         x: Math.ceil(token.x + token.width*(.5-half))
         y: Math.ceil(token.y + token.width*topFraction)
-        width: layer.visible ? Math.floor(token.width*(2*half)) : 0
-        height: layer.visible ? Math.ceil(token.width*(bottomFraction-topFraction))+1 : 0
+        width: layer.visible && (!layer.inDiscTransfer || discGrip.pressed) ? Math.floor(token.width*(2*half)) : 0
+        height: layer.visible && (!layer.inDiscTransfer || discGrip.pressed) ? Math.ceil(token.width*(bottomFraction-topFraction))+1 : 0
         intersection: Intersection.Combine
     }
     mask: Region {
@@ -75,6 +83,7 @@ PanelWindow {
         objectName: "mediaDeckDesktopTakeToken"
         width: 0
         height: width
+        opacity: layer.inDiscTransfer ? 0 : 1
         Image {
             anchors.fill: parent
             source: layer.disc?.artwork ?? ""
@@ -105,6 +114,15 @@ PanelWindow {
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
             onPressed: discFall.stop()
+            onPositionChanged: mouse => {
+                if (pressedButtons & Qt.LeftButton)
+                    layer.discMoved(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));
+            }
+            onReleased: mouse => {
+                if (mouse.button === Qt.LeftButton)
+                    layer.discReleased(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));
+            }
+            onCanceled: layer.discReleased(layer.disc,Qt.point(-10000,-10000))
             onClicked: mouse => { if (mouse.button === Qt.RightButton) layer.disc = null; }
         }
     }

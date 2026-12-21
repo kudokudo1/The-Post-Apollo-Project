@@ -74,6 +74,9 @@ Item {
     // The detailed icon includes a right-side extrusion beyond the front face.
     // The seated cassette is viewed straight on; keep that depth for other uses.
     property bool frontOn: false
+    // The actual exposed outline in the shared 280 × 165 front SVG, including
+    // its outer stroke. Removable hosts fit this, not the artwork's blank canvas.
+    readonly property rect frontPaintBounds: Qt.rect(17.25, 16.25, 225.5, 132.5)
 
     // All layers use the original approved 280x165 coordinate system.
     Item {

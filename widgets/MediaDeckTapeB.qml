@@ -6,6 +6,8 @@ import "../services/media/HifiSetupPolicy.js" as Policy
 Item {
     id: tape
     required property var material
+    property real rearEdgeY: 10
+    property bool insetFromLeft: false
     property color ink: "#55CFCA"
     readonly property alias bay: mechanism
     readonly property string folder: mountedFolder
@@ -50,7 +52,8 @@ Item {
         id: mechanism
         objectName: "mediaDeckTapeBMechanism"
         anchors.fill: parent
-        rearEdgeY: 10
+        rearEdgeY: tape.rearEdgeY
+        insetFromLeft: tape.insetFromLeft
         media: tape.seated ? { identity: tape.folder, title: tape.folderTitle,
             artist: "TAPE B", album: "", playing: false, positionSeconds: -1, durationSeconds: -1 } : null
         plastic: tape.material.base

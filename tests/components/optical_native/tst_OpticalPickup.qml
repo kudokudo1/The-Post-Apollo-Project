@@ -3,6 +3,7 @@ import QtTest
 import "../../../widgets"
 
 Item {
+    id: fixture
     width: 270; height: 260
     MediaDeckOpticalSpindle { id: spindle; x: 8; y: 30; width: 254; height: 220 }
     MediaDeckOpticalDiscPickup {
@@ -28,6 +29,7 @@ Item {
                     epoch, route:"optical:peer", folder:"/synthetic"}
         }
         function init() {
+            fixture.height = 260;
             pickup.canSeat = true;
             test.ready = true;
             test.waiting = false;
@@ -40,6 +42,16 @@ Item {
         }
         function cleanup() {
             pickup.canSeat = false;
+        }
+        function test_voicePostcardFitsCenterPinAtSixInchScale() {
+            fixture.height = 398;
+            const sixInch = spindle.fullDiameter * 1.27;
+            verify(spindle.centerPinDiameter < sixInch * 6 / 160);
+            verify(spindle.outerHubDiameter > sixInch * 6 / 160);
+            verify(spindle.fitsVoicePostcard(sixInch));
+            compare(spindle.discRectFor("voice-o-graph", sixInch).width, sixInch);
+            compare(spindle.discRectFor("voice-o-graph", spindle.fullDiameter).width, 0);
+            compare(spindle.discRectFor("dvd").width, spindle.fullDiameter);
         }
         function test_recordedReceiptKeepsCapturedDiameter() {
             const art = Qt.resolvedUrl("../../../assets/media/wav-apollo-disc.svg");

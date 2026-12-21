@@ -21,7 +21,7 @@ Item {
     property bool externalHover: false
     property bool awaitingSeat: false
     readonly property var presentedMedia: landing ? settlingReceipt : (externalHover || awaitingSeat) ? externalMedia : media
-    readonly property real mountedDiameter: presentedMedia?.kind === "take"
+    readonly property real mountedDiameter: ["take","voice-o-graph"].includes(presentedMedia?.kind)
         ? presentedMedia.diameter
         : MediaFormats.spindleKind(MediaFormats.formatFor(presentedMedia?.name ?? "")) === "mini-cd"
             ? spindle.miniDiameter : spindle.fullDiameter
@@ -127,7 +127,7 @@ Item {
         x: center.x - width / 2; y: center.y - height / 2
         MediaFormatIcon {
             anchors.fill: parent
-            visible: pickup.presentedMedia?.kind !== "take"
+            visible: !["take","voice-o-graph"].includes(pickup.presentedMedia?.kind)
             detailed: true
             fileName: pickup.presentedMedia?.name ?? ""
             fileSizeBytes: pickup.presentedMedia?.fileSizeBytes ?? -1
@@ -135,6 +135,14 @@ Item {
         MediaDiscUndersideLip {
             anchors.fill: parent
             visible: takeFace.visible && takeFace.status === Image.Ready
+        }
+        Image {
+            objectName: "mediaDeckOpticalPreviewVoiceBlank"
+            anchors.fill: parent
+            visible: pickup.presentedMedia?.kind === "voice-o-graph"
+            source: visible ? pickup.presentedMedia.artwork : ""
+            sourceSize: Qt.size(360,360)
+            mipmap: true
         }
         MediaDeckRecordedDiscFace {
             id: takeFace

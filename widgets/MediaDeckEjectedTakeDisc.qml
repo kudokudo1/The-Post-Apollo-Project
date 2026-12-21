@@ -71,7 +71,7 @@ PanelWindow {
     }
 
     function launchOptical(receipt, position) {
-        if (!empty || !receipt || !position?.output || !["dvd", "library", "take"].includes(receipt.kind))
+        if (!empty || !receipt || !position?.output || !["dvd", "library", "take", "voice-o-graph"].includes(receipt.kind))
             return false;
         const output = position.output;
         const d = position.diameter, x = position.toX, y = position.y;

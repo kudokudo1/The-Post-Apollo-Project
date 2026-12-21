@@ -14,6 +14,7 @@ Item {
     property color ink: "#55CFCA"
     property string discKind: ""
     property real portableDiameter: 0
+    property real hubRetract: 0
     property Component discArtwork
     property real spindleAngle: 0
     // These inputs describe the observed optical player, never a request.
@@ -87,6 +88,15 @@ Item {
         chassisWidth * .675, chassisHeight - y - bottomControlKeepout)))
     readonly property real miniDiameter: fullDiameter * (80 / 120)
     readonly property real centerHoleDiameter: fullDiameter * (15 / 120)
+    readonly property real outerHubDiameter: centerHoleDiameter * .94
+    readonly property real centerPinDiameter: outerHubDiameter * .34
+    function fitsVoicePostcard(diameter) {
+        // 152.4 mm on the same ruler; the SVG uses a 6/160 bore.
+        return Number.isFinite(diameter) && Math.abs(diameter - fullDiameter*1.27) < .75
+            && diameter*6/160 > centerPinDiameter
+            && y + spindleCenter.y - diameter/2 >= 0
+            && y + spindleCenter.y + diameter/2 <= chassisHeight - bottomControlKeepout;
+    }
     readonly property point spindleCenter: Qt.point(
         Math.max(chassisWidth * .64, Math.min(chassisWidth * .69,
             chassisWidth - rightClearance - fullDiameter / 2)) - x,
@@ -99,7 +109,8 @@ Item {
         return Number.isFinite(diameter) && diameter >= 32 && diameter <= fullDiameter;
     }
     function discRectFor(kind, exactDiameter = 0) {
-        const size = kind === "mini-cd"
+        const size = kind === "voice-o-graph" ? (fitsVoicePostcard(exactDiameter) ? exactDiameter : 0)
+            : kind === "mini-cd"
             ? exactDiameter ? (fitsPortableDiameter(exactDiameter) ? exactDiameter : 0) : miniDiameter
             : ["cd", "dvd", "blu-ray"].includes(kind) ? fullDiameter : 0;
         return Qt.rect(spindleCenter.x - size / 2, spindleCenter.y - size / 2, size, size);
@@ -245,7 +256,7 @@ Item {
         transform: Rotation {
             origin.x: bay.spindleCenter.x
             origin.y: bay.spindleCenter.y
-            angle: bay.displayedAngle
+            angle: bay.discKind === "voice-o-graph" ? 0 : bay.displayedAngle
         }
         Loader {
             id: discPlane
@@ -261,7 +272,12 @@ Item {
             objectName: "mediaDeckOpticalCenterSpindle"
             x: bay.spindleCenter.x - width / 2
             y: bay.spindleCenter.y - height / 2
-            width: Math.max(0,bay.centerHoleDiameter * .94); height: width
+            width: bay.outerHubDiameter; height: width
+            // The moving lock-ring slides into the well; the artwork then
+            // occludes it. The pilot pin does not travel with this tier.
+            scale: 1 - .14 * bay.hubRetract
+            opacity: 1 - bay.hubRetract
+            z: bay.hubRetract < .88 ? 1 : -1
             radius: width / 2
             border.width: 1
             border.color: "#625668"
@@ -286,13 +302,16 @@ Item {
                     }
                 }
             }
-            Rectangle {
-                // Small recessed cap shows where the bare disc locates.
-                anchors.centerIn: parent
-                width: parent.width * .34; height: width
-                radius: width / 2
-                color: "#09080b"
-            }
+        }
+        Rectangle {
+            objectName: "mediaDeckOpticalNarrowPin"
+            x: bay.spindleCenter.x - width / 2; y: bay.spindleCenter.y - height / 2
+            width: bay.centerPinDiameter; height: width
+            radius: width / 2
+            color: "#09080b"
+            border.width: bay.hubRetract * .7
+            border.color: "#81788a"
+            z: 2
         }
     }
 }

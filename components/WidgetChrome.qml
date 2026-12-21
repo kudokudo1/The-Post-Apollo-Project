@@ -17,6 +17,7 @@ Item {
     property Item contextualMenuHost: null
     property Item contextualControlsHost: null
     readonly property bool contextualSoulOpen: soul.informationOpen
+    readonly property Item contextualNavigationPage: currentContextMenu?.trayActiveSurface ?? null
     function toggleContextSoul() {
         if (!contextActive || !contextualControlsHost || !soul.visible || !soul.available) return false;
         if (soul.pinned) {
@@ -446,6 +447,7 @@ Item {
             parent: root.contextualMenuHost || root
             objectName: "managedSoulInformation"
             embeddedViewport: !!root.contextualMenuHost
+            trayLocalScroller: informationScroll
             open: soul.informationOpen
             contextActive: root.contextActive && !root.tesseractOpen
             title: "SOUL // " + root.widgetName
@@ -457,6 +459,7 @@ Item {
             maximumHeight: root.contextualMenuHost?.height ?? root.height
             onCloseRequested: soul.dismissInformation()
             Flickable {
+                id: informationScroll
                 width: parent.width
                 height: information.embeddedViewport
                     ? Math.max(0, information.height - information.headerHeight - information.bodyGap - 2 * information.inset)

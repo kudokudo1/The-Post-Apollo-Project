@@ -97,9 +97,9 @@ PanelWindow {
 
     // Return a verified read-only source from its own mechanical intake.
     // Use the very same immutable receipt; never reissue file or stock IDs.
-    function returnCartridgeDisc(receipt,exitPoint,diameter,emerge=false) {
+    function returnCartridgeDisc(receipt,exitPoint,diameter,emerge=false,pileCenter=null) {
         if (!empty || !receipt || !exitPoint) return false;
-        const plan=planFall(exitPoint,diameter);
+        const plan=planFall(exitPoint,diameter,pileCenter);
         if (!plan || plan.rect.y<exitPoint.y) return false;
         discFall.stop();
         discSlide.stop();

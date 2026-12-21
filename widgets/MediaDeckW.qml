@@ -4498,7 +4498,7 @@ PanelWindow {
     property var awaitingParkedLibrary: null
     property var opticalTransferOrigin: null
     property var opticalEjectStage: null
-    readonly property var parkedOpticalReceipt: ejectedOpticalDisc.disc
+    readonly property var parkedOpticalReceipt: ejectedTakeDisc.latestOpticalEject ?? ejectedOpticalDisc.disc
     property var shelfMediaPortOwner: null
     readonly property var shelfTopPacket: shelfMediaPortOwner?.topMediaPacket ?? null
     function shelfCatalogDiscValid(disc) {
@@ -4693,7 +4693,7 @@ PanelWindow {
         if (!mouth || !exact || exact!==opticalCartridgePacket) return false;
         const out=Qt.point(mouth.x,mouth.y+opticalSourceCartridge.height+7);
         if (exact.kind==="cd") {
-            if (!ejectedTakeDisc.returnCartridge(exact,out)) return false;
+            if (!ejectedTakeDisc.returnCartridge(exact,opticalDiscPileMouth())) return false;
         } else if (exact.kind==="tape") {
             const tape=exact.media;
             const from=Qt.point(out.x-tape.width/2,mouth.y-tape.height+5);
@@ -4777,14 +4777,15 @@ PanelWindow {
         const origin = opticalPointOnOutput(opticalDiscPickup.well.x,opticalDiscPickup.well.y);
         const edge = opticalPointOnOutput(opticalHousing.width,opticalDiscPickup.well.y);
         const current = opticalMountedReceipt;
-        if (!current || !origin || !edge || !face?.width || !ejectedOpticalDisc.empty) {
+        if (opticalEjectStage || !current || !origin || !edge || !face?.width || (lift && !ejectedOpticalDisc.empty)) {
             opticalTakePort.notice = "CLEAR THE OPTICAL DISC DROP AREA TO EJECT";
             return false;
         }
         const d = face.width;
         const toX = edge.x + 6, y = origin.y-d/2;
-        if (!lift && (toX+d > screen.width-4 || y < 4 || y+d > screen.height-4)) {
-            opticalTakePort.notice = "MOVE OPTICAL LEFT TO MAKE ROOM TO EJECT";
+        const mouth=lift ? null : opticalDiscPileMouth();
+        if (!lift && (!mouth || !ejectedTakeDisc.canParkOpticalEject(mouth,d))) {
+            opticalTakePort.notice = "CLEAR ROOM BELOW OPTICAL TO EJECT";
             return false;
         }
         const disc = opticalBlankDisc || opticalTakePort.media ? current
@@ -4793,7 +4794,7 @@ PanelWindow {
             : Object.freeze({kind:"library", name:current.ref.id, title:current.title,
                 ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId, coverPng:current.coverPng, shelfSource:current.shelfSource,
                 folder:managedOptical.musicFolder});
-        opticalEjectStage = {current, disc, lift, position:{output:screen, diameter:d,
+        opticalEjectStage = {current, disc, lift, mouth, position:{output:screen, diameter:d,
             fromX:origin.x-d/2,toX,y}, expires:Date.now()+650};
         if (MediaFormats.isBlankDiscKind(disc.kind)) {
             finishOpticalEject(current,true);
@@ -4847,10 +4848,17 @@ PanelWindow {
             return;
         }
         const placed = exact.lift ? ejectedOpticalDisc.resolveLift(exact.disc,exact.position)
-            : ejectedOpticalDisc.launchOptical(exact.disc,exact.position);
+            : exact.position.output === screen && ejectedTakeDisc.parkOpticalEject(
+                exact.disc,exact.mouth,exact.position.diameter);
         if (!placed) opticalTakePort.notice = "OPTICAL DISC COULD NOT PARK ON THIS OUTPUT";
         else if (exact.disc === opticalBlankDisc) opticalBlankDisc = null;
         else if (exact.disc.kind === "take") opticalMpd.refresh();
+    }
+
+    function opticalDiscPileMouth() {
+        // Top spindle eject and lower CD eject land in the same pile, but
+        // neither motion can acquire or replace the physical lift grab.
+        return opticalPointOnOutput(opticalHousing.width/2,opticalHousing.height+8);
     }
 
     property var px7TopMenu: null
@@ -5094,17 +5102,18 @@ PanelWindow {
             return null;
         }
         function planDiscPile(surface, kind, mouth, diameter) {
-            if (!surface || !mouth) return null;
+            if (!mouth) return null;
+            const geometry=surface ?? ejectedOpticalDisc;
             const top=pileTop(kind,mouth);
             const r=top?.parkedRect;
             const maxDisc=Math.max(diameter,deck.physicalDiscFullDiameter*(152.4/120));
-            const reserve=surface.planFall(mouth,maxDisc);
+            const reserve=geometry.planFall(mouth,maxDisc);
             // The first smaller disc should leave room to center a later
             // six-inch disc at the same pile, when the output permits it.
             const center=r ? Qt.point(r.x+r.width/2,r.y+r.height/2)
                 : reserve && reserve.rect.y>=mouth.y && Math.abs(reserve.rect.x+maxDisc/2-mouth.x)<=.75
                     ? Qt.point(mouth.x,reserve.rect.y+maxDisc/2) : null;
-            const plan=surface.planFall(mouth,diameter,center);
+            const plan=geometry.planFall(mouth,diameter,center);
             if (!plan || plan.rect.y<mouth.y || Math.abs(plan.rect.x+diameter/2-mouth.x)>.75) return null;
             const blocked=windows.concat([ejectedOpticalDisc]).some(other => {
                 if (other===surface || !other.disc || other.parkedOutput!==deck.screen
@@ -5165,21 +5174,35 @@ PanelWindow {
             windows=windows.concat([surface]);
             return true;
         }
-        function returnCartridge(exact,exitPoint) {
-            if (exact!==deck.opticalCartridgePacket || !exitPoint || windows.length>=limit) return false;
+        readonly property var latestOpticalEject: {
+            for (let i=windows.length-1;i>=0;--i) {
+                const s=windows[i];
+                if (s.opticalAutoEject && s.disc) return s.disc;
+            }
+            return null;
+        }
+        function canParkOpticalEject(mouth,diameter) {
+            return windows.length<limit && !!planDiscPile(null,"optical",mouth,diameter);
+        }
+        function parkOpticalEject(disc,mouth,diameter) {
+            if (!disc || !mouth || windows.length>=limit || windows.some(w=>w.disc===disc)) return false;
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const occupied=windows.concat([ejectedOpticalDisc])
-                .filter(w=>w.disc && w.parkedOutput===deck.screen).map(w=>w.parkedRect);
-            const plan=surface.planFall(exitPoint,exact.diameter);
-            if (!plan || occupied.some(r=> plan.rect.x<r.x+r.width && plan.rect.x+plan.rect.width>r.x
-                    && plan.rect.y<r.y+r.height && plan.rect.y+plan.rect.height>r.y)
-                    || !surface.returnCartridgeDisc(exact.media,exitPoint,exact.diameter)) {
+            const plan=planDiscPile(surface,"optical",mouth,diameter);
+            if (!plan || !surface.returnCartridgeDisc(disc,mouth,diameter,true,plan.center)) {
                 surface.destroy();
+                return false;
+            }
+            surface.opticalAutoEject=true;
+            bindPile(surface,"optical",mouth);
+            windows=windows.concat([surface]);
+            return true;
+        }
+        function returnCartridge(exact,mouth) {
+            if (exact!==deck.opticalCartridgePacket || !parkOpticalEject(exact.media,mouth,exact.diameter)) {
                 notice="CLEAR ROOM BELOW THE OPTICAL CARTRIDGE";
                 return false;
             }
-            windows=windows.concat([surface]);
             return true;
         }
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
@@ -5211,6 +5234,7 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
+            property bool opticalAutoEject: false
             pilePickable: !ejectPile || ejectedTakeDisc.pileTop(ejectPile,ejectPileMouth)===portable
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
             mounted: topLiftOwner && !disc ? deck.px7TopMountedGrip(portable) : null

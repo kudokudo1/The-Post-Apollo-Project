@@ -8996,6 +8996,16 @@ PanelWindow {
                     recess: deck.housingMaterial.recess
                     ink: Colors.cyan
                 }
+                MediaDeckOpticalDiscPickup {
+                    objectName: "mediaDeckOpticalDiscPickup"
+                    anchors.fill: parent
+                    visible: !!media && !tinyVideo.selected && opticalMotion.ready
+                    media: tinyVideo.media
+                    spindle: opticalSpindle
+                    canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting
+                        && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
+                    onSeatRequested: expected => { if (canSeat) tinyVideo.seatLocalDvd(expected); }
+                }
                 HiFiScreenText {
                     x: 76; y: 14
                     width: Math.max(0,parent.width-x-10)
@@ -9003,6 +9013,7 @@ PanelWindow {
                         ? (tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
                             : "DVD SEATED / PRESS PLAY")
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
+                        : tinyVideo.media ? "DRAG DVD TO SPINDLE"
                         : managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"
                         : !managedOptical.ready ? (managedOptical.message || "LINE OUT NOT PREPARED")
                         : !deck.opticalSameCatalog && !opticalTransport.seat ? "CHECKING OPTICAL LIBRARY FOLDER"

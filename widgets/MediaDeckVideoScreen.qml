@@ -7,7 +7,8 @@ import "../components"
 Item {
     id: preview
     required property bool deckOpen
-    readonly property bool selected: !!media
+    readonly property bool selected: !!media && seated
+    property bool seated: false
     property bool showing: false
     property var media: null
     property int epoch: 0
@@ -53,6 +54,7 @@ Item {
     function dismiss() {
         epoch++;
         showing = false;
+        seated = false;
         if (worker.running) worker.running = false;
         player.stop();
         player.source = "";
@@ -69,6 +71,11 @@ Item {
         worker.operation = "choose";
         worker.requestEpoch = epoch;
         worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),"--choose"]);
+    }
+    function seatLocalDvd(expected) {
+        if (!deckOpen || selected || worker.running || !media || media !== expected) return false;
+        seated = true;
+        return true;
     }
     function canRun(action) {
         return selected && (action === "stop" ? !!media || worker.running

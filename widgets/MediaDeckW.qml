@@ -15025,9 +15025,10 @@ PanelWindow {
         GohuText {
             anchors.centerIn: parent
             z: 1
-            text: deck.px2NeedsRoom ? "NO ROOM" : "PX//2"
+            visible: deck.px2NeedsRoom
+            text: "NO ROOM"
             font.pixelSize: 8
-            color: deck.px2NeedsRoom ? Colors.orange : px2Tab.capInset ? Colors.magenta : Colors.cyan
+            color: Colors.orange
         }
         Item {
             width: px2Tab.height + 4

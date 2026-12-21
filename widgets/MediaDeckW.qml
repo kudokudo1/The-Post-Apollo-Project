@@ -2778,7 +2778,6 @@ PanelWindow {
         if (tool === "source") deck.cycleContextTraySource();
         else deckFrame.managedChrome.item?.openTrayTool(tool);
     }
-    onContextTrayMenuOpenChanged: if (!contextTrayMenuOpen) contextTrayCompassOpen = false
     // This is the user's session choice, not the current effective display:
     // context menus still temporarily take precedence over either source.
     readonly property var contextTraySources: ["HI-FI", "TRAY", "USB-C", "HDMI"]
@@ -2859,8 +2858,11 @@ PanelWindow {
         contextTrayDetachQueued = false;
         if (pendingNativeDockMap === "tray") pendingNativeDockMap = "";
     }
-    onContextTrayMenuOpenChanged: if (!contextTrayMenuOpen && pendingNativeDockMap === "tray")
-        pendingNativeDockMap = ""
+    onContextTrayMenuOpenChanged: {
+        if (contextTrayMenuOpen) return;
+        contextTrayCompassOpen = false;
+        if (pendingNativeDockMap === "tray") pendingNativeDockMap = "";
+    }
     Connections {
         target: deck
         function onMenuOpenChanged() {

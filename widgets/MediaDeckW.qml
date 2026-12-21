@@ -1037,10 +1037,14 @@ PanelWindow {
         : panelLeftMargin
     // Reserve the full surface once at the start of opening. The deck can
     // still shift visually, but the compositor need not resize each frame.
-    readonly property int chassisLeft: recorderSurfaceReserved ? recorderChassisLeft : restingChassisLeft
-    readonly property int visualChassisLeft: recorderSurfaceReserved
-        ? Math.round(restingChassisLeft + (recorderChassisLeft - restingChassisLeft) * recorderSlide)
-        : restingChassisLeft
+    readonly property int chassisLeft: Math.max(
+        recorderSurfaceReserved ? recorderChassisLeft : restingChassisLeft,
+        contextTraySurfaceReserved ? contextTrayTargetLeft : restingChassisLeft)
+    readonly property int visualChassisLeft: Math.max(
+        recorderSurfaceReserved ? Math.round(restingChassisLeft + (recorderChassisLeft - restingChassisLeft) * recorderSlide)
+                                 : restingChassisLeft,
+        contextTraySurfaceReserved ? Math.round(restingChassisLeft
+            + (contextTrayTargetLeft - restingChassisLeft) * contextTrayMotion.progress) : restingChassisLeft)
     readonly property int framePaintLeft: visualChassisLeft - deckSurfaceOrigin
     readonly property bool resizeWidthAvailable: maximumPanelWidth > sizeStops[0].width
     function validSizeTick(tick) {
@@ -2590,24 +2594,95 @@ PanelWindow {
     }
     // The context tray is Optical's left-hand counterpart. Reserve this
     // transparent room without changing the absolute Hi-Fi chassis origin.
-    readonly property int contextTrayMaximumWidth: 300
+    readonly property int contextTrayGlassSideMargin: 8
     readonly property int contextTrayMargin: 4
     readonly property int contextTrayMinimumWidth: 160
-    readonly property int contextTrayLeftEnvelope: Math.min(restingChassisLeft,
-        contextTrayMaximumWidth + sideKeyOverhang + contextTrayMargin)
-    readonly property real contextTrayOutsideWidth: Math.min(contextTrayMaximumWidth,
-        Math.max(0, visualChassisLeft - sideKeyOverhang - contextTrayMargin))
-    readonly property bool contextTrayOutside: restingChassisLeft - sideKeyOverhang - contextTrayMargin
-        >= contextTrayMinimumWidth
-    readonly property real contextTrayWidth: contextTrayOutside ? contextTrayOutsideWidth
-        : Math.max(0, Math.min(contextTrayMaximumWidth, panelWidth - 2 * contentInset))
-    readonly property real contextTrayXTravel: contextTrayOutside ? contextTray.width : 0
+    // Match the real upper screen's outside aperture at the requested
+    // deck width. Budget conservatively before the animation starts.
+    readonly property int contextTrayPreferredWidth: Math.max(contextTrayMinimumWidth,
+        panelWidth - 2 * contentInset + 2 * contextTrayGlassSideMargin)
+    readonly property int contextTrayReservation: contextTrayPreferredWidth + sideKeyOverhang
+        + contextTrayMargin + sideMixerGap
+    readonly property int contextTrayRequiredRight: Math.round(Math.max(0,
+        baseChassisHeight - managedHeaderHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap)
+        * (1 - displayHeightShare - cassetteHeightShare) * 420 / 605) + sidecarPad
+        + Math.max(17, Math.ceil(47 * JackDimensions.normalScale) + 8)
+    readonly property int contextTrayTargetLeft: Math.max(restingChassisLeft, contextTrayReservation)
+    readonly property bool contextTrayOutside: shadowOutputWidth <= 0
+        || contextTrayTargetLeft + panelWidth + contextTrayRequiredRight <= shadowOutputWidth
+    readonly property bool contextTraySurfaceReserved: contextTrayOutside
+        && (contextTrayMenuOpen || contextTrayMotion.progress > 0)
+    readonly property int contextTrayLeftEnvelope: contextTrayOutside
+        ? Math.min(restingChassisLeft, contextTrayReservation) : 0
+    readonly property real contextTrayWidth: contextTrayOutside ? contextTrayPreferredWidth
+        : Math.max(0, panelWidth - 2 * contentInset)
+    readonly property real contextTrayXTravel: contextTrayOutside ? contextTray.width + contextTrayGuideGap : 0
+    readonly property int contextTrayGuideGap: contextTrayOutside ? Math.round(sideMixerGap * contextTrayMotion.progress) : 0
+    property bool contextTrayManualOpen: false
+    property bool contextTrayDetached: false
+    property bool contextTrayNativeRequested: false
+    property bool contextTrayDetachQueued: false
+    property int contextDetachedWidth: 0
+    property int contextDetachedHeight: 0
+    readonly property var contextNativeOwner: contextTrayDetached ? contextNativeHost.item : null
+    readonly property real contextTrayShellWidth: contextTrayDetached ? contextDetachedWidth : contextTrayWidth
+    readonly property real contextTrayShellHeight: contextTrayDetached ? contextDetachedHeight : contextTray.height
     readonly property bool contextTrayMenuOpen: menuOpen
-        && (deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+        && (contextTrayManualOpen || (deckFrame.managedChrome.item?.contextualMenuOpen ?? false))
+    readonly property bool contextTrayDetachAvailable: menuOpen && pxNativeDetachAvailable
+        && contextTrayOutside && !!nativeDockGuideFit(sideMixerGap,contextTray.height)
+    readonly property real contextSwitchRestTop: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
+        + cassetteSection.contentItem.y + (cassetteLegacyLabelMetric.implicitHeight - rightSidePanelKey.height) / 2)
+    readonly property real contextSwitchTop: {
+        if (!contextTrayOutside || contextTrayMotion.progress <= 0) return contextSwitchRestTop;
+        const fitted = Math.max(contextTray.y + 40,
+            Math.min(contextSwitchRestTop, contextTray.y + contextTrayShellHeight - 141 - 4));
+        return Math.round(contextSwitchRestTop + (fitted - contextSwitchRestTop) * contextTrayMotion.progress);
+    }
+    function contextSwitchY(offset) {
+        return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchTop - contextTray.y
+                                   : contextSwitchTop) + offset;
+    }
+    function toggleContextTray() {
+        if (!menuOpen) return;
+        if (contextTrayDetached) {
+            contextTrayDetached = false;
+            return;
+        }
+        if (contextTrayManualOpen || deckFrame.managedChrome.item?.contextualMenuOpen) {
+            deckFrame.managedChrome.item?.closeContextMenus();
+            contextTrayManualOpen = false;
+        }
+        else contextTrayManualOpen = true;
+    }
+    function toggleNativeContextTray() {
+        if (contextTrayDetached) { contextTrayDetached = false; return; }
+        if (!contextTrayDetachAvailable || plugDragLayer.owner) return;
+        contextTrayManualOpen = true;
+        if (!contextTrayMotion.ready) { contextTrayDetachQueued = true; return; }
+        contextDetachedWidth = Math.round(contextTray.width);
+        contextDetachedHeight = Math.round(contextTray.height);
+        contextTrayNativeRequested = true;
+        if (contextNativeHost.status !== Loader.Error) contextTrayDetached = true;
+    }
+    onContextTrayDetachAvailableChanged: if (!contextTrayDetachAvailable) contextTrayDetachQueued = false
+    Connections {
+        target: deck
+        function onMenuOpenChanged() {
+            if (deck.menuOpen) return;
+            deck.contextTrayDetached = false;
+            deck.contextTrayManualOpen = false;
+            deck.contextTrayDetachQueued = false;
+        }
+    }
     MediaDeckPhysicalSlide {
         id: contextTrayMotion
         open: deck.contextTrayMenuOpen
         animate: deck.menuOpen && deck.contextTrayWidth > 0
+        onReadyChanged: if (ready && deck.contextTrayDetachQueued) {
+            deck.contextTrayDetachQueued = false;
+            deck.toggleNativeContextTray();
+        }
     }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang, contextTrayLeftEnvelope,
         Math.min(chassisLeft, receiverSocketOverhang),
@@ -2632,8 +2707,9 @@ PanelWindow {
         : chassisLeft - surfaceLeft
     // Do not treat the transparent, preallocated pixels as hardware room.
     readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
-    implicitWidth: rightSidePanelCanOpen
-        ? hardwarePaintRight + recorderChassisLeft - chassisLeft : hardwarePaintRight
+    implicitWidth: hardwarePaintRight + Math.max(0,
+        rightSidePanelCanOpen ? recorderChassisLeft - chassisLeft : 0,
+        contextTrayOutside ? contextTrayTargetLeft - chassisLeft : 0)
     // Size the layer once at the start of an opening, then animate only
     // the visible chassis until it is safe to retire the extra surface.
     implicitHeight: reservedReceiverChassisHeight + castTop + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
@@ -2644,11 +2720,30 @@ PanelWindow {
         height: deck.menuOpen ? deckFrame.height : 0
 
         Region {
+            x: contextTrayOpener.x; y: contextTrayOpener.y
+            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? contextTrayOpener.width : 0
+            height: contextTrayOpener.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: contextTray.x; y: contextTray.y
+            width: contextNativeHost.item?.nativeDockTracking ? contextTray.width : 0
+            height: contextNativeHost.item?.nativeDockTracking ? contextTray.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: contextTray.x + contextSelectorRow.x
+            y: contextTray.y + contextSelectorRow.y
+            width: !deck.contextTrayDetached && contextTrayMotion.ready ? contextSelectorRow.width : 0
+            height: !deck.contextTrayDetached && contextTrayMotion.ready ? contextSelectorRow.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
             readonly property rect menu: deckFrame.managedChrome.item?.contextualMenuInputRect ?? Qt.rect(0,0,0,0)
-            x: contextTray.x + contextMenuMount.x + menu.x
-            y: contextTray.y + contextMenuMount.y + menu.y
-            width: contextTrayMotion.ready ? Math.max(0, Math.min(menu.width, contextTray.width - contextMenuMount.x - menu.x)) : 0
-            height: contextTrayMotion.ready ? Math.max(0, Math.min(menu.height, contextTray.height - contextMenuMount.y - menu.y)) : 0
+            x: contextTray.x + contextTrayGlass.x + contextTrayGlass.contentItem.x + menu.x
+            y: contextTray.y + contextTrayGlass.y + contextTrayGlass.contentItem.y + menu.y
+            width: !deck.contextTrayDetached && contextTrayMotion.ready ? Math.max(0, Math.min(menu.width, contextTray.width - contextTrayGlass.x - contextTrayGlass.contentItem.x - menu.x)) : 0
+            height: !deck.contextTrayDetached && contextTrayMotion.ready ? Math.max(0, Math.min(menu.height, contextTray.height - contextTrayGlass.y - contextTrayGlass.contentItem.y - menu.y)) : 0
             intersection: Intersection.Combine
         }
         Region {
@@ -2670,7 +2765,7 @@ PanelWindow {
         Region {
             x: rightSidePanelKey.x
             y: rightSidePanelKey.y
-            width: deck.rightSidePanelCanOpen ? deck.sideKeyOverhang : 0
+            width: !deck.contextTrayDetached && deck.rightSidePanelCanOpen ? deck.sideKeyOverhang : 0
             height: deck.rightSidePanelCanOpen ? rightSidePanelKey.height : 0
             intersection: Intersection.Combine
         }
@@ -2736,14 +2831,14 @@ PanelWindow {
         Region {
             x: sideMixerKey.x
             y: sideMixerKey.y
-            width: sideMixerKey.enabled ? deck.sideKeyOverhang : 0
+            width: !deck.contextTrayDetached && sideMixerKey.enabled ? deck.sideKeyOverhang : 0
             height: sideMixerKey.enabled ? sideMixerKey.height : 0
             intersection: Intersection.Combine
         }
         Region {
             x: receiverBayKey.x
             y: receiverBayKey.y
-            width: receiverBayKey.enabled ? deck.sideKeyOverhang : 0
+            width: !deck.contextTrayDetached && receiverBayKey.enabled ? deck.sideKeyOverhang : 0
             height: receiverBayKey.enabled ? receiverBayKey.height : 0
             intersection: Intersection.Combine
         }
@@ -3917,16 +4012,17 @@ PanelWindow {
     }
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
-        model: 12
+        model: 16
         delegate: Item {
             id: recorderSlideLink
             required property int index
-            readonly property bool opticalSide: index >= 8
-            readonly property bool mixerSide: index >= 4 && !opticalSide
+            readonly property bool contextSide: index >= 12
+            readonly property bool opticalSide: index >= 8 && !contextSide
+            readonly property bool mixerSide: index >= 4 && !opticalSide && !contextSide
             readonly property bool extendsRight: mixerSide || opticalSide
-            readonly property Item panel: opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
+            readonly property Item panel: contextSide ? contextTray : opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
             parent: opticalSide ? opticalDockGuides : deck.contentItem
-            readonly property int gap: opticalSide ? deck.opticalRevealGap
+            readonly property int gap: contextSide ? deck.contextTrayGuideGap : opticalSide ? deck.opticalRevealGap
                 : mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
             readonly property real bodyTop: opticalSide ? panel.y + deck.usbReceptacleHeight : panel.y
             readonly property real bodyHeight: opticalSide ? deck.opticalHeight : panel.height
@@ -3934,7 +4030,7 @@ PanelWindow {
             readonly property bool companion: index % 2 === 1
             readonly property int mainThickness: deck.nativeDockGuideProfile.main
             readonly property int mainInset: deck.nativeDockGuideProfile.inset
-            objectName: (opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
+            objectName: (contextSide ? "mediaDeckContext" : opticalSide ? "mediaDeckOptical" : mixerSide ? "mediaDeckPx6" : "mediaDeckPx7")
                 + (lower ? "LowerSlideLink" : "UpperSlideLink") + (companion ? "Companion" : "")
             readonly property int seatOverlap: 4
             readonly property int companionThickness: deck.nativeDockGuideProfile.companion
@@ -3945,7 +4041,7 @@ PanelWindow {
             width: gap + seatOverlap * 2
             height: companion ? companionThickness : mainThickness
             // The gap closes over the hardware. It never joins the input mask.
-            visible: (opticalSide ? panel.visible : panel.status === Loader.Ready)
+            visible: ((opticalSide || contextSide) ? panel.visible : panel.status === Loader.Ready)
                 && !!deck.nativeDockGuideFit(gap, bodyHeight)
             Rectangle {
                 x: 0
@@ -4256,7 +4352,38 @@ PanelWindow {
         }
     }
 
-    MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item] }
+    MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item, contextNativeHost.item] }
+
+    Loader {
+        id: contextNativeHost
+        active: deck.pxNativeDetachAvailable && deck.contextTrayNativeRequested
+        onStatusChanged: if (status === Loader.Error) deck.contextTrayDetached = false
+        sourceComponent: MediaDeckPxNativePortWindow {
+            moduleName: "Hi-Fi Context Tray"
+            bareChassis: true
+            leftBand: deck.sideKeyOverhang + 4
+            rightBand: deck.sideMixerGap + 4
+            dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
+            dockOccluders: deck.sidecarDockOccluders.concat(
+                [deck.nativeSidecarDockRect(contextTray.x,contextTray.y,contextTray.width,contextTray.height)])
+            moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
+                contextTrayTitle.width, contextTrayTitle.height)
+            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey].map(
+                item => {
+                    const box = deck.accessoryRect(item,shadowHost,item.enabled);
+                    return Qt.rect(box.x,box.y,Math.min(box.width, deck.sideKeyOverhang),box.height);
+                })
+            dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
+                && deck.contextDetachedHeight <= contextTray.height + 1
+                ? deck.nativeSidecarDockRect(contextTray.x, contextTray.y,
+                    deck.contextDetachedWidth, deck.contextDetachedHeight) : Qt.rect(0,0,0,0)
+            panelWidth: deck.contextDetachedWidth
+            panelHeight: deck.contextDetachedHeight
+            screen: deck.screen
+            visible: deck.menuOpen && deck.contextTrayDetached && contextTrayMotion.ready
+            onDockRequested: deck.contextTrayDetached = false
+        }
+    }
 
     Loader {
         id: px6NativeHost
@@ -8634,11 +8761,13 @@ PanelWindow {
     MouseArea {
         id: sideMixerKey
         objectName: "mediaDeckSideMixerKey"
-        x: deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
-        y: rightSidePanelKey.y + rightSidePanelKey.height + 5
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
+        y: deck.contextSwitchY(rightSidePanelKey.height + 5)
         width: deck.sideKeyOverhang + 4
         height: 42
-        z: 52
+        z: deck.contextNativeOwner ? -.1 : contextTray.z - .1
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
         enabled: visible && deck.sideMixerCanOpen
         activeFocusOnTab: enabled
@@ -8671,11 +8800,13 @@ PanelWindow {
     MouseArea {
         id: receiverBayKey
         objectName: "mediaDeckReceiverBayKey"
-        x: deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
-        y: rightSidePanelKey.y + 2 * (rightSidePanelKey.height + 5)
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
+        y: deck.contextSwitchY(2 * (rightSidePanelKey.height + 5))
         width: deck.sideKeyOverhang + 4
         height: 42
-        z: 52
+        z: deck.contextNativeOwner ? -.1 : contextTray.z - .1
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
         enabled: visible && deck.receiverPreferredHeight > 0
         activeFocusOnTab: enabled
@@ -8705,7 +8836,9 @@ PanelWindow {
     MouseArea {
         id: rightSidePanelKey
         objectName: "mediaDeckRightPanelKey"
-        x: deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
         // Retain the original nameplate baseline independently of the
         // right-hand status text and independent of the receiver reveal.
         GohuText {
@@ -8714,12 +8847,10 @@ PanelWindow {
             text: "CASSETTE BAY"
             font.pixelSize: 16
         }
-        y: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
-                      + cassetteSection.contentItem.y
-                      + (cassetteLegacyLabelMetric.implicitHeight - height) / 2)
+        y: deck.contextSwitchY(0)
         width: deck.sideKeyOverhang + 4
         height: 42
-        z: 52
+        z: deck.contextNativeOwner ? -.1 : contextTray.z - .1
         visible: deck.menuOpen && deck.sideKeyOverhang > 0
         enabled: deck.rightSidePanelCanOpen
         activeFocusOnTab: enabled
@@ -8901,10 +9032,10 @@ PanelWindow {
     Item {
         id: contextTray
         objectName: "mediaDeckContextTray"
-        x: deck.contextTrayOutside ? deckFrame.x - width : deckFrame.x + deck.contentInset
+        x: deck.contextTrayOutside ? deckFrame.x - width - deck.contextTrayGuideGap : deckFrame.x + deck.contentInset
         y: deck.contextTrayOutside ? Math.max(deck.castTop, deck.opticalTop)
             : Math.max(deck.opticalTop, deckFrame.y + deckFrame.managedBodyTop)
-        width: Math.round(deck.contextTrayWidth * contextTrayMotion.progress)
+        width: Math.round(deck.contextTrayShellWidth * contextTrayMotion.progress)
         // Keep the outside tray and its hitmask above PX-7's top hardware.
         height: deck.contextTrayOutside ? Math.max(0, deck.opticalBottom - y)
             : Math.max(0, deckFrame.y + deckFrame.height - deck.contentInset - y)
@@ -8912,23 +9043,95 @@ PanelWindow {
         enabled: contextTrayMotion.ready
         clip: true
         z: 50
+        NativeSidecarDockReturn { nativeHost: contextNativeHost.item }
         PlasticTopDeck {
+            id: contextTrayChassis
+            parent: deck.contextNativeOwner?.faceHost ?? contextTray
             objectName: "mediaDeckContextTrayChassis"
-            width: deck.contextTrayWidth
-            height: contextTray.height
+            width: deck.contextTrayShellWidth
+            height: deck.contextTrayShellHeight
             straightCornerCut: 9
-            stableGrainHeight: contextTray.height
+            stableGrainHeight: height
             plastic: deck.housingMaterial.base
             plasticEdge: deck.housingMaterial.edge
             plasticHighlight: deck.housingMaterial.highlight
             recessShadow: deck.housingMaterial.recess
             sceneLight: deck.plasticSceneLight
         }
-        Item {
-            id: contextMenuMount
-            x: 5; y: 5
-            width: Math.max(0, deck.contextTrayWidth - 10)
-            height: Math.max(0, contextTray.height - 10)
+        GohuText {
+            id: contextTrayTitle
+            objectName: "mediaDeckContextTrayGrip"
+            parent: contextTrayChassis
+            x: 8; y: 4; width: Math.min(120, contextTrayChassis.width - 16); height: 19
+            text: "CONTROL TRAY"
+            color: Colors.cyan
+            font.pixelSize: 11
+        }
+        RecessedScreenPocket {
+            id: contextTrayGlass
+            objectName: "mediaDeckContextTrayScreen"
+            parent: contextTrayChassis
+            x: deck.contextTrayGlassSideMargin
+            y: 25
+            width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
+            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - 48))
+            housingPalette: deck.housingMaterial
+            inset: 14
+            fillColor: Colors.dark
+            fillOpacity: 1
+            borderColor: Colors.cyan
+            borderOpacity: .68
+            Item { id: contextMenuMount; anchors.fill: parent; clip: true }
+            HiFiScreenText {
+                anchors.fill: parent
+                visible: !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: "SOUL / TESSERACT / PRISM"
+                color: Colors.cyan
+                font.pixelSize: 11
+            }
+        }
+        Row {
+            id: contextSelectorRow
+            objectName: "mediaDeckContextSelectorRow"
+            parent: contextTrayChassis
+            x: Math.max(deck.contextTrayGlassSideMargin, Math.round((contextTrayChassis.width - width) / 2))
+            y: contextTrayGlass.y + contextTrayGlass.height + 6
+            spacing: 7
+        }
+    }
+
+    MouseArea {
+        id: contextTrayOpener
+        objectName: "mediaDeckContextTrayOpener"
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        width: deck.sideKeyOverhang + 4; height: 30
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deckFrame.x - deck.sideKeyOverhang - deck.contextTrayXTravel
+        y: deck.contextSwitchY(-35)
+        z: deck.contextNativeOwner ? -.1 : contextTray.z - .1
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton | (deck.contextTrayDetachAvailable || deck.contextTrayDetached ? Qt.RightButton : Qt.NoButton)
+        cursorShape: Qt.PointingHandCursor
+        activeFocusOnTab: enabled
+        readonly property bool capInset: pressed || deck.contextTrayMenuOpen
+        Accessible.role: Accessible.Button
+        Accessible.name: "Hi-Fi control tray"
+        Accessible.description: deck.contextTrayDetachAvailable ? "Open or close. Right-click to detach or redock." : "Open or close."
+        Accessible.onPressAction: deck.toggleContextTray()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) deck.toggleContextTray(); }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) deck.toggleContextTray(); }
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) deck.toggleNativeContextTray();
+            else deck.toggleContextTray();
+        }
+        SidecarOpenerCap {
+            opener: contextTrayOpener
+            faceId: "mediaDeckContextTrayOpenerCap"
+            overhang: deck.sideKeyOverhang
+            latched: deck.contextTrayMenuOpen
         }
     }
 
@@ -8985,6 +9188,7 @@ PanelWindow {
             glowActive: deck.menuOpen
         }
         managedContextMenuHost: contextMenuMount
+        managedContextControlsHost: contextSelectorRow
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
         prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."

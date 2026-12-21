@@ -111,8 +111,8 @@ SoulPopup {
         return { x: left + Math.max(0, Math.min(available - w, center - w / 2)), width: w };
     }
     readonly property var horizontalAllocation: horizontalGeometry(hostWidth, hostLeft, launchCenterX, sizeLevel)
-    width: horizontalAllocation.width
-    x: horizontalAllocation.x
+    width: embeddedViewport ? hostWidth : horizontalAllocation.width
+    x: embeddedViewport ? hostLeft : horizontalAllocation.x
     function setLocalSize(index) {
         if (!contextActive || !open || index < 0 || index >= surfaceSizes.length || index % 1 !== 0)
             return false;

@@ -31,6 +31,18 @@ PanelWindow {
 
     property bool inDiscTransfer: false
     readonly property bool empty: !disc && !discGrip.pressed && !inDiscTransfer
+    readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
+        : Qt.rect(discSlide.running ? discSlide.to : token.x,
+            discFall.running ? discFall.to : token.y,token.width,token.height)
+    function planFall(exitPoint,d) {
+        if (!output || !exitPoint || ![exitPoint.x,exitPoint.y,d].every(Number.isFinite)
+                || d < 32 || d > output.width-16 || d > output.height-16) return null;
+        const x=Math.round(Math.max(4,Math.min(output.width-d-4,exitPoint.x-d/2)));
+        const baseY=Math.max(4,Math.min(output.height-d-4,Math.round(exitPoint.y+2)));
+        const space=Math.max(0,output.height-baseY-4);
+        const y=Math.min(output.height-d-4,baseY+Math.min(22,(space-d)*.7));
+        return { rect:Qt.rect(x,y,d,d), baseY };
+    }
     signal startLift(string ticket)
     signal discMoved(var disc, point pointer)
     signal discReleased(var disc, point pointer)
@@ -40,32 +52,26 @@ PanelWindow {
     }
 
     function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "") {
-        if (!output || !exitPoint || discGrip.pressed || inDiscTransfer
-                || ![exitPoint.x,exitPoint.y,requestedDiameter].every(Number.isFinite)
-                || !["take","mini-cdr","data-cdr"].includes(kind)
+        if (!empty || !["take","mini-cdr","data-cdr","voice-o-graph"].includes(kind)
                 || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
             return false;
+        const plan = planFall(exitPoint,requestedDiameter);
+        if (!plan) return false;
         const d = requestedDiameter;
-        // Keep the physical disc intact near the desktop edge; move it
-        // inward rather than resizing it on the way to another spindle.
-        if (d < 32 || d > output.width - 16 || d > output.height - 16) return false;
-        const x = Math.round(Math.max(4,Math.min(output.width-d-4,exitPoint.x-d/2)));
-        const y = Math.max(4,Math.min(output.height - d - 4,Math.round(exitPoint.y + 2)));
-        const available = Math.max(0,output.height - y - 4);
         discFall.stop();
         parkedOutput = output;
-        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity});
+        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity, diameter:d});
         token.width = d;
-        token.x = x;
-        token.y = y - Math.min(10,d*.12);
+        token.x = plan.rect.x;
+        token.y = plan.baseY - Math.min(10,d*.12);
         discFall.from = token.y;
-        discFall.to = Math.min(output.height-d-4,y+Math.min(22,(available-d)*.7));
+        discFall.to = plan.rect.y;
         discFall.start();
         return true;
     }
 
     function launchOptical(receipt, position) {
-        if (!empty || !receipt || !position?.output || !["dvd", "library", "take"].includes(receipt.kind))
+        if (!empty || !receipt || !position?.output || !["dvd", "library", "take", "voice-o-graph"].includes(receipt.kind))
             return false;
         const output = position.output;
         const d = position.diameter, x = position.toX, y = position.y;
@@ -212,13 +218,13 @@ PanelWindow {
         MediaDiscUndersideLip {
             objectName: "mediaDeckDesktopTakeUnderside"
             anchors.fill: parent
-            edgeColor: layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
+            edgeColor: layer.disc?.kind === "voice-o-graph" ? "#221b26"
+                : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
         }
         Image {
-            objectName: "mediaDeckDesktopTakeArtwork"
-            readonly property int printPixels: layer.disc?.kind === "take" ? 480
-                : layer.disc?.kind === "data-cdr" ? 360 : 300
-            visible: !!layer.disc?.artwork
+            objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+            readonly property int printPixels: ["data-cdr","voice-o-graph"].includes(layer.disc?.kind) ? 360 : 300
+            visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
             anchors.fill: parent
             source: layer.disc?.artwork ?? ""
             fillMode: Image.PreserveAspectFit
@@ -235,16 +241,12 @@ PanelWindow {
             fileName: layer.disc?.name ?? ""
             fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
         }
-        Text {
-            objectName: "mediaDeckDesktopTakePrint"
+        MediaDeckRecordedDiscFace {
+            anchors.fill: parent
             visible: layer.disc?.kind === "take"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * (.5 + 25 / 81) - baselineOffset
-            text: "Take " + String(layer.disc?.number ?? 0).padStart(2,"0")
-            color: "#303d3d"
-            font.family: "serif"
-            font.italic: true
-            font.pixelSize: Math.max(7,Math.round(parent.width*.089))
+            disc: visible ? layer.disc : null
+            pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+            printName: visible ? "mediaDeckDesktopTakePrint" : ""
         }
         MouseArea {
             id: discGrip

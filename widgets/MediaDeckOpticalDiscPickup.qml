@@ -21,9 +21,10 @@ Item {
     property bool externalHover: false
     property bool awaitingSeat: false
     readonly property var presentedMedia: landing ? settlingReceipt : (externalHover || awaitingSeat) ? externalMedia : media
-    readonly property real mountedDiameter: presentedMedia?.kind === "take"
-        || MediaFormats.spindleKind(MediaFormats.formatFor(presentedMedia?.name ?? "")) === "mini-cd"
-        ? spindle.miniDiameter : spindle.fullDiameter
+    readonly property real mountedDiameter: ["take","voice-o-graph"].includes(presentedMedia?.kind)
+        ? presentedMedia.diameter
+        : MediaFormats.spindleKind(MediaFormats.formatFor(presentedMedia?.name ?? "")) === "mini-cd"
+            ? spindle.miniDiameter : spindle.fullDiameter
     function sameReceipt(a, b) {
         if (a === b) return true;
         return a?.kind === "library" && b?.kind === "library" && a.epoch === b.epoch
@@ -114,7 +115,7 @@ Item {
         border.width: 2
         border.color: Qt.rgba(.06,.025,.08,(.5 - .48 * (pickup.landing ? pickup.depth : 0)))
     }
-    MediaFormatIcon {
+    Item {
         id: looseDisc
         // The parked selection is a small UI token. Once lifted, use
         // the physical ruler through handoff and lowering without a scale morph.
@@ -124,9 +125,32 @@ Item {
             : grip.pressed && pickup.moved ? pickup.finger : pickup.rest
         width: diameter; height: diameter
         x: center.x - width / 2; y: center.y - height / 2
-        detailed: true
-        fileName: pickup.presentedMedia?.name ?? (pickup.presentedMedia?.kind === "take" ? "take.wav" : "")
-        fileSizeBytes: pickup.presentedMedia?.fileSizeBytes ?? -1
+        MediaFormatIcon {
+            anchors.fill: parent
+            visible: !["take","voice-o-graph"].includes(pickup.presentedMedia?.kind)
+            detailed: true
+            fileName: pickup.presentedMedia?.name ?? ""
+            fileSizeBytes: pickup.presentedMedia?.fileSizeBytes ?? -1
+        }
+        MediaDiscUndersideLip {
+            anchors.fill: parent
+            visible: takeFace.visible && takeFace.status === Image.Ready
+        }
+        Image {
+            objectName: "mediaDeckOpticalPreviewVoiceBlank"
+            anchors.fill: parent
+            visible: pickup.presentedMedia?.kind === "voice-o-graph"
+            source: visible ? pickup.presentedMedia.artwork : ""
+            sourceSize: Qt.size(360,360)
+            mipmap: true
+        }
+        MediaDeckRecordedDiscFace {
+            id: takeFace
+            objectName: "mediaDeckOpticalPreviewTakeFace"
+            anchors.fill: parent
+            visible: pickup.presentedMedia?.kind === "take"
+            disc: visible ? pickup.presentedMedia : null
+        }
     }
     MouseArea {
         id: grip

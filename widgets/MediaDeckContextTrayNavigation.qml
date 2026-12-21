@@ -39,6 +39,10 @@ Item {
     readonly property int minimumWidth: 177
     readonly property int sizeLane: 44
     readonly property int addedSizeTrackDepth: 8
+    // Register the right-hand pair lower without growing the button bank
+    // or putting a key into the SOURCE lane on a shallow tray.
+    readonly property int backDrop: Math.max(0, Math.min(24, Math.floor(height - 88)))
+    readonly property int viewDrop: Math.round(backDrop * 17 / 24)
     readonly property rect selectCapBounds: rectFor(selectKey, true)
     readonly property real sizeTrackRight: sizeTrack.x + sizeTrack.width
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
@@ -99,10 +103,10 @@ Item {
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
-        keyName:"B"; x: pad.sizeLane + 51; y: 49; width: 33; height: width
+        keyName:"B"; x: pad.sizeLane + 51; y: 49 + pad.backDrop; width: 33; height: width
         label: BackLegend.glyph
         labelPixelSize: BackLegend.pixelSize(width)
-        labelCenterOffsetX: BackLegend.opticalInsetX()
+        labelCenterOffsetX: BackLegend.opticalInsetX() - 2
         labelCenterOffsetY: BackLegend.opticalInsetY()
         available: pad.enabled && pad.backAvailable
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
@@ -138,7 +142,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 54; y: 5; width: 27; height: 40
+        keyName:"Y"; x: pad.sizeLane + 54; y: 5 + pad.viewDrop; width: 27; height: 40
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"

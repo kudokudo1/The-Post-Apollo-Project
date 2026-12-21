@@ -83,6 +83,45 @@ PanelWindow {
         function onCurrentDirChanged() { root.cancelEditor(); }
     }
     onFilesViewChanged: { cancelEditor(); refreshActiveFiles(); }
+    property string opticalUsbLink: ""
+    property bool opticalUsbAvailable: false
+    property int usbEpoch: 1
+    property var usbRequest: null
+    property string usbFeedback: ""
+    signal shelfUsbRequested(var request)
+    readonly property bool usbSourceVisible: menuOpen && !filesView && !!screen
+    readonly property string usbSelection: {
+        const row = shelfBody.selectedEntry;
+        return usbSourceVisible && row && !shelfFiles.scanLoading
+            && shelfFiles.browseRowsDirectory === shelfFiles.currentDir && row.kind === "f"
+            ? JSON.stringify([row.path,row.name,row.sizeBytes,row.modifiedExact,row.identity]) : "";
+    }
+    onUsbSourceVisibleChanged: usbEpoch++
+    onUsbSelectionChanged: { usbEpoch++; if (!usbRequest) usbFeedback = ""; }
+    onScreenChanged: usbEpoch++
+    function sendUsb(row) {
+        const selection = usbSelection;
+        const link = opticalUsbLink;
+        const epoch = usbEpoch;
+        const destination = screen;
+        if (!opticalUsbAvailable || !selection || !link || usbRequest || !row
+                || row.path !== shelfBody.selectedEntry?.path || !/\.mp4$/i.test(row.name)
+                || !Number.isSafeInteger(row.sizeBytes) || row.sizeBytes < 12 || row.sizeBytes > 268435456
+                || !Array.isArray(row.identity) || !row.modifiedExact) return false;
+        const ticket = Object.freeze({path:row.path, folder:shelfFiles.currentDir, bytes:row.sizeBytes,
+            name:row.name, modified:row.modifiedExact, identity:row.identity.slice(), output:destination, link,
+            stillSelected: function() { return root.usbSourceVisible && root.usbEpoch === epoch
+                && root.usbSelection === selection && root.opticalUsbLink === link && root.screen === destination; },
+            finish: function(ok,status) {
+                if (root.usbRequest !== ticket) return;
+                root.usbRequest = null;
+                root.usbFeedback = status;
+            }});
+        usbRequest = ticket;
+        usbFeedback = "USB-C SENDING " + row.sizeBytes + " B TO OPTICAL";
+        shelfUsbRequested(ticket);
+        return true;
+    }
     signal shelfDvdRequested(var request)
     property var pendingDvd: null
     property string dvdFeedback: ""
@@ -162,7 +201,8 @@ PanelWindow {
             id: "shelf:usb-c", connector: "usb-c", screen: root.screen,
             point: shown ? Qt.point(viewportWidth - margins.right - width + local.x,
                 viewportHeight - margins.bottom - height + local.y) : Qt.point(-1, -1),
-            outward: Qt.point(0, -1), visible: shown
+            outward: Qt.point(0, -1), visible: shown,
+            dataRole: "tx", dataEpoch: usbSourceVisible ? usbEpoch : 0
         };
     }
 
@@ -182,7 +222,7 @@ PanelWindow {
         visible: root.menuOpen && panel.width >= 135
         enabled: false
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Shelf USB-C receptacle (visual only)"
+        Accessible.name: "Shelf USB-C receptacle"
     }
 
     WindowPanelFrame {
@@ -304,6 +344,10 @@ PanelWindow {
                 dvdAvailable: !root.pendingDvd
                 dvdFeedback: root.dvdFeedback
                 onDvdRequested: row => root.setOutDvd(row)
+                usbConnected: !!root.opticalUsbLink
+                usbAvailable: root.opticalUsbAvailable && !!root.opticalUsbLink && !root.usbRequest
+                usbFeedback: root.usbFeedback
+                onUsbRequested: row => root.sendUsb(row)
                 onViewRequested: root.filesView = true
                 material: panel.shelfMaterial
                 screenColor: panel.fillColor

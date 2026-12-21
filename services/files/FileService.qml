@@ -553,7 +553,10 @@ Scope {
             if (fields.length < 3) continue;
             const record = recordFromFields(fields[0], fields[1], fields[2],
                 Number(fields[3] || 0), String(fields[4] || ""), Number(fields[5] || 0));
-            if (!recursive) record.identity = [fields[6], fields[7]];
+            if (!recursive) {
+                record.identity = [fields[6], fields[7]];
+                record.modifiedExact = String(fields[5] || "");
+            }
             rows.push(record);
         }
 

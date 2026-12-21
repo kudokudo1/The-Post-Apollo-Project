@@ -2997,7 +2997,7 @@ PanelWindow {
     // The open instrument may cover occasional underbody hardware, but
     // starts below the main transport. Keep a short centered fit right
     // of PX-7's docked media exits; full width starts below both exits.
-    readonly property real keyboardAspect: 2.8
+    readonly property real keyboardAspect: 840 / 312
     readonly property real keyboardSpan: keyboardUnionRight - keyboardUnionLeft
     readonly property real keyboardNormalTop: reservedReceiverChassisHeight + castTop + 1
     readonly property real keyboardUsableBottom: shadowOutputHeight - dragScreenTop - 4

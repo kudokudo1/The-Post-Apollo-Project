@@ -20,7 +20,7 @@ Item {
 
     Item {
         id: face
-        width: 840; height: 300
+        width: 840; height: bed.height / Math.max(.001,scale)
         scale: bed.width / width
         transformOrigin: Item.TopLeft
 
@@ -36,6 +36,7 @@ Item {
         PlasticTopDeck {
             anchors.fill: parent
             anchors.margins: 12
+            anchors.bottomMargin: 27
             plastic: Qt.darker(bed.shell.base, 1.32)
             plasticEdge: bed.shell.edge
             plasticHighlight: Qt.darker(bed.shell.highlight, 1.18)
@@ -49,8 +50,8 @@ Item {
         Seam { objectName: "mediaDeckKeyboardControlSeam"; x: 20; y: 106; width: 800; height: 3 }
         Seam { objectName: "mediaDeckKeyboardKeySeam"; x: 20; y: 155; width: 800; height: 3 }
         Seam { x: 164; y: 19; width: 3; height: 82; vertical: true }
-        Seam { x: 462; y: 19; width: 3; height: 82; vertical: true }
-        Seam { x: 643; y: 19; width: 3; height: 82; vertical: true }
+        Seam { x: 350; y: 19; width: 3; height: 82; vertical: true }
+        Seam { x: 645; y: 19; width: 3; height: 82; vertical: true }
         Seam { x: 157; y: 162; width: 3; height: 115; vertical: true }
 
         Item {
@@ -92,12 +93,13 @@ Item {
                 required property int index
                 required property color modelData
                 objectName: "mediaDeckKeyboardDial" + index
-                x: 173 + index * 71; y: 22; width: 68; height: 76
+                x: 360 + index * 71; y: 22; width: 68; height: 76
                 modeInk: modelData
             }
         }
         Item {
-            x: 473; y: 25; width: 162; height: 70
+            objectName: "mediaDeckKeyboardScreen"
+            x: 173; y: 25; width: 165; height: 70
             PlasticEngravedInset {
                 anchors.fill: parent
                 material: bed.shell
@@ -116,28 +118,43 @@ Item {
             }
         }
         ShelfEngravedText {
-            objectName: "mediaDeckKeyboardTitle"
-            x: 655; y: 27; width: 153
-            text: "KEYS"
-            alignment: Text.AlignRight
-            pixelSize: 30
-            ink: bed.cyan
-            recess: bed.shell.recess; highlight: bed.shell.highlight
-            luminousCut: true
-        }
-        ShelfEngravedText {
-            x: 655; y: 69; width: 153
+            x: 655; y: 69; width: 109
             text: "PERFORMANCE"
             alignment: Text.AlignRight
             pixelSize: 13
             ink: Colors.white
             recess: bed.shell.recess; highlight: bed.shell.highlight
         }
+        // Three aligned caps, with the existing rightmost strip cap as the
+        // bottom member. The two added preview caps have no actions.
+        Repeater {
+            model: 2
+            delegate: AuxiliaryCap {
+                required property int index
+                objectName: "mediaDeckKeyboardRightColumn" + index
+                x: 776; y: 28 + index * 44; width: 38; height: 31
+            }
+        }
+
+        Seam {
+            objectName: "mediaDeckKeyboardLowerLip"
+            x: 20; y: 287; width: 800; height: 3
+        }
+        ShelfEngravedText {
+            objectName: "mediaDeckKeyboardTitle"
+            x: 26; y: 291; width: 80; height: Math.max(0,face.height - y - 4)
+            text: "PX-1"
+            pixelSize: 16
+            ink: bed.cyan
+            recess: bed.shell.recess; highlight: bed.shell.highlight
+            luminousCut: true
+        }
 
         Repeater {
             model: 17
             delegate: AuxiliaryCap {
                 required property int index
+                objectName: index === 16 ? "mediaDeckKeyboardRightColumn2" : ""
                 x: 24 + index * 47; y: 116; width: 38; height: 31
                 round: index < 4
             }
@@ -155,7 +172,13 @@ Item {
         Item {
             x: 166; y: 164; width: 646; height: 114
             readonly property real pitch: width / bed.whiteCount
-            readonly property var notes: ["C","D","E","F","G","A","B"]
+            // Starting on F gives a real 3–2–3–2 pattern across 14 white keys.
+            readonly property var notes: ["F","G","A","B","C","D","E"]
+            function noteLabel(index, accidental) {
+                const name = notes[index % notes.length];
+                const octave = 3 + Math.floor((index + 3) / notes.length);
+                return name + (accidental ? " sharp " : "") + octave;
+            }
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: -2
@@ -172,18 +195,18 @@ Item {
                     required property int index
                     x: index * parent.pitch + 2; y: 37
                     width: parent.pitch - 4; height: 77
-                    label: parent.notes[index % 7] + (3 + Math.floor(index / 7))
+                    label: parent.noteLabel(index,false)
                     accidental: false
-                    stamped: index % 7 === 0
+                    stamped: index % 7 === 4
                 }
             }
             Repeater {
-                model: [0,1,3,4,5,7,8,10,11,12]
+                model: [0,1,2,4,5,7,8,9,11,12]
                 delegate: KeyCap {
                     required property int modelData
                     x: (modelData + 1) * parent.pitch - width / 2; y: 3
                     width: 30; height: 29
-                    label: parent.notes[modelData % 7] + " sharp " + (3 + Math.floor(modelData / 7))
+                    label: parent.noteLabel(modelData,true)
                     accidental: true
                 }
             }

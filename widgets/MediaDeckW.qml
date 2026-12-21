@@ -11,6 +11,7 @@ import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
+import "MediaDeckPx6PatchIntent.js" as PatchIntent
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as CordGeometry
 
@@ -200,33 +201,47 @@ PanelWindow {
     readonly property var px6PatchSource: patchSockets.audioSourceFor("px6:patch-in")
     readonly property string px6PatchRequest: px6PatchSource
         ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch]) : ""
+    readonly property string px6PatchSpeakerReadback: px6ChannelSurface?.patchTicket || ""
+    property string px6PatchSpeaker: ""
+    onPx6PatchSpeakerReadbackChanged:
+        px6PatchSpeaker = PatchIntent.speakerReadback(px6PatchSpeaker, px6PatchSpeakerReadback)
+    readonly property string px6PatchIntent: PatchIntent.key(px6PatchRequest, px6PatchSpeaker)
     property string px6PatchAttempt: ""
+    property string px6PatchInFlight: ""
     property bool px6PatchReady: false
-    readonly property bool px6PatchLinked: px6PatchProcess.running && px6PatchRequest === px6PatchAttempt
-        && px6PatchReady
+    readonly property bool px6PatchLinked: px6PatchProcess.running
+        && PatchIntent.usable(px6PatchIntent,px6PatchInFlight,px6PatchReady)
     function refreshPx6Patch() {
-        if (px6PatchProcess.running || !px6PatchRequest || px6PatchRequest === px6PatchAttempt) return;
+        const intent = PatchIntent.next(px6PatchAttempt,px6PatchIntent,px6PatchInFlight);
+        if (!intent || px6PatchProcess.running) return;
         px6PatchReady = false;
-        px6PatchAttempt = px6PatchRequest;
-        const source = JSON.parse(px6PatchAttempt);
+        px6PatchAttempt = px6PatchInFlight = intent;
+        const [source, speaker] = JSON.parse(intent);
+        const [,port,epoch] = JSON.parse(source);
         px6PatchProcess.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), source[1], source[2]]);
+            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker]);
     }
-    onPx6PatchRequestChanged: {
+    onPx6PatchIntentChanged: {
         if (!px6PatchRequest) px6PatchAttempt = "";
-        if (px6PatchProcess.running) px6PatchProcess.running = false;
-        else Qt.callLater(refreshPx6Patch);
+        if (px6PatchInFlight) {
+            if (px6PatchInFlight !== px6PatchIntent) {
+                px6PatchAttempt = "";
+                px6PatchReady = false;
+                if (px6PatchProcess.running) px6PatchProcess.running = false;
+            }
+        } else Qt.callLater(refreshPx6Patch);
     }
     Process {
         id: px6PatchProcess
         stdout: SplitParser {
             onRead: line => {
-                if (deck.px6PatchRequest === deck.px6PatchAttempt)
+                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight)
                     deck.px6PatchReady = line === "PATCH IN READY";
             }
         }
         onExited: {
             deck.px6PatchReady = false;
+            deck.px6PatchInFlight = "";
             Qt.callLater(deck.refreshPx6Patch);
         }
     }

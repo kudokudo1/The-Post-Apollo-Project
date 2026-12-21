@@ -27,7 +27,7 @@ class Route:
     output: str
 
 
-def plan(entries, port, epoch):
+def plan(entries, port, epoch, expected_speaker=None):
     if port == DESTINATION:
         raise ValueError("PATCH IN CANNOT FEED ITS OWN MIX")
     producer = resolve_output(entries, port, epoch)
@@ -35,6 +35,10 @@ def plan(entries, port, epoch):
     output = mix["output"]
     if not isinstance(output, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", output):
         raise ValueError("PATCH IN REQUIRES AN EXPLICIT PX-6 SPEAKER")
+    if expected_speaker is not None:
+        strip = mix["strips"]["patch"]
+        if expected_speaker != [strip["id"], strip["serial"], output]:
+            raise ValueError("PATCH IN SPEAKER CHANGED")
     exact_sink(entries, int(output), fixture=os.environ.get("PA_PATCHBAY_PRIVATE") == "1")
     consumer = resolve_output(entries, DESTINATION, mix["audioOutputs"][DESTINATION]["epoch"])
     target = mix["inputs"]["patch"]
@@ -73,9 +77,9 @@ def exact_links(entries, route, token):
 
 
 @contextmanager
-def connect(read_graph, port, epoch):
+def connect(read_graph, port, epoch, expected_speaker=None):
     snapshot = read_graph()
-    route = plan(snapshot, port, epoch)
+    route = plan(snapshot, port, epoch, expected_speaker)
     if any(b in {y for _, y in route.pairs} for _, b in links(snapshot).values()):
         raise ValueError("PATCH IN ALREADY HAS A SOURCE")
     token = uuid4().hex
@@ -83,7 +87,7 @@ def connect(read_graph, port, epoch):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     def valid():
         snapshot = read_graph()
-        return child.poll() is None and plan(snapshot, port, epoch) == route and exact_links(snapshot, route, token)
+        return child.poll() is None and plan(snapshot, port, epoch, expected_speaker) == route and exact_links(snapshot, route, token)
     try:
         child.stdin.write("".join(f"create-link {route.source} {a} {route.target} {b} "
                                   f"{{ object.linger=false {TAG}={token} }}\n" for a,b in route.pairs))
@@ -106,8 +110,14 @@ def connect(read_graph, port, epoch):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3,4):
         raise ValueError("PATCH IN REQUIRES ONE OWNED SOURCE")
+    expected = json.loads(sys.argv[3]) if len(sys.argv) == 4 else None
+    if expected is not None and (not isinstance(expected, list) or len(expected) != 3
+            or type(expected[0]) is not int or expected[0] <= 0
+            or any(not isinstance(s, str) or not re.fullmatch(r"[1-9][0-9]{0,19}",s)
+                   for s in expected[1:])):
+        raise ValueError("INVALID PATCH IN SPEAKER TICKET")
     if os.environ.get("PA_PATCHBAY_PRIVATE") == "1":
         assert_private_graph()
         read = graph
@@ -117,7 +127,7 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     try:
-        with connect(read, *sys.argv[1:]) as valid:
+        with connect(read, *sys.argv[1:3], expected) as valid:
             print("PATCH IN READY", flush=True)
             while valid():
                 time.sleep(.4)

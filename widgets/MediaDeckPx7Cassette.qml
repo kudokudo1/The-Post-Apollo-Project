@@ -19,9 +19,6 @@ Item {
     signal takeAway(point pointer, point tapeOrigin, var cassette)
     signal moveAway(point pointer)
     signal finishAway(bool commit)
-    property real connectorOffset: 0
-    readonly property int connectorWidth: 46
-    readonly property int connectorHeight: 3
     readonly property rect sourceBounds: tapeArt.frontPaintBounds
     property var physicalTape: null
     readonly property string folder: physicalTape?.folder ?? ""
@@ -64,17 +61,6 @@ Item {
         insertion = depth;
         stage = state;
         snapPreview = false;
-    }
-
-    // The original unobtrusive connector stays put; the opening continues
-    // along the case seam, without giving the mechanism a larger port block.
-    Rectangle {
-        x: 0; width: parent.width; height: 1
-        color: slot.snapPreview || slot.projectionAtMouth ? "#bb579f" : "#100b15"
-    }
-    Rectangle {
-        x: slot.connectorOffset; width: slot.connectorWidth; height: slot.connectorHeight; radius: 1
-        color: "#0c090f"; border.color: "#5b505e"
     }
 
     Item {

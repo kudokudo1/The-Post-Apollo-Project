@@ -2,7 +2,7 @@ import QtQuick
 import "../components"
 
 // One underside slot, independent of the top spindle and its player.
-// The host owns real media authority; this item supplies paint and fit only.
+// This adapter supplies typed media artwork and delegates every mouth gesture.
 Item {
     id: bay
     property var packet: null
@@ -21,7 +21,8 @@ Item {
     readonly property real openingTop: rail.openingTop
     readonly property point mouthCenter: Qt.point(x+width/2,y+openingTop+2)
     signal ejectRequested(var exact)
-    height: 7
+    readonly property real chassisInset: rail.chassisInset
+    height: rail.height
 
     function acceptsWidth(value) {
         return Number.isFinite(value) && value >= 32 && value <= openingWidth
@@ -34,10 +35,26 @@ Item {
     }
     MediaDeckCartridgeMouth {
         id: rail
-        anchors.fill: parent
+        width: parent.width
         outwardUp: bay.outwardUp
         preview: bay.preview
-        showOpening: true
+        actionReceipt: !bay.inserting ? bay.actionablePacket : null
+        insertEnabled: !!bay.stagedPacket && !bay.outwardUp
+        ejectEnabled: !!actionReceipt
+        cycleEnabled: bay.cycleAvailable && !bay.stagedPacket
+        hitLeft: bay.stagedPacket ? (bay.width-bay.stagedWidth)/2 : 0
+        hitWidth: bay.stagedPacket ? bay.stagedWidth : bay.width
+        hitHeight: height+(bay.stagedPacket ? bay.stagedHeight : 0)
+        actionLabel: !actionReceipt ? "" : actionReceipt.label
+            + (bay.outwardUp ? " / eject from Shelf top slot" : insertEnabled
+                ? " / middle click to load; right click to eject"
+                : cycleEnabled ? " / left click for next; right click to eject"
+                    : " / right click to eject")
+        onActionRequested: (exact,button) => {
+            if (button===Qt.MiddleButton) bay.insertRequested(exact);
+            else if (button===Qt.RightButton) bay.ejectRequested(exact);
+            else if (button===Qt.LeftButton) bay.cycleRequested(exact);
+        }
     }
     Item {
         x: 3; y: bay.openingTop; width: bay.openingWidth; height: 4
@@ -94,34 +111,5 @@ Item {
         font.pixelSize:9
         style:Text.Outline
         styleColor:"#231729"
-    }
-    MouseArea {
-        x: bay.stagedPacket ? (bay.width-bay.stagedWidth)/2 : 0
-        width: bay.stagedPacket ? bay.stagedWidth : bay.width
-        height: bay.height+(bay.stagedPacket ? bay.stagedHeight : 0)
-        enabled: !!bay.actionablePacket && !bay.inserting
-        acceptedButtons: Qt.RightButton
-            | (bay.stagedPacket && !bay.outwardUp ? Qt.MiddleButton : Qt.NoButton)
-            | (bay.cycleAvailable && !bay.stagedPacket ? Qt.LeftButton : Qt.NoButton)
-        property var pressedPacket: null
-        Accessible.role: Accessible.Button
-        Accessible.name: !bay.actionablePacket ? "" : bay.actionablePacket.label
-            + (bay.outwardUp ? " / eject from Shelf top slot" : bay.stagedPacket
-                ? " / middle click to load; right click to eject"
-                : bay.cycleAvailable ? " / left click for next; right click to eject" : " / right click to eject")
-        Accessible.onPressAction: if (bay.actionablePacket && !bay.inserting) {
-            if (bay.stagedPacket) bay.insertRequested(bay.stagedPacket);
-            else bay.ejectRequested(bay.actionablePacket);
-        }
-        onPressed: pressedPacket=bay.actionablePacket
-        onClicked: mouse => {
-            const exact=pressedPacket;
-            pressedPacket=null;
-            if (!exact || exact!==bay.actionablePacket) return;
-            if (mouse.button===Qt.MiddleButton && exact===bay.stagedPacket) bay.insertRequested(exact);
-            else if (mouse.button===Qt.RightButton) bay.ejectRequested(exact);
-            else if (mouse.button===Qt.LeftButton && bay.cycleAvailable) bay.cycleRequested(exact);
-        }
-        onCanceled: pressedPacket=null
     }
 }

@@ -3185,6 +3185,12 @@ PanelWindow {
             corner: opticalMetal.cornerCut
             present: opticalReveal.visible && opticalHousing.parent === opticalBoard
         }
+        Region {
+            x: opticalSourceCartridge.x; y: opticalSourceCartridge.y
+            width: opticalSourceCartridge.visible && !!deck.opticalCartridgePacket ? opticalSourceCartridge.width : 0
+            height: opticalSourceCartridge.height
+            intersection: Intersection.Combine
+        }
         // An empty dock must not intercept the native nameplate below.
         // Restore the passive return surface only during a real native move.
         Region {
@@ -4240,6 +4246,72 @@ PanelWindow {
         const p = opticalHousing.mapToItem(contentItem,x,y);
         return Qt.point(margins.left+p.x,dragScreenTop+p.y);
     }
+    readonly property bool opticalCartridgeReady: menuOpen && opticalOpen && opticalMotion.ready
+        && !opticalDetached && opticalSourceCartridge.width >= 130 && !!screen
+    property var opticalCartridgePacket: null
+    property var opticalCartridgeCdHover: null
+    readonly property var opticalCartridgeDisc: opticalCartridgePacket?.kind === "cd"
+        ? opticalCartridgePacket.media : null
+    onOpticalCartridgeReadyChanged: if (!opticalCartridgeReady) {
+        opticalCartridgeCdHover=null;
+        if (bayCassettePreview?.which==="OPTICAL") retireCassettePreview();
+    }
+    function opticalCartridgeMouth() {
+        if (!opticalCartridgeReady) return null;
+        return Qt.point(opticalSourceCartridge.x+opticalSourceCartridge.width/2+margins.left,
+            opticalSourceCartridge.y+dragScreenTop);
+    }
+    function opticalCartridgeCdLabel(disc) {
+        if (!disc || !disc.identity || !disc.artwork) return "";
+        if (["mini-cdr","data-cdr"].includes(disc.kind) && !disc.ref && disc.number===0
+                && disc.identity==="stock:"+disc.kind)
+            return disc.kind==="mini-cdr" ? "BLANK MINI CD-R" : "BLANK DATA CD-R";
+        if (disc.kind==="take" && disc.ref && sideRecorderCapture.savedTakes.includes(disc.ref)
+                && sideRecorderCapture.savedTakeIdentities?.[disc.ref]===disc.identity)
+            return disc.caption || "RECORDED MINI CD";
+        return "";
+    }
+    function opticalCartridgeCdCandidate(source,disc,pointer) {
+        const mouth=opticalCartridgeMouth();
+        if (!mouth || opticalCartridgePacket || bayCassetteAdmission?.target?.which==="OPTICAL"
+                || source.disc!==disc || source.parkedOutput!==screen || pointer.x<0 || pointer.y<0) return null;
+        const d=source.parkedRect.width, offset=source.discGrabOffset;
+        const label=opticalCartridgeCdLabel(disc);
+        if (!label || Math.abs(d-disc.diameter)>.01 || !opticalSourceCartridge.aligns(
+                pointer.x-offset.x,pointer.y-offset.y,d,mouth.x,mouth.y)) return null;
+        return {kind:"cd",media:disc,diameter:d,label,blank:!disc.ref};
+    }
+    function offerOpticalCartridgeCd(source,disc,pointer,release) {
+        const candidate=opticalCartridgeCdCandidate(source,disc,pointer);
+        const held=opticalCartridgeCdHover?.source===source && opticalCartridgeCdHover?.packet.media===disc;
+        opticalCartridgeCdHover=candidate && !release ? {source,packet:candidate} : null;
+        if (!candidate || (release && !held)) return false;
+        // Lower intake is an independent read-only source. It never
+        // prepares, cues, seats, plays, or changes the top spindle/player.
+        if (opticalTransferOrigin===source && opticalDiscPickup.externalHover
+                && !opticalDiscPickup.landing && !opticalDiscPickup.awaitingSeat && !opticalAudioIntent)
+            resetOpticalDiscPreview();
+        if (release) {
+            opticalCartridgePacket=Object.freeze(candidate);
+            source.retireExact(disc);
+        }
+        return true;
+    }
+    function ejectOpticalCartridge(exact) {
+        const mouth=opticalCartridgeMouth();
+        if (!mouth || !exact || exact!==opticalCartridgePacket) return false;
+        const out=Qt.point(mouth.x,mouth.y+opticalSourceCartridge.height+7);
+        if (exact.kind==="cd") {
+            if (!ejectedTakeDisc.returnCartridge(exact,out)) return false;
+        } else if (exact.kind==="tape") {
+            const tape=exact.media;
+            const from=Qt.point(out.x-tape.width/2,mouth.y-tape.height+5);
+            const to=Qt.point(from.x,out.y);
+            if (!px7LooseTape.park(tape,to,from)) return false;
+        } else return false;
+        opticalCartridgePacket=null;
+        return true;
+    }
     function updateOpticalDiscHover(source, disc, pointer, release) {
         if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat || opticalEjectStage) return;
         const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc;
@@ -4468,6 +4540,7 @@ PanelWindow {
     }
     function sharedPortableDiscDrop(source,disc,pointer,released) {
         if (px7TopLanding) return;
+        if (offerOpticalCartridgeCd(source,disc,pointer,released)) return;
         const pin=px7TopPoint();
         const held=px7TopHover?.source === source && px7TopHover?.disc === disc;
         const gate=held ? 18 : 14;
@@ -4501,7 +4574,7 @@ PanelWindow {
         property string notice: ""
         readonly property int limit: 16
         readonly property var outOfStack: windows.map(surface => surface.disc)
-            .concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc]).filter(disc => !!disc)
+            .concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc,deck.opticalCartridgeDisc]).filter(disc => !!disc)
         readonly property var parkedStock: outOfStack.filter(disc => !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
@@ -4564,6 +4637,23 @@ PanelWindow {
             windows=windows.concat([surface]);
             deck.px7TopSeat=null;
             deck.px7TopMenu.takePort.browserSelection="";
+            return true;
+        }
+        function returnCartridge(exact,exitPoint) {
+            if (exact!==deck.opticalCartridgePacket || !exitPoint || windows.length>=limit) return false;
+            const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!surface) return false;
+            const occupied=windows.concat([ejectedOpticalDisc])
+                .filter(w=>w.disc && w.parkedOutput===deck.screen).map(w=>w.parkedRect);
+            const plan=surface.planFall(exitPoint,exact.diameter);
+            if (!plan || occupied.some(r=> plan.rect.x<r.x+r.width && plan.rect.x+plan.rect.width>r.x
+                    && plan.rect.y<r.y+r.height && plan.rect.y+plan.rect.height>r.y)
+                    || !surface.returnCartridgeDisc(exact.media,exitPoint,exact.diameter)) {
+                surface.destroy();
+                notice="CLEAR ROOM BELOW THE OPTICAL CARTRIDGE";
+                return false;
+            }
+            windows=windows.concat([surface]);
             return true;
         }
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
@@ -5761,6 +5851,13 @@ PanelWindow {
         ? cassetteView : null
 
     function cassetteBayTarget(which, object) {
+        if (which==="OPTICAL") {
+            const mouth=opticalCartridgeMouth();
+            if (!mouth || opticalCartridgePacket || opticalCartridgeCdHover || !PhysicalCassette.valid(object)
+                    || px7LooseTape.parkedOutput!==screen || !opticalSourceCartridge.acceptsWidth(object.width))
+                return null;
+            return {which,rect:Qt.rect(mouth.x-object.width/2,mouth.y,object.width,object.height),epoch:""};
+        }
         const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
         if (!PhysicalCassette.valid(object) || !menuOpen || px7LooseTape.parkedOutput !== screen
                 || !bay?.visible || !bay.lidOpen || bay.lidAngle < 105 || bay.loaded) return null;
@@ -5785,6 +5882,8 @@ PanelWindow {
         return {which,rect,epoch:which==="A" ? ownedMpd.ownerStamp(ownedMpd.snapshot).epoch : ""};
     }
     function pointFitsCassetteBay(target, pose) {
+        if (target.which==="OPTICAL")
+            return opticalSourceCartridge.aligns(pose.x,pose.y,pose.width,target.rect.x+target.rect.width/2,target.rect.y);
         return Math.abs(pose.x-target.rect.x) <= Math.max(12,target.rect.width*.23)
             && Math.abs(pose.y-target.rect.y) <= Math.max(10,target.rect.height*.26);
     }
@@ -5802,12 +5901,12 @@ PanelWindow {
     }
     function projectHiFiLooseTape(object) {
         if (bayCassetteAdmission) return true;
-        for (const which of ["A","B"]) {
+        for (const which of ["OPTICAL","A","B"]) {
             const target = cassetteBayTarget(which,object);
             if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose)) continue;
             bayCassettePreview = target;
             px7LooseTape.acceptsSeat = false;
-            px7LooseTape.mountedProjection = true;
+            px7LooseTape.mountedProjection = which!=="OPTICAL";
             px7Cassette.projectionActive = px7Cassette.projectionAtMouth = false;
             return true;
         }
@@ -5841,6 +5940,8 @@ PanelWindow {
         const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object) : true;
         if (placed) {
             if (target.which === "A") physicalTapeA = exact.object;
+            else if (target.which==="OPTICAL")
+                opticalCartridgePacket=Object.freeze({kind:"tape",media:exact.object,label:exact.object.label});
             px7LooseTape.retire(exact.object);
         }
         retireCassettePreview();
@@ -5977,7 +6078,7 @@ PanelWindow {
         readonly property bool lowering: cassetteSeatDelay.running
         objectName: "mediaDeckCassetteBayApproach"
         z: 26
-        visible: !!target && !!px7LooseTape.token
+        visible: !!target && target.which!=="OPTICAL" && !!px7LooseTape.token
         x: target ? target.rect.x-deck.margins.left : 0
         y: target ? target.rect.y-deck.dragScreenTop-(1-deck.bayCassetteDepth)*5 : 0
         width: target?.rect.width ?? 0
@@ -10932,6 +11033,9 @@ PanelWindow {
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
                         : tinyVideo.media ? "DRAG DVD TO SPINDLE"
                         : deck.opticalAudioIntent ? "PREPARING OPTICAL / NO AUTOPLAY"
+                        : deck.opticalCartridgePacket && !opticalTransport.seat
+                            ? deck.opticalCartridgePacket.label + (deck.opticalCartridgePacket.blank
+                                ? " / BLANK SOURCE" : " / SOURCE ONLY")
                         : opticalTransport.notice || (deck.opticalLibraryDisc && !opticalTransport.seat && !opticalTransport.pending
                             ? "DRAG LIBRARY DISC TO SPINDLE" : opticalTransport.status))
                     font.pixelSize: 9
@@ -10979,6 +11083,19 @@ PanelWindow {
                 portScale: deck.sharedJackScale
             }
         }
+    }
+
+    MediaDeckOpticalSourceCartridge {
+        id: opticalSourceCartridge
+        objectName: "mediaDeckOpticalUndersideCartridge"
+        x: opticalReveal.x+opticalBoard.x+(opticalHousing.width-width)/2
+        y: opticalReveal.y+opticalHousing.y+opticalHousing.height
+        width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(138,deck.physicalDiscFullDiameter+8)))
+        z: 3
+        visible: deck.opticalCartridgeReady
+        packet: deck.opticalCartridgePacket
+        preview: !!deck.opticalCartridgeCdHover || deck.bayCassettePreview?.which==="OPTICAL"
+        onEjectRequested: exact => deck.ejectOpticalCartridge(exact)
     }
 
     MouseArea {

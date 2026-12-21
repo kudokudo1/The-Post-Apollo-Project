@@ -9,6 +9,7 @@ import Quickshell.Io
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
+import "../components/Px7VoiceOGraph.js" as Px7Voice
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
@@ -2248,6 +2249,8 @@ PanelWindow {
 
     MediaDeckTakeCapture {
         id: sideRecorderCapture
+        seatedVoiceOGraphBlank: deck.px7VoiceRecordClaim
+        onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         objectName: "mediaDeckTakeCapture"
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
@@ -4553,6 +4556,37 @@ PanelWindow {
 
     property var px7TopMenu: null
     property var px7TopSeat: null
+    property var px7VoiceRecordedDisc: null
+    readonly property real px7VoiceDiameter: physicalDiscFullDiameter * (152.4 / 120)
+    readonly property bool px7VoiceExactSeatFits: !!px7TopMenu?.voiceFits
+        && !!px7TopSeat && Math.abs(px7TopSeat.diameter-px7VoiceDiameter)<.6
+    readonly property var px7VoiceSeatedBlank: Px7Voice.blank(px7TopSeat)
+    readonly property bool px7VoiceDiscMode: !!px7VoiceSeatedBlank || px7TopSeat===px7VoiceRecordedDisc
+        && !!px7VoiceRecordedDisc
+    readonly property var px7VoiceRecordClaim: menuOpen && recorderControlsReady
+        && rightSidePanelOpen && recorderTakeBrowserOpen && !px7TapeRackView
+        && px7VoiceExactSeatFits && !px7VoiceRecordedDisc && !px7TopLanding && !px7TopHover
+        && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning ? px7VoiceSeatedBlank : null
+    property bool px7VoiceCommitting: false
+    onPx7VoiceRecordClaimChanged: {
+        const captured=sideRecorderCapture.capturedVoiceOGraphBlank;
+        if (!px7VoiceCommitting && captured && captured!==px7VoiceRecordClaim) sideRecorderCapture.interruptCapture();
+    }
+    function finishPx7VoiceRecording(blank,proof) {
+        const exact=px7VoiceRecordClaim;
+        if (!exact || blank!==exact || exact.disc!==px7TopSeat || px7VoiceRecordedDisc) return false;
+        const filled=Px7Voice.fill(exact,blank,proof);
+        if (!filled) return false;
+        px7VoiceCommitting=true;
+        try {
+            px7VoiceRecordedDisc=filled;
+            px7TopSeat=filled;
+            return true;
+        } finally {
+            px7VoiceCommitting=false;
+        }
+    }
+
     readonly property bool px7TopEmpty: !px7TopSeat && !px7TopMenu?.visibleTopReceipt
     property var px7TopLiftSurface: null
     property var px7TopHover: null
@@ -4591,11 +4625,15 @@ PanelWindow {
     function px7TopIdle() {
         const port = px7TopMenu?.takePort;
         return !!port && !port.recording && !port.captureBusy && !port.trashBusy && !port.scrubbing
-            && !port.playing && !port.replayPaused && !port.pendingPlayTake;
+            && !port.playing && !port.replayPaused && !port.pendingPlayTake && !port.voicePlayPending;
     }
     function px7TopFits(receipt) {
         const menu = px7TopMenu, d = receipt?.diameter;
         if (!menu || !Number.isFinite(d) || d < 32 || d > Math.min(menu.width,menu.height)-8+.01) return false;
+        if (receipt.kind === "voice-o-graph-opus")
+            return receipt === px7VoiceRecordedDisc && Px7Voice.isFilled(receipt)
+                && Math.abs(d-px7VoiceDiameter)<.6;
+        if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
         if (receipt.kind === "take") return !!receipt.identity
             && menu.takePort.savedTakes.includes(receipt.ref)
             && menu.takePort.recordPort?.savedTakeIdentities?.[receipt.ref] === receipt.identity;
@@ -4689,6 +4727,8 @@ PanelWindow {
             .concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc,deck.opticalCartridgeDisc]).filter(disc => !!disc)
         readonly property var parkedStock: outOfStack.filter(disc => !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
+            if (kind==="voice-o-graph" || kind==="voice-o-graph-opus")
+                return disc?.identity===Px7Voice.stockId;
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function freeForTopLift(source,exact) {
@@ -9541,7 +9581,7 @@ PanelWindow {
                 readonly property string dataStock: "stock:data-cdr"
                 readonly property string voiceStock: "stock:voice-o-graph"
                 readonly property var availableStock: [miniStock,dataStock,voiceStock]
-                    .filter(entry => (entry !== voiceStock || voiceFits)
+                    .filter(entry => (entry !== voiceStock || (voiceFits && !deck.px7VoiceRecordedDisc))
                         && !ejectedTakeDisc.parkedStock.includes(entry))
                 readonly property var entries: newestFirst.filter(ref => {
                     const identity=takePort?.recordPort?.savedTakeIdentities?.[ref];
@@ -9592,7 +9632,7 @@ PanelWindow {
                 readonly property real fullDiameter: Math.max(0,Math.min(deck.physicalDiscFullDiameter,Math.min(width,height)-8))
                 readonly property real discDiameter: fullDiameter*2/3
                 // Six inches / 152.4 mm on the same ruler as the 120 mm CD.
-                readonly property real voiceDiameter: deck.physicalDiscFullDiameter * (152.4 / 120)
+                readonly property real voiceDiameter: deck.px7VoiceDiameter
                 readonly property bool voiceFits: voiceDiameter > 0 && voiceDiameter <= Math.min(width,height) - 8
                 // Stock already on the desktop/Optical is not in this
                 // stack. Use the largest real stock that can sit here.
@@ -9827,7 +9867,7 @@ PanelWindow {
                             if (isImageLoaded(exchange.artwork)) {
                                 ctx.save();
                                 ctx.translate(center,center-lift);
-                                if (deck.px7TopSeat && exchange.kind === "take"
+                                if (deck.px7TopSeat && (exchange.kind === "take" || exchange.kind === "voice-o-graph-opus")
                                         && exchange.ref === takeMenu.takePort?.playbackTake)
                                     ctx.rotate(takeMenu.playbackAngle);
                                 ctx.drawImage(exchange.artwork,-d/2,-d/2,d,d);
@@ -11282,6 +11322,10 @@ PanelWindow {
                 onMixerGainRequested: percent => deck.recorderMixerGain = percent
                 onMixerMuteRequested: muted => deck.recorderMixerMuted = muted
                 recordPort: sideRecorderCapture
+                voiceDiscMode: deck.px7VoiceDiscMode
+                voiceRecordClaim: deck.px7VoiceRecordClaim
+                voicePlaybackReceipt: deck.px7VoiceExactSeatFits && !deck.px7TapeRackView
+                    && deck.px7TopSeat===deck.px7VoiceRecordedDisc ? deck.px7VoiceRecordedDisc : null
                 material: deck.plasticMaterial
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height

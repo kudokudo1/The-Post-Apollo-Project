@@ -13878,21 +13878,28 @@ PanelWindow {
             readonly property int reservedDepth: bandHeight + footerGap + footerMargin
                 + (contextSelectorRow.beamContextTools ? 0 : contextSelectorRow.height + 4)
             readonly property int buttonGap: 4
-            readonly property int volumeGap: 5
+            readonly property int volumeGap: parent.width < 216 ? 4 : 5
+            readonly property int footerMarginX: parent.width < 216 ? 8 : volumeLeft
             x: Math.round((parent.width - (2 * width + buttonGap)) / 2) + width + buttonGap
-            readonly property real faderLead: x + width + 6
             readonly property int volumeLeft: 11
-            readonly property int volumeMuteLane: 15
+            readonly property int muteDiameter: Math.max(20, Math.min(24,Math.floor(parent.width * .092)))
+            readonly property int volumeMuteLane: muteDiameter + 4
+            // Preserve the existing physical audio-in mount independently
+            // of the footer reflow (its point is also a cord anchor).
+            readonly property int legacyCapWidth: Math.min(42,Math.max(36,Math.floor((parent.width - 121) / 2)))
+            readonly property int legacySetLeft: Math.round((parent.width - (2 * legacyCapWidth + buttonGap)) / 2)
             readonly property real originalFaderSpan: Math.max(0, Math.min(76,
-                contextPictureSettings.x - volumeLeft - volumeGap,
-                parent.width - faderLead - 9 - trayPictureFaders.labelGutter))
+                legacySetLeft - volumeLeft - 5,
+                parent.width - (legacySetLeft + 2 * legacyCapWidth + buttonGap + 6) - 9 - 12))
             readonly property real faderSpan: Math.max(0, Math.min(76,
-                contextPictureSettings.x - volumeLeft - volumeMuteLane - volumeGap,
-                parent.width - faderLead - 9 - trayPictureFaders.labelGutter))
+                contextPictureSettings.x - footerMarginX - volumeMuteLane - volumeGap,
+                parent.width - footerMarginX - volumeMuteLane - (x + width) - volumeGap))
+            readonly property real footerBankWidth: volumeMuteLane + faderSpan
+            readonly property real faderLead: parent.width - footerMarginX - footerBankWidth
             // Center the resting molded face on the Volume track itself,
             // not on the combined VOL label and slider group.
             y: trayVolume.y + trayVolumeFader.y + (trayVolumeFader.height - artworkFaceHeight) / 2 - 2
-            width: Math.min(42, Math.max(36, Math.floor((parent.width - 121) / 2)))
+            width: Math.min(42, Math.max(32, Math.floor((parent.width - 127) / 2)))
             height: trayVolumeFader.height + 10 // 3 px taller visible molded face.
             capsuleMoldedFace: true
             shadeRoundMoldedFace: true
@@ -13973,49 +13980,45 @@ PanelWindow {
             id: trayVolume
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
-            x: contextSourceKey.volumeLeft + contextSourceKey.volumeMuteLane
+            x: contextSourceKey.footerMarginX + contextSourceKey.volumeMuteLane
             y: contextSourceKey.bandTop + 2
             width: contextSourceKey.faderSpan; height: 30
             visible: width >= 16
             GohuText {
-                x: 1; width: 12; height: 12
+                x: 1; width: 12; height: 7
                 verticalAlignment: Text.AlignVCenter
                 text: "VOL"; font.pixelSize: 6; color: trayAudio.active ? Colors.cyan : "#93869c"
             }
-            PlaybackTransportKey {
+            MediaDeckHushMuteKey {
                 objectName: "mediaDeckTrayMute"
-                // Keep the PX-6 physical cap proportions in the tighter footer.
-                width: 19; height: 23; scale: 0.72
-                transformOrigin: Item.Center
-                x: -width
+                width: contextSourceKey.muteDiameter
+                x: -contextSourceKey.volumeMuteLane
                 y: trayVolumeFader.y + (trayVolumeFader.height - height) / 2
-                available: trayAudio.active
-                enabled: available
-                symbol: "hush"
-                compactMaterial: deck.sliderPlastic ?? Colors.forestPlastic("post-apollo-black")
-                compactCapColor: Qt.darker(Colors.black, 1.16)
-                compactInnerEdgeHighlight: compactMaterial.highlight
-                compactStateSpill: true
-                compactBrushedMetal: true
-                compactSmallGlyph: true
-                compactGlyphVerticalOffset: -2
-                compactChannelTransportIdle: true
-                compactChannelInk: trayMuteFeedback.stateInk
-                compactChannelPreviewInk: trayMuteFeedback.previewInk
-                MediaDeckMuteFeedback { id: trayMuteFeedback; muted: trayAudio.muted }
-                accessibleLabel: trayAudio.muted ? "Unmute Tray audio" : "Mute Tray audio"
+                mediaRoundHardware: true
+                muteKeyPlastic: deck.plasticMaterial.base
+                volumeActionPlastic: deck.plasticMaterial
+                target: trayAudio.active ? trayAudio.request : null
+                targetLabel: "Tray audio"
+                muted: trayAudio.muted
+                canMute: trayAudio.active
+                acceptedButtons: Qt.LeftButton
+                function activateCurrent() {
+                    if (interactive && target && target === trayAudio.request) trayAudio.setMuted(!trayAudio.muted);
+                }
                 Accessible.description: "Changes only the Control Tray monitor"
-                pinActivation: true
-                activationContext: available ? Object.freeze({request: trayAudio.request, muted: trayAudio.muted}) : null
-                onContextTriggered: context => {
-                    if (available && context === activationContext)
-                        trayAudio.setMuted(!context.muted);
+                Accessible.onPressAction: activateCurrent()
+                Keys.onSpacePressed: event => { if (!event.isAutoRepeat) activateCurrent(); }
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) activateCurrent(); }
+                onToggleRequested: (request, previousMuted) => {
+                    if (canMute && request === trayAudio.request && previousMuted === trayAudio.muted)
+                        trayAudio.setMuted(!previousMuted);
                 }
             }
             SelectorSlider {
                 id: trayVolumeFader
                 objectName: "mediaDeckTrayAudioVolumeFader"
-                y: 13; width: parent.width; height: 17
+                y: Math.round((contextSourceKey.bandHeight - height) / 2) - 2
+                width: parent.width; height: 17
                 selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
                 insetPlastic: deck.sliderPlastic
                 facetedJoystickGrip: true
@@ -14057,8 +14060,9 @@ PanelWindow {
             parent: contextTrayChassis
             x: contextSourceKey.faderLead
             y: contextSourceKey.bandTop
-            width: contextSourceKey.faderSpan + labelGutter
-            height: 36
+            labelGutter: contextSourceKey.volumeMuteLane
+            width: contextSourceKey.footerBankWidth
+            height: contextSourceKey.bandHeight
             // Keep the molded H/S/B hardware in place when the signal is
             // absent, bypassed, or behind a settings screen.
             visible: width >= 31
@@ -14339,6 +14343,7 @@ PanelWindow {
             visible: width >= minimumWidth && height >= 82
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
+            preferredTuneCenter: trayPictureFaders.x + (trayPictureFaders.width - trayPictureFaders.labelGutter) / 2 - x
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
             beamContextTools: contextSelectorRow.beamContextTools
             beamPrismAvailable: deckFrame.managedChrome.item?.trayToolAvailable("prism") ?? false

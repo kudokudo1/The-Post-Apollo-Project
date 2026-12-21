@@ -34,6 +34,7 @@ PanelWindow {
 
     property bool inDiscTransfer: false
     property point discGrabOffset
+    property real downwardMouthY: 0
     readonly property bool empty: !disc && !discGrip.pressed && !inDiscTransfer
     readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
@@ -82,7 +83,7 @@ PanelWindow {
 
     // Return a verified read-only source from its own mechanical intake.
     // Use the very same immutable receipt; never reissue file or stock IDs.
-    function returnCartridgeDisc(receipt,exitPoint,diameter) {
+    function returnCartridgeDisc(receipt,exitPoint,diameter,emerge=false) {
         if (!empty || !receipt || !exitPoint) return false;
         const plan=planFall(exitPoint,diameter);
         if (!plan || plan.rect.y<exitPoint.y) return false;
@@ -91,7 +92,8 @@ PanelWindow {
         parkedOutput=output;
         token.width=diameter;
         token.x=plan.rect.x;
-        token.y=exitPoint.y;
+        downwardMouthY=emerge ? exitPoint.y : 0;
+        token.y=emerge ? exitPoint.y-diameter*.82 : exitPoint.y;
         disc=receipt;
         discFall.from=token.y;
         discFall.to=plan.rect.y;
@@ -159,6 +161,7 @@ PanelWindow {
         id: discFall
         target: token; property: "y"; duration: 195
         easing.type: Easing.OutCubic
+        onFinished: layer.downwardMouthY=0
     }
 
     // A banded approximation of a circle keeps transparent corners and
@@ -174,9 +177,9 @@ PanelWindow {
         readonly property bool enabledForFace: layer.visible && (forMount ? !!layer.mountGrip
             : !!layer.disc && (!layer.inDiscTransfer || discGrip.pressed))
         x: Math.ceil(face.x + face.width*(.5-half))
-        y: Math.ceil(face.y + face.height*topFraction)
+        y: Math.max(Math.ceil(face.y+face.height*topFraction),forMount ? 0 : Math.ceil(layer.downwardMouthY))
         width: enabledForFace ? Math.floor(face.width*(2*half)) : 0
-        height: enabledForFace ? Math.ceil(face.height*(bottomFraction-topFraction))+1 : 0
+        height: enabledForFace ? Math.max(0,Math.ceil(face.y+face.height*bottomFraction)+1-y) : 0
         intersection: Intersection.Combine
     }
     mask: Region {
@@ -252,38 +255,48 @@ PanelWindow {
         width: 0
         height: width
         opacity: !layer.disc || layer.inDiscTransfer ? 0 : 1
-        MediaDiscUndersideLip {
-            objectName: "mediaDeckDesktopTakeUnderside"
-            anchors.fill: parent
-            edgeColor: layer.disc?.kind === "voice-o-graph" ? "#221b26"
-                : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
-        }
-        Image {
-            objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-            readonly property int printPixels: ["data-cdr","voice-o-graph"].includes(layer.disc?.kind) ? 360 : 300
-            visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
-            anchors.fill: parent
-            source: layer.disc?.artwork ?? ""
-            fillMode: Image.PreserveAspectFit
-            // Use the same detailed SVG raster budgets as the PX-7 annulus.
-            // The raster stays fixed during the fall and pointer drag.
-            sourceSize: Qt.size(printPixels,printPixels)
-            smooth: true
-            mipmap: true
-        }
-        MediaFormatIcon {
-            anchors.fill: parent
-            visible: !!layer.disc?.name && !layer.disc?.artwork
-            detailed: true
-            fileName: layer.disc?.name ?? ""
-            fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
-        }
-        MediaDeckRecordedDiscFace {
-            anchors.fill: parent
-            visible: layer.disc?.kind === "take"
-            disc: visible ? layer.disc : null
-            pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-            printName: visible ? "mediaDeckDesktopTakePrint" : ""
+        Item {
+            id: outletClip
+            width: token.width
+            y: Math.max(0, layer.downwardMouthY>0 ? layer.downwardMouthY-token.y : 0)
+            height: Math.max(0,token.height-y)
+            clip: layer.downwardMouthY>0
+            Item {
+                width: token.width; height: token.height; y: -outletClip.y
+                MediaDiscUndersideLip {
+                    objectName: "mediaDeckDesktopTakeUnderside"
+                    anchors.fill: parent
+                    edgeColor: layer.disc?.kind === "voice-o-graph" ? "#221b26"
+                        : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
+                }
+                Image {
+                    objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+                    readonly property int printPixels: ["data-cdr","voice-o-graph"].includes(layer.disc?.kind) ? 360 : 300
+                    visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
+                    anchors.fill: parent
+                    source: layer.disc?.artwork ?? ""
+                    fillMode: Image.PreserveAspectFit
+                    // Use the same detailed SVG raster budgets as the PX-7 annulus.
+                    // The raster stays fixed during the fall and pointer drag.
+                    sourceSize: Qt.size(printPixels,printPixels)
+                    smooth: true
+                    mipmap: true
+                }
+                MediaFormatIcon {
+                    anchors.fill: parent
+                    visible: !!layer.disc?.name && !layer.disc?.artwork
+                    detailed: true
+                    fileName: layer.disc?.name ?? ""
+                    fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
+                }
+                MediaDeckRecordedDiscFace {
+                    anchors.fill: parent
+                    visible: layer.disc?.kind === "take"
+                    disc: visible ? layer.disc : null
+                    pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+                    printName: visible ? "mediaDeckDesktopTakePrint" : ""
+                }
+            }
         }
         MouseArea {
             id: discGrip
@@ -300,6 +313,7 @@ PanelWindow {
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
             onPressed: mouse => {
                 discFall.stop(); discSlide.stop();
+                layer.downwardMouthY=0;
                 if (mouse.button === Qt.LeftButton)
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
             }

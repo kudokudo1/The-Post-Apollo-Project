@@ -4,6 +4,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "../components"
 import "../services/files"
+import "../components/MediaCassettePhysical.js" as Cassette
+import "ShelfMediaSlotPolicy.js" as TopSlot
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // SHELF // Read-only local browse using the same provider as App Control.
@@ -122,6 +124,119 @@ PanelWindow {
         shelfUsbRequested(ticket);
         return true;
     }
+    property var shelfMediaDeck: null
+    property var topMediaPacket: null
+    property var topMediaPreview: null
+    property var pendingTape: null
+    property var pendingCd: null
+    property string topMediaFeedback: ""
+    property string pendingTapeBrowse: ""
+    Connections {
+        target: shelfFiles
+        function onScanLoadingChanged() {
+            if (shelfFiles.scanLoading || !root.pendingTapeBrowse) return;
+            const folder=root.pendingTapeBrowse;
+            root.pendingTapeBrowse="";
+            if (root.menuOpen && !root.filesView && root.topMediaPacket?.media.folder===folder
+                    && shelfFiles.currentDir===folder && shelfFiles.browseRowsDirectory!==folder)
+                shelfFiles.refreshBrowse();
+        }
+    }
+    readonly property var topPort: ({point:shelfMediaSlotPort.point, visible:shelfMediaSlotPort.visible,
+        screen:shelfMediaSlotPort.screen, aperture:shelfMediaSlotPort.openingWidth})
+    function setOutShelfCd(row) {
+        const port=topPort;
+        if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || !port.visible
+                || !shelfMediaDeck || row!==shelfBody.selectedEntry || !/\.mp3$/i.test(row?.name||"")
+                || shelfFiles.scanLoading || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
+                || !Array.isArray(row.identity) || row.identity.length!==2 || !row.modifiedExact) return false;
+        const ticket=Object.freeze({row,folder:shelfFiles.currentDir,output:screen});
+        pendingCd=ticket;
+        topMediaFeedback="VERIFYING SELECTED MP3";
+        shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+            "cd",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact]);
+        return true;
+    }
+    function shelfTapeTarget(source, object) {
+        return !topMediaPacket && !pendingCd && !pendingTape && Cassette.valid(object)
+            && source?.token===object && source.parkedOutput===screen
+            && TopSlot.canReceive(topPort,source.pose,object.width);
+    }
+    function offerTopTape(source, object, release) {
+        const visible = shelfTapeTarget(source,object);
+        const armed = topMediaPreview?.source===source && topMediaPreview?.media===object;
+        if (topMediaPreview?.kind!=="cd") topMediaPreview=visible && !release ? {kind:"tape",source,media:object} : null;
+        if (!visible || (release && !armed)) return false;
+        if (release) {
+            pendingTape={source,object,output:screen,port:topPort};
+            source.receiving=true;
+            topMediaFeedback="CHECKING CASSETTE FOLDER";
+            shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+                "tape",object.folder]);
+        }
+        return true;
+    }
+    function offerTopVoice(source, object, pose, release) {
+        const admissible=!!object && !topMediaPacket && !pendingCd && !pendingTape && source?.disc===object && source.parkedOutput===screen
+            && TopSlot.canReceive(topPort,pose,object.diameter);
+        const armed=topMediaPreview?.source===source && topMediaPreview?.media===object;
+        if (topMediaPreview?.kind!=="tape") topMediaPreview=admissible && !release ? {kind:"cd",source,media:object} : null;
+        if (!admissible || (release && !armed)) return false;
+        if (release) {
+            topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:object.diameter,label:object.caption||"VOICE-O-GRAPH"});
+            source.retireExact(object);
+            topMediaFeedback="VOICE-O-GRAPH STORED / RIGHT-CLICK SLOT TO EJECT";
+        }
+        return true;
+    }
+    function ejectShelfMedia(exact) {
+        if (!exact || exact!==topMediaPacket || pendingTape || pendingCd) return false;
+        const object=exact.media;
+        const dest=TopSlot.ejectPosition(topPort,object.width||object.diameter,object.height||object.diameter);
+        if (!dest || !shelfMediaDeck?.returnShelfMedia(exact,topPort,dest)) {
+            topMediaFeedback="MAKE ROOM ABOVE SHELF TO EJECT";
+            return false;
+        }
+        topMediaPacket=null;
+        topMediaFeedback=exact.kind==="tape" ? "CASSETTE EJECTED / BROWSING LOCATION UNCHANGED" : "DISC EJECTED";
+        return true;
+    }
+    Process {
+        id:shelfTopVerify
+        stdout:StdioCollector {id:shelfTopProof}
+        onExited: code => {
+            let proof=null;
+            try { if (code===0) proof=JSON.parse(shelfTopProof.text); } catch (_) {}
+            const request=root.pendingCd, tape=root.pendingTape;
+            root.pendingCd=null;root.pendingTape=null;
+            if (request) {
+                const here=root.topPort;
+                if (proof?.path!==request.row.path || !root.menuOpen || root.filesView || !here.visible || root.topMediaPacket
+                        || request.output!==root.screen || request.folder!==shelfFiles.currentDir
+                        || shelfBody.selectedEntry!==request.row) {
+                    root.topMediaFeedback="SELECTION CHANGED OR MP3 UNAVAILABLE";
+                    return;
+                }
+                const placed=root.shelfMediaDeck?.setOutShelfCd(proof,here);
+                root.topMediaFeedback=placed ? "DISC SET OUT / DRAG TO OPTICAL" : "MAKE ROOM ABOVE SHELF TO SET OUT CD";
+            } else if (tape) {
+                tape.source.receiving=false;
+                const here=root.topPort;
+                if (proof?.folder!==tape.object.folder || root.topMediaPacket || here.screen!==tape.output
+                        || Math.hypot(here.point.x-tape.port.point.x,here.point.y-tape.port.point.y)>2
+                        || !root.shelfTapeTarget(tape.source,tape.object) || !tape.source.retire(tape.object)) {
+                    root.topMediaFeedback="CASSETTE FOLDER UNAVAILABLE / TAPE NOT SEATED";
+                    return;
+                }
+                root.topMediaPacket=Object.freeze({kind:"tape",media:tape.object,label:tape.object.label});
+                root.filesView=false;
+                shelfBody.compactPane="explorer";
+                root.pendingTapeBrowse=shelfFiles.scanLoading ? proof.folder : "";
+                shelfFiles.enterDirectory({isDir:true,path:proof.folder});
+                root.topMediaFeedback="CASSETTE FOLDER OPEN / RIGHT-CLICK SLOT TO EJECT";
+            }
+        }
+    }
     signal shelfDvdRequested(var request)
     property var pendingDvd: null
     property string dvdFeedback: ""
@@ -188,6 +303,42 @@ PanelWindow {
         y: panel.y
         width: root.menuOpen ? panel.width : 0
         height: root.menuOpen ? panel.height : 0
+        Region {
+            x: shelfTopMediaSlot.x
+            y: shelfTopMediaSlot.y
+            width: shelfTopMediaSlot.visible && !!shelfTopMediaSlot.packet ? shelfTopMediaSlot.width : 0
+            height: shelfTopMediaSlot.height
+            intersection: Intersection.Combine
+        }
+    }
+
+    // Resolves in output-local coordinates, without owning a media token or
+    // making an empty slot intercept input outside the Shelf chassis.
+    readonly property var shelfMediaSlotPort: {
+        const p = shelfTopMediaSlot.mouthCenter;
+        const shown = !!root.screen && root.visible && shelfTopMediaSlot.visible;
+        return {
+            screen: root.screen, visible: shown, outward: Qt.point(0,-1),
+            openingWidth: shown ? shelfTopMediaSlot.openingWidth : 0,
+            point: shown ? Qt.point(viewportWidth-margins.right-width+p.x,
+                viewportHeight-margins.bottom-height+p.y) : Qt.point(-1,-1)
+        };
+    }
+
+    MediaDeckOpticalSourceCartridge {
+        id: shelfTopMediaSlot
+        objectName: "shelfTopMediaSlot"
+        outwardUp: true
+        packet: root.topMediaPacket
+        preview: !!root.topMediaPreview
+        onEjectRequested: exact => root.ejectShelfMedia(exact)
+        x: panel.x + 14
+        y: panel.y - height/2
+        // A 195px reference CD scales to a 247.65px six-inch postcard.
+        // Leave real side clearance, and don't paint over the existing USB-C.
+        width: Math.max(0,Math.min(258,usbCSocket.x-x-12))
+        z: 1
+        visible: root.menuOpen && width >= 38
     }
 
     // Digital visual endpoint only. It is not in the analog registry and
@@ -341,6 +492,9 @@ PanelWindow {
                 anchors.fill: parent
                 visible: !root.filesView
                 fileProvider: shelfFiles
+                cdAvailable: !root.pendingCd && !root.pendingTape && !root.topMediaPacket && root.topPort.visible
+                cdFeedback: root.topMediaFeedback
+                onCdRequested: row => root.setOutShelfCd(row)
                 dvdAvailable: !root.pendingDvd
                 dvdFeedback: root.dvdFeedback
                 onDvdRequested: row => root.setOutDvd(row)

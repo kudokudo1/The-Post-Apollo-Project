@@ -32,6 +32,7 @@ Item {
 
     // This owner is the one writer of deckOpen (including Escape close).
     // Reuse the dock's placement calculation for both mouse and Super+R.
+    property var shelfMediaPortOwner: null
     function setOutShelfDvd(request) { return deckPanel.setOutShelfDvd(request); }
     function toggleDeck() {
         if (!mediaRoot.deckOpen) {
@@ -772,6 +773,7 @@ Item {
     MediaDeckW {
         pxNativeDetachAvailable: true
         id: deckPanel
+        shelfMediaPortOwner: mediaRoot.shelfMediaPortOwner
         resizePreferencesEnabled: true
         dedicatedSetupOwner: dedicatedSetup
         weatherRadioStatus: mediaRoot.weatherRadioStatus

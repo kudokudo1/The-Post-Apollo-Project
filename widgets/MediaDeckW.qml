@@ -1,5 +1,6 @@
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
+import "ShelfMediaSlotPolicy.js" as ShelfTop
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
@@ -127,7 +128,7 @@ PanelWindow {
             && managedOptical.musicFolder === disc.folder && (disc.queueId
                 ? !!disc.epoch && opticalMpd.routeKey === disc.route
                     && opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch === disc.epoch
-                : sameOpticalCatalogCandidate(disc))
+                : sameOpticalCatalogCandidate(disc) || shelfCatalogDiscValid(disc))
             && opticalMpd.canPreviewOpticalTrack(disc.ref);
     }
 
@@ -4281,7 +4282,7 @@ PanelWindow {
         return disc.kind === "take" ? hasOpticalTakeOrigin(disc)
             : disc.kind === "library" && (disc.queueId
                 ? canSeatOpticalLibrary(disc) && opticalMpd.opticalLoadedMatches(disc)
-                : sameOpticalCatalogCandidate(disc));
+                : sameOpticalCatalogCandidate(disc) || shelfCatalogDiscValid(disc));
     }
     readonly property bool seatedPlayReadyCue: {
         if (!menuOpen || (opticalOpen && opticalBlankDisc) || opticalAudioIntent
@@ -4335,7 +4336,7 @@ PanelWindow {
             awaitingParkedLibrary=disc;
             opticalDiscPickup.awaitingSeat=true;
         }
-        if (!opticalTransport.seatTrack(disc.ref,disc.title,disc.queueId ?? "",disc.coverPng ?? "")) {
+        if (!opticalTransport.seatTrack(disc.ref,disc.title,disc.queueId ?? "",disc.coverPng ?? "",disc.shelfSource ?? null)) {
             if (source) {
                 awaitingParkedLibrary=null;
                 opticalDiscPickup.awaitingSeat=prior;
@@ -4345,8 +4346,16 @@ PanelWindow {
         if (!source) opticalDiscPickup.awaitingSeat=false;
         return true;
     }
-    function requestOpticalAudioDrop(disc, source) {
-        if (opticalAudioIntent || !canOfferOpticalAudio(disc)) return false;
+    function requestOpticalAudioDrop(disc, source, verifiedShelf=false) {
+        if (opticalAudioIntent || shelfCdAdmission || !canOfferOpticalAudio(disc)) return false;
+        if (disc.shelfSource && !verifiedShelf) {
+            if (!source || source.disc!==disc) return false;
+            shelfCdAdmission={disc,source};
+            opticalDiscPickup.awaitingSeat=true;
+            shelfCdRecheck.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+                "cd-recheck",disc.shelfSource.path,disc.shelfSource.folder,disc.shelfSource.identity]);
+            return true;
+        }
         if (commitOpticalAudioDrop(disc,source)) return true;
         if (disc.queueId) return false; // never replace a parked lease with a new owner
         opticalAudioIntent = {disc,source,folder:managedOptical.musicFolder,
@@ -4412,6 +4421,60 @@ PanelWindow {
     property var opticalTransferOrigin: null
     property var opticalEjectStage: null
     readonly property var parkedOpticalReceipt: ejectedOpticalDisc.disc
+    property var shelfMediaPortOwner: null
+    readonly property var shelfTopPacket: shelfMediaPortOwner?.topMediaPacket ?? null
+    function shelfCatalogDiscValid(disc) {
+        const file=disc?.shelfSource;
+        return !!file && shelfFileRefValid(disc) && ownsShelfLooseDisc(disc)
+            && file.folder===managedOptical.musicFolder && file.folder===libraryFolderState?.activeFolder
+            && libraryFolderState?.state==="ready" && ownedMpd.permittedRoute && !ownedMpd.errorText;
+    }
+    function shelfFileRefValid(disc) {
+        return disc?.ref?.id===disc?.shelfSource?.name
+            && disc.shelfSource.path===disc.shelfSource.folder+"/"+disc.shelfSource.name
+            && ownedMpd.isOpticalTrack(disc.ref);
+    }
+    function ownsShelfLooseDisc(disc) {
+        return ejectedTakeDisc.windows.some(surface=>surface.disc===disc && surface.parkedOutput===screen)
+            || ejectedOpticalDisc.disc===disc && ejectedOpticalDisc.parkedOutput===screen;
+    }
+    function setOutShelfCd(file, port) {
+        const d=physicalDiscFullDiameter;
+        if (!file || !/\.mp3$/i.test(file.name) || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
+                || !port?.visible || port.screen!==screen || shelfTopPacket || opticalTransport.seat?.shelfSource?.identity===file.identity
+                || ejectedOpticalDisc.disc?.shelfSource?.identity===file.identity || !Number.isFinite(d)) return false;
+        const exact=Object.freeze({kind:"library",name:file.name,title:file.name,caption:file.name,
+            ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
+            shelfSource:Object.freeze(file),identity:file.identity,
+            artwork:Qt.resolvedUrl("../assets/media/mp3-apollo-disc.svg"),diameter:d,coverPng:file.coverPng||""});
+        return ejectedTakeDisc.issueShelfMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
+    }
+    function returnShelfMedia(packet,port,position) {
+        const exact=packet?.media;
+        if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
+        if (packet.kind==="tape")
+            return px7LooseTape.park(exact,Qt.point(position.x,position.y),Qt.point(position.x,port.point.y-exact.height*.15));
+        if (packet.kind==="cd") return ejectedTakeDisc.issueShelfMedia(exact,port,position);
+        return false;
+    }
+    property var shelfCdAdmission: null
+    Process {
+        id:shelfCdRecheck
+        stdout:StdioCollector {id:shelfCdChecked}
+        onExited: code => {
+            const exact=deck.shelfCdAdmission;
+            deck.shelfCdAdmission=null;
+            if (!exact) return;
+            let result=null;
+            try {if (code===0) result=JSON.parse(shelfCdChecked.text);} catch (_) {}
+            if (result?.identity !== exact.disc.shelfSource.identity || exact.source.disc!==exact.disc
+                    || deck.opticalTransferOrigin!==exact.source
+                    || !deck.requestOpticalAudioDrop(exact.disc,exact.source,true)) {
+                deck.finishOpticalDiscDrop(exact.disc,false);
+                opticalTransport.notice="DISC RETURNED / SHELF MP3 CHANGED OR NOT IN ACTIVE LIBRARY";
+            }
+        }
+    }
     function setOutShelfDvd(request) {
         if (!request || typeof request.finish !== "function") return false;
         if (shelfDvdInspect.running || !ejectedOpticalDisc.empty || tinyVideo.media?.path === request.path) {
@@ -4642,7 +4705,7 @@ PanelWindow {
             : tinyVideo.selected ? Object.freeze({kind:"dvd", name:current.name,
                 fileSizeBytes:current.fileSizeBytes, coverPng:current.coverPng, video:current})
             : Object.freeze({kind:"library", name:current.ref.id, title:current.title,
-                ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId, coverPng:current.coverPng,
+                ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId, coverPng:current.coverPng, shelfSource:current.shelfSource,
                 folder:managedOptical.musicFolder});
         opticalEjectStage = {current, disc, lift, position:{output:screen, diameter:d,
             fromX:origin.x-d/2,toX,y}, expires:Date.now()+650};
@@ -4840,6 +4903,16 @@ PanelWindow {
     }
     function sharedPortableDiscDrop(source,disc,pointer,released) {
         if (px7TopLanding) return;
+        const d=disc?.diameter, o=source.discGrabOffset;
+        const voice=disc?.kind==="voice-o-graph" && disc.identity==="stock:voice-o-graph"
+            && !disc.ref && !px7VoiceRecordedDisc || disc?.kind==="voice-o-graph-opus"
+            && disc===px7VoiceRecordedDisc && Px7Voice.isFilled(disc);
+        const pose=voice && pointer.x>=0 && pointer.y>=0 ? Qt.rect(pointer.x-o.x,pointer.y-o.y,d,d) : null;
+        if (shelfMediaPortOwner?.offerTopVoice(source,voice?disc:null,pose,released)) {
+            if (px7TopHover?.source===source) cancelPx7TopPreview();
+            if (opticalTransferOrigin===source) resetOpticalDiscPreview();
+            return;
+        }
         if (offerOpticalCartridgeCd(source,disc,pointer,released)) {
             if (px7PlaylistHover?.source === source) px7PlaylistHover=null;
             if (px7TopHover?.source === source) cancelPx7TopPreview();
@@ -4950,6 +5023,19 @@ PanelWindow {
             windows=windows.concat([surface]);
             deck.px7TopSeat=null;
             deck.px7TopMenu.takePort.browserSelection="";
+            return true;
+        }
+        function issueShelfMedia(receipt,port,position) {
+            if (!receipt || !position || windows.length>=limit || port.screen!==deck.screen
+                    || windows.some(surface=>surface.disc?.identity===receipt.identity)) return false;
+            const d=receipt.diameter;
+            const occupied=windows.concat([ejectedOpticalDisc]).filter(w=>w.disc && w.parkedOutput===deck.screen);
+            if (occupied.some(w=>position.x<w.parkedRect.x+w.parkedRect.width && position.x+d>w.parkedRect.x
+                    && position.y<w.parkedRect.y+w.parkedRect.height && position.y+d>w.parkedRect.y)) return false;
+            const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!surface) return false;
+            if (!surface.launchUpward(receipt,port.point,position,d)) {surface.destroy();return false;}
+            windows=windows.concat([surface]);
             return true;
         }
         function issueCatalog(receipt,exitPoint) {
@@ -6658,6 +6744,12 @@ PanelWindow {
     }
     function projectPx7LooseTape() {
         const object = px7LooseTape.token;
+        if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,object,false)) {
+            bayCassettePreview=null;
+            px7LooseTape.acceptsSeat=false;
+            px7LooseTape.mountedProjection=false;
+            return;
+        }
         if (!object || projectHiFiLooseTape(object)) return;
         const mount = px7TapeScreenPoint(Qt.point(0,0));
         const local = Qt.rect(px7LooseTape.pose.x-mount.x,px7LooseTape.pose.y-mount.y,
@@ -6677,6 +6769,7 @@ PanelWindow {
     }
     function finishPx7LooseTape(commit) {
         const object = px7LooseTape.token;
+        if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
         if (commit && object && px7LooseTape.acceptsSeat && beginPx7MagazineAdmission(object)) return;
         bayCassettePreview = null;

@@ -27,6 +27,9 @@ Item {
     property bool dvdAvailable: false
     property string dvdFeedback: ""
     signal dvdRequested(var row)
+    property bool cdAvailable: false
+    property string cdFeedback: ""
+    signal cdRequested(var row)
     property bool usbConnected: false
     property bool usbAvailable: false
     property string usbFeedback: ""
@@ -55,7 +58,7 @@ Item {
         && !/\.desktop$/i.test(selectedEntry.name)
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || (rows.length + " MEDIA ITEMS"))
+        : filesView ? (fileFeedback || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || (rows.length + " MEDIA ITEMS"))
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: { selectedPath = ""; fileFeedback = ""; }
@@ -607,6 +610,13 @@ Item {
                         accessibleLabel: "Set the selected MP4 out as a DVD to drag onto Optical"
                         available: root.canSetOutDvd
                         onTriggered: root.dvdRequested(root.selectedEntry)
+                    }
+                    HardwareKey {
+                        visible: !root.filesView && /\.mp3$/i.test(root.selectedEntry?.name || "")
+                        objectName: "shelfSetOutCd"; label: "SET OUT CD"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: "Set the selected MP3 out from the Shelf top slot as a CD"
+                        available: root.cdAvailable && !root.scanning
+                        onTriggered: root.cdRequested(root.selectedEntry)
                     }
                     HardwareKey {
                         visible: !root.filesView && root.usbConnected

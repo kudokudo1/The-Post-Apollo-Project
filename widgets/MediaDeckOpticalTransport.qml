@@ -20,12 +20,12 @@ QtObject {
             : "DISC NOT AVAILABLE / RESEAT")
         : "HIGHLIGHT A LIBRARY DISC")
 
-    function seatTrack(ref, title, parkedQueueId = "", coverPng = "") {
+    function seatTrack(ref, title, parkedQueueId = "", coverPng = "", shelfSource = null) {
         if (pending || ejecting || !player?.cueOpticalTrack(ref,parkedQueueId)) return false;
         selected = true;
         notice = "";
         pending = {ref,title:String(title || ref.id),route:player.routeKey,
-                   epoch:player.ownerStamp(player.snapshot)?.epoch,parkedQueueId,coverPng};
+                   epoch:player.ownerStamp(player.snapshot)?.epoch,parkedQueueId,coverPng,shelfSource};
         return true;
     }
     function seatWav(ref, title) {
@@ -45,7 +45,7 @@ QtObject {
             notice = "SEAT FAILED / DRAG A DISC AND RETRY";
             return true;
         }
-        seat = {ref:current.ref,title:current.title,route:current.route,epoch:current.epoch,queueId:target.queueId,coverPng:current.coverPng};
+        seat = {ref:current.ref,title:current.title,route:current.route,epoch:current.epoch,queueId:target.queueId,coverPng:current.coverPng,shelfSource:current.shelfSource};
         notice = "";
         return true;
     }

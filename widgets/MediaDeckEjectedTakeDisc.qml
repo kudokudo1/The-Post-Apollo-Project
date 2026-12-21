@@ -35,6 +35,7 @@ PanelWindow {
     property bool inDiscTransfer: false
     property point discGrabOffset
     property real downwardMouthY: 0
+    property real upwardMouthY: 0
     readonly property bool empty: !disc && !discGrip.pressed && !inDiscTransfer
     readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
@@ -101,6 +102,21 @@ PanelWindow {
         return true;
     }
 
+    function launchUpward(receipt, mouth, finalPosition, diameter) {
+        if (!empty || !output || !receipt || !mouth || !finalPosition || diameter < 32
+                || ![mouth.y,finalPosition.x,finalPosition.y,diameter].every(Number.isFinite)
+                || finalPosition.x<4 || finalPosition.y<4 || finalPosition.x+diameter>output.width-4
+                || finalPosition.y+diameter>mouth.y) return false;
+        discFall.stop(); discSlide.stop();
+        parkedOutput=output;
+        token.width=diameter; token.x=finalPosition.x;
+        upwardMouthY=mouth.y;
+        token.y=mouth.y-diameter*.13;
+        disc=receipt;
+        discFall.from=token.y;discFall.to=finalPosition.y;
+        discFall.start();
+        return true;
+    }
     function launchOptical(receipt, position) {
         if (!empty || !receipt || !position?.output || !(["dvd", "library", "take"].includes(receipt.kind) || MediaFormats.isBlankDiscKind(receipt.kind)))
             return false;
@@ -161,7 +177,7 @@ PanelWindow {
         id: discFall
         target: token; property: "y"; duration: 195
         easing.type: Easing.OutCubic
-        onFinished: layer.downwardMouthY=0
+        onFinished: {layer.downwardMouthY=0;layer.upwardMouthY=0}
     }
 
     // A banded approximation of a circle keeps transparent corners and
@@ -259,8 +275,8 @@ PanelWindow {
             id: outletClip
             width: token.width
             y: Math.max(0, layer.downwardMouthY>0 ? layer.downwardMouthY-token.y : 0)
-            height: Math.max(0,token.height-y)
-            clip: layer.downwardMouthY>0
+            height: Math.max(0,Math.min(token.height-y,layer.upwardMouthY>0 ? layer.upwardMouthY-token.y : token.height))
+            clip: layer.downwardMouthY>0 || layer.upwardMouthY>0
             Item {
                 width: token.width; height: token.height; y: -outletClip.y
                 MediaDiscUndersideLip {
@@ -331,7 +347,7 @@ PanelWindow {
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
             onPressed: mouse => {
                 discFall.stop(); discSlide.stop();
-                layer.downwardMouthY=0;
+                layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
                     draggedDisc=false;

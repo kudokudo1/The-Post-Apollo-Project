@@ -3381,24 +3381,7 @@ AppControlPanel {
     // view mode, presentation, generic selection/detail integration, Favorites
     // pinning, and the navigation glue that binds the shared search field to
     // the provider.
-    component FilesMediaArtwork: MediaFormatIcon {
-        id: mediaIcon
-        property var fileRecord: null
-        readonly property string permissionBits: String(fileRecord?.permissions ?? "")
-        readonly property bool plainMediaCandidate: fileRecord?._fileRecord === true
-            && fileRecord.kind === "f" && !fileRecord.isDir && !fileRecord.isParent
-            && permissionBits.length >= 10
-            && !/[xst]/.test(permissionBits[3]+permissionBits[6]+permissionBits[9])
-        readonly property bool artworkReady: !!artworkName && status === Image.Ready
-        fileName: plainMediaCandidate ? String(fileRecord.name ?? "") : ""
-        detailed: false
-        visible: artworkReady
-        readonly property int iconRasterSize: Math.min(256,
-            Math.max(64,Math.ceil(Math.max(width,height)*Screen.devicePixelRatio)))
-        sourceSize: Qt.size(iconRasterSize,iconRasterSize)
-        // The row/detail already exposes the file’s accessible name.
-        Accessible.ignored: true
-    }
+    component FilesMediaArtwork: LocalFileMediaArtwork {}
 
     readonly property string fileCurrentDir: fileService.currentDir
     readonly property var fileEntries: fileService.entries

@@ -2,15 +2,41 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../services/files"
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
-// SHELF // Minimal independent file-manager chassis.
-// No file service or background activity is introduced by this milestone.
+// SHELF // Read-only local browse using the same provider as App Control.
 PanelWindow {
     id: root
     objectName: "shelfWindow"
     property bool menuOpen: false
     property int sizeTick: 0
+    FileService { id: shelfFiles }
+    signal shelfDvdRequested(var request)
+    property var pendingDvd: null
+    property string dvdFeedback: ""
+    function setOutDvd(row) {
+        const exact = row && shelfFiles.entries.find(candidate => candidate.path === row.path
+            && candidate.id === row.id && candidate.sizeBytes === row.sizeBytes
+            && candidate.modifiedEpoch === row.modifiedEpoch);
+        if (!menuOpen || pendingDvd || !screen || !exact || row.path !== shelfBody.selectedPath
+                || exact.kind !== "f" || !/\.mp4$/i.test(exact.name)
+                || shelfFiles.scanLoading || shelfFiles.scanActiveDir !== shelfFiles.currentDir) return false;
+        const ticket = Object.freeze({path:exact.path,folder:shelfFiles.currentDir,
+            bytes:exact.sizeBytes,modified:Math.floor(exact.modifiedEpoch),output:screen,
+            edge:viewportWidth-margins.right-width+panel.x,
+            top:viewportHeight-margins.bottom-height+panel.y,
+            finish: function(ok, status) {
+                if (root.pendingDvd !== ticket) return;
+                root.pendingDvd = null;
+                root.dvdFeedback = status;
+            }});
+        pendingDvd = ticket;
+        dvdFeedback = "VERIFYING LOCAL MP4";
+        shelfDvdRequested(ticket);
+        return true;
+    }
+    onMenuOpenChanged: if (menuOpen) shelfFiles.refreshBrowse()
     readonly property int viewportWidth: screen ? screen.width : 560
     readonly property int viewportHeight: screen ? screen.height : 625
     readonly property int maximumWidth: Math.max(1, viewportWidth - 30)
@@ -128,7 +154,7 @@ PanelWindow {
         tesseractResizeProgress: root.canResize ? root.sizeTick : -1
         tesseractResizeStops: root.sizeStops
         onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
-        soulExplanation: "Shelf is the independent file manager. The explorer is a visual preview with sample records. File browsing is not connected yet."
+        soulExplanation: "Browse local folders and inspect real file details. Opening a folder reads its immediate contents only. Shelf does not change or play files."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()
         // Two continuous physical housings, behind the shared chrome.
@@ -190,6 +216,10 @@ PanelWindow {
         managedBodyItem: shelfBody
         ShelfExplorerLayout {
             id: shelfBody
+            fileProvider: shelfFiles
+            dvdAvailable: !root.pendingDvd
+            dvdFeedback: root.dvdFeedback
+            onDvdRequested: row => root.setOutDvd(row)
             material: panel.shelfMaterial
             screenColor: panel.fillColor
             outerBottomInset: panel.managedBodyHost ? Math.max(0, panel.height - panel.managedBodyTop - panel.managedBodyHost.height) : 12

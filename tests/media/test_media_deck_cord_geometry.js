@@ -272,3 +272,30 @@ test("covered hosts supply a real same-output case edge without inferring a sock
     assert.equal(context.coveredHostContact({owner,screen,face},screen,null),null);
     assert.equal(context.coveredHostContact({owner,screen,face:{x:900,y:0,width:100,height:200},edge:"right"},screen,p(100,100)),null);
 });
+
+test("rounds downward socket bends at short and reversed pulls without changing the hardware or cord budget", () => {
+    const a=p(550,430), outward=p(0,1), screen={width:1400,height:1000};
+    function shape(dx,dy,slack,other) {
+        const b=p(a.x+dx,a.y+dy), length=Math.hypot(dx,dy)+slack;
+        const routed=context.drape(solve(a,outward,b,other),length,screen.width,screen.height,1);
+        const previous=context.softenMiddleJoin(context.spreadElbow(routed,length,screen.width,screen.height),length);
+        const next=context.roundMiddleCrest(previous,screen.width,screen.height);
+        const oldPeak=context.middleCurvaturePeak(previous,.55,60);
+        const newPeak=context.middleCurvaturePeak(next,.55,60);
+        assert.ok(newPeak <= oldPeak*1.018+1e-5);
+        near(next.a,previous.a); near(next.b,previous.b);
+        near(next.c0,previous.c0); near(next.c3,previous.c3);
+        near(minus(next.mid,next.c1),minus(next.c2,next.mid));
+        assert.ok(Math.abs(context.routeLength(next)-context.routeLength(previous))<.072);
+        return newPeak/Math.max(1e-6,oldPeak);
+    }
+    assert.ok(shape(22,-30,35,p(1,0)) < .25, "short reversed elbow must actually round");
+    assert.ok(shape(110,-95,115,p(1,0)) < .25, "long reversed pull must actually round");
+    assert.ok(shape(40,5,35,p(1,0)) < .25, "short sideways pull must actually round");
+    for (const x of [10,22,40,70,110,180])
+        for (const y of [-95,-30,5,38,90,180])
+            for (const slack of [14,35,70,115])
+                for (const v of [p(0,1),p(0,-1),p(-1,0),p(1,0)]) shape(x,y,slack,v);
+    const straight=solve(p(550,430),p(0,1),p(550,565),p(0,-1));
+    assert.equal(context.roundMiddleCrest(straight,screen.width,screen.height), straight);
+});

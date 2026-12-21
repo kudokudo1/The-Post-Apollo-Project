@@ -525,22 +525,71 @@ const residual=(k,t)=>routeLength(at(k,t*side))-target;
 const feasible=k=>residual(k,lo)<=0&&residual(k,hi)>=0;
 if(!feasible(k)){let n=0,m=1;for(let i=0;i<8;i++){const p=(n+m)/2;if(feasible(p))n=p;else m=p;}k=n;}
 if(k<.01)return r;for(let i=0;i<10;i++){const p=(lo+hi)/2;if(residual(k,p)<0)lo=p;else hi=p;}
-const peak=curve=>{
- const atom=(a,b,c,d,t)=>{
-    const q=1-t,vx=3*(q*q*(b.x-a.x)+2*q*t*(c.x-b.x)+t*t*(d.x-c.x)),
-          vy=3*(q*q*(b.y-a.y)+2*q*t*(c.y-b.y)+t*t*(d.y-c.y)),
-          ax=6*(q*(c.x-2*b.x+a.x)+t*(d.x-2*c.x+b.x)),
-          ay=6*(q*(c.y-2*b.y+a.y)+t*(d.y-2*c.y+b.y));
-    return Math.abs(vx*ay-vy*ax)/Math.max(.001,Math.hypot(vx,vy)**3);
- };
- let max=0;for(let i=0;i<=10;i++){const t=.4+i*.06;max=Math.max(max,
- atom(curve.a,curve.c0,curve.c1,curve.mid,t),atom(curve.mid,curve.c2,curve.c3,curve.b,1-t));}
- return max;
-};
-let out=at(k,(lo+hi)*.5*side),before=peak(r),after=peak(out);
+let out=at(k,(lo+hi)*.5*side),before=middleCurvaturePeak(r),after=middleCurvaturePeak(out);
 const score=smoothUnit((1.003-after/Math.max(.00001,before))/.045);
 if(score<.001)return r;
 if(score>.999)return out;
 k*=score;lo=-radius;hi=radius;
 for(let i=0;i<10;i++){const p=(lo+hi)/2;if(residual(k,p)<0)lo=p;else hi=p;}
 return at(k,(lo+hi)*.5*side);}
+
+function middleCurvaturePeak(curve, from=.4, samples=10) {
+ const atom=(a,b,c,d,t)=>{
+    const q=1-t,vx=3*(q*q*(b.x-a.x)+2*q*t*(c.x-b.x)+t*t*(d.x-c.x)),
+          vy=3*(q*q*(b.y-a.y)+2*q*t*(c.y-b.y)+t*t*(d.y-c.y)),
+          ax=6*(q*(c.x-2*b.x+a.x)+t*(d.x-2*c.x+b.x)),
+          ay=6*(q*(c.y-2*b.y+a.y)+t*(d.y-2*c.y+b.y));
+    return Math.abs(vx*ay-vy*ax)/Math.max(.001,Math.hypot(vx,vy)**3);
+ }
+ let max=0;for(let i=0;i<=samples;i++){const t=from+(1-from)*i/samples;max=Math.max(max,
+ atom(curve.a,curve.c0,curve.c1,curve.mid,t),atom(curve.mid,curve.c2,curve.c3,curve.b,1-t));}
+ return max;
+}
+
+// C1 continuity alone still allows an almost pointed crest when a fixed
+// loose length is stored in a tall drape. Round only that crest: lengthen
+// both shared tangent handles and repay the added arc by adjusting the
+// same bow, never the plug throats or the side on which the cord hangs.
+function roundMiddleCrest(route, width, height) {
+    if (!route || Array.isArray(route)) return route;
+    const {a,b,mid,c1} = route;
+    const dx=b.x-a.x, dy=b.y-a.y, span=Math.hypot(dx,dy);
+    if (span < 10) return route;
+    const tx=mid.x-c1.x, ty=mid.y-c1.y, oldHandle=Math.hypot(tx,ty);
+    if (oldHandle < .01) return route;
+    const nx=-dy/span, ny=dx/span;
+    const bow=(mid.x-(a.x+b.x)/2)*nx+(mid.y-(a.y+b.y)/2)*ny;
+    const depth=Math.abs(bow), side=Math.sign(bow);
+    const weight=smoothUnit((depth/oldHandle-.9)/1.1)*smoothUnit((span-10)/16);
+    const added=Math.min(span*.20, Math.max(0,span*.36-oldHandle), depth*.46)*weight;
+    if (added < .06) return route;
+    const target=routeLength(route);
+    const x=nx*side, y=ny*side;
+    const depthRoom=(u,v,size) => Math.abs(v)<.001 ? Infinity : ((v>0 ? size-4 : 4)-u)/v;
+    const ceiling=Math.max(0,Math.min(depthRoom(mid.x,x,width),depthRoom(mid.y,y,height),depth*.32+2));
+    const floor=-depth*.43;
+    const at=(extra,offset)=>{
+        const m={x:mid.x+x*offset,y:mid.y+y*offset}, h=1+extra/oldHandle;
+        return Object.assign({}, route, {mid:m,
+            c1:{x:m.x-tx*h,y:m.y-ty*h}, c2:{x:m.x+tx*h,y:m.y+ty*h}});
+    };
+    function fit(extra) {
+        let left=floor, right=ceiling;
+        if (routeLength(at(extra,left))>target || routeLength(at(extra,right))<target) return null;
+        for (let j=0;j<10;j++) {
+            const m=(left+right)/2;
+            if (routeLength(at(extra,m))<target) left=m; else right=m;
+        }
+        return at(extra,(left+right)/2);
+    }
+    let extra=added, candidate=fit(extra);
+    if (!candidate) { extra *= .5; candidate=fit(extra); }
+    if (!candidate) return route;
+    const before=middleCurvaturePeak(route,.55,24);
+    if (before < .001) return route;
+    const after=middleCurvaturePeak(candidate,.55,24);
+    const improvement=smoothUnit((1-after/before)/.14);
+    if (improvement < .01) return route;
+    if (improvement < .99) candidate=fit(extra*improvement);
+    return candidate && middleCurvaturePeak(candidate,.55,24) <= before ? candidate : route;
+}

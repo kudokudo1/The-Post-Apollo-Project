@@ -209,6 +209,35 @@ Item {
             edgeInk: "#251f2a"
             upper: "#332e38"; middle: "#26222b"; lower: "#1f1b25"
         }
+        // The cover and guide rails sit above a molded inner floor. The
+        // floor remains visible in their seams rather than exposing the deck.
+        Shape {
+            objectName: "mediaDeckOpticalPickupSeamFloor"
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "#17141d"; strokeWidth: .85
+                joinStyle: ShapePath.RoundJoin
+                fillGradient: LinearGradient {
+                    x1: 0; y1: mechanism.d*.180; x2: 0; y2: mechanism.d*.473
+                    GradientStop { position: 0; color: "#24202a" }
+                    GradientStop { position: .48; color: "#191620" }
+                    GradientStop { position: 1; color: "#24202a" }
+                }
+                startX: mechanism.d*.015; startY: mechanism.d*.258
+                PathLine { x: mechanism.d*.109; y: mechanism.d*.164 }
+                PathLine { x: mechanism.d*.340; y: mechanism.d*.164 }
+                PathLine { x: mechanism.d*.350; y: mechanism.d*.042 }
+                PathLine { x: mechanism.d*.542; y: mechanism.d*.042 }
+                PathLine { x: mechanism.d*.664; y: mechanism.d*.133 }
+                PathLine { x: mechanism.d*.663; y: mechanism.d*.218 }
+                PathLine { x: mechanism.d*.722; y: mechanism.d*.337 }
+                PathLine { x: mechanism.d*.651; y: mechanism.d*.465 }
+                PathLine { x: mechanism.d*.053; y: mechanism.d*.465 }
+                PathLine { x: mechanism.d*.015; y: mechanism.d*.421 }
+                PathLine { x: mechanism.d*.015; y: mechanism.d*.258 }
+            }
+        }
         Shape {
             objectName: "mediaDeckOpticalPickupShield"
             anchors.fill: parent
@@ -320,13 +349,15 @@ Item {
         }
         Relief {
             objectName: "mediaDeckOpticalShieldKeyway"
-            x: mechanism.d*.109; y: mechanism.d*.163
-            width: mechanism.d*.019; height: mechanism.d*.018
+            x: mechanism.d*.1065; y: mechanism.d*.161
+            width: mechanism.d*.024; height: mechanism.d*.022
+            radius: .45
         }
         Relief {
             objectName: "mediaDeckOpticalShieldServiceCut"
-            x: mechanism.d*.489; y: mechanism.d*.160
-            width: mechanism.d*.014; height: mechanism.d*.017
+            x: mechanism.d*.4865; y: mechanism.d*.158
+            width: mechanism.d*.019; height: mechanism.d*.021
+            radius: .45
         }
         Mount { objectName: "mediaDeckOpticalRailMount"; centerX: mechanism.d*.137; centerY: mechanism.d*.429 }
         Shape {
@@ -481,8 +512,8 @@ Item {
         }
         GohuText {
             objectName: "mediaDeckOpticalPickupMicroLegend"
-            x: mechanism.d*.219; y: mechanism.d*.247
-            width: mechanism.d*.28; height: mechanism.d*.035
+            x: mechanism.d*.164; y: mechanism.d*.204
+            width: mechanism.d*.268; height: mechanism.d*.035
             text: "CAPTURE PICKUP"
             color: "#918a99"
             font.pixelSize: Math.max(4,Math.floor(mechanism.d*.032))
@@ -674,9 +705,15 @@ Item {
             x: bay.spindleCenter.x - width / 2; y: bay.spindleCenter.y - height / 2
             width: bay.centerPinDiameter; height: width
             radius: width / 2
-            color: "#09080b"
-            border.width: bay.hubRetract * .7
-            border.color: "#81788a"
+            // The fixed pilot is the same metal as the spring catches.
+            // Only the outer locking collar retracts around it.
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#a19ca6" }
+                GradientStop { position: .48; color: "#797481" }
+                GradientStop { position: 1; color: "#4c4754" }
+            }
+            border.width: .55 + bay.hubRetract * .15
+            border.color: "#332d3b"
             z: 2
         }
     }

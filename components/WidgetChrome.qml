@@ -518,7 +518,7 @@ Item {
             objectName: "managedHeaderCloseLegend"
             visible: root.topEdgeClose
             x: header.x + closeSlot.x + (close.width-width)/2
-            y: root.closeCapTop + root.closeTopShift + close.height + (root.closeTopOpenerArt ? 4 : 1)
+            y: root.closeCapTop + root.closeTopShift + close.height + (root.closeTopOpenerArt ? 9 : 1)
             width: visible ? 23 : 0
             height: 22
             enabled: false

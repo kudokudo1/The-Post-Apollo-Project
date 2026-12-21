@@ -63,6 +63,7 @@ Item {
     property bool managedHeaderPlasticStateRimOnly: false
     property string managedCloseAccessibleName: "Close " + widgetName
     property string managedReloadAccessibleName: "Reload " + widgetName
+    property Item managedContextMenuHost: null
     property string soulExplanation: ""
     property string prismExplanation: ""
     property bool reloadSupported: false
@@ -206,6 +207,7 @@ Item {
                 closeAccessibleName: panelFrame.managedCloseAccessibleName
                 reloadAccessibleName: panelFrame.managedReloadAccessibleName
                 borderColor: panelFrame.borderColor
+                contextualMenuHost: panelFrame.managedContextMenuHost
                 soulExplanation: panelFrame.soulExplanation
                 prismExplanation: panelFrame.prismExplanation
                 contextActive: panelFrame.visible

@@ -7987,37 +7987,107 @@ PanelWindow {
                     }
                 }
             }
-            // The directional finish stays in light coordinates while the
-            // countersunk hardware carries the assembly's rotation.
-            function paintReelHub(ctx, c, phase, depressed) {
-                function cap(radius, stops, stroke) {
-                    const grad = ctx.createLinearGradient(0,c-radius,0,c+radius);
-                    for (const stop of stops) grad.addColorStop(stop[0],stop[1]);
+            function reelHubFaceOffset(c, depressed) {
+                return depressed ? Math.min(5.2, Math.max(4.55,c*.040)) : -Math.min(1.6, Math.max(1.15, c * 0.012));
+            }
+
+            function clipReelHubWell(ctx,c) {
+                // The center of the seat does not follow the face. The tiny
+                // rightward bias lets the near-left lip cross the lowered cap.
+                ctx.beginPath();
+                ctx.arc(c+1.38,c+reelHubFaceOffset(c,false),c*.27+1.46,0,Math.PI*2);
+                ctx.clip();
+            }
+
+            // Depth and lighting stay fixed; the screw heads on the cap
+            // still share the dome's phase.
+            function paintReelHub(ctx, c, phase, rise, depressed) {
+                function circle(radius, centerY) {
                     ctx.beginPath();
-                    ctx.arc(c,c,radius,0,Math.PI*2);
+                    ctx.arc(c, centerY, radius, 0, Math.PI * 2);
+                }
+                function cap(radius, centerY, stops, stroke) {
+                    const grad = ctx.createLinearGradient(0,centerY-radius,0,centerY+radius);
+                    for (const stop of stops) grad.addColorStop(stop[0],stop[1]);
+                    circle(radius,centerY);
                     ctx.fillStyle = grad;
                     ctx.fill();
+                    if (!stroke) return;
                     ctx.strokeStyle = stroke;
-                    ctx.lineWidth = 1;
+                    ctx.lineWidth = 0.85;
                     ctx.stroke();
                 }
-                cap(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
+                const radius = c * 0.27;
+                const footY = c + .6;
+                const rest = reelHubFaceOffset(c,false);
+                const pressDepth = Math.max(0,Math.min(1,(rise-rest)/(reelHubFaceOffset(c,true)-rest)));
+                // The dome remains exposed right up to the cap edge. Only
+                // contact occlusion is painted here, not a separate collar.
+                const shadow = ctx.createRadialGradient(c,c+.65,radius-.3,c,c+.65,radius+(depressed ? 2.65 : 2.25));
+                shadow.addColorStop(0,depressed ? "rgba(7,4,11,0.58)" : "rgba(7,4,11,0.45)");
+                shadow.addColorStop(.50,depressed ? "rgba(9,5,14,0.28)" : "rgba(9,5,14,0.18)");
+                shadow.addColorStop(1,"rgba(9,5,14,0)");
+                circle(radius+(depressed ? 2.65 : 2.25),c+.65);
+                ctx.fillStyle = shadow;
+                ctx.fill();
+                if (pressDepth > .01) {
+                    // The descending face reveals the upper inside wall.
+                    // A shallow gradient, not a ring, grounds that gap.
+                    const recess = ctx.createLinearGradient(0,c-radius,0,c-radius+13);
+                    recess.addColorStop(0,Qt.rgba(.12,.08,.16,.70*pressDepth));
+                    recess.addColorStop(.45,Qt.rgba(.18,.12,.22,.57*pressDepth));
+                    recess.addColorStop(1,Qt.rgba(.20,.14,.25,0));
+                    circle(radius+.3,c);
+                    ctx.fillStyle = recess;
+                    ctx.fill();
+                }
+
+                // Only the moving surface goes behind the fixed seat.
+                // Contact shadow and the dome itself do not move with it.
                 ctx.save();
-                // Travel exposes the socket above the rigid cap. A darker
-                // pressed finish preserves the actual metal and engraving.
-                ctx.translate(0,depressed ? 2 : 0);
-                cap(c * 0.27, [[0,"#aaa2b5"],[.32,"#7c728c"],[.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
+                if (pressDepth > .01) clipReelHubWell(ctx,c);
+                // This lower return is part of the same cap. Keep the
+                // material continuous at rest.
+                if (rise < footY) cap(radius,footY,[[0,"#776b85"],[.74,"#5a4c69"],[1,"#50435f"]],null);
+                ctx.save();
+                ctx.translate(0,rise);
+                cap(radius,c,[[0,"#bfb1cd"],[.33,"#9787a7"],[.72,"#635575"],[1,"#635472"]],null);
+                const bevel = Math.max(0.95,c*.0095);
+                const crown = radius-bevel;
+                // Same upper-left bias as the glass, but a softer response
+                // across this raised crown. Darker far edges make it read as
+                // a curved apex without more protrusion or a mirror streak.
+                const crownLight = ctx.createRadialGradient(c-crown*.19,c-crown*.27,crown*.06,
+                    c+crown*.10,c+crown*.16,crown*1.10);
+                crownLight.addColorStop(0,"#b9adc6");
+                crownLight.addColorStop(.30,"#ac9cb9");
+                crownLight.addColorStop(.57,"#8c7c9c");
+                crownLight.addColorStop(.83,"#6b5b7a");
+                crownLight.addColorStop(1,"#554664");
+                circle(crown,c);
+                ctx.fillStyle = crownLight;
+                ctx.fill();
+                // A fine satin grain keeps the broad face from reading as
+                // another shiny window. The bevel alone catches a sharp rim.
+                ctx.save();
+                circle(radius-bevel-0.5,c);
+                ctx.clip();
+                for (let stripe=0; stripe<radius*2; stripe+=2.5) {
+                    ctx.fillStyle = stripe % 5 === 0 ? "rgba(235,214,243,0.032)" : "rgba(26,12,33,0.045)";
+                    ctx.fillRect(c-radius,c-radius+stripe,radius*2,.65);
+                }
+                ctx.restore();
+                // A little darker than the Play/Stop metal keys: this
+                // cap sinks farther, but the brush and heads stay legible.
                 if (depressed) {
-                    // Match the existing pressed PX-7 Play/Stop metal keys.
-                    ctx.beginPath();
-                    ctx.arc(c,c,c*.27,0,Math.PI*2);
-                    ctx.fillStyle = "rgba(0,0,0,0.24)";
+                    circle(radius,c);
+                    ctx.fillStyle = "rgba(0,0,0,0.32)";
                     ctx.fill();
                 }
                 ctx.beginPath();
-                ctx.arc(c, c, c * 0.225, Math.PI * 1.08, Math.PI * 1.81);
-                ctx.lineWidth = 0.8;
-                ctx.strokeStyle = "#d0c6d9";
+                ctx.arc(c,c,radius-bevel*.48,Math.PI*1.06,Math.PI*1.82);
+                ctx.lineWidth = 0.85;
+                ctx.strokeStyle = depressed ? "#ab9bb5" : "#ccc0d5";
                 ctx.stroke();
                 // Retain enough metal between the three countersunk heads
                 // and the hub rim even when the recorder must narrow.
@@ -8025,6 +8095,7 @@ PanelWindow {
                 ctx.translate(c,c);
                 ctx.rotate(phase);
                 ctx.translate(-c,-c);
+                const holeLight = pressDepth;
                 for (let j = 0; j < 3; ++j) {
                     const angle = -1.77 + j * Math.PI * 2 / 3;
                     const x = c + Math.cos(angle) * c * 0.167;
@@ -8036,6 +8107,19 @@ PanelWindow {
                     ctx.arc(0, 0, radius + 0.75, 0, Math.PI * 2);
                     ctx.fillStyle = "#291e2f";
                     ctx.fill();
+                    if (holeLight > .01) {
+                        // Magenta is visible below the dark screw, confined
+                        // to the inside lip of its physical recess.
+                        const hole = ctx.createRadialGradient(0,.38,radius*.65,0,.38,radius+1.55);
+                        hole.addColorStop(0,Qt.alpha(Colors.magenta,.28*holeLight));
+                        hole.addColorStop(.50,Qt.alpha(Colors.magenta,.78*holeLight));
+                        hole.addColorStop(.76,Qt.alpha(Colors.magenta,.22*holeLight));
+                        hole.addColorStop(1,Qt.alpha(Colors.magenta,0));
+                        ctx.beginPath();
+                        ctx.arc(0,.38,radius+1.55,0,Math.PI*2);
+                        ctx.fillStyle = hole;
+                        ctx.fill();
+                    }
                     // Light hits the lower lip, not the recessed screw head.
                     ctx.beginPath();
                     ctx.arc(0, 0, radius + 0.32, Math.PI * 0.14, Math.PI * 0.88);
@@ -8060,6 +8144,26 @@ PanelWindow {
                     ctx.restore();
                 }
                 ctx.restore();
+                ctx.restore();
+                if (pressDepth > .01 && rise > 0) {
+                    // The surrounding dome falls over the lower contact edge
+                    // as the button sinks. Keep the face and screws clear.
+                    const floor = ctx.createLinearGradient(0,c+radius-1,0,c+radius+rise);
+                    floor.addColorStop(0,Qt.rgba(.11,.07,.15,0));
+                    floor.addColorStop(.63,Qt.rgba(.11,.07,.15,.22*pressDepth));
+                    floor.addColorStop(1,Qt.rgba(.11,.07,.15,.44*pressDepth));
+                    circle(radius,c+rise);
+                    ctx.fillStyle = floor;
+                    ctx.fill();
+                    // Fixed sidewall throws a soft shadow over the left
+                    // edge of the moving face, not another drawn collar.
+                    const left = ctx.createLinearGradient(c-radius,0,c-radius+12,0);
+                    left.addColorStop(0,Qt.rgba(.10,.06,.14,.58*pressDepth));
+                    left.addColorStop(.35,Qt.rgba(.12,.07,.17,.39*pressDepth));
+                    left.addColorStop(1,Qt.rgba(.11,.07,.15,0));
+                    ctx.fillStyle = left;
+                    ctx.fill();
+                }
                 ctx.restore();
             }
 
@@ -8103,7 +8207,6 @@ PanelWindow {
 
                 paintReelEtching(ctx, c);
 
-                paintReelHub(ctx,c,0);
             }
         }
 
@@ -8163,8 +8266,20 @@ PanelWindow {
                 hovered: reelHubFeedback.hubHot
                 held: reelHubFeedback.hubDown
             }
+            // One paint owner for rest and travel avoids a stationary
+            // duplicate beneath the deeper moving cap.
+            property real hubFaceOffset: takeReel.reelHubFaceOffset(width/2,hubDown)
+            Behavior on hubFaceOffset {
+                enabled: reelHubLight.available
+                NumberAnimation {
+                    duration: reelHubFeedback.hubDown ? 95 : 150
+                    easing.type: reelHubFeedback.hubDown ? Easing.OutQuad : Easing.OutBack
+                    easing.overshoot: .60
+                }
+            }
+            onHubFaceOffsetChanged: requestPaint()
             readonly property color rimInk: reelHubLight.ink
-            visible: reelHubLight.available
+            visible: takeReel.visible
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onHubDownChanged: requestPaint()
@@ -8178,18 +8293,24 @@ PanelWindow {
                 if (!visible) return;
                 const c = width / 2;
                 const r = c * 0.27;
-                const y = c + (hubDown ? 2 : 0);
+                const y = c + hubFaceOffset;
                 if (r < 4) return;
                 // The dome and cap share one phase. This Canvas never moves
                 // the separate center hit handler or the disc behind the dome.
-                if (savedTakeHub || hubDown) takeReel.paintReelHub(ctx,c,hubVisualPhase,hubDown);
+                takeReel.paintReelHub(ctx,c,hubVisualPhase,hubFaceOffset,hubDown);
+                if (!reelHubLight.available) return;
+                ctx.save();
+                // The pressed rim goes under the same lip as the face.
+                if (hubFaceOffset > takeReel.reelHubFaceOffset(c,false)+.15)
+                    takeReel.clipReelHubWell(ctx,c);
                 if (reelHubLight.engaged) {
-                    const haze = ctx.createRadialGradient(c, y, r - 2, c, y, r + 7);
-                    haze.addColorStop(0, Qt.alpha(rimInk, 0));
-                    haze.addColorStop(0.29, Qt.alpha(rimInk, hubDown ? 0.47 : 0.37));
-                    haze.addColorStop(1, Qt.alpha(rimInk, 0));
+                    const glowReach = r + 4.5;
+                    const haze = ctx.createRadialGradient(c,y,r-1.5,c,y,glowReach);
+                    haze.addColorStop(0,Qt.alpha(rimInk,0));
+                    haze.addColorStop(.28,Qt.alpha(rimInk,hubDown ? .43 : .34));
+                    haze.addColorStop(1,Qt.alpha(rimInk,0));
                     ctx.beginPath();
-                    ctx.arc(c, y, r + 7, 0, Math.PI * 2);
+                    ctx.arc(c,y,glowReach,0,Math.PI*2);
                     ctx.fillStyle = haze;
                     ctx.fill();
                 }
@@ -8198,6 +8319,7 @@ PanelWindow {
                 ctx.strokeStyle = Qt.alpha(rimInk, hubDown ? .93 : hubHot ? .78 : .21);
                 ctx.lineWidth = 1.1;
                 ctx.stroke();
+                ctx.restore();
             }
         }
 
@@ -8739,7 +8861,10 @@ PanelWindow {
                         // Cut this Canvas only: show the real stationary hub
                         // underneath while the discs slide under the lip.
                         ctx.beginPath();
-                        ctx.arc(center,center,takeMenu.hubRadius,0,Math.PI*2);
+                        // The paint aperture meets the visible cap.
+                        // Keep the existing larger rotary exclusion zone
+                        // independent so the seam never becomes a hit edge.
+                        ctx.arc(center,center,center*.27+.65,0,Math.PI*2);
                         ctx.globalCompositeOperation = "destination-out";
                         ctx.fill();
                         ctx.globalCompositeOperation = "source-over";

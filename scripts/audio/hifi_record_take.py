@@ -37,6 +37,31 @@ MEDIA_PROBE = "/usr/bin/ffprobe"
 
 
 METER_WINDOW_MS = 85
+WAVEFORM_BINS = 32
+WAVEFORM_BYTES = RATE * METER_WINDOW_MS // 1000 * FRAME_BYTES
+
+
+def signed_envelope(pcm):
+    """One min/max per contiguous chunk of actual stereo sample frames."""
+    frames = len(pcm) // FRAME_BYTES
+    bins = min(WAVEFORM_BINS, frames)
+    result = []
+    for i in range(bins):
+        left = i * frames // bins * FRAME_BYTES
+        right = (i + 1) * frames // bins * FRAME_BYTES
+        window = [sample for pair in struct.iter_unpack("<hh", pcm[left:right]) for sample in pair]
+        result.append([min(window), max(window)])
+    return result
+
+
+def replay_sample_request(line):
+    if re.fullmatch(r"[0-9]{1,7}", line):
+        return int(line), None, None
+    match = re.fullmatch(r"W ([0-9]{1,9}) ([0-9]{1,7}) ([0-9]{1,20}(?::[0-9]{1,20}){4})", line)
+    if not match:
+        return None
+    epoch, position, identity = match.groups()
+    return int(position), int(epoch), identity
 
 
 def stereo_peaks(pcm):
@@ -60,15 +85,30 @@ def meter_saved_take(directory, uri):
         with wave.open(raw, "rb") as take:
             if (take.getnchannels(), take.getsampwidth(), take.getframerate()) != (CHANNELS, 2, RATE):
                 raise ValueError("UNSUPPORTED PX-7 TAKE")
-            while line := sys.stdin.readline(24):
-                line = line.strip()
-                if not re.fullmatch(r"[0-9]{1,7}", line):
+            def exact_wave(identity):
+                if not identity:
+                    return False
+                try:
+                    mounted = (folder / name).lstat()
+                    opened = os.fstat(raw.fileno())
+                    return all(is_private_take(node) and take_identity(node) == identity
+                               for node in (mounted, opened))
+                except OSError:
+                    return False
+
+            while line := sys.stdin.readline(140):
+                request = replay_sample_request(line.strip())
+                if request is None:
                     return 2
-                position = int(line)
+                position, epoch, identity = request
+                exact_before = exact_wave(identity)
                 start = min(take.getnframes(), position * RATE // 1000)
                 take.setpos(start)
-                left, right = stereo_peaks(take.readframes(RATE * METER_WINDOW_MS // 1000))
-                emit(state="level", position=position, left=left, right=right)
+                pcm = take.readframes(RATE * METER_WINDOW_MS // 1000)
+                left, right = stereo_peaks(pcm)
+                extra = {"waveEpoch": epoch, "waveform": signed_envelope(pcm)} \
+                    if exact_before and exact_wave(identity) else {}
+                emit(state="level", position=position, left=left, right=right, **extra)
     return 0
 
 
@@ -442,6 +482,9 @@ def main():
         chunks = b""
         left_peak = right_peak = 0.0
         next_meter = started_at
+        control_buffer = b""
+        waveform_epoch = None
+        waveform_pcm = b""
         fd, partial = tempfile.mkstemp(prefix=".take-", suffix=".wav", dir=folder)
         with os.fdopen(fd, "wb") as raw, wave.open(raw, "wb") as take, selectors.DefaultSelector() as poll:
             take.setnchannels(CHANNELS)
@@ -468,19 +511,39 @@ def main():
                     next_verify = now + .35
                 for key, _ in poll.select(.10):
                     if key.data == "control":
-                        line = sys.stdin.readline(80)
-                        if line.strip() == "stop":
-                            explicit_stop = True
-                            if not typed:
-                                stop = True
-                            break
-                        if not line or (typed and line.strip() == "cancel"):
+                        control = os.read(sys.stdin.fileno(), 512)
+                        if not control:
                             stop = True
                             break
-                        if approved and not memo and line.strip() in {"pause", "resume"}:
-                            paused = line.strip() == "pause"
-                            left_peak = right_peak = 0.0
-                            emit(state="paused" if paused else "recording", micSerial=serial if microphone else None)
+                        commands = (control_buffer + control).split(b"\n")
+                        control_buffer = commands.pop()
+                        if len(control_buffer) > 80:
+                            stop = True
+                            break
+                        for command in commands:
+                            command = command.strip()
+                            if command == b"stop":
+                                explicit_stop = True
+                                if not typed:
+                                    stop = True
+                                break
+                            if typed and command == b"cancel":
+                                stop = True
+                                break
+                            if command == b"waveform off":
+                                waveform_epoch = None
+                                waveform_pcm = b""
+                            wave_request = re.fullmatch(rb"waveform ([0-9]{1,9})", command)
+                            if wave_request:
+                                waveform_epoch = int(wave_request[1])
+                                waveform_pcm = b""
+                            if approved and not memo and command in {b"pause", b"resume"}:
+                                paused = command == b"pause"
+                                left_peak = right_peak = 0.0
+                                waveform_pcm = b""
+                                emit(state="paused" if paused else "recording", micSerial=serial if microphone else None)
+                        if stop or explicit_stop:
+                            break
                     else:
                         data = os.read(child.stdout.fileno(), 32768)
                         if not data:
@@ -494,8 +557,12 @@ def main():
                             frames += used // FRAME_BYTES
                             left, right = stereo_peaks(pcm)
                             left_peak, right_peak = max(left_peak, left), max(right_peak, right)
+                            if waveform_epoch is not None:
+                                waveform_pcm = (waveform_pcm + pcm)[-WAVEFORM_BYTES:]
                             if now >= next_meter:
-                                emit(state="level", left=left_peak, right=right_peak)
+                                extra = {"waveEpoch": waveform_epoch, "waveform": signed_envelope(waveform_pcm)} \
+                                    if waveform_epoch is not None else {}
+                                emit(state="level", left=left_peak, right=right_peak, **extra)
                                 left_peak = right_peak = 0.0
                                 next_meter = now + METER_WINDOW_MS / 1000
                         chunks = chunks[used:]

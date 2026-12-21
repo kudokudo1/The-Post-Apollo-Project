@@ -108,6 +108,42 @@ Item {
     readonly property bool canMemo: panelOpen && !busy && !trashBusy && phase === "idle"
     property string replayMeterTake: ""
     property int replayMeterPosition: 0
+    // Only the open Disc well requests a trace. The existing meter remains
+    // independent; artists don't start or duplicate a capture by opening it.
+    property bool domeWaveformEnabled: false
+    property string exactDomeReplay: ""
+    property int domeEpoch: 0
+    property var captureWaveform: []
+    property var replayWaveform: []
+    readonly property var domeWaveform: !domeWaveformEnabled ? []
+        : phase === "recording" ? captureWaveform
+        : exactDomeReplay && desiredReplay === exactDomeReplay ? replayWaveform : []
+    function syncDomeCapture() {
+        // The mic owner interprets any queued stdin during device discovery
+        // as a released/cancelled gesture. Send telemetry control only after
+        // the existing owner has confirmed that recording actually started.
+        if (worker.running && (phase === "recording" || phase === "paused"))
+            worker.write(domeWaveformEnabled ? "waveform " + domeEpoch + "\n" : "waveform off\n");
+    }
+    function readWaveform(event) {
+        if (!domeWaveformEnabled || event.waveEpoch !== domeEpoch
+                || !Array.isArray(event.waveform) || event.waveform.length < 1 || event.waveform.length > 32)
+            return null;
+        return event.waveform.every(pair => Array.isArray(pair) && pair.length === 2
+            && Number.isInteger(pair[0]) && Number.isInteger(pair[1])
+            && pair[0] >= -32768 && pair[1] <= 32767 && pair[0] <= pair[1])
+            ? event.waveform : null;
+    }
+    onDomeWaveformEnabledChanged: {
+        domeEpoch = (domeEpoch + 1) % 1000000000;
+        captureWaveform = replayWaveform = [];
+        lastMeterPosition = -1;
+        syncDomeCapture();
+    }
+    onExactDomeReplayChanged: {
+        replayWaveform = [];
+        lastMeterPosition = -1;
+    }
     readonly property string desiredReplay: panelOpen && phase === "idle" ? replayMeterTake : ""
     property string activeReplay: ""
     property string completedReplay: ""
@@ -124,6 +160,7 @@ Item {
     onDesiredReplayChanged: {
         completedReplay = "";
         replayLeft = replayRight = 0;
+        replayWaveform = [];
         lastMeterPosition = -1;
         syncReplayMeter();
     }
@@ -153,19 +190,28 @@ Item {
             const position = Math.max(0, capture.replayMeterPosition);
             if (position !== capture.lastMeterPosition) {
                 capture.lastMeterPosition = position;
-                playbackMeter.write(position + "\n");
+                const identity = capture.domeWaveformEnabled && capture.exactDomeReplay === capture.activeReplay
+                    ? capture.savedTakeIdentities?.[capture.activeReplay] : "";
+                playbackMeter.write(identity && /^[0-9]+(?::[0-9]+){4}$/.test(identity)
+                    ? "W " + capture.domeEpoch + " " + position + " " + identity + "\n" : position + "\n");
             }
         }
     }
     Timer {
         id: captureMeterExpiry
         interval: 420
-        onTriggered: capture.captureLeft = capture.captureRight = 0
+        onTriggered: {
+            capture.captureLeft = capture.captureRight = 0;
+            capture.captureWaveform = [];
+        }
     }
     Timer {
         id: replayMeterExpiry
         interval: 420
-        onTriggered: capture.replayLeft = capture.replayRight = 0
+        onTriggered: {
+            capture.replayLeft = capture.replayRight = 0;
+            capture.replayWaveform = [];
+        }
     }
     Process {
         id: playbackMeter
@@ -180,6 +226,9 @@ Item {
                         || Math.abs(event.position - capture.replayMeterPosition) > 450) return;
                 capture.replayLeft = event.left;
                 capture.replayRight = event.right;
+                if (capture.exactDomeReplay === capture.activeReplay
+                        && Math.abs(event.position - capture.replayMeterPosition) <= 220)
+                    capture.replayWaveform = capture.readWaveform(event) ?? [];
                 replayMeterExpiry.restart();
             }
         }
@@ -196,6 +245,7 @@ Item {
     onPhaseChanged: {
         if (phase === "idle" || phase === "starting") verifiedMicSerial = "";
         captureLeft = captureRight = 0;
+        captureWaveform = [];
         captureMeterExpiry.stop();
     }
     property string lastTake:""
@@ -411,6 +461,7 @@ Item {
                 if (event.state === "level" && capture.panelOpen && capture.phase === "recording" && capture.readLevel(event)) {
                     capture.captureLeft = event.left;
                     capture.captureRight = event.right;
+                    capture.captureWaveform = capture.readWaveform(event) ?? [];
                     captureMeterExpiry.restart();
                 }
                 if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping" && capture.phase !== "cancelling") {
@@ -418,6 +469,8 @@ Item {
                         && typeof event.micSerial === "string" && /^[1-9][0-9]{0,19}$/.test(event.micSerial)
                         ? event.micSerial : "";
                     capture.phase = event.state;
+                    if (event.state === "recording" && capture.domeWaveformEnabled)
+                        capture.syncDomeCapture();
                 }
                 if (event.state === "saved" && typeof event.take === "string" && event.take.startsWith("file:///")) {
                     if (capture.capturedVoiceOGraphBlank) {

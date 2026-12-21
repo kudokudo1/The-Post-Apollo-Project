@@ -2344,6 +2344,8 @@ PanelWindow {
         readonly property var replayOwner: rightSidePanel.item?.transport
         replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
         replayMeterPosition: replayOwner?.takePosition ?? 0
+        domeWaveformEnabled: panelOpen && !!deck.px7TopMenu?.topHardwareReady && !deck.px7TapeRackView
+        exactDomeReplay: domeWaveformEnabled ? (replayOwner?.exactWavePlayback ?? "") : ""
         recordSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
         patchTicket: {
             const source = patchSockets.audioSourceFor("px7:patch-1");
@@ -11339,6 +11341,19 @@ PanelWindow {
                         for (const a of curved)ctx.lineTo(a.x,a.y);
                         ctx.strokeStyle=edgeTint;ctx.lineWidth=1.3;ctx.stroke();
                     }
+                }
+                MediaDeckPx7DomeWaveform {
+                    z: .1
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    // In the exposed lower disc well, above the spindle.
+                    // Geometry stays inside the circular chord, off the cap
+                    // and independent of both lid transforms and hit masks.
+                    y: takeMenu.height * .235
+                    width: Math.min(takeMenu.width * .66, takeReel.wellRadius * 1.4)
+                    height: takeMenu.height * .12
+                    samples: sideRecorderCapture.domeWaveform
+                    activeTrace: takeMenu.topHardwareReady && sideRecorderCapture.domeWaveformEnabled
+                    traceInk: sideRecorderCapture.recording ? Colors.magenta : Colors.cyan
                 }
                 Item {
                     id: hingedCover

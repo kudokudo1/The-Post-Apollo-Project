@@ -27,6 +27,10 @@ Item {
     property bool dvdAvailable: false
     property string dvdFeedback: ""
     signal dvdRequested(var row)
+    property bool cassetteAvailable: false
+    property string cassetteFeedback: ""
+    signal cassetteRequested(var folder)
+    readonly property bool cassetteFolderSelected: filesView && selectedEntry?.kind==="d" && !selectedEntry.isParent
     property bool cdAvailable: false
     property string cdFeedback: ""
     signal cdRequested(var row)
@@ -58,7 +62,7 @@ Item {
         && !/\.desktop$/i.test(selectedEntry.name)
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || (rows.length + " MEDIA ITEMS"))
+        : filesView ? (fileFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || (rows.length + " MEDIA ITEMS"))
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: { selectedPath = ""; fileFeedback = ""; }
@@ -481,7 +485,7 @@ Item {
                             wideGlowEnabled: false
                             acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                             onRightClicked: { root.selectedPath = modelData.path; root.fileFeedback = ""; }
-                            Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder " : "Inspect file ")
+                            Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder (right-click to select for cassette) " : "Inspect file ")
                                 : "Inspect media ") + modelData.name
                             onLeftClicked: root.selectRow(modelData)
                             LocalFileMediaArtwork {
@@ -624,6 +628,13 @@ Item {
                         accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
                         available: root.canSendUsb
                         onTriggered: root.usbRequested(root.selectedEntry)
+                    }
+                    HardwareKey {
+                        visible:root.cassetteFolderSelected
+                        objectName:"shelfSetOutCassette"; label:"SET OUT CASSETTE"; wide:true; accentColor:Colors.cyan
+                        accessibleLabel:"Set this exact folder out from the Shelf top slot as a cassette"
+                        available:root.cassetteAvailable && !root.scanning
+                        onTriggered:root.cassetteRequested(root.selectedEntry)
                     }
                     HardwareKey {
                         visible: root.filesView

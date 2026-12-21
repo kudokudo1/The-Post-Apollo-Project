@@ -66,16 +66,20 @@ def inspect_mp3(path, folder, expected):
         return {"path":str(target), "uri":target.as_uri(), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or ""}
 
 
-def inspect_tape(path):
+def inspect_tape(path, expected=None, parent=None):
     target = clean(path)
-    if target == Path.home():
-        raise ValueError("cassette must point to a specific folder")
+    if target == Path.home() or (parent is not None and target.parent != clean(parent)):
+        raise ValueError("cassette must point to the directly selected folder")
     with ExitStack() as stack:
         fd = open_absolute(stack, target, directory=True)
         info = os.fstat(fd)
         if not stat.S_ISDIR(info.st_mode) or not os.access(f"/proc/self/fd/{fd}", os.R_OK | os.X_OK):
             raise ValueError("backing folder unavailable")
-        return {"folder":str(target), "identity":f"{info.st_dev}:{info.st_ino}"}
+        identity=f"{info.st_dev}:{info.st_ino}"
+        current=os.fstat(open_absolute(stack,target,directory=True))
+        if (expected is not None and expected != identity) or (current.st_dev,current.st_ino)!=(info.st_dev,info.st_ino):
+            raise ValueError("selected cassette folder changed")
+        return {"folder":str(target), "identity":identity}
 
 
 if __name__ == "__main__":
@@ -88,6 +92,10 @@ if __name__ == "__main__":
             result = inspect_mp3(path,folder,(int(dev),int(ino),int(size),int(epoch_ns)))
         elif len(sys.argv) == 5 and sys.argv[1] == "cd-recheck":
             result = inspect_mp3(*sys.argv[2:])
+        elif len(sys.argv) == 6 and sys.argv[1] == "tape-selected":
+            result = inspect_tape(sys.argv[2],sys.argv[4]+":"+sys.argv[5],sys.argv[3])
+        elif len(sys.argv) == 4 and sys.argv[1] == "tape-exact":
+            result = {"version":1, **inspect_tape(sys.argv[2],sys.argv[3])}
         elif len(sys.argv) == 3 and sys.argv[1] == "tape":
             result = inspect_tape(sys.argv[2])
         else:

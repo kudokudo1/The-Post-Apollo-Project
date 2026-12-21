@@ -4579,6 +4579,21 @@ PanelWindow {
             artwork:Qt.resolvedUrl("../assets/media/mp3-apollo-disc.svg"),diameter:d,coverPng:file.coverPng||""});
         return ejectedTakeDisc.issueShelfMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
     }
+    function setOutShelfCassette(proof, port) {
+        if (!proof || !/^[0-9]+:[0-9]+$/.test(proof.identity ?? "") || !port?.visible
+                || port.screen!==screen || shelfTopPacket) return "FOLDER OR SHELF SLOT NOT AVAILABLE";
+        if (px7LooseTape.token || px7LooseTape.transferring || px7LooseTape.receiving)
+            return "PUT AWAY THE LOOSE CASSETTE FIRST";
+        // Use Tape A's actual format transform, even if its loader is tucked.
+        const scale=loadedMp3Cassette.item?.fitScale
+            ?? Math.min(loadedMp3Cassette.width/280,loadedMp3Cassette.height/165);
+        const preview=PhysicalCassette.preview(proof.folder,scale);
+        const home=preview ? ShelfTop.ejectPosition(port,preview.width,preview.height) : null;
+        if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT FOR A FULL CASSETTE";
+        const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity);
+        return tape && px7LooseTape.park(tape,Qt.point(home.x,home.y),Qt.point(home.x,port.point.y),port.point.y)
+            ? "CASSETTE SET OUT / DRAG TO AN OPEN BAY" : "CASSETTE COULD NOT BE SET OUT";
+    }
     function returnShelfMedia(packet,port,position) {
         const exact=packet?.media;
         if (packet!==shelfTopPacket || !port?.visible || port.screen!==screen || !position || !exact) return false;
@@ -6796,9 +6811,10 @@ PanelWindow {
         px7LooseTape.receiving = true;
         cassetteFolderProof.reply = "";
         cassetteFolderProof.haveReply = cassetteFolderProof.exited = false;
-        cassetteFolderProof.exec(["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
-            target.which==="OPTICAL" ? "--verify-existing-identity" : "--verify-existing",object.folder]);
+        const verify=object.folderIdentity ? [Quickshell.shellPath("scripts/media/shelf_media_source.py"),
+            "tape-exact",object.folder,object.folderIdentity] : [Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),
+            target.which==="OPTICAL" ? "--verify-existing-identity" : "--verify-existing",object.folder];
+        cassetteFolderProof.exec(["/usr/bin/python3","-B"].concat(verify));
         return true;
     }
     function finishHiFiCassetteSeat() {
@@ -6998,7 +7014,8 @@ PanelWindow {
             try { receipt = JSON.parse(reply); } catch (_) {}
             const target = exact && deck.cassetteBayTarget(exact.target.which,exact.object);
             if (exitCode !== 0 || !deck.sameCassetteBayPose(target,exact?.target)
-                    || receipt?.version !== 1 || receipt.folder !== exact.object.folder) {
+                    || receipt?.version !== 1 || receipt.folder !== exact.object.folder
+                    || (!!exact.object.folderIdentity && receipt.identity!==exact.object.folderIdentity)) {
                 if (exact) deck.browserStatus = exitCode !== 0 || !receipt
                     ? "CASSETTE FOLDER UNAVAILABLE / NOT INSERTED"
                     : "CASSETTE TARGET CHANGED / NOT INSERTED";

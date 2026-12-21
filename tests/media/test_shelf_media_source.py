@@ -45,6 +45,26 @@ class ShelfMedia(unittest.TestCase):
             with self.assertRaises(OSError):
                 inspect_tape(str(folder))
 
+    def test_selected_cassette_only_uses_original_direct_directory(self):
+        with tempfile.TemporaryDirectory() as target:
+            root=Path(target)
+            folder=root/"selected"; folder.mkdir()
+            source=folder/"keep.txt"; source.write_text("original", encoding="utf-8")
+            st=folder.stat()
+            exact=f"{st.st_dev}:{st.st_ino}"
+            self.assertEqual(inspect_tape(str(folder),exact,str(root))["identity"],exact)
+            with self.assertRaises(ValueError):
+                inspect_tape(str(folder),exact,str(root/"elsewhere"))
+            folder.rename(root/"retained")
+            folder.mkdir()
+            with self.assertRaises(ValueError):
+                inspect_tape(str(folder),exact,str(root))
+            folder.rmdir()
+            folder.symlink_to(root/"retained",target_is_directory=True)
+            with self.assertRaises(OSError):
+                inspect_tape(str(folder),exact,str(root))
+            self.assertEqual((root/"retained"/"keep.txt").read_text(encoding="utf-8"),"original")
+
 
 if __name__=="__main__":
     unittest.main()

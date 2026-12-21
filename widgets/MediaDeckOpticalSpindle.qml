@@ -81,7 +81,8 @@ Item {
     readonly property real chassisHeight: parent?.height ?? height
     readonly property real rightClearance: Math.max(4, chassisWidth * .03)
     readonly property real bottomControlKeepout: 34
-    readonly property real fullDiameter: Math.max(0, Math.floor(Math.min(
+    readonly property real referenceFullDiameter: 195
+    readonly property real fullDiameter: Math.max(0, Math.floor(Math.min(referenceFullDiameter,
         chassisWidth * .675, chassisHeight - y - bottomControlKeepout)))
     readonly property real miniDiameter: fullDiameter * (80 / 120)
     readonly property real centerHoleDiameter: fullDiameter * (15 / 120)

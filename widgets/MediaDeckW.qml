@@ -2734,6 +2734,10 @@ PanelWindow {
         opticalBottom - opticalTop)))
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
         && opticalWidth >= 148 && opticalHeight >= 144
+    // The physical disc keeps this ruler through PX-7, hand-off and Optical.
+    // Only a chassis that can actually open can constrain its fitted size.
+    readonly property real physicalDiscFullDiameter: opticalWidth >= 148 && opticalHeight >= 144
+        ? opticalSpindle.fullDiameter : opticalSpindle.referenceFullDiameter
     readonly property int opticalTuckedEdge: mixerTuckedEdge
     readonly property int opticalRevealGap: Math.round(sideMixerGap * opticalMotion.progress)
     readonly property int opticalRevealCableRoom: Math.round(opticalCableClearance * opticalMotion.progress)
@@ -8017,7 +8021,7 @@ PanelWindow {
                 property real slide: 1
                 readonly property url discArtwork: Qt.resolvedUrl("../assets/media/"
                     + MediaFormats.artworkName("wav") + ".svg")
-                readonly property real fullDiameter: Math.max(0,Math.min(width,height)-8)
+                readonly property real fullDiameter: Math.max(0,Math.min(deck.physicalDiscFullDiameter,Math.min(width,height)-8))
                 readonly property real discDiameter: fullDiameter*2/3
                 readonly property real discCenterY: height/2
                 function browseTarget(delta) {
@@ -8045,7 +8049,7 @@ PanelWindow {
                     const size = kind === "data-cdr" ? fullDiameter : discDiameter;
                     return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
                         discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
-                        deck.recorderDiscExit(moduleFace), Math.round(size),
+                        deck.recorderDiscExit(moduleFace), size,
                         kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : "");
                 }
                 function selectFront(uri) {

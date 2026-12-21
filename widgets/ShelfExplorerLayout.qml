@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../components"
 import "../components/MediaFormatArtwork.js" as Formats
 import "ShelfFileSizes.js" as Sizes
+import "ShelfMediaBrowsing.js" as MediaBrowse
 
 // The Shelf's Media and Files views share the chassis but not view state.
 Item {
@@ -24,6 +25,7 @@ Item {
         if (filesView && selectedPath && !rows.some(row=>row.path===selectedPath)) selectedPath="";
     }
 
+    property string mediaCassetteRoot: ""
     signal viewRequested()
     signal editRequested(string action, var entry)
     signal editSubmitted(string name)
@@ -62,7 +64,7 @@ Item {
         && selectedEntry.sizeBytes <= 268435456 && !!selectedEntry.identity && !!selectedEntry.modifiedExact
         && [homePath,homePath+"/Music",homePath+"/Videos"].includes(currentPath)
     readonly property bool canSetOutDvd: !filesView && dvdAvailable && !scanning && !!selectedEntry
-        && /\.mp4$/i.test(selectedEntry.name)
+        && /\.mp4$/i.test(selectedEntry.name) && MediaBrowse.typedDvdFolder(currentPath,homePath)
     required property var fileProvider
     readonly property string currentPath: fileProvider.currentDir
     readonly property string homePath: fileProvider.homeDir
@@ -70,7 +72,8 @@ Item {
     readonly property var providerRows: !scanning && !fileProvider.scanError
         && fileProvider.browseRowsDirectory === currentPath ? fileProvider.entries : []
     readonly property var rows: filesView ? Sizes.list(providerRows,fileFilter,fileSort,folderMeter.results)
-        : providerRows.filter(row=>!!Formats.supportedLocalMediaFormat(row))
+        : providerRows.filter(row => MediaBrowse.visibleDirectory(row,currentPath,homePath,mediaCassetteRoot)
+            || !!Formats.supportedLocalMediaFormat(row))
     // File sizes are apparent lengths; measured folder sizes are allocated
     // totals. Both groups sort internally and unmeasured folders stay last.
     readonly property string measurementScope: storageActive && filesView && visible && !scanning && !fileProvider.scanError
@@ -100,14 +103,20 @@ Item {
     readonly property var selectedEntry: rows.find(row => row.path === selectedPath) ?? null
     property var knownMediaPlaces: []
     readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces)
-    readonly property string parentLocation: filesView ? fileProvider.parentPath(currentPath) : homePath
+    readonly property string parentLocation: filesView ? fileProvider.parentPath(currentPath)
+        : MediaBrowse.up(currentPath,homePath,mediaCassetteRoot)
+    readonly property int mediaFolderCount: filesView ? 0 : rows.filter(row=>row.isDir).length
+    readonly property int mediaFileCount: filesView ? 0 : rows.length-mediaFolderCount
+    readonly property string mediaBrowseSummary: mediaFileCount
+        ? mediaFileCount + " MEDIA ITEMS" + (mediaFolderCount ? " / " + mediaFolderCount + " FOLDERS" : "")
+        : mediaFolderCount ? mediaFolderCount + " FOLDERS / NO MEDIA HERE" : "NO MEDIA IN THIS FOLDER"
     readonly property bool canOpenSelection: filesView && !!selectedEntry && selectedEntry.kind === "f"
         && selectedEntry.path.startsWith("/") && selectedEntry.permissions.length >= 10
         && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
         && !/\.desktop$/i.test(selectedEntry.name)
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || (rows.length + " MEDIA ITEMS"))
+        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || mediaBrowseSummary)
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: {
@@ -115,8 +124,9 @@ Item {
         if (filesView) {closeFilter();fileFilter="";}
     }
     onProviderRowsChanged: {
-        if (currentPath === homePath && !scanning && !fileProvider.scanError)
-            knownMediaPlaces = providerRows.filter(row => row.isDir && !row.isParent
+        if (currentPath === homePath && !scanning && !fileProvider.scanError
+                && fileProvider.browseRowsDirectory === homePath)
+            knownMediaPlaces = providerRows.filter(row => row.kind==="d" && row.isDir && !row.isParent
                 && (row.name === "Music" || row.name === "Videos")
                 && row.path === homePath + "/" + row.name)
                 .map(row => ({name:row.name,path:row.path}));
@@ -126,7 +136,9 @@ Item {
         return !scanning && !!path && path !== currentPath && (filesView
             ? path === homePath || path === parentLocation || history.includes(path)
                 || rows.some(row => row.isDir && row.path === path)
-            : mediaPlaces.some(place => place.path === path));
+            : MediaBrowse.allowed(path,homePath,mediaCassetteRoot)
+                && (path===parentLocation || mediaPlaces.some(place=>place.path===path)
+                    || history.includes(path) || rows.some(row=>row.isDir && row.path===path)));
     }
     function go(path, step) {
         if (!canNavigate(path)) return false;
@@ -141,7 +153,7 @@ Item {
     function selectRow(row) {
         const exact = row && rows.find(candidate => candidate.path === row.path && candidate.id === row.id);
         if (!exact) return;
-        if (filesView && exact.isDir) go(exact.path, 0);
+        if (exact.isDir) go(exact.path, 0);
         else { selectedPath = exact.path; fileFeedback = ""; }
     }
     function openSelection() {
@@ -155,6 +167,7 @@ Item {
     function formatLabel(entry) {
         if (filesView) return entry ? (entry.isDir ? "FOLDER" : entry.kind === "l" ? "SYMBOLIC LINK"
             : entry.mime) : "—";
+        if (entry?.isDir) return "FOLDER";
         const format = Formats.supportedLocalMediaFormat(entry);
         return format ? (Formats.spindleKind(format) || format).toUpperCase() : "—";
     }
@@ -625,7 +638,7 @@ Item {
                             acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                             onRightClicked: { root.selectedPath = modelData.path; root.fileFeedback = ""; }
                             Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder (right-click to select for cassette) " : "Inspect file ")
-                                : "Inspect media ") + modelData.name
+                                : modelData.isDir ? "Open media folder " : "Inspect media ") + modelData.name
                             onLeftClicked: root.selectRow(modelData)
                             LocalFileMediaArtwork {
                                 id: mediaFace
@@ -636,7 +649,7 @@ Item {
                                 fileRecord: modelData
                             }
                             GohuText {
-                                visible: root.filesView && !mediaFace.artworkReady
+                                visible: (root.filesView || modelData.isDir) && !mediaFace.artworkReady
                                 x: root.gridMode ? 0 : 5
                                 y: root.gridMode ? 5 : 0
                                 width: root.gridMode ? parent.width : 22

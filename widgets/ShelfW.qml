@@ -15,7 +15,12 @@ PanelWindow {
     property bool menuOpen: false
     property int sizeTick: 0
     // Keep the media cradle and general file browser independent.
-    FileService { id: shelfFiles }
+    property string mediaCassetteRoot: ""
+    FileService {
+        id: shelfFiles
+        shelfMediaBrowse: true
+        shelfCassetteRoot: root.mediaCassetteRoot
+    }
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
     function refreshActiveFiles() {
@@ -315,6 +320,7 @@ PanelWindow {
                 root.filesView=false;
                 shelfBody.compactPane="explorer";
                 root.pendingTapeBrowse=shelfFiles.scanLoading ? proof.folder : "";
+                root.mediaCassetteRoot=proof.folder;
                 shelfFiles.enterDirectory({isDir:true,path:proof.folder});
                 root.topMediaFeedback="CASSETTE FOLDER OPEN / RIGHT-CLICK SLOT TO EJECT";
             }
@@ -327,11 +333,20 @@ PanelWindow {
         const exact = row && shelfFiles.entries.find(candidate => candidate.path === row.path
             && candidate.id === row.id && candidate.sizeBytes === row.sizeBytes
             && candidate.modifiedEpoch === row.modifiedEpoch);
-        if (!menuOpen || filesView || pendingDvd || !screen || !exact || row.path !== shelfBody.selectedPath
-                || exact.kind !== "f" || !/\.mp4$/i.test(exact.name)
-                || shelfFiles.scanLoading || shelfFiles.browseRowsDirectory !== shelfFiles.currentDir) return false;
+        const dirId=shelfFiles.browseDirectoryIdentity;
+        if (!menuOpen || filesView || pendingDvd || !screen || !exact || row!==shelfBody.selectedEntry
+                || exact.kind !== "f" || !/\.mp4$/i.test(exact.name) || !shelfBody.canSetOutDvd
+                || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
+                || !Array.isArray(exact.identity) || exact.identity.length!==2 || !exact.modifiedExact
+                || !Array.isArray(dirId) || dirId.length!==2) return false;
         const ticket = Object.freeze({path:exact.path,folder:shelfFiles.currentDir,
-            bytes:exact.sizeBytes,modified:Math.floor(exact.modifiedEpoch),output:screen,
+            bytes:exact.sizeBytes,modifiedExact:exact.modifiedExact,output:screen,
+            identity:exact.identity.slice(), folderIdentity:dirId.slice(),
+            stillSelected:function() { return root.menuOpen && !root.filesView && root.pendingDvd===ticket
+                && root.screen===ticket.output && !shelfFiles.scanLoading && !shelfFiles.scanError
+                && shelfFiles.browseRowsDirectory===ticket.folder && shelfFiles.currentDir===ticket.folder
+                && shelfFiles.browseDirectoryIdentity.join(":")===ticket.folderIdentity.join(":")
+                && shelfBody.selectedEntry===exact; },
             edge:viewportWidth-margins.right-width+panel.x,
             top:viewportHeight-margins.bottom-height+panel.y,
             finish: function(ok, status) {
@@ -579,6 +594,7 @@ PanelWindow {
                 anchors.fill: parent
                 visible: !root.filesView
                 fileProvider: shelfFiles
+                mediaCassetteRoot: root.mediaCassetteRoot
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
                 onFileOutletRequested: row => root.setOutShelfFile(row)

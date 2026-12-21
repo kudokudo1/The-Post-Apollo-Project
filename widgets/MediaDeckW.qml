@@ -4749,12 +4749,18 @@ PanelWindow {
             return false;
         }
         if (!/^\//.test(request.path) || !Number.isSafeInteger(request.bytes) || request.bytes < 12
-                || !Number.isSafeInteger(request.modified) || !Number.isFinite(request.edge+request.top)) {
+                || !/^-?[0-9]+(\.[0-9]{1,9})?$/.test(request.modifiedExact ?? "")
+                || !Array.isArray(request.identity) || request.identity.length!==2
+                || !Array.isArray(request.folderIdentity) || request.folderIdentity.length!==2
+                || !request.identity.concat(request.folderIdentity).every(value=>/^[0-9]+$/.test(value))
+                || !request.stillSelected?.() || !Number.isFinite(request.edge+request.top)) {
             request.finish(false,"LOCAL MP4 UNAVAILABLE"); return false;
         }
         shelfDvdInspect.request = request;
         shelfDvdInspect.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),
-            "--inspect-shelf",request.path,request.folder,String(request.bytes),String(request.modified)]);
+            "--inspect-shelf-exact",request.path,request.folder,String(request.bytes),request.modifiedExact,
+            String(request.identity[0]),String(request.identity[1]),
+            String(request.folderIdentity[0]),String(request.folderIdentity[1])]);
         return true;
     }
     Process {
@@ -4767,7 +4773,7 @@ PanelWindow {
             if (!request) return;
             let media = null;
             if (code === 0) { try { media = JSON.parse(shelfDvdBytes.text); } catch (_) {} }
-            if (!tinyVideo.valid(media) || media.path !== request.path) {
+            if (!request.stillSelected?.() || !tinyVideo.valid(media) || media.path !== request.path) {
                 request.finish(false,"LOCAL MP4 UNAVAILABLE OR CHANGED"); return;
             }
             if (!ejectedOpticalDisc.empty || !screen || screen !== request.output || tinyVideo.media?.path === media.path

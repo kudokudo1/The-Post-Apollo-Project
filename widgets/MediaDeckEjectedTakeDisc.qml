@@ -34,11 +34,13 @@ PanelWindow {
                 || !["take","mini-cdr","data-cdr"].includes(kind)
                 || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
             return false;
-        const available = Math.floor(output.height - exitPoint.y - 10);
-        const d = Math.min(requestedDiameter, available, output.width - 16);
-        if (d < 32) return false;
+        const d = requestedDiameter;
+        // Keep the physical disc intact near the desktop edge; move it
+        // inward rather than resizing it on the way to another spindle.
+        if (d < 32 || d > output.width - 16 || d > output.height - 16) return false;
         const x = Math.round(Math.max(4,Math.min(output.width-d-4,exitPoint.x-d/2)));
-        const y = Math.round(exitPoint.y + 2);
+        const y = Math.max(4,Math.min(output.height - d - 4,Math.round(exitPoint.y + 2)));
+        const available = Math.max(0,output.height - y - 4);
         discFall.stop();
         parkedOutput = output;
         disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity});

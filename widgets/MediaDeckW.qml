@@ -8819,22 +8819,23 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: opticalTransport.seat
+                    discKind: tinyVideo.selected ? "dvd" : opticalTransport.seat
                         ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
                         : deck.opticalDiscKind
-                    discArtwork: opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
+                    discArtwork: tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
                     spindleAngle: deck.opticalSpindleAngle
                     motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
-                    motorSeatKey: opticalTransport.seat
+                    motorSeatKey: tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
                         ? JSON.stringify([opticalTransport.seat.route, opticalTransport.seat.epoch,
                             opticalTransport.seat.queueId, opticalTransport.seat.ref.id]) : ""
-                    motorMode: opticalTransport.ejecting ? "eject"
+                    motorMode: tinyVideo.selected ? (tinyVideo.playing ? "play" : tinyVideo.paused ? "pause" : "stop")
+                        : opticalTransport.ejecting ? "eject"
                         : opticalTransport.activeSeat ? opticalMpd.playbackState : "stop"
                     Component {
                         id: seatedOpticalArtwork
                         MediaFormatIcon {
                             detailed: true
-                            fileName: opticalTransport.seat?.ref.id ?? ""
+                            fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
                         }
                     }
                     plastic: deck.housingMaterial.base
@@ -8846,10 +8847,14 @@ PanelWindow {
                 HiFiScreenText {
                     x: 76; y: 14
                     width: Math.max(0,parent.width-x-10)
-                    text: managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"
+                    text: tinyVideo.feedback || (tinyVideo.selected
+                        ? (tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
+                            : "DVD SEATED / PRESS PLAY")
+                        : tinyVideo.starting ? "CHOOSING LOCAL MP4"
+                        : managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"
                         : !managedOptical.ready ? (managedOptical.message || "LINE OUT NOT PREPARED")
                         : !deck.opticalSameCatalog && !opticalTransport.seat ? "CHECKING OPTICAL LIBRARY FOLDER"
-                        : opticalTransport.status
+                        : opticalTransport.status)
                     font.pixelSize: 9
                     color: Colors.cyan
                     elide: Text.ElideRight
@@ -8860,19 +8865,22 @@ PanelWindow {
                     ActionButton {
                         id: opticalSeatKey
                         objectName: "mediaDeckOpticalSeatWav"
-                        width: parent.width - parent.spacing - 54; height: parent.height
-                        label: managedOptical.ready ? "SEAT DISC" : "PREPARE LINE OUT"; labelPixelSize: 9
-                        interactive: managedOptical.ready
+                        width: parent.width - parent.spacing * 2 - 85; height: parent.height
+                        label: managedOptical.ready ? "SEAT DISC" : width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
+                        labelPixelSize: 9
+                        Accessible.name: managedOptical.ready ? "Seat the highlighted Library audio disc" : "Prepare Optical Line Out"
+                        interactive: !tinyVideo.selected && !tinyVideo.starting && (managedOptical.ready
                             ? deck.opticalSameCatalog && !!deck.opticalTrackCandidate
                                 && !opticalTransport.pending && !opticalTransport.ejecting
                                 && opticalMpd.canCueOpticalTrack(deck.opticalTrackCandidate.ref)
-                            : managedOptical.canStart
+                            : managedOptical.canStart)
                         property string picked: ""
                         onPressStateChanged: down => {
                             if (down) picked = managedOptical.ready ? deck.opticalTrackCandidate?.ref.id ?? ""
                                 : "prepare:" + managedOptical.musicFolder;
                         }
                         onClicked: {
+                            if (tinyVideo.selected || tinyVideo.starting) return;
                             const item = deck.opticalTrackCandidate;
                             if (!managedOptical.ready) {
                                 if (picked === "prepare:" + managedOptical.musicFolder && managedOptical.canStart) {
@@ -8885,16 +8893,29 @@ PanelWindow {
                         }
                     }
                     ActionButton {
+                        objectName: "mediaDeckOpticalSeatDvd"
+                        width: 38; height: parent.height
+                        label: "DVD"; labelPixelSize: 9; contentPadding: 2
+                        Accessible.name: "Choose a local MP4 and seat it in Optical"
+                        interactive: tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
+                            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
+                        onTriggered: if (interactive) tinyVideo.choose()
+                    }
+                    ActionButton {
                         id: opticalEjectKey
                         objectName: "mediaDeckOpticalEjectWav"
-                        width: 54; height: parent.height
+                        width: 47; height: parent.height
                         label: "EJECT"; labelPixelSize: 9
-                        interactive: !!opticalTransport.seat && !opticalTransport.pending
-                            && !opticalTransport.ejecting && !opticalMpd.activeRequest
+                        interactive: tinyVideo.selected || (!!opticalTransport.seat && !opticalTransport.pending
+                            && !opticalTransport.ejecting && !opticalMpd.activeRequest)
                         property string picked: ""
-                        onPressStateChanged: down => { if (down) picked = opticalTransport.seat?.queueId ?? ""; }
+                        onPressStateChanged: down => {
+                            if (down) picked = tinyVideo.selected ? "dvd:" + tinyVideo.ticket
+                                : opticalTransport.seat?.queueId ?? "";
+                        }
                         onClicked: {
-                            if (picked && picked === opticalTransport.seat?.queueId) opticalTransport.eject();
+                            if (tinyVideo.selected && picked === "dvd:" + tinyVideo.ticket) tinyVideo.dismiss();
+                            else if (picked && picked === opticalTransport.seat?.queueId) opticalTransport.eject();
                             picked = "";
                         }
                     }
@@ -10039,7 +10060,7 @@ PanelWindow {
                     id: tinyVideo
                     objectName: "mediaDeckTinyVideo"
                     anchors.fill: parent
-                    visible: !modeRow.discovering && tinyVideo.selected && deckOpen
+                    visible: !modeRow.discovering && tinyVideo.showing && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
                     adjacentAperture: deck.contextTrayOutside && contextTrayMotion.ready
                         && !deck.contextTrayDetached && !deck.contextTrayDetachQueued
@@ -10138,22 +10159,6 @@ PanelWindow {
                     }
                 }
 
-                ActionButton {
-                    objectName: "mediaDeckVideoModeKey"
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    width: Math.min(60,cassetteStatus.width)
-                    height: 19
-                    visible: width >= 25
-                    interactive: !tinyVideo.starting && tinyVideo.deckOpen
-                    acceptedButtons: Qt.LeftButton
-                    accentColor: Colors.cyan
-                    label: width < 42 ? "VID" : "VIDEO"
-                    labelPixelSize: 8
-                    contentPadding: 2
-                    Accessible.name: "Choose a local MP4 for the Hi-Fi screen"
-                    onTriggered: tinyVideo.choose()
-                }
             }
 
             Item { width: 1; height: deck.sectionSpacing }

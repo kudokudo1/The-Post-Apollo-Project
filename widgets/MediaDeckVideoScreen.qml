@@ -7,7 +7,8 @@ import "../components"
 Item {
     id: preview
     required property bool deckOpen
-    property bool selected: false
+    readonly property bool selected: !!media
+    property bool showing: false
     property var media: null
     property int epoch: 0
     property string feedback: ""
@@ -51,7 +52,7 @@ Item {
 
     function dismiss() {
         epoch++;
-        selected = false;
+        showing = false;
         if (worker.running) worker.running = false;
         player.stop();
         player.source = "";
@@ -62,7 +63,9 @@ Item {
 
     function choose() {
         if (!deckOpen || worker.running) return;
-        if (!selected) { selected = true; epoch++; }
+        if (selected) return;
+        epoch++;
+        feedback = "";
         worker.operation = "choose";
         worker.requestEpoch = epoch;
         worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),"--choose"]);
@@ -76,6 +79,7 @@ Item {
         if (!canRun(action)) return false;
         if (action === "stop") {
             epoch++;
+            showing = false;
             player.stop();
         } else if (action === "pause") player.pause();
         else {
@@ -98,9 +102,9 @@ Item {
         property int requestEpoch: -1
         stdout: StdioCollector { id: receipt }
         onExited: code => {
-            if (!preview.selected || !preview.deckOpen || requestEpoch !== preview.epoch) return;
+            if (!preview.deckOpen || requestEpoch !== preview.epoch) return;
             if (code !== 0) {
-                if (operation === "play") { player.stop(); player.source = ""; preview.media = null; }
+                if (operation === "play") { player.stop(); player.source = ""; preview.showing = false; }
                 preview.feedback = code === 1 ? "" : code === 69 ? "PICKER UNAVAILABLE" : "MP4 UNAVAILABLE";
                 return;
             }
@@ -123,7 +127,16 @@ Item {
         autoPlay: false
         videoOutput: surface
         // Deliberately unbound: preview never creates an audio output.
-        onErrorOccurred: preview.feedback = "VIDEO COULD NOT PLAY"
+        onPlaybackStateChanged: {
+            if (playbackState === MediaPlayer.PlayingState) preview.showing = true;
+        }
+        onMediaStatusChanged: {
+            if (mediaStatus === MediaPlayer.EndOfMedia) preview.showing = false;
+        }
+        onErrorOccurred: {
+            preview.showing = false;
+            preview.feedback = "VIDEO COULD NOT PLAY";
+        }
     }
     Rectangle {
         anchors.fill: parent
@@ -164,32 +177,5 @@ Item {
         x: 2; width: parent.width - 4; height: 18; y: 2
         visible: preview.selected; text: preview.feedback || (preview.media?.name ?? "LOCAL MP4") + " / SILENT"
         elide: Text.ElideRight; font.pixelSize: 9; color: Colors.cyan
-    }
-    ActionButton {
-        objectName: "mediaDeckVideoChoose"
-        width: preview.selected ? Math.min(92,parent.width-closeVideo.width-1) : Math.min(60,parent.width)
-        height: 19
-        anchors.bottom: parent.bottom
-        anchors.right: closeVideo.visible ? closeVideo.left : parent.right
-        label: preview.selected ? (width < 37 ? "…" : width < 62 ? "MP4" : "CHOOSE MP4")
-                                : width < 44 ? "VID" : "VIDEO"
-        Accessible.name: "Choose local MP4 video (silent)"
-        acceptedButtons: Qt.LeftButton
-        labelPixelSize: 8
-        contentPadding: 2
-        accentColor: Colors.cyan
-        interactive: preview.deckOpen && !worker.running
-        onTriggered: preview.choose()
-    }
-    ActionButton {
-        id: closeVideo
-        objectName: "mediaDeckVideoClose"
-        width: parent.width < 65 ? 13 : 38; height: 19
-        anchors.right: parent.right; anchors.bottom: parent.bottom
-        label: width < 20 ? "×" : "BACK"; labelPixelSize: 8; contentPadding: 2; visible: preview.selected
-        acceptedButtons: Qt.LeftButton
-        Accessible.name: "Close Video and return to cassette status"
-        accentColor: Colors.orange
-        onTriggered: preview.dismiss()
     }
 }

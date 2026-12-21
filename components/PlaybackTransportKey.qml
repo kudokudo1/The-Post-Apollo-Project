@@ -20,7 +20,19 @@ DeckButton {
     readonly property int compactBadgeOffset: compactSeekBadgeLeading ? -11 : 11
     // Hi-Fi-only illuminated keys. Other compact users retain their paint.
     property bool compactStateSpill: false
-    readonly property bool compactUnpowered: compactStateSpill && !available
+    // Optional readiness lamp. A passive observer must not make the cap
+    // blink off, even when the owner temporarily gates the physical input.
+    property bool compactReadyCue: false
+    readonly property bool compactPaintPowered: available || compactReadyCue
+    readonly property bool compactUnpowered: compactStateSpill && !compactPaintPowered
+    readonly property bool readyBreathing: visible && compactReadyCue && restingAccent
+    property real readyGlow: 1
+    SequentialAnimation {
+        running: key.readyBreathing
+        loops: Animation.Infinite
+        NumberAnimation { target: key; property: "readyGlow"; from: 1; to: 0.70; duration: 900; easing.type: Easing.InOutSine }
+        NumberAnimation { target: key; property: "readyGlow"; from: 0.70; to: 1; duration: 900; easing.type: Easing.InOutSine }
+    }
     readonly property color unavailableInkFloor: Colors.black
     readonly property color unavailableInkWall: "#040207"
     property bool compactBrushedMetal: false
@@ -47,14 +59,14 @@ DeckButton {
     readonly property int hiFiCapRest: Math.min(2, hiFiCapInset)
     readonly property int hiFiCapTravel: 4
     readonly property bool compactTransport: compactMaterial !== null
-    readonly property bool restingAccent: compactStateSpill && available && !hovered && !compactEngaged
+    readonly property bool restingAccent: compactStateSpill && compactPaintPowered && !hovered && !compactEngaged
         && (symbol === "play" || symbol === "pause" || symbol === "stop" || compactSeekAccented
             || (compactChannelTransportIdle && compactChannelFeedback))
     readonly property color restingAccentInk: symbol === "play" ? Colors.omnitrix
         : symbol === "stop" ? Colors.red : Colors.yellow
     readonly property color restingGlowInk: compactSeekAccented ? compactSeekAccentGlow : restingAccentInk
     readonly property color compactInk: compactUnpowered ? unavailableInkFloor
-        : !available || compactHeld ? Colors.black
+        : !compactPaintPowered || compactHeld ? Colors.black
         : compactLatched ? Colors.magenta
         : compactChannelInk.a > 0 ? compactChannelInk
         : compactSeekAccented ? compactSeekAccentInk
@@ -440,7 +452,7 @@ DeckButton {
                     opacity: !key.compactStateSpill ? 0.65
                         : key.compactEngaged ? VisualLanguage.actionContentPressedOpacity
                         : key.hovered ? VisualLanguage.actionContentHoverOpacity
-                        : VisualLanguage.actionContentIdleOpacity
+                        : VisualLanguage.actionContentIdleOpacity * (key.readyBreathing ? key.readyGlow : 1)
                 }
             }
         }

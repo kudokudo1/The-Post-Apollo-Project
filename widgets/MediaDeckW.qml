@@ -2768,6 +2768,7 @@ PanelWindow {
         ContextNavHit { index: 0 }
         ContextNavHit { index: 1 }
         ContextNavHit { index: 2 }
+        ContextNavHit { index: 3 }
         Region {
             x: contextTray.x + contextSelectorRow.x
             y: contextTray.y + contextSelectorRow.y
@@ -9204,13 +9205,21 @@ PanelWindow {
             parent: contextTrayChassis
             x: Math.round((contextTrayChassis.width - width) / 2)
             y: contextSelectorRow.y + contextSelectorRow.height + 5
-            width: Math.max(0, Math.min(218, contextTrayChassis.width - 18))
+            width: Math.max(0, Math.min(218 + sizeLane, contextTrayChassis.width - 18))
             height: Math.max(0, Math.min(105, contextTrayChassis.height - y - 5))
-            visible: width >= 143 && height >= 74
+            visible: width >= 143 + sizeLane && height >= 74
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
             backAvailable: deck.contextTrayCanBack
+            readonly property var sizeOwner: deckFrame.managedChrome.item
+            ownerSizeTick: sizeOwner?.tesseractResizeProgress ?? -1
+            ownerSizeAvailable: !!sizeOwner && sizeOwner.contextActive && sizeOwner.geometryReady
+                && sizeOwner.tesseractResizeParent && !sizeOwner.dimensionLocked
+                && Number.isInteger(ownerSizeTick) && ownerSizeTick >= 0 && ownerSizeTick <= 100
+            onSizeTickRequested: tick => {
+                if (enabled && ownerSizeAvailable) sizeOwner.requestResizeProgress(tick);
+            }
             onBack: deck.contextTrayBack()
         }
         Row {

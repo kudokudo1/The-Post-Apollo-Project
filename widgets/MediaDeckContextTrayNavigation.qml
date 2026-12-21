@@ -10,9 +10,13 @@ Item {
     property Item page: null
     signal back()
     property bool backAvailable: false
+    property real ownerSizeTick: -1
+    property bool ownerSizeAvailable: false
+    signal sizeTickRequested(int tick)
+    readonly property int sizeLane: 30
     readonly property bool canConfirm: enabled && !!page?.traySelectedAction
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
-                                       rectFor(stick, stick.interactive)]
+                                       rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider)]
     function rectFor(item, on) {
         if (!on) return Qt.rect(0,0,0,0);
         return Qt.rect(item.x,item.y,item.width * item.scale,item.height * item.scale);
@@ -52,7 +56,7 @@ Item {
     }
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
-        keyName:"A"; x: 5; y: 32; width: 37; height: width
+        keyName:"A"; x: pad.sizeLane + 5; y: 32; width: 37; height: width
         available: pad.canConfirm
         Accessible.name: available ? "A: " + pad.page.traySelectedAction.label : "A: select a tray action with the stick"
         onClicked: pad.page?.trayConfirm()
@@ -61,7 +65,7 @@ Item {
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
-        keyName:"B"; x: 47; y: 48; width: 28; height: width
+        keyName:"B"; x: pad.sizeLane + 47; y: 48; width: 28; height: width
         available: pad.enabled && pad.backAvailable
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
         onClicked: pad.back()
@@ -70,15 +74,54 @@ Item {
     }
     TrayFace {
         objectName: "mediaDeckContextX"
-        keyName:"X"; x: 10; y: 11; width: 29; height: 17
+        keyName:"X"; x: pad.sizeLane + 10; y: 11; width: 29; height: 17
         available: false
         Accessible.name: "X: unassigned in the control tray"
     }
     TrayFace {
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: 49; y: 15; width: 17; height: 28
+        keyName:"Y"; x: pad.sizeLane + 49; y: 15; width: 17; height: 28
         available: false
         Accessible.name: "Y: unassigned in the control tray"
+    }
+    GohuText {
+        x: sizeTrack.x; y: 1
+        width: sizeTrack.width
+        text: "SIZE"
+        color: sizeTrack.enabledSlider ? Colors.magenta : pad.material.highlight
+        horizontalAlignment: Text.AlignHCenter
+        font.pixelSize: 7
+    }
+    SelectorSlider {
+        id: sizeTrack
+        objectName: "mediaDeckControlTraySizeTrack"
+        x: 3
+        y: 14
+        width: 22
+        height: Math.max(0, pad.height - 22)
+        selectorProfile: "step"
+        minimumValue: 0
+        maximumValue: 100
+        valueStep: 1
+        currentValue: Math.max(0, pad.ownerSizeTick)
+        enabledSlider: pad.enabled && pad.ownerSizeAvailable && validStepDomain
+        responsiveHardware: true
+        energizedValueFill: true
+        compactVerticalStep: true
+        compactVerticalRailInset: 5
+        insetPlastic: Object.assign({}, pad.material, {shallowSliderBevel:true,
+            deeperInnerCornerFacets:true, solidUnpowered:true, unpoweredGrayWash:.10})
+        accentColor: Colors.magenta
+        frameGlowColor: Colors.magenta
+        valueFillColor: Colors.magenta
+        handleGlowColor: Colors.magenta
+        handleColor: Colors.joystickFaceGray
+        facetedJoystickGrip: true
+        focusBorderColor: Colors.magenta
+        Accessible.name: "Hi-Fi size"
+        onValueRequested: value => {
+            if (enabledSlider) pad.sizeTickRequested(Math.round(value));
+        }
     }
     SelectorJoystick {
         id: stick
@@ -86,7 +129,7 @@ Item {
         // Render the same mechanism at a bounded scale, including its hit
         // shape, so the glass and row above remain at their original size.
         width: 136; height: 160
-        scale: Math.min(.64, pad.height / height, (pad.width - 79) / width)
+        scale: Math.min(.64, pad.height / height, (pad.width - pad.sizeLane - 79) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale
         interactive: pad.enabled && !!pad.page
@@ -118,8 +161,8 @@ Item {
         onSelectionRequested: if (pad.canConfirm) pad.page?.trayConfirm()
     }
     GohuText {
-        anchors { left: parent.left; bottom: parent.bottom; leftMargin: 4 }
-        width: Math.max(0,stick.x - 7)
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: pad.sizeLane + 4 }
+        width: Math.max(0,stick.x - pad.sizeLane - 7)
         text: pad.page?.traySelectedAction ? "A " + pad.page.traySelectedAction.label.toUpperCase() : ""
         color: Colors.cyan
         font.pixelSize: 7

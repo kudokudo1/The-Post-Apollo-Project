@@ -2284,7 +2284,7 @@ PanelWindow {
         const singleHeadBudget = Math.ceil(jackHeadHeight * JackDimensions.normalScale - jackOverlap);
         // Preserve the requested proportions on large outputs. Compact
         // outputs borrow only the clearance they need below the case.
-        return Math.min(preferred, Math.max(480, deckUsableHeight - panelTopMargin - singleHeadBudget));
+        return Math.min(preferred, Math.max(480, deckUsableHeight - effectivePanelTop - singleHeadBudget));
     }
     // One original collar viewBox, rotated onto the side wall at its native size.
     readonly property int receiverSocketCount: 7
@@ -2312,7 +2312,7 @@ PanelWindow {
     // Preserve the existing deck and the underbody jack on displays with room.
     // Shorter outputs can use some interior space without extending beyond the output.
     readonly property int receiverGrowthRoom: Math.max(0,
-        deckUsableHeight - panelTopMargin - baseChassisHeight - reservedJackDepth)
+        deckUsableHeight - effectivePanelTop - baseChassisHeight - reservedJackDepth)
     property bool receiverBayOpen: true
     function toggleReceiverBay() {
         if (!menuOpen || receiverPreferredHeight <= 0) return false;
@@ -2359,9 +2359,11 @@ PanelWindow {
     readonly property real deckUsableHeight: Math.max(0,
         shadowOutputHeight - Math.max(0, desktopTopReservation))
     readonly property int castLeft: Math.max(0, Math.min(18, chassisLeft))
-    readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))
+    readonly property int closeTopTabDepth: 8
+    readonly property int effectivePanelTop: Math.max(panelTopMargin, closeTopTabDepth)
+    readonly property int castTop: Math.max(closeTopTabDepth, Math.min(14, panelTopMargin))
     readonly property int castRight: Math.max(0, Math.min(10, shadowOutputWidth - chassisLeft - panelWidth))
-    readonly property int bottomClearance: Math.max(0, deckUsableHeight - panelTopMargin - chassisHeight)
+    readonly property int bottomClearance: Math.max(0, deckUsableHeight - effectivePanelTop - chassisHeight)
     readonly property int castBottom: Math.min(21, bottomClearance)
     readonly property int jackHeadHeight: JackDimensions.barrelLength
     readonly property int jackOverlap: 2
@@ -2377,7 +2379,7 @@ PanelWindow {
         speakerScreenBottom - 2, Math.max(speakerMinimumHeight,
             speakerScreenBottom - hifiSpeaker.mountY - 2)))
     readonly property int straightTailGap: 8
-    readonly property real spaceBelowBase: deckUsableHeight - panelTopMargin - baseChassisHeight
+    readonly property real spaceBelowBase: deckUsableHeight - effectivePanelTop - baseChassisHeight
     readonly property real tailHeightLimit: (spaceBelowBase + jackOverlap - straightTailGap - 1)
         / (2 * jackHeadHeight + 7)
     // When only the mounted head fits, don't jump back to the large scale
@@ -2406,7 +2408,7 @@ PanelWindow {
     readonly property int jackCordLength: Math.floor(Math.max(0, Math.min(24,
         (bottomClearance - jackBelowChassis) / sharedJackScale)))
     function receiverSurfaceBottomFor(chassis) {
-        const clearance = Math.max(0, deckUsableHeight - panelTopMargin - chassis);
+        const clearance = Math.max(0, deckUsableHeight - effectivePanelTop - chassis);
         const sidecarSpeakerOverhang = Math.max(0, speakerFullHeight - contentInset + 1);
         // Keep speakers visible without reserving space outside the display.
         return Math.max(Math.min(Math.max(21, sidecarSpeakerOverhang, speakerFullHeight), clearance),
@@ -3356,7 +3358,7 @@ PanelWindow {
     }
 
     margins {
-        top: panelTopMargin - castTop
+        top: effectivePanelTop - castTop
         left: deckSurfaceOrigin
         right: 0
         bottom: 0
@@ -3379,7 +3381,7 @@ PanelWindow {
         // plugs cannot add *shadow* pixels, so don't let their layout resize
         // this texture and mark it dirty near the end of a panel slide.
         readonly property int featherReach: 20
-        readonly property real clearBelow: Math.max(0, deck.deckUsableHeight - deck.panelTopMargin
+        readonly property real clearBelow: Math.max(0, deck.deckUsableHeight - deck.effectivePanelTop
             - deck.fullyOpenReceiverChassisHeight)
         height: deck.fullyOpenReceiverChassisHeight + deck.castTop + Math.min(featherReach, clearBelow)
         // The painted shadow follows the current case, not the layer size.
@@ -10698,18 +10700,47 @@ PanelWindow {
 
     // A latched-open key retains its physical travel. Yellow is molded
     // into the plastic; only the seam and notch emit magenta.
+    Component {
+        id: closeTopTabArt
+        Item {
+            id: tab
+            readonly property Item action: parent?.action ?? null
+            Item {
+                width: tab.height
+                height: tab.width
+                anchors.centerIn: parent
+                rotation: 90
+                Item {
+                    id: openerState
+                    anchors.fill: parent
+                    readonly property bool pressed: !!tab.action?.pressed
+                    readonly property bool containsMouse: !!tab.action?.hovered
+                    readonly property bool capInset: pressed
+                }
+                SidecarOpenerCap {
+                    opener: openerState
+                    faceId: "mediaDeckTopCloseOpener"
+                    overhang: deck.closeTopTabDepth
+                    travelInset: 4
+                    latched: false
+                }
+            }
+        }
+    }
+
     component SidecarOpenerCap: Rectangle {
         id: cap
-        required property MouseArea opener
+        required property Item opener
         required property string faceId
         required property real overhang
         required property bool latched
         property bool bottomMounted: false
+        property real travelInset: 5
         readonly property bool openInk: opener.enabled && (opener.pressed || latched)
         readonly property bool hoverAccent: opener.enabled && opener.containsMouse && !opener.pressed
         width: bottomMounted ? opener.height + 4 : opener.width
         height: bottomMounted ? opener.width : opener.height
-        x: opener.capInset ? Math.min(5, overhang) : 0
+        x: opener.capInset ? Math.min(travelInset, overhang) : 0
         radius: 3
         color: openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
         border.color: openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
@@ -11954,7 +11985,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: Math.min(4, deck.castTop), closeTopHost: deck.contentItem, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: deck.closeTopTabDepth, closeTopHost: deck.contentItem, closeTopOpenerArt: closeTopTabArt, closeTopArtZ: deckFrame.z - 0.1, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true

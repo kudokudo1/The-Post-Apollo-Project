@@ -60,6 +60,7 @@ QtObject {
             const other = ends.a === input ? ends.b : ends.b === input ? ends.a : "";
             const output = current(other);
             if (output?.role === "out" && output?.audioSignal === receiver.audioSignal
+                    && (!output.audioDestination || output.audioDestination === input)
                     && /^[a-f0-9]{32}$/.test(output?.audioEpoch || ""))
                 candidates.push({wire,port:other,epoch:output.audioEpoch});
         }

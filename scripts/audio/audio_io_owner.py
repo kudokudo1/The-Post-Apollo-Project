@@ -11,6 +11,7 @@ from media_deck_patch import assert_private_graph, ports, links, props
 
 NODE = "PipeWire:Interface:Node"
 CHANNELS = ("FL", "FR")
+HIFI_AUX = "hifi:speaker-aux"
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,7 @@ class OwnedOutput:
     name: str
     serial: str
     node_id: int
+    local_speaker_serial: str | None = None
 
 
 def secure_read(path):
@@ -37,6 +39,7 @@ def secure_read(path):
 # Fixed provider identities, not output-to-destination pairs. A consumer does
 # not need to know what created the port it was patched to.
 OUTPUT_PROVIDERS = {
+    HIFI_AUX: ("post-apollo-media", "owned-hifi.lock", "owned-hifi.aux-audio.json"),
     "px6:main-mix-out": ("post-apollo-px6", "owner", "mix.json"),
     "optical:line-out": ("post-apollo-media", "owned-optical.lock", "owned-optical.audio.json"),
 }
@@ -74,7 +77,9 @@ def owner_manifest(port):
         os.close(fd)
 
 
-def resolve_output(entries, port, epoch):
+def resolve_output(entries, port, epoch, *, for_px6_patch=False):
+    if port == HIFI_AUX and not for_px6_patch:
+        raise ValueError("HI-FI AUX IS ONLY AVAILABLE TO PX-6 PATCH IN")
     try:
         data = json.loads(secure_read(owner_manifest(port)))
         if not isinstance(data, dict) or data.get("version") != 1 or not re.fullmatch(r"[a-f0-9]{32}", epoch):
@@ -92,7 +97,11 @@ def resolve_output(entries, port, epoch):
         if len(exact) != 1:
             raise ValueError("AUDIO OUTPUT DISCONNECTED")
         ports(entries, node_id, "out", monitor=True)
-        return OwnedOutput(port, epoch, name, serial, node_id)
+        local = row.get("localSpeakerSerial") if port == HIFI_AUX else None
+        if port == HIFI_AUX and (name != "post-apollo-hifi-library-speaker-source"
+                or not isinstance(local, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", local)):
+            raise ValueError("UNVERIFIED HI-FI SPEAKER AUX")
+        return OwnedOutput(port, epoch, name, serial, node_id, local)
     except (KeyError, TypeError, OSError, RuntimeError) as err:
         raise ValueError("NO VERIFIED PATCH OUTPUT") from err
 

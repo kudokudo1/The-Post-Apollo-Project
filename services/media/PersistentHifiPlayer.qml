@@ -11,6 +11,18 @@ Scope {
     property string musicFolder: ""
     property string peer: ""
     property string audioEpoch: ""
+    property bool speakerAuxReady: false
+    readonly property bool canStartSpeakerAux: canStartDeckOut && !!OutputPolicy.outputTuple(output)
+    function startSpeakerAux() {
+        if (!canStartSpeakerAux) return false;
+        const target = OutputPolicy.outputTuple(output);
+        worker.restartOperation = false;
+        worker.ensureOperation = true;
+        worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
+            "ensure", "library", "--speaker-aux", "--sink", target.name, "--serial", String(target.serial),
+            "--folder", musicFolder]);
+        return true;
+    }
     property string message: ""
     property string state: "idle"
     readonly property bool restarting: worker.running && worker.restartOperation
@@ -80,7 +92,7 @@ Scope {
         worker.exec(args);
         return true;
     }
-    onObservingChanged: if (!observing) { peer = ""; audioEpoch = ""; librarySpeakerPeer = ""; state = "idle"; }
+    onObservingChanged: if (!observing) { peer = ""; audioEpoch = ""; speakerAuxReady = false; librarySpeakerPeer = ""; state = "idle"; }
     Timer {
         interval: 1800
         repeat: true
@@ -107,6 +119,7 @@ Scope {
             const peer = String(data?.peer || "");
             player.peer = data?.state === "ready" && /^[0-9]+:[0-9]+$/.test(peer) ? peer : "";
             player.audioEpoch = player.peer && /^[a-f0-9]{32}$/.test(data?.audioEpoch || "") ? data.audioEpoch : "";
+            player.speakerAuxReady = player.role === "library" && !!player.peer && data?.speakerAux === true;
             player.librarySpeakerPeer = player.role === "library" && data?.librarySpeaker === true ? player.peer : "";
             if (radioDeckOutOperation && player.peer) player.radioDeckOutPeer = player.peer;
             else if (player.peer !== player.radioDeckOutPeer) player.radioDeckOutPeer = "";

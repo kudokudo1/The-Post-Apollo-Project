@@ -1,5 +1,6 @@
 """Exact source and speaker ownership test; never uses real PipeWire."""
 from contextlib import contextmanager
+from types import SimpleNamespace
 from pathlib import Path
 import sys
 import unittest
@@ -43,7 +44,8 @@ class Feed(unittest.TestCase):
         self.graph.cli.side_effect=create
 
     @contextmanager
-    def export(self,path,port,bus):
+    def export(self,path,port,bus,*,selected_speaker):
+        self.assertEqual(selected_speaker, 130)
         self.assertEqual(port,PORT)
         self.assertIs(bus,self.bus)
         self.assertEqual(path,Path("/fixture/aux.json"))
@@ -88,6 +90,24 @@ class Feed(unittest.TestCase):
             self.assertFalse(self.exported)
             self.assertIn(other,self.rows)
             stop.assert_called_with(self.link_process)
+
+    def test_exact_patch_in_preserves_epoch_and_duplicate_revokes(self):
+        with patch("hifi_speaker_aux_feed.publish_owned_audio_output",self.export), \
+             patch("hifi_speaker_aux_feed.stop"), \
+             patch("px6_patch_input.plan",return_value=SimpleNamespace(
+                 source=10,target=80,pairs=((110,800),(111,801)))):
+            self.feed.tick(force=True)
+            token="a"*32
+            for i in range(2):
+                item=edge(96+i,10,110+i,80,800+i)
+                item["info"]["props"]={"post-apollo.px6.patch-in":token}
+                self.rows.append(item)
+            self.feed.tick(force=True)
+            self.assertEqual(self.feed.epoch,"fixture-epoch")
+            self.assertTrue(self.exported)
+            self.rows.append(edge(99,10,110,81,810))
+            self.feed.tick(force=True)
+            self.assertFalse(self.exported)
 
 
 if __name__=="__main__":

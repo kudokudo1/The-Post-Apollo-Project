@@ -86,6 +86,25 @@ def inspect(role):
     result = {"state": "ready", "peer": token, "message": "Dedicated player ready"}
     if role == "library" and "--px6-lib" in command:
         result["librarySpeaker"] = True
+    if role == "library" and "--speaker-aux" in command:
+        result["speakerAux"] = True
+        # Silent/not yet playing is an ordinary ready owner, not an error.
+        try:
+            manifest = endpoint.with_suffix(".aux-audio.json")
+            fd = os.open(manifest, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as data:
+                info = os.fstat(data.fileno())
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                        or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size < 16384):
+                    raise ValueError("Unverified Hi-Fi AUX export")
+                export = json.loads(data.read(16384))
+            row = export["audioOutputs"]["hifi:speaker-aux"]
+            if (export["version"] == 1 and re.fullmatch(r"[a-f0-9]{32}", row["epoch"])
+                    and row["name"] == "post-apollo-hifi-library-speaker-source"
+                    and row["kind"] == "stereo-sink-monitor"):
+                result["audioEpoch"] = row["epoch"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
     if role == "optical":
         manifest = endpoint.with_suffix(".audio.json")
         info = manifest.lstat()
@@ -99,7 +118,9 @@ def inspect(role):
     return result
 
 
-def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, library_speaker=False, recorder_root=None):
+def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, library_speaker=False, recorder_root=None, speaker_aux=False):
+    if speaker_aux and (role != "library" or deck_out or radio_patch or library_speaker):
+        raise RuntimeError("Hi-Fi speaker AUX requires a fresh Library with an explicit speaker")
     if deck_out and (role != "library" or sink is not None or serial is not None):
         raise RuntimeError("Deck Out is available only for a new dedicated Library")
     if library_speaker and (role != "library" or deck_out or radio_patch or sink is not None or serial is not None):
@@ -121,8 +142,8 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
     current = inspect(role)
     if radio_patch and current["state"] != "idle":
         raise RuntimeError("Existing Radio left untouched; start patch mode only when Radio is idle")
-    if (deck_out or library_speaker) and current["state"] != "idle":
-        raise RuntimeError("Existing Library left untouched; Deck Out requires a fresh Library start")
+    if (deck_out or library_speaker or speaker_aux) and current["state"] != "idle":
+        raise RuntimeError("Existing Library left untouched; the requested route requires a fresh Library start")
     if current["state"] in ("ready", "existing-unverified"):
         return current
     name, _, script, _ = PROFILES[role]
@@ -134,6 +155,8 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
                    "--run"]
         command.extend(["--optical-line-out"] if role == "optical" else ["--px6-lib"] if library_speaker else ["--deck-out"] if deck_out else ["--px6-deck-out"] if radio_patch
                        else ["--sink-node", sink, "--sink-serial", str(serial)])
+        if speaker_aux:
+            command.append("--speaker-aux")
         if role in ("library", "optical"):
             command.extend(["--music-directory", str(directory)])
         if role == "optical" and recorder_root:
@@ -152,6 +175,8 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
                              process_command(int(current["peer"].split(":")[0]))):
                 raise RuntimeError("Another Library started; its output was left untouched")
             if library_speaker and (current["state"] != "ready" or current.get("librarySpeaker") is not True):
+                raise RuntimeError("Another Library started; its output was left untouched")
+            if speaker_aux and (current["state"] != "ready" or current.get("speakerAux") is not True):
                 raise RuntimeError("Another Library started; its output was left untouched")
             if radio_patch and (current["state"] != "ready" or "--px6-deck-out" not in
                                 process_command(int(current["peer"].split(":")[0]))):
@@ -221,9 +246,10 @@ def main():
     parser.add_argument("--expected-peer")
     parser.add_argument("--px6-deck-out", action="store_true")
     parser.add_argument("--px6-lib", action="store_true")
+    parser.add_argument("--speaker-aux", action="store_true")
     args = parser.parse_args()
     try:
-        if (args.px6_deck_out or args.px6_lib) and args.action != "ensure":
+        if (args.px6_deck_out or args.px6_lib or args.speaker_aux) and args.action != "ensure":
             raise RuntimeError("PX-6 modes are explicit start only")
         if args.action == "restart":
             if args.role != "radio" or args.sink or args.serial or args.folder or args.deck_out:
@@ -231,7 +257,7 @@ def main():
             result = restart_radio(args.expected_peer)
         else:
             result = (inspect(args.role) if args.action == "probe"
-                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out, args.px6_lib, args.recorder_take_root))
+                      else ensure(args.role, args.sink, args.serial, args.folder, args.deck_out, args.px6_deck_out, args.px6_lib, args.recorder_take_root, args.speaker_aux))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         result = {"state": "unavailable",
                   "message": str(error) if type(error) is RuntimeError else "Dedicated player could not be verified"}

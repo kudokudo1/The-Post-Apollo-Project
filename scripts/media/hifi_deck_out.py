@@ -138,7 +138,7 @@ def deck_bus(graph, *, bus_name=DECK_OUT):
 
 
 @contextmanager
-def publish_owned_audio_output(path, port, node):
+def publish_owned_audio_output(path, port, node, *, selected_speaker=None):
     """Export an exact virtual sink while its already-held owner lock is live."""
     epoch = uuid4().hex
     temporary = path.with_name("." + path.name + "." + epoch)
@@ -147,7 +147,8 @@ def publish_owned_audio_output(path, port, node):
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             json.dump({"version": 1, "audioOutputs": {port: {
                 "epoch": epoch, "kind": "stereo-sink-monitor", "name": props(node)["node.name"],
-                "serial": str(serial(node)), "id": node["id"]}}}, out)
+                "serial": str(serial(node)), "id": node["id"],
+                **({"localSpeakerSerial": str(selected_speaker)} if selected_speaker is not None else {})}}}, out)
         os.link(temporary, path)
         try:
             yield epoch

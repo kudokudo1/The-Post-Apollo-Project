@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 from uuid import uuid4
 
@@ -12,6 +13,8 @@ from hifi_deck_out import (
     props, publish_owned_audio_output, serial, sink, stop,
 )
 from hifi_speaker_aux_policy import BUS_NAME, PORT, can_reach, edges
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 
 TAG = "post-apollo.hifi-aux-speaker.link"
 
@@ -32,7 +35,7 @@ class SpeakerAuxFeed:
         self.speaker_serial = speaker_serial
         self.manifest = manifest
         self.next_check = 0
-        self.speaker_links = self.owned = self.claim = None
+        self.speaker_links = self.owned = self.claim = self.epoch = None
         if (not isinstance(speaker_name,str) or not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,160}", speaker_name)
                 or type(speaker_serial) is not int or not 0 < speaker_serial < 1 << 64
                 or speaker_name.startswith(("post-apollo-", "pa-patch-fixture-", "post_apollo_"))):
@@ -41,7 +44,7 @@ class SpeakerAuxFeed:
     def close(self):
         if self.claim:
             self.claim.close()
-            self.claim = None
+            self.claim = self.epoch = None
         stop(self.speaker_links)
         self.speaker_links = self.owned = None
 
@@ -81,6 +84,20 @@ class SpeakerAuxFeed:
         written=[n for n in links if n["info"]["output-node-id"]==bus["id"]]
         if can_reach(edges(entries),speaker["id"],bus["id"]):
             raise ValueError("Library speaker feedback")
+        aux = [n for n in written if props(n).get(TAG) != self.owned]
+        if aux and self.epoch:
+            # Accept only the exact live PX-6 lease, not a copied/foreign tag,
+            # a generic monitor reader, or an arbitrary second destination.
+            from px6_patch_input import TAG as PATCH_TAG, exact_links, plan
+            route = plan(entries, PORT, self.epoch)
+            token = props(aux[0]).get(PATCH_TAG)
+            if (not isinstance(token, str) or not re.fullmatch(r"[a-f0-9]{32}", token)
+                    or route.source != bus["id"] or not exact_links(entries, route, token)
+                    or len(aux) != 2
+                    or {(n["info"]["output-port-id"], n["info"]["input-port-id"]) for n in aux}
+                       != set(route.pairs)):
+                raise ValueError("Unverified PX-6 AUX consumer")
+            written = [n for n in written if n not in aux]
         written_pairs={(n["info"]["output-port-id"],n["info"]["input-port-id"]) for n in written}
         if written and (len(written)!=len(written_pairs) or not self.owned
                 or any(props(n).get(TAG)!=self.owned for n in written) or not written_pairs<=pairs):
@@ -111,7 +128,8 @@ class SpeakerAuxFeed:
                 result=self.check(self.graph.snapshot())
                 if result and result[-1]:
                     claim=ExitStack()
-                    claim.enter_context(publish_owned_audio_output(self.manifest,PORT,bus))
+                    self.epoch = claim.enter_context(publish_owned_audio_output(
+                        self.manifest, PORT, bus, selected_speaker=self.speaker_serial))
                     self.claim=claim
                     return
                 time.sleep(.035)

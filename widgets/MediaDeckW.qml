@@ -33,14 +33,25 @@ PanelWindow {
     // A highlighted indexed track is a real loose disc, not an implicit load.
     // Capture its owner together with its exact ref, so late gesture completion
     // cannot write to a newer Optical player or select a different row.
-    readonly property var opticalLibraryDisc: opticalSameCatalog && managedOptical.ready && opticalTrackCandidate
+    readonly property string opticalCatalogEpoch: ownedMpd.ownerStamp(ownedMpd.snapshot)?.epoch ?? ""
+    readonly property var opticalLibraryDisc: !!managedOptical.musicFolder && opticalCatalogEpoch && opticalTrackCandidate
         ? Object.freeze({kind:"library", name:opticalTrackCandidate.ref.id,
             ref:opticalTrackCandidate.ref, title:opticalTrackCandidate.title, folder:managedOptical.musicFolder,
-            route:opticalMpd.routeKey, epoch:opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch}) : null
+            route:opticalSameCatalog ? opticalMpd.routeKey : "",
+            epoch:opticalSameCatalog ? opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch : "",
+            catalogEpoch:opticalCatalogEpoch}) : null
+    function sameOpticalCatalogCandidate(disc) {
+        const current = opticalLibraryDisc;
+        return !!current && !!disc?.catalogEpoch && current.catalogEpoch === disc.catalogEpoch
+            && current.folder === disc.folder && current.ref.source === disc.ref?.source && current.ref.id === disc.ref?.id
+            && (!disc.epoch || (current.epoch === disc.epoch && current.route === disc.route));
+    }
     function canSeatOpticalLibrary(disc) {
-        return disc?.kind === "library" && !!disc.epoch && opticalSameCatalog && managedOptical.ready
-            && managedOptical.musicFolder === disc.folder && opticalMpd.routeKey === disc.route
-            && opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch === disc.epoch
+        return disc?.kind === "library" && opticalSameCatalog && managedOptical.ready
+            && managedOptical.musicFolder === disc.folder && (disc.queueId
+                ? !!disc.epoch && opticalMpd.routeKey === disc.route
+                    && opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch === disc.epoch
+                : sameOpticalCatalogCandidate(disc))
             && opticalMpd.canPreviewOpticalTrack(disc.ref);
     }
 
@@ -2221,7 +2232,7 @@ PanelWindow {
     }
 
     function runTransport(action) {
-        if (opticalEjectStage || (opticalOpen && opticalBlankDisc)) return;
+        if (opticalEjectStage || opticalAudioIntent || (opticalOpen && opticalBlankDisc)) return;
         if (opticalTakePort.media) {
             if (opticalTakePort.canRun(action)) opticalTakePort.invoke(action);
             return;
@@ -3989,12 +4000,101 @@ PanelWindow {
         onSeatResolved: (disc, accepted) => deck.finishOpticalDiscDrop(disc,accepted)
         onEjectResolved: (disc, accepted) => deck.finishOpticalEject(disc,accepted)
     }
-    function canSeatOpticalTake(disc) {
+    function hasOpticalTakeOrigin(disc) {
         return !!disc?.ref && !!disc?.identity && !!disc.artwork
-            && opticalSpindle.fitsPortableDiameter(disc.diameter) && managedOptical.ready
+            && (ejectedTakeDisc.windows.some(source => source.disc === disc) || ejectedOpticalDisc.disc === disc)
+            && opticalSpindle.fitsPortableDiameter(disc.diameter);
+    }
+    function canSeatOpticalTake(disc) {
+        return hasOpticalTakeOrigin(disc) && managedOptical.ready
             && !opticalTakePort.media && !opticalTakePort.busy && !tinyVideo.media
             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
             && opticalMpd.snapshot?.opticalTakeReady === true;
+    }
+    // Only a completed release can create this request. An unavailable
+    // service is not a reason to claim the source or start another route.
+    property var opticalAudioIntent: null
+    function canOfferOpticalAudio(disc) {
+        if (!disc || !menuOpen || !opticalOpen || !opticalMotion.ready || opticalBlankDisc
+                || opticalEjectStage || !managedOptical.musicFolder || tinyVideo.media || tinyVideo.starting
+                || opticalTakePort.media || opticalTakePort.busy || opticalTransport.seat
+                || opticalTransport.pending || opticalTransport.ejecting
+                || managedOptical.state === "existing-unverified") return false;
+        return disc.kind === "take" ? hasOpticalTakeOrigin(disc)
+            : disc.kind === "library" && (disc.queueId
+                ? canSeatOpticalLibrary(disc) && opticalMpd.opticalLoadedMatches(disc)
+                : sameOpticalCatalogCandidate(disc));
+    }
+    function opticalAudioReady(disc) {
+        if (disc.kind === "take") return canSeatOpticalTake(disc);
+        return canSeatOpticalLibrary(disc) && (!disc.queueId || opticalMpd.opticalLoadedMatches(disc));
+    }
+    function commitOpticalAudioDrop(disc, source) {
+        if (!opticalAudioReady(disc)) return false;
+        if (disc.kind === "take") {
+            if (!source || source.disc !== disc || !opticalTakePort.invoke("seat",disc)) return false;
+            opticalDiscPickup.awaitingSeat = true;
+            return true;
+        }
+        if (!opticalTransport.seatTrack(disc.ref,disc.title,disc.queueId ?? "")) return false;
+        if (source) {
+            opticalDiscPickup.awaitingSeat = true;
+            awaitingParkedLibrary = disc;
+        } else {
+            opticalDiscPickup.awaitingSeat = false;
+        }
+        return true;
+    }
+    function requestOpticalAudioDrop(disc, source) {
+        if (opticalAudioIntent || !canOfferOpticalAudio(disc)) return false;
+        if (commitOpticalAudioDrop(disc,source)) return true;
+        if (disc.queueId) return false; // never replace a parked lease with a new owner
+        opticalAudioIntent = {disc,source,folder:managedOptical.musicFolder,
+            peer:managedOptical.peer,started:false,ticks:0};
+        opticalDiscPickup.pendingMedia = disc;
+        opticalDiscPickup.awaitingSeat = true;
+        opticalTransport.notice = "PREPARING OPTICAL / NO AUTOPLAY";
+        serviceOpticalAudioDrop();
+        return true;
+    }
+    function cancelOpticalAudioDrop(message) {
+        const intent = opticalAudioIntent;
+        if (!intent) return;
+        opticalAudioIntent = null;
+        opticalDiscPickup.pendingMedia = null;
+        finishOpticalDiscDrop(intent.disc,false);
+        opticalTransport.notice = message;
+    }
+    function serviceOpticalAudioDrop() {
+        const intent = opticalAudioIntent;
+        if (!intent) return;
+        if ((intent.source && (opticalTransferOrigin !== intent.source || intent.source.disc !== intent.disc))
+                || intent.folder !== managedOptical.musicFolder || !canOfferOpticalAudio(intent.disc)
+                || (intent.peer && managedOptical.peer !== intent.peer)) {
+            cancelOpticalAudioDrop("DISC RETURNED / OPTICAL SOURCE CHANGED");
+            return;
+        }
+        if (!intent.peer && managedOptical.ready) intent.peer = managedOptical.peer;
+        if (++intent.ticks > 110) {
+            cancelOpticalAudioDrop("DISC RETURNED / OPTICAL NOT READY");
+            return;
+        }
+        if (commitOpticalAudioDrop(intent.disc,intent.source)) {
+            opticalAudioIntent = null;
+            opticalDiscPickup.pendingMedia = null;
+            return;
+        }
+        if (!intent.started && !managedOptical.ready && managedOptical.canStart) {
+            intent.started = managedOptical.run(true);
+            if (intent.started) opticalOwnerProbed = true;
+        } else if (intent.started && !managedOptical.starting && !managedOptical.ready) {
+            cancelOpticalAudioDrop("DISC RETURNED / OPTICAL COULD NOT PREPARE");
+        }
+    }
+    Timer {
+        interval: 120; repeat: true
+        running: !!deck.opticalAudioIntent
+        onTriggered: deck.serviceOpticalAudioDrop()
     }
     // Mechanical custody only: this receipt has no playback or file owner.
     property var opticalBlankDisc: null
@@ -4079,9 +4179,7 @@ PanelWindow {
     function canDropOpticalDisc(disc) {
         if (opticalBlankDisc) return false;
         if (MediaFormats.isBlankDiscKind(disc?.kind)) return canSeatOpticalBlankDisc(disc);
-        if (disc?.kind === "take") return canSeatOpticalTake(disc);
-        if (disc?.kind === "library") return canSeatOpticalLibrary(disc) && !tinyVideo.media
-            && (!disc.queueId || opticalMpd.opticalLoadedMatches(disc));
+        if (disc?.kind === "take" || disc?.kind === "library") return canOfferOpticalAudio(disc);
         return disc?.kind === "dvd" && tinyVideo.deckOpen && !tinyVideo.media && !tinyVideo.starting
             && tinyVideo.valid(disc.video);
     }
@@ -10199,9 +10297,9 @@ PanelWindow {
                     return Math.floor(elapsed/60) + ":" + String(elapsed%60).padStart(2,"0");
                 }
                 readonly property bool chassisPressed: opticalKey.pressed
-                    || opticalFacePress.active || opticalSeatKey.pressed || opticalDvdKey.pressed
+                    || opticalFacePress.active || opticalDvdKey.pressed
                 readonly property bool chassisHovered: opticalFaceHover.hovered || opticalKey.containsMouse
-                    || opticalSeatKey.hovered || opticalDvdKey.hovered
+                    || opticalDvdKey.hovered
                 readonly property bool chassisLit: chassisPressed || chassisHovered
                 readonly property color chassisInk: chassisPressed ? Colors.magenta
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
@@ -10329,21 +10427,11 @@ PanelWindow {
                             const accepted = deck.canSeatOpticalBlankDisc(expected);
                             deck.finishOpticalDiscDrop(expected,accepted);
                             if (accepted) deck.opticalBlankDisc = expected;
-                        } else if (external && expected.kind === "take") {
-                            if (opticalTakePort.invoke("seat", expected)) awaitingSeat = true;
-                            else deck.finishOpticalDiscDrop(expected,false);
-                        } else if (expected?.kind === "library") {
-                            if (external) {
-                                awaitingSeat = true;
-                                deck.awaitingParkedLibrary = expected;
+                        } else if ((external && expected.kind === "take") || expected.kind === "library") {
+                            if (!deck.requestOpticalAudioDrop(expected,external ? deck.opticalTransferOrigin : null)) {
+                                if (external) deck.finishOpticalDiscDrop(expected,false);
+                                opticalTransport.notice = "OPTICAL NOT READY / DISC NOT SEATED";
                             }
-                            const sent = deck.canSeatOpticalLibrary(expected)
-                                && opticalTransport.seatTrack(expected.ref,expected.title,expected.queueId ?? "");
-                            if (external && !sent) {
-                                deck.awaitingParkedLibrary = null;
-                                deck.finishOpticalDiscDrop(expected,false);
-                            }
-                            if (!sent) opticalTransport.notice = "OPTICAL NOT READY / DRAG DISC AGAIN";
                         } else if (external && expected.kind === "dvd") {
                             deck.finishOpticalDiscDrop(expected,tinyVideo.seatParkedDvd(expected.video));
                         } else tinyVideo.seatLocalDvd(expected);
@@ -10362,9 +10450,7 @@ PanelWindow {
                                 ? "  " + opticalHousing.dvdElapsed : ""))
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
                         : tinyVideo.media ? "DRAG DVD TO SPINDLE"
-                        : managedOptical.starting ? "PREPARING LINE OUT / NO AUTOPLAY"
-                        : !managedOptical.ready ? (managedOptical.message || "LINE OUT NOT PREPARED")
-                        : !deck.opticalSameCatalog && !opticalTransport.seat ? "CHECKING OPTICAL LIBRARY FOLDER"
+                        : deck.opticalAudioIntent ? "PREPARING OPTICAL / NO AUTOPLAY"
                         : opticalTransport.notice || (deck.opticalLibraryDisc && !opticalTransport.seat && !opticalTransport.pending
                             ? "DRAG LIBRARY DISC TO SPINDLE" : opticalTransport.status))
                     font.pixelSize: 9
@@ -10374,32 +10460,7 @@ PanelWindow {
                 Row {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
                     height: 22; spacing: 6
-                    ActionButton {
-                        id: opticalSeatKey
-                        objectName: "mediaDeckOpticalSeatWav"
-                        width: parent.width - parent.spacing - 38; height: parent.height
-                        visible: !managedOptical.ready
-                        label: width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
-                        labelPixelSize: 9
-                        Accessible.name: "Prepare Optical Line Out"
-                        interactive: !deck.opticalBlankDisc && !managedOptical.ready && !opticalTakePort.media && !opticalTakePort.busy
-                            && !tinyVideo.selected && !tinyVideo.starting && managedOptical.canStart
-                        property string picked: ""
-                        onPressStateChanged: down => {
-                            if (down) picked = managedOptical.musicFolder;
-                        }
-                        onClicked: {
-                            if (interactive && picked === managedOptical.musicFolder) {
-                                deck.opticalOwnerProbed = true;
-                                managedOptical.run(true);
-                            }
-                            picked = "";
-                        }
-                    }
-                    Item {
-                        visible: managedOptical.ready
-                        width: opticalSeatKey.width; height: parent.height
-                    }
+                    Item { width: parent.width-parent.spacing-38; height: parent.height }
                     ActionButton {
                         id: opticalDvdKey
                         objectName: "mediaDeckOpticalSeatDvd"
@@ -10407,7 +10468,7 @@ PanelWindow {
                         label: "DVD"; labelPixelSize: 9; contentPadding: 2
                         Accessible.name: "Choose a local MP4 to drag onto the Optical spindle"
                         interactive: !deck.opticalBlankDisc && !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
-                            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
+                            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting && !deck.opticalAudioIntent
                         onTriggered: if (interactive) tinyVideo.choose()
                     }
                 }

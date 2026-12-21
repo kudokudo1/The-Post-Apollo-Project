@@ -2141,6 +2141,7 @@ PanelWindow {
         id: sideRecorderCapture
         objectName: "mediaDeckTakeCapture"
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
+        takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
         readonly property var replayOwner: rightSidePanel.item?.transport
         replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
         replayMeterPosition: replayOwner?.takePosition ?? 0
@@ -2553,6 +2554,9 @@ PanelWindow {
     readonly property bool recorderSurfaceReserved: rightSidePanelCanOpen
         && (rightSidePanelOpen || recorderSlide > 0)
     readonly property bool recorderControlsReady: recorderMotion.ready
+    readonly property bool recorderParkedControls: menuOpen && rightSidePanelCanOpen
+        && !rightSidePanelOpen && recorderSlide <= 0 && !px7Detached
+    readonly property bool recorderEdgeControls: recorderControlsReady || recorderParkedControls
     readonly property int recorderTuckedEdge: Math.min(10, Math.max(0, restingChassisLeft - 2))
     readonly property int recorderRevealWidth: rightSidePanelCanOpen
         ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
@@ -3154,7 +3158,7 @@ PanelWindow {
         required property bool lower
         x: recorderRocker.x
         y: recorderRocker.y + (lower ? Math.ceil(recorderRocker.height / 2) + 9 : 2)
-        width: !deck.px7Detached && deck.recorderControlsReady && recorderRocker.visible ? recorderRocker.width - 11 : 0
+        width: !deck.px7Detached && recorderRocker.seekAvailable ? recorderRocker.width - 11 : 0
         height: Math.max(0, Math.floor(recorderRocker.height / 2) - 11)
         intersection: Intersection.Combine
     }
@@ -5273,7 +5277,7 @@ PanelWindow {
         height: 45
         z: -0.5
         latched: deck.recorderLiveMode
-        available: deck.recorderControlsReady && visible && sideRecorderCapture.phase === "idle"
+        available: deck.recorderEdgeControls && visible && sideRecorderCapture.phase === "idle"
         accessibleLabel: deck.recorderLiveMode ? "Switch to Recorder mode"
             : "Switch to Live mode. Does not open the microphone."
         onTriggered: if (available) deck.recorderLiveMode = !deck.recorderLiveMode
@@ -5852,8 +5856,9 @@ PanelWindow {
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
         y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
         width: deck.recorderRockerOverhang
-        // The parked rocker is hardware, but has no active seek transport.
-        opacity: !deck.rightSidePanelOpen && deck.recorderSlide <= 0 ? .48 : 1
+        readonly property var transport: rightSidePanel.item?.transport
+        readonly property bool seekAvailable: deck.recorderEdgeControls && visible
+            && transport?.canSeekKey === true
         height: Math.round(rightSidePanel.height * 0.53)
         z: 1
 
@@ -5982,7 +5987,7 @@ PanelWindow {
                 property var pairedPad: null
                 readonly property bool pairedPressed: pairedPad?.available === true && pairedPad.pressed
                 readonly property bool pairedHovered: pairedPad?.available === true && pairedPad.hovered
-                readonly property var transport: rightSidePanel.item?.transport
+                readonly property var transport: recorderRocker.transport
                 property bool repeated: false
                 property var repeatContext: null
                 objectName: "mediaDeckRecorderSeek_" + modelData.action
@@ -5992,7 +5997,7 @@ PanelWindow {
                 y: laneTop + (secondHalf ? recorderRocker.splitAt : 0)
                 width: recorderRocker.width - 11
                 height: secondHalf ? recorderRocker.laneHeight - recorderRocker.splitAt : recorderRocker.splitAt
-            available: deck.recorderControlsReady && height >= 5 && recorderRocker.visible && transport?.canSeekKey === true
+            available: height >= 5 && recorderRocker.seekAvailable
             enabled: available
             accessibleLabel: modelData.label
             pinActivation: true
@@ -8927,16 +8932,15 @@ PanelWindow {
         Loader {
             id: recorderControls
             anchors.fill: recorderPiano
-            // Incubating its transport in the first third of the slide
-            // steals frames from the case. The shell/piano paint can finish
-            // independently; there are no enabled transport actions yet.
-            // Close still releases the owner immediately.
-            active: moduleFace.showsTransport && deck.recorderControlsReady
+            // Tucking the face does not destroy the existing take or player.
+            // The whole Hi-Fi closing, or loss of the chassis, still releases it.
+            active: moduleFace.showsTransport && deck.menuOpen && deck.rightSidePanelCanOpen
             asynchronous: true
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"
-                panelOpen: deck.menuOpen && deck.recorderControlsReady
+                panelOpen: deck.menuOpen && deck.rightSidePanelCanOpen
+                faceOpen: deck.rightSidePanelOpen
                 pianoOwner: recorderPiano.item
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
                 requestedOutputId: deck.recorderOutputDeviceId

@@ -6,6 +6,7 @@ Item {
     id:capture
     visible:false
     property bool panelOpen:false
+    property bool takeListingAllowed: panelOpen
     property string sourceSerial:""
     property string capturedSerial:""
     property string verifiedMicSerial: ""
@@ -179,7 +180,7 @@ Item {
         : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
     function refreshTakes() {
-        if (!panelOpen) return;
+        if (!takeListingAllowed) return;
         if (listWorker.running) {
             refreshQueued = true;
             return;
@@ -234,9 +235,10 @@ Item {
         worker.write("stop\n");
         return true;
     }
-    onPanelOpenChanged: {
-        if (panelOpen) refreshTakes();
-        else { refreshQueued = false; stopCapture(); }
+    onPanelOpenChanged: if (panelOpen) refreshTakes(); else stopCapture()
+    onTakeListingAllowedChanged: {
+        if (takeListingAllowed) refreshTakes();
+        else refreshQueued = false;
     }
 
     Process {

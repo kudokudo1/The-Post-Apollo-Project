@@ -5,6 +5,12 @@ import "../components"
 Item {
     id: recorder
     property bool panelOpen: false
+    property bool faceOpen: panelOpen
+    onFaceOpenChanged: if (!faceOpen) {
+        pendingPlayTake = "";
+        endScrub(false, false);
+        if (playing) player.pause();
+    }
     // A narrow interface to this take player's AudioOutput, not a system sink.
     property int mixerGainPercent: 100
     property bool mixerMuted: false
@@ -303,7 +309,7 @@ Item {
     }
 
     function canAct(action) {
-        if (!panelOpen || trashBusy) return false;
+        if (!panelOpen || !faceOpen || trashBusy) return false;
         if (scrubbing) return action === "stop";
         switch (action) {
         case "record": return !recording && !captureBusy && recordPort?.canRecord === true;

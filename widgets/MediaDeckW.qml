@@ -12483,6 +12483,21 @@ PanelWindow {
                 borderVisible: false
                 clip: true
 
+                Loader {
+                    parent: receiverSection.surfaceItem
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    // Paint the full plate once. The existing receiver
+                    // clip exposes it without stretching grain each frame.
+                    height: deck.receiverBayOpenHeight
+                    active: deck.menuOpen && deck.receiverSurfaceReserved
+                    sourceComponent: MediaDeckAnodizedFace {
+                        objectName: "mediaDeckReceiverAluminum"
+                        cornerCut: 2
+                    }
+                }
+
                 ShelfEngravedText {
                     objectName: "mediaDeckReceiverBayLabel"
                     anchors { left: parent.left; top: parent.top }

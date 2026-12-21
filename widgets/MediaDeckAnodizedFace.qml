@@ -6,7 +6,8 @@ import "../components"
 Canvas {
     property real cornerCut: 10
     onCornerCutChanged: requestPaint()
-    readonly property color anodizedBlack: Colors.black
+    property color alloy: Colors.black
+    onAlloyChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
@@ -30,7 +31,7 @@ Canvas {
         if (width <= 2 * cornerCut || height <= 2 * cornerCut)
             return;
         const w = width, h = height;
-        const metal = anodizedBlack;
+        const metal = alloy;
 
         ctx.save();
         outline(ctx, w, h, 0);

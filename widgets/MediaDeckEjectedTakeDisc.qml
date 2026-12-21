@@ -317,6 +317,7 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
+            property bool draggedDisc: false
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             drag.target: token
@@ -331,18 +332,26 @@ PanelWindow {
             onPressed: mouse => {
                 discFall.stop(); discSlide.stop();
                 layer.downwardMouthY=0;
-                if (mouse.button === Qt.LeftButton)
+                if (mouse.button === Qt.LeftButton) {
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
+                    draggedDisc=false;
+                }
             }
             onPositionChanged: mouse => {
-                if (pressedButtons & Qt.LeftButton)
-                    layer.discMoved(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));
+                if (!(pressedButtons & Qt.LeftButton)) return;
+                const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
+                draggedDisc=draggedDisc || drag.active;
+                if (draggedDisc) layer.discMoved(layer.disc,point);
             }
             onReleased: mouse => {
-                if (mouse.button === Qt.LeftButton)
-                    layer.discReleased(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));
+                if (mouse.button !== Qt.LeftButton) return;
+                if (draggedDisc) layer.discReleased(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));
+                draggedDisc=false;
             }
-            onCanceled: layer.discReleased(layer.disc,Qt.point(-10000,-10000))
+            onCanceled: {
+                if (draggedDisc) layer.discReleased(layer.disc,Qt.point(-10000,-10000));
+                draggedDisc=false;
+            }
             onClicked: mouse => { if (mouse.button === Qt.RightButton) layer.disc = null; }
         }
     }

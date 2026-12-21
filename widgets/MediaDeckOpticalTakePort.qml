@@ -33,9 +33,11 @@ Scope {
             deferred = {action, peer, ticket};
             return true;
         }
-        const args = action === "seat" ? {action, uri:disc?.ref, identity:disc?.identity}
+        const file = disc?.shelfSource;
+        const args = action === "seat" ? (file ? {action:"seat-shelf-mp3", path:file.path,
+            folder:file.folder, identity:file.identity} : {action, uri:disc?.ref, identity:disc?.identity})
             : {action, ticket};
-        if (action === "seat" ? !!media || !args.uri || !args.identity : !ticket) return false;
+        if (action === "seat" ? !!media || !(args.uri || args.path) || !args.identity : !ticket) return false;
         command.action = action;
         command.peer = peer;
         command.disc = action === "eject" ? media : disc;
@@ -68,7 +70,7 @@ Scope {
             const result = row?.result;
             const ok = code === 0 && row?.ok === true && current;
             if (action === "seat") {
-                const exact = ok && result?.ticket?.[1] === disc.ref
+                const exact = ok && result?.ticket?.[1] === (disc.shelfSource?.uri ?? disc.ref)
                     && result?.ticket?.[2] === disc.identity && result.state === "stop";
                 if (exact) {
                     port.media = disc;

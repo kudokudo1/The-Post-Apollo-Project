@@ -90,18 +90,22 @@ class OwnedLocalController(MediaController):
     def exchange_optical_take(self, args):
         lease = self.optical_take
         action = args.get("action")
-        if not lease or action not in ("seat", "status", "play", "pause", "stop", "eject"):
+        if not lease or action not in ("seat", "seat-shelf-mp3", "status", "play", "pause", "stop", "eject"):
             raise MediaBackendError("OPTICAL_TAKE_UNAVAILABLE", "Prepare a fresh Optical Line Out for PX-7 discs")
-        expected = {"action", "uri", "identity"} if action == "seat" else {"action", "ticket"}
+        expected = ({"action", "uri", "identity"} if action == "seat" else
+                    {"action", "path", "folder", "identity"} if action == "seat-shelf-mp3" else {"action", "ticket"})
         if set(args) != expected:
             raise MediaBackendError("INVALID_REQUEST", "Exact recorder disc arguments required")
         try:
             self.tick_optical_take()
-            if action == "seat":
+            if action in ("seat", "seat-shelf-mp3"):
                 if self.loaded or self.owned_active or not all(isinstance(args[k],str) and 0 < len(args[k]) <= 4096
-                                                            for k in ("uri", "identity")):
+                                                            for k in expected - {"action"}):
                     raise ValueError("OPTICAL ALREADY HAS A DISC OR THE TAKE IS UNKNOWN")
-                lease.seat(args["uri"], args["identity"])
+                if action == "seat":
+                    lease.seat(args["uri"], args["identity"])
+                else:
+                    lease.seat_shelf_mp3(args["path"], args["folder"], args["identity"])
             else:
                 if not lease.ticket or args["ticket"] != list(lease.ticket):
                     raise ValueError("OPTICAL TAKE SEAT IS NO LONGER CURRENT")
@@ -114,7 +118,7 @@ class OwnedLocalController(MediaController):
             self.optical_take_deadline = time.monotonic() + 6
             state = lease.backend.observe() if lease.ticket else {"state":"stop"}
             return {"ticket": list(lease.ticket) if lease.ticket else None, "state":state["state"]}
-        except (OSError, ValueError, EOFError) as exc:
+        except (OSError, ValueError, EOFError, subprocess.SubprocessError) as exc:
             raise MediaBackendError("OPTICAL_TAKE_REFUSED", str(exc) if type(exc) is ValueError
                                     else "THE EXACT PX-7 TAKE COULD NOT BE OPENED") from None
 
@@ -455,7 +459,7 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
     speaker_selection = (name, serial) if use_speaker_aux else None
     if optical and (guarded_radio or use_deck_out or use_px6_lib or name is not None or serial is not None):
         raise RuntimeError("Optical Line Out is isolated and cannot target another output")
-    if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
+    if (music is None and not optical) or (music is not None and music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True))):
         raise RuntimeError("Choose a music subfolder, not the whole home directory")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     info = runtime.lstat()
@@ -468,6 +472,9 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
     with owner_socket(destination), tempfile.TemporaryDirectory(prefix=role + "-", dir=runtime) as temp:
         root = Path(temp)
         (root / "playlists").mkdir()
+        if music is None:
+            music = root / "empty-catalog"
+            music.mkdir(mode=0o700)
         config = root / CONFIG_NAME
         base = {"PATH": "/usr/bin", "HOME": str(root), "XDG_RUNTIME_DIR": str(runtime),
                 "PIPEWIRE_RUNTIME_DIR": str(root), "PIPEWIRE_REMOTE": "pipewire-0",
@@ -561,7 +568,7 @@ def main() -> int:
     parser.add_argument("--run", action="store_true", help="Explicitly run the separate local owner")
     parser.add_argument("--guarded-deck-radio", action="store_true",
                         help="Opt in to Deck Radio and the exact built-in preset through the guarded relay")
-    parser.add_argument("--music-directory", type=Path, required=True)
+    parser.add_argument("--music-directory", type=Path)
     parser.add_argument("--deck-out", action="store_true", help="Explicit opt-in: start local Library into a silent private Deck Out bus")
     parser.add_argument("--px6-lib", action="store_true", help="Explicit opt-in: dedicated Library through Receiver into PX-6 LIB")
     parser.add_argument("--recorder-take-root", type=Path)

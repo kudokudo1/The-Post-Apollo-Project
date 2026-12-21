@@ -4338,11 +4338,12 @@ PanelWindow {
     property var opticalAudioIntent: null
     function canOfferOpticalAudio(disc) {
         if (!disc || !menuOpen || !opticalOpen || !opticalMotion.ready || opticalBlankDisc
-                || opticalEjectStage || !managedOptical.musicFolder || tinyVideo.media || tinyVideo.starting
+                || opticalEjectStage || tinyVideo.media || tinyVideo.starting
                 || opticalTakePort.media || opticalTakePort.busy || opticalTransport.seat
                 || opticalTransport.pending || opticalTransport.ejecting
                 || managedOptical.state === "existing-unverified") return false;
-        return disc.kind === "take" ? hasOpticalTakeOrigin(disc)
+        return disc.shelfSource ? shelfCatalogDiscValid(disc)
+            : disc.kind === "take" ? hasOpticalTakeOrigin(disc)
             : disc.kind === "library" && (disc.queueId
                 ? canSeatOpticalLibrary(disc) && opticalMpd.opticalLoadedMatches(disc)
                 : sameOpticalCatalogCandidate(disc) || shelfCatalogDiscValid(disc));
@@ -4381,12 +4382,14 @@ PanelWindow {
             && player.playTarget(player.snapshot)?.source === "local-mpd";
     }
     function opticalAudioReady(disc) {
+        if (disc.shelfSource) return shelfCatalogDiscValid(disc) && managedOptical.ready
+            && opticalMpd.snapshot?.opticalTakeReady === true;
         if (disc.kind === "take") return canSeatOpticalTake(disc);
         return canSeatOpticalLibrary(disc) && (!disc.queueId || opticalMpd.opticalLoadedMatches(disc));
     }
     function commitOpticalAudioDrop(disc, source) {
         if (!opticalAudioReady(disc)) return false;
-        if (disc.kind === "take") {
+        if (disc.kind === "take" || disc.shelfSource) {
             if (!source || source.disc !== disc || !opticalTakePort.invoke("seat",disc)) return false;
             opticalDiscPickup.awaitingSeat = true;
             return true;
@@ -4441,7 +4444,8 @@ PanelWindow {
         const intent = opticalAudioIntent;
         if (!intent) return;
         if ((intent.source && (opticalTransferOrigin !== intent.source || intent.source.disc !== intent.disc))
-                || intent.folder !== managedOptical.musicFolder || !canOfferOpticalAudio(intent.disc)
+                || (!intent.disc.shelfSource && intent.disc.kind !== "take" && intent.folder !== managedOptical.musicFolder)
+                || !canOfferOpticalAudio(intent.disc)
                 || (intent.peer && managedOptical.peer !== intent.peer)) {
             cancelOpticalAudioDrop("DISC RETURNED / OPTICAL SOURCE CHANGED");
             return;
@@ -4488,9 +4492,8 @@ PanelWindow {
     readonly property var shelfTopPacket: shelfMediaPortOwner?.topMediaPacket ?? null
     function shelfCatalogDiscValid(disc) {
         const file=disc?.shelfSource;
-        return !!file && shelfFileRefValid(disc) && ownsShelfLooseDisc(disc)
-            && file.folder===managedOptical.musicFolder && file.folder===libraryFolderState?.activeFolder
-            && libraryFolderState?.state==="ready" && ownedMpd.permittedRoute && !ownedMpd.errorText;
+        return !!file?.uri && shelfFileRefValid(disc) && ownsShelfLooseDisc(disc)
+            && opticalSpindle.fitsPortableDiameter(disc.diameter);
     }
     function shelfFileRefValid(disc) {
         return disc?.ref?.id===disc?.shelfSource?.name
@@ -4505,6 +4508,7 @@ PanelWindow {
         const d=physicalDiscFullDiameter;
         if (!file || !/\.mp3$/i.test(file.name) || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
                 || !port?.visible || port.screen!==screen || shelfTopPacket || opticalTransport.seat?.shelfSource?.identity===file.identity
+                || opticalTakePort.media?.shelfSource?.identity===file.identity
                 || ejectedOpticalDisc.disc?.shelfSource?.identity===file.identity || !Number.isFinite(d)) return false;
         const exact=Object.freeze({kind:"library",name:file.name,title:file.name,caption:file.name,
             ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
@@ -4534,7 +4538,7 @@ PanelWindow {
                     || deck.opticalTransferOrigin!==exact.source
                     || !deck.requestOpticalAudioDrop(exact.disc,exact.source,true)) {
                 deck.finishOpticalDiscDrop(exact.disc,false);
-                opticalTransport.notice="DISC RETURNED / SHELF MP3 CHANGED OR NOT IN ACTIVE LIBRARY";
+                opticalTransport.notice="DISC RETURNED / SHELF MP3 CHANGED OR OPTICAL BUSY";
             }
         }
     }
@@ -4789,7 +4793,7 @@ PanelWindow {
             finishOpticalEject(current,true);
             return true;
         }
-        if (disc.kind === "library" && opticalMpd.activeRequest
+        if (disc.kind === "library" && !disc.shelfSource && opticalMpd.activeRequest
                 && (lift || opticalMpd.activeRequest.action === "snapshot")) {
             opticalEjectAfterObservation.start();
             return true;
@@ -4799,12 +4803,12 @@ PanelWindow {
     function runOpticalEject() {
         const exact = opticalEjectStage;
         if (!exact) return false;
-        const stillSeated = exact.disc.kind === "take" ? opticalTakePort.media
-            : opticalTransport.seat;
-        const sameOwner = exact.disc.kind === "take" || (opticalMpd.routeKey === exact.current.route
+        const privateFile = exact.disc.kind === "take" || !!exact.disc.shelfSource && opticalTakePort.media === exact.current;
+        const stillSeated = privateFile ? opticalTakePort.media : opticalTransport.seat;
+        const sameOwner = privateFile || (opticalMpd.routeKey === exact.current.route
             && opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch === exact.current.epoch);
         if (sameOwner && stillSeated === exact.current && screen === exact.position.output
-                && (exact.disc.kind === "take" ? opticalTakePort.invoke("eject") : opticalTransport.eject()))
+                && (privateFile ? opticalTakePort.invoke("eject") : opticalTransport.eject()))
             return true;
         rejectOpticalEject();
         return false;
@@ -12167,7 +12171,7 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: deck.opticalBlankDisc ? deck.opticalBlankDisc.kind : opticalTakePort.media ? "mini-cd" : tinyVideo.selected ? "dvd" : opticalTransport.seat
+                    discKind: deck.opticalBlankDisc ? deck.opticalBlankDisc.kind : opticalTakePort.media ? (opticalTakePort.media.shelfSource ? "cd" : "mini-cd") : tinyVideo.selected ? "dvd" : opticalTransport.seat
                         ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
                         : deck.opticalDiscKind
                     portableDiameter: deck.opticalBlankDisc?.diameter ?? opticalTakePort.media?.diameter ?? 0
@@ -12264,8 +12268,8 @@ PanelWindow {
                     x: 76; y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height - 54 : 14
                     width: Math.max(0,parent.width-x-10)
                     text: deck.opticalBlankDisc ? deck.opticalBlankDisc.caption + " / NO PLAYBACK" : opticalTakePort.notice || (opticalTakePort.media
-                        ? (opticalTakePort.state === "play" ? "PX-7 TAKE PLAYING" : "PX-7 TAKE SEATED / PRESS PLAY")
-                        : opticalTakePort.busy ? "CHECKING EXACT PX-7 TAKE" : "") || tinyVideo.feedback || (tinyVideo.selected
+                        ? (opticalTakePort.state === "play" ? "OPTICAL DISC PLAYING" : "OPTICAL DISC SEATED / PRESS PLAY")
+                        : opticalTakePort.busy ? "CHECKING EXACT OPTICAL DISC" : "") || tinyVideo.feedback || (tinyVideo.selected
                         ? ((tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
                             : "DVD SEATED / PRESS PLAY") + (opticalSpindle.scrubTicket
                                 ? "  " + opticalHousing.dvdElapsed : ""))
@@ -14806,7 +14810,7 @@ PanelWindow {
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
-                                accessibleLabel: opticalTakePort.media ? modelData.name + " // Optical PX-7 disc"
+                                accessibleLabel: opticalTakePort.media ? modelData.name + " // Optical disc"
                                     : tinyVideo.selected ? modelData.name + " // Video (silent)"
                                     : deck.weatherBrowserVisible ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol

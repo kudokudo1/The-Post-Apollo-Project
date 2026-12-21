@@ -5,6 +5,7 @@ directory and private owner runtime are supplied by the owning service.
 """
 from __future__ import annotations
 
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import stat
@@ -16,6 +17,7 @@ import wave
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_record_take import TAKE_NAME, is_private_take, take_identity
 from headless_mpd import properties
+from shelf_media_source import clean, fingerprint, inspect_mp3, open_absolute
 
 
 class OpticalTakeLease:
@@ -30,6 +32,7 @@ class OpticalTakeLease:
         self.source = None
         self.identity = None
         self.prior_single = None
+        self.media_kind = "take"
 
     @staticmethod
     def _private_dir(path):
@@ -43,6 +46,11 @@ class OpticalTakeLease:
             return False
         try:
             opened = os.fstat(self.fd)
+            if self.media_kind == "shelf-mp3":
+                with ExitStack() as stack:
+                    current = os.fstat(open_absolute(stack, self.source))
+                    return (stat.S_ISREG(opened.st_mode) and stat.S_ISREG(current.st_mode)
+                            and fingerprint(opened) == fingerprint(current) == self.identity)
             current = self.source.lstat()
             return is_private_take(opened) and is_private_take(current) \
                 and take_identity(opened) == take_identity(current) == self.identity
@@ -81,13 +89,34 @@ class OpticalTakeLease:
             with os.fdopen(os.dup(self.fd), "rb") as check, wave.open(check, "rb") as wav:
                 if not 0 < wav.getnframes() or wav.getnchannels() not in (1, 2):
                     raise ValueError("INVALID PX-7 WAV")
-            self.alias_root = tempfile.TemporaryDirectory(prefix="exact-take-", dir=self.runtime)
-            self.alias = Path(self.alias_root.name) / "take.wav"
-            self.alias.symlink_to(f"/proc/{os.getpid()}/fd/{self.fd}")
-            self.queue_id = self.backend.add(self.alias.as_uri())
-            if not self._queue_matches() or not self._exact():
-                raise ValueError("OPTICAL CUE DID NOT VERIFY")
-            return self.ticket
+            return self._cue("wav")
+        except BaseException:
+            self.eject()
+            raise
+
+    def _cue(self, extension):
+        self.alias_root = tempfile.TemporaryDirectory(prefix="exact-disc-", dir=self.runtime)
+        self.alias = Path(self.alias_root.name) / ("disc." + extension)
+        self.alias.symlink_to(f"/proc/{os.getpid()}/fd/{self.fd}")
+        self.queue_id = self.backend.add(self.alias.as_uri())
+        if not self._queue_matches() or not self._exact():
+            raise ValueError("OPTICAL CUE DID NOT VERIFY")
+        return self.ticket
+
+    def seat_shelf_mp3(self, path, folder, identity):
+        if not self.can_seat() or self.backend.queue():
+            raise ValueError("OPTICAL BUSY")
+        self._private_dir(self.runtime)
+        # Revalidate the exact user-selected file with the fixed local decoder.
+        # This opens one file, not an MPD music directory or a network URL.
+        inspect_mp3(path, folder, identity)
+        self.source, self.identity, self.media_kind = clean(path), identity, "shelf-mp3"
+        try:
+            with ExitStack() as stack:
+                self.fd = os.dup(open_absolute(stack, self.source))
+            if not self._exact():
+                raise ValueError("SHELF MP3 CHANGED")
+            return self._cue("mp3")
         except BaseException:
             self.eject()
             raise
@@ -144,3 +173,4 @@ class OpticalTakeLease:
         if self.fd is not None:
             os.close(self.fd)
         self.fd = self.alias = self.alias_root = self.queue_id = self.source = self.identity = None
+        self.media_kind = "take"

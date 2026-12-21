@@ -58,7 +58,7 @@ Scope {
     }
     readonly property bool starting: worker.running && worker.ensureOperation
     readonly property bool canStart: observing && state !== "existing-unverified"
-        && (role === "optical" ? state === "idle" && !!musicFolder && !worker.running
+        && (role === "optical" ? state === "idle" && !worker.running
                               : !!OutputPolicy.outputTuple(output) && (role === "radio" || !!musicFolder))
     readonly property bool canStartDeckOut: role === "library" && observing && state === "idle"
         && !worker.running && !!musicFolder
@@ -79,7 +79,8 @@ Scope {
             Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
             ensure ? "ensure" : "probe", role];
         if (ensure && role === "optical") {
-            args.push("--folder", musicFolder, "--recorder-take-root", Quickshell.dataDir + "/hi-fi-takes");
+            if (musicFolder) args.push("--folder", musicFolder);
+            args.push("--recorder-take-root", Quickshell.dataDir + "/hi-fi-takes");
         } else if (ensure) {
             const target = OutputPolicy.outputTuple(output);
             args.push("--sink",target.name,"--serial",String(target.serial));

@@ -63,7 +63,7 @@ def inspect_mp3(path, folder, expected):
         check = open_absolute(stack, target)
         if fingerprint(os.fstat(fd)) != exact or fingerprint(os.fstat(check)) != exact:
             raise ValueError("MP3 changed")
-        return {"path":str(target), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or ""}
+        return {"path":str(target), "uri":target.as_uri(), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or ""}
 
 
 def inspect_tape(path):

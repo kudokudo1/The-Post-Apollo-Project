@@ -131,7 +131,7 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
         raise RuntimeError("Optical only accepts its dedicated Line Out")
     if role != "optical" and not deck_out and not radio_patch and not library_speaker and (not SINK.fullmatch(sink or "") or type(serial) is not int or serial <= 0):
         raise RuntimeError("Choose a verified audio output before starting")
-    if role in ("library", "optical"):
+    if role == "library" or (role == "optical" and folder):
         if not folder:
             raise RuntimeError("Choose a Library folder before starting")
         directory = Path(folder).resolve(strict=True)
@@ -157,7 +157,7 @@ def ensure(role, sink, serial, folder=None, deck_out=False, radio_patch=False, l
                        else ["--sink-node", sink, "--sink-serial", str(serial)])
         if speaker_aux:
             command.append("--speaker-aux")
-        if role in ("library", "optical"):
+        if role == "library" or (role == "optical" and folder):
             command.extend(["--music-directory", str(directory)])
         if role == "optical" and recorder_root:
             trusted = Path(recorder_root)

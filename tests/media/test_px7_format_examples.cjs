@@ -1,0 +1,14 @@
+const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict'), path=require('node:path');
+const root=path.join(__dirname,'../..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const examples=vm.runInNewContext(read('components/Px7FormatExamples.js')+'\nsamples');
+assert.deepEqual(Array.from(examples.filter(x=>x.tier.endsWith('CAPTURE')),x=>x.id),['wav','opus','atrac']);
+assert.equal(examples.length,7);
+assert.equal(examples.find(x=>x.id==='aac').tier,'PLAYBACK ONLY');
+for(const x of examples) assert.ok(x.note && fs.existsSync(path.join(root,'assets/media',x.art)));
+const q=read('widgets/MediaDeckW.qml');
+const sheet=q.slice(q.indexOf('objectName: "mediaDeckPx7FormatExamples"'),q.indexOf('id: panelReadout'));
+assert.match(sheet,/model: Px7Examples.samples/);
+assert.doesNotMatch(sheet,/onClicked|onPressed|play\(|record\(|eject\(/);
+assert.match(q,/sideRecorderCapture.phase === "idle" && !recorderControls.item\?\.playing/);
+console.log('PASS seven real artwork examples, exact recordable tiers, no media actions');

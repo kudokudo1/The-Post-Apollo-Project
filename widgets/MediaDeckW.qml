@@ -1,3 +1,4 @@
+import "../components/Px7FormatExamples.js" as Px7Examples
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
 import "MediaDeckInstrumentShape.js" as InstrumentShape
@@ -9922,6 +9923,68 @@ PanelWindow {
                 }
             }
         }
+        property bool px7ExamplesOpen: false
+        readonly property bool px7ExamplesAllowed: moduleFace.showsTransport && deck.recorderControlsReady
+            && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
+            && !deck.recorderTakeBrowserOpen && !liveMic.visible
+            && sideRecorderCapture.phase === "idle" && !recorderControls.item?.playing
+        onPx7ExamplesAllowedChanged: if (!px7ExamplesAllowed) px7ExamplesOpen=false
+        Rectangle {
+            objectName: "mediaDeckPx7FormatExamples"
+            visible: moduleFace.px7ExamplesOpen && moduleFace.px7ExamplesAllowed
+            x: 10
+            y: panelReadout.y+panelReadout.height+4
+            width: Math.max(0,moduleFace.width-20)
+            height: Math.max(0,recorderControls.y-y-5)
+            z: 5
+            radius: 4
+            color: "#150d1d"
+            border.color: "#8c718f"
+            // Catch empty-space clicks rather than sending them to the jog
+            // wheel underneath. The ListView remains on top for scrolling.
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+            Column {
+                anchors.fill: parent; anchors.margins: 5; spacing: 3
+                Text {
+                    text: "FORMAT EXAMPLES · NOT LOADED"
+                    color: Colors.cyan
+                    font.pixelSize: 9; font.bold: true
+                    width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                }
+                ListView {
+                    width: parent.width
+                    height: Math.max(0,parent.height-y)
+                    clip: true
+                    model: Px7Examples.samples
+                    delegate: Item {
+                        id: exampleRow
+                        required property var modelData
+                        width: ListView.view.width
+                        height: description.y + description.height + 5
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: modelData.title + ". " + modelData.tier + ". " + modelData.note
+                        Image {
+                            x: 3; y: 2; width: 36; height: 34
+                            source: Qt.resolvedUrl("../assets/media/"+exampleRow.modelData.art)
+                            fillMode: Image.PreserveAspectFit
+                        }
+                        Text {
+                            id: exampleHeader
+                            x: 43; width: Math.max(0,parent.width-x-3)
+                            text: exampleRow.modelData.title + "\n" + exampleRow.modelData.tier
+                            color: Colors.cyan; font.pixelSize: 8; font.bold: true; wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            id: description
+                            x: exampleHeader.x; width: exampleHeader.width; y: exampleHeader.height+1
+                            text: exampleRow.modelData.note
+                            color: "#dfd3e3"; font.pixelSize: 8; wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+            }
+        }
+
         Item {
             id: panelReadout
             objectName: moduleFace.showsTransport ? "mediaDeckRightPanelScreen" : ""
@@ -9979,7 +10042,8 @@ PanelWindow {
             HiFiScreenText {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
-                          leftMargin: 7; rightMargin: 7 }
+                          leftMargin: 7; rightMargin: 7
+                          verticalCenterOffset: exampleToggle.visible ? -5 : 0 }
                 text: deck.px7SpecialMediaConflict ? "REMOVE ONE RECORDER MEDIUM"
                     : px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
                         : px7MiniDisc.playing ? "PLAYING "+px7MiniDisc.mediaBrand
@@ -9990,9 +10054,25 @@ PanelWindow {
                     ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap
-                maximumLineCount: 2
+                maximumLineCount: exampleToggle.visible ? 1 : 2
                 elide: Text.ElideRight
                 clip: true
+            }
+            Text {
+                id: exampleToggle
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 3
+                visible: moduleFace.px7ExamplesAllowed
+                text: moduleFace.px7ExamplesOpen ? "CLOSE" : "FORMATS"
+                color: Colors.cyan; font.pixelSize: 7; font.bold: true
+                MouseArea {
+                    anchors.fill: parent; anchors.margins: -2
+                    cursorShape: Qt.PointingHandCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: moduleFace.px7ExamplesOpen ? "Close format examples" : "Show PX-7 format examples"
+                    Accessible.onPressAction: moduleFace.px7ExamplesOpen=!moduleFace.px7ExamplesOpen
+                    onClicked: moduleFace.px7ExamplesOpen=!moduleFace.px7ExamplesOpen
+                }
             }
         }
 

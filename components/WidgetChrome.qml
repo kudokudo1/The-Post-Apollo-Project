@@ -12,6 +12,16 @@ Item {
     property color borderColor: Colors.cyan
     property string prismExplanation: ""
     property bool prismOpen: false
+    // A widget can house its existing context surfaces in a separate piece
+    // of its own chassis. Do not change their function or their owner.
+    property Item contextualMenuHost: null
+    readonly property bool contextualMenuOpen: contextActive
+        && (tesseractOpen || prismOpen || soul.informationOpen)
+    readonly property Item currentContextMenu: tesseractOpen ? tesseract
+        : prismOpen ? prismInformation : soul.informationOpen ? information : null
+    readonly property rect contextualMenuInputRect: currentContextMenu?.visible
+        ? Qt.rect(currentContextMenu.x,currentContextMenu.y,currentContextMenu.width,currentContextMenu.height)
+        : Qt.rect(0,0,0,0)
     property string widgetName: ""
     property string heading: widgetName + " //"
     property color headingColor: borderColor
@@ -408,14 +418,17 @@ Item {
         },
         SoulPopup {
             id: information
+            parent: root.contextualMenuHost || root
+            objectName: "managedSoulInformation"
             open: soul.informationOpen
             contextActive: root.contextActive && !root.tesseractOpen
             title: "SOUL // " + root.widgetName
-            width: Math.max(0, Math.min(310, root.width - 2 * root.inset))
-            x: Math.max(0, root.width - width - root.inset)
-            compactTop: root.popupCompactTop
-            expandedTop: root.popupExpandedTop
-            maximumHeight: root.height
+            width: root.contextualMenuHost ? root.contextualMenuHost.width
+                : Math.max(0, Math.min(310, root.width - 2 * root.inset))
+            x: root.contextualMenuHost ? 0 : Math.max(0, root.width - width - root.inset)
+            compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
+            expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
+            maximumHeight: root.contextualMenuHost?.height ?? root.height
             onCloseRequested: soul.dismissInformation()
             SoulPopupText {
                 width: parent.width
@@ -427,27 +440,31 @@ Item {
         },
         SoulPopup {
             id: prismInformation
+            parent: root.contextualMenuHost || root
+            objectName: "managedPrismInformation"
             open: root.prismOpen
             contextActive: root.contextActive && root.contextualControlsFit
             title: "PRISM // " + root.widgetName
             prismContextSurface: true
             prismContextLabel: root.widgetName
             prismContextExplanation: root.prismExplanation
-            width: Math.max(0, Math.min(310, root.width - 2 * root.inset))
-            x: Math.max(0, root.width - width - root.inset)
-            compactTop: root.popupCompactTop
-            expandedTop: root.popupExpandedTop
+            width: root.contextualMenuHost ? root.contextualMenuHost.width
+                : Math.max(0, Math.min(310, root.width - 2 * root.inset))
+            x: root.contextualMenuHost ? 0 : Math.max(0, root.width - width - root.inset)
+            compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
+            expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
             // The first Prism is itself the context reader. Its header
             // button opens a child rather than toggling this reader off.
             fullTop: compactTop
             y: compactTop
-            maximumHeight: Math.max(0, root.height - compactTop)
+            maximumHeight: root.contextualMenuHost?.height ?? Math.max(0, root.height - compactTop)
             naturalHeight: 320
             minimumReadableHeight: Math.min(160, maximumHeight)
             onCloseRequested: root.prismOpen = false
         },
         TesseractMenu {
             id: tesseract
+            parent: root.contextualMenuHost || root
             showUnsupportedOwnerControls: true
             resizeParent: root.tesseractResizeParent
             ownerResizeProgress: root.tesseractResizeProgress
@@ -458,11 +475,12 @@ Item {
             open: root.tesseractOpen
             contextActive: root.contextActive
             widgetName: root.widgetName
-            launchCenterX: header.x + cube.parent.x + cube.x + cube.width / 2
-            hostWidth: root.width
-            hostHeight: root.height
-            compactTop: root.popupCompactTop
-            expandedTop: root.popupExpandedTop
+            launchCenterX: root.contextualMenuHost ? root.contextualMenuHost.width / 2
+                : header.x + cube.parent.x + cube.x + cube.width / 2
+            hostWidth: root.contextualMenuHost?.width ?? root.width
+            hostHeight: root.contextualMenuHost?.height ?? root.height
+            compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
+            expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
             currentSize: root.currentSize
             sizeOptions: root.sizeOptions
             positionSupported: root.positionSupported

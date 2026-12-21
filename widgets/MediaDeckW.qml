@@ -5016,13 +5016,20 @@ PanelWindow {
         y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
     }
 
-    readonly property real recorderTapeLeft: Math.max(-1, Math.min(13, Math.floor(
-        rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075)
-            - px7Cassette.tapeWidth - 2)))
+    // Keep the entire mouth inside the straight lower edge. Allow for
+    // the 10px real case cut, the tapered mouth's approach and its stroke.
+    readonly property real recorderTapeMinimumLeft: 18
+    readonly property real recorderTapePreferredLeft: 24
+    readonly property real recorderTapeRightLimit: rightSidePanelWidth - speakerModuleWidth
+        - Math.round(rightSidePanelWidth * .075) - 2
+    readonly property real recorderTapeFitScale: Math.max(0,
+        Math.min(loadedMp3Cassette.item?.fitScale ?? 0,
+            (recorderTapeRightLimit - recorderTapeMinimumLeft) / Math.max(1, px7Cassette.sourceBounds.width)))
+    readonly property real recorderTapeLeft: Math.max(recorderTapeMinimumLeft,
+        Math.min(recorderTapePreferredLeft, Math.floor(recorderTapeRightLimit - px7Cassette.tapeWidth + .01)))
     readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady && px7Cassette.available
         && px7Cassette.bayFitScale > 0
-        && recorderTapeLeft + px7Cassette.tapeWidth
-            <= rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075) + .25
+        && recorderTapeLeft + px7Cassette.tapeWidth <= recorderTapeRightLimit + .25
         && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
 
     // A captured tape owns one physical identity. During any overlap the
@@ -5048,7 +5055,8 @@ PanelWindow {
         px7LooseTape.acceptsSeat = !px7LooseTape.transferring && onThisCase && fits && xClose && entering;
         px7LooseTape.mountedProjection = onThisCase && (px7LooseTape.acceptsSeat || (local.y < 0
             && local.y+local.height > -rightSidePanel.height
-            && local.x < rightSidePanelWidth && local.x+local.width > -3));
+            && local.x + recorderTapeLeft < rightSidePanelWidth
+            && local.x + recorderTapeLeft + local.width > 0));
         px7Cassette.projectionAtMouth = px7LooseTape.acceptsSeat;
         px7Cassette.projection = px7LooseTape.acceptsSeat
             ? Qt.rect(0,px7Cassette.looseGap-px7Cassette.catchDepth,local.width,local.height) : local;
@@ -5089,10 +5097,10 @@ PanelWindow {
         parent: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
         x: deck.recorderCaseOrigin + deck.recorderTapeLeft
         y: rightSidePanel.y + rightSidePanel.height
-        bayFitScale: loadedMp3Cassette.item?.fitScale ?? 0
+        bayFitScale: deck.recorderTapeFitScale
         looseGap: Math.max(2,Math.min(10,Math.floor(
             deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
-        connectorOffset: Math.round(deck.rightSidePanelWidth * .24) + 1 - deck.recorderTapeLeft
+        connectorOffset: Math.round((tapeWidth - connectorWidth) / 2)
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
         accessReady: deck.recorderFullTapeRoom
         visible: available && deck.recorderControlsReady && bayFitScale > 0
@@ -8779,7 +8787,8 @@ PanelWindow {
             z: Math.max(reelTakeScreen.z, reelInputScreen.z, reelOutputScreen.z) + 1
             width: Math.max(16, Math.min(31, Math.round(moduleFace.width * 0.108)))
             height: width
-            x: Math.round(moduleFace.width * 0.12 - width / 2)
+            x: Math.round(Math.min(moduleFace.width * .20,
+                moduleFace.width * .12 + Math.min(8, moduleFace.width * .039)) - width / 2)
             y: Math.round(moduleFace.height * 0.69 - height / 2)
             readonly property bool inset: recorderMicPicker.pressed
             readonly property bool engaged: inset || deck.recorderInputPickerOpen

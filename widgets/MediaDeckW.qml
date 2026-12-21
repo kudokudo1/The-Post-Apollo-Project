@@ -2784,7 +2784,7 @@ PanelWindow {
     }
     // This is the user's session choice, not the current effective display:
     // context menus still temporarily take precedence over either source.
-    readonly property var contextTraySources: ["HI-FI", "TRAY", "USB-C", "HDMI"]
+    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C"]
     property int contextTraySourceIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
     readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
@@ -9645,7 +9645,7 @@ PanelWindow {
             id: contextTrayTitle
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4; width: Math.max(0, Math.min(120, contextSourceKey.x - x - 5)); height: 19
+            x: 8; y: 4; width: Math.min(120, contextTrayChassis.width - 16); height: 19
             text: "CONTROL TRAY"
             color: Colors.cyan
             font.pixelSize: 11
@@ -9654,19 +9654,63 @@ PanelWindow {
             id: contextSourceKey
             objectName: "mediaDeckContextTraySource"
             parent: contextTrayChassis
-            x: parent.width - width - 8
-            y: 4
-            width: 76
-            height: 18
-            label: "SOURCE / " + deck.contextTraySource
-            labelPixelSize: 8
+            readonly property bool betweenControls: {
+                const left = x - contextTrayNav.x;
+                return left >= contextTrayNav.centeredKeyGapLeft
+                    && left + width <= contextTrayNav.centeredKeyGapRight;
+            }
+            readonly property int reservedDepth: betweenControls ? 0 : height + 4
+            x: Math.round((parent.width - width) / 2)
+            y: betweenControls ? contextTrayNav.y + 44 : contextTrayNav.y + contextTrayNav.height + 4
+            width: 24; height: width
+            showLabel: false
             contentPadding: 2
             plasticMaterial: deck.plasticMaterial
             accentColor: Colors.cyan
             interactive: deck.menuOpen && contextTrayMotion.ready
+            activeFocusOnTab: interactive
             acceptedButtons: Qt.LeftButton
-            Accessible.name: "Control Tray source: " + deck.contextTraySource + ". Switch source."
+            Accessible.role: Accessible.Button
+            Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
+                ? "Hi-Fi linked display." : deck.contextTraySource + " input, no signal.")
+            Accessible.description: "Switch to the next source"
+            Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
+            Keys.onReturnPressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
+            Keys.onSpacePressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
             onTriggered: deck.cycleContextTraySource()
+            Canvas {
+                width: 15; height: 15
+                anchors.centerIn: parent
+                readonly property string sourceMode: deck.contextTraySource
+                readonly property color ink: contextSourceKey.foregroundColor
+                onSourceModeChanged: requestPaint()
+                onInkChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    ctx.strokeStyle = ink;
+                    ctx.lineWidth = 1.20;
+                    ctx.lineJoin = "round";
+                    ctx.lineCap = "round";
+                    ctx.beginPath();
+                    if (sourceMode === "HDMI") {
+                        ctx.moveTo(1.6,4.7); ctx.lineTo(13.4,4.7);
+                        ctx.lineTo(13.4,9.0); ctx.lineTo(10.9,11.0);
+                        ctx.lineTo(4.1,11.0); ctx.lineTo(1.6,9.0); ctx.closePath();
+                        ctx.moveTo(4.2,7.5); ctx.lineTo(10.8,7.5);
+                    } else if (sourceMode === "USB-C") {
+                        ctx.roundedRect(1.55,4.6,11.9,6.2,3.1,3.1);
+                        ctx.moveTo(4.9,7.7); ctx.lineTo(10.1,7.7);
+                    } else {
+                        ctx.rect(1.55,3.75,11.9,7.65);
+                        ctx.moveTo(3.8,7.85); ctx.lineTo(5.6,7.85);
+                        ctx.lineTo(6.8,6); ctx.lineTo(8.5,9.25);
+                        ctx.lineTo(9.65,7.85); ctx.lineTo(11.25,7.85);
+                    }
+                    ctx.stroke();
+                }
+            }
         }
         RecessedScreenPocket {
             id: contextTrayGlass
@@ -9675,7 +9719,7 @@ PanelWindow {
             x: deck.contextTrayGlassSideMargin
             y: 25
             width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
-            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(116,contextSelectorRow.height+86)))
+            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(116,contextSelectorRow.height+86) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14
             fillColor: Colors.dark
@@ -9746,7 +9790,7 @@ PanelWindow {
             x: Math.round((contextTrayChassis.width - width) / 2)
             y: contextTrayGlass.y + contextTrayGlass.height + 5
             width: Math.max(0, Math.min(218 + sizeLane, contextTrayChassis.width - 18))
-            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - contextSelectorRow.height - 10))
+            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - contextSelectorRow.height - 10 - contextSourceKey.reservedDepth))
             visible: width >= 143 + sizeLane && height >= 74
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
@@ -9772,7 +9816,7 @@ PanelWindow {
             objectName: "mediaDeckContextSelectorRow"
             parent: contextTrayChassis
             x: Math.max(deck.contextTrayGlassSideMargin, Math.round((contextTrayChassis.width - width) / 2))
-            y: contextTrayNav.y + contextTrayNav.height + 5
+            y: contextTrayNav.y + contextTrayNav.height + 5 + contextSourceKey.reservedDepth
             spacing: 7
             readonly property bool localPopupActions: true
             readonly property bool scopeCovered: deck.contextTrayCompassOpen

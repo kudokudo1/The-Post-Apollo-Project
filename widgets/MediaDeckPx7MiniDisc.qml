@@ -218,7 +218,7 @@ Item {
     Component {
         id: art
         Image {
-            source: Qt.resolvedUrl("../assets/media/aac-apollo-minidisc.svg")
+            source: Qt.resolvedUrl("../assets/media/atrac1-apollo-minidisc.svg")
             fillMode:Image.Stretch
             sourceSize:Qt.size(230,220)
         }

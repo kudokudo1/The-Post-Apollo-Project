@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Issue/verify exact user-selected, audio-only MiniDisc media; no writes or playback."""
+"""Issue/verify exact user-selected, audio-only PX-7 cartridge media; no writes or playback."""
 from __future__ import annotations
 
 import json
@@ -19,27 +19,33 @@ def fingerprint(info: os.stat_result) -> str:
 def verify(path: str, expected: str | None = None) -> dict:
     target = Path(path)
     suffix = target.suffix.lower()
-    if (suffix != ".aea" or not target.is_absolute()
+    if (suffix not in (".aea", ".aac", ".m4a") or not target.is_absolute()
             or any(ord(c) < 32 for c in path) or len(os.fsencode(path)) > 4096
             or target.resolve(strict=True) != target):
-        raise ValueError("local ATRAC1 AEA required")
+        raise ValueError("local AEA, AAC or M4A required")
     fd = os.open(target, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         info = os.fstat(fd)
         receipt = fingerprint(info)
         if not stat.S_ISREG(info.st_mode) or info.st_size < 16 or (expected and receipt != expected):
             raise ValueError("source identity changed")
-        # AEA is the only allowed container; probe the already open descriptor.
-        demux = ["-f", "aea"]
+        # Typed fixed demuxers; never enable external MP4 data references.
+        demuxers = {
+            ".aea": (["-f", "aea"], "aea", "atrac1", "minidisc-atrac1"),
+            ".aac": (["-f", "aac"], "aac", "aac", "dataplay-aac"),
+            ".m4a": (["-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"],
+                     "m4a", "aac", "dataplay-aac"),
+        }
+        demux, container, codec, kind = demuxers[suffix]
         probe = subprocess.run([
             "/usr/bin/ffprobe", "-v", "error", "-protocol_whitelist", "file",
             *demux, "-show_entries", "format=format_name:stream=codec_name,codec_type",
             "-of", "json", f"/proc/self/fd/{fd}",
         ], stdin=subprocess.DEVNULL, capture_output=True, pass_fds=(fd,), check=True, timeout=5)
         media = json.loads(probe.stdout)
-        if (media.get("format", {}).get("format_name") != "aea"
-                or media.get("streams") != [{"codec_name": "atrac1", "codec_type": "audio"}]):
-            raise ValueError("expected one ATRAC1 audio stream in AEA")
+        if (container not in media.get("format", {}).get("format_name", "").split(",")
+                or media.get("streams") != [{"codec_name": codec, "codec_type": "audio"}]):
+            raise ValueError("expected exactly one supported audio stream")
         # Decode a bounded first frame privately to reject well-labeled corrupt
         # media that exposes headers but cannot be played at all.
         subprocess.run([
@@ -49,8 +55,8 @@ def verify(path: str, expected: str | None = None) -> dict:
         ], stdin=subprocess.DEVNULL, capture_output=True, pass_fds=(fd,), check=True, timeout=5)
         if fingerprint(os.fstat(fd)) != receipt or fingerprint(target.lstat()) != receipt:
             raise ValueError("source changed during verification")
-        return {"kind": "minidisc-atrac1", "path": str(target), "uri": target.as_uri(),
-                "name": target.name, "identity": receipt, "codec": "atrac1"}
+        return {"kind": kind, "path": str(target), "uri": target.as_uri(),
+                "name": target.name, "identity": receipt, "codec": codec, "format": container}
     finally:
         os.close(fd)
 
@@ -82,14 +88,19 @@ def choose():
             return UNAVAILABLE, None
     except (ImportError, RuntimeError, ValueError):
         return UNAVAILABLE, None
-    dialog = Gtk.FileChooserDialog(title="Choose local ATRAC1 AEA for a PX-7 MiniDisc",
+    dialog = Gtk.FileChooserDialog(title="Choose audio for a PX-7 cartridge",
                                    action=Gtk.FileChooserAction.OPEN)
     dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Choose", Gtk.ResponseType.OK)
     dialog.set_local_only(True)
     audio = Gtk.FileFilter()
-    audio.set_name("ATRAC1 MiniDisc (AEA)")
+    audio.set_name("MiniDisc ATRAC1 (.aea)")
     audio.add_pattern("*.[aA][eE][aA]")
     dialog.add_filter(audio)
+    dataplay = Gtk.FileFilter()
+    dataplay.set_name("DataPlay AAC audio (.aac or .m4a)")
+    dataplay.add_pattern("*.[aA][aA][cC]")
+    dataplay.add_pattern("*.[mM]4[aA]")
+    dialog.add_filter(dataplay)
     show_over_deck(dialog)
     try:
         if dialog.run() != Gtk.ResponseType.OK:

@@ -33,9 +33,11 @@ Row {
             objectName: "mediaDeckRecorderTransport_" + modelData
             width: controls.slotWidth
             height: controls.height
-            accessibleLabel: controls.specialMediaConflict ? "Remove either MiniDisc or Voice-O-Graph to choose a recorder"
+            accessibleLabel: controls.specialMediaConflict
+                ? "Remove either "+controls.miniDisc.mediaBrand+" or Voice-O-Graph to choose a recorder"
                 : controls.miniDiscOwnsKeys
-                ? (modelData === "record" ? "Record onto the seated blank MiniDisc" : action+" MiniDisc")
+                ? (modelData === "record" ? (controls.miniDisc.hasDataPlay ? "DataPlay is read-only"
+                    : "Record onto the seated blank MiniDisc") : action+" "+controls.miniDisc.mediaBrand)
                 : modelData === "record" ? (controls.transport?.voiceDiscMode
                 ? "Record Opus onto the loaded Voice-O-Graph"
                 : controls.transport?.recordPort?.recordSource === "mic"

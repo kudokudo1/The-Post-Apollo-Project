@@ -24,8 +24,34 @@ class TestMiniDiscSource(unittest.TestCase):
             spoof = root / "renamed.aea"
             shutil.copyfile(aac, spoof)
             self.assertEqual(main(["--verify", str(aac), "fake"]), 65)
+            proof = verify(str(aac))
+            self.assertEqual((proof["kind"], proof["codec"], proof["format"]), ("dataplay-aac", "aac", "m4a"))
             with self.assertRaises((ValueError, subprocess.CalledProcessError)):
                 verify(str(spoof))
+
+    def test_aac_adts_accepted_and_no_alac_or_video(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for label, codec, expected in (("tone.aac","aac",True),("lossless.m4a","alac",False)):
+                source = root / label
+                subprocess.run(["/usr/bin/ffmpeg", "-v", "error", "-f", "lavfi",
+                                "-i", "sine=frequency=520:duration=0.25", "-c:a", codec,
+                                str(source)], check=True)
+                if expected:
+                    proof=verify(str(source))
+                    self.assertEqual((proof["kind"], proof["codec"], proof["format"]),
+                                     ("dataplay-aac", "aac", "aac"))
+                    self.assertEqual(verify(str(source),proof["identity"]),proof)
+                else:
+                    with self.assertRaises(ValueError):
+                        verify(str(source))
+            movie = root/"movie.m4a"
+            subprocess.run(["/usr/bin/ffmpeg","-v","error","-f","lavfi","-i",
+                            "color=c=black:size=16x16:duration=0.3","-f","lavfi","-i",
+                            "sine=frequency=440:duration=0.3","-c:a","aac","-c:v","mpeg4",
+                            "-f","mp4",str(movie)],check=True)
+            with self.assertRaises(ValueError):
+                verify(str(movie))
 
     @unittest.skipUnless(os.environ.get("PA_SYNTHETIC_AEA_FIXTURE"), "requires verified synthetic ATRAC1 fixture")
     def test_authentic_source_and_permanent_descriptor_ownership(self):

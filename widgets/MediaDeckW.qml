@@ -4470,6 +4470,8 @@ PanelWindow {
             const from=Qt.point(out.x-tape.width/2,mouth.y-tape.height+5);
             const to=Qt.point(from.x,out.y);
             if (!px7LooseTape.park(tape,to,from)) return false;
+        } else if (exact.kind==="dataplay") {
+            if (!px7MiniDisc.returnOptical(exact.media,mouth,out.y)) return false;
         } else return false;
         opticalCartridgePacket=null;
         return true;
@@ -6666,6 +6668,18 @@ PanelWindow {
         }
         captureOwner:sideRecorderCapture
         formatBlocked:deck.px7SpecialMediaConflict
+        opticalIntakeReady:deck.opticalCartridgeReady && !deck.opticalCartridgePacket
+            && !deck.opticalCartridgeCdHover && deck.bayCassetteAdmission?.target?.which!=="OPTICAL"
+        opticalPortOnOutput: {
+            const p=deck.opticalCartridgeMouth();
+            return p ? Qt.rect(p.x-opticalSourceCartridge.width/2,p.y,opticalSourceCartridge.width,7)
+                : Qt.rect(0,0,0,0);
+        }
+        confirmOpticalSource: cart => {
+            if (!px7MiniDisc.opticalIntakeReady || cart?.kind!=="dataplay-aac") return false;
+            deck.opticalCartridgePacket=Object.freeze({kind:"dataplay",media:cart,label:"DATAPLAY"});
+            return true;
+        }
         playbackDevice:wavTransport?.resolvedOutput ?? null
         gainPercent:deck.recorderMixerGain
         muted:deck.recorderMixerMuted
@@ -8815,8 +8829,8 @@ PanelWindow {
                           leftMargin: 7; rightMargin: 7 }
                 text: deck.px7SpecialMediaConflict ? "REMOVE ONE RECORDER MEDIUM"
                     : px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
-                        : px7MiniDisc.playing ? "PLAYING ATRAC1"
-                        : px7MiniDisc.paused ? "ATRAC1 PAUSED" : px7MiniDisc.status)
+                        : px7MiniDisc.playing ? "PLAYING "+px7MiniDisc.mediaBrand
+                        : px7MiniDisc.paused ? px7MiniDisc.mediaBrand+" PAUSED" : px7MiniDisc.status)
                     : deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
                     ? liveMic.headline : (recorderControls.item?.headline || "RECORDER")
                 color: px7MiniDisc.recording || recorderControls.item?.recording || liveMic.phase === "live"
@@ -11874,7 +11888,7 @@ PanelWindow {
         z: 3
         visible: deck.opticalCartridgeReady
         packet: deck.opticalCartridgePacket
-        preview: !!deck.opticalCartridgeCdHover || deck.bayCassettePreview?.which==="OPTICAL"
+        preview: !!deck.opticalCartridgeCdHover || px7MiniDisc.opticalPreview || deck.bayCassettePreview?.which==="OPTICAL"
         onEjectRequested: exact => deck.ejectOpticalCartridge(exact)
     }
 

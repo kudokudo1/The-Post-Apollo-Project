@@ -12,6 +12,13 @@ Item {
     required property bool transportIdle
     required property real pixelsPerMm
     required property rect portOnOutput
+    required property rect opticalPortOnOutput
+    required property bool opticalIntakeReady
+    required property var confirmOpticalSource
+    readonly property bool opticalPayloadPending: pending?.op==="optical"
+    property bool opticalPreview: false
+    readonly property bool hasDataPlay: Disc.isDataPlay(loaded)
+    readonly property string mediaBrand: hasDataPlay ? "DATAPLAY" : "MINIDISC"
     required property var playbackDevice
     required property int gainPercent
     required property bool muted
@@ -32,7 +39,7 @@ Item {
     property string playbackUri: ""
     // Picker and proof callbacks carry both the exact cartridge and original output.
     function command(op, cart) {
-        if (!ready || pending || !mechanismClear)
+        if (pending || (op==="optical" ? !opticalIntakeReady : !ready || !mechanismClear))
             return false;
         pending = { op, cart, output, pixelsPerMm, blank:reader.blank };
         probe.haveReply = probe.exited = false;
@@ -109,6 +116,16 @@ Item {
         const p=Qt.point(portOnOutput.x+(portOnOutput.width-cart.width)/2,portOnOutput.y+offset);
         return p.x>=0 && p.y>=0 && p.x+cart.width<=output.width && p.y+cart.height<=output.height ? p : null;
     }
+    function canSeatOptical() {
+        return opticalIntakeReady && !pending && portable.parkedOutput===output
+            && Disc.isDataPlay(portable.token)
+            && Disc.entrance(portable.token,portable.pose,opticalPortOnOutput);
+    }
+    function returnOptical(cart, mouth, exit) {
+        if (!Disc.isDataPlay(cart)) return false;
+        const x=mouth.x-cart.width/2;
+        return portable.park(cart,Qt.point(x,exit),Qt.point(x,mouth.y-cart.height+5));
+    }
     function canSeat() {
         return ready && mechanismClear && transportIdle && !pending && !loaded
             && portable.parkedOutput===output && Disc.entrance(portable.token,portable.pose,portOnOutput);
@@ -135,7 +152,7 @@ Item {
         audioOutput:reader.outputReady ? audio : null
         onMediaStatusChanged: if (mediaStatus===MediaPlayer.EndOfMedia) reader.stop()
         onErrorOccurred: {
-            reader.status="ATRAC1 PLAYBACK UNAVAILABLE";
+            reader.status=reader.mediaBrand+" PLAYBACK UNAVAILABLE";
             reader.stop();
         }
     }
@@ -152,7 +169,7 @@ Item {
                 if (reader.loaded!==req.cart || reader.output!==req.output || !reader.canPlay()
                         || !Disc.same(req.cart,proof) || !/^file:\/\/\/proc\/[0-9]+\/fd\/[0-9]+$/.test(proof.leaseUri)) {
                     reader.stop();
-                    reader.status="MINIDISC SOURCE UNAVAILABLE";
+                    reader.status=reader.mediaBrand+" SOURCE UNAVAILABLE";
                     return;
                 }
                 reader.playbackUri=proof.leaseUri;
@@ -162,7 +179,7 @@ Item {
         onExited: {
             if (reader.pending?.op==="play") {
                 reader.pending=null;
-                reader.status="MINIDISC SOURCE UNAVAILABLE";
+                reader.status=reader.mediaBrand+" SOURCE UNAVAILABLE";
             }
             if (reader.playbackUri) reader.stop();
         }
@@ -186,7 +203,8 @@ Item {
             const req=reader.pending;
             reader.pending=null;
             portable.receiving=false;
-            if (!reader.ready || !reader.mechanismClear || reader.output!==req.output) return;
+            if (reader.output!==req.output) return;
+            if (req.op==="optical" ? !reader.opticalIntakeReady : !reader.ready || !reader.mechanismClear) return;
             let proof=null;
             try {if (code===0) proof=JSON.parse(reply);} catch (_) {}
             if (req.op==="choose") {
@@ -194,7 +212,7 @@ Item {
                 const cart=Disc.issue(proof,req.pixelsPerMm);
                 const place=reader.parkPoint(cart,20);
                 if (!place || !portable.park(cart,place)) {
-                    reader.status=proof ? "CLEAR ROOM FOR MINIDISC" : "LOCAL ATRAC1 AEA UNAVAILABLE";
+                    reader.status=proof ? "CLEAR ROOM FOR CARTRIDGE" : "LOCAL CARTRIDGE AUDIO UNAVAILABLE";
                     return;
                 }
                 reader.status="SLIDE CARTRIDGE UP TO LOAD";
@@ -205,37 +223,40 @@ Item {
                 }
                 reader.loaded=req.cart;
                 reader.status="MINIDISC RECORDING READY";
+            } else if (req.op==="optical") {
+                if (portable.token===req.cart && reader.canSeatOptical()
+                        && Disc.same(req.cart,proof) && reader.confirmOpticalSource(req.cart))
+                    portable.retire(req.cart);
             } else if (req.op==="seat") {
                 if (portable.token!==req.cart || !reader.canSeat() || !Disc.same(req.cart,proof)) {
-                    reader.status="MINIDISC NOT LOADED";
+                    reader.status=(Disc.isDataPlay(req.cart) ? "DATAPLAY" : "MINIDISC")+" NOT LOADED";
                     return;
                 }
                 reader.loaded=req.cart;
                 portable.retire(req.cart);
-                reader.status="MINIDISC READY";
+                reader.status=reader.mediaBrand+" READY";
             }
         }
     }
-    Component {
-        id: art
-        Image {
-            source: Qt.resolvedUrl("../assets/media/atrac1-apollo-minidisc.svg")
-            fillMode:Image.Stretch
-            sourceSize:Qt.size(230,220)
-        }
-    }
+    Component { id:portableArt; MediaDeckCartridgeFace { cartridge:portable.token } }
+    Component { id:loadedArt; MediaDeckCartridgeFace { cartridge:reader.loaded } }
     MediaDeckLooseCassette {
         id: portable
         objectName:"mediaDeckPx7LooseMiniDisc"
         output:reader.output
         warm:reader.ready
         receiptValid:Disc.valid
-        payloadArtwork:art
+        payloadArtwork:portableArt
         cassetteCutouts:false
-        mediaNoun:"PX-7 MiniDisc"
-        onPoseDragged: acceptsSeat=reader.canSeat()
+        mediaNoun:"PX-7 audio cartridge"
+        onPoseDragged: {
+            reader.opticalPreview=reader.canSeatOptical();
+            acceptsSeat=reader.opticalPreview || reader.canSeat();
+        }
         onPoseReleased: commit => {
-            if (commit && acceptsSeat && reader.canSeat()) {
+            if (commit && reader.opticalPreview && reader.canSeatOptical()) {
+                if (reader.command("optical",token)) receiving=true;
+            } else if (commit && acceptsSeat && reader.canSeat()) {
                 if (Disc.isBlank(token)) {
                     reader.loaded=token;
                     retire(token);
@@ -243,6 +264,7 @@ Item {
                 } else if (reader.command("seat",token)) receiving=true;
             }
             acceptsSeat=false;
+            reader.opticalPreview=false;
         }
         mountedGrip: {
             if (!reader.ready || !reader.mechanismClear) return Qt.rect(0,0,0,0);
@@ -266,7 +288,7 @@ Item {
         Loader {
             y:reader.depthVisible-(reader.loaded?.height ?? 0)
             width:parent.width; height:reader.loaded?.height ?? 0
-            sourceComponent:art
+            sourceComponent:loadedArt
         }
     }
     Rectangle {

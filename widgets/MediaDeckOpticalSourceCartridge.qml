@@ -48,6 +48,13 @@ Item {
             visible: !!physicalCassette
             x: (parent.width-width)/2; y: parent.height-height
         }
+        MediaDeckCartridgeFace {
+            cartridge: bay.packet?.kind==="dataplay" ? bay.packet.media : null
+            visible: !!cartridge
+            width: cartridge?.width ?? 0
+            height: cartridge?.height ?? 0
+            x: (parent.width-width)/2; y:parent.height-height
+        }
         Image {
             visible: bay.packet?.kind === "cd"
             width: visible ? bay.packet.diameter : 0

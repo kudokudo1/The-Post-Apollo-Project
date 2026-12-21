@@ -3308,6 +3308,8 @@ PanelWindow {
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
     // Keep main's real loose tape reservation, even when KEYS is tucked.
     readonly property real normalSurfaceHeight: Math.max(baselineSurfaceHeight,
+        opticalSignalMount.visible && !opticalDetached
+            ? Math.ceil(opticalSignalMount.y+opticalSignalMount.height+opticalLineOut.height+1) : 0,
         recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
         px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Fit the measured 2.8:1 instrument without distorting key travel.
@@ -4166,12 +4168,12 @@ PanelWindow {
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
         if (opticalCanOpen) {
-            const p = outputSocketPoint(opticalLineOut,0,opticalLineOut.height / 2);
-            const painted = !!p && opticalMotion.ready && opticalReveal.visible;
-            rows.push({id:"optical:line-out",role:"out",angle:-90,visible:painted,painted,
+            const p = outputSocketPoint(opticalLineOut,opticalLineOut.width/2,0);
+            const painted = !!p && opticalLineOut.visible;
+            rows.push({id:"optical:line-out",role:"out",angle:0,visible:painted,painted,
                 audioSignal:"stereo",audioEpoch:managedOptical.audioEpoch,
                 home:"",occupant:"",speakerClear:false,point:p ?? Qt.point(-1,-1),
-                jointPoint:outputSocketPoint(opticalLineOut,opticalLineOut.width * (4.7/6),opticalLineOut.height / 2),
+                jointPoint:paintedJackLip(opticalLineOut),
                 retreatPoint: p && !opticalDetached
                     ? Qt.point(margins.left + deckFrame.x + deckFrame.width - 4,p.y) : null,
                 retreatAxis:Qt.point(1,0)});
@@ -6645,7 +6647,8 @@ PanelWindow {
             dockGuideCapture: deck.nativeDockGuideFit(deck.opticalRevealGap, deck.opticalHeight)
             dockOccluders: deck.sidecarDockOccluders
             upperBand: Math.ceil(deck.usbReceptacleHeight) + 2
-            leftBand: deck.sideMixerGap + 4
+            lowerBand: Math.ceil(JackDimensions.collarDepth * deck.sharedJackScale) + 2
+            leftBand: Math.max(deck.sideMixerGap + 4, Math.ceil(JackDimensions.collarSpan * deck.sharedJackScale / 2) + 4)
             rightBand: Math.max(deck.mixerKeyOverhang, Math.ceil(6 * deck.sharedJackScale) + 2,
                 Math.ceil(opticalSpindle.x + opticalSpindle.spindleCenter.x
                     + opticalSpindle.fullDiameter * .635 - deck.opticalWidth) + 2)
@@ -8612,9 +8615,9 @@ PanelWindow {
         }
     }
     readonly property var trayRcaChannels: ["right", "video", "left"]
-    // Optical receives red/right and white/left audio. Yellow remains
-    // reserved for composite video; no PX-9 video input is exposed here.
-    readonly property var opticalRcaChannels: ["right", "left"]
+    // Keep the established stereo pair and add a separate yellow
+    // composite input. Typed visual seating alone grants no AV route.
+    readonly property var opticalRcaChannels: ["right", "left", "video"]
     function opticalRcaPorts() {
         return opticalRcaChannels.map((channel,index) => {
             const socket = opticalRcaSockets?.itemAt(index);
@@ -8623,7 +8626,7 @@ PanelWindow {
             const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
                 && point.x < screen.width && point.y < screen.height;
             return {key:"optical:rca:"+channel,kind:"rca:"+channel,role:"in",visible:exposed,
-                seat:point ?? Qt.point(-1,-1),angle:-90};
+                seat:point ?? Qt.point(-1,-1),angle:socket?.fittingAngle ?? 0};
         });
     }
     function trayRcaPorts() {
@@ -13683,37 +13686,58 @@ PanelWindow {
                 deviceLabel: "Optical sidecar"
                 x: 15; y: .15
             }
-            Repeater {
-                id: opticalRcaSockets
-                parent: opticalAccessoryMount
-                model: deck.opticalRcaChannels
-                delegate: MediaDeckRcaConnector {
-                    required property int index
-                    required property string modelData
-                    channel: modelData
-                    objectName: "mediaDeckOpticalRca-" + channel
-                    // RCA art starts horizontal (the same way as PX-3).
-                    // Rotate the installed collar just once to face outward.
-                    width: JackDimensions.collarSpan * deck.sharedJackScale
-                    height: JackDimensions.collarDepth * deck.sharedJackScale
-                    readonly property real pitch: Math.max(24, 29 * deck.sharedJackScale)
-                    readonly property real centerY: opticalLineOut.y + opticalLineOut.height / 2 - (2 - index) * pitch
-                    x: opticalLineOut.x + (opticalLineOut.width - width) / 2
-                    y: centerY - height / 2
-                    rotation: -90
-                    visible: opticalLineOut.visible && !deck.opticalDetached
-                        && opticalLineOut.y + opticalLineOut.height / 2 - 2 * pitch - width / 2 >= 5
-                    Accessible.description: "PX-9 audio RCA input; visual fit only"
-                }
-            }
-            MediaDeckJackSocket {
-                id: opticalLineOut
-                parent: opticalAccessoryMount
-                objectName: "mediaDeckOpticalLineOut"
-                visible: opticalMotion.ready
-                x: opticalBoard.width - 1
-                y: opticalBoard.height * .68 - height / 2
-                portScale: deck.sharedJackScale
+
+        }
+    }
+
+    // The media reveal clips its content at the chassis. Mount the two
+    // bottom fittings on the real exterior hardware frame instead.
+    Item {
+        id: opticalSignalMount
+        parent: deck.opticalNativeHardware ?? deck.contentItem
+        x: deck.opticalNativeHardware ? opticalNativeHost.item.leftBand
+            : opticalReveal.x + opticalBoard.x
+        y: deck.opticalNativeHardware ? opticalNativeHost.item.faceTop
+            : opticalReveal.y + deck.usbReceptacleHeight
+        width: deck.opticalWidth
+        height: deck.opticalHeight
+        visible: opticalMotion.ready && opticalReveal.visible
+        z: 2
+        readonly property real pitch: Math.max(24, 29 * deck.sharedJackScale)
+        // At the minimum chassis width the two brackets straddle the
+        // outer corners, leaving the centered cassette mouth unobstructed.
+        readonly property real bottomInset: Math.min(17, Math.max(-3,
+            (width - opticalSourceCartridge.width) / 2
+            - JackDimensions.barrelSpan * deck.sharedJackScale / 2 - 1))
+        MediaDeckJackSocket {
+            id: opticalLineOut
+            objectName: "mediaDeckOpticalLineOut"
+            horizontal: true
+            portScale: deck.sharedJackScale
+            x: opticalSignalMount.bottomInset - width/2
+            y: opticalSignalMount.height - .25
+        }
+        Repeater {
+            id: opticalRcaSockets
+            model: deck.opticalRcaChannels
+            delegate: MediaDeckRcaConnector {
+                required property int index
+                required property string modelData
+                channel: modelData
+                objectName: "mediaDeckOpticalRca-" + channel
+                width: JackDimensions.collarSpan * deck.sharedJackScale
+                height: JackDimensions.collarDepth * deck.sharedJackScale
+                readonly property bool bottomFacing: channel === "right"
+                readonly property int fittingAngle: bottomFacing ? 0 : -90
+                readonly property real sideCenterY: opticalSignalMount.height
+                    - opticalSignalMount.pitch * (channel === "video" ? .72 : 1.72)
+                x: (bottomFacing ? opticalSignalMount.width - opticalSignalMount.bottomInset
+                                 : opticalSignalMount.width + height/2 - 1) - width/2
+                y: bottomFacing ? opticalSignalMount.height - .25 : sideCenterY - height/2
+                rotation: fittingAngle
+                visible: opticalSignalMount.visible && !deck.opticalDetached
+                Accessible.description: channel === "video" ? "PX-9 composite video RCA input; visual fit only"
+                    : "PX-9 audio RCA input; visual fit only"
             }
         }
     }

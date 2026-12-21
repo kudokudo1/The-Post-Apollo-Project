@@ -136,6 +136,16 @@ Item {
             }
         }
 
+        // Same brushed face as the PX-6 / PX-7, only across the badge
+        // strip. The keybed, molded walls and hardware inputs stay above it.
+        MediaDeckAnodizedFace {
+            objectName: "mediaDeckKeyboardBadgePlate"
+            x: 18; y: 281
+            width: face.width - 36
+            height: Math.max(0, face.height - y - 2)
+            cornerCut: 5
+        }
+
         Seam {
             objectName: "mediaDeckKeyboardLowerLip"
             x: 20; y: 287; width: 800; height: 3
@@ -188,6 +198,17 @@ Item {
             Rectangle {
                 x: 2; y: 33; width: parent.width - 4; height: 1
                 color: Qt.alpha(bed.shell.highlight, .52)
+            }
+            // Thin hard register between natural-key cells. The pill caps
+            // are islands inside the existing full-cell input bounds.
+            Repeater {
+                model: bed.whiteCount - 1
+                delegate: Rectangle {
+                    required property int index
+                    x: Math.round((index + 1) * parent.pitch)
+                    y: 36; width: 1; height: 77
+                    color: Qt.alpha(bed.shell.highlight, .46)
+                }
             }
             Repeater {
                 model: bed.whiteCount
@@ -276,9 +297,16 @@ Item {
         required property color modeInk
         // PX-6's fixed metallic collar / pedestal / raised dish language;
         // one uninterrupted cap and one edge index, not a center split.
-        PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 5 }
+        PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 3 }
         Rectangle {
-            anchors.centerIn: parent; width: 65; height: width; radius: width / 2
+            objectName: "mediaDeckKeyboardDialGridCell"
+            anchors.fill: parent; anchors.margins: 3
+            radius: 2; color: "transparent"
+            border.color: Qt.alpha(bed.shell.highlight, .40)
+        }
+        Rectangle {
+            objectName: "mediaDeckKeyboardDialFixedCollar"
+            anchors.centerIn: parent; width: 58; height: width; radius: width / 2
             border.color: "#725d76"; border.width: 1.2
             gradient: Gradient {
                 GradientStop { position: 0; color: "#89758B" }
@@ -287,16 +315,17 @@ Item {
             }
         }
         Rectangle {
-            anchors.centerIn: parent; width: 52; height: width; radius: width / 2
+            anchors.centerIn: parent; width: 47; height: width; radius: width / 2
             color: bed.shell.recess; border.color: bed.shell.edge
         }
         Rectangle {
-            anchors.centerIn: parent; anchors.verticalCenterOffset: -1
-            width: 46; height: width; radius: width / 2
+            objectName: "mediaDeckKeyboardDialProudCap"
+            anchors.centerIn: parent; anchors.verticalCenterOffset: -2
+            width: 39; height: width; radius: width / 2
             border.color: Qt.tint("#89758B", Qt.alpha(dial.modeInk, .28))
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.tint("#65556A", Qt.alpha(dial.modeInk, .28)) }
-                GradientStop { position: .57; color: Qt.tint("#53435A", Qt.alpha(dial.modeInk, .44)) }
+                GradientStop { position: 0; color: Qt.tint("#65556A", Qt.alpha(dial.modeInk, .46)) }
+                GradientStop { position: .57; color: Qt.tint("#53435A", Qt.alpha(dial.modeInk, .56)) }
                 GradientStop { position: 1; color: Qt.tint("#28202F", Qt.alpha(dial.modeInk, .32)) }
             }
             Rectangle {
@@ -310,17 +339,18 @@ Item {
     component AuxiliaryCap: Item {
         id: aux
         property bool round: false
-        PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: aux.round ? 11 : 3 }
+        PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 3 }
         Rectangle {
-            anchors.fill: parent; anchors.margins: 4
-            radius: aux.round ? 9 : 3
+            anchors.fill: parent; anchors.margins: aux.round ? 5 : 4
+            radius: Math.min(width,height) / 2
             border.color: bed.shell.edge
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
                 GradientStop { position: 1; color: Qt.darker(bed.shell.base, 1.17) }
             }
             Rectangle {
-                x: 4; y: 3; width: parent.width - 8; height: 1
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 3; width: parent.width * .44; height: 1; radius: .5
                 color: Qt.alpha(bed.shell.highlight, .4)
             }
         }
@@ -342,34 +372,47 @@ Item {
         alternateFace: Component {
             Item {
                 anchors.fill: parent
-                PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 3 }
-                Item {
+                PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 2 }
+                Rectangle {
+                    objectName: "mediaDeckKeyboardNoteCollar"
+                    width: key.accidental ? 25 : parent.width - 6
+                    height: key.accidental ? width : parent.height - 6
+                    radius: key.accidental ? width / 2 : 11
+                    anchors.centerIn: parent
+                    color: key.accidental ? "#25202B" : "#32283C"
+                    border.color: key.accidental ? "#67546E" : "#6D5B79"
+                    border.width: 1
+                }
+                Rectangle {
+                    // Contact shadow stays in the cell and tightens as
+                    // the independent cap sinks; its hitbox never shrinks.
+                    x: cap.x + 1; y: cap.y + (key.held ? 1 : 3)
+                    width: cap.width; height: cap.height; radius: cap.radius
+                    color: Qt.alpha(Colors.black,key.held ? .8 : .58)
+                }
+                Rectangle {
                     id: cap
                     objectName: "mediaDeckKeyboardNoteCap"
-                    x: 1; y: key.held ? 5 : 1
-                    width: parent.width - 2; height: parent.height - 6
-                    readonly property color idleInk: key.accidental ? bed.shell.edge : "#A394AE"
-                    Shape {
-                        anchors.fill: parent
-                        ShapePath {
-                            strokeWidth: 1.25
-                            strokeColor: key.held ? Colors.magenta : key.hovered ? Colors.orange : cap.idleInk
-                            fillGradient: LinearGradient {
-                                x1: 0; y1: 0; x2: 0; y2: cap.height
-                                GradientStop { position: 0; color: key.accidental ? "#554462" : "#DAD0E0" }
-                                GradientStop { position: .75; color: key.accidental ? Colors.dark : "#BDAACB" }
-                                GradientStop { position: 1; color: key.accidental ? "#160B1E" : "#A18FB0" }
-                            }
-                            startX: 3; startY: 0
-                            PathLine { x: cap.width - 3; y: 0 }
-                            PathLine { x: cap.width; y: 3 }
-                            PathLine { x: cap.width; y: cap.height - 5 }
-                            PathLine { x: cap.width - 5; y: cap.height }
-                            PathLine { x: 5; y: cap.height }
-                            PathLine { x: 0; y: cap.height - 5 }
-                            PathLine { x: 0; y: 3 }
-                            PathLine { x: 3; y: 0 }
-                        }
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: (key.accidental ? 3 : 5) + (key.held ? key.keyTravel : 0)
+                    width: key.accidental ? 20 : parent.width - 12
+                    height: key.accidental ? width : parent.height - 15
+                    radius: key.accidental ? width / 2 : 13
+                    border.width: 1
+                    border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
+                        : key.accidental ? "#77677F" : "#A394AE"
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: key.accidental ? "#51445A" : "#E6DFE9" }
+                        GradientStop { position: .22; color: key.accidental ? "#3F3249" : "#D7CCD9" }
+                        GradientStop { position: .78; color: key.accidental ? "#241C2B" : "#C4B4CD" }
+                        GradientStop { position: 1; color: key.accidental ? "#1A1321" : "#AB97B5" }
+                    }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: key.accidental ? 3 : 5; width: parent.width * .47; height: 1
+                        radius: .5
+                        color: Qt.alpha(key.accidental ? "#ABA0B2" : "#FFF5FF", .52)
+                        visible: !key.held
                     }
                     GohuText {
                         anchors.horizontalCenter: parent.horizontalCenter

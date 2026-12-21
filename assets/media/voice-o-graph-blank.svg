@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <title>Blank Voice-O-Graph disc</title>
+  <desc>A blank dark six-inch voice postcard with a cream write-in label.</desc>
+  <defs>
+    <clipPath id="spindleCut">
+      <path clip-rule="evenodd" d="M0 0H160V160H0Z M83 80a3 3 0 1 1 -6 0a3 3 0 1 1 6 0Z"/>
+    </clipPath>
+    <linearGradient id="vinyl" x2=".82" y2="1">
+      <stop stop-color="#37313a"/><stop offset=".38" stop-color="#18141b"/>
+      <stop offset=".75" stop-color="#25212a"/><stop offset="1" stop-color="#110e14"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".9" y2="1">
+      <stop stop-color="#efe0b0"/><stop offset="1" stop-color="#b59262"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#spindleCut)">
+  <circle cx="80" cy="80" r="78.5" fill="url(#vinyl)" stroke="#504651" stroke-width="1.4"/>
+  <path d="M 34 21 Q 80 -10 126 21 M 127 139 Q 80 170 33 139" fill="none" stroke="#655765" stroke-opacity=".34" stroke-width=".9"/>
+  <g fill="none" stroke-width=".55" stroke="#594e5a" stroke-opacity=".52">
+    <circle cx="80" cy="80" r="74"/><circle cx="80" cy="80" r="70"/>
+    <circle cx="80" cy="80" r="66"/><circle cx="80" cy="80" r="62"/>
+    <circle cx="80" cy="80" r="58"/><circle cx="80" cy="80" r="54"/>
+    <circle cx="80" cy="80" r="50"/><circle cx="80" cy="80" r="46"/>
+    <circle cx="80" cy="80" r="42"/><circle cx="80" cy="80" r="38"/>
+  </g>
+  <circle cx="80" cy="80" r="34" fill="url(#paper)" stroke="#493b2b" stroke-width="1"/>
+  <circle cx="80" cy="80" r="30" fill="none" stroke="#80613d" stroke-width=".65"/>
+  <g fill="#513928" text-anchor="middle" font-family="serif">
+    <text x="80" y="66" font-size="6.1" font-weight="bold">VOICE-O-GRAPH</text>
+    <text x="80" y="74" font-size="4.2" letter-spacing=".7">BLANK RECORD</text>
+    <text x="80" y="97" font-size="4.6">APOLLO SOUND POSTCARD</text>
+  </g>
+  <path d="M 60 104 H 100" stroke="#80613d" stroke-width=".7"/>
+  <path d="M 80 48 l 2.6 3.2 -2.6 3.3 -2.6 -3.3 Z" fill="#715135"/>
+  <circle cx="80" cy="80" r="3.8" fill="none" stroke="#6e513a" stroke-width="1.2"/>
+  </g>
+</svg>

@@ -4162,6 +4162,8 @@ PanelWindow {
         property var windows: []
         property string notice: ""
         readonly property int limit: 16
+        readonly property var parkedStock: windows.map(surface => surface.disc)
+            .filter(disc => disc && !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
@@ -8384,15 +8386,20 @@ PanelWindow {
 
                 readonly property string miniStock: "stock:mini-cdr"
                 readonly property string dataStock: "stock:data-cdr"
-                readonly property var entries: newestFirst.concat([miniStock,dataStock])
+                readonly property string voiceStock: "stock:voice-o-graph"
+                readonly property var availableStock: [miniStock,dataStock,voiceStock]
+                    .filter(entry => !ejectedTakeDisc.parkedStock.includes(entry))
+                readonly property var entries: newestFirst.concat(availableStock)
                 property string focusedEntry: ""
                 readonly property int frontIndex: {
                     const intended = entries.indexOf(focusedEntry || String(takePort?.take || ""));
                     return intended >= 0 ? intended : 0;
                 }
-                readonly property string frontEntry: entries[frontIndex]
+                readonly property string frontEntry: entries[frontIndex] || ""
                 readonly property string frontTake: newestFirst.includes(frontEntry) ? frontEntry : ""
-                readonly property string stockLabel: frontEntry === miniStock ? "BLANK MINI CD-R" : "BLANK DATA CD-R"
+                readonly property string stockLabel: frontEntry === miniStock ? "BLANK MINI CD-R"
+                    : frontEntry === dataStock ? "BLANK DATA CD-R"
+                    : frontEntry === voiceStock ? "BLANK VOICE-O-GRAPH" : "NO DISCS IN THE STACK"
                 function discNumber(uri) {
                     const index=newestFirst.indexOf(uri);
                     return index >= 0 ? newestFirst.length-index : 0;
@@ -8406,6 +8413,9 @@ PanelWindow {
                     + MediaFormats.artworkName("wav") + ".svg")
                 readonly property real fullDiameter: Math.max(0,Math.min(deck.physicalDiscFullDiameter,Math.min(width,height)-8))
                 readonly property real discDiameter: fullDiameter*2/3
+                // Six inches / 152.4 mm on the same ruler as the 120 mm CD.
+                readonly property real voiceDiameter: deck.physicalDiscFullDiameter * (152.4 / 120)
+                readonly property bool voiceFits: voiceDiameter > 0 && voiceDiameter <= Math.min(width,height) - 8
                 readonly property real discCenterY: height/2
                 function browseTarget(delta) {
                     return canBrowse ? entries[frontIndex - delta] || "" : "";
@@ -8426,15 +8436,21 @@ PanelWindow {
                 function ejectFront(entry) {
                     if (!entry || entry !== frontEntry || !canBrowse || slide < 1) return false;
                     const kind = entry === miniStock ? "mini-cdr" : entry === dataStock ? "data-cdr"
-                        : entry === frontTake ? "take" : "";
+                        : entry === voiceStock ? "voice-o-graph" : entry === frontTake ? "take" : "";
                     if (!kind) return false;
+                    if (kind === "voice-o-graph" && !voiceFits) {
+                        ejectedTakeDisc.notice = "SIX-INCH DISC DOES NOT FIT THIS BAY";
+                        return false;
+                    }
                     const art = kind === "data-cdr" ? takeAnnulus.dataBlank
-                        : kind === "mini-cdr" ? takeAnnulus.miniBlank : discArtwork;
-                    const size = kind === "data-cdr" ? fullDiameter : discDiameter;
+                        : kind === "mini-cdr" ? takeAnnulus.miniBlank
+                        : kind === "voice-o-graph" ? takeAnnulus.voiceBlank : discArtwork;
+                    const size = kind === "data-cdr" ? fullDiameter
+                        : kind === "voice-o-graph" ? voiceDiameter : discDiameter;
                     return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
                         discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
                         deck.recorderDiscExit(moduleFace), size,
-                        kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : "");
+                        kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : entry);
                 }
                 function selectFront(uri) {
                     if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
@@ -8456,6 +8472,7 @@ PanelWindow {
                 onSlideChanged: takeAnnulus.requestPaint()
                 onFrontEntryChanged: takeAnnulus.requestPaint()
                 onNewestFirstChanged: takeAnnulus.requestPaint()
+                onAvailableStockChanged: takeAnnulus.requestPaint()
                 Canvas {
                     id: takeAnnulus
                     objectName: "mediaDeckRecorderTakeAnnulus"
@@ -8463,20 +8480,24 @@ PanelWindow {
                     readonly property string artwork: String(takeMenu.discArtwork)
                     readonly property url dataBlank: Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")
                     readonly property url miniBlank: Qt.resolvedUrl("../assets/media/mini-cdr-blank.svg")
+                    readonly property url voiceBlank: Qt.resolvedUrl("../assets/media/voice-o-graph-blank.svg")
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
                     onAvailableChanged: if (available) {
                         loadImage(artwork, Qt.size(480,480));
                         loadImage(dataBlank, Qt.size(360,360));
                         loadImage(miniBlank, Qt.size(300,300));
+                        loadImage(voiceBlank, Qt.size(360,360));
                         requestPaint();
                     }
                     onImageLoaded: requestPaint()
                     function disc(ctx, entry, x, y, tilt, brightness) {
-                        const art=entry===takeMenu.dataStock ? dataBlank
-                            : entry===takeMenu.miniStock ? miniBlank : artwork;
+                        if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
+                        const art=entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
+                            : entry===takeMenu.voiceStock ? voiceBlank : artwork;
                         if (!isImageLoaded(art)) return;
-                        const d=entry===takeMenu.dataStock ? takeMenu.fullDiameter : takeMenu.discDiameter;
+                        const d=entry===takeMenu.dataStock ? takeMenu.fullDiameter
+                            : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter;
                         ctx.save();
                         ctx.translate(x,y);
                         ctx.fillStyle = "#08040d";
@@ -8586,7 +8607,8 @@ PanelWindow {
                         const travel=takeMenu.fullDiameter*.82, t=takeMenu.slide;
                         const returning=prior && t<1 && takeMenu.direction>0;
                         const base=returning ? prior : entry;
-                        if (base !== takeMenu.dataStock)
+                        if (base !== takeMenu.dataStock && base !== takeMenu.voiceStock
+                                && takeMenu.availableStock.includes(takeMenu.dataStock))
                             disc(ctx,takeMenu.dataStock,center,cy,0,.56);
                         disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
                             base===entry ? .08 : .19);
@@ -8788,7 +8810,8 @@ PanelWindow {
                             : ejectedTakeDisc.notice || sideRecorderCapture.trashStatus || (takeMenu.frontTake
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
-                                : (takeMenu.newestFirst.length ? "STOCK • NOT A TAKE" : "NO SAVED TAKES"))
+                                : takeMenu.frontEntry === takeMenu.voiceStock && !takeMenu.voiceFits ? "SIX-INCH DISC DOES NOT FIT THIS BAY"
+                                : takeMenu.frontEntry ? "BLANK STOCK • NOT A TAKE" : "NO DISCS IN THE STACK")
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline

@@ -52,7 +52,7 @@ PanelWindow {
     }
 
     function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "") {
-        if (!empty || !["take","mini-cdr","data-cdr"].includes(kind)
+        if (!empty || !["take","mini-cdr","data-cdr","voice-o-graph"].includes(kind)
                 || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
             return false;
         const plan = planFall(exitPoint,requestedDiameter);
@@ -218,11 +218,12 @@ PanelWindow {
         MediaDiscUndersideLip {
             objectName: "mediaDeckDesktopTakeUnderside"
             anchors.fill: parent
-            edgeColor: layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
+            edgeColor: layer.disc?.kind === "voice-o-graph" ? "#221b26"
+                : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
         }
         Image {
             objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-            readonly property int printPixels: layer.disc?.kind === "data-cdr" ? 360 : 300
+            readonly property int printPixels: ["data-cdr","voice-o-graph"].includes(layer.disc?.kind) ? 360 : 300
             visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
             anchors.fill: parent
             source: layer.disc?.artwork ?? ""

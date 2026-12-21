@@ -9,12 +9,25 @@ Item {
     property bool fittedToCassette: false
     property bool flatPane: false
     property real flatPaneWidth: 244
+    // Positive extends the right lip of Tape A; negative extends the
+    // left lip of Tape B. Never move either hinge or tape mechanism.
+    property real joinedExtension: 0
+    readonly property bool steppedCover: flatPane && Math.abs(joinedExtension) > 0
+    readonly property real capLeft: steppedCover ? Math.min(0,joinedExtension) + 0.2 : 0
+    readonly property real capRight: steppedCover ? face.width + Math.max(0,joinedExtension) - 0.2 : face.width
+    readonly property real joinLeft: joinedExtension < 0 ? 1.3 : 10
+    readonly property real joinRight: joinedExtension > 0 ? 1.3 : 10
+    readonly property rect baseInsert: Qt.rect(11, 9,
+        Math.max(0,face.width-22), Math.max(0,face.height-25))
     // Display-safe coordinates on the actual moving pane, not a second
     // panel. The hinge and lower grip are outside this usable rectangle.
-    readonly property rect smokedInsert: Qt.rect(11, 9,
-        Math.max(0, face.width - 22), Math.max(0, face.height - 25))
-    readonly property rect paneAperture: Qt.rect(smokedInsert.x + 1.4, smokedInsert.y + 1.4,
-        Math.max(0, smokedInsert.width - 2.8), Math.max(0, smokedInsert.height - 2.8))
+    readonly property rect smokedInsert: steppedCover
+        ? Qt.rect(capLeft + joinLeft, 8, Math.max(0, capRight-capLeft-joinLeft-joinRight),
+            Math.max(0, face.height - 24)) : baseInsert
+    readonly property real apertureLeft: joinedExtension < 0 ? .55 : 1.4
+    readonly property real apertureRight: joinedExtension > 0 ? .55 : 1.4
+    readonly property rect paneAperture: Qt.rect(smokedInsert.x + apertureLeft, smokedInsert.y + 1.4,
+        Math.max(0, smokedInsert.width - apertureLeft - apertureRight), Math.max(0, smokedInsert.height - 2.8))
     readonly property color matte: Qt.rgba(plastic.r, plastic.g, plastic.b, 1)
 
     function chamfer(x, y, w, h, r) {
@@ -66,8 +79,33 @@ Item {
                 strokeColor: Qt.darker(door.matte, 1.52)
                 PathSvg {
                     path: door.chamfer(0, 0, face.width, face.height, 4)
+                        + door.chamfer(door.baseInsert.x, door.baseInsert.y,
+                            door.baseInsert.width, door.baseInsert.height, 3)
+                }
+            }
+        }
+        // Raised molded overlay fastened to the moving carrier, not a
+        // widened base or a fixed filler in the central tape well.
+        Shape {
+            objectName: "mediaCassetteRaisedScreenCover"
+            visible: door.steppedCover
+            anchors.fill: parent
+            ShapePath {
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 2; x2: 0; y2: face.height - 5
+                    GradientStop { position: 0; color: Qt.lighter(door.matte, 1.53) }
+                    GradientStop { position: 0.07; color: Qt.lighter(door.matte, 1.26) }
+                    GradientStop { position: 0.60; color: Qt.lighter(door.matte, 1.10) }
+                    GradientStop { position: 1; color: Qt.darker(door.matte, 1.22) }
+                }
+                strokeWidth: 1
+                strokeColor: Qt.darker(door.matte, 1.70)
+                PathSvg {
+                    path: door.chamfer(door.capLeft, 2, door.capRight-door.capLeft,
+                        Math.max(0,face.height-8), 2.4)
                         + door.chamfer(door.smokedInsert.x, door.smokedInsert.y,
-                            door.smokedInsert.width, door.smokedInsert.height, 3)
+                            door.smokedInsert.width,door.smokedInsert.height, 1.8)
                 }
             }
         }

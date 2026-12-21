@@ -34,6 +34,9 @@ Item {
     // Optional closed planar cassette pane; its owner alone decides when
     // the mechanism is safe to surrender to video.
     property Item lowerAperture: null
+    property Item secondLowerAperture: null
+    property Item lowerReference: null
+    property Item secondLowerReference: null
     readonly property bool canSpan: visible && selected && !!media
         && GraphicsInfo.api !== GraphicsInfo.Software
 
@@ -69,26 +72,33 @@ Item {
         return rect.width > 0 && rect.height > 0 && rect.x+rect.width < 0
             && rect.y < aperture.height && rect.y+rect.height > 0 ? rect : Qt.rect(0,0,0,0);
     }
-    readonly property rect lowerRect: {
-        const rect = apertureInMain(lowerAperture);
+    function lowerInMain(target) {
+        const rect = apertureInMain(target);
         const tray = adjacentRect;
         const overlapsTray = tray.width > 0 && rect.x < tray.x+tray.width && rect.x+rect.width > tray.x
             && rect.y < tray.y+tray.height && rect.y+rect.height > tray.y;
         return rect.width > 0 && rect.height > 0 && rect.y > aperture.height
             && rect.x < aperture.width && rect.x+rect.width > 0 && !overlapsTray ? rect : Qt.rect(0,0,0,0);
     }
+    readonly property rect lowerRect: lowerInMain(lowerAperture)
+    readonly property rect secondLowerRect: lowerInMain(secondLowerAperture)
+    readonly property bool secondLowerSpanning: secondLowerRect.width > 0
+    readonly property bool lowerFrameSpanning: lowerSpanning || secondLowerSpanning
+    readonly property rect lowerFrameA: lowerFrameSpanning && lowerReference ? lowerInMain(lowerReference) : lowerRect
+    readonly property rect lowerFrameB: lowerFrameSpanning && secondLowerReference ? lowerInMain(secondLowerReference) : secondLowerRect
     readonly property bool traySpanning: adjacentRect.width > 0
     readonly property bool lowerSpanning: lowerRect.width > 0
-    readonly property bool spanning: traySpanning || lowerSpanning
-    readonly property real spanLeft: Math.min(0,adjacentRect.x,lowerRect.x)
-    readonly property real spanTop: Math.min(0,adjacentRect.y,lowerRect.y)
-    readonly property real spanRight: Math.max(aperture.width,adjacentRect.x+adjacentRect.width,lowerRect.x+lowerRect.width)
-    readonly property real spanBottom: Math.max(aperture.height,adjacentRect.y+adjacentRect.height,lowerRect.y+lowerRect.height)
+    readonly property bool spanning: traySpanning || lowerFrameSpanning
+    readonly property real spanLeft: Math.min(0,adjacentRect.x,lowerFrameA.x,lowerFrameB.x)
+    readonly property real spanTop: Math.min(0,adjacentRect.y,lowerFrameA.y,lowerFrameB.y)
+    readonly property real spanRight: Math.max(aperture.width,adjacentRect.x+adjacentRect.width,lowerFrameA.x+lowerFrameA.width,lowerFrameB.x+lowerFrameB.width)
+    readonly property real spanBottom: Math.max(aperture.height,adjacentRect.y+adjacentRect.height,lowerFrameA.y+lowerFrameA.height,lowerFrameB.y+lowerFrameB.height)
     function sourceRect(rect) {
         return Qt.rect(rect.x-spanLeft,rect.y-spanTop,rect.width,rect.height);
     }
     readonly property rect traySourceRect: sourceRect(adjacentRect)
     readonly property rect lowerSourceRect: sourceRect(lowerRect)
+    readonly property rect secondLowerSourceRect: sourceRect(secondLowerRect)
     readonly property Item spanSource: spanning ? surface : null
 
     function dismiss() {
@@ -235,6 +245,18 @@ Item {
         sourceComponent: ShaderEffectSource {
             sourceItem: preview.spanSource
             sourceRect: preview.lowerSourceRect
+            hideSource: true
+        }
+    }
+    Loader {
+        objectName: "mediaDeckSecondLowerVideoCrop"
+        parent: active ? preview.secondLowerAperture : preview
+        anchors.fill: parent
+        active: preview.secondLowerSpanning
+        visible: active
+        sourceComponent: ShaderEffectSource {
+            sourceItem: preview.spanSource
+            sourceRect: preview.secondLowerSourceRect
             hideSource: true
         }
     }

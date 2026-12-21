@@ -3773,7 +3773,7 @@ PanelWindow {
         }
         if (trayPatchIn) {
             const actual = outputSocketPoint(trayPatchIn, trayPatchIn.width / 2, trayPatchIn.height / 2);
-            rows.push({id:"tray:audio-in",role:"in",angle:180,audioSignal:"stereo",
+            rows.push({id:"tray:audio-in",role:"in",angle:0,audioSignal:"stereo",
                 point:actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(trayPatchIn),
                 paintedJointOwner:deck, paintedJointItem:trayPatchIn,
                 visible:!!actual && trayPatchIn.visible && trayAudio.presented,
@@ -12157,13 +12157,15 @@ PanelWindow {
             id: trayPatchIn
             parent: contextTrayChassis
             objectName: "mediaDeckTrayAudioIn"
-            x: contextTrayTitle.x + contextTrayTitle.width + 4
-            y: 1
+            // Reserve the drop zone below the Tray, not above its screen-edge header.
+            x: trayVolume.x + (trayVolume.width - width) / 2
+            y: parent.height - height - 1
             width: 14
             portScale: deck.sharedJackScale * .7
-            rotation: 180
             levelLight: trayAudio.active ? "live" : "idle"
-            visible: trayAudio.presented && x + width + 8 < contextWifiAntenna.x
+            visible: trayAudio.presented && trayVolume.visible
+                && x >= deck.contextTrayCornerCut
+                && y >= trayVolume.y + trayVolume.height
             Accessible.role: Accessible.Graphic
             Accessible.name: "Tray stereo audio input (PX-6 Main Mix)"
         }
@@ -12248,6 +12250,7 @@ PanelWindow {
             }
         }
         Item {
+            id: trayVolume
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
             x: 11; y: contextSourceKey.y + 2

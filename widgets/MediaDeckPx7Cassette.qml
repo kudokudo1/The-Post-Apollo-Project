@@ -8,6 +8,8 @@ Item {
     required property real bayFitScale
     property bool accessReady: true
     property bool transferred: false
+    property bool awaitingFeed: false
+    signal stageRequested(var exact)
     property bool transferGrab: false
     property rect projection: Qt.rect(0,0,0,0)
     property bool projectionActive: false
@@ -84,9 +86,10 @@ Item {
         visible: slot.transferGrab || slot.projectionActive || (slot.accessReady && !slot.transferred)
         opacity: slot.transferred && !slot.projectionActive ? 0 : 1
         y: slot.projectionActive ? slot.projection.y : slot.looseGap - slot.insertion
-        Accessible.name: slot.stage === 2 ? "Seated folder cassette. Pull down to remove, or right-click to pop."
-            : slot.stage === 1 ? "Ejected folder cassette. Slide up and release to seat."
-            : "Slide the current Library folder cassette up into PX-7."
+        Accessible.name: slot.awaitingFeed ? "Staged folder cassette. Middle-click to feed, or right-click to return."
+            : slot.stage === 2 ? "Seated folder cassette. Pull down to remove, or right-click to pop."
+            : slot.stage === 1 ? "Ejected folder cassette. Middle-click to return to its seat."
+            : "Slide the current Library folder cassette up to stage it at PX-7."
         Accessible.description: slot.representedFolder
         MediaCassettePhysicalFace {
             id: tapeArt
@@ -139,10 +142,16 @@ Item {
             return;
         }
         const travel = startY - p.y;
+        if (stage===1 && !awaitingFeed) { place(catchDepth,1); return; }
         if (startInsertion + travel >= catchDepth - catchTolerance && travel >= 4
-                && p.x >= 1 && p.x <= width - 1)
-            place(seatDepth,2);
-        else place(0,0);
+                && p.x >= 1 && p.x <= width - 1) {
+            awaitingFeed=true;
+            place(catchDepth,1);
+            stageRequested(physicalTape);
+        } else {
+            awaitingFeed=false;
+            place(0,0);
+        }
     }
     function cancelGrab() {
         if (transferGrab) {

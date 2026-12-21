@@ -12,10 +12,14 @@ PanelWindow {
     property Component payloadArtwork: null
     property bool cassetteCutouts: true
     property string mediaNoun: "PX-7 cassette"
-    property string mountedAccessibleName: mediaNoun + ". Pull to remove, slide in to seat, or right-click to eject."
+    property string mountedAccessibleName: mediaNoun + (mountedMiddleClick
+        ? ". Middle-click to feed a staged cassette, or right-click to eject."
+        : ". Pull to remove, slide in to seat, or right-click to eject.")
     property var output: null
     property var parkedOutput: null
     property bool warm: false
+    property bool mountedMiddleClick: false
+    property bool mountedGestureOnly: false
     property rect mountedGrip: Qt.rect(0,0,0,0)
     property rect heldGrip: Qt.rect(0,0,0,0)
     signal mountedPressed(point pointer, int button)
@@ -99,6 +103,21 @@ PanelWindow {
         }
         return true;
     }
+    function returnParkedExact(expected,from,to) {
+        if (token!==expected || !parkedOutput || transferring
+                || ![from.x,from.y,to.x,to.y].every(Number.isFinite)
+                || to.x<0 || to.y<0 || to.x+token.width>parkedOutput.width
+                || to.y+token.height>parkedOutput.height) return false;
+        cassetteDepart.stop();
+        upwardDepartureCut = -1;
+        receiving=mountedProjection=acceptsSeat=false;
+        departureFrom=from;
+        departureTo=to;
+        departureProgress=0;
+        position=from;
+        cassetteDepart.start();
+        return true;
+    }
     function retire(expected) {
         if (token !== expected) return false;
         token = null;
@@ -152,20 +171,28 @@ PanelWindow {
         id: mountedPointer
         x: window.effectiveMountedGrip.x; y: window.effectiveMountedGrip.y
         width: window.effectiveMountedGrip.width; height: window.effectiveMountedGrip.height
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: (window.mountedGestureOnly ? Qt.NoButton : Qt.LeftButton) | Qt.RightButton
+            | (window.mountedMiddleClick ? Qt.MiddleButton : Qt.NoButton)
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         Accessible.name: window.mountedAccessibleName
+        property point gestureStart
+        property bool gestureMoved: false
         onPressed: mouse => {
+            gestureStart=Qt.point(mouse.x,mouse.y); gestureMoved=false;
             window.heldGrip = window.mountedGrip;
             window.mountedPressed(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
         }
         onPositionChanged: mouse => {
+            if (window.mountedMiddleClick && Math.hypot(mouse.x-gestureStart.x,mouse.y-gestureStart.y)>6)
+                gestureMoved=true;
             if (pressedButtons & Qt.LeftButton)
                 window.mountedMoved(mapToItem(window.contentItem,mouse.x,mouse.y));
         }
         onReleased: mouse => {
-            window.mountedReleased(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
+            if (!window.mountedMiddleClick || mouse.button===Qt.LeftButton || !gestureMoved)
+                window.mountedReleased(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
+            else window.mountedCanceled();
             window.heldGrip = Qt.rect(0,0,0,0);
         }
         onCanceled: {

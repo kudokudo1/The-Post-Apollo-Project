@@ -3565,6 +3565,12 @@ PanelWindow {
         RecorderRockerMask { lower: false }
         RecorderRockerMask { lower: true }
         Region {
+            x: px7CassetteMouth.x; y: px7CassetteMouth.y
+            width: px7CassetteMouth.visible && (deck.px7MouthCanFeed || deck.px7MouthCanEject) ? px7CassetteMouth.width : 0
+            height: px7CassetteMouth.height
+            intersection: Intersection.Combine
+        }
+        Region {
             x: recorderTopMemoKey.x
             y: recorderTopMemoKey.y
             width: !deck.px7Detached && recorderTopMemoKey.available ? recorderTopMemoKey.width : 0
@@ -7097,8 +7103,17 @@ PanelWindow {
     property var px7Magazine: []
     property var px7MagazineAdmission: null
     readonly property int px7MagazineCapacity: 4
-    readonly property var px7CassetteAtMouth: !px7Cassette.transferred
+    property var px7MagazineStage: null
+    // Session-only exact object keys; ejecting a tape is not permission to
+    // repoint that same physical receipt at a replacement directory.
+    readonly property var px7FolderFingerprints: new WeakMap()
+    readonly property var px7CassetteAtMouth: !px7Cassette.transferred && !px7Cassette.awaitingFeed
         && px7Cassette.stage >= 1 ? px7Cassette.physicalTape : null
+    readonly property var px7MouthActionReceipt: px7MagazineStage?.object ?? px7MagazineSelection
+    readonly property bool px7MouthCanFeed: !px7MagazineAdmission && !px7MagazineProof.running
+        && (px7MagazineStage ? !!px7MagazineStage.directory
+            : px7Cassette.stage===1 && !!px7CassetteAtMouth && px7MagazineSelection===px7CassetteAtMouth)
+    readonly property bool px7MouthCanEject: !!px7MagazineStage || px7MagazineCanEject
     readonly property var px7MagazineTapes: (px7CassetteAtMouth ? [px7CassetteAtMouth] : []).concat(px7Magazine)
     property string px7MagazineSelectedId: ""
     property bool px7TapeRackView: false
@@ -7201,7 +7216,7 @@ PanelWindow {
     readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && !px7Cassette.transferGrab
         && !px7MagazineAdmission && !bayCassetteAdmission && !cassetteEjectPlan && !px7LooseTape.transferring
     readonly property bool px7MagazineCanEject: !!px7MagazineSelection && px7MagazineMotionReady
-        && !px7LooseTape.token && !px7TopMenu?.tapeRackTurning
+        && !px7MagazineStage && !px7LooseTape.token && !px7TopMenu?.tapeRackTurning
     function px7MagazineOwnable(object) {
         return PhysicalCassette.valid(object) && !px7MagazineTapes.some(tape =>
             tape === object || tape.id === object.id || tape.folder === object.folder)
@@ -7223,7 +7238,7 @@ PanelWindow {
     }
     function canPreparePx7LibraryTape() {
         const folder=libraryFolderState?.activeFolder;
-        return px7MagazineMotionReady && !px7LooseTape.token && libraryFolderState?.state==="ready"
+        return px7MagazineMotionReady && !px7MagazineStage && !px7LooseTape.token && libraryFolderState?.state==="ready"
             && !!folder && px7MagazineTapes.length < px7MagazineCapacity
             && !px7MagazineTapes.some(tape => tape.folder===folder)
             && [physicalTapeA,tapeB.physicalCassette].every(tape => tape?.folder!==folder)
@@ -7249,32 +7264,110 @@ PanelWindow {
         return object.width<=tapeWidth+.6 && Math.abs((tapeWidth-object.width)/2-local.x)<=Math.max(8,object.width*.06)
             && local.y<=7 && local.y>=-object.height*.82 ? local : null;
     }
-    function beginPx7MagazineAdmission(object) {
-        const entrance=px7MagazineEntrance(object);
-        if (px7MagazineAdmission || px7MagazineProof.running || !entrance) return false;
-        px7MagazineAdmission={object,screen};
-        px7LooseTape.receiving=true;
+    function stagePx7MagazineCassette(object, fromLoose) {
+        if (px7MagazineStage || px7MagazineAdmission || px7MagazineProof.running
+                || !recorderFullTapeRoom || px7MiniDisc.hasCart || !PhysicalCassette.valid(object)) return false;
+        if (fromLoose ? !px7MagazineEntrance(object)
+                : object!==px7Cassette.physicalTape || !px7Cassette.awaitingFeed || !px7MagazineOwnable(object)) return false;
+        const staged={object,screen,fromLoose,directory:""};
+        px7MagazineStage=staged;
+        if (fromLoose) {
+            px7LooseTape.acceptsSeat=false;
+            px7LooseTape.mountedProjection=true;
+            const left=(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-object.width)/2;
+            px7Cassette.projection=Qt.rect(left,px7Cassette.looseGap-px7Cassette.catchDepth,object.width,object.height);
+            px7Cassette.projectedTape=object;
+            px7Cassette.projectionActive=true;
+            px7Cassette.projectionAtMouth=false;
+        }
+        return verifyPx7MagazineStage(staged,false);
+    }
+    function exactPx7MagazineStage(staged) {
+        return !!staged && staged===px7MagazineStage && staged.screen===screen && recorderFullTapeRoom
+            && !px7MiniDisc.hasCart && (staged.fromLoose
+                ? px7LooseTape.token===staged.object && !!px7MagazineEntrance(staged.object)
+                : px7Cassette.physicalTape===staged.object && px7Cassette.awaitingFeed && px7Cassette.stage===1
+                    && px7MagazineOwnable(staged.object));
+    }
+    function verifyPx7MagazineStage(staged, feed) {
+        if (!exactPx7MagazineStage(staged) || px7MagazineAdmission || px7MagazineProof.running) return false;
+        px7MagazineAdmission={staged,feed};
+        if (staged.fromLoose) px7LooseTape.receiving=true;
         px7MagazineProof.reply="";
         px7MagazineProof.haveReply=px7MagazineProof.exited=false;
         px7MagazineProof.exec(["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--verify-existing",object.folder]);
+            Quickshell.shellPath("scripts/media/shelf_media_source.py"),"tape",staged.object.folder]);
         return true;
     }
-    function completePx7MagazineAdmission(proof) {
-        const exact=px7MagazineAdmission;
-        const object=exact?.object;
-        if (exact && exact.screen===screen && proof?.version===1 && proof.folder===object.folder
-                && px7MagazineEntrance(object)) {
-            if (px7CassetteAtMouth) px7Magazine=px7Magazine.concat([px7CassetteAtMouth]);
-            px7Cassette.physicalTape=object;
-            px7Cassette.transferred=false;
-            px7Cassette.place(px7Cassette.seatDepth,2);
-            if (px7LooseTape.retire(object)) px7MagazineSelectedId=object.id;
+    function finishPx7MouthAction(object, button) {
+        if (!object || object!==px7MouthActionReceipt || !recorderFullTapeRoom) return false;
+        if (button===Qt.MiddleButton) {
+            if (!px7MouthCanFeed) return false;
+            if (px7MagazineStage) return verifyPx7MagazineStage(px7MagazineStage,true);
+            if (px7CassetteAtMouth && px7Cassette.stage===1) {
+                px7Cassette.place(px7Cassette.seatDepth,2);
+                return true;
+            }
+        } else if (button===Qt.RightButton) {
+            return px7MagazineStage ? returnPx7MagazineStage() : ejectPx7MagazineCassette();
         }
+        return false;
+    }
+    function clearPx7LooseProjection() {
+        px7LooseTape.receiving=px7LooseTape.mountedProjection=px7LooseTape.acceptsSeat=false;
+        px7Cassette.projectionActive=px7Cassette.projectionAtMouth=false;
+        px7Cassette.projectedTape=null;
+    }
+    function returnPx7MagazineStage() {
+        const staged=px7MagazineStage, object=staged?.object;
+        if (!object || staged.screen!==screen || !screen) return false;
+        const left=(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-object.width)/2;
+        const from=px7TapeScreenPoint(Qt.point(left,px7Cassette.looseGap-px7Cassette.catchDepth));
+        const to=px7TapeScreenPoint(Qt.point(left,px7Cassette.looseGap+8));
+        const returned=staged.fromLoose ? px7LooseTape.returnParkedExact(object,from,to)
+            : px7Cassette.physicalTape===object && px7Cassette.awaitingFeed && px7LooseTape.park(object,to,from);
+        if (!returned) return false;
+        if (!staged.fromLoose) {
+            px7Cassette.physicalTape=null;
+            px7Cassette.awaitingFeed=false;
+            px7Cassette.place(0,0);
+        }
+        px7MagazineStage=px7MagazineAdmission=null;
+        clearPx7LooseProjection();
+        return true;
+    }
+    onRecorderFullTapeRoomChanged: {
+        // Losing the visible slot never seats media. A loose staged
+        // cassette stays the same desktop token and can be moved again.
+        if (!recorderFullTapeRoom && px7MagazineStage?.fromLoose) {
+            px7MagazineStage=px7MagazineAdmission=null;
+            clearPx7LooseProjection();
+        }
+    }
+    function completePx7MagazineAdmission(proof) {
+        const exact=px7MagazineAdmission, staged=exact?.staged, object=staged?.object;
+        const valid=exactPx7MagazineStage(staged) && proof?.folder===object.folder
+            && /^[0-9]+:[0-9]+$/.test(proof.identity);
         px7MagazineAdmission=null;
         px7LooseTape.receiving=false;
-        px7LooseTape.mountedProjection=px7LooseTape.acceptsSeat=false;
-        px7Cassette.projectionActive=px7Cassette.projectionAtMouth=false;
+        if (!valid) return;
+        const expected=px7FolderFingerprints.get(object);
+        if (expected && expected!==proof.identity) return;
+        if (!exact.feed) {
+            px7FolderFingerprints.set(object,proof.identity);
+            px7MagazineStage=Object.assign({},staged,{directory:proof.identity});
+            return;
+        }
+        if (proof.identity!==staged.directory) return;
+        const front=px7CassetteAtMouth;
+        if (staged.fromLoose && !px7LooseTape.retire(object)) return;
+        if (front && front!==object) px7Magazine=px7Magazine.concat([front]);
+        px7MagazineStage=null;
+        px7Cassette.physicalTape=object;
+        px7Cassette.awaitingFeed=px7Cassette.transferred=false;
+        px7Cassette.place(px7Cassette.seatDepth,2);
+        px7MagazineSelectedId=object.id;
+        clearPx7LooseProjection();
     }
     function ejectPx7MagazineCassette() {
         if (!px7MagazineCanEject) return false;
@@ -7350,7 +7443,7 @@ PanelWindow {
         const object = px7LooseTape.token;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
-        if (commit && object && px7LooseTape.acceptsSeat && beginPx7MagazineAdmission(object)) return;
+        if (commit && object && px7LooseTape.acceptsSeat && stagePx7MagazineCassette(object,true)) return;
         if (commit && object) reportCassetteBayRefusal(object);
         bayCassettePreview = null;
         // Outside release belongs to the desktop, never to an old slot.
@@ -7364,14 +7457,27 @@ PanelWindow {
         id: px7LooseTape
         output: deck.screen
         warm: deck.recorderFullTapeRoom
+        mountedMiddleClick: true
+        mountedGestureOnly: !!deck.px7MagazineStage
         mountedGrip: {
-            if (!deck.recorderFullTapeRoom || px7Cassette.transferred) return Qt.rect(0,0,0,0);
+            if (!deck.recorderFullTapeRoom) return Qt.rect(0,0,0,0);
+            if (deck.px7MagazineStage?.fromLoose) {
+                const r=px7Cassette.projection;
+                const top=Math.max(px7Cassette.mouthCover,r.y);
+                const p=deck.px7TapeScreenPoint(Qt.point(r.x,top));
+                return Qt.rect(p.x,p.y,r.width,Math.max(0,r.y+r.height-top));
+            }
+            if (px7Cassette.transferred) return Qt.rect(0,0,0,0);
             const p = deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
             return Qt.rect(p.x,p.y,px7Cassette.grip.width,px7Cassette.grip.height);
         }
         onMountedPressed: (pointer,button) => px7Cassette.pressAt(deck.px7TapeLocal(pointer),button)
         onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
-        onMountedReleased: (pointer,button) => px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button)
+        onMountedReleased: (pointer,button) => {
+            if (button===Qt.MiddleButton || (button===Qt.RightButton && deck.px7MagazineStage))
+                deck.finishPx7MouthAction(deck.px7MouthActionReceipt,button);
+            else px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
+        }
         onMountedCanceled: px7Cassette.cancelGrab()
         onPoseDragged: deck.projectPx7LooseTape()
         onPoseReleased: commit => deck.finishPx7LooseTape(commit)
@@ -7391,6 +7497,11 @@ PanelWindow {
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
         accessReady: deck.recorderFullTapeRoom
         visible: (available || projectionActive) && deck.recorderControlsReady && bayFitScale > 0
+        onStageRequested: object => {
+            if (deck.stagePx7MagazineCassette(object,false)) return;
+            awaitingFeed=false;
+            place(0,0);
+        }
         onTakeAway: (pointer,tapeOrigin,cassette) => {
             if (px7LooseTape.takeOut(cassette,
                     deck.px7TapeScreenPoint(tapeOrigin),deck.px7TapeScreenPoint(pointer))) {
@@ -7413,7 +7524,7 @@ PanelWindow {
         output:deck.screen
         ready:deck.menuOpen && deck.recorderControlsReady && deck.rightSidePanelOpen
             && !deck.px7Detached && width>0 && !!deck.screen
-        mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineAdmission
+        mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineStage && !deck.px7MagazineAdmission
             && !px7Cassette.transferGrab && !px7LooseTape.transferring
         readonly property var wavTransport:rightSidePanel.item?.transport
         transportIdle:!!wavTransport && !wavTransport.playing
@@ -7466,7 +7577,11 @@ PanelWindow {
         width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
         height: 9
         z: 1.2
-        preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth
+        preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage
+        actionReceipt: deck.px7MouthActionReceipt
+        insertEnabled: deck.px7MouthCanFeed
+        ejectEnabled: deck.px7MouthCanEject
+        onActionRequested: (exact,button) => deck.finishPx7MouthAction(exact,button)
     }
 
     // Keep the hanging modules on the same moving mounts, but below the

@@ -97,16 +97,25 @@ Item {
         acceptedButtons: (mouth.insertEnabled ? Qt.MiddleButton : Qt.NoButton)
             | (mouth.ejectEnabled ? Qt.RightButton : Qt.NoButton)
         property var downReceipt: null
+        property point downPoint
+        property bool moved: false
         Accessible.role: Accessible.Button
         Accessible.name: mouth.insertEnabled ? "Insert staged cassette in PX-7" : "Eject cassette from PX-7"
         Accessible.onPressAction: {
             if (mouth.actionReceipt && enabled)
                 mouth.actionRequested(mouth.actionReceipt, mouth.insertEnabled ? Qt.MiddleButton : Qt.RightButton);
         }
-        onPressed: downReceipt=mouth.actionReceipt
+        onPressed: mouse => {
+            downReceipt=mouth.actionReceipt;
+            downPoint=Qt.point(mouse.x,mouse.y);
+            moved=false;
+        }
+        onPositionChanged: mouse => {
+            if (pressed && Math.hypot(mouse.x-downPoint.x,mouse.y-downPoint.y)>6) moved=true;
+        }
         onCanceled: downReceipt=null
         onClicked: mouse => {
-            if (downReceipt && downReceipt===mouth.actionReceipt)
+            if (!moved && downReceipt && downReceipt===mouth.actionReceipt)
                 mouth.actionRequested(downReceipt,mouse.button);
             downReceipt=null;
         }

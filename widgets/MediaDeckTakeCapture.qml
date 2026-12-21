@@ -252,6 +252,13 @@ Item {
     readonly property string takesDirectory: Quickshell.dataDir + "/hi-fi-takes"
     property var savedTakes: []
     property var savedTakeIdentities: ({})
+    readonly property alias takeLabels: takeLabelStore
+    MediaDeckTakeLabelStore {
+        id: takeLabelStore
+        active: capture.panelOpen
+        takes: capture.savedTakes
+        identities: capture.savedTakeIdentities
+    }
     property string pendingTrash: ""
     property string trashStatus: ""
     readonly property bool trashBusy: pendingTrash !== ""

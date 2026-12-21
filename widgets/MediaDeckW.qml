@@ -10945,6 +10945,16 @@ PanelWindow {
                 }
                 readonly property var takePort: recorderControls.item
                 readonly property var newestFirst: takePort?.savedTakes?.slice().reverse() || []
+                MediaDeckTakeLabelEditor {
+                    x: 4; y: 4
+                    store: sideRecorderCapture.takeLabels
+                    ref: deck.px7TopSeat?.kind === "take" ? deck.px7TopSeat.ref
+                        : !deck.px7TopSeat ? takeMenu.frontTake : ""
+                    identity: ref ? sideRecorderCapture.savedTakeIdentities?.[ref] ?? "" : ""
+                    available: !!ref && !!identity && takeMenu.canBrowse && takeMenu.slide >= 1
+                        && !takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer
+                        && !takeMenu.lidRaised && !takeMenu.closeStackPending && !deck.px7TapeRackView
+                }
                 readonly property real hubRadius: width * 0.15 + 1
                 // Reversible visual preview: no new disc admission or audio
                 // ownership. Hold the cap deliberately to flip the cover.
@@ -12219,7 +12229,10 @@ PanelWindow {
                         onTextChanged: glassSheet?.requestPaint()
                         width: parent.width
                         objectName: "mediaDeckRecorderTakeCaption"
-                        text: deck.px7TopSeat ? Px7DiscStack.seatedCaption(deck.px7TopSeat)
+                        text: deck.px7TopSeat ? (deck.px7TopSeat.kind === "take"
+                            ? (sideRecorderCapture.savedTakeIdentities?.[deck.px7TopSeat.ref] === deck.px7TopSeat.identity
+                                ? takeMenu.caption(deck.px7TopSeat.ref) : "SAVED TAKE")
+                            : Px7DiscStack.seatedCaption(deck.px7TopSeat))
                             : takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : takeMenu.stockLabel
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight

@@ -10181,12 +10181,14 @@ PanelWindow {
                     target: deck
                     function refresh() {
                         const disc=deck.px7TopLanding?.disc ?? deck.px7TopHover?.disc ?? deck.px7TopSeat;
-                        if (disc && !takeAnnulus.isImageLoaded(disc.artwork))
-                            takeAnnulus.loadImage(disc.artwork,Qt.size(480,480));
+                        takeAnnulus.loadPhysicalArt(disc);
+                        for (const rear of takeAnnulus.visiblePhysicalBacking(disc))
+                            takeAnnulus.loadPhysicalArt(rear);
                         takeAnnulus.requestPaint();
                     }
                     function onPx7TopEmptyChanged() { refresh(); }
                     function onPx7TopSeatChanged() { refresh(); }
+                    function onPx7SeatedDiscsChanged() { refresh(); }
                     function onPx7TopLandingChanged() { refresh(); }
                     function onPx7TopHoverChanged() { refresh(); }
                     function onPx7TopDepthChanged() { takeAnnulus.requestPaint(); }
@@ -10208,9 +10210,52 @@ PanelWindow {
                         loadImage(dataBlank, Qt.size(360,360));
                         loadImage(miniBlank, Qt.size(300,300));
                         loadImage(voiceBlank, Qt.size(360,360));
+                        loadPhysicalArt(deck.px7TopSeat);
+                        for (const rear of visiblePhysicalBacking(deck.px7TopSeat)) loadPhysicalArt(rear);
                         requestPaint();
                     }
                     onImageLoaded: requestPaint()
+                    function loadPhysicalArt(disc) {
+                        if (disc?.artwork && !isImageLoaded(disc.artwork))
+                            loadImage(disc.artwork,Qt.size(480,480));
+                    }
+                    function visiblePhysicalBacking(front) {
+                        // Walk top-to-bottom: any narrower layer is already
+                        // covered by a real disc above it. Equal diameters
+                        // don't create invented outlines or extra media.
+                        let covered=front?.diameter ?? 0;
+                        const visible=[];
+                        const stack=deck.px7SeatedDiscs;
+                        for (let i=stack.length-1;i>=0;--i) {
+                            const rear=stack[i];
+                            if (rear===front || !Number.isFinite(rear?.diameter)
+                                    || rear.diameter<=covered+.25) continue;
+                            visible.push(rear);
+                            covered=rear.diameter;
+                        }
+                        return visible.reverse();
+                    }
+                    function paintPhysicalBacking(ctx,front,center) {
+                        for (const rear of visiblePhysicalBacking(front)) {
+                            const d=rear.diameter, r=d/2;
+                            if (!isImageLoaded(rear.artwork)) continue;
+                            ctx.save();
+                            ctx.translate(center,center);
+                            ctx.drawImage(rear.artwork,-r,-r,d,d);
+                            // A quiet fixed lower rim. Only the top authorizes
+                            // playback or turns; rear faces stay on the pin.
+                            ctx.beginPath();
+                            ctx.arc(0,0,r-.65,0,Math.PI*2);
+                            ctx.fillStyle=Qt.rgba(.041,.019,.065,.25);
+                            ctx.fill();
+                            ctx.beginPath();
+                            ctx.arc(0,0,r-1.25,.12,Math.PI-.12);
+                            ctx.strokeStyle=Qt.rgba(.77,.72,.86,.34);
+                            ctx.lineWidth=1;
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    }
                     function disc(ctx, entry, x, y, tilt, brightness, rearLip) {
                         if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
                         const art=entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
@@ -10338,6 +10383,7 @@ PanelWindow {
                         // the wider Data disc can show its real outer rim.
                         const exchange=deck.px7TopLanding?.disc ?? deck.px7TopHover?.disc ?? deck.px7TopSeat;
                         if (exchange) {
+                            paintPhysicalBacking(ctx,exchange,center);
                             const d=exchange.diameter;
                             const lift=deck.px7TopLanding ? (1-deck.px7TopDepth)*4 : deck.px7TopHover ? 4 : 0;
                             if (isImageLoaded(exchange.artwork)) {

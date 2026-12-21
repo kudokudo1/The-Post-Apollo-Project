@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckCelestialStar.js" as CelestialStar
 
 // Original geometric glyphs. No external icon font or network assets.
 Canvas {
@@ -88,8 +89,7 @@ Canvas {
             ctx.lineTo(27,21.5);
             ctx.stroke();
         } else if(symbol==="four-point-star"){
-            polygon(ctx,[[16,2],[19.25,8.75],[26,12],[19.25,15.25],[16,22],
-                         [12.75,15.25],[6,12],[12.75,8.75]],tone);
+            CelestialStar.fill(ctx, 16, 12, 10, tone);
         } else if(symbol==="eject"){
             // Same 15x18 triangular arrow and 3x18 bar as Next,
             // stood upright with the bar behind the arrow.

@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/MediaDeckCelestialStar.js" as CelestialStar
 import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
 import QtQuick.Window
@@ -7108,25 +7109,14 @@ PanelWindow {
                         ctx.reset();
                         const c = width / 2;
                         const r = c - 0.5;
-                        const arm = r * 0.28;
-                        ctx.beginPath();
                         if (!topMark.modelData) {
+                            ctx.beginPath();
                             ctx.arc(c, c, r, 0, Math.PI * 2);
                             ctx.fillStyle = markPaint.ink;
                             ctx.fill();
                             return;
                         }
-                        ctx.moveTo(c, c - r);
-                        ctx.lineTo(c + arm, c - arm);
-                        ctx.lineTo(c + r, c);
-                        ctx.lineTo(c + arm, c + arm);
-                        ctx.lineTo(c, c + r);
-                        ctx.lineTo(c - arm, c + arm);
-                        ctx.lineTo(c - r, c);
-                        ctx.lineTo(c - arm, c - arm);
-                        ctx.closePath();
-                        ctx.fillStyle = markPaint.ink;
-                        ctx.fill();
+                        CelestialStar.fill(ctx, c, c, r, markPaint.ink);
                     }
                 }
                 TextHashGlow {
@@ -7944,21 +7934,9 @@ PanelWindow {
 
                 const starX = brandStarCenter.x, starY = brandStarCenter.y;
                 const ray = Math.max(4, c * 0.064);
-                function star(drop, ink) {
-                    ctx.beginPath();
-                    for (let j = 0; j < 8; ++j) {
-                        const ang = engravingAngle + j * Math.PI / 4 - Math.PI / 2;
-                        const radius = j % 2 === 0 ? ray : ray * 0.34;
-                        const x = starX + Math.cos(ang) * radius;
-                        const y = starY + drop + Math.sin(ang) * radius;
-                        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                    }
-                    ctx.closePath();
-                    ctx.fillStyle = ink;
-                    ctx.fill();
-                }
-                if (!lit) star(0.9, "rgba(214,202,225,0.70)");
-                star(0, lit ? ink : "#211828");
+                if (!lit) CelestialStar.fill(ctx, starX, starY + 0.9, ray,
+                    "rgba(214,202,225,0.70)", engravingAngle);
+                CelestialStar.fill(ctx, starX, starY, ray, lit ? ink : "#211828", engravingAngle);
 
             }
 

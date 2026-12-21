@@ -23,7 +23,7 @@
     <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
-    <path d="M32 16Q32 23 39 23Q32 23 32 30Q32 23 25 23Q32 23 32 16Z" fill="#263D3C" />
+    <path transform="translate(32 23) scale(1.4)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#263D3C" />
     <text x="43" y="26" font-size="7.5" font-weight="bold" letter-spacing=".8" fill="#263D3C">POST APOLLO</text>
     <path d="M23 35H105M23 93H105" stroke="#263D3C" stroke-width=".65" />
     <text x="25" y="61" font-size="6.2" text-anchor="middle" fill="#263D3C">Hybrid</text>

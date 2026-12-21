@@ -5774,6 +5774,7 @@ PanelWindow {
                     MediaDeckJackContactPin {
                         anchors.horizontalCenter: parent.horizontalCenter
                         scale: deck.sharedJackScale
+                        shoulderY: 7
                         visible: !parent.parent.pose
                     }
                 }
@@ -5821,6 +5822,7 @@ PanelWindow {
                         objectName: paint.parent.speaker ? "mediaDeckPulledSpeakerContactPin" : "mediaDeckPulledJackContactPin"
                         anchors.horizontalCenter: parent.horizontalCenter
                         scale: paint.parent.speaker ? deck.sharedJackScale : 1
+                        shoulderY: paint.parent.speaker ? 7 : 0
                         visible: !movingPlugAssembly.pose
                     }
                     MediaDeckDetachableSpeakerHousing {
@@ -7976,6 +7978,8 @@ PanelWindow {
 
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent
+            // At the installed collar, use the same flush neck as a swapped seat.
+            fittedNeck: true
             opacity: speakerHit.pulled || speakerHit.remotePark ? 0 : 1
             held: speakerHit.pressed
             hovered: speakerHit.enabled && speakerHit.containsMouse

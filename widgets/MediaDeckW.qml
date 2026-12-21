@@ -2758,6 +2758,15 @@ PanelWindow {
         ? contextTray.x : deckFrame.x - contextTrayTuckedEdge
     readonly property int contextTrayGuideGap: contextTrayOutside ? Math.round(sideMixerGap * contextTrayMotion.progress) : 0
     property bool contextTrayManualOpen: false
+    // This is the user's session choice, not the current effective display:
+    // context menus still temporarily take precedence over either source.
+    readonly property var contextTraySources: ["HI-FI", "TRAY"]
+    property int contextTraySourceIndex: 0
+    readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
+    function cycleContextTraySource() {
+        if (menuOpen && contextTrayMotion.ready)
+            contextTraySourceIndex = (contextTraySourceIndex + 1) % contextTraySources.length;
+    }
     property bool contextTrayDetached: false
     property bool contextTrayNativeRequested: false
     property bool contextTrayDetachQueued: false
@@ -2904,6 +2913,13 @@ PanelWindow {
         ContextNavHit { index: 1 }
         ContextNavHit { index: 2 }
         ContextNavHit { index: 3 }
+        Region {
+            x: contextTray.x + contextSourceKey.x
+            y: contextTray.y + contextSourceKey.y
+            width: !deck.contextTrayDetached && contextSourceKey.interactive ? contextSourceKey.width : 0
+            height: !deck.contextTrayDetached && contextSourceKey.interactive ? contextSourceKey.height : 0
+            intersection: Intersection.Combine
+        }
         Region {
             x: contextTray.x + contextSelectorRow.x
             y: contextTray.y + contextSelectorRow.y
@@ -9348,10 +9364,28 @@ PanelWindow {
             id: contextTrayTitle
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4; width: Math.min(120, contextTrayChassis.width - 16); height: 19
+            x: 8; y: 4; width: Math.max(0, Math.min(120, contextSourceKey.x - x - 5)); height: 19
             text: "CONTROL TRAY"
             color: Colors.cyan
             font.pixelSize: 11
+        }
+        ActionButton {
+            id: contextSourceKey
+            objectName: "mediaDeckContextTraySource"
+            parent: contextTrayChassis
+            x: parent.width - width - 8
+            y: 4
+            width: 76
+            height: 18
+            label: "SOURCE / " + deck.contextTraySource
+            labelPixelSize: 8
+            contentPadding: 2
+            plasticMaterial: deck.plasticMaterial
+            accentColor: Colors.cyan
+            interactive: deck.menuOpen && contextTrayMotion.ready
+            acceptedButtons: Qt.LeftButton
+            Accessible.name: "Control Tray source: " + deck.contextTraySource + ". Switch source."
+            onTriggered: deck.cycleContextTraySource()
         }
         RecessedScreenPocket {
             id: contextTrayGlass
@@ -10041,7 +10075,8 @@ PanelWindow {
                     anchors.fill: parent
                     visible: !modeRow.discovering && tinyVideo.selected && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
-                    adjacentAperture: deck.contextTrayOutside && contextTrayMotion.ready
+                    adjacentAperture: deck.contextTraySource === "HI-FI"
+                        && deck.contextTrayOutside && contextTrayMotion.ready
                         && !deck.contextTrayDetached && !deck.contextTrayDetachQueued
                         && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                         ? contextVideoAperture : null

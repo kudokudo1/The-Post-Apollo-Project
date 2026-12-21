@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
+import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
@@ -5267,7 +5268,7 @@ PanelWindow {
         if (!cassetteEjectFocus || !object || cassetteEjectPlan) return "";
         const proof = cassetteAudioEjectProof(which,object);
         return proof ? JSON.stringify(["cassette",which,which === "A" ? tapeASeatSerial : tapeBSeatSerial,
-            object.folder,proof]) : "";
+            object.id,object.folder,proof]) : "";
     }
     function cassetteToken(which) {
         return which === "A" ? physicalTapeA : which === "B" ? tapeB.physicalCassette : null;
@@ -5300,14 +5301,13 @@ PanelWindow {
     property var bayCassettePreview: null
     property var bayCassetteAdmission: null
     property real bayCassetteDepth: 0
-    readonly property var physicalTapeAMedia: !physicalTapeA ? null
-        : (libraryFolderState?.activeFolder === physicalTapeA.folder && cassetteView)
-            ? cassetteView : ({identity:physicalTapeA.folder, title:physicalTapeA.folder.split("/").filter(Boolean).pop(),
-                    artist:"TAPE A", playing:false, positionSeconds:-1, durationSeconds:-1})
+    // Observed playback animates the physical tape, but does not relabel it.
+    readonly property var physicalTapeAMedia: physicalTapeA && libraryFolderState?.activeFolder === physicalTapeA.folder
+        ? cassetteView : null
 
     function cassetteBayTarget(which, object) {
         const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
-        if (!object || !menuOpen || px7LooseTape.parkedOutput !== screen
+        if (!PhysicalCassette.valid(object) || !menuOpen || px7LooseTape.parkedOutput !== screen
                 || !bay?.visible || !bay.lidOpen || bay.lidAngle < 105 || bay.loaded) return null;
         if (which === "A") {
             const now = Date.now();
@@ -5322,12 +5322,12 @@ PanelWindow {
                     || (ownedMpd.activeRequest && ownedMpd.activeRequest.action !== "snapshot"))
                 return null;
         } else if (tapeB.pickerPending || tapeB.seated) return null;
-        const bounds = px7Cassette.sourceBounds;
+        const bounds = PhysicalCassette.front;
         const p = bay.transportItem.mapToItem(contentItem,bounds.x,bounds.y);
         const rect = Qt.rect(p.x+margins.left,p.y+dragScreenTop,
             bounds.width*bay.fitScale,bounds.height*bay.fitScale);
         if (Math.abs(rect.width-object.width) > 1 || Math.abs(rect.height-object.height) > 1) return null;
-        return {which,rect,scale:bay.fitScale,epoch:which==="A" ? ownedMpd.ownerStamp(ownedMpd.snapshot).epoch : ""};
+        return {which,rect,epoch:which==="A" ? ownedMpd.ownerStamp(ownedMpd.snapshot).epoch : ""};
     }
     function pointFitsCassetteBay(target, pose) {
         return Math.abs(pose.x-target.rect.x) <= Math.max(12,target.rect.width*.23)
@@ -5398,7 +5398,7 @@ PanelWindow {
     function cassetteExitPlacement(which, object) {
         const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
         if (!object || !bay?.visible || !screen || px7LooseTape.token) return null;
-        const bounds = px7Cassette.sourceBounds;
+        const bounds = PhysicalCassette.front;
         const p = bay.transportItem.mapToItem(contentItem,bounds.x,bounds.y);
         const from = Qt.point(p.x+margins.left,p.y+dragScreenTop);
         if (![from.x,from.y].every(Number.isFinite) || from.x < 0 || from.y < 0
@@ -5541,14 +5541,7 @@ PanelWindow {
             border.color: "#c873af"
             visible: !cassetteBayApproach.lowering
         }
-        MediaCassetteArtwork {
-            x: -frontPaintBounds.x*(cassetteBayApproach.target?.scale ?? 0)
-            y: -frontPaintBounds.y*(cassetteBayApproach.target?.scale ?? 0)
-            width: implicitWidth*(cassetteBayApproach.target?.scale ?? 0)
-            height: implicitHeight*(cassetteBayApproach.target?.scale ?? 0)
-            frontOn: true
-            mediaIdentity: px7LooseTape.token?.folder ?? ""
-        }
+        MediaCassettePhysicalFace { physicalCassette: px7LooseTape.token }
     }
     function projectPx7LooseTape() {
         const object = px7LooseTape.token;
@@ -5557,7 +5550,8 @@ PanelWindow {
         const local = Qt.rect(px7LooseTape.pose.x-mount.x,px7LooseTape.pose.y-mount.y,
             px7LooseTape.pose.width,px7LooseTape.pose.height);
         const onThisCase = recorderFullTapeRoom && px7LooseTape.parkedOutput === screen;
-        const fits = Math.abs(object.width-px7Cassette.tapeWidth) < .6;
+        const fits = object === px7Cassette.physicalTape
+            && Math.abs(object.width-px7Cassette.tapeWidth) < .6;
         const xClose = Math.abs(local.x) <= Math.max(8,object.width*.06);
         const entering = local.y <= 7 && local.y >= -object.height*.82;
         px7LooseTape.acceptsSeat = !px7LooseTape.transferring && onThisCase && fits && xClose && entering;
@@ -5614,8 +5608,8 @@ PanelWindow {
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
         accessReady: deck.recorderFullTapeRoom
         visible: available && deck.recorderControlsReady && bayFitScale > 0
-        onTakeAway: (pointer,tapeOrigin) => {
-            if (px7LooseTape.takeOut({folder, scale:bayFitScale,width:tapeWidth,height:tapeHeight},
+        onTakeAway: (pointer,tapeOrigin,cassette) => {
+            if (px7LooseTape.takeOut(cassette,
                     deck.px7TapeScreenPoint(tapeOrigin),deck.px7TapeScreenPoint(pointer))) {
                 transferred = true;
                 transferGrab = true;
@@ -11446,6 +11440,7 @@ PanelWindow {
                         flatPaneWidth: loadedMp3Cassette.laneWidth
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
+                        physicalCassette: deck.physicalTapeA
                         media: deck.physicalTapeA ? deck.physicalTapeAMedia : deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge

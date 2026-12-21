@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../components/MediaCassettePhysical.js" as Physical
 import "../services/media/HifiSetupPolicy.js" as Policy
 
 // Independent, read-only cassette seat. This has no route to Tape A's player.
@@ -17,7 +18,7 @@ Item {
     property var physicalCassette: null
     signal ejectPhysicalCassette(var cassette)
     function seatPhysicalCassette(cassette) {
-        if (seated || pickerPending || !seatFolder(cassette?.folder)) return false;
+        if (!Physical.valid(cassette) || seated || pickerPending || !seatFolder(cassette.folder)) return false;
         physicalCassette = cassette;
         return true;
     }
@@ -35,7 +36,7 @@ Item {
     readonly property string folderTitle: mountedFolder.split("/").filter(part => part !== "").pop() || ""
 
     function seatFolder(path) {
-        if (!visible || !mechanism.lidOpen)
+        if (!visible || !mechanism.lidOpen || physicalCassette)
             return false;
         const cleaned = Policy.cleanFolder(path);
         if (!cleaned)
@@ -76,6 +77,7 @@ Item {
         flatPane: tape.flatPaneWidth > 0
         lidName: "Tape B"
         flatPaneWidth: tape.flatPaneWidth
+        physicalCassette: tape.physicalCassette
         media: tape.seated ? { identity: tape.folder, title: tape.folderTitle,
             artist: "TAPE B", album: "", playing: false, positionSeconds: -1, durationSeconds: -1 } : null
         plastic: tape.material.base

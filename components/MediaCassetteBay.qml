@@ -5,13 +5,14 @@ import QtQuick.Shapes
 // to Hi-Fi's existing controller; this component never sends an audio command.
 Item {
     id: bay
-    property var media: null
+    property var media: null // observed playback, not the physical artwork identity
+    property var physicalCassette: null
     property color plastic: "#211B29"
     property color edge: "#584363"
     property color highlight: "#907B9D"
     property color recess: "#0B0610"
     property color ink: "#55CFCA"
-    readonly property bool loaded: !!media
+    readonly property bool loaded: !!media || !!physicalCassette
     readonly property bool playbackActive: media?.playing === true
     property bool insetFromLeft: false
     property bool flatPane: false
@@ -24,11 +25,12 @@ Item {
     readonly property bool lidClosed: lidAngle < 0.5
     readonly property bool engaged: loaded && playbackActive && lidClosed
     readonly property real fitScale: Math.max(0, Math.min(width / 280, height / 165))
+    readonly property real mechanismScale: physicalCassette?.scale ?? fitScale
     readonly property alias transportItem: transport
     readonly property alias doorItem: door
     readonly property bool lidPressed: flatPane ? flatLatch.pressed : latch.pressed
     readonly property alias cassetteItem: cassetteLoader.item
-    readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + (rearEdgeY >= 0 ? 254 : 262) * fitScale
+    readonly property real mechanismRight: plane.x + (plane.width * (1 - mechanismScale) / 2) + (rearEdgeY >= 0 ? 254 : 262) * mechanismScale
     implicitWidth: 280
     implicitHeight: 165
 
@@ -54,7 +56,7 @@ Item {
         x: bay.flatPane ? (bay.width - width) / 2 + 10 * scale
             : bay.insetFromLeft ? Math.min(bay.rearEdgeY >= 0 ? 4 : 10, spareWidth / 2) - width * (1 - scale) / 2
             : (bay.width - width) / 2
-        scale: bay.fitScale
+        scale: bay.mechanismScale
 
         // Opaque molded shoulder around an open center. The smoked moving
         // window, tape, and spindles are still separate pieces inside it.
@@ -154,6 +156,7 @@ Item {
             active: bay.loaded && bay.visible
             sourceComponent: MediaCassetteArtwork {
                 frontOn: true
+                physicalCassette: bay.physicalCassette
                 cassettePalette: "apollo"
                 mediaIdentity: bay.media?.identity || ""
                 trackTitle: bay.media?.title || ""
@@ -191,9 +194,9 @@ Item {
             angle: bay.lidAngle
             fittedToCassette: bay.rearEdgeY >= 0
             flatPane: bay.flatPane
-            flatPaneWidth: bay.flatPaneWidth > 0 && bay.fitScale > 0 ? bay.flatPaneWidth / bay.fitScale : 244
-            hingeY: bay.rearEdgeY < 0 || bay.fitScale <= 0 ? 9
-                : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.fitScale) / 2) / bay.fitScale
+            flatPaneWidth: bay.flatPaneWidth > 0 && bay.mechanismScale > 0 ? bay.flatPaneWidth / bay.mechanismScale : 244
+            hingeY: bay.rearEdgeY < 0 || bay.mechanismScale <= 0 ? 9
+                : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.mechanismScale) / 2) / bay.mechanismScale
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink
         }
 
@@ -225,7 +228,7 @@ Item {
         x: (bay.width - bay.flatPaneWidth) / 2
         y: bay.rearEdgeY
         width: bay.flatPaneWidth
-        height: Math.max(0, door.lidFace.height * bay.fitScale)
+        height: Math.max(0, door.lidFace.height * bay.mechanismScale)
         visible: bay.flatPane
         enabled: visible && !bay.playbackActive
         acceptedButtons: Qt.LeftButton

@@ -1,13 +1,20 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import "MediaCassetteMotion.js" as Motion
+import "MediaCassettePhysical.js" as Physical
 
 // Render-only media cassette. The owner supplies observed state and local artwork.
 // Unlike ForestCassetteArtwork, this is the approved full MP3 hardware geometry.
 Item {
     id: cassette
     property string cassettePalette: "apollo"
-    property string mediaIdentity: "" // owner changes this for a new track
+    property string mediaIdentity: "" // presentation identity for an uncartridged track
+    property var physicalCassette: null
+    readonly property string faceIdentity: physicalCassette?.id || mediaIdentity
+    readonly property string faceTitle: physicalCassette ? physicalCassette.label : trackTitle
+    readonly property string faceArtist: physicalCassette ? "" : artist
+    readonly property string faceAlbum: physicalCassette ? "" : album
+    readonly property string facePalette: physicalCassette?.palette ?? cassettePalette
     property url coverArt: "" // owner-resolved local artwork or cached thumbnail
     property string trackTitle: ""
     property string artist: ""
@@ -29,9 +36,9 @@ Item {
     readonly property bool artworkReady: cover.status === Image.Ready
     implicitWidth: 280
     implicitHeight: 165
-    Accessible.name: trackTitle.length ? "MP3 cassette: " + trackTitle : "MP3 cassette"
+    Accessible.name: faceTitle.length ? "MP3 cassette: " + faceTitle : "MP3 cassette"
 
-    onMediaIdentityChanged: {
+    onFaceIdentityChanged: {
         if (!reelClock) return
         reelClock.leftAngle = 0
         reelClock.rightAngle = 0
@@ -77,7 +84,7 @@ Item {
     property bool frontOn: false
     // The actual exposed outline in the shared 280 × 165 front SVG, including
     // its outer stroke. Removable hosts fit this, not the artwork's blank canvas.
-    readonly property rect frontPaintBounds: Qt.rect(17.25, 16.25, 225.5, 132.5)
+    readonly property rect frontPaintBounds: Qt.rect(Physical.front.x,Physical.front.y,Physical.front.width,Physical.front.height)
 
     // All front-on coats participate: sleeve thumbnails, both original
     // SVG fills, hub backing, rotating teeth and the depth-only shadow.
@@ -115,7 +122,7 @@ Item {
                 width: face.width; height: face.height
                 objectName: "mediaCassetteFrontShell"
                 visible: cassette.frontOn
-                source: !cassette.frontOn ? "" : Qt.resolvedUrl(cassette.cassettePalette === "retro-apollo"
+                source: !cassette.frontOn ? "" : Qt.resolvedUrl(cassette.facePalette === "retro-apollo"
                     ? "../assets/media/mp3-retro-apollo-cassette-front.svg" : "../assets/media/mp3-apollo-cassette-front.svg")
                 sourceSize: Qt.size(560, 330)
             }
@@ -124,7 +131,7 @@ Item {
                 width: face.width
                 height: face.height
                 detailed: true
-                cassettePalette: cassette.cassettePalette
+                cassettePalette: cassette.facePalette
             }
         }
         Item {
@@ -232,20 +239,20 @@ Item {
         }
         Rectangle {
             x: 29; y: 92; width: 202; height: 28
-            visible: cassette.trackTitle.length > 0 || cassette.artist.length > 0 || cassette.album.length > 0
+            visible: cassette.faceTitle.length > 0 || cassette.faceArtist.length > 0 || cassette.faceAlbum.length > 0
             color: "#24212b"; opacity: 0.94
         }
         Column {
             x: 34; y: 94; width: 192; spacing: 1
             Text {
-                width: parent.width; text: cassette.trackTitle
+                width: parent.width; text: cassette.faceTitle
                 visible: text.length > 0
                 font.pixelSize: 10; font.bold: true
                 textFormat: Text.PlainText; color: "#DCF3FA"; elide: Text.ElideRight
             }
             Text {
                 width: parent.width
-                text: [cassette.artist, cassette.album].filter(s => s.length > 0).join(" / ")
+                text: [cassette.faceArtist, cassette.faceAlbum].filter(s => s.length > 0).join(" / ")
                 visible: text.length > 0
                 font.pixelSize: 8; textFormat: Text.PlainText
                 color: "#55CFCA"; elide: Text.ElideRight

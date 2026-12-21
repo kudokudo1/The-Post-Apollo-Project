@@ -7,7 +7,8 @@ Row {
     property var transport: null
     property var miniDisc: null
     property bool specialMediaConflict: false
-    readonly property bool miniDiscOwnsKeys: !specialMediaConflict && miniDisc?.hasCart === true
+    readonly property bool miniDiscOwnsKeys: !specialMediaConflict
+        && !transport?.physicalTop && miniDisc?.hasCart === true
     property color capColor: Colors.black
     property real panelFaceHeight: height
     readonly property bool transportKeyPressed: {
@@ -62,6 +63,7 @@ Row {
                 recording:controls.transport?.recording, paused:controls.transport?.capturePaused,
                 replay:controls.transport?.pianoPlaybackState, browser:controls.transport?.takeBrowserOpen,
                 browserSelection:controls.transport?.browserSelection,
+                physicalTop:controls.transport?.physicalTop,
                 voiceBlank:controls.transport?.voiceRecordClaim,
                 voiceCapture:controls.transport?.capturedVoiceClaim,
                 voicePlayback:controls.transport?.voicePlaybackReceipt

@@ -13246,7 +13246,7 @@ PanelWindow {
             objectName: "mediaDeckTrayAudioIn"
             // The fixed bottom collar sits outside the clip of the moving
             // tray. Its painted lip remains the authoritative snap position.
-            readonly property real mountX: trayVolume.x + (trayVolume.width - width) / 2
+            readonly property real mountX: contextSourceKey.volumeLeft + (contextSourceKey.originalFaderSpan - width) / 2
             readonly property real mountY: contextTrayChassis.height - height * .35
             x: contextTray.x + mountX
             y: contextTray.y + mountY
@@ -13276,8 +13276,13 @@ PanelWindow {
             readonly property int volumeGap: 5
             x: Math.round((parent.width - (2 * width + buttonGap)) / 2) + width + buttonGap
             readonly property real faderLead: x + width + 6
+            readonly property int volumeLeft: 11
+            readonly property int volumeMuteLane: 15
+            readonly property real originalFaderSpan: Math.max(0, Math.min(76,
+                contextPictureSettings.x - volumeLeft - volumeGap,
+                parent.width - faderLead - 9 - trayPictureFaders.labelGutter))
             readonly property real faderSpan: Math.max(0, Math.min(76,
-                contextPictureSettings.x - trayVolume.x - volumeGap,
+                contextPictureSettings.x - volumeLeft - volumeMuteLane - volumeGap,
                 parent.width - faderLead - 9 - trayPictureFaders.labelGutter))
             // Center the resting molded face on the Volume track itself,
             // not on the combined VOL label and slider group.
@@ -13358,24 +13363,44 @@ PanelWindow {
             id: trayVolume
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
-            x: 11; y: contextSourceKey.bandTop + 2
+            x: contextSourceKey.volumeLeft + contextSourceKey.volumeMuteLane
+            y: contextSourceKey.bandTop + 2
             width: contextSourceKey.faderSpan; height: 30
-            visible: width >= 26
+            visible: width >= 16
             GohuText {
                 x: 1; width: 12; height: 12
                 verticalAlignment: Text.AlignVCenter
                 text: "VOL"; font.pixelSize: 6; color: trayAudio.active ? Colors.cyan : "#93869c"
             }
-            ActionButton {
+            PlaybackTransportKey {
                 objectName: "mediaDeckTrayMute"
-                x: 13; y: 0; width: parent.width - x; height: 12
-                label: "MUTE"; labelPixelSize: 6; contentPadding: 0
-                plasticMaterial: deck.plasticMaterial
-                accentColor: trayAudio.muted ? Colors.red : Colors.cyan
-                interactive: trayAudio.active
-                Accessible.name: trayAudio.muted ? "Unmute Tray audio" : "Mute Tray audio"
-                Accessible.onPressAction: if (interactive) trayAudio.setMuted(!trayAudio.muted)
-                onTriggered: trayAudio.setMuted(!trayAudio.muted)
+                // Keep the PX-6 physical cap proportions in the tighter footer.
+                width: 19; height: 23; scale: 0.72
+                transformOrigin: Item.Center
+                x: -width
+                y: trayVolumeFader.y + (trayVolumeFader.height - height) / 2
+                available: trayAudio.active
+                enabled: available
+                symbol: "hush"
+                compactMaterial: deck.sliderPlastic ?? Colors.forestPlastic("post-apollo-black")
+                compactCapColor: Qt.darker(Colors.black, 1.16)
+                compactInnerEdgeHighlight: compactMaterial.highlight
+                compactStateSpill: true
+                compactBrushedMetal: true
+                compactSmallGlyph: true
+                compactGlyphVerticalOffset: -2
+                compactChannelTransportIdle: true
+                compactChannelInk: trayMuteFeedback.stateInk
+                compactChannelPreviewInk: trayMuteFeedback.previewInk
+                MediaDeckMuteFeedback { id: trayMuteFeedback; muted: trayAudio.muted }
+                accessibleLabel: trayAudio.muted ? "Unmute Tray audio" : "Mute Tray audio"
+                Accessible.description: "Changes only the Control Tray monitor"
+                pinActivation: true
+                activationContext: available ? Object.freeze({request: trayAudio.request, muted: trayAudio.muted}) : null
+                onContextTriggered: context => {
+                    if (available && context === activationContext)
+                        trayAudio.setMuted(!context.muted);
+                }
             }
             SelectorSlider {
                 id: trayVolumeFader

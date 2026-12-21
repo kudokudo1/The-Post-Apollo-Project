@@ -37,14 +37,10 @@ Item {
                     valueStep: 5
                     showIndexReadout: false
                     responsiveHardware: true; responsiveThumbMinLength: 9
-                    horizontalTickColor: panel.material.highlight
-                    // Match the horizontal Hi-Fi track grip without changing grade/range.
+                    // Same cut and circular metal cap as the PX-6 bank;
+                    // keep the actual horizontal STEP mapping and range.
+                    slimHorizontalMetalTrack: true
                     insetPlastic: panel.material
-                    facetedJoystickGrip: true
-                    handleColor: Colors.joystickFaceGray
-                    handleGlowColor: Colors.magenta
-                    horizontalHandleHoverGlowColor: Colors.orange
-                    handlePressedGlowColor: Colors.magenta
                     accentColor: panel.solo ? Colors.cyan : Colors.magenta
                     Accessible.name: panel.names[strip.index] + (panel.solo ? ", optical tray only" : ", linked video")
                     Accessible.description: panel.canAdjust ? "" : "Picture adjustment unavailable"
@@ -56,7 +52,10 @@ Item {
                     }
                 }
                 GohuText {
-                    width: panel.labelGutter - 1; height: parent.height
+                    objectName: "mediaDeckTrayPictureLabel"+strip.index
+                    // Use the existing 9px right chassis clearance without
+                    // moving the old rail, or consuming any of its travel.
+                    x: parent.width; width: 8; height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: panel.labels[strip.index]
                     horizontalAlignment: Text.AlignHCenter

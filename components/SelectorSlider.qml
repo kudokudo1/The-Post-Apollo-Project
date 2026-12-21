@@ -41,6 +41,59 @@ Rectangle {
         GradientStop { position: 0.44; color: pigment }
         GradientStop { position: 1; color: Qt.darker(pigment, powered ? 1.55 : 1.26) }
     }
+    component Px6MetalSlot: Canvas {
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            if (width < 4 || height < 8) return;
+
+            // The same material break as the cassette/Receiver
+            // seam: a shadowed wall, a lower floor, and a thin
+            // reflected return. Nothing is painted outside the cut.
+            const w = width, h = height;
+            const radius = (w - 0.4) / 2;
+            ctx.beginPath();
+            ctx.roundedRect(0.2, 0.2, w - 0.4, h - 0.4, radius, radius);
+            ctx.save();
+            ctx.clip();
+
+            const wall = ctx.createLinearGradient(0, 0, w, 0);
+            wall.addColorStop(0, "#39303f");
+            wall.addColorStop(0.23, "#241b2c");
+            wall.addColorStop(0.42, "#0c0811");
+            wall.addColorStop(0.68, "#0c0811");
+            wall.addColorStop(0.86, "#1d1524");
+            wall.addColorStop(1, "#08050c");
+            ctx.fillStyle = wall;
+            ctx.fillRect(0, 0, w, h);
+
+            const headShadow = ctx.createLinearGradient(0, 0, 0, 8);
+            headShadow.addColorStop(0, "#ed07050a");
+            headShadow.addColorStop(0.42, "#8f07050a");
+            headShadow.addColorStop(1, "#0007050a");
+            ctx.fillStyle = headShadow;
+            ctx.fillRect(0, 0, w, 8);
+
+            const returnLight = ctx.createLinearGradient(0, 0, 0, h);
+            returnLight.addColorStop(0, "#005f5065");
+            returnLight.addColorStop(0.16, "#a45f5065");
+            returnLight.addColorStop(0.8, "#b56a5771");
+            returnLight.addColorStop(1, "#da8a758e");
+            ctx.strokeStyle = returnLight;
+            ctx.lineWidth = 0.82;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(0.76, 3);
+            ctx.lineTo(0.76, h - 2.8);
+            ctx.quadraticCurveTo(0.76, h - 0.78, w / 2 + 0.45, h - 0.78);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
     component GripSideFacets: Item {
         required property color pigment
         Rectangle {
@@ -58,6 +111,9 @@ Rectangle {
     property bool responsiveHardware: false
     property bool slimVerticalTrack: false
     property bool insetMetalVerticalTrack: false
+    // The matching narrow cut and circular cap on a horizontal STEP rail.
+    // Visual only: never change horizontalTrack.thumbWidth or travel.
+    property bool slimHorizontalMetalTrack: false
     // Paint only: preserve the unscaled thumb's travel and pointer mapping.
     property real verticalHandlePaintWidthScale: 1
     property real verticalHandlePaintHeightScale: 1
@@ -437,15 +493,15 @@ Rectangle {
 
     width: 40
     radius: 2
-    color: slimVerticalTrack ? "transparent" : "#09070D"
-    border.width: slimVerticalTrack ? 0 : 1
+    color: slimVerticalTrack || slimHorizontalMetalTrack ? "transparent" : "#09070D"
+    border.width: slimVerticalTrack || slimHorizontalMetalTrack ? 0 : 1
     border.color: insetPlastic ? "transparent" : frameColor
 
     RectangularShadow {
         anchors.fill: parent
         spread: 4
         z: -2
-        opacity: slider.insetPlastic ? 0 : (slider.enabledSlider ? 0.22 : 0.08)
+        opacity: slider.insetPlastic || slider.slimHorizontalMetalTrack ? 0 : (slider.enabledSlider ? 0.22 : 0.08)
         color: slider.frameGlowColor
     }
 
@@ -470,7 +526,7 @@ Rectangle {
     Loader {
         id: insetRim
         anchors.fill: parent
-        active: !slider.slimVerticalTrack && slider.insetPlastic !== null && slider.visible
+        active: !slider.slimVerticalTrack && !slider.slimHorizontalMetalTrack && slider.insetPlastic !== null && slider.visible
         sourceComponent: PlasticEngravedInset {
             objectName: "selectorInsetRailBevel"
             material: slider.insetPlastic
@@ -485,7 +541,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         anchors.margins: slider.insetPlastic && !slider.shallowInset ? 5 : 3
-        visible: !slider.slimVerticalTrack
+        visible: !slider.slimVerticalTrack && !slider.slimHorizontalMetalTrack
         radius: 2
         color: "#120E16"
         border.width: 1
@@ -657,59 +713,8 @@ Rectangle {
             Loader {
                 anchors.fill: parent
                 active: slot.visible && slot.metalCut
-                sourceComponent: Canvas {
+                sourceComponent: Px6MetalSlot {
                     objectName: "selectorMetalVerticalCut"
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    onAvailableChanged: if (available) requestPaint()
-
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        if (width < 4 || height < 8) return;
-
-                        // The same material break as the cassette/Receiver
-                        // seam: a shadowed wall, a lower floor, and a thin
-                        // reflected return. Nothing is painted outside the cut.
-                        const w = width, h = height;
-                        const radius = (w - 0.4) / 2;
-                        ctx.beginPath();
-                        ctx.roundedRect(0.2, 0.2, w - 0.4, h - 0.4, radius, radius);
-                        ctx.save();
-                        ctx.clip();
-
-                        const wall = ctx.createLinearGradient(0, 0, w, 0);
-                        wall.addColorStop(0, "#39303f");
-                        wall.addColorStop(0.23, "#241b2c");
-                        wall.addColorStop(0.42, "#0c0811");
-                        wall.addColorStop(0.68, "#0c0811");
-                        wall.addColorStop(0.86, "#1d1524");
-                        wall.addColorStop(1, "#08050c");
-                        ctx.fillStyle = wall;
-                        ctx.fillRect(0, 0, w, h);
-
-                        const headShadow = ctx.createLinearGradient(0, 0, 0, 8);
-                        headShadow.addColorStop(0, "#ed07050a");
-                        headShadow.addColorStop(0.42, "#8f07050a");
-                        headShadow.addColorStop(1, "#0007050a");
-                        ctx.fillStyle = headShadow;
-                        ctx.fillRect(0, 0, w, 8);
-
-                        const returnLight = ctx.createLinearGradient(0, 0, 0, h);
-                        returnLight.addColorStop(0, "#005f5065");
-                        returnLight.addColorStop(0.16, "#a45f5065");
-                        returnLight.addColorStop(0.8, "#b56a5771");
-                        returnLight.addColorStop(1, "#da8a758e");
-                        ctx.strokeStyle = returnLight;
-                        ctx.lineWidth = 0.82;
-                        ctx.lineCap = "round";
-                        ctx.beginPath();
-                        ctx.moveTo(0.76, 3);
-                        ctx.lineTo(0.76, h - 2.8);
-                        ctx.quadraticCurveTo(0.76, h - 0.78, w / 2 + 0.45, h - 0.78);
-                        ctx.stroke();
-                        ctx.restore();
-                    }
                 }
             }
             Loader {
@@ -1497,9 +1502,18 @@ Rectangle {
             radius: 2
             color: "#070509"
             border.color: "#453649"
+            border.width: slider.slimHorizontalMetalTrack ? 0 : 1
+            Px6MetalSlot {
+                objectName: "selectorMetalHorizontalCut"
+                visible: slider.slimHorizontalMetalTrack
+                anchors.centerIn: parent
+                width: horizontalGroove.height
+                height: horizontalGroove.width
+                rotation: 90
+            }
             Loader {
                 anchors.fill: parent
-                active: horizontalTrack.visible && slider.trackPlastic !== null
+                active: horizontalTrack.visible && !slider.slimHorizontalMetalTrack && slider.trackPlastic !== null
                 sourceComponent: PlasticControlRecess {
                     objectName: "selectorInsetHorizontalTrack"
                     material: slider.trackPlastic
@@ -1511,14 +1525,14 @@ Rectangle {
             x: horizontalTrack.lead
             y: Math.round((parent.height - height) / 2)
             width: Math.max(0, horizontalTrack.logicalX)
-            height: 3
+            height: slider.slimHorizontalMetalTrack ? 2 : 3
             radius: 1
             color: slider.valueFillColor
-            visible: !slider.unpoweredMoldedSlider
-            opacity: slider.enabledSlider ? 0.7 : 0.35
+            visible: !slider.unpoweredMoldedSlider && (!slider.slimHorizontalMetalTrack || slider.enabledSlider)
+            opacity: slider.enabledSlider ? (slider.slimHorizontalMetalTrack ? 0.58 : 0.7) : 0.35
         }
         Repeater {
-            model: slider.validStepDomain ? Math.min(slider.stepDetentCount, 9) : 0
+            model: slider.validStepDomain && !slider.slimHorizontalMetalTrack ? Math.min(slider.stepDetentCount, 9) : 0
             Rectangle {
                 objectName: "selectorHorizontalTick"
                 required property int index
@@ -1536,7 +1550,7 @@ Rectangle {
         Loader {
             anchors.fill: horizontalThumb
             active: slider.nativeHorizontalStep && slider.enabledSlider
-                && slider.handlePressedGlowColor.a > 0
+                && !slider.slimHorizontalMetalTrack && slider.handlePressedGlowColor.a > 0
             sourceComponent: RectangularShadow {
                 objectName: "selectorHorizontalHandleGlow"
                 anchors.fill: parent
@@ -1560,13 +1574,30 @@ Rectangle {
                     || (pointer.mouseX >= x && pointer.mouseX <= x + width
                         && pointer.mouseY >= y && pointer.mouseY <= y + height))
             readonly property bool hasHoverInk: gripHovered && !pointer.pressed && slider.horizontalHandleHoverGlowColor.a > 0
-            color: hasHoverInk ? slider.horizontalHandleHoverGlowColor
+            color: slider.slimHorizontalMetalTrack ? "transparent" : hasHoverInk ? slider.horizontalHandleHoverGlowColor
                 : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.yellow)
-            border.width: 1
+            border.width: slider.slimHorizontalMetalTrack ? 0 : 1
             border.color: hasHoverInk ? slider.horizontalHandleHoverGlowColor
                 : slider.gripInk(gripHovered, pointer.pressed, slider.materialPigment(slider.handleColor), Colors.orange)
-            opacity: slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
-            gradient: slider.facetedJoystickGrip ? horizontalFinish : null
+            opacity: slider.slimHorizontalMetalTrack || slider.enabledSlider || slider.unpoweredMoldedSlider ? 1 : 0.65
+            gradient: !slider.slimHorizontalMetalTrack && slider.facetedJoystickGrip ? horizontalFinish : null
+            Rectangle {
+                id: smallRoundGrip
+                objectName: "selectorHorizontalThinMetalGrip"
+                visible: slider.slimHorizontalMetalTrack
+                anchors.centerIn: parent
+                width: Math.max(0,Math.min(7,parent.width-1,parent.height))
+                height: width
+                radius: width/2
+                antialiasing: true
+                color: slider.enabledSlider ? "#e2e0e4" : "#766f7b"
+                border.width: 1
+                border.color: slider.enabledSlider
+                    ? slider.gripInk(horizontalThumb.gripHovered,pointer.pressed,
+                        slider.activeFocus ? slider.focusBorderColor : slider.accentColor,Colors.magenta)
+                    : "#453d4a"
+                gradient: GripFaceGradient { pigment: smallRoundGrip.color; powered: slider.enabledSlider }
+            }
             GripFaceGradient { id: horizontalFinish; pigment: horizontalThumb.color; powered: slider.enabledSlider }
             GripSideFacets {
                 objectName: "selectorHorizontalGripFacets"
@@ -1576,6 +1607,7 @@ Rectangle {
                 pigment: horizontalThumb.color
             }
             Row {
+                visible: !slider.slimHorizontalMetalTrack
                 anchors.centerIn: parent
                 spacing: 2
                 Repeater {
@@ -1673,7 +1705,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         z: 12
-        visible: !slider.rangeMode && !slider.quietVerticalGripLight
+        visible: !slider.rangeMode && !slider.quietVerticalGripLight && !slider.slimHorizontalMetalTrack
             && (slider.indexPilot || slider.numericMode)
             && slider.activeFocus && !slider.unpoweredMoldedSlider
         color: "transparent"

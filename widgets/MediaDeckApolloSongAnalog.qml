@@ -81,7 +81,7 @@ MediaDeckApolloSongCord {
     ropeName: cordId + "PatchLooseCord"
     function descriptor(row) {
         if (!row) return null;
-        const verticalSidecar = /^px[67]:/.test(row.id)
+        const verticalDeckSocket = (row.id === "hifi:deck-out" || /^px[67]:/.test(row.id))
             && (row.angle === 0 || Math.abs(row.angle) === 180);
         const seat = registry?.fittedSeat(row, scaleFactor, false) ?? fallbackSeat(row);
         // While held, set the visible end of the full pin just outside the
@@ -103,7 +103,7 @@ MediaDeckApolloSongCord {
             // One thin bevel overlap, along the real insertion axis and
             // only after the typed socket accepts the plug.
             extraSeatedOverlap: row.jointPoint
-                ? 1.25 + (verticalSidecar ? row.seatedBodyDepth ?? 0 : 0) : 0,
+                ? 1.25 + (verticalDeckSocket ? row.seatedBodyDepth ?? 0 : 0) : 0,
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }

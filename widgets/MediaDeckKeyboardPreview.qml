@@ -15,6 +15,7 @@ Item {
     readonly property rect sideTabInput: Qt.rect(sideTab.x * face.scale, sideTab.y * face.scale,
         sideTab.width * face.scale, sideTab.height * face.scale)
     readonly property int whiteCount: 14
+    readonly property real chassisExtension: 30 * face.scale
     readonly property real sideTabOverhang: (sideTab.x + sideTab.width - face.width) * face.scale
     readonly property var shell: material || Colors.shelfPlastic
 
@@ -24,8 +25,10 @@ Item {
         scale: bed.width / width
         transformOrigin: Item.TopLeft
 
+        readonly property real extendedWidth: width + 30
         PlasticTopDeck {
-            anchors.fill: parent
+            width: face.extendedWidth
+            height: face.height
             plastic: bed.shell.base
             plasticEdge: bed.shell.edge
             plasticHighlight: bed.shell.highlight
@@ -45,14 +48,88 @@ Item {
             sceneLight: bed.lighting
         }
 
+        // The full lower plate shares the actual PX-6/PX-7 brushed face.
+        // The upper controls still sit on their original molded plastic.
+        MediaDeckAnodizedFace {
+            objectName: "mediaDeckKeyboardLowerChassisPlate"
+            x: 12; y: 157
+            width: face.extendedWidth - 21
+            height: Math.max(0,face.height-y-5)
+            cornerCut: 9
+        }
+        Seam {
+            objectName: "mediaDeckKeyboardSideBadgeSeam"
+            vertical: true
+            x: 824; y: 18; width: 2; height: face.height - 35
+        }
+
         // Stepped lines divide the hardware, control strip and keybed,
         // laid into the molded deck rather than drawn across key caps.
+        Rectangle {
+            objectName: "mediaDeckKeyboardContinuousDialBackplate"
+            x: 349; y: 18; width: 421; height: 86
+            radius: 2
+            color: tiles.materialWhite
+            border.width: 1.25
+            border.color: tiles.grout
+        }
+        Rectangle {
+            objectName: "mediaDeckKeyboardAdjacentButtonBackplate"
+            x: 772; y: 18; width: 49; height: 86
+            radius: 2
+            color: "#d6d0d8"
+            border.width: 1.25
+            border.color: tiles.grout
+        }
+        Rectangle {
+            x: 772; y: 61; width: 49; height: 1.25
+            color: tiles.grout
+        }
         Seam { objectName: "mediaDeckKeyboardControlSeam"; x: 20; y: 106; width: 800; height: 3 }
         Seam { objectName: "mediaDeckKeyboardKeySeam"; x: 20; y: 155; width: 800; height: 3 }
         Seam { x: 164; y: 19; width: 3; height: 82; vertical: true }
-        Seam { x: 350; y: 19; width: 3; height: 82; vertical: true }
-        Seam { x: 645; y: 19; width: 3; height: 82; vertical: true }
         Seam { x: 157; y: 162; width: 3; height: 115; vertical: true }
+        Seam { x: 429.5; y: 19; width: 1.4; height: 87; vertical: true }
+        Seam { x: 570.5; y: 19; width: 1.4; height: 87; vertical: true }
+        Seam { x: 770; y: 19; width: 2; height: 87; vertical: true }
+
+        // Keys, the utility row, and the knob deck share registered
+        // dividers. Offsets are resolved between rows, never over glass
+        // or across an existing key's input/face.
+        Shape {
+            objectName: "mediaDeckKeyboardScreenStopJoint"
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "transparent"; strokeColor: tiles.grout; strokeWidth: 1.55
+                startX: tiles.x+4*tiles.pitch; startY: tiles.y
+                PathLine { x: 349.5; y: 150 }
+                PathLine { x: 349.5; y: 106.5 }
+                PathLine { x: 338; y: 106.5 }
+                PathLine { x: 338; y: 95 }
+            }
+        }
+        Shape {
+            objectName: "mediaDeckKeyboardDialRegistration"
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "transparent"; strokeColor: tiles.grout; strokeWidth: 1.55
+                startX: tiles.x+7*tiles.pitch; startY: tiles.y
+                PathLine { x: 489.5; y: 153 }
+                PathLine { x: 489.5; y: 108 }
+                PathLine { x: 500.5; y: 108 }
+                PathLine { x: 500.5; y: 19 }
+            }
+            ShapePath {
+                fillColor: "transparent"; strokeColor: tiles.grout; strokeWidth: 1.55
+                startX: tiles.x+11*tiles.pitch; startY: tiles.y
+                PathLine { x: 677.5; y: 152 }
+                PathLine { x: 677.5; y: 108 }
+                PathLine { x: 645; y: 108 }
+                PathLine { x: 645; y: 19 }
+            }
+        }
 
         Item {
             x: 24; y: 22; width: 66; height: 75
@@ -122,7 +199,7 @@ Item {
             text: "PERFORMANCE"
             alignment: Text.AlignRight
             pixelSize: 13
-            ink: Colors.white
+            ink: "#352c3b"
             recess: bed.shell.recess; highlight: bed.shell.highlight
         }
         // Three aligned caps, with the existing rightmost strip cap as the
@@ -136,28 +213,26 @@ Item {
             }
         }
 
-        // Same brushed face as the PX-6 / PX-7, only across the badge
-        // strip. The keybed, molded walls and hardware inputs stay above it.
-        MediaDeckAnodizedFace {
-            objectName: "mediaDeckKeyboardBadgePlate"
-            x: 18; y: 281
-            width: face.width - 36
-            height: Math.max(0, face.height - y - 2)
-            cornerCut: 5
-        }
-
         Seam {
             objectName: "mediaDeckKeyboardLowerLip"
             x: 20; y: 287; width: 800; height: 3
         }
-        ShelfEngravedText {
-            objectName: "mediaDeckKeyboardTitle"
-            x: 26; y: 291; width: 80; height: Math.max(0,face.height - y - 4)
-            text: "PX-1"
-            pixelSize: 16
-            ink: bed.cyan
-            recess: bed.shell.recess; highlight: bed.shell.highlight
-            luminousCut: true
+        Item {
+            x: 825; y: 207
+            width: face.extendedWidth - x - 9
+            height: 73
+            ShelfEngravedText {
+                objectName: "mediaDeckKeyboardTitle"
+                anchors.centerIn: parent
+                width: 60; height: 22
+                rotation: -90
+                alignment: Text.AlignHCenter
+                text: "PX-1"
+                pixelSize: 16
+                ink: bed.cyan
+                recess: bed.shell.recess; highlight: bed.shell.highlight
+                luminousCut: true
+            }
         }
 
         Repeater {
@@ -180,6 +255,7 @@ Item {
         }
 
         Item {
+            id: tiles
             x: 166; y: 164; width: 646; height: 114
             readonly property real pitch: width / bed.whiteCount
             // Starting on F gives a real 3–2–3–2 pattern across 14 white keys.
@@ -189,25 +265,56 @@ Item {
                 const octave = 3 + Math.floor((index + 3) / notes.length);
                 return name + (accidental ? " sharp " : "") + octave;
             }
+            readonly property color grout: "#211b27"
+            readonly property color materialWhite: "#f0edf0"
             Rectangle {
+                objectName: "mediaDeckKeyboardWhiteTileBed"
                 anchors.fill: parent
-                anchors.margins: -2
-                color: bed.shell.recess
-                border.color: bed.shell.edge
+                anchors.margins: -1
+                color: tiles.materialWhite
+                border.width: 1.25
+                border.color: parent.grout
             }
             Rectangle {
-                x: 2; y: 33; width: parent.width - 4; height: 1
-                color: Qt.alpha(bed.shell.highlight, .52)
+                x: 0; y: 34; width: parent.width; height: 1.4
+                color: parent.grout
             }
-            // Thin hard register between natural-key cells. The pill caps
-            // are islands inside the existing full-cell input bounds.
+            // The upper group joints have their own fixed pitch. The two
+            // offset joints jog just below the accidentals, then register
+            // with natural-key seams 5/6, 7/8 and 12/13.
+            Repeater {
+                model: [[4,5],[7,7],[11,12]]
+                delegate: Item {
+                    id: joint
+                    required property int index
+                    required property var modelData
+                    objectName: "mediaDeckKeyboardGroupSeam" + index
+                    readonly property int upperPitch: modelData[0]
+                    readonly property int lowerPitch: modelData[1]
+                    anchors.fill: parent
+                    Shape {
+                        anchors.fill: parent
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: tiles.grout
+                            strokeWidth: 1.3
+                            capStyle: ShapePath.FlatCap
+                            startX: joint.upperPitch * tiles.pitch; startY: 0
+                            PathLine { x: joint.upperPitch * tiles.pitch; y: 33 }
+                            PathLine { x: joint.lowerPitch * tiles.pitch; y: 33 }
+                            PathLine { x: joint.lowerPitch * tiles.pitch; y: 36 }
+                        }
+                    }
+                }
+            }
             Repeater {
                 model: bed.whiteCount - 1
                 delegate: Rectangle {
                     required property int index
-                    x: Math.round((index + 1) * parent.pitch)
-                    y: 36; width: 1; height: 77
-                    color: Qt.alpha(bed.shell.highlight, .46)
+                    x: (index + 1) * parent.pitch
+                    y: 35; width: 1.25; height: Math.max(0,parent.height-y)
+                    color: parent.grout
                 }
             }
             Repeater {
@@ -238,7 +345,7 @@ Item {
             id: sideTab
             objectName: "mediaDeckKeyboardLowerSideTab"
             // Match PX-6: bury the mounting edge in the wall, not the cap.
-            x: face.width - 2; y: 236; width: 18; height: 39
+            x: face.extendedWidth - 2; y: 236; width: 18; height: 39
             Shape {
                 anchors.fill: parent
                 ShapePath {
@@ -297,12 +404,11 @@ Item {
         required property color modeInk
         // PX-6's fixed metallic collar / pedestal / raised dish language;
         // one uninterrupted cap and one edge index, not a center split.
-        PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 3 }
         Rectangle {
             objectName: "mediaDeckKeyboardDialGridCell"
             anchors.fill: parent; anchors.margins: 3
             radius: 2; color: "transparent"
-            border.color: Qt.alpha(bed.shell.highlight, .40)
+            border.color: Qt.alpha(tiles.grout,.18)
         }
         Rectangle {
             objectName: "mediaDeckKeyboardDialFixedCollar"
@@ -372,7 +478,6 @@ Item {
         alternateFace: Component {
             Item {
                 anchors.fill: parent
-                PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 2 }
                 Rectangle {
                     objectName: "mediaDeckKeyboardNoteCollar"
                     width: key.accidental ? 25 : parent.width - 6

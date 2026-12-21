@@ -3217,14 +3217,16 @@ PanelWindow {
     property bool px2Open: false
     readonly property bool keyboardDirectLaneRoom: (keyboardUsableBottom - keyboardEjectClearTop
         - keyboardTab.height) * keyboardAspect >= 400
-    readonly property real px2MountLeft: keyboardDeckSeat - deckSurfaceOrigin + panelWidth + sideMixerGap
+    // The left/inward shoulder of PX-2 seats inside Hi-Fi's painted
+    // footprint. Its origin does not follow the PX-6 chassis or reveal.
+    readonly property real px2MountLeft: Math.max(0, deckFrame.x + deckFrame.width - 30)
     readonly property real px2LaneInset: keyboardCanStaggerFull ? 0 : Math.min(
-        Math.max(0, keyboardMixerWidth - 168), Math.max(0, Math.ceil(
+        8, Math.max(0, keyboardMixerWidth - 168), Math.max(0, Math.ceil(
             keyboardUnionLeft + (keyboardDirectLaneRoom ? 400 : keyboardReservedExitWidth + 400)
                 * 878 / 840 + 13 - px2MountLeft)))
     readonly property real px2PanelLeft: px2MountLeft + px2LaneInset
     readonly property real px2PanelWidth: Math.min(Math.max(168, keyboardMixerWidth - px2LaneInset), 242,
-        Math.max(0, keyboardRightRoom - sideMixerGap - px2LaneInset))
+        Math.max(0, shadowOutputWidth - deckSurfaceOrigin - px2PanelLeft - sidecarPad))
     readonly property real px2PanelHeight: 113
     readonly property real px2NearTop: keyboardNormalTop + Math.ceil(speakerModuleHeight) + 22
     // Stagger vertically when PX-7's eject clearance already puts PX-1
@@ -13097,29 +13099,55 @@ PanelWindow {
             width: parent.companion ? 1 : 2; color: "#231830"; opacity: .8
         }
     }
-    Item {
-        visible: deck.keyboardShowing
+    // Both lower controllers mate directly at the Hi-Fi case seam.
+    // These guides are passive paint, not a second input or a detachment
+    // control. Their roots remain on Hi-Fi when either upper sidecar moves.
+    component LowerInstrumentDock: Item {
+        id: joint
+        required property Item controller
+        required property real rootCenter
+        required property bool dockedOpen
+        // The bottom-edge stock has a much smaller pitch than the
+        // full-height PX-6/7 slide guide; fit it between socket and corner.
+        readonly property int mainSpan: 7
+        readonly property int smallSpan: 3
+        readonly property int rodGap: 3
+        readonly property int groupWidth: mainSpan + rodGap + smallSpan
+        readonly property real entrance: deckFrame.y + deckFrame.height
+        readonly property real socketBottom: controller.y + 4
+        readonly property real controllerRight: controller.x + controller.width
+        readonly property bool seats: x >= controller.x + 3
+            && x + width <= controllerRight - 3
         z: deckFrame.z - .2
-        readonly property real bedTop: deck.keyboardTop + keyboardTab.height
-        readonly property real bedRight: deck.keyboardInstrumentLeft + deck.keyboardInstrumentWidth
-        readonly property int groupWidth: deck.nativeDockGuideProfile.main + deck.nativeDockGuideProfile.gap
-            + deck.nativeDockGuideProfile.companion
-        readonly property real leftMount: deck.keyboardInstrumentLeft + 10
-        readonly property real rightMount: Math.min(leftMount + 52, bedRight - groupWidth - 10)
-        Repeater {
-            model: 4
-            delegate: KeyboardGuide {
-                required property int index
-                readonly property bool rightPair: index >= 2
-                companion: index % 2 === 1
-                objectName: "mediaDeckKeyboardGuide" + index
-                x: rightPair ? parent.rightMount + (companion ? 0 : deck.nativeDockGuideProfile.companion + deck.nativeDockGuideProfile.gap)
-                    : parent.leftMount + (companion ? deck.nativeDockGuideProfile.main + deck.nativeDockGuideProfile.gap : 0)
-                y: deck.keyboardTop - deck.nativeDockGuideProfile.contact
-                width: companion ? deck.nativeDockGuideProfile.companion : deck.nativeDockGuideProfile.main
-                height: Math.max(0, parent.bedTop - y + 5)
-            }
+        x: Math.round(rootCenter - groupWidth / 2)
+        y: entrance - deck.nativeDockGuideProfile.contact
+        width: groupWidth
+        height: Math.max(0, socketBottom - y)
+        visible: dockedOpen && seats && socketBottom > entrance
+        KeyboardGuide {
+            width: joint.mainSpan
+            height: joint.height
         }
+        KeyboardGuide {
+            companion: true
+            x: joint.mainSpan + joint.rodGap
+            width: joint.smallSpan
+            height: joint.height
+        }
+    }
+    LowerInstrumentDock {
+        objectName: "mediaDeckPx1PrimaryHiFiDock"
+        controller: keyboardPreview
+        // PX-1's wide bed extends left; its inward shoulder faces the deck.
+        rootCenter: deckFrame.x + deckFrame.width * .62
+        dockedOpen: deck.keyboardShowing
+    }
+    LowerInstrumentDock {
+        objectName: "mediaDeckPx2PrimaryHiFiDock"
+        controller: px2Panel
+        // Outside the Hi-Fi speaker, but inside the chassis wall.
+        rootCenter: deckFrame.x + deckFrame.width - 8
+        dockedOpen: deck.px2Showing
     }
     Loader {
         id: keyboardPreview

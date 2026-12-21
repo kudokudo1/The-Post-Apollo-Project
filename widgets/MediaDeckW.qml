@@ -2249,6 +2249,8 @@ PanelWindow {
     MediaDeckTakeCapture {
         id: sideRecorderCapture
         objectName: "mediaDeckTakeCapture"
+        seatedMiniDiscBlank: px7MiniDisc.ready ? px7MiniDisc.blank : null
+        onMiniDiscRecorded: (blank,receipt) => px7MiniDisc.recordingFinished(blank,receipt)
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
         readonly property var replayOwner: rightSidePanel.item?.transport
@@ -3119,9 +3121,9 @@ PanelWindow {
     readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
     // Keep main's real loose tape reservation, even when KEYS is tucked.
-    readonly property real normalSurfaceHeight: recorderFullTapeRoom
-        ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
-        : baselineSurfaceHeight
+    readonly property real normalSurfaceHeight: Math.max(baselineSurfaceHeight,
+        recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
+        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Fit the measured 2.8:1 instrument without distorting key travel.
     // The open instrument may cover occasional underbody hardware, but
     // starts below the main transport. Keep a short centered fit right
@@ -6372,7 +6374,7 @@ PanelWindow {
         return true;
     }
     function px7MagazineEntrance(object) {
-        if (!menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
+        if (px7MiniDisc.hasCart || px7MiniDisc.pending?.op==="seat" || !menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
                 || px7LooseTape.parkedOutput!==screen || !PhysicalCassette.valid(object)) return null;
         const returning=px7Cassette.transferred && object===px7Cassette.physicalTape;
         if (!returning && !px7MagazineOwnable(object)) return null;
@@ -6526,6 +6528,35 @@ PanelWindow {
         }
         onMoveAway: pointer => px7LooseTape.move(deck.px7TapeScreenPoint(pointer))
         onFinishAway: commit => px7LooseTape.finish(commit)
+    }
+
+    MediaDeckPx7MiniDisc {
+        id:px7MiniDisc
+        objectName:"mediaDeckPx7MiniDisc"
+        x:px7Cassette.x
+        y:px7Cassette.y+3
+        width:recorderCassetteMouthWidth
+        height:Math.max(8,Math.min(depthVisible || 8,16))
+        z:1.1
+        output:deck.screen
+        ready:deck.menuOpen && deck.recorderControlsReady && deck.rightSidePanelOpen
+            && !deck.px7Detached && width>0 && !!deck.screen
+        mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineAdmission
+            && !px7Cassette.transferGrab && !px7LooseTape.transferring
+        readonly property var wavTransport:rightSidePanel.item?.transport
+        transportIdle:!!wavTransport && !wavTransport.playing
+            && !wavTransport.replayPaused && !wavTransport.recording
+            && !wavTransport.captureBusy && !wavTransport.scrubbing
+            && sideRecorderCapture.phase==="idle"
+        pixelsPerMm:deck.physicalDiscFullDiameter/120
+        portOnOutput: {
+            const home=deck.px7TapeScreenPoint(Qt.point(0,3));
+            return Qt.rect(home.x,home.y,width,height);
+        }
+        captureOwner:sideRecorderCapture
+        playbackDevice:wavTransport?.resolvedOutput ?? null
+        gainPercent:deck.recorderMixerGain
+        muted:deck.recorderMixerMuted
     }
 
     // The cassette is sandwiched between the lower loading bed and
@@ -8658,9 +8689,13 @@ PanelWindow {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
                           leftMargin: 7; rightMargin: 7 }
-                text: deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
+                text: px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
+                        : px7MiniDisc.playing ? "PLAYING ATRAC1"
+                        : px7MiniDisc.paused ? "ATRAC1 PAUSED" : px7MiniDisc.status)
+                    : deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
                     ? liveMic.headline : (recorderControls.item?.headline || "RECORDER")
-                color: recorderControls.item?.recording || liveMic.phase === "live" ? Colors.red : Colors.cyan
+                color: px7MiniDisc.recording || recorderControls.item?.recording || liveMic.phase === "live"
+                    ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -11254,6 +11289,7 @@ PanelWindow {
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderPianoRow {
                 transport: recorderControls.item
+                miniDisc: px7MiniDisc
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }

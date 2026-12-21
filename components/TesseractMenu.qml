@@ -6,6 +6,8 @@ SoulPopup {
     id: root
     objectName: "tesseractMenu"
     property string widgetName: ""
+    trayLocalScroller: scroll
+    trayManagementChild: () => nestedLoader.item?.visible ? nestedLoader.item : null
     // First-level widget menus share the full control layout. Child menus
     // keep only their own controls and never inherit a widget capability.
     property bool showUnsupportedOwnerControls: false

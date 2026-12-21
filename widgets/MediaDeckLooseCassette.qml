@@ -12,6 +12,7 @@ PanelWindow {
     property Component payloadArtwork: null
     property bool cassetteCutouts: true
     property string mediaNoun: "PX-7 cassette"
+    property string mountedAccessibleName: mediaNoun + ". Pull to remove, slide in to seat, or right-click to eject."
     property var output: null
     property var parkedOutput: null
     property bool warm: false
@@ -150,7 +151,7 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        Accessible.name: window.mediaNoun + ". Pull to remove, slide in to seat, or right-click to eject."
+        Accessible.name: window.mountedAccessibleName
         onPressed: mouse => {
             window.heldGrip = window.mountedGrip;
             window.mountedPressed(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);

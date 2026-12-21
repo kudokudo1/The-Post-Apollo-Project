@@ -5298,9 +5298,13 @@ PanelWindow {
             return true;
         }
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
+            return parkFrontExact(Object.freeze({kind,ref,artwork,number,caption,diameter,identity}),exitPoint);
+        }
+        function parkFrontExact(receipt,exitPoint) {
             notice = "";
+            if (!Object.isFrozen(receipt) || !deck.px7TopFits(receipt)) return false;
             if (outOfStack.concat(deck.px7SeatedDiscs).some(
-                    disc => matches(disc,kind,ref,identity))) {
+                    disc => matches(disc,receipt.kind,receipt.ref,receipt.identity))) {
                 notice = "DISC ALREADY OUT OR SEATED";
                 return false;
             }
@@ -5310,8 +5314,8 @@ PanelWindow {
             }
             const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const plan=planDiscPile(surface,"px7",exitPoint,diameter);
-            if (!plan || !surface.launch(kind,ref,artwork,number,caption,exitPoint,diameter,identity,plan.center)) {
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
                 surface.destroy();
                 notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
@@ -8514,6 +8518,7 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         property string ejectEntry: ""
         property var ejectReceipt: null
+        property var ejectBrowseReceipt: null
         onPressed: mouse => {
             grabStart=Qt.point(mouse.x,mouse.y);
             latchCanceled=false;
@@ -8521,6 +8526,7 @@ PanelWindow {
             if (mouse.button === Qt.RightButton) {
                 ejectEntry=lidOwner.frontEntry;
                 ejectReceipt=deck.px7TopSeat;
+                ejectBrowseReceipt=lidOwner.visibleTopReceipt;
             }
         }
         onPositionChanged: mouse => {
@@ -8535,7 +8541,7 @@ PanelWindow {
             latchHandled=true;
             lidOwner.toggleLidFromCap();
         }
-        onCanceled: {ejectEntry="";ejectReceipt=null;latchCanceled=true;}
+        onCanceled: {ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
         Accessible.description: "Middle-click to move the glass lid; Menu key or Shift+F10 switches the media view."
         Keys.onPressed: event => {
@@ -8553,10 +8559,11 @@ PanelWindow {
             } else if (mouse.button===Qt.RightButton) {
                 if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
-                else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry);
+                else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
                 else if (!latchCanceled && !lidOwner.frontEntry && !deck.px7TopSeat) lidOwner.rollCarrier();
                 ejectEntry="";
                 ejectReceipt=null;
+                ejectBrowseReceipt=null;
             } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
         }
     }
@@ -10468,25 +10475,10 @@ PanelWindow {
                 function ejectSeatedExact(receipt) {
                     return ejectedTakeDisc.ejectTopExact(receipt,deck.recorderDiscExit(moduleFace));
                 }
-                function ejectFront(entry) {
-                    if (!entry || entry !== frontEntry || !canBrowse || slide < 1
-                            || deck.px7TopEmpty || deck.px7TopSeat) return false;
-                    const kind = entry === miniStock ? "mini-cdr" : entry === dataStock ? "data-cdr"
-                        : entry === voiceStock ? "voice-o-graph" : entry === frontTake ? "take" : "";
-                    if (!kind) return false;
-                    if (kind === "voice-o-graph" && !voiceFits) {
-                        ejectedTakeDisc.notice = "SIX-INCH DISC DOES NOT FIT THIS BAY";
-                        return false;
-                    }
-                    const art = kind === "data-cdr" ? takeAnnulus.dataBlank
-                        : kind === "mini-cdr" ? takeAnnulus.miniBlank
-                        : kind === "voice-o-graph" ? takeAnnulus.voiceBlank : discArtwork;
-                    const size = kind === "data-cdr" ? fullDiameter
-                        : kind === "voice-o-graph" ? voiceDiameter : discDiameter;
-                    return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
-                        discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
-                        deck.recorderDiscExit(moduleFace), size,
-                        kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : entry);
+                function ejectFront(entry, exact) {
+                    if (!entry || entry !== frontEntry || !exact || exact !== visibleTopReceipt
+                            || !canBrowse || slide < 1 || deck.px7TopEmpty || deck.px7TopSeat) return false;
+                    return ejectedTakeDisc.parkFrontExact(exact,deck.recorderDiscExit(moduleFace));
                 }
                 function selectFront(uri) {
                     if (!deck.px7TopSeat && uri && uri === frontTake && canBrowse)
@@ -11238,6 +11230,7 @@ PanelWindow {
                     property point start
                     property string pressedEntry: ""
                     property var pressedReceipt: null
+                    property var pressedBrowseReceipt: null
                     property bool startedOnDisc: false
                     property bool moved: false
                     function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
@@ -11257,6 +11250,7 @@ PanelWindow {
                         moved=false;
                         startedOnDisc=onDisc();
                         pressedReceipt=deck.px7TopSeat;
+                        pressedBrowseReceipt=takeMenu.visibleTopReceipt;
                         pressedEntry=takeMenu.frontEntry;
                     }
                     onPositionChanged: mouse => {
@@ -11267,7 +11261,7 @@ PanelWindow {
                         if (mouse.button===Qt.MiddleButton) takeMenu.toggleLidFromCap();
                         else if (!startedOnDisc) takeMenu.rollCarrier();
                         else if (pressedReceipt) takeMenu.ejectSeatedExact(pressedReceipt);
-                        else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry);
+                        else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry,pressedBrowseReceipt);
                     }
                 }
                 // Keep the same short-middle gesture reachable over the
@@ -11397,7 +11391,7 @@ PanelWindow {
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
                                 : takeMenu.frontEntry === takeMenu.voiceStock && !takeMenu.voiceFits ? "SIX-INCH DISC DOES NOT FIT THIS BAY"
-                                : takeMenu.frontEntry ? "BLANK STOCK • NOT A TAKE" : "NO DISCS IN THE STACK"))
+                                : takeMenu.frontEntry ? "RIGHT-CLICK TO EJECT" : "NO DISCS IN THE STACK"))
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline

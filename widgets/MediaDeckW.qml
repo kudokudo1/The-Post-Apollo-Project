@@ -8994,10 +8994,11 @@ PanelWindow {
         required property string faceId
         required property real overhang
         required property bool latched
+        property bool bottomMounted: false
         readonly property bool openInk: opener.enabled && (opener.pressed || latched)
         readonly property bool hoverAccent: opener.enabled && opener.containsMouse && !opener.pressed
-        width: opener.width
-        height: opener.height
+        width: bottomMounted ? opener.height + 4 : opener.width
+        height: bottomMounted ? opener.width : opener.height
         x: opener.capInset ? Math.min(5, overhang) : 0
         radius: 3
         color: openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
@@ -9040,9 +9041,9 @@ PanelWindow {
             id: notch
             objectName: cap.faceId + "Notch"
             x: 2
-            y: 4
+            y: cap.bottomMounted ? (parent.height - height) / 2 : 4
             width: 1
-            height: parent.height - 8
+            height: cap.bottomMounted ? Math.min(48, parent.height - 8) : parent.height - 8
             radius: .5
             color: !cap.opener.enabled ? deck.recorderPlatterLip
                 : cap.opener.capInset ? Colors.magenta
@@ -9928,6 +9929,7 @@ PanelWindow {
         visible: deck.keyboardPreviewFits
         enabled: visible && !plugDragLayer.owner
         hoverEnabled: enabled
+        readonly property bool capInset: pressed || deck.keyboardShowing
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         activeFocusOnTab: enabled
@@ -9937,32 +9939,37 @@ PanelWindow {
         Keys.onReturnPressed: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
         Keys.onSpacePressed: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
         onClicked: deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
-        Rectangle {
-            anchors { left: parent.left; right: parent.right }
-            y: keyboardTab.pressed || deck.keyboardShowing ? -7 : -4
-            height: keyboardTab.height + 4
-            radius: 4
-            gradient: Gradient {
-                GradientStop { position: 0; color: deck.recorderPlatterShade }
-                GradientStop { position: .56; color: deck.recorderPlatterLight }
-                GradientStop { position: 1; color: deck.recorderPlatterMid }
-            }
-            border.color: keyboardTab.pressed ? Colors.magenta : deck.sideKeyMoldedRim
-            Behavior on y { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
-            GohuText {
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: 2
-                text: "KEYS"
-                color: keyboardTab.pressed || deck.keyboardShowing ? Colors.magenta
-                    : keyboardTab.containsMouse ? deck.externalHoverOrange : Colors.cyan
-                font.pixelSize: 8
+        Item {
+            width: keyboardTab.height + 4
+            height: keyboardTab.width
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -2
+            rotation: -90
+            SidecarOpenerCap {
+                objectName: "mediaDeckKeyboardTabCap"
+                opener: keyboardTab
+                faceId: "mediaDeckKeyboardOpener"
+                overhang: keyboardTab.height
+                latched: deck.keyboardShowing
+                bottomMounted: true
+                GohuText {
+                    objectName: "mediaDeckKeyboardTabInk"
+                    anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: keyboardTab.capInset ? -6 : -2
+                    rotation: 90
+                    text: "KEYS"
+                    color: keyboardTab.capInset ? Colors.magenta : Colors.cyan
+                    font.pixelSize: 8
+                    Accessible.ignored: true
+                }
             }
         }
     }
     // Turn the existing brushed slide-guide finish vertically. Both rail
     // roots are on the Hi-Fi chassis; PX-6 does not own a keyboard mount.
     component KeyboardGuide: Rectangle {
-        radius: 3
+        property bool companion: false
+        radius: companion ? 2 : 3
         border.color: "#42354e"
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -9973,7 +9980,7 @@ PanelWindow {
         }
         Rectangle {
             anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            width: 1; color: "#231830"; opacity: .8
+            width: parent.companion ? 1 : 2; color: "#231830"; opacity: .8
         }
     }
     Item {
@@ -9981,15 +9988,25 @@ PanelWindow {
         z: deckFrame.z - .2
         readonly property real bedTop: deck.keyboardTop + keyboardTab.height
         readonly property real bedRight: deck.keyboardInstrumentLeft + deck.keyboardInstrumentWidth
-        KeyboardGuide {
-            x: Math.max(deckFrame.x + 24, deck.keyboardInstrumentLeft + 10)
-            y: keyboardTab.y - 4
-            width: 11; height: Math.max(0,parent.bedTop - y + 5)
-        }
-        KeyboardGuide {
-            x: Math.min(deckFrame.x + deckFrame.width - 35, parent.bedRight - 21)
-            y: keyboardTab.y - 4
-            width: 11; height: Math.max(0,parent.bedTop - y + 5)
+        readonly property int groupWidth: deck.nativeDockGuideProfile.main + deck.nativeDockGuideProfile.gap
+            + deck.nativeDockGuideProfile.companion
+        readonly property real inwardInset: Math.max(62, Math.round(deckFrame.width * .17))
+        readonly property real leftMount: Math.max(deckFrame.x + inwardInset, deck.keyboardInstrumentLeft + 10)
+        readonly property real rightMount: Math.min(deckFrame.x + deckFrame.width - inwardInset - groupWidth,
+            bedRight - groupWidth - 10)
+        Repeater {
+            model: 4
+            delegate: KeyboardGuide {
+                required property int index
+                readonly property bool rightPair: index >= 2
+                companion: index % 2 === 1
+                objectName: "mediaDeckKeyboardGuide" + index
+                x: rightPair ? parent.rightMount + (companion ? 0 : deck.nativeDockGuideProfile.companion + deck.nativeDockGuideProfile.gap)
+                    : parent.leftMount + (companion ? deck.nativeDockGuideProfile.main + deck.nativeDockGuideProfile.gap : 0)
+                y: keyboardTab.y - deck.nativeDockGuideProfile.contact
+                width: companion ? deck.nativeDockGuideProfile.companion : deck.nativeDockGuideProfile.main
+                height: Math.max(0, parent.bedTop - y + 5)
+            }
         }
     }
     Loader {

@@ -44,13 +44,13 @@ Item {
         // laid into the molded deck rather than drawn across key caps.
         Seam { objectName: "mediaDeckKeyboardControlSeam"; x: 20; y: 106; width: 800; height: 3 }
         Seam { objectName: "mediaDeckKeyboardKeySeam"; x: 20; y: 155; width: 800; height: 3 }
-        Seam { x: 105; y: 19; width: 3; height: 82; vertical: true }
+        Seam { x: 164; y: 19; width: 3; height: 82; vertical: true }
         Seam { x: 462; y: 19; width: 3; height: 82; vertical: true }
         Seam { x: 643; y: 19; width: 3; height: 82; vertical: true }
         Seam { x: 157; y: 162; width: 3; height: 115; vertical: true }
 
         Item {
-            x: 24; y: 22; width: 74; height: 75
+            x: 24; y: 22; width: 66; height: 75
             PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 4 }
             Rectangle {
                 anchors.fill: parent; anchors.margins: 5; radius: 3
@@ -61,9 +61,24 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     x: 12; y: 12 + index * 8.1
-                    width: 50; height: 3.2; radius: 1
+                    width: 42; height: 3.2; radius: 1
                     color: bed.shell.recess
                     Rectangle { x: 1; y: 2.1; width: parent.width - 2; height: 1; color: Qt.alpha(bed.shell.highlight, 0.44) }
+                }
+            }
+        }
+        Item {
+            objectName: "mediaDeckKeyboardSpeakerCaps"
+            x: 97; y: 23; width: 60; height: 73
+            // Four physical preview caps share the speaker segment.
+            Repeater {
+                model: 4
+                delegate: AuxiliaryCap {
+                    required property int index
+                    objectName: "mediaDeckKeyboardSpeakerCap" + index
+                    x: (index % 2) * 29; y: Math.floor(index / 2) * 34 + 3
+                    width: 26; height: 29
+                    round: index % 2 === 0
                 }
             }
         }
@@ -73,7 +88,7 @@ Item {
                 required property int index
                 required property color modelData
                 objectName: "mediaDeckKeyboardDial" + index
-                x: 116 + index * 86; y: 22; width: 76; height: 76
+                x: 173 + index * 71; y: 22; width: 68; height: 76
                 modeInk: modelData
             }
         }
@@ -134,7 +149,7 @@ Item {
         }
 
         Item {
-            x: 166; y: 164; width: 650; height: 114
+            x: 166; y: 164; width: 646; height: 114
             readonly property real pitch: width / bed.whiteCount
             readonly property var notes: ["C","D","E","F","G","A","B"]
             Rectangle {
@@ -166,6 +181,31 @@ Item {
                     width: 30; height: 29
                     label: parent.notes[modelData % 7] + " sharp " + (3 + Math.floor(modelData / 7))
                     accidental: true
+                }
+            }
+        }
+        // The lower-right seat borrows the PX-6 FX lever silhouette,
+        // without pretending there is an FX path or an actionable switch.
+        Item {
+            objectName: "mediaDeckKeyboardLowerSideTab"
+            x: 817; y: 236; width: 18; height: 39
+            PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 2 }
+            Rectangle {
+                x: 3; y: 4; width: 12; height: 32; radius: 1
+                color: "#62596A"
+            }
+            Shape {
+                x: 2; y: 3; width: 13; height: 31
+                ShapePath {
+                    strokeWidth: -1
+                    fillGradient: LinearGradient {
+                        x1: 13; y1: 0; x2: 0; y2: 0
+                        GradientStop { position: 0; color: "#AAA1B3" }
+                        GradientStop { position: .31; color: "#71677D" }
+                        GradientStop { position: .80; color: "#4A4058" }
+                        GradientStop { position: 1; color: "#2A1F32" }
+                    }
+                    PathSvg { path: "M 12.5 3 V 28 L 10 30.5 H .5 V .5 H 10 Z" }
                 }
             }
         }

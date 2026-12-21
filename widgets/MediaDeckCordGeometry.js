@@ -513,3 +513,34 @@ function spreadElbow(route,length,width,height) {
     }
     return at((lo+hi)/2);
 }
+
+function softenMiddleJoin(r,L){if(!r||!L)return r;const {a,b,c0,c3,mid}=r;const dx=b.x-a.x,dy=b.y-a.y,s=Math.hypot(dx,dy),U={x:dx/s,y:dy/s};if(s<16)return r;
+const x=c3.x-c0.x,y=c3.y-c0.y,D=Math.hypot(x,y),along=(x*U.x+y*U.y)/Math.max(.001,D),w=smoothUnit((along-.2)/.5)*smoothUnit((L-s-1)/6)*smoothUnit((s-48)/18);
+if(w<.001)return r;const hx=mid.x-r.c1.x,hy=mid.y-r.c1.y,h=Math.hypot(hx,hy);if(h<.01)return r;
+const V={x:hx+(h*x/D-hx)*w,y:hy+(h*y/D-hy)*w};const l=Math.hypot(V.x,V.y),tx=V.x*h/l,ty=V.y*h/l;
+const at=(k,d)=>{const cx=mid.x-U.y*d,cy=mid.y+U.x*d;return Object.assign({},r,{mid:{x:cx,y:cy},c1:{x:cx-hx-(tx-hx)*k,y:cy-hy-(ty-hy)*k},c2:{x:cx+hx+(tx-hx)*k,y:cy+hy+(ty-hy)*k}});};
+let k=1,target=routeLength(r);const off=(mid.x-(a.x+b.x)/2)*(-U.y)+(mid.y-(a.y+b.y)/2)*U.x,side=Math.sign(off)||r.slackSide||1;
+let radius=Math.min(Math.abs(off)*.45+2,Math.max(3,Math.sqrt(Math.max(0,L-s))*2)),lo=-radius,hi=radius;
+const residual=(k,t)=>routeLength(at(k,t*side))-target;
+const feasible=k=>residual(k,lo)<=0&&residual(k,hi)>=0;
+if(!feasible(k)){let n=0,m=1;for(let i=0;i<8;i++){const p=(n+m)/2;if(feasible(p))n=p;else m=p;}k=n;}
+if(k<.01)return r;for(let i=0;i<10;i++){const p=(lo+hi)/2;if(residual(k,p)<0)lo=p;else hi=p;}
+const peak=curve=>{
+ const atom=(a,b,c,d,t)=>{
+    const q=1-t,vx=3*(q*q*(b.x-a.x)+2*q*t*(c.x-b.x)+t*t*(d.x-c.x)),
+          vy=3*(q*q*(b.y-a.y)+2*q*t*(c.y-b.y)+t*t*(d.y-c.y)),
+          ax=6*(q*(c.x-2*b.x+a.x)+t*(d.x-2*c.x+b.x)),
+          ay=6*(q*(c.y-2*b.y+a.y)+t*(d.y-2*c.y+b.y));
+    return Math.abs(vx*ay-vy*ax)/Math.max(.001,Math.hypot(vx,vy)**3);
+ };
+ let max=0;for(let i=0;i<=10;i++){const t=.4+i*.06;max=Math.max(max,
+ atom(curve.a,curve.c0,curve.c1,curve.mid,t),atom(curve.mid,curve.c2,curve.c3,curve.b,1-t));}
+ return max;
+};
+let out=at(k,(lo+hi)*.5*side),before=peak(r),after=peak(out);
+const score=smoothUnit((1.003-after/Math.max(.00001,before))/.045);
+if(score<.001)return r;
+if(score>.999)return out;
+k*=score;lo=-radius;hi=radius;
+for(let i=0;i<10;i++){const p=(lo+hi)/2;if(residual(k,p)<0)lo=p;else hi=p;}
+return at(k,(lo+hi)*.5*side);}

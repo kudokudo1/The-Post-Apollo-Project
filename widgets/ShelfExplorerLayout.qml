@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 import "../components/MediaFormatArtwork.js" as Formats
+import "ShelfFileSizes.js" as Sizes
 
 // The Shelf's Media and Files views share the chassis but not view state.
 Item {
@@ -9,6 +10,20 @@ Item {
     objectName: "shelfExplorerLayout"
     property bool gridMode: true
     property bool filesView: false
+    property string fileFilter: ""
+    property int fileSort: 0
+    property bool filterEditing: false
+    property bool storageActive: false
+    onStorageActiveChanged: if (!storageActive) closeFilter()
+    function closeFilter() {
+        filterEditing=false;
+        listingFilter.focus=false;
+    }
+    onVisibleChanged: if (!visible) closeFilter()
+    onFileFilterChanged: {
+        if (filesView && selectedPath && !rows.some(row=>row.path===selectedPath)) selectedPath="";
+    }
+
     signal viewRequested()
     signal editRequested(string action, var entry)
     signal editSubmitted(string name)
@@ -54,8 +69,34 @@ Item {
     readonly property bool scanning: fileProvider.scanLoading
     readonly property var providerRows: !scanning && !fileProvider.scanError
         && fileProvider.browseRowsDirectory === currentPath ? fileProvider.entries : []
-    readonly property var rows: providerRows.filter(row => filesView
-        ? !row.isParent : !!Formats.supportedLocalMediaFormat(row))
+    readonly property var rows: filesView ? Sizes.list(providerRows,fileFilter,fileSort,folderMeter.results)
+        : providerRows.filter(row=>!!Formats.supportedLocalMediaFormat(row))
+    // File sizes are apparent lengths; measured folder sizes are allocated
+    // totals. Both groups sort internally and unmeasured folders stay last.
+    readonly property string measurementScope: storageActive && filesView && visible && !scanning && !fileProvider.scanError
+        && fileProvider.browseRowsDirectory===currentPath && Sizes.ids(fileProvider.measuredDirectoryIdentity)
+        && homePath!=="/" && (currentPath===homePath || currentPath.startsWith(homePath+"/"))
+        ? JSON.stringify([currentPath].concat(fileProvider.measuredDirectoryIdentity)) : ""
+    ShelfFolderMeasurements {
+        id:folderMeter
+        context:root.measurementScope
+        filter:root.fileFilter
+        selection:root.selectedPath
+    }
+    readonly property var measureRows: !measurementScope ? []
+        : rows.filter(row=>!!Sizes.destination(row,currentPath))
+    function measureRowsNow(batch) {
+        if (batch) folderMeter.start(measureRows,currentPath,fileProvider.measuredDirectoryIdentity,true);
+        else if (selectedEntry) folderMeter.start([selectedEntry],currentPath,fileProvider.measuredDirectoryIdentity,false);
+    }
+    function fileRowSize(row, detail=false) {
+        if (!row) return "—";
+        if (!row.isDir) return fileProvider.humanBytes(row.sizeBytes);
+        const hit=folderMeter.results[Sizes.key(row)];
+        if (detail) return Sizes.resultLabel(hit);
+        if (!hit || !["ready","partial"].includes(hit.state)) return "—";
+        return (hit.state==="partial" ? "≥ " : "")+Sizes.storageLabel(hit.bytes);
+    }
     readonly property var selectedEntry: rows.find(row => row.path === selectedPath) ?? null
     property var knownMediaPlaces: []
     readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces)
@@ -69,7 +110,10 @@ Item {
         : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || (rows.length + " MEDIA ITEMS"))
     property var history: []
     property int historyIndex: -1
-    onCurrentPathChanged: { selectedPath = ""; fileFeedback = ""; }
+    onCurrentPathChanged: {
+        selectedPath=""; fileFeedback="";
+        if (filesView) {closeFilter();fileFilter="";}
+    }
     onProviderRowsChanged: {
         if (currentPath === homePath && !scanning && !fileProvider.scanError)
             knownMediaPlaces = providerRows.filter(row => row.isDir && !row.isParent
@@ -162,6 +206,7 @@ Item {
         property bool available: false
         property bool selected: false
         property bool wide: false
+        property int engravingSize: 11
         signal triggered()
         readonly property real keyScale: root.narrowLayout ? 0.40 : root.compactLayout ? 0.46 : 0.54
         implicitWidth: Math.ceil(84 * keyScale)
@@ -211,7 +256,7 @@ Item {
                     highlight: root.material.highlight
                     opacity: key.available ? 0.94 : 0.68
                     alignment: Text.AlignHCenter
-                    pixelSize: 11
+                    pixelSize: key.engravingSize
                 }
             ]
             onTriggered: key.triggered()
@@ -345,6 +390,96 @@ Item {
                         objectName: "shelfRefresh"
                         available: !root.scanning
                         onTriggered: root.fileProvider.refreshBrowse() }
+                }
+
+                RowLayout {
+                    visible: root.filesView
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Rectangle {
+                        Layout.fillWidth:true
+                        Layout.minimumWidth:0
+                        Layout.preferredHeight:root.toolHeight
+                        color: root.screenColor
+                        border.color: root.filterEditing ? Colors.cyan : root.material.edge
+                        GohuText {
+                            anchors.fill:parent; anchors.margins:5
+                            visible:!listingFilter.text && !root.filterEditing
+                            text:"FILTER THIS FOLDER"
+                            color:Colors.magenta
+                            font.pixelSize:11
+                            verticalAlignment:Text.AlignVCenter
+                            elide:Text.ElideRight
+                        }
+                        TextInput {
+                            id:listingFilter
+                            objectName:"shelfFilesFilter"
+                            anchors.fill:parent; anchors.margins:5
+                            text:root.fileFilter
+                            enabled:root.filterEditing
+                            maximumLength:128
+                            color:Colors.white
+                            clip:true
+                            selectByMouse:true
+                            font.pixelSize:11
+                            font.family:"GohuFont 11 Nerd Font Mono"
+                            verticalAlignment:TextInput.AlignVCenter
+                            onTextEdited:root.fileFilter=text
+                            onAccepted:root.closeFilter()
+                            Keys.onEscapePressed:root.closeFilter()
+                            Accessible.name:"Filter filenames in this folder"
+                        }
+                        MouseArea {
+                            anchors.fill:parent
+                            enabled:!root.filterEditing
+                            onClicked:{
+                                root.filterEditing=true;
+                                Qt.callLater(()=>listingFilter.forceActiveFocus());
+                            }
+                        }
+                    }
+                    HardwareKey {
+                        visible:!!root.fileFilter
+                        label:"×"; accentColor:Colors.cyan; available:true
+                        accessibleLabel:"Clear the current folder filter"
+                        onTriggered:root.fileFilter=""
+                    }
+                    HardwareKey {
+                        objectName:"shelfFilesSort"
+                        label:["NAME","SIZE ↓","SIZE ↑"][root.fileSort]
+                        wide:true; available:true; accentColor:Colors.cyan
+                        accessibleLabel:["Sorted by name. Sort largest first", "Sorted largest first. Sort smallest first",
+                            "Sorted smallest first. Sort by name"][root.fileSort]
+                        onTriggered:root.fileSort=(root.fileSort+1)%3
+                    }
+                }
+                RowLayout {
+                    visible:root.filesView
+                    Layout.fillWidth:true
+                    spacing:4
+                    HardwareKey {
+                        objectName:"shelfMeasureFolders"
+                        label:folderMeter.active ? "CANCEL" : "MEASURE FOLDERS"
+                        engravingSize:10
+                        wide:true; accentColor:Colors.yellow
+                        available:folderMeter.active || (folderMeter.ready && root.measureRows.length>0)
+                        accessibleLabel:folderMeter.active ? "Cancel folder measurements" : "Measure folders in this listing"
+                        onTriggered:if(folderMeter.active) folderMeter.abandon("MEASUREMENT CANCELED");
+                            else root.measureRowsNow(true);
+                    }
+                    HardwareKey {
+                        objectName:"shelfMeasureSelected"
+                        visible:root.cassetteFolderSelected && !folderMeter.active
+                        label:"MEASURE ONE"; wide:true; accentColor:Colors.cyan
+                        available:folderMeter.ready && !!Sizes.destination(root.selectedEntry,root.currentPath)
+                        accessibleLabel:"Measure the selected folder"
+                        onTriggered:root.measureRowsNow(false)
+                    }
+                    EngravedStatus {
+                        Layout.fillWidth:true
+                        alignment:Text.AlignLeft
+                        text:folderMeter.notice || (root.fileFilter ? root.rows.length+" MATCHES" : "")
+                    }
                 }
 
                 // Compact mode exposes every pane without squeezing three columns.
@@ -515,7 +650,7 @@ Item {
                             GohuText {
                                 x: root.gridMode ? 3 : 32
                                 y: root.gridMode ? (root.compactLayout ? 35 : 45) : 0
-                                width: Math.max(0, parent.width - x - 3)
+                                width: Math.max(0, parent.width - x - 3 - (sizeLabel.visible ? sizeLabel.width+4 : 0))
                                 height: root.gridMode ? (root.compactLayout ? 19 : 22) : parent.height
                                 text: modelData.name
                                 textFormat: Text.PlainText
@@ -524,6 +659,19 @@ Item {
                                 elide: Text.ElideRight
                                 horizontalAlignment: root.gridMode ? Text.AlignHCenter : Text.AlignLeft
                                 verticalAlignment: Text.AlignVCenter
+                            }
+                            GohuText {
+                                id:sizeLabel
+                                visible:root.filesView && !root.gridMode && parent.width>=118
+                                x:parent.width-width-5; y:0
+                                width:Math.min(83,parent.width*.36); height:parent.height
+                                text:root.fileRowSize(modelData)
+                                textFormat:Text.PlainText
+                                color:entryButton.selected ? Colors.black : Colors.cyan
+                                font.pixelSize:10
+                                horizontalAlignment:Text.AlignRight
+                                verticalAlignment:Text.AlignVCenter
+                                elide:Text.ElideRight
                             }
                         }
                     }
@@ -579,7 +727,9 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                         Repeater {
                             model: [{label:root.filesView ? "TYPE" : "FORMAT", value:root.formatLabel(root.selectedEntry)},
-                                    {label:"SIZE", value:root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
+                                    {label:root.filesView && root.selectedEntry?.isDir ? "FOLDER SIZE" : "SIZE",
+                                     value:root.filesView ? root.fileRowSize(root.selectedEntry,true)
+                                     : root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
                                     {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
                                 .concat(root.filesView ? [{label:"PERMISSIONS", value:root.selectedEntry?.permissions || "—"}] : [])
                             delegate: ColumnLayout {

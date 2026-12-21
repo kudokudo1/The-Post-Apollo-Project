@@ -16,7 +16,7 @@ PanelWindow {
     property int sizeTick: 0
     // Keep the media cradle and general file browser independent.
     FileService { id: shelfFiles }
-    FileService { id: ordinaryFiles }
+    FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
     function refreshActiveFiles() {
         if (!menuOpen) return;
@@ -344,7 +344,10 @@ PanelWindow {
         shelfDvdRequested(ticket);
         return true;
     }
-    onMenuOpenChanged: { if (!menuOpen) cancelEditor(); refreshActiveFiles(); }
+    onMenuOpenChanged: {
+        if (!menuOpen) { cancelEditor(); fileBody?.closeFilter(); }
+        refreshActiveFiles();
+    }
     readonly property int viewportWidth: screen ? screen.width : 560
     readonly property int viewportHeight: screen ? screen.height : 625
     readonly property int maximumWidth: Math.max(1, viewportWidth - 30)
@@ -380,7 +383,8 @@ PanelWindow {
     implicitHeight: shelfGeometry.height
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: editor ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: editor || (menuOpen && filesView && fileBody?.filterEditing)
+        ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     mask: Region {
         x: panel.x
         y: panel.y
@@ -601,6 +605,7 @@ PanelWindow {
                 filesView: true
                 gridMode: false
                 fileProvider: ordinaryFiles
+                storageActive: root.menuOpen && root.filesView
                 fileOutletAvailable:root.fileOutletAvailable
                 fileOutletFeedback:root.fileOutletFeedback
                 onFileOutletRequested: row => root.setOutShelfFile(row)

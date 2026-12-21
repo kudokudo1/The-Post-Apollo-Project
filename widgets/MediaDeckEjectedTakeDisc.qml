@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../components"
 
 // One passive, session-only desktop object. The source is only a reference:
 // no FileView, playback action, file operation, or export is attached to it.
@@ -75,21 +76,34 @@ PanelWindow {
         objectName: "mediaDeckDesktopTakeToken"
         width: 0
         height: width
+        MediaDiscUndersideLip {
+            objectName: "mediaDeckDesktopTakeUnderside"
+            anchors.fill: parent
+            edgeColor: layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
+        }
         Image {
+            objectName: "mediaDeckDesktopTakeArtwork"
+            readonly property int printPixels: layer.disc?.kind === "take" ? 480
+                : layer.disc?.kind === "data-cdr" ? 360 : 300
             anchors.fill: parent
             source: layer.disc?.artwork ?? ""
             fillMode: Image.PreserveAspectFit
+            // Use the same detailed SVG raster budgets as the PX-7 annulus.
+            // The raster stays fixed during the fall and pointer drag.
+            sourceSize: Qt.size(printPixels,printPixels)
             smooth: true
+            mipmap: true
         }
         Text {
+            objectName: "mediaDeckDesktopTakePrint"
             visible: layer.disc?.kind === "take"
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height*.73
+            y: parent.height * (.5 + 25 / 81) - baselineOffset
             text: "Take " + String(layer.disc?.number ?? 0).padStart(2,"0")
             color: "#303d3d"
             font.family: "serif"
             font.italic: true
-            font.pixelSize: Math.max(6,Math.round(parent.width*.089))
+            font.pixelSize: Math.max(7,Math.round(parent.width*.089))
         }
         MouseArea {
             id: discGrip

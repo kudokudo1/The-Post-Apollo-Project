@@ -6026,8 +6026,9 @@ PanelWindow {
         px7MagazineSelectedId=tapes[(index+direction+tapes.length)%tapes.length].id;
         return true;
     }
-    function selectPx7MagazineTape(object) {
-        if (!px7MagazineTapes.includes(object)) return false;
+    function selectPx7MagazineTape(receiptId) {
+        const object=px7MagazineTapes.find(tape => tape.id===receiptId);
+        if (!object) return false;
         px7MagazineSelectedId=object.id;
         return true;
     }
@@ -9814,8 +9815,8 @@ PanelWindow {
                                 labelPixelSize: 8
                                 Accessible.name: "Show cassette "+modelData.label
                                 Accessible.role: Accessible.Button
-                                Accessible.onPressAction: deck.selectPx7MagazineTape(modelData)
-                                onLeftClicked: deck.selectPx7MagazineTape(modelData)
+                                Accessible.onPressAction: deck.selectPx7MagazineTape(modelData.id)
+                                onLeftClicked: deck.selectPx7MagazineTape(modelData.id)
                             }
                         }
                     }

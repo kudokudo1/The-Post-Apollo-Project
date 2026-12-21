@@ -47,3 +47,8 @@ function fileSizeLabel(bytes) {
     }
     return Number(scaled.toFixed(step ? 1 : 0)) + " " + units[step];
 }
+
+// The printed number belongs to the recorded object, never the receiving slot.
+function takePrintLabel(number) {
+    return "Take " + String(number).padStart(2,"0");
+}

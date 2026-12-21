@@ -3990,7 +3990,8 @@ PanelWindow {
         onEjectResolved: (disc, accepted) => deck.finishOpticalEject(disc,accepted)
     }
     function canSeatOpticalTake(disc) {
-        return !!disc?.ref && !!disc?.identity && managedOptical.ready
+        return !!disc?.ref && !!disc?.identity && !!disc.artwork
+            && opticalSpindle.fitsPortableDiameter(disc.diameter) && managedOptical.ready
             && !opticalTakePort.media && !opticalTakePort.busy && !tinyVideo.media
             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
             && opticalMpd.snapshot?.opticalTakeReady === true;
@@ -8432,7 +8433,7 @@ PanelWindow {
                             ctx.font = "italic " + Math.max(7,Math.round(d*.089)) + "px serif";
                             ctx.textAlign = "center";
                             ctx.textBaseline = "alphabetic";
-                            ctx.fillText("Take "+String(number).padStart(2,"0"),0,d*(25/81));
+                            ctx.fillText(MediaFormats.takePrintLabel(number),0,d*(25/81));
                         }
                         ctx.fillStyle = Qt.rgba(0.032, 0.015, 0.05, brightness);
                         ctx.beginPath();
@@ -9807,7 +9808,16 @@ PanelWindow {
                     discKind: opticalTakePort.media ? "mini-cd" : tinyVideo.selected ? "dvd" : opticalTransport.seat
                         ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
                         : deck.opticalDiscKind
-                    discArtwork: opticalTakePort.media || tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
+                    portableDiameter: opticalTakePort.media?.diameter ?? 0
+                    discArtwork: opticalTakePort.media ? seatedRecordedArtwork
+                        : tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
+                    Component {
+                        id: seatedRecordedArtwork
+                        MediaDeckRecordedDiscFace {
+                            objectName: "mediaDeckOpticalSeatedTakeFace"
+                            disc: opticalTakePort.media
+                        }
+                    }
                     spindleAngle: deck.opticalSpindleAngle
                     motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
                     motorSeatKey: opticalTakePort.media ? JSON.stringify(opticalTakePort.ticket) : tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
@@ -9820,7 +9830,7 @@ PanelWindow {
                         id: seatedOpticalArtwork
                         MediaFormatIcon {
                             detailed: true
-                            fileName: opticalTakePort.media ? "take.wav" : tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
+                            fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
                             fileSizeBytes: tinyVideo.media?.fileSizeBytes ?? -1
                         }
                     }

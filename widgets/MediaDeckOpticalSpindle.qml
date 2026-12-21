@@ -13,6 +13,7 @@ Item {
     property color recess: "#0B0610"
     property color ink: "#55CFCA"
     property string discKind: ""
+    property real portableDiameter: 0
     property Component discArtwork
     property real spindleAngle: 0
     // These inputs describe the observed optical player, never a request.
@@ -91,11 +92,15 @@ Item {
             chassisWidth - rightClearance - fullDiameter / 2)) - x,
         Math.max(fullDiameter / 2, Math.min(chassisHeight - y - bottomControlKeepout - fullDiameter / 2,
             chassisHeight * .35 - y)))
-    readonly property rect seatedDiscRect: discRectFor(discKind)
+    readonly property rect seatedDiscRect: discRectFor(discKind, portableDiameter)
     visible: fullDiameter >= 40
 
-    function discRectFor(kind) {
-        const size = kind === "mini-cd" ? miniDiameter
+    function fitsPortableDiameter(diameter) {
+        return Number.isFinite(diameter) && diameter >= 32 && diameter <= fullDiameter;
+    }
+    function discRectFor(kind, exactDiameter = 0) {
+        const size = kind === "mini-cd"
+            ? exactDiameter ? (fitsPortableDiameter(exactDiameter) ? exactDiameter : 0) : miniDiameter
             : ["cd", "dvd", "blu-ray"].includes(kind) ? fullDiameter : 0;
         return Qt.rect(spindleCenter.x - size / 2, spindleCenter.y - size / 2, size, size);
     }

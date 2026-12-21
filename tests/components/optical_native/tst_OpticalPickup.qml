@@ -32,12 +32,31 @@ Item {
             test.ready = true;
             test.waiting = false;
             pickup.media = library("first.wav");
+            pickup.externalMedia = null;
+            pickup.externalHover = false;
             seated.clear();
             aborted.clear();
             timedOut.clear();
         }
         function cleanup() {
             pickup.canSeat = false;
+        }
+        function test_recordedReceiptKeepsCapturedDiameter() {
+            const art = Qt.resolvedUrl("../../../assets/media/wav-apollo-disc.svg");
+            const receipt = Object.freeze({kind:"take", ref:"file:///synthetic.wav",
+                identity:"1:2:3:4:5", artwork:art, number:7, diameter:109});
+            verify(spindle.miniDiameter !== receipt.diameter);
+            verify(spindle.fitsPortableDiameter(receipt.diameter));
+            verify(!spindle.fitsPortableDiameter(spindle.fullDiameter + 1));
+            pickup.externalMedia = receipt;
+            pickup.externalHover = true;
+            compare(pickup.presentedMedia, receipt);
+            compare(pickup.mountedDiameter, receipt.diameter);
+            compare(spindle.discRectFor("mini-cd",receipt.diameter).width,receipt.diameter);
+            const face = findChild(pickup,"mediaDeckOpticalPreviewTakeFace");
+            verify(face);
+            compare(face.disc,receipt);
+            compare(face.width,receipt.diameter);
         }
         function test_sameExactIdentityAcrossObservation() {
             const captured = pickup.media;

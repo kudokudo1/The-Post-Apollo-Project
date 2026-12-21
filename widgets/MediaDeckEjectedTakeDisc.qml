@@ -54,7 +54,7 @@ PanelWindow {
         const available = Math.max(0,output.height - y - 4);
         discFall.stop();
         parkedOutput = output;
-        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity});
+        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption, identity, diameter:d});
         token.width = d;
         token.x = x;
         token.y = y - Math.min(10,d*.12);
@@ -215,10 +215,9 @@ PanelWindow {
             edgeColor: layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
         }
         Image {
-            objectName: "mediaDeckDesktopTakeArtwork"
-            readonly property int printPixels: layer.disc?.kind === "take" ? 480
-                : layer.disc?.kind === "data-cdr" ? 360 : 300
-            visible: !!layer.disc?.artwork
+            objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+            readonly property int printPixels: layer.disc?.kind === "data-cdr" ? 360 : 300
+            visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
             anchors.fill: parent
             source: layer.disc?.artwork ?? ""
             fillMode: Image.PreserveAspectFit
@@ -235,16 +234,12 @@ PanelWindow {
             fileName: layer.disc?.name ?? ""
             fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
         }
-        Text {
-            objectName: "mediaDeckDesktopTakePrint"
+        MediaDeckRecordedDiscFace {
+            anchors.fill: parent
             visible: layer.disc?.kind === "take"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * (.5 + 25 / 81) - baselineOffset
-            text: "Take " + String(layer.disc?.number ?? 0).padStart(2,"0")
-            color: "#303d3d"
-            font.family: "serif"
-            font.italic: true
-            font.pixelSize: Math.max(7,Math.round(parent.width*.089))
+            disc: visible ? layer.disc : null
+            pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+            printName: visible ? "mediaDeckDesktopTakePrint" : ""
         }
         MouseArea {
             id: discGrip

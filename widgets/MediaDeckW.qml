@@ -2929,8 +2929,13 @@ PanelWindow {
         - (rightSidePanelCanOpen ? rightSidePanelWidth + sideMixerGap : 0))
     readonly property real keyboardUnionRight: keyboardDeckSeat - deckSurfaceOrigin + panelWidth
         + (keyboardMixerWidth >= 116 ? keyboardMixerWidth + sideMixerGap : 0)
-    readonly property real normalSurfaceHeight: reservedReceiverChassisHeight + castTop
+    readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
+    // Reserve only a real, fitting full-size cassette. KEYS uses the same
+    // normalSurfaceHeight anchor, so it cannot cover the loose tape.
+    readonly property real normalSurfaceHeight: recorderFullTapeRoom
+        ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
+        : baselineSurfaceHeight
     // The instrument starts below existing jacks, plug tails, and speaker
     // hardware. A short output keeps the traditional deck rather than
     // putting keys over a jack, player control, or the edge of the screen.
@@ -3042,7 +3047,7 @@ PanelWindow {
         }
         SpeakerInputMask { module: recorderHangingSpeaker; activeHere: !deck.px7Detached }
         Region {
-            readonly property bool activeHere: px7Cassette.visible && !deck.px7Detached
+            readonly property bool activeHere: px7Cassette.visible && px7Cassette.accessReady && !deck.px7Detached
             x: px7Cassette.x + px7Cassette.grip.x
             y: px7Cassette.y + px7Cassette.grip.y
             width: activeHere ? px7Cassette.grip.width : 0
@@ -4731,7 +4736,7 @@ PanelWindow {
             extraInput: {
                 const tab = deck.accessoryRect(recorderTab,accessoryHost,recorderTab.enabled);
                 const rocker = deck.accessoryRect(recorderRocker,accessoryHost,deck.recorderControlsReady);
-                const cassette = deck.accessoryRect(px7Cassette,accessoryHost,px7Cassette.visible);
+                const cassette = deck.accessoryRect(px7Cassette,accessoryHost,px7Cassette.visible && px7Cassette.accessReady);
                 const grip = px7Cassette.grip;
                 return [
                     Qt.rect(tab.x+recorderTab.thumbLeft-1,tab.y,tab.width>0?recorderTab.thumbWidth+2:0,tab.height),
@@ -4902,15 +4907,28 @@ PanelWindow {
         y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
     }
 
+    readonly property real recorderTapeLeft: Math.max(-1, Math.min(5, Math.floor(
+        rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075)
+            - px7Cassette.tapeWidth)))
+    readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady && px7Cassette.available
+        && px7Cassette.bayFitScale > 0
+        && recorderTapeLeft + px7Cassette.tapeWidth
+            <= rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075) + .25
+        && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
+
     MediaDeckPx7Cassette {
         id: px7Cassette
         objectName: "mediaDeckPx7CassetteSlot"
         parent: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
-        x: deck.recorderCaseOrigin + Math.round(deck.rightSidePanelWidth * .24)
+        x: deck.recorderCaseOrigin + deck.recorderTapeLeft
         y: rightSidePanel.y + rightSidePanel.height
+        bayFitScale: loadedMp3Cassette.item?.fitScale ?? 0
+        looseGap: Math.max(2,Math.min(10,Math.floor(
+            deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
+        connectorOffset: Math.round(deck.rightSidePanelWidth * .24) + 1 - deck.recorderTapeLeft
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
-        visible: available && deck.recorderControlsReady
-            && (deck.px7Detached || y + height <= deck.speakerScreenBottom)
+        accessReady: deck.recorderFullTapeRoom
+        visible: available && deck.recorderControlsReady && bayFitScale > 0
     }
 
     // Keep the hanging modules on the same moving mounts, but below the

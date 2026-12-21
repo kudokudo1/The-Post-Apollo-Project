@@ -11971,7 +11971,8 @@ PanelWindow {
         id: opticalSourceCartridge
         objectName: "mediaDeckOpticalUndersideCartridge"
         x: opticalReveal.x+opticalBoard.x+(opticalHousing.width-width)/2
-        y: opticalReveal.y+opticalHousing.y+opticalHousing.height
+        // Like PX-7's loading rail, the mouth straddles the lower chassis edge.
+        y: opticalReveal.y+opticalHousing.y+opticalHousing.height-height/2
         width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(138,deck.physicalDiscFullDiameter+8)))
         z: 3
         visible: deck.opticalCartridgeReady

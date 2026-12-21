@@ -3537,6 +3537,14 @@ PanelWindow {
             height: recorderLiveModeKey.height
             intersection: Intersection.Combine
         }
+        // Thin bands bound the projected cap, not the glass circumference.
+        // Outside the cap the original underlying layer receives input.
+        Px7UpperCapHitBand { from: .015; to: .15 }
+        Px7UpperCapHitBand { from: .15; to: .30 }
+        Px7UpperCapHitBand { from: .30; to: .50 }
+        Px7UpperCapHitBand { from: .50; to: .70 }
+        Px7UpperCapHitBand { from: .70; to: .85 }
+        Px7UpperCapHitBand { from: .85; to: .985 }
         MediaDeckChamferInputRegion {
             face: Qt.rect(rightSidePanel.x + (rightSidePanel.item?.chassisOffset ?? 0),
                 rightSidePanel.y, deck.rightSidePanelWidth, rightSidePanel.height)
@@ -3592,6 +3600,19 @@ PanelWindow {
             intersection: Intersection.Combine
         }
     }
+    component Px7UpperCapHitBand: Region {
+        required property real from
+        required property real to
+        readonly property rect cap: deck.px7TopMenu?.counterLidCapRect ?? Qt.rect(0,0,0,0)
+        readonly property real inner: Math.max(Math.abs(from-.5),Math.abs(to-.5))
+        readonly property real half: Math.sqrt(Math.max(0,.25-inner*inner))
+        x: Math.ceil(cap.x+cap.width*(.5-half))
+        y: Math.ceil(cap.y+cap.height*from)
+        width: cap.width > 0 ? Math.floor(2*half*cap.width) : 0
+        height: cap.height > 0 ? Math.floor(cap.y+cap.height*to)-y+1 : 0
+        intersection: Intersection.Combine
+    }
+
     component MixerUpperKeyMask: Region {
         required property Item key
         x: Math.floor(key.x)
@@ -9938,8 +9959,13 @@ PanelWindow {
         Canvas {
             id: reelHubFeedback
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
-            anchors.fill: takeReel
-            z: reelTakeScreen.active || pickerRing.visible ? 1 : 0
+            readonly property bool outsideLid: savedTakeHub && reelTakeScreen.item.counterLidOutside
+            parent: outsideLid ? deck.contentItem : moduleFace
+            x: outsideLid ? reelTakeScreen.item.counterLidOrigin.x : takeReel.x
+            y: outsideLid ? reelTakeScreen.item.counterLidOrigin.y : takeReel.y
+            width: takeReel.width
+            height: takeReel.height
+            z: outsideLid ? 82 : reelTakeScreen.active || pickerRing.visible ? 1 : 0
             readonly property bool savedTakeHub: reelTakeScreen.active && !!reelTakeScreen.item
             opacity: savedTakeHub ? (reelTakeScreen.item?.closeStackPending ? Math.min(1,takeReel.domeRise*2.1) : 1)
                 : joinCover.running ? 1-takeReel.faceSplit : 1
@@ -10243,21 +10269,33 @@ PanelWindow {
                 property bool closeStackPending: false
                 readonly property real raisedLidAngle: -90
                 readonly property real lidOpenFraction: Math.min(1,Math.abs(lidAngle/raisedLidAngle))
-                // The face camera is oblique to the real hinge. The lid
-                // crosses its narrow silhouette, then presents the inward
-                // face frontward, rather than multiplying two foreshortening
-                // transforms and leaving an almost edge-on strip.
+                readonly property point counterLidOrigin: {
+                    const observed=rightSidePanel.x+rightSidePanel.y+takeReel.x+takeReel.y;
+                    return Number.isFinite(observed) ? takeReel.mapToItem(deck.contentItem,0,0) : Qt.point(-1,-1);
+                }
+                readonly property bool counterLidFits: !deck.px7Detached && width>20
+                    && counterLidOrigin.y>=height+8 && counterLidOrigin.y+deck.dragScreenTop>=height+8
+                    && counterLidOrigin.x>=0 && counterLidOrigin.x+width<=deck.width
                 readonly property real lidProjectionY: {
-                    const projection=Math.cos(lidOpenFraction*Math.PI);
-                    return projection >= 0 ? Math.max(.013,projection)
-                        : Math.min(-.013,projection*.54);
+                    const phase=Math.cos(lidOpenFraction*Math.PI);
+                    return phase >= 0 ? Math.max(.013,phase)
+                        : Math.min(-.013,phase*(counterLidFits ? .97 : .54));
                 }
                 readonly property real lidOpenScreenDrop: {
                     if (lidProjectionY>=0) return 0;
+                    if (counterLidFits) {
+                        // The new circle and old well meet at the actual
+                        // top inside rim, not at an overlapping band.
+                        return -(1-lidProjectionY)*(hingeY-(width/2-takeReel.wellRadius));
+                    }
                     const available=Math.max(10,takeReel.y+hingeY-12-takeReel.enclosedDomeDrop);
                     return Math.max(0,-lidProjectionY*(height-hingeY)-available);
                 }
                 readonly property bool insideGlassFacesViewer: lidProjectionY < 0
+                readonly property bool counterLidOutside: counterLidFits && insideGlassFacesViewer
+                readonly property rect counterLidCapRect: counterLidOutside && mirrorLatch.enabled
+                    ? Qt.rect(mirrorLatch.x,mirrorLatch.y,mirrorLatch.width,mirrorLatch.height)
+                    : Qt.rect(0,0,0,0)
                 readonly property bool glassSettled: Math.abs(lidAngle - (lidRaised ? raisedLidAngle : 0)) < .5
                 property real lidAngle: lidRaised ? raisedLidAngle : 0
                 Behavior on lidAngle {
@@ -10869,10 +10907,14 @@ PanelWindow {
                 Canvas {
                     id: domeProfile
                     objectName: "mediaDeckRecorderRaisedGlassProfile"
-                    z: 1
-                    y: -Math.ceil(Math.max(0,takeReel.y))
-                    width: parent.width
-                    height: parent.height-y
+                    parent: takeMenu.counterLidOutside ? deck.contentItem : takeMenu
+                    z: takeMenu.counterLidOutside ? 80 : 1
+                    readonly property real headroom: takeMenu.counterLidOutside
+                        ? Math.ceil(takeMenu.height)+6 : Math.ceil(Math.max(0,takeReel.y))
+                    x: takeMenu.counterLidOutside ? takeMenu.counterLidOrigin.x : 0
+                    y: (takeMenu.counterLidOutside ? takeMenu.counterLidOrigin.y : 0)-headroom
+                    width: takeMenu.width
+                    height: takeMenu.height+headroom
                     visible: Math.abs(takeMenu.lidAngle) > 36
                     onVisibleChanged: if (visible) requestPaint()
                     onWidthChanged: requestPaint()
@@ -10927,11 +10969,15 @@ PanelWindow {
                 }
                 Item {
                     id: hingedCover
-                    z: 1
+                    parent: takeMenu.counterLidOutside ? deck.contentItem : takeMenu
+                    z: takeMenu.counterLidOutside ? 81 : 1
                     opacity: takeMenu.closeStackPending ? Math.min(1,takeReel.domeRise*2.1)
                         : .75 + .25*takeReel.domeRise
                     objectName: "mediaDeckRecorderHingedGlass"
-                    anchors.fill: parent
+                    x: takeMenu.counterLidOutside ? takeMenu.counterLidOrigin.x : 0
+                    y: takeMenu.counterLidOutside ? takeMenu.counterLidOrigin.y : 0
+                    width: takeMenu.width
+                    height: takeMenu.height
                     transform: [
                         Scale {
                             origin.y: takeMenu.hingeY
@@ -11312,11 +11358,10 @@ PanelWindow {
                     id: mirrorLatch
                     lidOwner: takeMenu
                     objectName: "mediaDeckRecorderMirrorLatch"
-                    // Past upright the same ellipse projects above the reel
-                    // item. Keep this exact hit on the chassis instead of
-                    // making the whole glass/upper region accept clicks.
-                    parent: moduleFace
-                    z: 3
+                    // For the full circle, map the same projected cap into
+                    // the deck's upper paint space, not the clipped chassis.
+                    parent: takeMenu.counterLidOutside ? deck.contentItem : moduleFace
+                    z: takeMenu.counterLidOutside ? 83 : 3
                     visible: takeMenu.insideGlassFacesViewer || pressed
                     enabled: (visible && takeMenu.glassSettled && !takeMenu.closeStackPending
                         && !takeReel.presentationBusy) || pressed
@@ -11324,11 +11369,11 @@ PanelWindow {
                         // Item map helpers do not observe changes in their
                         // transform automatically; sample actual geometry.
                         const pose=takeMenu.lidAngle+takeMenu.lidProjectionY+takeMenu.lidOpenScreenDrop+takeReel.x+takeReel.y
-                            +takeReel.domeRise+menuHub.width;
+                            +takeReel.domeRise+menuHub.width+takeMenu.counterLidOrigin.x+takeMenu.counterLidOrigin.y;
                         if (!Number.isFinite(pose)) return Qt.rect(0,0,0,0);
                         const r=menuHub.width/2;
-                        const l=menuHub.mapToItem(moduleFace,0,r), q=menuHub.mapToItem(moduleFace,r*2,r);
-                        const t=menuHub.mapToItem(moduleFace,r,0), b=menuHub.mapToItem(moduleFace,r,r*2);
+                        const l=menuHub.mapToItem(mirrorLatch.parent,0,r), q=menuHub.mapToItem(mirrorLatch.parent,r*2,r);
+                        const t=menuHub.mapToItem(mirrorLatch.parent,r,0), b=menuHub.mapToItem(mirrorLatch.parent,r,r*2);
                         return Qt.rect(Math.min(l.x,q.x),Math.min(t.y,b.y),Math.abs(q.x-l.x),Math.abs(t.y-b.y));
                     }
                     x: projection.x; y: projection.y

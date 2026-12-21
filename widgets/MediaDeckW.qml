@@ -4072,6 +4072,39 @@ PanelWindow {
                 ? canSeatOpticalLibrary(disc) && opticalMpd.opticalLoadedMatches(disc)
                 : sameOpticalCatalogCandidate(disc));
     }
+    readonly property bool seatedPlayReadyCue: {
+        if (!menuOpen || (opticalOpen && opticalBlankDisc) || opticalAudioIntent
+                || opticalEjectStage || opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat
+                || opticalTransport.pending || opticalTransport.ejecting)
+            return false;
+        if (opticalTakePort.media) return opticalTakePort.state === "stop" && opticalTakePort.canRun("play");
+        if (tinyVideo.selected) return !tinyVideo.paused && tinyVideo.canRun("play");
+        if (weatherBrowserVisible || transportMode !== "mpd")
+            return false;
+        if (opticalTransportFocus) {
+            // The catalog transport reserves its command slot even for snapshots.
+            // A read-only poll must not interrupt the exact verified seat's lamp.
+            const observing = opticalMpd.activeRequest?.action === "snapshot" && !opticalMpd.busy
+                && !opticalMpd.queuedIntent;
+            return opticalMpd.snapshot?.session?.observed === true
+                && ["stop","unloaded"].includes(opticalMpd.playbackState)
+                && (opticalTransport.canRun("play") || (observing && opticalMpd.opticalLoadedMatches(opticalTransport.seat)));
+        }
+        // Tape A is a playable local cue only when its artwork is driven by
+        // the same bound owner and the selected item still has a queue ticket.
+        // A folder-only cartridge in another bay cannot satisfy this proof.
+        const bay = loadedMp3Cassette.item;
+        const player = playbackController;
+        return !!bay?.visible && !bay.lidOpen && bay.lidClosed && !!bay.media
+            && !tapeAPlaybackBlocked && !cassetteEjectPlan && !pendingLoadController
+            && !deckQueueOpen && !libraryFavoritesView && !libraryUpdateRunning
+            && player === cassetteOwner && player.permittedRoute && !player.errorText
+            && !player.busy && !player.queuedIntent
+            && (!player.activeRequest || player.activeRequest.action === "snapshot")
+            && player.snapshot?.session?.observed === true
+            && ["stop","unloaded"].includes(player.playbackState)
+            && player.playTarget(player.snapshot)?.source === "local-mpd";
+    }
     function opticalAudioReady(disc) {
         if (disc.kind === "take") return canSeatOpticalTake(disc);
         return canSeatOpticalLibrary(disc) && (!disc.queueId || opticalMpd.opticalLoadedMatches(disc));
@@ -13133,6 +13166,7 @@ PanelWindow {
                                 width: transportGrid.keyWidth
                                 height: transportGrid.keyHeight
                                 objectName: "mediaDeckTransportKey_" + modelData.action
+                                compactReadyCue: modelData.action === "play" && deck.seatedPlayReadyCue
                                 compactMaterial: deck.plasticMaterial
                                 compactCapColor: deckFrame.managedHeaderPlasticMaterial.base
                                 compactSceneLight: modelData.action === "play" ? deck.plasticSceneLight : null

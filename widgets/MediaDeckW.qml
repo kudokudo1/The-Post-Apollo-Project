@@ -5240,6 +5240,16 @@ PanelWindow {
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
             mounted: topLiftOwner && !disc ? deck.px7TopMountedGrip(portable) : null
             mountedGripName: "Lift the exposed PX-7 disc"
+            mountedOccluders: {
+                const under=mounted?.rect;
+                if (!topLiftOwner || !under) return [];
+                return ejectedTakeDisc.windows.concat([ejectedOpticalDisc]).filter(peer => {
+                    if (peer===portable || peer.parkedOutput!==output) return false;
+                    const r=peer.looseInputRect;
+                    return r.width>0 && r.height>0 && r.x<under.x+under.width && r.x+r.width>under.x
+                        && r.y<under.y+under.height && r.y+r.height>under.y;
+                });
+            }
             mountedCutout: topLiftOwner ? deck.px7TopLidCutout() : Qt.rect(0,0,0,0)
             onStartLift: ticket => {
                 if (!deck.liftPx7Top(portable,ticket,heldMount?.receipt)) refuseLift();

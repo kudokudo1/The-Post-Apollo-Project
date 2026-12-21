@@ -11,4 +11,18 @@ const sheet=q.slice(q.indexOf('objectName: "mediaDeckPx7FormatExamples"'),q.inde
 assert.match(sheet,/model: Px7Examples.samples/);
 assert.doesNotMatch(sheet,/onClicked|onPressed|play\(|record\(|eject\(/);
 assert.match(q,/sideRecorderCapture.phase === "idle" && !recorderControls.item\?\.playing/);
+const idle=q.match(/readonly property bool px7ExamplesAllowed: ([\s\S]*?)\n        onPx7ExamplesAllowedChanged:/)[1];
+const close=q.match(/onPx7ExamplesAllowedChanged: ([^\n]+)/)[1];
+function usable(take={},cart={}) {
+    return vm.runInNewContext(idle,{moduleFace:{showsTransport:true},deck:{recorderControlsReady:true},
+        liveMic:{visible:false},sideRecorderCapture:{phase:'idle'},recorderControls:{item:take},px7MiniDisc:cart});
+}
+assert.ok(usable());
+for (const [take,cart] of [[{playing:true},{}],[{replayPaused:true},{}],[{},{playing:true}],
+    [{},{paused:true}],[{},{pending:{op:'seat'}}]]) {
+    const ctx={px7ExamplesAllowed:usable(take,cart),px7ExamplesOpen:true};
+    assert.equal(ctx.px7ExamplesAllowed,false);
+    vm.runInNewContext(close,ctx);
+    assert.equal(ctx.px7ExamplesOpen,false);
+}
 console.log('PASS seven real artwork examples, exact recordable tiers, no media actions');

@@ -9928,6 +9928,8 @@ PanelWindow {
             && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
             && !deck.recorderTakeBrowserOpen && !liveMic.visible
             && sideRecorderCapture.phase === "idle" && !recorderControls.item?.playing
+            && !recorderControls.item?.replayPaused
+            && !px7MiniDisc.playing && !px7MiniDisc.paused && !px7MiniDisc.pending
         onPx7ExamplesAllowedChanged: if (!px7ExamplesAllowed) px7ExamplesOpen=false
         Rectangle {
             objectName: "mediaDeckPx7FormatExamples"

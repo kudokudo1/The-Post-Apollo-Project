@@ -39,19 +39,22 @@ Item {
             width: face.extendedWidth
             height: face.height
             cornerCut: 13
-            alloy: "#b9b5bc"
         }
         Canvas {
             objectName: "mediaDeckKeyboardTileGrid"
             x: face.gridLeft; y: face.gridTop
             width: face.cellWidth*17; height: face.cellHeight*6
+            readonly property color tilePigment: bed.shell.base
+            readonly property color seamPigment: bed.shell.recess
+            onTilePigmentChanged: requestPaint()
+            onSeamPigmentChanged: requestPaint()
             onPaint: {
                 const ctx=getContext("2d");
                 const w=face.cellWidth, h=face.cellHeight;
                 ctx.reset();
-                ctx.fillStyle="#eeebea";
+                ctx.fillStyle=tilePigment;
                 ctx.fillRect(0,0,width,height);
-                ctx.strokeStyle="#211b22";
+                ctx.strokeStyle=seamPigment;
                 ctx.lineWidth=1.65;
                 ctx.beginPath();
                 ctx.rect(.85,.85,width-1.7,height-1.7);
@@ -80,14 +83,32 @@ Item {
                 anchors.fill: parent; anchors.margins: 5; radius: 3
                 color: Qt.darker(bed.shell.base, 1.16); border.color: bed.shell.edge
             }
-            Repeater {
-                model: 7
-                delegate: Rectangle {
-                    required property int index
-                    x: 12; y: 12 + index * 8.1
-                    width: 42; height: 3.2; radius: 1
-                    color: bed.shell.recess
-                    Rectangle { x: 1; y: 2.1; width: parent.width - 2; height: 1; color: Qt.alpha(bed.shell.highlight, 0.44) }
+            Canvas {
+                objectName: "mediaDeckKeyboardSpeakerPerforations"
+                anchors.fill: parent; anchors.margins: 10
+                onPaint: {
+                    const ctx=getContext("2d");
+                    ctx.reset();
+                    const pitch=5.35, hole=1.6;
+                    const columns=Math.floor(width/pitch), rows=Math.floor(height/pitch);
+                    const startX=(width-(columns-1)*pitch)/2;
+                    const startY=(height-(rows-1)*pitch)/2;
+                    // Match the unlit PX-7 grille’s hollow centers and
+                    // offset rim catch; lay them out on a regular tile grid.
+                    for(let row=0;row<rows;row++) {
+                        for(let col=0;col<columns;col++) {
+                            const u=Math.abs(2*col/(columns-1)-1);
+                            const v=Math.abs(2*row/(rows-1)-1);
+                            if (Math.pow(u,4)+Math.pow(v,4)>1.63) continue;
+                            const x=startX+col*pitch, y=startY+row*pitch;
+                            ctx.beginPath();
+                            ctx.arc(x,y+.48,hole+.22,0,Math.PI*2);
+                            ctx.fillStyle="#58485f"; ctx.fill();
+                            ctx.beginPath();
+                            ctx.arc(x,y,hole,0,Math.PI*2);
+                            ctx.fillStyle="#100713"; ctx.fill();
+                        }
+                    }
                 }
             }
         }
@@ -275,39 +296,76 @@ Item {
         }
     }
 
+    // Use the existing deck-key mold grain, with an inner cut contained
+    // by the raised caps instead of stippling their white tile substrate.
+    component KeyMoldGrain: PlasticGrain {
+        objectName: "mediaDeckKeyboardMoldedGrain"
+        strength: 0.11
+        density: 0.075
+        mottleStrength: 0.040
+        clipPolygons: !circularClip && width > 6 && height > 6
+            ? [[[3,0],[width-3,0],[width,3],[width,height-3],
+                [width-3,height],[3,height],[0,height-3],[0,3]]] : []
+    }
+
     component Dial: Item {
         id: dial
         required property color modeInk
-        // PX-6's fixed metallic collar / pedestal / raised dish language;
-        // one uninterrupted cap and one edge index, not a center split.
+        // Same stepped stack as the PX-6 selector at rest. The PX-1's
+        // colored lid is continuous: no engraved rotary index or split.
+        readonly property real rimDiameter: 58
+        readonly property real centerDiameter: rimDiameter * 30/56
+        Rectangle {
+            anchors.centerIn: parent
+            width: dial.rimDiameter; height: width; radius: width/2
+            color: "#110918"; border.color: "#554d62"
+        }
         Rectangle {
             objectName: "mediaDeckKeyboardDialFixedCollar"
-            anchors.centerIn: parent; width: 58; height: width; radius: width / 2
-            border.color: "#725d76"; border.width: 1.2
+            anchors.centerIn: parent
+            width: dial.rimDiameter-4; height: width; radius: width/2
+            border.color: "#938a9e"
             gradient: Gradient {
-                GradientStop { position: 0; color: "#89758B" }
-                GradientStop { position: .42; color: "#453449" }
+                GradientStop { position: 0; color: "#635b70" }
+                GradientStop { position: .52; color: "#5e566a" }
+                GradientStop { position: 1; color: "#554d62" }
+            }
+        }
+        Rectangle {
+            objectName: "mediaDeckKeyboardDialPedestal"
+            anchors.centerIn: parent
+            width: dial.centerDiameter+2.5; height: width; radius: width/2
+            border.width: .65; border.color: "#5f4b63"
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#89758b" }
+                GradientStop { position: .37; color: "#453449" }
                 GradientStop { position: 1; color: "#201623" }
             }
         }
-        Rectangle {
-            anchors.centerIn: parent; width: 47; height: width; radius: width / 2
-            color: bed.shell.recess; border.color: bed.shell.edge
-        }
-        Rectangle {
-            objectName: "mediaDeckKeyboardDialProudCap"
-            anchors.centerIn: parent; anchors.verticalCenterOffset: -2
-            width: 39; height: width; radius: width / 2
-            border.color: Qt.tint("#89758B", Qt.alpha(dial.modeInk, .28))
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.tint("#65556A", Qt.alpha(dial.modeInk, .46)) }
-                GradientStop { position: .57; color: Qt.tint("#53435A", Qt.alpha(dial.modeInk, .56)) }
-                GradientStop { position: 1; color: Qt.tint("#28202F", Qt.alpha(dial.modeInk, .32)) }
+        Item {
+            anchors.centerIn: parent
+            width: dial.centerDiameter; height: width
+            Rectangle {
+                objectName: "mediaDeckKeyboardDialCapWall"
+                x: (parent.width-width)/2; y: 1.25
+                width: parent.width-1.6; height: width; radius: width/2
+                border.width: .65; border.color: "#392b3d"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#65556a" }
+                    GradientStop { position: .68; color: "#53435a" }
+                    GradientStop { position: 1; color: "#28202f" }
+                }
             }
             Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 5; width: 2.6; height: 9; radius: 1
-                color: dial.modeInk
+                objectName: "mediaDeckKeyboardDialProudCap"
+                x: (parent.width-width)/2; y: (parent.height-height)/2-1.8
+                width: parent.width-1.6; height: width; radius: width/2
+                color: Qt.tint("#9c8da5",Qt.alpha(dial.modeInk,.57))
+                border.width: .55; border.color: Qt.tint("#9d879f",Qt.alpha(dial.modeInk,.26))
+                KeyMoldGrain {
+                    anchors.fill: parent; anchors.margins: .5; circularClip: true
+                    strength: .10; mottleStrength: .02
+                }
             }
         }
     }
@@ -323,6 +381,10 @@ Item {
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
                 GradientStop { position: 1; color: Qt.darker(bed.shell.base, 1.17) }
+            }
+            KeyMoldGrain {
+                anchors.fill: parent; anchors.margins: 2
+                circularClip: aux.round
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -378,17 +440,23 @@ Item {
                     border.width: 1
                     border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
                         : key.accidental ? "#77677F" : "#b4a9ba"
+                    readonly property color pigment: key.accidental ? Colors.magenta
+                        : Qt.lighter(Qt.tint(bed.shell.base,Qt.alpha(bed.shell.highlight,.66)),1.30)
                     gradient: Gradient {
-                        GradientStop { position: 0; color: key.accidental ? "#51445A" : "#E6DFE9" }
-                        GradientStop { position: .22; color: key.accidental ? "#3F3249" : "#D7CCD9" }
-                        GradientStop { position: .78; color: key.accidental ? "#241C2B" : "#C4B4CD" }
-                        GradientStop { position: 1; color: key.accidental ? "#1A1321" : "#AB97B5" }
+                        GradientStop { position: 0; color: Qt.lighter(cap.pigment,1.17) }
+                        GradientStop { position: .30; color: cap.pigment }
+                        GradientStop { position: .73; color: Qt.darker(cap.pigment,1.14) }
+                        GradientStop { position: 1; color: Qt.darker(cap.pigment,1.27) }
+                    }
+                    KeyMoldGrain {
+                        anchors.fill: parent; anchors.margins: key.accidental ? 1 : 3
+                        circularClip: key.accidental
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: key.accidental ? 3 : 5; width: parent.width * .47; height: 1
                         radius: .5
-                        color: Qt.alpha(key.accidental ? "#ABA0B2" : "#FFF5FF", .52)
+                        color: Qt.alpha(key.accidental ? Qt.lighter(Colors.magenta,1.36) : "#FFF5FF", .52)
                         visible: !key.held
                     }
                     GohuText {
@@ -397,7 +465,7 @@ Item {
                         anchors.bottomMargin: 7
                         visible: key.stamped
                         text: key.label
-                        color: key.held ? Colors.black : "#493455"
+                        color: key.held ? Colors.black : Colors.white
                         font.pixelSize: 11
                     }
                     Behavior on y { NumberAnimation { duration: 62; easing.type: Easing.OutCubic } }

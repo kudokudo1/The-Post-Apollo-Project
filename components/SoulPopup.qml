@@ -25,7 +25,11 @@ Rectangle {
         || trayManagementChild()
         || (prismHelpLoader.item?.visible ? prismHelpLoader.item : null)
     readonly property Item trayActiveSurface: trayChildSurface?.trayActiveSurface ?? root
-    property int trayActionIndex: -1
+    // Store the semantic identity, not a row number that could switch
+    // actions when a child opens, an option disappears or controls reorder.
+    property string focusedTrayActionKind: ""
+    property var trayExtraActions: []
+    readonly property int trayActionIndex: trayActions.findIndex(action => action.kind === focusedTrayActionKind)
     readonly property var trayActions: {
         const actions = [];
         if (trayGuidePage) return actions;
@@ -37,30 +41,48 @@ Rectangle {
             actions.push({kind:"tesseract", label:"Manage this surface", key:cube, invoke: () => root.headerManagementRequested()});
         else if (trayLocalTextSize && !traySoulHelpOpen)
             actions.push({kind:"tesseract", label:"Cycle Soul text size", key:cube, invoke: () => root.cycleSize()});
-        return actions;
+        return actions.concat((root.trayExtraActions ?? []).filter(action => action?.enabled === true));
     }
+    onTrayActionsChanged: if (focusedTrayActionKind && trayActionIndex < 0) trayClearFocus()
     readonly property var traySelectedAction: trayActions[trayActionIndex] ?? null
+    function trayClearFocus() {
+        focusedTrayActionKind = "";
+    }
     function trayInvokeKind(kind) {
         if (!visible) return false;
         const action = trayActions.find(candidate => candidate.kind === kind);
         if (!action) return false;
-        trayActionIndex = -1;
+        trayClearFocus();
         action.invoke();
         return true;
+    }
+    function revealTrayAction(action) {
+        const item = action?.key;
+        const scroll = trayLocalScroller;
+        if (!item || !scroll?.visible || !scroll.contentItem) return;
+        let ancestor = item.parent;
+        while (ancestor && ancestor !== scroll.contentItem) ancestor = ancestor.parent;
+        if (!ancestor) return;
+        const p = item.mapToItem(scroll.contentItem,0,0);
+        const min = p.y - 3;
+        const max = p.y + item.height - scroll.height + 3;
+        const next = min < scroll.contentY ? min : max > scroll.contentY ? max : scroll.contentY;
+        if (next !== scroll.contentY) {
+            scroll.cancelFlick();
+            scroll.contentY = Math.max(0, Math.min(scroll.contentHeight-scroll.height,next));
+        }
     }
     function trayFocus(step) {
         if (!visible || !trayActions.length || !step) return false;
-        trayActionIndex = trayActionIndex < 0
+        const index = trayActionIndex < 0
             ? (step > 0 ? 0 : trayActions.length - 1)
-            : (trayActionIndex + step + trayActions.length) % trayActions.length;
+            : (trayActionIndex + Math.sign(step) + trayActions.length) % trayActions.length;
+        focusedTrayActionKind = trayActions[index].kind;
+        revealTrayAction(traySelectedAction);
         return true;
     }
     function trayConfirm() {
-        if (!visible || !traySelectedAction) return false;
-        const action = traySelectedAction;
-        trayActionIndex = -1;
-        action.invoke();
-        return true;
+        return !!traySelectedAction && trayInvokeKind(traySelectedAction.kind);
     }
     function trayScroll(step) {
         const scroller = prismReadingLoader.item?.visible ? prismReadingLoader.item : trayLocalScroller;
@@ -107,6 +129,7 @@ Rectangle {
         return true;
     }
     onVisibleChanged: if (!visible) {
+        trayClearFocus();
         traySoulHelpOpen = false;
         closePrismHelp();
     }

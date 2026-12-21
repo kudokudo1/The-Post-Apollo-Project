@@ -28,7 +28,15 @@ Item {
     signal toggleCompass()
     signal compassDirection(real horizontal, real vertical)
     signal compassConfirm()
+    readonly property string focusedActionKind: !compassOpen ? page?.traySelectedAction?.kind ?? "" : ""
+    onPageChanged: page?.trayClearFocus()
+    function direction(x, y) {
+        if (compassOpen) { compassDirection(x,y); return; }
+        if (x) page?.trayFocus(x);
+        else if (y) page?.trayScroll(y);
+    }
     function confirm() {
+        if (!canConfirm) return;
         if (compassOpen) compassConfirm();
         else page?.trayConfirm();
     }
@@ -76,10 +84,10 @@ Item {
         redDismissPress: keyName === "B"
         raisedUnavailableMoldedCap: true
         keepAvailableLabelInks: true
-        idleContentGlowColor: keyName === "A" ? Colors.omnitrix
+        idleContentGlowColor: keyName === "A" ? Colors.green
             : keyName === "B" ? Colors.red : keyName === "Y" ? Colors.yellow : Colors.cyan
         idleFillColor: commandKey ? Qt.tint(pad.material.base,
-            Qt.alpha(keyName === "A" ? Colors.omnitrix : Colors.red, .82)) : pad.material.base
+            Qt.alpha(keyName === "A" ? Colors.green : Colors.red, .82)) : pad.material.base
         idleBorderColor: pad.material.edge
         plasticMaterial: ({base:idleFillColor, edge:idleBorderColor,
             highlight:pad.material.highlight, recess:pad.material.recess})
@@ -120,6 +128,7 @@ Item {
         keyName:"X"; x: pad.sizeLane + 5; y: 3; width: 43; height: 27
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
+        keyboardSelected: available && pad.focusedActionKind === "prism"
         Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
         onClicked: pad.invokeBeamTool("prism")
         Accessible.onPressAction: pad.invokeBeamTool("prism")
@@ -144,6 +153,7 @@ Item {
         keyName:"Y"; x: pad.sizeLane + 54; y: 6 + pad.viewDrop; width: 30; height: 40
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
+        keyboardSelected: available && pad.focusedActionKind === "tesseract"
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
         onClicked: pad.invokeBeamTool("tesseract")
         Accessible.onPressAction: pad.invokeBeamTool("tesseract")
@@ -247,6 +257,7 @@ Item {
         y: Math.max(0, sizeTrack.y + sizeTrack.height - height * scale)
         interactive: pad.enabled
         distinctAlternateSelection: true
+        selectOnStationaryRelease: true
         onAlternateSelectionRequested: pad.toggleCompass()
         exposedGrabOutline: true
         focusedKeyFeedback: true
@@ -264,15 +275,10 @@ Item {
             if (!dragging || nudged || Math.hypot(dragX, dragY) < 23) return;
             nudged = true;
             emittedStep = true;
-            if (pad.compassOpen) pad.compassDirection(x,y);
-            else if (Math.abs(x) >= Math.abs(y)) pad.page?.trayFocus(Math.sign(x));
-            else pad.page?.trayScroll(Math.sign(y));
+            if (Math.abs(x) >= Math.abs(y)) pad.direction(Math.sign(x),0);
+            else pad.direction(0,Math.sign(y));
         }
-        onStepped: (horizontal,vertical) => {
-            if (pad.compassOpen) { pad.compassDirection(horizontal,vertical); return; }
-            if (horizontal) pad.page?.trayFocus(horizontal);
-            if (vertical) pad.page?.trayScroll(vertical);
-        }
+        onStepped: (horizontal,vertical) => pad.direction(horizontal,vertical)
         onRotated: steps => { if (!pad.compassOpen) pad.page?.trayFocus(Math.sign(steps)); }
         onFlicked: (x,y) => { if (!pad.compassOpen && Math.abs(y) > Math.abs(x)) pad.page?.trayScroll(Math.sign(y) * 3); }
         onSelectionRequested: if (pad.canConfirm) pad.confirm()

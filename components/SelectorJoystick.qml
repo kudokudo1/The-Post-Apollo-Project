@@ -71,6 +71,9 @@ Item {
     signal flicked(real x, real y)
     signal selectionRequested()
     property bool distinctAlternateSelection: false
+    // Only explicit owners can use the center cap as a confirmation key.
+    property bool selectOnStationaryRelease: false
+    property bool traveledDuringPress: false
     signal alternateSelectionRequested()
     activeFocusOnTab: interactive
 
@@ -114,7 +117,7 @@ Item {
         dragOrigin=art.mapToGlobal(px,py)
         dragScreen=outputName; dragWidth=outputWidth; dragHeight=outputHeight
         dx=0;dy=0;dragX=0;dragY=0;vx=0;vy=0;arc=0;angleValid=false
-        lastTime=Date.now();stepProgress=0;repeatTime=0;emittedStep=false
+        lastTime=Date.now();stepProgress=0;repeatTime=0;emittedStep=false;traveledDuringPress=false
         flickVx=0;flickVy=0
         dragging=true
         return true
@@ -128,6 +131,7 @@ Item {
         const previousX=dragX, previousY=dragY
         dragX=current.x-dragOrigin.x
         dragY=current.y-dragOrigin.y
+        if (selectOnStationaryRelease && Math.hypot(dragX,dragY)>8) traveledDuringPress=true
         const x=dragX/Math.max(1,art.travel), y=dragY/Math.max(1,art.travel)
         const r=Math.max(1,Math.hypot(x,y))
         const nx=x/r, ny=y/r
@@ -450,7 +454,12 @@ Item {
                     if (!flick && !stick.emittedStep && stick.repeatRate>0
                             && now-stick.lastTime<190 && Math.abs(stick.arc)<0.2)
                         stick.step()
+                    const up = art.mapToGlobal(event.x,event.y)
+                    const confirm = stick.selectOnStationaryRelease && !flick
+                        && !stick.emittedStep && !stick.traveledDuringPress
+                        && Math.hypot(up.x-stick.dragOrigin.x,up.y-stick.dragOrigin.y) <= 8
                     stick.release(flick)
+                    if (confirm) stick.select()
                 }
             }
             onWheel: function(event) {event.accepted=stick.wheelScroll(event)}

@@ -7,6 +7,16 @@ SoulPopup {
     objectName: "tesseractMenu"
     property string widgetName: ""
     trayLocalScroller: scroll
+    readonly property string dimensionHelpText: resizeParent
+        ? "This slider resizes the menu whose Tesseract opened this panel. The size shown is the parent’s current size."
+        : "This slider changes this menu only. Use the widget header Tesseract to resize the widget. Left / right click or scroll this menu's Tesseract to change its size; middle click or hold left to open another menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
+    trayLocalSoulGuide: trayPhysicalManagement ? ({
+        key: "soul-guide", heading: "SOUL // TESSERACT", title: "SIZE // HELP",
+        text: resizeParent
+            ? (stackDepth > 0 ? dimensionHelpText : "This slider resizes the Hi-Fi deck. The size shown is the deck’s current size.")
+            : "This slider changes this menu only. The physical Tesseract action (Y) opens the next level for this surface. B goes back one level.",
+        rows: [], note: ""
+    }) : null
     trayManagementChild: () => nestedLoader.item?.visible ? nestedLoader.item : null
     // First-level widget menus share the full control layout. Child menus
     // keep only their own controls and never inherit a widget capability.
@@ -206,6 +216,8 @@ SoulPopup {
                 child.compactTop = Qt.binding(() => root.stackHost ? root.y + root.headerClearance : 0);
                 child.expandedTop = Qt.binding(() => child.compactTop);
                 child.trayBackOwnsClose = Qt.binding(() => root.trayBackOwnsClose);
+                child.trayPhysicalManagement = Qt.binding(() => root.trayPhysicalManagement);
+                child.trayHelpViewport = Qt.binding(() => root.trayHelpViewport);
                 child.contextActive = Qt.binding(() => root.visible);
                 child.open = true;
             }
@@ -348,6 +360,7 @@ SoulPopup {
                     }
                 }
                 Row {
+                    visible: !root.trayPhysicalManagement
                     width: parent.width
                     spacing: 6
                     SoulButton {
@@ -365,9 +378,9 @@ SoulPopup {
                     }
                 }
                 SoulPopupText {
-                    visible: help.informationOpen
+                    visible: !root.trayPhysicalManagement && help.informationOpen
                     width: parent.width
-                    text: root.resizeParent ? "This slider resizes the menu whose Tesseract opened this panel. The size shown is the parent’s current size." : "This slider changes this menu only. Use the widget header Tesseract to resize the widget. Left / right click or scroll this menu's Tesseract to change its size; middle click or hold left to open another menu. Full uses the available menu area without covering the owner header. Scroll the recursive stack to reach earlier layers."
+                    text: root.dimensionHelpText
                     color: Colors.white
                     wrapMode: Text.Wrap
                     font.pixelSize: 11

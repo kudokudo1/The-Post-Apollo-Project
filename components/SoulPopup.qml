@@ -9,6 +9,8 @@ Rectangle {
     property bool open: false
     property bool embeddedViewport: false
     property bool trayBackOwnsClose: false
+    property bool trayPhysicalManagement: false
+    property var trayLocalSoulGuide: null
     // Opt-in clients may navigate real immediate-surface controls. No
     // key event escapes to the widget or another pop-up owner.
     property var trayLocalScroller: null
@@ -18,7 +20,7 @@ Rectangle {
     property bool trayGuidePage: false
     property Item trayHelpViewport: null
     property bool traySoulHelpOpen: false
-    readonly property var traySoulGuide: traySoulContextEnabled ? PrismContext.soulGuide(displayedPrismPage) : null
+    readonly property var traySoulGuide: trayLocalSoulGuide ?? (traySoulContextEnabled ? PrismContext.soulGuide(displayedPrismPage) : null)
     readonly property Item trayChildSurface: (traySoulLoader.item?.visible ? traySoulLoader.item : null)
         || trayManagementChild()
         || (prismHelpLoader.item?.visible ? prismHelpLoader.item : null)
@@ -30,7 +32,7 @@ Rectangle {
         if (!prismHelpOpen && !traySoulHelpOpen && displayedPrismPage?.key !== "limits")
             actions.push({kind:"prism", label:"Prism help", key:prism, invoke: () => { root.prismHelpOpen = true; }});
         if (traySoulGuide && !traySoulHelpOpen)
-            actions.push({kind:"soul", label:"About this Prism page", invoke: () => { root.traySoulHelpOpen = true; }});
+            actions.push({kind:"soul", label:trayLocalSoulGuide ? "Explain these size controls" : "About this Prism page", invoke: () => { root.traySoulHelpOpen = true; }});
         if (headerManagementEnabled && !headerManagementOpen)
             actions.push({kind:"tesseract", label:"Manage this surface", key:cube, invoke: () => root.headerManagementRequested()});
         else if (trayLocalTextSize && !traySoulHelpOpen)
@@ -121,7 +123,7 @@ Rectangle {
     // Opt-in management for a surface that can itself own a Tesseract menu.
     property bool headerManagementEnabled: false
     property bool headerManagementOpen: false
-    readonly property real managementButtonCenterX: header.x + cube.x + cube.width / 2
+    readonly property real managementButtonCenterX: header.x + (cube.visible ? cube.x + cube.width / 2 : header.width / 2)
     signal headerManagementRequested()
     property real naturalHeight: 2 * inset + headerHeight + bodyGap + body.implicitHeight
     property real minimumReadableHeight: 2 * inset + headerHeight + bodyGap
@@ -165,7 +167,7 @@ Rectangle {
             height: root.headerManagementEnabled ? 36 : 26
             spacing: 4
             SoulPopupText {
-                width: Math.max(0, parent.width - prism.width - cube.width - 2 * parent.spacing
+                width: Math.max(0, parent.width - prism.width - parent.spacing - (cube.visible ? cube.width + parent.spacing : 0)
                     - (root.trayBackOwnsClose ? 0 : close.width + parent.spacing))
                 height: parent.height
                 text: root.title
@@ -189,6 +191,8 @@ Rectangle {
             ResizeCubeButton {
                 id: cube
                 objectName: root.resizeObjectName
+                visible: !root.trayPhysicalManagement
+                enabled: visible
                 width: root.headerManagementEnabled ? 36 : 26
                 anchors.verticalCenter: parent.verticalCenter
                 Accessible.name: root.headerManagementEnabled ? "Manage this surface"
@@ -418,9 +422,10 @@ Rectangle {
             active: root.visible && root.traySoulHelpOpen && !!root.traySoulGuide
             source: active ? Qt.resolvedUrl("SoulPopup.qml") : ""
             onLoaded: {
-                item.title = "SOUL // PRISM";
+                item.title = Qt.binding(() => root.traySoulGuide?.heading ?? "SOUL // PRISM");
                 item.titleColor = Colors.yellow;
                 item.trayGuidePage = true;
+                item.trayPhysicalManagement = Qt.binding(() => root.trayPhysicalManagement);
                 item.trayBackOwnsClose = true;
                 item.embeddedViewport = true;
                 item.maximumHeight = Qt.binding(() => traySoulLoader.height);

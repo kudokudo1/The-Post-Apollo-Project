@@ -576,6 +576,7 @@ Item {
             objectName: "managedSoulInformation"
             embeddedViewport: !!root.contextualMenuHost
             trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
+            trayPhysicalManagement: root.useLocalTrayTools
             trayLocalScroller: informationScroll
             trayLocalTextSize: root.useLocalTrayTools
             traySoulContextEnabled: root.useLocalTrayTools
@@ -646,6 +647,8 @@ Item {
             parent: root.contextualMenuHost || root
             embeddedViewport: !!root.contextualMenuHost
             trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
+            trayPhysicalManagement: root.useLocalTrayTools
+            trayHelpViewport: root.contextualMenuHost
             showUnsupportedOwnerControls: true
             resizeParent: root.tesseractResizeParent
             ownerResizeProgress: root.tesseractResizeProgress

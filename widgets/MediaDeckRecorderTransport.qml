@@ -3,6 +3,7 @@ import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import "../components"
+import "../components/Px7DiscStack.js" as Px7DiscStack
 
 Item {
     id: recorder
@@ -126,6 +127,15 @@ Item {
     readonly property int pianoPlaybackState: player.playbackState
     readonly property int keyRowEnd: 3 * (Math.floor(width / 4) + 2)
     property var recordPort: null
+    property var physicalTop: null
+    // Physical custody takes priority even for a blank or stale WAV.
+    // Do not substitute a browsed/default take when one disc covers another.
+    readonly property string physicalWav: Px7DiscStack.wavForTop(physicalTop,savedTakes,recordPort?.savedTakeIdentities)
+    onPhysicalTopChanged: {
+        pendingPlayTake = "";
+        pendingBrowserTrash = "";
+        browserSelection = "";
+    }
     property bool voiceDiscMode: false
     property bool specialMediaConflict: false
     property var voiceRecordClaim: null
@@ -203,7 +213,8 @@ Item {
     readonly property string defaultTake: lastSaved
             && (savedTakes.length === 0 || !savedTakes.includes(lastSaved))
         ? lastSaved : (savedTakes[savedTakes.length - 1] || "")
-    property string take: voiceDiscMode ? "" : selectedTake && savedTakes.includes(selectedTake) ? selectedTake : defaultTake
+    property string take: voiceDiscMode ? "" : physicalTop ? physicalWav
+        : selectedTake && savedTakes.includes(selectedTake) ? selectedTake : defaultTake
     readonly property bool hasTake: String(take).startsWith("file:///")
     readonly property int takeIndex: savedTakes.indexOf(String(take))
     readonly property string takeNumber: takeIndex >= 0 && savedTakes.length > 1
@@ -317,7 +328,7 @@ Item {
 
     readonly property bool canSeekKey: canScrub && !scrubbing
     function chooseTakeFromBrowser(uri) {
-        if (!panelOpen || recording || captureBusy || trashBusy || scrubbing || !savedTakes.includes(uri))
+        if (physicalTop || !panelOpen || recording || captureBusy || trashBusy || scrubbing || !savedTakes.includes(uri))
             return false;
         if (String(take) !== uri) {
             pendingPlayTake = "";
@@ -345,7 +356,7 @@ Item {
 
     function skipTarget(delta) {
         const next = takeIndex + delta;
-        return panelOpen && !recording && !captureBusy && !trashBusy && !scrubbing && takeIndex >= 0
+        return !physicalTop && panelOpen && !recording && !captureBusy && !trashBusy && !scrubbing && takeIndex >= 0
             && next >= 0 && next < savedTakes.length ? savedTakes[next] : "";
     }
 

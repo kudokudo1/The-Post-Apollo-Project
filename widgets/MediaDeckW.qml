@@ -12,6 +12,7 @@ import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/Px7VoiceOGraph.js" as Px7Voice
+import "../components/Px7DiscStack.js" as Px7DiscStack
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
@@ -4830,7 +4831,8 @@ PanelWindow {
     }
 
     property var px7TopMenu: null
-    property var px7TopSeat: null
+    property var px7SeatedDiscs: Object.freeze([])
+    readonly property var px7TopSeat: Px7DiscStack.top(px7SeatedDiscs)
     property var px7VoiceRecordedDisc: null
     readonly property bool px7SpecialMediaConflict: px7VoiceDiscMode && px7MiniDisc.hasCart
     property var px7MiniDiscPendingFill: null
@@ -4868,8 +4870,10 @@ PanelWindow {
         px7VoicePendingFill=null;
         if (!pending || pending.exact!==px7VoiceRecordClaim || pending.exact.disc!==px7TopSeat
                 || px7VoiceRecordedDisc) return false;
+        const filledStack=Px7DiscStack.replaceTopExact(px7SeatedDiscs,pending.exact.disc,pending.filled);
+        if (!filledStack) return false;
         px7VoiceRecordedDisc=pending.filled;
-        px7TopSeat=pending.filled;
+        px7SeatedDiscs=filledStack;
         return true;
     }
 
@@ -4921,16 +4925,18 @@ PanelWindow {
             return receipt === px7VoiceRecordedDisc && Px7Voice.isFilled(receipt)
                 && Math.abs(d-px7VoiceDiameter)<.6;
         if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
-        if (receipt.kind === "take") return !!receipt.identity
-            && menu.takePort.savedTakes.includes(receipt.ref)
-            && menu.takePort.recordPort?.savedTakeIdentities?.[receipt.ref] === receipt.identity;
+        if (receipt.kind === "take") return !!Px7DiscStack.wavForTop(receipt,menu.takePort.savedTakes,
+            menu.takePort.recordPort?.savedTakeIdentities);
         return MediaFormats.isBlankDiscKind(receipt.kind)
             && receipt.identity === "stock:"+receipt.kind && !receipt.ref && receipt.number === 0;
     }
     function px7TopMountedGrip(source) {
         if (source !== px7TopLiftSurface || !px7TopReady || px7TopEmpty || px7TopLanding || !px7TopIdle()) return null;
         const exact = px7TopSeat ?? px7TopMenu?.visibleTopReceipt;
-        if (!px7TopFits(exact) || !ejectedTakeDisc.freeForTopLift(source,exact)) return null;
+        // A file can go stale while seated. It cannot play, but its bare
+        // disc can still be lifted rather than concealing the stack forever.
+        if ((!px7TopSeat && !px7TopFits(exact))
+                || !Number.isFinite(exact?.diameter) || !ejectedTakeDisc.freeForTopLift(source,exact)) return null;
         const pin=px7TopPoint(), d=exact.diameter;
         if (!pin || pin.x - d/2 < 0 || pin.y - d/2 < 0
                 || pin.x+d/2 > screen.width || pin.y+d/2 > screen.height) return null;
@@ -4938,9 +4944,10 @@ PanelWindow {
     }
     function liftPx7Top(source,ticket,receipt) {
         const current=px7TopMountedGrip(source);
-        if (!current || ticket !== current.ticket || receipt !== current.receipt
-                || !source.resolveLift(receipt,{output:screen,diameter:receipt.diameter})) return false;
-        px7TopSeat=null;
+        if (!current || ticket !== current.ticket || receipt !== current.receipt) return false;
+        const rest=px7TopSeat ? Px7DiscStack.popExact(px7SeatedDiscs,receipt) : px7SeatedDiscs;
+        if (!rest || !source.resolveLift(receipt,{output:screen,diameter:receipt.diameter})) return false;
+        px7SeatedDiscs=rest;
         px7TopMenu.takePort.browserSelection="";
         return true;
     }
@@ -4953,16 +4960,14 @@ PanelWindow {
     }
     function seatPx7Top() {
         const exact=px7TopLanding;
-        if (!exact || !px7TopReady || px7TopSeat || !px7TopIdle()
-                || exact.output !== screen || !exact.source || exact.source.disc !== exact.disc
+        if (!exact || !px7TopReady || !px7TopIdle() || exact.stack !== px7SeatedDiscs
+                || exact.output !== screen || !exact.source?.inDiscTransfer || exact.source.disc !== exact.disc
                 || !px7TopFits(exact.disc)) { cancelPx7TopPreview(); return; }
-        if (exact.disc.kind === "take" && !px7TopMenu.takePort.chooseTakeFromBrowser(exact.disc.ref)) {
-            cancelPx7TopPreview(); return;
-        }
+        const stack=Px7DiscStack.append(px7SeatedDiscs,exact.disc);
+        if (!stack || !exact.source.retireExact(exact.disc)) { cancelPx7TopPreview(); return; }
         px7TopMenu.takePort.browserSelection="";
+        px7SeatedDiscs=stack;
         px7TopLanding=null;
-        px7TopSeat=exact.disc;
-        exact.source.retireExact(exact.disc);
     }
     function sharedPortableDiscDrop(source,disc,pointer,released) {
         if (px7TopLanding) return;
@@ -4992,11 +4997,13 @@ PanelWindow {
         const held=px7TopHover?.source === source && px7TopHover?.disc === disc;
         const gate=held ? 18 : 14;
         if (pin && disc && source.disc === disc && source.parkedOutput === screen
-                && !px7TopSeat && px7TopIdle() && px7TopFits(disc)
-                && Math.hypot(pointer.x-pin.x,pointer.y-pin.y) <= gate && (!released || held)) {
+                && px7TopIdle() && px7TopFits(disc)
+                && !px7SeatedDiscs.some(seated => seated.identity === disc.identity)
+                && Math.hypot(pointer.x-pin.x,pointer.y-pin.y) <= gate
+                && (!released || (held && px7TopHover.stack === px7SeatedDiscs))) {
             resetOpticalDiscPreview();
             if (px7TopHover && !held) cancelPx7TopPreview();
-            const receipt={source,disc,output:screen};
+            const receipt={source,disc,output:screen,stack:px7SeatedDiscs};
             source.inDiscTransfer=true;
             px7TopHover=released ? null : receipt;
             if (released) {
@@ -5090,8 +5097,8 @@ PanelWindow {
             surface.ejectPile=kind;
         }
         function ejectTopExact(receipt,exitPoint) {
-            if (receipt !== deck.px7TopSeat || !deck.px7TopIdle() || !exitPoint
-                    || windows.length >= limit) return false;
+            const rest=Px7DiscStack.popExact(deck.px7SeatedDiscs,receipt);
+            if (!rest || !deck.px7TopIdle() || !exitPoint || windows.length >= limit) return false;
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
             const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
@@ -5102,7 +5109,7 @@ PanelWindow {
             }
             bindPile(surface,"px7",exitPoint);
             windows=windows.concat([surface]);
-            deck.px7TopSeat=null;
+            deck.px7SeatedDiscs=rest;
             deck.px7TopMenu.takePort.browserSelection="";
             return true;
         }
@@ -5154,7 +5161,7 @@ PanelWindow {
         }
         function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
             notice = "";
-            if (outOfStack.concat([deck.px7TopSeat]).some(
+            if (outOfStack.concat(deck.px7SeatedDiscs).some(
                     disc => matches(disc,kind,ref,identity))) {
                 notice = "DISC ALREADY OUT OR SEATED";
                 return false;
@@ -10047,10 +10054,12 @@ PanelWindow {
                 readonly property string voiceStock: "stock:voice-o-graph"
                 readonly property var availableStock: [miniStock,dataStock,voiceStock]
                     .filter(entry => (entry !== voiceStock || (voiceFits && !deck.px7VoiceRecordedDisc))
-                        && !ejectedTakeDisc.parkedStock.includes(entry))
+                        && !ejectedTakeDisc.parkedStock.includes(entry)
+                        && !deck.px7SeatedDiscs.some(disc => disc.identity === entry))
                 readonly property var entries: newestFirst.filter(ref => {
                     const identity=takePort?.recordPort?.savedTakeIdentities?.[ref];
-                    return !ejectedTakeDisc.outOfStack.some(disc => ejectedTakeDisc.matches(disc,"take",ref,identity));
+                    return !ejectedTakeDisc.outOfStack.concat(deck.px7SeatedDiscs)
+                        .some(disc => ejectedTakeDisc.matches(disc,"take",ref,identity));
                 }).concat(availableStock)
                 property string focusedEntry: ""
                 readonly property int frontIndex: {
@@ -10146,7 +10155,8 @@ PanelWindow {
                         kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : entry);
                 }
                 function selectFront(uri) {
-                    if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
+                    if (!deck.px7TopSeat && uri && uri === frontTake && canBrowse)
+                        takePort.chooseTakeFromBrowser(uri);
                 }
                 function caption(uri) {
                     const label = takePort?.takeCaption(uri) || "";
@@ -11790,6 +11800,7 @@ PanelWindow {
                 onMixerGainRequested: percent => deck.recorderMixerGain = percent
                 onMixerMuteRequested: muted => deck.recorderMixerMuted = muted
                 recordPort: sideRecorderCapture
+                physicalTop: deck.px7TopSeat
                 voiceDiscMode: deck.px7VoiceDiscMode
                 specialMediaConflict: deck.px7SpecialMediaConflict
                 voiceRecordClaim: deck.px7VoiceRecordClaim

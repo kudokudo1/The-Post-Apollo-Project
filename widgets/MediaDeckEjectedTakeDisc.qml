@@ -65,8 +65,10 @@ PanelWindow {
     signal discMoved(var disc, point pointer)
     signal discReleased(var disc, point pointer)
     function retireExact(expected) {
+        const same = !!expected && disc === expected;
         if (disc === expected) disc = null;
         inDiscTransfer = false;
+        return same;
     }
 
     function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "", pileCenter = null) {

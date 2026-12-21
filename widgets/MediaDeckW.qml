@@ -230,6 +230,11 @@ PanelWindow {
             Qt.callLater(deck.refreshPx6Patch);
         }
     }
+    MediaDeckTrayAudio {
+        id: trayAudio
+        source: patchSockets.audioSourceFor("tray:audio-in")
+        presented: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready && !deck.contextTrayDetached
+    }
     function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
     readonly property string px7PlaybackSocketLevel: {
         const replay = rightSidePanel.item?.transport;
@@ -3002,9 +3007,10 @@ PanelWindow {
         const alignedY = Math.round(opticalDockOpenerCenterY - contextSwitchCtlHeight / 2);
         return Math.min(nextCapY, Math.max(bevelY, alignedY));
     }
-    readonly property bool contextTrayCanBack: contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
+    readonly property bool contextTrayCanBack: trayAudio.choosing || contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready) return;
+        if (trayAudio.choosing) { trayAudio.choosing = false; return; }
         if (contextTrayPictureSettingsOpen) { contextTrayPictureSettingsOpen = false; return; }
         if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
         if (!contextTrayCanBack) return;
@@ -3776,6 +3782,14 @@ PanelWindow {
                 seatedBodyDepth: cueOut ? dockedSidecarBodyDepth(sharedJackScale, px6Detached) : 0,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
+        }
+        if (trayPatchIn) {
+            const actual = outputSocketPoint(trayPatchIn, trayPatchIn.width / 2, trayPatchIn.height / 2);
+            rows.push({id:"tray:audio-in",role:"in",angle:0,audioSignal:"stereo",
+                point:actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(trayPatchIn),
+                paintedJointOwner:deck, paintedJointItem:trayPatchIn,
+                visible:!!actual && trayPatchIn.visible && trayAudio.presented,
+                painted:!!actual && trayPatchIn.visible, occupant:""});
         }
         if (mixerPatchIn) {
             const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
@@ -12155,6 +12169,22 @@ PanelWindow {
             color: contextWifiAntenna.requestFailed ? Colors.orange
                 : contextWifiAntenna.powered ? Colors.cyan : "#898390"
         }
+        HiFiJackFixedCollar {
+            id: trayPatchIn
+            parent: contextTrayChassis
+            objectName: "mediaDeckTrayAudioIn"
+            // Reserve the drop zone below the Tray, not above its screen-edge header.
+            x: trayVolume.x + (trayVolume.width - width) / 2
+            y: parent.height - height - 1
+            width: 14
+            portScale: deck.sharedJackScale * .7
+            levelLight: trayAudio.active ? "live" : "idle"
+            visible: trayAudio.presented && trayVolume.visible
+                && x >= deck.contextTrayCornerCut
+                && y >= trayVolume.y + trayVolume.height
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Tray stereo audio input (PX-6 Main Mix)"
+        }
         ActionButton {
             id: contextSourceKey
             objectName: "mediaDeckContextTraySource"
@@ -12236,28 +12266,37 @@ PanelWindow {
             }
         }
         Item {
+            id: trayVolume
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
             x: 11; y: contextSourceKey.y + 2
             width: Math.min(65, Math.max(0, contextPictureSettings.x - x - 6)); height: 30
             visible: width >= 26
-            Accessible.role: Accessible.Slider
-            Accessible.name: "Tray volume"
-            Accessible.description: "No tray audio route"
-            enabled: false
-            GohuText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "VOL"; font.pixelSize: 7; color: "#93869c"
+            ActionButton {
+                objectName: "mediaDeckTrayAudioOutput"
+                x: 0; width: parent.width; height: 12
+                label: trayAudio.active ? "VOL" : trayAudio.eligibleSource ? "OUTPUT" : "VOL"
+                labelPixelSize: 7; contentPadding: 0
+                plasticMaterial: deck.plasticMaterial
+                accentColor: trayAudio.active ? Colors.cyan : "#93869c"
+                interactive: !!trayAudio.eligibleSource
+                Accessible.name: "Choose separate Tray audio output"
+                Accessible.description: trayAudio.status
+                Accessible.onPressAction: if (interactive) trayAudio.togglePicker()
+                onTriggered: trayAudio.togglePicker()
             }
             SelectorSlider {
-                y: 9; width: parent.width; height: 17
+                objectName: "mediaDeckTrayAudioVolumeFader"
+                y: 13; width: parent.width; height: 17
                 selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
                 insetPlastic: deck.plasticMaterial
-                enabledSlider: false; currentValue: 0
-                opacity: .58
-                minimumValue: 0; maximumValue: 100; valueStep: 10
+                enabledSlider: trayAudio.active; currentValue: trayAudio.gain
+                onValueRequested: level => trayAudio.setGain(level)
+                opacity: trayAudio.active ? 1 : .58
+                minimumValue: 0; maximumValue: 100; valueStep: 5
                 showIndexReadout: false
-                Accessible.ignored: true
+                Accessible.name: "Tray volume"
+                Accessible.description: trayAudio.status
             }
         }
         ActionButton {
@@ -12338,6 +12377,48 @@ PanelWindow {
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
+            }
+            Rectangle {
+                objectName: "mediaDeckTrayAudioOutputPage"
+                anchors.fill: parent
+                visible: trayAudio.choosing
+                z: 9
+                color: "#100b19"
+                MouseArea { anchors.fill: parent }
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 4
+                    HiFiScreenText {
+                        width: parent.width
+                        text: "TRAY AUDIO / SEPARATE OUTPUT"
+                        color: Colors.cyan; font.pixelSize: 8
+                    }
+                    ListView {
+                        width: parent.width
+                        height: Math.max(0,parent.height - 43)
+                        clip: true
+                        model: trayAudio.outputs
+                        delegate: ActionButton {
+                            required property var modelData
+                            label: modelData.name
+                            width: ListView.view.width
+                            height: 20
+                            onTriggered: trayAudio.choose(modelData)
+                        }
+                        HiFiScreenText {
+                            visible: !trayAudio.outputs.length
+                            text: "NO SEPARATE OUTPUT AVAILABLE"
+                            font.pixelSize: 8; color: Colors.orange
+                        }
+                    }
+                    ActionButton {
+                        label: "DISCONNECT"
+                        width: parent.width; height: 18
+                        interactive: !!trayAudio.outputSerial
+                        onTriggered: { trayAudio.disconnect(); trayAudio.choosing = false; }
+                    }
+                }
             }
             Rectangle {
                 objectName: "mediaDeckTrayPictureSettingsPage"

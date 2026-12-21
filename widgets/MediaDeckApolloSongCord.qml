@@ -338,7 +338,7 @@ PanelWindow {
         const r = Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
             Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength,
             outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
-        return continuousLay ? Cord.spreadElbow(r,shownLeadLength,outputWidth,outputHeight) : r;
+        return continuousLay ? Cord.softenMiddleJoin(Cord.spreadElbow(r,shownLeadLength,outputWidth,outputHeight),shownLeadLength) : r;
     }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same

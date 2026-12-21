@@ -112,9 +112,9 @@ Item {
     readonly property bool combinedBrowserKeys: ["local-mpd", "radio-browser"].includes(deckHost.catalogSource)
 
     function canActivateFaceKey(letter) {
-        if (discovery) return enabled && (letter === "B" || letter === "Y"
+        if (discovery) return enabled && (letter === "B"
             || letter === "A" && (!discovery.directory || browserIndex >= 0)
-            || letter === "X" && discovery.canSave);
+            || (letter === "X" || letter === "Y") && discovery.canSave);
         if (outputMode) return enabled && (letter === "B"
             || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
         if (queueMode) return enabled && (letter === "B" || letter === "Y"
@@ -141,8 +141,7 @@ Item {
         if (!canActivateFaceKey(letter)) return false;
         if (discovery) {
             if (letter === "B") return discovery.back();
-            if (letter === "Y") return discovery.cycle();
-            if (letter === "X") return discovery.enqueue();
+            if (letter === "X" || letter === "Y") return discovery.enqueue();
             return discovery.activate();
         }
         if (outputMode) {
@@ -871,6 +870,7 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: {
                             const key = modelData.key;
+                            if (bay.discovery && (key === "X" || key === "Y")) return "Download selected Discovery track";
                             if (bay.outputMode)
                                 return key === "B" ? "Back from Hi-Fi Output" : "Choose highlighted output";
                             if (bay.queueMode)

@@ -53,6 +53,10 @@ ShellRoot {
             const header = root.named("mediaDeckDiscoveryHeader");
             const field = root.named("mediaDeckDiscoveryQuery");
             const shade = root.named("mediaDeckSearchPowerShade");
+            const y = root.named("mediaDeckBrowserViewKey");
+            const hasDuplicate = ["mediaDeckDiscoveryActions","mediaDeckDiscoveryBack",
+                "mediaDeckDiscoveryOfficial","mediaDeckDiscoveryDownload"].some(root.named);
+            if (pane?.visible && hasDuplicate) return root.fail("retired onscreen action controls are still mounted");
             if (++root.turns > 80) { root.fail("timeout " + (pane?.sourceName ?? "")); return; }
             switch (root.phase) {
             case 0:
@@ -71,7 +75,10 @@ ShellRoot {
                 if (!root.find(root.display,"mediaDeckDiscoveryPane") || pane.rows.length !== 8 || pane.height < 110
                     || root.chrome.discovery !== pane || !root.chrome.visible || root.key.modeName !== "Catalog")
                     return root.fail("directory not inside original screen/controls");
-                if (root.click("mediaDeckCatalogSourceKey")) root.phase++;
+                if (y.available) return root.fail("directory download wasn't disabled");
+                root.click("mediaDeckBrowserViewKey");
+                if (!pane.directory) return root.fail("Y still cycles in the directory");
+                if (root.click("mediaDeckBrowserSelectKey")) root.phase++;
                 return;
             case 2:
                 if (pane.sourceName !== "Jamendo") return root.fail("physical toggle did not enter Jamendo");
@@ -85,11 +92,32 @@ ShellRoot {
                 if (!pane.searchStatus || pane.searchStatus === "SEARCHING JAMENDO…") return;
                 if (deck.catalogSource !== root.baseCatalog || deck.transportMode !== root.baseMode || root.chrome.queryText !== "")
                     return root.fail("Discovery modified stock browser/transport");
-                if (root.click("mediaDeckCatalogSourceKey")) root.phase++;
+                if (pane.items.length !== 3 || !y.available)
+                    return root.fail("valid selected result did not enable physical Y");
+                if (root.click("mediaDeckBrowserViewKey")) root.phase = 31;
+                return;
+            case 31:
+                if (pane.downloadStatus !== "SAVED TO DOWNLOADS: fixture-101") return;
+                pane.highlight(1);
+                if (y.available) return root.fail("listening-only result could download");
+                root.click("mediaDeckBrowserViewKey");
+                if (pane.sourceName !== "Jamendo" || pane.activeDownload || pane.downloads.length)
+                    return root.fail("unavailable Y ran a different action");
+                pane.highlight(2);
+                if (y.available) return root.fail("invalid download ID appeared eligible");
+                pane.highlight(0);
+                pane.activeDownload = "101";
+                if (y.available) return root.fail("active duplicate could be queued");
+                pane.activeDownload = "";
+                pane.downloads = ["201","202","203","204","205","206"];
+                if (y.available) return root.fail("full queue could accept a seventh");
+                pane.downloads = [];
+                if (root.click("mediaDeckCatalogSourceKey")) root.phase = 4;
                 return;
             case 4:
                 if (pane.sourceName !== "SoundCloud" || root.key.modeName !== "SoundCloud" || !pane.canSearch)
                     return root.fail("physical toggle did not enter SoundCloud");
+                if (y.available) return root.fail("external provider showed a Download action");
                 if (root.click("mediaDeckCatalogSourceKey")) root.phase++;
                 return;
             case 5:

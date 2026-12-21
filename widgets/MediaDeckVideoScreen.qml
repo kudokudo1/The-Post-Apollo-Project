@@ -31,13 +31,28 @@ Item {
     readonly property alias videoSurface: surface
     readonly property alias videoAperture: aperture
     property Item adjacentAperture: null
+    property bool trayOnly: false
+    property Item trayOnlyAperture: null
+    property vector3d displayGrade: Qt.vector3d(0,0,0)
+    readonly property bool pictureGradeSupported: GraphicsInfo.api === GraphicsInfo.OpenGL
+        || GraphicsInfo.api === GraphicsInfo.Vulkan || GraphicsInfo.api === GraphicsInfo.Direct3D11
+        || GraphicsInfo.api === GraphicsInfo.Metal
+    readonly property bool pictureGradeActive: pictureGradeSupported && selected && showing
+        && (trayOnly ? trayOnlyPresenting : visible)
+        && (displayGrade.x !== 0 || displayGrade.y !== 0 || displayGrade.z !== 0)
+    // An explicit tray selection never takes over Hi-Fi while tucked or
+    // covered. The verified media owner and its playhead stay unchanged.
+    readonly property bool trayOnlyPresenting: trayOnly && showing && selected
+        && !!trayOnlyAperture && trayOnlyAperture.visible && trayOnlyAperture.width > 0
+        && trayOnlyAperture.height > 0 && !!trayOnlyAperture.Window.window
+        && trayOnlyAperture.Window.window === aperture.Window.window
     // Optional closed planar cassette pane; its owner alone decides when
     // the mechanism is safe to surrender to video.
     property Item lowerAperture: null
     property Item secondLowerAperture: null
     property Item lowerReference: null
     property Item secondLowerReference: null
-    readonly property bool canSpan: visible && selected && !!media
+    readonly property bool canSpan: !trayOnly && visible && selected && !!media
         && GraphicsInfo.api !== GraphicsInfo.Software
 
     function apertureInMain(target) {
@@ -99,7 +114,7 @@ Item {
     readonly property rect traySourceRect: sourceRect(adjacentRect)
     readonly property rect lowerSourceRect: sourceRect(lowerRect)
     readonly property rect secondLowerSourceRect: sourceRect(secondLowerRect)
-    readonly property Item spanSource: spanning ? surface : null
+    readonly property Item spanSource: spanning ? (pictureGradeActive ? gradedSurface : surface) : null
 
     function dismiss() {
         epoch++;
@@ -222,9 +237,30 @@ Item {
         clip: true
         VideoOutput {
             id: surface
-            width: preview.spanRight-preview.spanLeft
-            height: preview.spanBottom-preview.spanTop
+            // Directly reparent the one real VideoOutput, so tray-only
+            // presentation also works with the Qt software backend.
+            parent: preview.trayOnlyPresenting ? preview.trayOnlyAperture : aperture
+            visible: !preview.trayOnly || preview.trayOnlyPresenting
+            width: preview.trayOnlyPresenting ? parent.width : preview.spanRight-preview.spanLeft
+            height: preview.trayOnlyPresenting ? parent.height : preview.spanBottom-preview.spanTop
             fillMode: preview.spanning ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+        }
+        ShaderEffectSource {
+            id: gradeInput
+            sourceItem: preview.pictureGradeActive ? surface : null
+            hideSource: preview.pictureGradeActive
+            live: preview.pictureGradeActive
+            visible: false
+        }
+        ShaderEffect {
+            id: gradedSurface
+            objectName: "mediaDeckGradedVideoSurface"
+            parent: surface.parent
+            width: surface.width; height: surface.height
+            visible: preview.pictureGradeActive
+            property var source: gradeInput
+            property vector3d grade: preview.displayGrade
+            fragmentShader: Qt.resolvedUrl("../assets/shaders/media-deck-picture-grade.frag.qsb")
         }
         Loader {
             anchors.fill: parent

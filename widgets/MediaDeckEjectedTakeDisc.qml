@@ -1,0 +1,111 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+
+// One passive, session-only desktop object. The source is only a reference:
+// no FileView, playback action, file operation, or export is attached to it.
+PanelWindow {
+    id: layer
+    objectName: "mediaDeckEjectedTakeDisc"
+    property var disc: null
+    property var output: null
+    property var parkedOutput: null
+    screen: parkedOutput
+    visible: !!disc && !!parkedOutput
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+    focusable: false
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter) {
+        if (!output || !exitPoint || discGrip.pressed
+                || ![exitPoint.x,exitPoint.y,requestedDiameter].every(Number.isFinite)
+                || !["take","mini-cdr","data-cdr"].includes(kind)
+                || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
+            return false;
+        const available = Math.floor(output.height - exitPoint.y - 10);
+        const d = Math.min(requestedDiameter, available, output.width - 16);
+        if (d < 32) return false;
+        const x = Math.round(Math.max(4,Math.min(output.width-d-4,exitPoint.x-d/2)));
+        const y = Math.round(exitPoint.y + 2);
+        discFall.stop();
+        parkedOutput = output;
+        disc = Object.freeze({kind, ref:kind === "take" ? ref : "", artwork, number, caption});
+        token.width = d;
+        token.x = x;
+        token.y = y - Math.min(10,d*.12);
+        discFall.from = token.y;
+        discFall.to = Math.min(output.height-d-4,y+Math.min(22,(available-d)*.7));
+        discFall.start();
+        return true;
+    }
+
+    NumberAnimation {
+        id: discFall
+        target: token; property: "y"; duration: 195
+        easing.type: Easing.OutCubic
+    }
+
+    // A banded approximation of a circle keeps transparent corners and
+    // everything else click-through, without reserving the screen.
+    component DiscInputBand: Region {
+        required property real topFraction
+        required property real bottomFraction
+        readonly property real inner: Math.max(Math.abs(topFraction-.5),Math.abs(bottomFraction-.5))
+        readonly property real half: Math.sqrt(Math.max(0,.25-inner*inner))
+        x: Math.ceil(token.x + token.width*(.5-half))
+        y: Math.ceil(token.y + token.width*topFraction)
+        width: layer.visible ? Math.floor(token.width*(2*half)) : 0
+        height: layer.visible ? Math.ceil(token.width*(bottomFraction-topFraction))+1 : 0
+        intersection: Intersection.Combine
+    }
+    mask: Region {
+        DiscInputBand { topFraction: .025; bottomFraction: .16 }
+        DiscInputBand { topFraction: .16; bottomFraction: .31 }
+        DiscInputBand { topFraction: .31; bottomFraction: .5 }
+        DiscInputBand { topFraction: .5; bottomFraction: .69 }
+        DiscInputBand { topFraction: .69; bottomFraction: .84 }
+        DiscInputBand { topFraction: .84; bottomFraction: .975 }
+    }
+
+    Item {
+        id: token
+        objectName: "mediaDeckDesktopTakeToken"
+        width: 0
+        height: width
+        Image {
+            anchors.fill: parent
+            source: layer.disc?.artwork ?? ""
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+        }
+        Text {
+            visible: layer.disc?.kind === "take"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height*.73
+            text: "Take " + String(layer.disc?.number ?? 0).padStart(2,"0")
+            color: "#303d3d"
+            font.family: "serif"
+            font.italic: true
+            font.pixelSize: Math.max(6,Math.round(parent.width*.089))
+        }
+        MouseArea {
+            id: discGrip
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            drag.target: token
+            drag.axis: Drag.XAndYAxis
+            drag.minimumX: 0
+            drag.maximumX: Math.max(0,layer.width-token.width)
+            drag.minimumY: 0
+            drag.maximumY: Math.max(0,layer.height-token.height)
+            hoverEnabled: true
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            Accessible.name: layer.disc?.caption || "Ejected recording disc"
+            onPressed: discFall.stop()
+            onClicked: mouse => { if (mouse.button === Qt.RightButton) layer.disc = null; }
+        }
+    }
+}

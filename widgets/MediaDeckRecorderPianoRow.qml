@@ -33,7 +33,8 @@ Row {
             width: controls.slotWidth
             height: controls.height
             accessibleLabel: controls.miniDiscOwnsKeys
-                ? (modelData === "record" ? "Record onto the seated blank MiniDisc" : action+" MiniDisc")
+                ? (modelData === "record" ? (controls.miniDisc.hasDataPlay ? "DataPlay is read-only"
+                    : "Record onto the seated blank MiniDisc") : action+" "+controls.miniDisc.mediaBrand)
                 : modelData === "record" ? (controls.transport?.recordPort?.recordSource === "mic"
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"

@@ -42,7 +42,13 @@ Item {
     readonly property var rows: directory ? providers.filter(x => x.title.toLowerCase().includes(filter))
         : provider.inDeck ? items : []
     readonly property var selectedTrack: provider?.inDeck ? items[selectedIndex] ?? null : null
-    readonly property bool canSave: selectedTrack?.download === true
+    readonly property bool canChoose: active && directory && !!rows[selectedIndex]
+    readonly property bool officialTrack: active && provider?.key === "jamendo"
+        && /^[1-9][0-9]{0,11}$/.test(selectedTrack?.id ?? "")
+    readonly property string officialUrl: !active || !provider ? ""
+        : officialTrack ? "https://www.jamendo.com/track/" + selectedTrack.id : provider.site
+    readonly property bool canSave: active && selectedTrack?.download === true
+        && /^[1-9][0-9]{0,11}$/.test(selectedTrack.id)
         && selectedTrack.id !== activeDownload && !downloads.includes(selectedTrack.id) && downloads.length < 6
     readonly property string helper: Quickshell.shellPath("scripts/media/hifi_jamendo_discovery.py")
 
@@ -69,7 +75,7 @@ Item {
         return true;
     }
     function activate() {
-        if (!directory) return openOfficial();
+        if (!canChoose) return false;
         const source = rows[selectedIndex];
         return source ? chooseProvider(providers.findIndex(p => p.key === source.key)) : false;
     }
@@ -91,16 +97,12 @@ Item {
         return true;
     }
     function openOfficial() {
-        if (!active || !provider) return false;
-        const track = selectedTrack;
-        const url = track && /^[1-9][0-9]{0,11}$/.test(track.id)
-            ? "https://www.jamendo.com/track/" + track.id : provider.site;
-        Qt.openUrlExternally(url);
-        return true;
+        if (!officialUrl) return false;
+        return Qt.openUrlExternally(officialUrl);
     }
     function enqueue() {
         const track = selectedTrack;
-        if (!active || !canSave || !/^[1-9][0-9]{0,11}$/.test(track.id)) return false;
+        if (!canSave) return false;
         downloads = [...downloads, track.id];
         startNext();
         return true;
@@ -212,47 +214,15 @@ Item {
     GohuText {
         id: info
         objectName: "mediaDeckDiscoveryStatus"
-        anchors { left: parent.left; right: parent.right; bottom: actions.top; bottomMargin: 2 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
         height: 14
-        text: pane.directory ? "CHOOSE A SOURCE · MODE CYCLES SOURCES"
-            : pane.provider.inDeck ? pane.downloadStatus || pane.searchStatus || "SEARCH JAMENDO · PERSONAL / NONCOMMERCIAL"
-            : "OFFICIAL SITE · OPENS IN BROWSER"
+        text: pane.directory ? "A CHOOSE · B BACK · MODE CYCLES SOURCES"
+            : pane.provider.inDeck ? pane.downloadStatus || pane.searchStatus
+                || (pane.canSave ? "Y DOWNLOAD · PERSONAL / NONCOMMERCIAL" : "SEARCH JAMENDO · PERSONAL / NONCOMMERCIAL")
+            : "X OPEN OFFICIAL SITE IN BROWSER"
         textFormat: Text.PlainText
         color: Colors.cyan
         elide: Text.ElideRight
         font.pixelSize: 8
-    }
-    Row {
-        id: actions
-        objectName: "mediaDeckDiscoveryActions"
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 22
-        spacing: 4
-        ActionButton {
-            objectName: "mediaDeckDiscoveryBack"
-            width: (actions.width - 2*actions.spacing)/3
-            height: parent.height
-            label: pane.directory ? "BACK" : "CATALOG"
-            labelPixelSize: 8
-            onTriggered: pane.back()
-        }
-        ActionButton {
-            objectName: "mediaDeckDiscoveryOfficial"
-            width: (actions.width - 2*actions.spacing)/3
-            height: parent.height
-            label: pane.directory ? "CHOOSE" : pane.selectedTrack ? "TRACK PAGE" : "OPEN SITE"
-            labelPixelSize: 8
-            interactive: pane.active && (!pane.directory || !!pane.rows[pane.selectedIndex])
-            onTriggered: pane.activate()
-        }
-        ActionButton {
-            objectName: "mediaDeckDiscoveryDownload"
-            width: (actions.width - 2*actions.spacing)/3
-            height: parent.height
-            label: "DOWNLOAD"
-            labelPixelSize: 8
-            interactive: pane.active && pane.canSave
-            onTriggered: pane.enqueue()
-        }
     }
 }

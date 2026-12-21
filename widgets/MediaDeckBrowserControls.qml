@@ -112,9 +112,10 @@ Item {
     readonly property bool combinedBrowserKeys: ["local-mpd", "radio-browser"].includes(deckHost.catalogSource)
 
     function canActivateFaceKey(letter) {
-        if (discovery) return enabled && (letter === "B" || letter === "Y"
-            || letter === "A" && (!discovery.directory || browserIndex >= 0)
-            || letter === "X" && discovery.canSave);
+        if (discovery) return enabled && (letter === "B"
+            || letter === "A" && discovery.canChoose
+            || letter === "X" && discovery.officialUrl.length > 0
+            || letter === "Y" && discovery.canSave);
         if (outputMode) return enabled && (letter === "B"
             || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
         if (queueMode) return enabled && (letter === "B" || letter === "Y"
@@ -141,8 +142,8 @@ Item {
         if (!canActivateFaceKey(letter)) return false;
         if (discovery) {
             if (letter === "B") return discovery.back();
-            if (letter === "Y") return discovery.cycle();
-            if (letter === "X") return discovery.enqueue();
+            if (letter === "X") return discovery.openOfficial();
+            if (letter === "Y") return discovery.enqueue();
             return discovery.activate();
         }
         if (outputMode) {
@@ -871,6 +872,11 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: {
                             const key = modelData.key;
+                            if (bay.discovery && key === "X") return bay.discovery.officialTrack
+                                ? "Open official Discovery track page" : "Open official Discovery provider site";
+                            if (bay.discovery && key === "Y") return "Download selected Discovery track";
+                            if (bay.discovery && key === "A") return "Choose highlighted Discovery provider";
+                            if (bay.discovery && key === "B") return "Back from Discovery view";
                             if (bay.outputMode)
                                 return key === "B" ? "Back from Hi-Fi Output" : "Choose highlighted output";
                             if (bay.queueMode)

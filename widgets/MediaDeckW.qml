@@ -6923,66 +6923,10 @@ PanelWindow {
             acceptedButtons: Qt.LeftButton
         }
 
-        Canvas {
+        MediaDeckAnodizedFace {
             id: mixerFace
             objectName: moduleFace.showsTransport ? "mediaDeckRightPanelAluminum" : "mediaDeckSideMixerAluminum"
             anchors.fill: parent
-            readonly property color anodizedBlack: Colors.black
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-
-            function outline(ctx, w, h, inset) {
-                const corner = 10;
-                ctx.beginPath();
-                ctx.moveTo(corner, inset);
-                ctx.lineTo(w - corner, inset);
-                ctx.lineTo(w - inset, corner);
-                ctx.lineTo(w - inset, h - corner);
-                ctx.lineTo(w - corner, h - inset);
-                ctx.lineTo(corner, h - inset);
-                ctx.lineTo(inset, h - corner);
-                ctx.lineTo(inset, corner);
-                ctx.closePath();
-            }
-
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                if (width <= 20 || height <= 20)
-                    return;
-                const w = width, h = height;
-                const metal = anodizedBlack;
-
-                ctx.save();
-                outline(ctx, w, h, 0);
-                ctx.clip();
-                const face = ctx.createLinearGradient(0, 0, 0, h);
-                face.addColorStop(0, Qt.lighter(metal, 1.34));
-                face.addColorStop(0.23, Qt.tint(metal, "#24677585"));
-                face.addColorStop(0.5, metal);
-                face.addColorStop(1, Qt.darker(metal, 1.22));
-                ctx.fillStyle = face;
-                ctx.fillRect(0, 0, w, h);
-
-                // Aligned fine marks, not the deck plastic's speckles.
-                for (let y = 2; y < h - 2; y += 2) {
-                    const variation = (y * 37 % 61) / 61;
-                    ctx.fillStyle = Qt.rgba(0.72, 0.75, 0.82, 0.018 + variation * 0.042);
-                    const x = (y * 23 % 103) * w / 230;
-                    const extent = w * (0.50 + variation * 0.46);
-                    ctx.fillRect(x, y, Math.min(extent, w - x), 1);
-                }
-                ctx.restore();
-
-                const rim = ctx.createLinearGradient(0, 0, w * 0.35, h);
-                rim.addColorStop(0, "#7F738B");
-                rim.addColorStop(0.38, "#554B62");
-                rim.addColorStop(1, "#2B2334");
-                outline(ctx, w, h, 0.75);
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = rim;
-                ctx.stroke();
-            }
         }
 
         Canvas {
@@ -7025,38 +6969,16 @@ PanelWindow {
         Loader {
             anchors.fill: parent
             active: moduleFace.visible && (moduleFace.showsTransport ? deck.rightSidePanelOpen : deck.sideMixerOpen)
-            sourceComponent: Item {
-                Canvas {
-                    id: recorderRimInk
-                    objectName: moduleFace.showsTransport ? "mediaDeckPx7HashRimSource" : "mediaDeckPx6HashRimSource"
-                    anchors.fill: parent
-                    readonly property color ink: moduleFace.recorderPanelInk
-                    readonly property real inkStrength: moduleFace.recorderPanelLit ? 0.86 : 0.58
-                    onInkChanged: requestPaint()
-                    onInkStrengthChanged: requestPaint()
-                    onAvailableChanged: if (available) requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        if (width <= 20 || height <= 20) return;
-                        mixerFace.outline(ctx, width, height, 1.25);
-                        ctx.lineWidth = 1.35;
-                        ctx.strokeStyle = Qt.alpha(ink, inkStrength);
-                        ctx.stroke();
-                    }
-                }
-                TextHashGlow {
-                    objectName: moduleFace.showsTransport ? "mediaDeckPx7ChassisHashGlow" : "mediaDeckPx6ChassisHashGlow"
-                    safeSource: recorderRimInk
-                    foregroundColor: recorderRimInk.ink
-                    opacity: moduleFace.recorderPanelLit ? VisualLanguage.textHashOpacity : 0.42
-                }
+            sourceComponent: MediaDeckAnodizedRim {
+                metalFace: mixerFace
+                ink: moduleFace.recorderPanelInk
+                lit: moduleFace.recorderPanelLit
+                rimName: moduleFace.showsTransport ? "mediaDeckPx7HashRimSource" : "mediaDeckPx6HashRimSource"
+                glowName: moduleFace.showsTransport ? "mediaDeckPx7ChassisHashGlow" : "mediaDeckPx6ChassisHashGlow"
             }
         }
 
-        ShelfEngravedText {
+        MediaDeckAnodizedTitle {
             id: moduleNameEtch
             anchors {
                 left: parent.left
@@ -7070,13 +6992,11 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckPx7Engraving" : "mediaDeckMixerEngraving"
             text: moduleFace.heading
             ink: moduleFace.recorderPanelInk
-            outerStrength: moduleFace.recorderPanelLit ? 0.74 : 0.38
-            clip: !moduleFace.recorderPanelLit
+            lit: moduleFace.recorderPanelLit
             recess: deck.housingMaterial.recess
             highlight: deck.housingMaterial.highlight
             pixelSize: moduleFace.showsTransport ? Math.min(26, Math.floor((panelReadout.x - 16) / 2.55))
                 : Math.max(10, Math.min(24, Math.floor(width / 2.6)))
-            sharpDeepCut: true
         }
         Repeater {
             model: moduleFace.showsTransport ? [true, false] : []
@@ -9888,7 +9808,7 @@ PanelWindow {
                 NativeSidecarDockReturn { nativeHost: opticalNativeHost.item }
             }
 
-            PlasticTopDeck {
+            Item {
                 id: opticalHousing
                 objectName: "mediaDeckOpticalSidecarHousing"
                 // Unlike smaller discs this stock really projects past the
@@ -9897,29 +9817,57 @@ PanelWindow {
                     && !(opticalDiscPickup.preview && opticalDiscPickup.presentedMedia?.kind === "voice-o-graph")
                     && opticalDiscPickup.settlingReceipt?.kind !== "voice-o-graph"
                 readonly property rect nativeMoveGrip: Qt.rect(opticalEngraving.x, opticalEngraving.y,
-                    Math.max(0, Math.min(58, opticalEngraving.width)),
+                    Math.max(0, Math.min(58, opticalEngraving.implicitWidth)),
                     Math.max(0, Math.min(17, opticalEngraving.height)))
                 parent: deck.opticalDetached && opticalNativeHost.item
                     ? opticalNativeHost.item.faceHost : opticalBoard
                 x: 0; y: parent === opticalBoard ? deck.usbReceptacleHeight : 0
                 width: opticalBoard.width; height: deck.opticalHeight
-                straightCornerCut: 10
-                stableGrainHeight: deck.opticalHeight
-                plastic: deck.housingMaterial.base
-                plasticEdge: deck.housingMaterial.edge
-                plasticHighlight: deck.housingMaterial.highlight
-                recessShadow: deck.housingMaterial.recess
-                sceneLight: deck.plasticSceneLight
-
-                ShelfEngravedText {
+                readonly property bool opticalControlsReady: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                readonly property bool chassisPressed: opticalKey.pressed
+                    || opticalFacePress.active || opticalSeatKey.pressed || opticalDvdKey.pressed
+                readonly property bool chassisHovered: opticalFaceHover.hovered || opticalKey.containsMouse
+                    || opticalSeatKey.hovered || opticalDvdKey.hovered
+                readonly property bool chassisLit: chassisPressed || chassisHovered
+                readonly property color chassisInk: chassisPressed ? Colors.magenta
+                    : chassisHovered ? deck.externalHoverOrange : Colors.cyan
+                HoverHandler {
+                    id: opticalFaceHover
+                    enabled: opticalHousing.opticalControlsReady
+                    blocking: false
+                }
+                PointHandler {
+                    id: opticalFacePress
+                    enabled: opticalHousing.opticalControlsReady
+                    acceptedButtons: Qt.LeftButton
+                }
+                MediaDeckAnodizedFace {
+                    id: opticalMetal
+                    objectName: "mediaDeckOpticalAluminum"
+                    anchors.fill: parent
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: opticalHousing.visible && deck.opticalOpen
+                    sourceComponent: MediaDeckAnodizedRim {
+                        metalFace: opticalMetal
+                        ink: opticalHousing.chassisInk
+                        lit: opticalHousing.chassisLit
+                        rimName: "mediaDeckOpticalHashRimSource"
+                        glowName: "mediaDeckOpticalChassisHashGlow"
+                    }
+                }
+                MediaDeckAnodizedTitle {
                     id: opticalEngraving
+                    objectName: "mediaDeckOpticalEngraving"
                     x: 13; y: 12
+                    width: Math.max(0, Math.min(76,parent.width - x - 8))
                     text: "OPTICAL"
-                    ink: Colors.cyan
+                    ink: opticalHousing.chassisInk
+                    lit: opticalHousing.chassisLit
                     recess: deck.housingMaterial.recess
                     highlight: deck.housingMaterial.highlight
                     pixelSize: 14
-                    sharpDeepCut: true
                 }
                 MediaDeckOpticalSpindle {
                     id: opticalSpindle
@@ -10073,6 +10021,7 @@ PanelWindow {
                         width: opticalSeatKey.width; height: parent.height
                     }
                     ActionButton {
+                        id: opticalDvdKey
                         objectName: "mediaDeckOpticalSeatDvd"
                         width: 38; height: parent.height
                         label: "DVD"; labelPixelSize: 9; contentPadding: 2

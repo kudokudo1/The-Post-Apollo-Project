@@ -2803,14 +2803,17 @@ PanelWindow {
         && contextTrayOutside && !!nativeDockGuideFit(sideMixerGap,contextTray.height)
     readonly property real contextSwitchRestTop: Math.round(deckFrame.y + deckSections.y + cassetteSection.y
         + cassetteSection.contentItem.y + (cassetteLegacyLabelMetric.implicitHeight - rightSidePanelKey.height) / 2)
+    // The cassette provides the tucked anchor only. Once exposed, keep
+    // the switch bank on the tray's own rail, not on the Receiver layout.
+    readonly property real contextSwitchLocalTop: Math.max(0,
+        Math.min(40, contextTrayShellHeight - (3 * rightSidePanelKey.height + 10) - 4))
     readonly property real contextSwitchTop: {
-        if (!contextTrayOutside || contextTrayMotion.progress <= 0) return contextSwitchRestTop;
-        const fitted = Math.max(contextTray.y + 40,
-            Math.min(contextSwitchRestTop, contextTray.y + contextTrayShellHeight - 141 - 4));
-        return Math.round(contextSwitchRestTop + (fitted - contextSwitchRestTop) * contextTrayMotion.progress);
+        const target = contextTray.y + contextSwitchLocalTop;
+        return Math.round(contextSwitchRestTop
+            + (target - contextSwitchRestTop) * contextTrayMotion.progress);
     }
     function contextSwitchY(offset) {
-        return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchTop - contextTray.y
+        return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchLocalTop
                                    : contextSwitchTop) + offset;
     }
     readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen

@@ -7243,35 +7243,60 @@ PanelWindow {
                             else
                                 disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
-                        // Fixed smoke glass over the disc faces, below the
-                        // molded lip and real hub. Reflections stay in the
-                        // same clipped well and never own a pointer region.
-                        const smoke=ctx.createLinearGradient(0,center-radius,0,center+radius);
-                        smoke.addColorStop(0,Qt.rgba(.064,.037,.101,.17));
-                        smoke.addColorStop(.46,Qt.rgba(.064,.037,.101,.07));
-                        smoke.addColorStop(1,Qt.rgba(.042,.024,.071,.15));
-                        ctx.fillStyle=smoke;
+                        // The lens is fixed while the discs move beneath it.
+                        // A curved white shoulder, a broad soft wash and the
+                        // opposite-edge reflection read as one domed surface.
+                        const domeX=center-radius*.35, domeY=center-radius*.58;
+                        const dome=ctx.createRadialGradient(domeX,domeY,radius*.026,
+                            domeX,domeY,radius*1.23);
+                        dome.addColorStop(0,Qt.rgba(.86,.92,1,.28));
+                        dome.addColorStop(.27,Qt.rgba(.65,.80,.94,.16));
+                        dome.addColorStop(.61,Qt.rgba(.56,.69,.88,.055));
+                        dome.addColorStop(1,"transparent");
+                        ctx.fillStyle=dome;
                         ctx.fillRect(0,0,width,height);
-                        const reflection=ctx.createLinearGradient(center-radius*.65,center+radius*.6,
-                            center+radius*.75,center-radius*.78);
-                        reflection.addColorStop(0,"transparent");
-                        reflection.addColorStop(.41,"transparent");
-                        reflection.addColorStop(.61,Qt.rgba(.66,.78,.88,.045));
-                        reflection.addColorStop(.77,Qt.rgba(.73,.82,.92,.14));
-                        reflection.addColorStop(.95,Qt.rgba(.58,.70,.86,.055));
-                        reflection.addColorStop(1,"transparent");
-                        ctx.fillStyle=reflection;
-                        ctx.fillRect(0,0,width,height);
-                        const bevelGlint=ctx.createLinearGradient(center-radius,center-radius,
-                            center+radius,center);
-                        bevelGlint.addColorStop(0,"transparent");
-                        bevelGlint.addColorStop(.56,Qt.rgba(.58,.69,.80,.095));
-                        bevelGlint.addColorStop(.79,Qt.rgba(.75,.83,.92,.29));
-                        bevelGlint.addColorStop(1,"transparent");
-                        ctx.strokeStyle=bevelGlint;
-                        ctx.lineWidth=.9;
+
+                        const crescent=ctx.createLinearGradient(center-radius*.78,center-radius*.34,
+                            center+radius*.52,center-radius*.82);
+                        crescent.addColorStop(0,"transparent");
+                        crescent.addColorStop(.19,Qt.rgba(.74,.87,1,.45));
+                        crescent.addColorStop(.44,Qt.rgba(.91,.96,1,.86));
+                        crescent.addColorStop(.72,Qt.rgba(.78,.88,1,.50));
+                        crescent.addColorStop(1,"transparent");
+                        ctx.fillStyle=crescent;
                         ctx.beginPath();
-                        ctx.arc(center,center,radius-Math.max(6,radius*.079),-2.72,-.26);
+                        ctx.moveTo(center-radius*.83,center-radius*.27);
+                        ctx.bezierCurveTo(center-radius*.72,center-radius*.70,
+                            center-radius*.27,center-radius*.96,center+radius*.49,center-radius*.79);
+                        ctx.bezierCurveTo(center-radius*.07,center-radius*.84,
+                            center-radius*.60,center-radius*.69,center-radius*.83,center-radius*.27);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        const highlight=ctx.createLinearGradient(center-radius*.84,center-radius*.26,
+                            center+radius*.51,center-radius*.82);
+                        highlight.addColorStop(0,"transparent");
+                        highlight.addColorStop(.30,Qt.rgba(.87,.94,1,.85));
+                        highlight.addColorStop(.54,Qt.rgba(.97,.99,1,.97));
+                        highlight.addColorStop(1,"transparent");
+                        ctx.strokeStyle=highlight;
+                        ctx.lineWidth=Math.max(1.25,radius*.023);
+                        ctx.beginPath();
+                        ctx.moveTo(center-radius*.80,center-radius*.34);
+                        ctx.bezierCurveTo(center-radius*.65,center-radius*.73,
+                            center-radius*.20,center-radius*.93,center+radius*.48,center-radius*.80);
+                        ctx.stroke();
+
+                        const reflectedRim=ctx.createLinearGradient(center-radius*.70,center,
+                            center+radius*.83,center+radius*.62);
+                        reflectedRim.addColorStop(0,"transparent");
+                        reflectedRim.addColorStop(.42,Qt.rgba(.46,.61,.83,.15));
+                        reflectedRim.addColorStop(.70,Qt.rgba(.68,.80,.96,.46));
+                        reflectedRim.addColorStop(1,"transparent");
+                        ctx.strokeStyle=reflectedRim;
+                        ctx.lineWidth=Math.max(.9,radius*.017);
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius*.79,.35,2.68);
                         ctx.stroke();
 
                         // The molded rim sits above a stepped inner wall.

@@ -23,3 +23,26 @@ function wavForTop(receipt, saved, verifiedIdentities) {
         && saved.includes(receipt.ref) && verifiedIdentities?.[receipt.ref] === receipt.identity
         ? receipt.ref : "";
 }
+
+// Plus moves bottom to top; Minus moves top to bottom. A ticket from
+// the previous stack never reorders a replacement stack with matching IDs.
+function adjacent(stack, delta) {
+    return stack.length > 1 && (delta === 1 || delta === -1)
+        ? stack[delta === 1 ? 0 : stack.length - 2] : null;
+}
+function cycleExact(stack, delta, from, to) {
+    if (!from || !to || top(stack) !== from || adjacent(stack, delta) !== to) return null;
+    return Object.freeze(delta === 1 ? stack.slice(1).concat(stack[0])
+        : [from].concat(stack.slice(0, -1)));
+}
+function seatedCaption(disc) {
+    if (!disc) return "";
+    switch (disc.kind) {
+    case "take": return disc.caption || "SAVED TAKE";
+    case "mini-cdr": return "BLANK MINI CD-R";
+    case "data-cdr": return "BLANK DATA CD-R";
+    case "voice-o-graph": return "BLANK VOICE-O-GRAPH";
+    case "voice-o-graph-opus": return "RECORDED VOICE-O-GRAPH";
+    default: return disc.caption || "SEATED DISC";
+    }
+}

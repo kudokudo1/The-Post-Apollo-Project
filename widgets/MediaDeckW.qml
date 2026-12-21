@@ -10316,6 +10316,26 @@ PanelWindow {
                     .filter(entry => availableStock.includes(entry) && (entry!==voiceStock || voiceFits))
                 readonly property string physicalFloor: backingStock[0] || ""
                 readonly property real discCenterY: height/2
+                readonly property bool canCycleSeated: deck.px7SeatedDiscs.length > 1
+                    && glassSettled && !closeStackPending && !tapeReelBusy() && slide >= 1
+                    && !deck.px7TapeRackView && !deck.px7TopHover && !deck.px7TopLanding
+                    && !deck.px7TopLiftSurface?.heldMount && !deck.px7VoicePendingFill
+                    && !deck.px7MiniDiscPendingFill && deck.px7TopIdle()
+                function seatedTarget(delta) {
+                    return canCycleSeated ? Px7DiscStack.adjacent(deck.px7SeatedDiscs,delta) : null;
+                }
+                function cycleSeated(delta, stack, from, to) {
+                    if (!canCycleSeated || deck.px7TopMenu !== takeMenu
+                            || stack !== deck.px7SeatedDiscs || to !== seatedTarget(delta)) return false;
+                    const ordered=Px7DiscStack.cycleExact(stack,delta,from,to);
+                    if (!ordered) return false;
+                    // Custody changes only the physical top, never issues a
+                    // transport command or changes the unseated browse cursor.
+                    takePort.browserSelection="";
+                    ejectedTakeDisc.notice="";
+                    deck.px7SeatedDiscs=ordered;
+                    return true;
+                }
                 function browseTarget(delta) {
                     return canBrowse && !deck.px7TopSeat ? entries[frontIndex - delta] || "" : "";
                 }
@@ -11179,7 +11199,9 @@ PanelWindow {
                         id: takeCaptionInk
                         onTextChanged: glassSheet?.requestPaint()
                         width: parent.width
-                        text: takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : takeMenu.stockLabel
+                        objectName: "mediaDeckRecorderTakeCaption"
+                        text: deck.px7TopSeat ? Px7DiscStack.seatedCaption(deck.px7TopSeat)
+                            : takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : takeMenu.stockLabel
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline
@@ -11195,11 +11217,14 @@ PanelWindow {
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
-                            : ejectedTakeDisc.notice || sideRecorderCapture.trashStatus || (takeMenu.frontTake
+                            : ejectedTakeDisc.notice || (deck.px7TopSeat
+                                ? deck.px7SeatedDiscs.length + (deck.px7SeatedDiscs.length === 1 ? " DISC SEATED" : " DISCS SEATED")
+                                    + (deck.px7SeatedDiscs.length > 1 && !deck.px7TopIdle() ? " / STOP TO CYCLE" : "")
+                                : sideRecorderCapture.trashStatus || (takeMenu.frontTake
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
                                 : takeMenu.frontEntry === takeMenu.voiceStock && !takeMenu.voiceFits ? "SIX-INCH DISC DOES NOT FIT THIS BAY"
-                                : takeMenu.frontEntry ? "BLANK STOCK • NOT A TAKE" : "NO DISCS IN THE STACK")
+                                : takeMenu.frontEntry ? "BLANK STOCK • NOT A TAKE" : "NO DISCS IN THE STACK"))
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         style: Text.Outline
@@ -11683,24 +11708,29 @@ PanelWindow {
                 required property int modelData
                 readonly property point seatCenter: modelData > 0 ? takeSkipSeat.upperCenter : takeSkipSeat.lowerCenter
                 readonly property var browser: reelTakeScreen.active ? reelTakeScreen.item : null
-                readonly property string targetTake: browser ? browser.browseTarget(modelData)
-                    : recorderControls.item?.skipTarget(modelData) || ""
+                readonly property var seatedNext: browser?.seatedTarget(modelData) ?? null
+                readonly property string targetTake: deck.px7TopSeat ? ""
+                    : browser ? browser.browseTarget(modelData) : recorderControls.item?.skipTarget(modelData) || ""
                 objectName: modelData > 0 ? "mediaDeckRecorderTakeNext" : "mediaDeckRecorderTakePrevious"
                 x: Math.round(seatCenter.x - width / 2)
                 y: Math.round(seatCenter.y - height / 2)
                 width: takeSkipSeat.keyDiameter
                 height: width
-                available: targetTake !== ""
+                available: !!seatedNext || targetTake !== ""
                 enabled: available
-                accessibleLabel: modelData > 0 ? "Newer PX-7 take" : "Older PX-7 take"
+                accessibleLabel: deck.px7TopSeat ? (modelData > 0 ? "Next seated PX-7 disc" : "Previous seated PX-7 disc")
+                    : modelData > 0 ? "Newer PX-7 take" : "Older PX-7 take"
                 pinActivation: true
                 activationContext: available ? Object.freeze({
-                    browser: browser, from: browser ? browser.frontEntry : String(recorderControls.item?.take || ""),
-                    to: targetTake
+                    browser: browser, stack: seatedNext ? deck.px7SeatedDiscs : null,
+                    from: seatedNext ? deck.px7TopSeat
+                        : browser ? browser.frontEntry : String(recorderControls.item?.take || ""),
+                    to: seatedNext || targetTake
                 }) : null
                 onContextTriggered: context => {
                     if (!context || context !== activationContext) return;
-                    if (context.browser) context.browser.browse(modelData,context.from,context.to);
+                    if (context.stack) context.browser.cycleSeated(modelData,context.stack,context.from,context.to);
+                    else if (context.browser) context.browser.browse(modelData,context.from,context.to);
                     else recorderControls.item?.skipTake(modelData,context.to);
                 }
                 alternateFace: Component {

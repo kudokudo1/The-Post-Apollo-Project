@@ -60,35 +60,32 @@ Item {
 
     component TrayFace: ActionButton {
         required property string keyName
-        readonly property bool roundKey: keyName === "A" || keyName === "B"
+        readonly property bool commandKey: keyName === "A" || keyName === "B"
         label: keyName
-        circularMoldedFace: roundKey
-        beanMoldedFace: !roundKey
-        beanFacesLeft: keyName === "Y"
-        beanArcAroundNeighbor: beanMoldedFace
-        shadeRoundMoldedFace: roundKey
-        roundMoldedRimGlow: roundKey
+        circularMoldedFace: true
+        shadeRoundMoldedFace: true
+        roundMoldedRimGlow: true
         hideMoldedBottomShadow: true
-        deepRoundMoldedSocket: roundKey
+        deepRoundMoldedSocket: true
         moldedInkStates: true
-        moldedSemanticPress: roundKey
+        moldedSemanticPress: commandKey
         matchMoldedHitShape: true
         redDismissPress: keyName === "B"
         raisedUnavailableMoldedCap: true
         keepAvailableLabelInks: true
         idleContentGlowColor: keyName === "A" ? Colors.omnitrix
             : keyName === "B" ? Colors.red : keyName === "Y" ? Colors.yellow : Colors.cyan
-        idleFillColor: roundKey ? Qt.tint(pad.material.base,
+        idleFillColor: commandKey ? Qt.tint(pad.material.base,
             Qt.alpha(keyName === "A" ? Colors.omnitrix : Colors.red, .82)) : pad.material.base
         idleBorderColor: pad.material.edge
         plasticMaterial: ({base:idleFillColor, edge:idleBorderColor,
             highlight:pad.material.highlight, recess:pad.material.recess})
-        labelPixelSize: roundKey ? 13 : 11
+        labelPixelSize: commandKey ? 13 : 11
         activeFocusOnTab: available
     }
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
-        keyName:"A"; x: pad.sizeLane + 1; y: 32; width: 50; height: width
+        keyName:"A"; x: pad.sizeLane; y: 33; width: 54; height: width
         showLabel: false
         MediaDeckActionFaceGlyph {
             objectName: "mediaDeckSelectStarEngraving"
@@ -103,7 +100,7 @@ Item {
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
-        keyName:"B"; x: pad.sizeLane + 51; y: 49 + pad.backDrop; width: 33; height: width
+        keyName:"B"; x: pad.sizeLane + 54; y: 49 + pad.backDrop; width: 36; height: width
         label: BackLegend.glyph
         labelPixelSize: BackLegend.pixelSize(width)
         labelCenterOffsetX: BackLegend.opticalInsetX() - 2
@@ -117,7 +114,7 @@ Item {
     TrayFace {
         id: beamX
         objectName: "mediaDeckContextX"
-        keyName:"X"; x: pad.sizeLane + 5; y: 4; width: 43; height: 25
+        keyName:"X"; x: pad.sizeLane + 11.5; y: 2; width: 30; height: width
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
         Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
@@ -126,7 +123,7 @@ Item {
         Canvas {
             objectName: "mediaDeckBeamPrismArtwork"
             anchors.centerIn: parent
-            width: 16; height: 16
+            width: 20; height: width
             visible: pad.beamContextTools
             opacity: beamX.available ? 1 : .43
             onAvailableChanged: if (available) requestPaint()
@@ -141,7 +138,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 54; y: 5 + pad.viewDrop; width: 27; height: 40
+        keyName:"Y"; x: pad.sizeLane + 51.5; y: 9 + pad.viewDrop; width: 32; height: width
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
@@ -150,40 +147,44 @@ Item {
         Canvas {
             objectName: "mediaDeckBeamTesseractArtwork"
             anchors.centerIn: parent
-            width: 17; height: 17
+            width: 22; height: width
             visible: pad.beamContextTools
             opacity: beamY.available ? 1 : .43
-            readonly property color cutShadow: pad.material.recess
-            readonly property color cutLip: beamY.pressed ? Colors.magenta : beamY.hovered ? Colors.yellow
-                : Qt.lighter(pad.material.highlight,1.25)
-            onCutShadowChanged: requestPaint()
-            onCutLipChanged: requestPaint()
+            readonly property color lineInk: beamY.pressed ? Colors.magenta : Colors.cyan
+            readonly property color arrowInk: beamY.pressed ? Colors.magenta : Colors.yellow
+            onLineInkChanged: requestPaint()
+            onArrowInkChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onVisibleChanged: if (visible) requestPaint()
             onPaint: {
-                // Wire contours from the canonical cube-v14a mark. The
-                // little engraving omits its filled panels and outer arrows.
+                // Canonical cube-v14a proportions and three directional arrows.
+                // At cap scale, omit dense connecting spokes and filled panels
+                // rather than stacking soft duplicate outlines over the art.
                 const ctx = getContext("2d");
-                const vertices=[[8.617314,18.5],[32,5],[55.382686,18.5],
-                    [55.382686,45.5],[32,59],[8.617314,45.5],[32,32],
-                    [20.774221,23.414387],[34.734698,17.815964],[43.252183,29.481440],
-                    [41.176227,39.695468],[27.215751,45.293891],[18.698265,33.628415],[29.291707,35.079863]];
-                const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,6],[2,6],[4,6],
-                    [7,8],[8,9],[9,10],[10,11],[11,12],[12,7],[7,13],[9,13],[11,13],
-                    [0,7],[1,8],[2,9],[3,10],[4,11],[5,12],[6,13]];
                 ctx.reset();
+                ctx.scale(width / 76,height / 76);
+                ctx.translate(6,3);
                 ctx.lineCap="round";
                 ctx.lineJoin="round";
-                function trace(offset) {
-                    ctx.beginPath();
-                    for(const edge of edges) {
-                        const p=vertices[edge[0]], q=vertices[edge[1]];
-                        ctx.moveTo(.7+p[0]*.245,.6+p[1]*.245+offset);
-                        ctx.lineTo(.7+q[0]*.245,.6+q[1]*.245+offset);
-                    }
+                function path(points) {
+                    ctx.moveTo(points[0][0],points[0][1]);
+                    for (let i=1;i<points.length;i++) ctx.lineTo(points[i][0],points[i][1]);
                 }
-                trace(-.20); ctx.lineWidth=1.30; ctx.strokeStyle=cutShadow; ctx.stroke();
-                trace(.36); ctx.lineWidth=.59; ctx.strokeStyle=cutLip; ctx.stroke();
+                ctx.beginPath();
+                path([[8.617314,18.5],[32,5],[55.382686,18.5],[55.382686,45.5],
+                    [32,59],[8.617314,45.5],[8.617314,18.5],[32,32],[55.382686,18.5]]);
+                path([[32,32],[32,59]]);
+                path([[20.774221,23.414387],[34.734698,17.815964],[43.252183,29.481440],
+                    [41.176227,39.695468],[27.215751,45.293891],[18.698265,33.628415],
+                    [20.774221,23.414387]]);
+                ctx.lineWidth=2.15; ctx.strokeStyle=lineInk; ctx.stroke();
+                ctx.beginPath();
+                for (const [x,y,angle] of [[8.617314,18.5,-150],[55.382686,18.5,-30],[32,59,90]]) {
+                    const r=angle*Math.PI/180, c=Math.cos(r), sn=Math.sin(r);
+                    path([[5,-4.284444],[8,0],[5,4.284444]]
+                         .map(([u,v])=>[x+c*u-sn*v,y+sn*u+c*v]));
+                }
+                ctx.lineWidth=2.6; ctx.strokeStyle=arrowInk; ctx.stroke();
             }
         }
     }
@@ -236,7 +237,8 @@ Item {
         // Match the normal joystick dimensions and only reduce them at
         // narrower widths, where the added key depth needs breathing room.
         scale: Math.min(.70, (pad.height - pad.addedSizeTrackDepth) / height,
-            (pad.width - 113 - Math.max(0, 204 - pad.width) * .55) / width)
+            (pad.width - Math.max(backKey.x + backKey.width + 2,
+                113 + Math.max(0, 204 - pad.width) * .55)) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale
         y: Math.max(0, sizeTrack.y + sizeTrack.height - height * scale)

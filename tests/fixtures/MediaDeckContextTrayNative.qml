@@ -76,7 +76,19 @@ ShellRoot {
        && browserA.circularMoldedFace&&browserB.circularMoldedFace
        && hardware[0].circularMoldedFace&&back.circularMoldedFace,"existing cap mechanics changed");
      witness.require(hardware.every(item=>item && item.visible),"hardware hidden");
-     witness.require(hardware[0].width===42&&hardware[1].width===33&&hardware[5].width===27,"hardware sizing");
+     witness.require(hardware[0].width===54&&hardware[1].width===36&&hardware[5].width===37,"hardware sizing");
+     const circle=hardware.slice(0,4);
+     witness.require(circle.every(item=>item.circularMoldedFace&&!item.beanMoldedFace&&item.width===item.height),
+        "Tray hardware isn't round");
+     witness.require(circle[2].width===30&&circle[3].width===32
+        && witness.find(circle[2],"mediaDeckBeamPrismArtwork").width===20
+        && witness.find(circle[3],"mediaDeckBeamTesseractArtwork").width===22,"Beam marks aren't enlarged");
+     for(let i=0;i<circle.length;i++) for(let j=i+1;j<circle.length;j++) {
+        const a=circle[i], b=circle[j];
+        witness.require(Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)
+          >= (a.width+b.width)/2,"round cap collision");
+     }
+     witness.require(circle.every(item=>item.x+item.width < hardware[4].x),"round caps crowd thumbstick");
      const box=source.mapToItem(hardware[0].parent,0,0);
      for(const item of hardware) {
       const w=item.width*item.scale,h=item.height*item.scale;

@@ -114,3 +114,24 @@ test("very close opposite plugs keep outward derivatives and do not spend unavai
         tolerance(ctx.routeLength(fit),length);
     }
 });
+
+test("a vertical reversed lead curves beside the sleeve rather than retracing its axis", () => {
+    const a=p(500,350), b=p(500,610), up=p(0,-1), budget=263;
+    const transverse=(r,depth) => {
+        for (let i=1;i<=1024;i++) {
+            const t=i/1024,u=1-t;
+            const at=key => u*u*u*r.a[key]+3*u*u*t*r.c0[key]+3*u*t*t*r.c1[key]+t*t*t*r.mid[key];
+            if(at("y")>=a.y+depth) return at("x")-a.x;
+        }
+        assert.fail("turn never reached sleeve depth");
+    };
+    for(const side of [-1,1]) {
+        const r=ctx.drape(ctx.solve(a,up,b,up),budget,1366,980,side);
+        assert.ok(r.c0.y < a.y && r.c0.x === a.x);
+        assert.ok(Math.abs(transverse(r,24)) > 6.5);
+        assert.equal(Math.sign(transverse(r,24)),-side);
+        assert.ok(Math.abs((r.mid.x-r.c1.x)-(r.c2.x-r.mid.x))<.001);
+        assert.ok(Math.abs((r.mid.y-r.c1.y)-(r.c2.y-r.mid.y))<.001);
+        tolerance(ctx.routeLength(r),budget);
+    }
+});

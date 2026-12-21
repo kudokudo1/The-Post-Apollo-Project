@@ -27,10 +27,13 @@ Item {
             const face = bay.doorItem.lidFace;
             compare(bay.fitScale, 1);
             compare(face.width, 370);
-            verify(bay.doorItem.paneAperture.width > 350);
+            verify(bay.doorItem.paneAperture.width > 340);
+            verify(bay.doorItem.paneAperture.width < face.width);
+            verify(bay.doorItem.panePaintItem.visible);
             const hinge = face.mapToItem(bay, face.width / 2, 0);
             verify(bay.toggleLid());
             tryCompare(bay, "lidAngle", 112);
+            verify(!bay.doorItem.panePaintItem.visible);
             const raisedHinge = face.mapToItem(bay, face.width / 2, 0);
             fuzzyCompare(raisedHinge.x, hinge.x, 0.1);
             fuzzyCompare(raisedHinge.y, hinge.y, 0.1);

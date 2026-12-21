@@ -134,8 +134,7 @@ Item {
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();
-                PrismArtwork.paint(ctx, width, height, width, height, 0, .65,
-                    pad.prismPalette, .85, false, true);
+                PrismArtwork.paintHardwareLine(ctx,width,height,pad.prismPalette);
             }
         }
     }
@@ -148,14 +147,44 @@ Item {
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
         onClicked: pad.invokeBeamTool("tesseract")
         Accessible.onPressAction: pad.invokeBeamTool("tesseract")
-        Image {
+        Canvas {
             objectName: "mediaDeckBeamTesseractArtwork"
             anchors.centerIn: parent
-            width: 16; height: 16
-            source: Qt.resolvedUrl("../assets/resize/cube-v14a.svg")
-            fillMode: Image.PreserveAspectFit
+            width: 17; height: 17
             visible: pad.beamContextTools
             opacity: beamY.available ? 1 : .43
+            readonly property color cutShadow: pad.material.recess
+            readonly property color cutLip: beamY.pressed ? Colors.magenta : beamY.hovered ? Colors.yellow
+                : Qt.lighter(pad.material.highlight,1.25)
+            onCutShadowChanged: requestPaint()
+            onCutLipChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onPaint: {
+                // Wire contours from the canonical cube-v14a mark. The
+                // little engraving omits its filled panels and outer arrows.
+                const ctx = getContext("2d");
+                const vertices=[[8.617314,18.5],[32,5],[55.382686,18.5],
+                    [55.382686,45.5],[32,59],[8.617314,45.5],[32,32],
+                    [20.774221,23.414387],[34.734698,17.815964],[43.252183,29.481440],
+                    [41.176227,39.695468],[27.215751,45.293891],[18.698265,33.628415],[29.291707,35.079863]];
+                const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,6],[2,6],[4,6],
+                    [7,8],[8,9],[9,10],[10,11],[11,12],[12,7],[7,13],[9,13],[11,13],
+                    [0,7],[1,8],[2,9],[3,10],[4,11],[5,12],[6,13]];
+                ctx.reset();
+                ctx.lineCap="round";
+                ctx.lineJoin="round";
+                function trace(offset) {
+                    ctx.beginPath();
+                    for(const edge of edges) {
+                        const p=vertices[edge[0]], q=vertices[edge[1]];
+                        ctx.moveTo(.7+p[0]*.245,.6+p[1]*.245+offset);
+                        ctx.lineTo(.7+q[0]*.245,.6+q[1]*.245+offset);
+                    }
+                }
+                trace(-.20); ctx.lineWidth=1.30; ctx.strokeStyle=cutShadow; ctx.stroke();
+                trace(.36); ctx.lineWidth=.59; ctx.strokeStyle=cutLip; ctx.stroke();
+            }
         }
     }
     GohuText {

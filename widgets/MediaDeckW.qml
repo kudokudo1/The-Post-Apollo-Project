@@ -11303,8 +11303,7 @@ PanelWindow {
                     ctx.lineCap = "round";
                     ctx.beginPath();
                     if (sourceMode === "PRISM") {
-                        TrayPrismArtwork.paint(ctx, width, height, width, height, 0, .68,
-                            contextTrayNav.prismPalette, .86, false, true);
+                        TrayPrismArtwork.paintHardwareLine(ctx,width,height,contextTrayNav.prismPalette);
                         return;
                     } else if (sourceMode === "HDMI") {
                         ctx.moveTo(1.6,4.7); ctx.lineTo(13.4,4.7);

@@ -96,7 +96,10 @@ Item {
             id: moldedSurround
             objectName: "mediaCassetteMoldedSurround"
             anchors.fill: parent
-            visible: bay.rearEdgeY >= 0
+            // The old undersized shoulder is visible through the closed
+            // smoked pane as a second, chamfered aperture. Keep its exposed
+            // mechanism look only when a square door has lifted away.
+            visible: bay.rearEdgeY >= 0 && !(bay.flatPane && bay.squarePane && bay.lidClosed)
             readonly property real leftEdge: 6
             readonly property real rightEdge: 254
             readonly property real topEdge: door.hingeY - 3

@@ -8154,7 +8154,7 @@ PanelWindow {
             NumberAnimation {
                 id: raiseDome
                 target: takeReel; property: "domeRise"; from: 0; to: 1
-                duration: 195; easing.type: Easing.OutCubic
+                duration: 235; easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 id: joinCover
@@ -8498,6 +8498,29 @@ PanelWindow {
                     ctx.lineWidth=1.8;ctx.stroke();
                     ctx.restore();
                 }
+
+                // Paint the stationary inside lip above the sliding panels:
+                // the halves enter its shadow, never carry an edge with
+                // them. Fade it in/out only between the matched endpoints.
+                const lipStrength=Math.min(1,faceSplit*7,(1-faceSplit)*8);
+                if (lipStrength > .01) {
+                    const cut=c-2;
+                    const occlusion=ctx.createRadialGradient(c,c,cut-10,c,c,cut);
+                    occlusion.addColorStop(0,"transparent");
+                    occlusion.addColorStop(.5,Qt.alpha("#0f0915",.20*lipStrength));
+                    occlusion.addColorStop(1,Qt.alpha("#0d0811",.98*lipStrength));
+                    ctx.fillStyle=occlusion;
+                    ctx.fillRect(0,0,width,height);
+                    // Small reflected edges at the opposite ends of the
+                    // same round bore, not guide rails that travel outward.
+                    for (const side of [0,Math.PI]) {
+                        ctx.beginPath();
+                        ctx.arc(c,c,cut-1,side-.55,side+.55,false);
+                        ctx.lineWidth=1.05;
+                        ctx.strokeStyle=Qt.alpha("#8f809e",.58*lipStrength);
+                        ctx.stroke();
+                    }
+                }
                 ctx.restore();
             }
         }
@@ -8837,12 +8860,16 @@ PanelWindow {
                 // ownership. Hold the cap deliberately to flip the cover.
                 property bool lidRaised: false
                 readonly property real hingeY: 7
-                readonly property bool glassSettled: Math.abs(lidAngle - (lidRaised ? -60 : 0)) < .5
-                property real lidAngle: lidRaised ? -60 : 0
+                readonly property real raisedLidAngle: -82
+                readonly property bool glassSettled: Math.abs(lidAngle - (lidRaised ? raisedLidAngle : 0)) < .5
+                property real lidAngle: lidRaised ? raisedLidAngle : 0
                 Behavior on lidAngle {
                     NumberAnimation { duration: 245; easing.type: Easing.OutCubic }
                 }
-                onLidAngleChanged: takeAnnulus.requestPaint()
+                onLidAngleChanged: {
+                    takeAnnulus.requestPaint();
+                    domeProfile.requestPaint();
+                }
 
                 readonly property bool menuHubPressed: menuHub.pressed
                 readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
@@ -8904,6 +8931,11 @@ PanelWindow {
                 // Six inches / 152.4 mm on the same ruler as the 120 mm CD.
                 readonly property real voiceDiameter: deck.physicalDiscFullDiameter * (152.4 / 120)
                 readonly property bool voiceFits: voiceDiameter > 0 && voiceDiameter <= Math.min(width,height) - 8
+                // Stock already on the desktop/Optical is not in this
+                // stack. Use the largest real stock that can sit here.
+                readonly property var backingStock: [voiceStock,dataStock,miniStock]
+                    .filter(entry => availableStock.includes(entry) && (entry!==voiceStock || voiceFits))
+                readonly property string physicalFloor: backingStock[0] || ""
                 readonly property real discCenterY: height/2
                 function browseTarget(delta) {
                     return canBrowse && !deck.px7TopSeat ? entries[frontIndex - delta] || "" : "";
@@ -8962,6 +8994,7 @@ PanelWindow {
                 onFrontEntryChanged: takeAnnulus.requestPaint()
                 onNewestFirstChanged: takeAnnulus.requestPaint()
                 onAvailableStockChanged: takeAnnulus.requestPaint()
+                onPhysicalFloorChanged: takeAnnulus.requestPaint()
                 Connections {
                     target: deck
                     function refresh() {
@@ -8994,7 +9027,7 @@ PanelWindow {
                         requestPaint();
                     }
                     onImageLoaded: requestPaint()
-                    function disc(ctx, entry, x, y, tilt, brightness) {
+                    function disc(ctx, entry, x, y, tilt, brightness, rearLip) {
                         if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
                         const art=entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
                             : entry===takeMenu.voiceStock ? voiceBlank : artwork;
@@ -9022,6 +9055,16 @@ PanelWindow {
                         ctx.beginPath();
                         ctx.arc(0,0,d/2,0,Math.PI*2);
                         ctx.fill();
+                        if (rearLip > 0) {
+                            // Reflect from the real artwork's diameter after
+                            // its depth wash, within the existing bore.
+                            const lip=ctx.createLinearGradient(0,-d/2,0,d/2);
+                            lip.addColorStop(0,Qt.alpha("#93889b",rearLip*.38));
+                            lip.addColorStop(.58,Qt.alpha("#52485f",rearLip*.48));
+                            lip.addColorStop(1,Qt.alpha("#b6a8bb",rearLip*.63));
+                            ctx.beginPath();ctx.arc(0,0,d/2-1.35,0,Math.PI*2);
+                            ctx.strokeStyle=lip;ctx.lineWidth=1.65;ctx.stroke();
+                        }
                         ctx.restore();
                     }
                     function lensLabel(ctx,label,size,ink,center,radius,side,halo) {
@@ -9130,17 +9173,29 @@ PanelWindow {
                             const travel=takeMenu.fullDiameter*.82, t=takeMenu.slide;
                             const returning=prior && t<1 && takeMenu.direction>0;
                             const base=returning ? prior : entry;
-                            if (base !== takeMenu.dataStock && base !== takeMenu.voiceStock
-                                    && takeMenu.availableStock.includes(takeMenu.dataStock))
-                                disc(ctx,takeMenu.dataStock,center,cy,0,.56);
-                            disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
-                                base===entry ? .08 : .19);
-                            if (prior && t<1) {
+                            const sweeping=prior && t<1 ? (returning ? entry : prior) : "";
+                            const bottom=takeMenu.physicalFloor;
+                            if (bottom) {
+                                // One fixed drawing of the real bottom disc. If
+                                // it becomes the selected face, its wash eases
+                                // rather than moving it out from under the stack.
+                                const foreground=prior && t<1
+                                    ? (entry===bottom ? t : prior===bottom ? 1-t : 0)
+                                    : entry===bottom ? 1 : 0;
+                                disc(ctx,bottom,center,cy,0,.34-.26*foreground,.85-.65*foreground);
+                            }
+                            for (let i=1;i<takeMenu.backingStock.length;++i) {
+                                const rear=takeMenu.backingStock[i];
+                                if(rear!==base && rear!==sweeping)
+                                    disc(ctx,rear,center,cy+Math.min(2.5,i*1.15),0,.41-i*.07,.60);
+                            }
+                            if (base!==bottom)
+                                disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
+                                    base===entry ? .08 : .19,0);
+                            if (sweeping && sweeping!==bottom) {
                                 const lift=takeMenu.discDiameter*.10;
-                                if (returning)
-                                    disc(ctx,entry,center-travel*(1-t),cy-lift*(1-t),-.35*(1-t),.08);
-                                else
-                                    disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
+                                const q=returning ? 1-t : t;
+                                disc(ctx,sweeping,center-travel*q,cy-lift*q,-.35*q,.08,0);
                             }
                         }
                         ctx.restore();
@@ -9268,6 +9323,60 @@ PanelWindow {
                         // Cut this Canvas only: show the real stationary hub
                         // underneath while the discs slide under the lip.
                         cutHub(ctx,center);
+                    }
+                }
+                // The old flat projection makes an upright glass lid
+                // almost edge-on. Project the lens crown separately at
+                // steep angles while keeping the actual hinge/rim fixed.
+                Canvas {
+                    id: domeProfile
+                    objectName: "mediaDeckRecorderRaisedGlassProfile"
+                    z: 1
+                    anchors.fill: parent
+                    visible: Math.abs(takeMenu.lidAngle) > 36
+                    onVisibleChanged: if (visible) requestPaint()
+                    onWidthChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        const ctx=getContext("2d"),c=width/2,r=c-5;
+                        ctx.reset();
+                        if (!visible || r<10) return;
+                        const theta=Math.abs(takeMenu.lidAngle);
+                        const blend=Math.min(1,Math.max(0,(theta-36)/29));
+                        const crownZ=r*.215*Math.sin(theta*Math.PI/180)*blend;
+                        if (crownZ<.2) return;
+                        const center=hingedCover.mapToItem(domeProfile,c,c);
+                        const front=hingedCover.mapToItem(domeProfile,c,c+r);
+                        const projectedRadius=Math.max(1,front.y-center.y);
+                        const far=[], curved=[];
+                        let floor=front.y;
+                        for (let i=0;i<=40;++i) {
+                            const x=-1+i/20, span=Math.sqrt(Math.max(0,1-x*x));
+                            const v=Math.min(span,projectedRadius/(2*crownZ));
+                            const edge=hingedCover.mapToItem(domeProfile,c+x*r,c+span*r);
+                            const ridge=hingedCover.mapToItem(domeProfile,c+x*r,c+v*r);
+                            const y=Math.max(edge.y,ridge.y+crownZ*(span*span-v*v));
+                            far.push(edge);
+                            curved.push(Qt.point(ridge.x,y));
+                            floor=Math.max(floor,y);
+                        }
+                        if (floor-front.y<.4) return;
+                        const glass=ctx.createLinearGradient(0,center.y,0,floor+1);
+                        glass.addColorStop(0,Qt.rgba(.36,.47,.67,.10*blend));
+                        glass.addColorStop(.55,Qt.rgba(.45,.55,.73,.34*blend));
+                        glass.addColorStop(1,Qt.rgba(.16,.18,.30,.87*blend));
+                        ctx.beginPath();ctx.moveTo(far[0].x,far[0].y);
+                        for (const a of far) ctx.lineTo(a.x,a.y);
+                        for(let i=curved.length-1;i>=0;--i)ctx.lineTo(curved[i].x,curved[i].y);
+                        ctx.closePath();ctx.fillStyle=glass;ctx.fill();
+                        const edgeTint=ctx.createLinearGradient(curved[0].x,0,curved[40].x,0);
+                        edgeTint.addColorStop(0,Qt.rgba(.56,.69,.88,.12*blend));
+                        edgeTint.addColorStop(.34,Qt.rgba(.75,.84,.98,.52*blend));
+                        edgeTint.addColorStop(.72,Qt.rgba(.48,.63,.85,.28*blend));
+                        edgeTint.addColorStop(1,Qt.rgba(.35,.45,.66,.1*blend));
+                        ctx.beginPath();ctx.moveTo(curved[0].x,curved[0].y);
+                        for (const a of curved)ctx.lineTo(a.x,a.y);
+                        ctx.strokeStyle=edgeTint;ctx.lineWidth=1.3;ctx.stroke();
                     }
                 }
                 Item {

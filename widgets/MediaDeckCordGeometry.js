@@ -114,20 +114,48 @@ function extendUnderPull(initial, current, reach) {
 // initial tangent handles and use a shared tangent at the shifted midpoint.
 function drape(route, length, width, height, preferredSide = 0) {
     if (!route || !(length > 0)) return route;
-    const measured = routeLength(route);
-    if (Math.abs(measured-length) <= .6) return route;
     const dx = route.b.x-route.a.x, dy = route.b.y-route.a.y;
     const span = Math.hypot(dx,dy);
     if (span < .02) return route;
+    const nx=-dy/span, ny=dx/span;
+    const slack=Math.max(0,length-span);
+    const backward=(end,control,sign) => {
+        const x=control.x-end.x,y=control.y-end.y,len=Math.hypot(x,y);
+        return len>.001 ? smoothUnit((sign*(x*dx+y*dy)/(len*span)-.8)/.2) : 0;
+    };
+    const reversal=Math.max(backward(route.a,route.c0,-1),backward(route.b,route.c3,1));
+    const coaxial=Math.min(
+        Math.max(backward(route.a,route.c0,-1),backward(route.a,route.c0,1)),
+        Math.max(backward(route.b,route.c3,-1),backward(route.b,route.c3,1)));
+    const bow=(route.mid.x-(route.a.x+route.b.x)/2)*nx
+        +(route.mid.y-(route.a.y+route.b.y)/2)*ny;
+    const sideHint=preferredSide || (Math.abs(bow)>.01 ? Math.sign(bow) : 1);
+    // Two coaxial strands otherwise retrace the same pixels as the rear
+    // tangent reverses. Spend existing slack on a small lateral turn.
+    const turn=reversal*Math.min(22,span*.16,Math.sqrt(slack*span)*.55);
+    const shift=(p,by) => ({x:p.x+nx*by,y:p.y+ny*by});
+    const withTurn=(r,by) => {
+        if (!by) return r;
+        // Start turning beside the grip, not midway down a long run.
+        // The paired control shifts preserve the derivative at the join.
+        const early=.22*coaxial*reversal*smoothUnit(Math.abs(by)/7);
+        const first=shift({x:r.c1.x-dx*early,y:r.c1.y-dy*early},by);
+        const second=shift({x:r.c2.x+dx*early,y:r.c2.y+dy*early},by);
+        return Object.assign({},r,{c1:first,mid:shift(r.mid,by),c2:second,slackSide:sideHint});
+    };
+    const original=route;
+    route=withTurn(route,turn ? sideHint*Math.max(0,turn-bow*sideHint) : 0);
+    const measured = routeLength(route);
+    if (Math.abs(measured-length) <= .6) return route;
     if (measured > length) {
         // Near full reach, draw a taut cable rather than allowing its usual
         // end-handle loops to visually add length. Keep the exit directions.
         const mix = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
         const throat = (a,b,reach) => mix(a,b,Math.min(1,reach/Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y))));
-        const near = reach => ({
+        const near = reach => withTurn({
             a:route.a,c0:throat(route.a,route.c0,reach),c1:mix(route.a,route.b,1/3),
             mid:mix(route.a,route.b,.5),c2:mix(route.a,route.b,2/3),
-            c3:throat(route.b,route.c3,reach),b:route.b});
+            c3:throat(route.b,route.c3,reach),b:route.b},sideHint*turn);
         const minimum=.55;
         // Spend available slack on a short local departure before the rest
         // curves. Keep the old tiny throat only when the span is truly taut.
@@ -137,7 +165,20 @@ function drape(route, length, width, height, preferredSide = 0) {
         if (routeLength(tight) > length) {
             let lo=minimum, hi=reach;
             tight=near(lo);
-            if (routeLength(tight)>=length) return tight;
+            if (routeLength(tight)>=length) {
+                // At exact reach even the shallow side trip is unavailable.
+                // Preserve a continuous tangent, fitting the excursion to budget.
+                const line = {a:route.a,c0:throat(original.a,original.c0,lo),c1:mix(route.a,route.b,1/3),
+                    mid:mix(route.a,route.b,.5),c2:mix(route.a,route.b,2/3),
+                    c3:throat(original.b,original.c3,lo),b:route.b};
+                if (routeLength(line)>=length) return line;
+                let l=0,h=turn;
+                for (let i=0;i<7;i++) {
+                    const m=(l+h)/2, candidate=withTurn(line,sideHint*m);
+                    if (routeLength(candidate)>length) h=m; else l=m;
+                }
+                return withTurn(line,sideHint*l);
+            }
             for (let j=0;j<4;j++) {
                 const m=(lo+hi)/2, candidate=near(m);
                 if (routeLength(candidate)>length) hi=m;
@@ -146,7 +187,8 @@ function drape(route, length, width, height, preferredSide = 0) {
         }
         const at = fraction => {
             const pose = {};
-            for (const key of Object.keys(tight)) pose[key] = mix(tight[key],route[key],fraction);
+            for (const key of Object.keys(tight))
+                pose[key] = key === "slackSide" ? sideHint : mix(tight[key],route[key],fraction);
             return pose;
         };
         let lo=0, hi=1;
@@ -161,7 +203,7 @@ function drape(route, length, width, height, preferredSide = 0) {
         && ((route.mid.x < width/2) !== (x > 0)));
     // A continuous physical lay should not change sides as the chord crosses
     // the gravity heuristic. Existing callers can still request a fresh lay.
-    let side = preferredSide || (naturallyLeft ? -1 : 1);
+    let side = route.slackSide || preferredSide || (naturallyLeft ? -1 : 1);
     x *= side;
     y *= side;
     const room = v => {

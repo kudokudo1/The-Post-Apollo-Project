@@ -76,6 +76,19 @@ function next(previous) {
             rows: readerRows(), note: "Continue inspecting this reader or return to the previous explanation." };
     }
 }
+// User-facing help for a registered Prism subject. Do not offer invented
+// meanings for unregistered colors or loop by asking Soul about this guide.
+function soulGuide(page) {
+    if (!page) return null;
+    const text = {
+        context: "Prism explains the color cues documented for this surface. Use the explanation and any listed color roles to read this panel; it does not change playback or settings.",
+        reader: "This page explains Prism's own interface. Read its color roles as a key for the explanation screen, not as rules for every widget.",
+        palette: "This is the shared color vocabulary. A swatch is an example, not a universal meaning; use the description and the surface's context together.",
+        relationships: "This page shows how glow, fill, borders and labels can signal different things on the same control. Read them together instead of assigning one meaning to a hue.",
+        limits: "This page marks the boundary of the documented explanation. Absent definitions aren't proof of a color's purpose. Back returns to the exact Prism page."
+    }[page.key];
+    return text ? { key:"soul-guide", title:page.title, text:text, rows:[], note:page.note || "" } : null;
+}
 // Geometry in the single overflow viewport's coordinate space. Each child
 // receives the immediate parent's bounds, not the original widget's width.
 function childGeometry(span, left, center, level) {

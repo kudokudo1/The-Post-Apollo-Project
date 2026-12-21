@@ -3025,7 +3025,25 @@ PanelWindow {
             if (next >= 3) setContextTraySource(next);
         }
     }
-    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C", "SOUL", "TESSERACT", "PRISM", "OPTICAL"]
+    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C", "SOUL", "TESSERACT", "PRISM", "OPTICAL", "VISUALIZER"]
+    readonly property bool contextTrayVisualizer: contextTraySource === "VISUALIZER"
+    readonly property var contextTrayWavSelection: {
+        const port = rightSidePanel.item?.transport;
+        // No latest-take fallback or eject, playback, overlay or recording side effect.
+        const ref = port?.browserSelection || port?.selectedTake || "";
+        const identity = sideRecorderCapture.savedTakeIdentities?.[ref] || "";
+        if (!ref || !identity || String(port.take) !== ref || port.recording || port.captureBusy
+                || port.trashBusy || port.playing || port.replayPaused || port.scrubbing
+                || port.pendingPlayTake || !port.savedTakes.includes(ref)) return null;
+        return Object.freeze({ref,identity,caption:port.takeCaption(ref)});
+    }
+    MediaDeckTrayTakeVisualizer {
+        id: trayVisualizer
+        presented: deck.menuOpen && contextTrayMotion.ready && deck.contextTrayVisualizer
+            && !deck.contextTrayCompassOpen
+        takeFolder: sideRecorderCapture.takesDirectory
+        selectedTake: deck.contextTrayWavSelection
+    }
     readonly property bool contextTrayOpticalOnly: contextTraySource === "OPTICAL"
     property vector3d contextTraySoloGrade: Qt.vector3d(0,0,0)
     property vector3d contextTrayLinkedGrade: Qt.vector3d(0,0,0)
@@ -3058,7 +3076,7 @@ PanelWindow {
         contextTrayManualOpen = true;
         chrome.closeContextMenus();
         contextTraySourceIndex = index;
-        if (index < 3 || contextTrayOpticalOnly) contextTrayLastSignalIndex = index;
+        if (index < 3 || contextTrayOpticalOnly || contextTrayVisualizer) contextTrayLastSignalIndex = index;
         else chrome.openTrayTool(contextTraySource.toLowerCase());
     }
     function cycleContextTraySource() {
@@ -3187,7 +3205,7 @@ PanelWindow {
             if (deck.contextSoulShortcutQueued) {
                 deck.contextSoulShortcutQueued = false;
                 Qt.callLater(() => deck.setContextTraySource(3));
-            } else if (deck.contextTraySourceIndex >= 3) {
+            } else if (deck.contextTraySourceIndex >= 3 && !deck.contextTrayVisualizer) {
                 Qt.callLater(() => deck.setContextTraySource(deck.contextTraySourceIndex));
             }
             if (deck.contextTrayDetachQueued) {
@@ -13303,6 +13321,7 @@ PanelWindow {
             Accessible.role: Accessible.Button
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
                 ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video on the tray only."
+                : deck.contextTrayVisualizer ? "Saved PX-7 WAV visualizer."
                 : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal." : deck.contextTraySource + " tool.")
             Accessible.description: "Switch to the next source"
             Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
@@ -13343,6 +13362,10 @@ PanelWindow {
                     } else if (sourceMode === "OPTICAL") {
                         ctx.arc(7.5,7.5,5.2,0,Math.PI*2);
                         ctx.moveTo(9,7.5); ctx.arc(7.5,7.5,1.5,0,Math.PI*2);
+                    } else if (sourceMode === "VISUALIZER") {
+                        ctx.moveTo(1.6,7.5); ctx.lineTo(3.6,7.5); ctx.lineTo(4.8,4);
+                        ctx.lineTo(6.6,11); ctx.lineTo(8.2,3); ctx.lineTo(9.8,10);
+                        ctx.lineTo(11.4,7.5); ctx.lineTo(13.4,7.5);
                     } else if (sourceMode === "HDMI") {
                         ctx.moveTo(1.6,4.7); ctx.lineTo(13.4,4.7);
                         ctx.lineTo(13.4,9.0); ctx.lineTo(10.9,11.0);
@@ -13516,7 +13539,7 @@ PanelWindow {
             }
             HiFiScreenText {
                 anchors.fill: parent
-                visible: !tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting
+                visible: !deck.contextTrayVisualizer && !tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting
                     && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
@@ -13527,6 +13550,76 @@ PanelWindow {
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
+            }
+            Column {
+                objectName: "mediaDeckTrayVisualizerPage"
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 7 }
+                spacing: 3
+                visible: deck.contextTrayVisualizer && !deck.contextTrayCompassOpen
+                HiFiScreenText {
+                    width: parent.width
+                    text: "VISUALIZER / SAVED WAV"
+                    color: Colors.cyan
+                    font.pixelSize: 10
+                }
+                Canvas {
+                    width: parent.width
+                    height: Math.max(0, Math.min(90, contextTrayGlass.height - 96))
+                    visible: height > 8 && !!report
+                    readonly property var report: trayVisualizer.result
+                    onReportChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        if (!report) return;
+                        if (report.bands.length) {
+                            const step = width / report.bands.length;
+                            for (let i = 0; i < report.bands.length; ++i) {
+                                const level = (report.bands[i].dbfs + 72) / 72;
+                                const barHeight = Math.max(0, height - 3) * level;
+                                ctx.fillStyle = "#345e69";
+                                ctx.fillRect(i * step + 2,height - 1,Math.max(1,step - 4),1);
+                                ctx.fillStyle = Colors.cyan;
+                                ctx.fillRect(i * step + 2,height - 2 - barHeight,Math.max(1,step - 4),barHeight);
+                            }
+                            return;
+                        }
+                        const mid = height / 2, edge = mid - 1;
+                        ctx.strokeStyle = "#345e69";
+                        ctx.beginPath(); ctx.moveTo(0,mid); ctx.lineTo(width,mid); ctx.stroke();
+                        ctx.strokeStyle = Colors.cyan;
+                        ctx.lineWidth = Math.max(1, width / report.peaks.length * .68);
+                        ctx.beginPath();
+                        for (let i = 0; i < report.peaks.length; ++i) {
+                            const x = (i + .5) * width / report.peaks.length;
+                            ctx.moveTo(x,mid - edge * report.peaks[i][1] / 32768);
+                            ctx.lineTo(x,mid - edge * report.peaks[i][0] / 32768);
+                        }
+                        ctx.stroke();
+                    }
+                }
+                HiFiScreenText {
+                    width: parent.width
+                    text: trayVisualizer.notice || (trayVisualizer.result
+                        ? (trayVisualizer.result.bands.length ? "AVERAGED SPECTRUM / " : "WAVEFORM / ")
+                            + (trayVisualizer.result.frames / trayVisualizer.result.sampleRate).toFixed(1) + " S"
+                        : deck.contextTrayWavSelection?.caption || "SELECT AND STOP ONE PX-7 WAV")
+                    elide: Text.ElideRight
+                    color: Colors.white
+                    font.pixelSize: 8
+                }
+                ActionButton {
+                    objectName: "mediaDeckTrayAnalyzeSelectedWav"
+                    label: "ANALYZE SELECTED WAV"
+                    width: Math.min(parent.width, 117)
+                    height: 20
+                    labelPixelSize: 8; contentPadding: 2
+                    plasticMaterial: deck.plasticMaterial
+                    interactive: trayVisualizer.ready
+                    onTriggered: trayVisualizer.analyze()
+                }
             }
             Rectangle {
                 objectName: "mediaDeckTrayAudioOutputPage"

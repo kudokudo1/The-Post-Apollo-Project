@@ -43,6 +43,7 @@ Item {
     // or putting a key into the SOURCE lane on a shallow tray.
     readonly property int backDrop: Math.max(0, Math.min(24, Math.floor(height - 88)))
     readonly property int viewDrop: Math.round(backDrop * 17 / 24)
+    readonly property rect backSeat: Qt.rect(sizeLane + 54, 49 + backDrop, 36, 36)
     readonly property rect selectCapBounds: rectFor(selectKey, true)
     readonly property real sizeTrackRight: sizeTrack.x + sizeTrack.width
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
@@ -103,7 +104,9 @@ Item {
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
-        keyName:"B"; x: pad.sizeLane + 54; y: 49 + pad.backDrop; width: 36; height: width
+        keyName:"B"; width: 33; height: width
+        x: pad.backSeat.x + (pad.backSeat.width - width) / 2
+        y: pad.backSeat.y + (pad.backSeat.height - height) / 2
         label: BackLegend.glyph
         labelPixelSize: BackLegend.pixelSize(width)
         labelCenterOffsetX: BackLegend.opticalInsetX() - 2
@@ -141,7 +144,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 54; y: 6 + pad.viewDrop; width: 30; height: 40
+        keyName:"Y"; x: pad.sizeLane + 54; y: 9 + pad.viewDrop; width: 30; height: 40
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
@@ -240,7 +243,7 @@ Item {
         // Match the normal joystick dimensions and only reduce them at
         // narrower widths, where the added key depth needs breathing room.
         scale: Math.min(.70, (pad.height - pad.addedSizeTrackDepth) / height,
-            (pad.width - Math.max(backKey.x + backKey.width + 2,
+            (pad.width - Math.max(pad.backSeat.x + pad.backSeat.width + 2,
                 113 + Math.max(0, 204 - pad.width) * .55)) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale

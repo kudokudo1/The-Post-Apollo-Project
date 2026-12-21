@@ -145,9 +145,10 @@ Item {
         color: "#17151B"; border.color: "#66636F"; border.width: 0.8
         Behavior on x { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
     }
-    // Visible fasteners outside the cassette outline.
+    // Decorative exposed tray fasteners; the integrated Hi-Fi lid keeps
+    // a clean perimeter. Real locating posts and hinge hardware stay put.
     Repeater {
-        model: [{x:5,y:15},{x:270,y:15},{x:5,y:150},{x:270,y:150}]
+        model: transport.showsStandaloneTray ? [{x:5,y:15},{x:270,y:15},{x:5,y:150},{x:270,y:150}] : []
         delegate: Rectangle {
             required property var modelData
             x: modelData.x; y: modelData.y; width: 5; height: 5; radius: 3

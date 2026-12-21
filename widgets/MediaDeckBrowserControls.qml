@@ -86,20 +86,24 @@ Item {
     }
 
     readonly property bool hasQueue: typeof deckHost.toggleDeckQueue === "function"
+    readonly property bool weatherTune: !discovery && !!deckHost.weatherBrowserVisible
     readonly property bool queueMode: !discovery && !!deckHost.deckQueueOpen
     readonly property bool outputMode: !discovery && !!deckHost.hifiOutputOpen
     readonly property bool folderMode: !discovery && !!deckHost.libraryFoldersOpen
     readonly property var browserRows: discovery ? discovery.rows : outputMode ? (deckHost.hifiOutputRows || [])
         : queueMode ? (deckHost.deckQueueRows || [])
-        : folderMode ? (deckHost.libraryFolderRows || []) : deckHost.browseItems
+        : folderMode ? (deckHost.libraryFolderRows || [])
+        : weatherTune ? (deckHost.weatherTuneRows || []) : deckHost.browseItems
     readonly property int browserIndex: discovery ? discovery.selectedIndex : outputMode ? (deckHost.hifiOutputIndex ?? -1)
         : queueMode ? (deckHost.deckQueueIndex ?? -1)
-        : folderMode ? (deckHost.libraryFolderIndex ?? -1) : deckHost.browseIndex
+        : folderMode ? (deckHost.libraryFolderIndex ?? -1)
+        : weatherTune ? (deckHost.weatherTuneIndex ?? -1) : deckHost.browseIndex
     function highlightBrowserRow(index) {
         if (discovery) return discovery.highlight(index);
         if (outputMode) return !!deckHost.highlightHifiOutput?.(index);
         if (queueMode) return !!deckHost.highlightDeckQueue?.(index);
         if (folderMode) return !!deckHost.highlightLibraryFolder?.(index);
+        if (weatherTune) return !!deckHost.highlightWeatherStation?.(index);
         return deckHost.highlightRow(index);
     }
     readonly property bool localBrowser: !discovery && enabled && deckHost.transportMode === "mpd"
@@ -117,6 +121,7 @@ Item {
             || (letter === "A" && browserRows.length > 0 && typeof deckHost.highlightDeckQueue === "function"));
         if (folderMode) return enabled && (letter === "B"
             || ((letter === "A" || letter === "X") && browserRows.length > 0));
+        if (weatherTune) return enabled && !!deckHost.weatherTuneTicket?.(letter);
         if (!localBrowser) return false;
         if (combinedBrowserKeys && letter === "A")
             return !!deckHost.highlightedLoadCandidate && !controller.busy && !deckHost.pendingLoadController;
@@ -131,7 +136,7 @@ Item {
         }
     }
 
-    function activateFaceKey(letter) {
+    function activateFaceKey(letter, weatherPressTicket) {
         if (!canActivateFaceKey(letter)) return false;
         if (discovery) {
             if (letter === "B") return discovery.back();
@@ -151,6 +156,8 @@ Item {
             return true;
         }
         if (folderMode) return letter === "B" ? deckHost.backLibraryFolder() : deckHost.openLibraryFolderRow();
+        if (weatherTune) return deckHost.activateWeatherTune?.(letter,
+            weatherPressTicket === undefined ? deckHost.weatherTuneTicket(letter) : weatherPressTicket) === true;
         if (combinedBrowserKeys && letter === "A") return deckHost.selectAndLoadHighlighted();
         if (combinedBrowserKeys && letter === "X") {
             deckHost.selectHighlighted();
@@ -845,6 +852,12 @@ Item {
                         contentPadding: 3
                         available: bay.canActivateFaceKey(modelData.key)
                         activeFocusOnTab: available || activeFocus
+                        property bool weatherOnPress: false
+                        property var weatherPressTicket: null
+                        onPressedChanged: if (pressed) {
+                            weatherOnPress = bay.weatherTune;
+                            weatherPressTicket = weatherOnPress ? bay.deckHost.weatherTuneTicket(modelData.key) : null;
+                        }
                         onAvailableChanged: if (!available && activeFocus) focus = false
                         Accessible.role: Accessible.Button
                         Accessible.name: {
@@ -856,12 +869,18 @@ Item {
                                     X: "Remove queued station", Y: "Cycle queue view"})[key];
                             if (bay.folderMode)
                                 return key === "B" ? "Back from folder" : "Open highlighted folder row";
+                            if (bay.weatherTune) return key === "A" ? "Load selected Weather Radio station"
+                                : key === "X" ? "Select highlighted Weather Radio station" : modelData.name;
                             if (bay.combinedBrowserKeys && key === "A") return "Select and load highlighted item";
                             if (bay.combinedBrowserKeys && key === "X") return "Select highlighted item";
                             return modelData.name;
                         }
                         Accessible.onPressAction: bay.activateFaceKey(modelData.key)
-                        onClicked: bay.activateFaceKey(modelData.key)
+                        onClicked: {
+                            if (weatherOnPress !== bay.weatherTune) return;
+                            if (weatherOnPress) bay.activateFaceKey(modelData.key, weatherPressTicket);
+                            else bay.activateFaceKey(modelData.key);
+                        }
                         Keys.onPressed: event => {
                             if (event.modifiers !== Qt.NoModifier
                                 || ![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return;
@@ -948,16 +967,23 @@ Item {
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
                     - socketPaintRight + resultSlider.insetOuterOverhang
                 interactive: bay.enabled && (bay.discovery || bay.deckHost.transportMode === "mpd")
-                    && bay.browserRows.length > 0 && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode || !bay.controller.busy)
+                    && bay.browserRows.length > 0 && (bay.weatherTune || bay.discovery || bay.outputMode
+                        || bay.queueMode || bay.folderMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {
                     if (!interactive) return
+                    if (bay.weatherTune) {
+                        const delta = vertical || horizontal;
+                        if (delta) bay.highlightBrowserRow(bay.browserIndex + delta);
+                        return;
+                    }
                     if (vertical) bay.highlightBrowserRow(Math.max(0, bay.browserIndex + vertical))
                     if (bay.discovery) return;
                     if (horizontal && bay.queueMode) bay.deckHost.deckQueueViewZone = Math.max(0, Math.min(2, bay.deckHost.deckQueueViewZone + horizontal))
                     else if (horizontal && !bay.outputMode && !bay.folderMode) bay.deckHost.navigationZone = Math.max(0, Math.min(2, bay.deckHost.navigationZone + horizontal))
                 }
                 onRotated: function(steps) {
-                    if (interactive && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
+                    if (interactive && bay.weatherTune) bay.highlightBrowserRow(bay.browserIndex + steps);
+                    else if (interactive && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode)) bay.highlightBrowserRow(Math.max(0, Math.min(bay.browserRows.length - 1, bay.browserIndex + steps * 5)))
                     else if (interactive) bay.deckHost.tuneToGroup(Math.max(0, Math.min(bay.deckHost.tuningGroups.length - 1, bay.deckHost.tuningGroup + steps)))
                 }
                 onFlicked: function(x, y) {
@@ -968,7 +994,8 @@ Item {
                     }
                 }
                 onSelectionRequested: {
-                    if (interactive && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode)) bay.activateFaceKey("A");
+                    if (interactive && bay.weatherTune) bay.activateFaceKey("X");
+                    else if (interactive && (bay.discovery || bay.outputMode || bay.queueMode || bay.folderMode)) bay.activateFaceKey("A");
                     else if (interactive) bay.deckHost.selectHighlighted();
                 }
             }

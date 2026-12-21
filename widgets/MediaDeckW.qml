@@ -85,6 +85,23 @@ PanelWindow {
     signal weatherRadioOpenRequested()
     readonly property bool weatherBrowserVisible:
         transportMode === "mpd" && catalogSource === "weather-radio"
+    readonly property var weatherTuneRows: weatherRadioTransport?.stationRows ?? []
+    readonly property int weatherTuneIndex: weatherTuner.activeIndex
+    function highlightWeatherStation(index) {
+        return menuOpen && weatherBrowserVisible && weatherTuner.highlight(index);
+    }
+    function weatherTuneTicket(letter) {
+        if (!menuOpen || !weatherBrowserVisible || !weatherRadioTransport?.stationCommandsReady)
+            return null;
+        const row = weatherTuneRows[weatherTuneIndex];
+        if (!row || (letter !== "A" && letter !== "X")) return null;
+        if (letter === "A" && row.key !== weatherRadioTransport.selectedStationKey) return null;
+        return row.ticket;
+    }
+    function activateWeatherTune(letter, ticket) {
+        return !!ticket && ticket === weatherTuneTicket(letter)
+            && weatherRadioTransport.requestStation(letter === "X" ? "select" : "load", ticket);
+    }
     property bool passiveLibraryReturn: false
     function openWeatherRadio() {
         if (!menuOpen || !weatherBrowserVisible) return false;
@@ -2031,28 +2048,6 @@ PanelWindow {
 
     // Screen ink shares the ordinary Post Apollo hash glow. Keep the
     // texture source separate from the shadow, and retire it when hidden.
-    component MediaDeckWeatherRadioMode: Item {
-        id: panel
-        property var observation: null
-
-        Column {
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            spacing: 5
-            HiFiScreenText {
-                objectName: "mediaDeckWeatherRadioStatus"
-                width: parent.width
-                font.pixelSize: 10
-                elide: Text.ElideRight
-                color: panel.observation?.playing ? Colors.green : Colors.cyan
-                text: !panel.observation?.attached ? "WEATHER RADIO / START SEPARATE IN WEATHER"
-                    : "WEATHER RADIO / " + (panel.observation.state === "play" ? "PLAYING"
-                        : panel.observation.state === "pause" ? "PAUSED" : "READY")
-                        + (panel.observation.level === null ? "" : " / VOL " + panel.observation.level + "%")
-            }
-
-        }
-    }
-
     component HiFiScreenText: Item {
         id: screenLabel
 
@@ -11068,6 +11063,7 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     objectName: "mediaDeckDisplayTrack"
+                    visible: !deck.weatherBrowserVisible
                     anchors { top: parent.top; topMargin: 27; left: parent.left
                               right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
@@ -11084,6 +11080,7 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 HiFiScreenText {
+                    visible: !deck.weatherBrowserVisible
                     anchors { top: parent.top; topMargin: 49; left: parent.left
                               right: deck.hifiOutputOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: !deck.hifiOutputOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
@@ -11100,6 +11097,7 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     objectName: "mediaDeckResultsHeader"
+                    visible: !deck.weatherBrowserVisible
                     anchors { top: parent.top; topMargin: 71; left: parent.left
                               right: deck.hifiOutputOpen || deck.deckQueueOpen ? parent.right : hifiSetup.visible ? hifiSetup.left : empressAudioRail.visible ? empressAudioRail.left : parent.right
                               rightMargin: !deck.hifiOutputOpen && !deck.deckQueueOpen && (hifiSetup.visible || empressAudioRail.visible) ? 8 : 0 }
@@ -11162,13 +11160,16 @@ PanelWindow {
 
                 }
 
-                MediaDeckWeatherRadioMode {
+                MediaDeckWeatherTuner {
+                    id: weatherTuner
                     anchors {
-                        top: parent.top; topMargin: 91
+                        top: parent.top; topMargin: 22
                         left: parent.left; right: parent.right
-                        bottom: parent.bottom; bottomMargin: 26
+                        bottom: parent.bottom; bottomMargin: 1
                     }
                     visible: deck.weatherBrowserVisible
+                    rows: deck.weatherTuneRows
+                    selectedKey: deck.weatherRadioTransport?.selectedStationKey ?? ""
                     observation: deck.weatherRadioStatus
                 }
                 Flickable {
@@ -11311,6 +11312,7 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     objectName: "mediaDeckScreenSeekReadout"
+                    visible: !deck.weatherBrowserVisible
                     anchors { left: parent.left; right: parent.right; bottom: browserFooter.top }
                     height: 12
                     horizontalAlignment: Text.AlignHCenter
@@ -11321,6 +11323,7 @@ PanelWindow {
                 }
                 HiFiScreenText {
                     id: browserFooter
+                    visible: !deck.weatherBrowserVisible
                     objectName: "mediaDeckDeferredBrowserStatus"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     text: (deck.hifiOutputShortcutAvailable && !deck.hifiOutputOpen ? "ALT+O OUTPUT / " : "")
@@ -11570,7 +11573,7 @@ PanelWindow {
                     property bool shiftCandidate: false
                     property var heldArrows: ({})
                     readonly property bool arrowContext: deck.menuOpen && deck.transportMode === "mpd"
-                        && !deck.weatherBrowserVisible && !browserControls.searchEditing
+                        && !browserControls.searchEditing
                         && !ownedGain.sliderHasFocus && !seekBar.sliderHasFocus
                     readonly property bool windowFocused: Window.active
                     readonly property point arrowDirection: Qt.point(
@@ -11629,6 +11632,15 @@ PanelWindow {
                                 event.accepted = true;
                                 return;
                             }
+                        }
+                        if (deck.weatherBrowserVisible) {
+                            if (isArrow(event.key)) {
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                if (!event.isAutoRepeat) browserControls.activateFaceKey("X");
+                                event.accepted = true;
+                            }
+                            return;
                         }
                         if (deck.hifiOutputOpen) {
                             if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
@@ -12143,7 +12155,7 @@ PanelWindow {
                         visible: deck.transportMode === "mpd" && !deck.deckQueueOpen
                             && !deck.hifiOutputOpen && !deck.libraryFoldersOpen
                         height: streamFooter.implicitHeight
-                        text: deck.weatherBrowserVisible ? "WEATHER RADIO // LOAD A STATION IN WEATHER"
+                        text: deck.weatherBrowserVisible ? "TUNE / X SELECT / A LOAD / PLAY SEPARATELY"
                                                          : browserControls.combinedBrowserKeys ? "A SELECT + LOAD  /  X SELECT"
                                                                                          : "SELECT ≠ LOAD ≠ PLAY"
                         pixelSize: 10

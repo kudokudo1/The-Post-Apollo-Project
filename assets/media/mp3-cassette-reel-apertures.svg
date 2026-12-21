@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 165">
+  <!-- Subtractive mask: only the bores, never the reel rings or the label. -->
+  <circle cx="79" cy="72" r="7.75" fill="white"/>
+  <circle cx="181" cy="72" r="7.75" fill="white"/>
+</svg>

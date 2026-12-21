@@ -177,3 +177,15 @@ test('lid pivots outward from the fixed upper edge and only animates reels for o
     assert.match(bay,/playing: bay\.engaged/);
     assert.doesNotMatch(bay,/Process\s*\{|\.transport\(|Qt\.openUrlExternally/);
 });
+
+test('front reel apertures cut the entire paint stack at the physical spindle centers', () => {
+    const mask = read('assets/media/mp3-cassette-reel-apertures.svg');
+    const artwork = read('components/MediaCassetteArtwork.qml');
+    assert.match(mask,/viewBox="0 0 280 165"/);
+    assert.deepEqual(Array.from(mask.matchAll(/<circle cx="(\d+)" cy="(\d+)" r="([\d.]+)"/g),
+        ([,x,y,r]) => [+x,+y,+r]), [[79,72,7.75],[181,72,7.75]]);
+    assert.match(artwork,/source: cassette\.frontOn \? Qt\.resolvedUrl\("\.\.\/assets\/media\/mp3-cassette-reel-apertures\.svg"\)/);
+    assert.match(artwork,/GraphicsInfo.api !== GraphicsInfo.Software/);
+    assert.match(artwork,/layer\.effect: OpacityMask \{\s*maskSource: reelApertures\s*invert: true/);
+    assert.doesNotMatch(artwork,/MouseArea\s*\{|TapHandler\s*\{|containmentMask:/);
+});

@@ -13,7 +13,7 @@ Image {
     property double fileSizeBytes: -1
     readonly property string artworkName: Formats.artworkName(format)
     readonly property string spindleKind: Formats.spindleKind(format)
-    source: artworkName ? Qt.resolvedUrl(detailed
+    source: artworkName ? Qt.resolvedUrl(detailed || !Formats.hasMiniArtwork(artworkName)
         ? "../assets/media/" + artworkName + ".svg"
         : "../assets/icons/" + artworkName + "-mini.svg") : ""
     fillMode: Image.PreserveAspectFit

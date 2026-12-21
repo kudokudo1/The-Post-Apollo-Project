@@ -124,4 +124,5 @@ MediaCassetteDoor 1.0 MediaCassetteDoor.qml
 MediaCassetteBay 1.0 MediaCassetteBay.qml
 
 MediaFormatIcon 1.0 MediaFormatIcon.qml
+LocalFileMediaArtwork 1.0 LocalFileMediaArtwork.qml
 MediaDiscUndersideLip 1.0 MediaDiscUndersideLip.qml

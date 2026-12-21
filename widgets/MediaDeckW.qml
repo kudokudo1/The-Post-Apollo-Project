@@ -4012,6 +4012,59 @@ PanelWindow {
     property var opticalTransferOrigin: null
     property var opticalEjectStage: null
     readonly property var parkedOpticalReceipt: ejectedOpticalDisc.disc
+    function setOutShelfDvd(request) {
+        if (!request || typeof request.finish !== "function") return false;
+        if (shelfDvdInspect.running || !ejectedOpticalDisc.empty || tinyVideo.media?.path === request.path) {
+            request.finish(false,"AN OPTICAL DISC IS ALREADY OUT OR THIS DVD IS SEATED");
+            return false;
+        }
+        if (!screen || request.output !== screen) {
+            request.finish(false,"SHELF AND OPTICAL MUST SHARE AN OUTPUT");
+            return false;
+        }
+        if (!/^\//.test(request.path) || !Number.isSafeInteger(request.bytes) || request.bytes < 12
+                || !Number.isSafeInteger(request.modified) || !Number.isFinite(request.edge+request.top)) {
+            request.finish(false,"LOCAL MP4 UNAVAILABLE"); return false;
+        }
+        shelfDvdInspect.request = request;
+        shelfDvdInspect.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_choose_video.py"),
+            "--inspect-shelf",request.path,request.folder,String(request.bytes),String(request.modified)]);
+        return true;
+    }
+    Process {
+        id: shelfDvdInspect
+        property var request: null
+        stdout: StdioCollector { id: shelfDvdBytes }
+        onExited: code => {
+            const request = shelfDvdInspect.request;
+            shelfDvdInspect.request = null;
+            if (!request) return;
+            let media = null;
+            if (code === 0) { try { media = JSON.parse(shelfDvdBytes.text); } catch (_) {} }
+            if (!tinyVideo.valid(media) || media.path !== request.path) {
+                request.finish(false,"LOCAL MP4 UNAVAILABLE OR CHANGED"); return;
+            }
+            if (!ejectedOpticalDisc.empty || !screen || screen !== request.output || tinyVideo.media?.path === media.path) {
+                request.finish(false,"CLEAR THE OPTICAL DISC AREA"); return;
+            }
+            const d = physicalDiscFullDiameter;
+            if (!Number.isFinite(d) || d < 32 || d+8 > screen.width || d+8 > screen.height) {
+                request.finish(false,"NOT ENOUGH ROOM TO SET OUT A DVD"); return;
+            }
+            const spaceAboveShelf = request.top >= d + 16;
+            if (!spaceAboveShelf && request.edge < d + 16) {
+                request.finish(false,"MAKE ROOM BESIDE SHELF TO SET OUT DVD"); return;
+            }
+            const x = Math.max(4, Math.min(screen.width-d-4,
+                spaceAboveShelf ? request.edge+18 : request.edge-d-12));
+            const y = Math.max(4, Math.min(screen.height-d-4,
+                spaceAboveShelf ? request.top-d-12 : request.top+20));
+            const placed = ejectedOpticalDisc.launchOptical(Object.freeze({kind:"dvd",
+                name:media.name, fileSizeBytes:media.fileSizeBytes, video:Object.freeze(media)}),
+                {output:screen, diameter:d, fromX:x, toX:x, y:y});
+            request.finish(placed,placed ? "DRAG DVD TO OPTICAL" : "DVD COULD NOT BE SET OUT");
+        }
+    }
     function resetOpticalDiscPreview() {
         if (opticalTransferOrigin) opticalTransferOrigin.inDiscTransfer = false;
         opticalTransferOrigin = null;
@@ -4255,6 +4308,11 @@ PanelWindow {
         id: ejectedOpticalDisc
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
+        // Prime the output before Shelf or Optical produces a loose DVD.
+        // An empty disc mask stays click-through while this surface is warm.
+        screen: parkedOutput ?? output
+        visible: !!screen && (!!disc || !!mountGrip || shelfDvdInspect.running
+            || (deck.menuOpen && deck.opticalOpen))
         mounted: deck.opticalMountedGrip()
         mountedCutout: {
             const rect = opticalSpindle.scrubRect;

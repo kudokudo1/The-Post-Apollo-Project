@@ -1,14 +1,55 @@
 import QtQuick
 import QtQuick.Layouts
 import "../components"
+import "../components/MediaFormatArtwork.js" as Formats
 
-// S2: isolated presentation fixture. No filesystem access or file operations.
-// Preview records deliberately never leave this component.
+// Media-facing Shelf. The Files provider owns local enumeration only.
 Item {
     id: root
     objectName: "shelfExplorerLayout"
     property bool gridMode: true
-    property int selectedIndex: -1
+    property string selectedPath: ""
+    property bool dvdAvailable: false
+    property string dvdFeedback: ""
+    signal dvdRequested(var row)
+    readonly property bool canSetOutDvd: dvdAvailable && !scanning && !!selectedEntry
+        && /\.mp4$/i.test(selectedEntry.name)
+    required property var fileProvider
+    readonly property string currentPath: fileProvider.currentDir
+    readonly property string homePath: fileProvider.homeDir
+    readonly property bool scanning: fileProvider.scanLoading
+    readonly property var providerRows: !scanning && !fileProvider.scanError
+        && fileProvider.scanActiveDir === currentPath ? fileProvider.entries : []
+    readonly property var rows: providerRows.filter(row => !!Formats.supportedLocalMediaFormat(row))
+    readonly property var selectedEntry: rows.find(row => row.path === selectedPath) ?? null
+    property var knownMediaPlaces: []
+    readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces)
+    property var history: []
+    property int historyIndex: -1
+    onCurrentPathChanged: selectedPath = ""
+    onProviderRowsChanged: {
+        if (currentPath === homePath && !scanning && !fileProvider.scanError)
+            knownMediaPlaces = providerRows.filter(row => row.isDir && !row.isParent
+                && (row.name === "Music" || row.name === "Videos")
+                && row.path === homePath + "/" + row.name)
+                .map(row => ({name:row.name,path:row.path}));
+    }
+
+    function go(path, step) {
+        if (scanning || !path || path === currentPath
+                || !mediaPlaces.some(place => place.path === path)) return false;
+        if (step) historyIndex += step;
+        else {
+            history = (historyIndex < 0 ? [currentPath] : history.slice(0,historyIndex+1)).concat([path]);
+            historyIndex = history.length - 1;
+        }
+        compactPane = "explorer";
+        return fileProvider.enterDirectory({isDir:true,path:path});
+    }
+    function formatLabel(entry) {
+        const format = Formats.supportedLocalMediaFormat(entry);
+        return format ? (Formats.spindleKind(format) || format).toUpperCase() : "—";
+    }
     // Use the actual managed body, not screen size or requested window mode.
     readonly property bool compactLayout: width < 620 || height < 380
     readonly property bool narrowLayout: width < 420
@@ -27,17 +68,6 @@ Item {
     readonly property bool showPlaces: !compactLayout || compactPane === "places"
     readonly property bool showExplorer: !compactLayout || compactPane === "explorer"
     readonly property bool showDetails: !compactLayout || compactPane === "details"
-    readonly property var examples: [
-        {name:"Projects", kind:"Folder", glyph:"\uf07b", size:"—", tone:Colors.orange},
-        {name:"Personal", kind:"Folder", glyph:"\uf07b", size:"—", tone:Colors.orange},
-        {name:"Archive", kind:"Folder", glyph:"\uf07b", size:"—", tone:Colors.orange},
-        {name:"Notes.md", kind:"Text file", glyph:"\uf15c", size:"4 KiB", tone:Colors.cyan},
-        {name:"Design.svg", kind:"Vector image", glyph:"\uf03e", size:"24 KiB", tone:Colors.magenta},
-        {name:"Data.csv", kind:"Table", glyph:"\uf0ce", size:"8 KiB", tone:Colors.green}
-    ]
-    readonly property var selectedEntry: selectedIndex >= 0 && selectedIndex < examples.length
-        ? examples[selectedIndex] : null
-
     component Tool: ActionButton {
         implicitWidth: root.toolSize
         implicitHeight: root.toolHeight
@@ -194,9 +224,20 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: root.compactLayout ? 3 : 5
-                    HardwareKey { label: "←"; accentColor: Colors.red; accessibleLabel: "Back (not connected)" }
-                    HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward (not connected)" }
-                    HardwareKey { label: "↑"; accentColor: Colors.yellow; accessibleLabel: "Parent (not connected)" }
+                    HardwareKey { label: "←"; accentColor: Colors.red; accessibleLabel: "Back to previous media location"
+                        objectName: "shelfBack"
+                        available: !root.scanning && root.historyIndex > 0
+                            && root.mediaPlaces.some(p => p.path === root.history[root.historyIndex-1])
+                        onTriggered: root.go(root.history[root.historyIndex-1],-1) }
+                    HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward to next media location"
+                        objectName: "shelfForward"
+                        available: !root.scanning && root.historyIndex >= 0 && root.historyIndex+1 < root.history.length
+                            && root.mediaPlaces.some(p => p.path === root.history[root.historyIndex+1])
+                        onTriggered: root.go(root.history[root.historyIndex+1],1) }
+                    HardwareKey { label: "↑"; accentColor: Colors.yellow; accessibleLabel: "Parent media location"
+                        objectName: "shelfParent"
+                        available: !root.scanning && root.currentPath !== root.homePath
+                        onTriggered: root.go(root.homePath,0) }
                     // Passive single-line address display. Search donor is not yet confirmed.
                     Rectangle {
                         Layout.fillWidth: true
@@ -224,14 +265,18 @@ Item {
                         GohuText {
                             anchors.fill: parent
                             anchors.margins: 6
-                            text: "HOME / Documents /"
+                            text: root.currentPath
+                            textFormat: Text.PlainText
                             color: Colors.magenta
                             font.pixelSize: 11
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
                         }
                     }
-                    HardwareKey { label: "\uf002"; accentColor: Colors.cyan; accessibleLabel: "Search (not connected)" }
+                    HardwareKey { label: "↻"; accentColor: Colors.cyan; accessibleLabel: "Refresh current media location"
+                        objectName: "shelfRefresh"
+                        available: !root.scanning
+                        onTriggered: root.fileProvider.refreshBrowse() }
                 }
 
                 // Compact mode exposes every pane without squeezing three columns.
@@ -243,6 +288,7 @@ Item {
                         model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
                         delegate: HardwareKey {
                             required property var modelData
+                            objectName: "shelfPane_" + modelData.key
                             label: modelData.label
                             wide: true
                             accentColor: modelData.key === "details" ? Colors.magenta : Colors.cyan
@@ -286,30 +332,24 @@ Item {
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         clip: true
-                        model: ["Home","Desktop","Documents","Downloads","Pictures","Music","Videos","Trash"]
+                        model: root.mediaPlaces
                         delegate: Item {
-                            required property string modelData
+                            required property var modelData
                             width: placeList.width
                             height: root.compactLayout ? 21 : 24
-                            GohuText {
+                            ActionButton {
+                                objectName: "shelfPlace_" + modelData.name
                                 anchors.fill: parent
-                                anchors.leftMargin: 2
-                                text: "\uf07b  " + modelData
-                                color: modelData === "Documents" ? Colors.orange : Colors.white
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                                verticalAlignment: Text.AlignVCenter
+                                label: modelData.name
+                                selected: modelData.path === root.currentPath
+                                available: !root.scanning
+                                acceptedButtons: Qt.LeftButton
+                                onLeftClicked: {
+                                    if (modelData.path !== root.currentPath) root.go(modelData.path,0);
+                                    else root.compactPane = "explorer";
+                                }
                             }
                         }
-                    }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
-                    Heading { Layout.fillWidth: true; text: "DEVICES //" }
-                    GohuText {
-                        Layout.fillWidth: true
-                        text: "\uf0a0  Local disk"
-                        color: Colors.blue
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
                     }
                 }
             }
@@ -333,13 +373,13 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Heading { Layout.fillWidth: true; Layout.minimumWidth: 0; text: "DOCUMENTS //" }
+                        Heading { Layout.fillWidth: true; Layout.minimumWidth: 0; text: "MEDIA //" }
                         Tool {
                             idleFillColor: root.screenColor
                             label: "\uf03a"; accentColor: Colors.yellow
                             available: true
                             selected: !root.gridMode
-                            Accessible.name: "Preview list view"
+                            Accessible.name: "Media list view"
                             onLeftClicked: root.gridMode = false
                         }
                         Tool {
@@ -347,23 +387,23 @@ Item {
                             label: "\uf00a"; accentColor: Colors.cyan
                             available: true
                             selected: root.gridMode
-                            Accessible.name: "Preview grid view"
+                            Accessible.name: "Media grid view"
                             onLeftClicked: root.gridMode = true
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                     GridView {
                         id: files
-                        objectName: "shelfPreviewEntries"
+                        objectName: "shelfMediaEntries"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        model: root.examples
+                        model: root.rows
                         cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
                         cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
-                        currentIndex: root.selectedIndex
+                        currentIndex: root.rows.findIndex(row => row.path === root.selectedPath)
                         interactive: true
                         delegate: ActionButton {
                             id: entryButton
@@ -372,25 +412,23 @@ Item {
                             width: Math.max(0, files.cellWidth - 3)
                             height: files.cellHeight - 3
                             normalFace: true
-                            accentColor: modelData.tone
+                            objectName: "shelfMedia_" + index
+                            accentColor: Colors.cyan
                             idleFillColor: root.screenColor
-                            selected: root.selectedIndex === index
+                            selected: root.selectedPath === modelData.path
                             contentGlowEnabled: false
                             softGlowEnabled: false
                             wideGlowEnabled: false
                             acceptedButtons: Qt.LeftButton
-                            Accessible.name: "Preview " + modelData.name
-                            onLeftClicked: root.selectedIndex = index
-                            GohuText {
-                                x: root.gridMode ? 0 : 5
-                                y: root.gridMode ? 6 : 0
-                                width: root.gridMode ? parent.width : 22
-                                height: root.gridMode ? (root.compactLayout ? 29 : 38) : parent.height
-                                text: modelData.glyph
-                                color: entryButton.pressed ? Colors.black : modelData.tone
-                                font.pixelSize: root.gridMode ? (root.compactLayout ? 23 : 28) : 16
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                            Accessible.name: "Inspect media " + modelData.name
+                            onLeftClicked: if (root.rows.some(row => row.path === modelData.path && row.id === modelData.id))
+                                root.selectedPath = modelData.path
+                            LocalFileMediaArtwork {
+                                x: root.gridMode ? (parent.width-width)/2 : 5
+                                y: root.gridMode ? 6 : (parent.height-height)/2
+                                width: root.gridMode ? (root.compactLayout ? 29 : 38) : 22
+                                height: width
+                                fileRecord: modelData
                             }
                             GohuText {
                                 x: root.gridMode ? 3 : 32
@@ -398,7 +436,8 @@ Item {
                                 width: Math.max(0, parent.width - x - 3)
                                 height: root.gridMode ? (root.compactLayout ? 19 : 22) : parent.height
                                 text: modelData.name
-                                color: root.selectedIndex === index ? Colors.black : Colors.white
+                                textFormat: Text.PlainText
+                                color: entryButton.selected ? Colors.black : Colors.white
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                                 horizontalAlignment: root.gridMode ? Text.AlignHCenter : Text.AlignLeft
@@ -436,28 +475,30 @@ Item {
                         spacing: root.compactLayout ? 3 : 5
                         Heading { Layout.fillWidth: true; text: "DETAILS //" }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
-                        GohuText {
-                            visible: !root.shortLayout
+                        Item {
+                            visible: !root.shortLayout && !!root.selectedEntry
                             Layout.fillWidth: true
                             Layout.preferredHeight: root.compactLayout ? 38 : 52
-                            text: root.selectedEntry ? root.selectedEntry.glyph : "\uf15b"
-                            color: root.selectedEntry ? root.selectedEntry.tone : Colors.blue
-                            font.pixelSize: 35
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
+                            LocalFileMediaArtwork {
+                                anchors.centerIn: parent
+                                height: parent.height
+                                width: height
+                                fileRecord: root.selectedEntry
+                            }
                         }
                         GohuText {
                             Layout.fillWidth: true
-                            text: root.selectedEntry ? root.selectedEntry.name : "Select a sample"
+                            text: root.selectedEntry ? root.selectedEntry.name : "Select media"
+                            textFormat: Text.PlainText
                             color: Colors.white
                             font.pixelSize: 11
                             wrapMode: Text.WrapAnywhere
                         }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                         Repeater {
-                            model: [{label:"TYPE", value:root.selectedEntry ? root.selectedEntry.kind : "—"},
-                                    {label:"SIZE", value:root.selectedEntry ? root.selectedEntry.size : "—"},
-                                    {label:"PERMISSIONS", value:"Not inspected"}]
+                            model: [{label:"FORMAT", value:root.formatLabel(root.selectedEntry)},
+                                    {label:"SIZE", value:root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
+                                    {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
                             delegate: ColumnLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
@@ -488,24 +529,26 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    HardwareKey { label: "+"; accentColor: Colors.green; accessibleLabel: "Create (not connected)" }
-                    HardwareKey { label: "\uf0c5"; accentColor: Colors.cyan; accessibleLabel: "Copy (not connected)" }
-                    HardwareKey { label: "\uf0c4"; accentColor: Colors.yellow; accessibleLabel: "Cut (not connected)" }
-                    HardwareKey { label: "\uf0ea"; accentColor: Colors.green; accessibleLabel: "Paste (not connected)" }
-                    HardwareKey { label: "\uf040"; accentColor: Colors.yellow; accessibleLabel: "Rename (not connected)" }
+                    HardwareKey {
+                        objectName: "shelfSetOutDvd"; label: "SET OUT DVD"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: "Set the selected MP4 out as a DVD to drag onto Optical"
+                        available: root.canSetOutDvd
+                        onTriggered: root.dvdRequested(root.selectedEntry)
+                    }
                     EngravedStatus {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         visible: !root.narrowLayout
-                        text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
+                        text: root.scanning ? "READING LOCATION" : root.fileProvider.scanError ? "LOCATION COULD NOT BE READ"
+                            : root.dvdFeedback || (root.rows.length + " MEDIA ITEMS")
                     }
-                    HardwareKey { label: "\uf1f8"; accentColor: Colors.red; accessibleLabel: "Trash (not connected)" }
                     Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                 }
                 EngravedStatus {
                     visible: root.narrowLayout
                     Layout.fillWidth: true
-                    text: "PREVIEW // " + root.examples.length + " SAMPLE ITEMS"
+                    text: root.scanning ? "READING LOCATION" : root.fileProvider.scanError ? "LOCATION COULD NOT BE READ"
+                            : root.dvdFeedback || (root.rows.length + " MEDIA ITEMS")
                     alignment: Text.AlignLeft
                 }
             }

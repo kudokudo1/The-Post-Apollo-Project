@@ -2585,6 +2585,7 @@ PanelWindow {
     // The file window is independent of the shared tray/Shelf launch panel.
     ShelfW {
         id: shelfWindow
+        onShelfDvdRequested: request => sharedMediaDock.setOutShelfDvd(request)
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: shelfWindow

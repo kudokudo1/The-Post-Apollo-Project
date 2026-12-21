@@ -22,6 +22,20 @@ function artworkName(format) {
     if (format === "opus") return "opus-apollo-record";
     return "";
 }
+// The checked-in mini artwork inventory is independent of format support.
+function hasMiniArtwork(name) {
+    return ["mp3-apollo-disc","flac-apollo-disc","wav-apollo-disc","ogg-apollo-disc",
+            "mp4-apollo-disc","bluray-apollo-disc","aac-apollo-minidisc","opus-apollo-record"].includes(name);
+}
+
+// Unsigned-looking media art isn't a valid file type authority. Only
+// regular, non-executable rows from the existing local listing get art.
+function supportedLocalMediaFormat(row) {
+    const bits = String(row?.permissions ?? "");
+    if (row?._fileRecord !== true || row.kind !== "f" || row.isDir || row.isParent
+            || bits.length < 10 || /[xst]/.test(bits[3]+bits[6]+bits[9])) return "";
+    return formatFor(row.name);
+}
 function spindleKind(format) {
     switch (format) {
     case "wav": return "mini-cd";

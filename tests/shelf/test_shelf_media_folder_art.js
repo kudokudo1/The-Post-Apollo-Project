@@ -1,0 +1,19 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const source=fs.readFileSync("widgets/ShelfExplorerLayout.qml","utf8");
+const predicate=source.match(/property bool mediaFolderCassette:\s*([\s\S]+?)\n\s*LocalFileMediaArtwork/)[1];
+const folder={kind:"d",isDir:true,isParent:false};
+function matches(filesView,modelData) {
+    return vm.runInNewContext(predicate,{root:{filesView},modelData});
+}
+assert.equal(matches(false,folder),true);
+assert.equal(matches(true,folder),false);
+assert.equal(matches(false,{...folder,isParent:true}),false);
+assert.equal(matches(false,{...folder,kind:"l"}),false);
+assert.equal(matches(false,{kind:"f",isDir:false}),false);
+assert.match(source,/active:entryButton\.mediaFolderCassette\s+sourceComponent:MediaCassetteIcon\s*\{\s*cassettePalette:"apollo"\s+detailed:false\s+Accessible\.ignored:true/);
+assert.match(source,/visible: !entryButton\.mediaFolderCassette\s+&& \(root\.filesView \|\| modelData\.isDir\)/);
+assert.match(fs.readFileSync("components/MediaCassetteIcon.qml","utf8"),/assets\/icons\/mp3-.*paletteName.*-mini\.svg/);
+assert.match(fs.readFileSync("assets/icons/mp3-apollo-mini.svg","utf8"),/viewBox="0 0 32 32"/);
+console.log("SHELF_MEDIA_FOLDER_ART_PASS");

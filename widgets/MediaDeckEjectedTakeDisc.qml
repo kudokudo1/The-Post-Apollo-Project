@@ -32,6 +32,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+    property string ejectPile: ""
+    property point ejectPileMouth
+    property bool pilePickable: true
     property bool inDiscTransfer: false
     property point discGrabOffset
     property real downwardMouthY: 0
@@ -40,13 +43,21 @@ PanelWindow {
     readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
             discFall.running ? discFall.to : token.y,token.width,token.height)
-    function planFall(exitPoint,d) {
+    function planFall(exitPoint,d, pileCenter = null) {
         if (!output || !exitPoint || ![exitPoint.x,exitPoint.y,d].every(Number.isFinite)
                 || d < 32 || d > output.width-16 || d > output.height-16) return null;
         const x=Math.round(Math.max(4,Math.min(output.width-d-4,exitPoint.x-d/2)));
         const baseY=Math.max(4,Math.min(output.height-d-4,Math.round(exitPoint.y+2)));
         const space=Math.max(0,output.height-baseY-4);
         const y=Math.min(output.height-d-4,baseY+Math.min(22,(space-d)*.7));
+        if (pileCenter) {
+            // Place every diameter around the first disc's center. Reject
+            // a destination that cannot preserve that center and clearance.
+            const left=pileCenter.x-d/2, top=pileCenter.y-d/2;
+            if (![left,top].every(Number.isFinite) || left<4 || left+d>output.width-4
+                    || top<exitPoint.y || top+d>output.height-4) return null;
+            return {rect:Qt.rect(left,top,d,d),baseY};
+        }
         return { rect:Qt.rect(x,y,d,d), baseY };
     }
     signal startLift(string ticket)
@@ -58,17 +69,17 @@ PanelWindow {
         inDiscTransfer = false;
     }
 
-    function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "") {
+    function launch(kind, ref, artwork, number, caption, exitPoint, requestedDiameter, identity = "", pileCenter = null) {
         if (!["take","mini-cdr","data-cdr","voice-o-graph"].includes(kind)
                 || (kind === "take" && !/^file:\/\/\/[^?#\u0000-\u001f]+\.wav$/i.test(ref)))
             return false;
         return launchRecorderReceipt(Object.freeze({kind,ref:kind==="take" ? ref : "",
-            artwork,number,caption,identity,diameter:requestedDiameter}),exitPoint);
+            artwork,number,caption,identity,diameter:requestedDiameter}),exitPoint,pileCenter);
     }
 
-    function launchRecorderReceipt(receipt,exitPoint) {
+    function launchRecorderReceipt(receipt,exitPoint,pileCenter = null) {
         if (!empty || !receipt) return false;
-        const d=receipt.diameter, plan=planFall(exitPoint,d);
+        const d=receipt.diameter, plan=planFall(exitPoint,d,pileCenter);
         if (!plan) return false;
         discFall.stop();
         parkedOutput=output;
@@ -191,7 +202,7 @@ PanelWindow {
         readonly property rect face: forMount ? (layer.mountGrip?.rect ?? Qt.rect(0,0,0,0))
             : Qt.rect(token.x,token.y,token.width,token.height)
         readonly property bool enabledForFace: layer.visible && (forMount ? !!layer.mountGrip
-            : !!layer.disc && (!layer.inDiscTransfer || discGrip.pressed))
+            : !!layer.disc && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed))
         x: Math.ceil(face.x + face.width*(.5-half))
         y: Math.max(Math.ceil(face.y+face.height*topFraction),forMount ? 0 : Math.ceil(layer.downwardMouthY))
         width: enabledForFace ? Math.floor(face.width*(2*half)) : 0
@@ -333,6 +344,7 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
+            enabled: layer.pilePickable || pressed
             property bool draggedDisc: false
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -357,7 +369,10 @@ PanelWindow {
                 if (!(pressedButtons & Qt.LeftButton)) return;
                 const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
                 draggedDisc=draggedDisc || drag.active;
-                if (draggedDisc) layer.discMoved(layer.disc,point);
+                if (draggedDisc) {
+                    layer.ejectPile="";
+                    layer.discMoved(layer.disc,point);
+                }
             }
             onReleased: mouse => {
                 if (mouse.button !== Qt.LeftButton) return;

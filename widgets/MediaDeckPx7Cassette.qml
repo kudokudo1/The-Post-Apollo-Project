@@ -6,6 +6,15 @@ Item {
     required property string libraryFolder
     required property real bayFitScale
     property bool accessReady: true
+    property bool transferred: false
+    property bool transferGrab: false
+    property rect projection: Qt.rect(0,0,0,0)
+    property bool projectionActive: false
+    property bool projectionAtMouth: false
+    property real startX: 0
+    signal takeAway(point pointer, point tapeOrigin)
+    signal moveAway(point pointer)
+    signal finishAway()
     property real connectorOffset: 0
     readonly property int connectorWidth: 46
     readonly property int connectorHeight: 3
@@ -19,18 +28,30 @@ Item {
     property int looseGap: 10
     readonly property real tapeHeight: sourceBounds.height * bayFitScale
     readonly property real tapeWidth: sourceBounds.width * bayFitScale
-    readonly property real popLip: Math.max(14,tapeHeight * .22)
+    readonly property real mouthCover: 4  // front rail's visible overlap below the case
+    // The print's bottom trapezoid starts at y=121.5 and ends at
+    // the front outline's base. Keep the complete grip beyond the rail.
+    readonly property real seatedLip: (sourceBounds.y+sourceBounds.height-121.5)*bayFitScale
+    readonly property real popLip: Math.max(seatedLip+mouthCover+10,tapeHeight*.43)
     readonly property real catchDepth: looseGap + tapeHeight - popLip
-    readonly property real seatDepth: looseGap + tapeHeight - 7
+    readonly property real seatDepth: looseGap + tapeHeight - (seatedLip+mouthCover)
     readonly property real catchTolerance: Math.min(9,Math.max(5,tapeHeight * .06))
     readonly property bool available: libraryFolder !== "" || folder !== ""
     readonly property string representedFolder: folder || libraryFolder
-    readonly property rect grip: Qt.rect(tape.x, Math.max(0,tape.y), tape.width,
-        Math.max(0,Math.min(height,tape.y + tape.height) - Math.max(0,tape.y)))
+    readonly property rect grip: Qt.rect(tape.x, Math.max(mouthCover,tape.y), tape.width,
+        Math.max(0,Math.min(height,tape.y + tape.height) - Math.max(mouthCover,tape.y)))
     width: tapeWidth
     height: looseGap + tapeHeight
     visible: available
-    clip: true
+    clip: false
+
+    function acceptReturned(expected) {
+        if (!transferred || !expected || expected.folder !== folder) return false;
+        transferred = false;
+        transferGrab = false;
+        place(seatDepth,2);
+        return true;
+    }
 
     function place(depth, state) {
         insertion = depth;
@@ -42,7 +63,7 @@ Item {
     // along the case seam, without giving the mechanism a larger port block.
     Rectangle {
         x: 0; width: parent.width; height: 1
-        color: slot.snapPreview ? "#bb579f" : "#100b15"
+        color: slot.snapPreview || slot.projectionAtMouth ? "#bb579f" : "#100b15"
     }
     Rectangle {
         x: slot.connectorOffset; width: slot.connectorWidth; height: slot.connectorHeight; radius: 1
@@ -52,9 +73,12 @@ Item {
     Item {
         id: tape
         objectName: "mediaDeckPx7FolderCassette"
-        x: 0; width: slot.tapeWidth; height: slot.tapeHeight
-        visible: slot.accessReady
-        y: slot.looseGap - slot.insertion
+        x: slot.projectionActive ? slot.projection.x : 0
+        width: slot.projectionActive ? slot.projection.width : slot.tapeWidth
+        height: slot.projectionActive ? slot.projection.height : slot.tapeHeight
+        visible: slot.transferGrab || slot.projectionActive || (slot.accessReady && !slot.transferred)
+        opacity: slot.transferred && !slot.projectionActive ? 0 : 1
+        y: slot.projectionActive ? slot.projection.y : slot.looseGap - slot.insertion
         Accessible.name: slot.stage === 2 ? "Seated folder cassette. Right-click to eject."
             : slot.stage === 1 ? "Ejected folder cassette. Slide up and release to seat."
             : "Slide the current Library folder cassette up into PX-7."
@@ -71,42 +95,50 @@ Item {
             mediaIdentity: slot.representedFolder
             playing: false
         }
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            preventStealing: true
-            cursorShape: pressed ? Qt.ClosedHandCursor
-                : slot.stage === 2 ? Qt.PointingHandCursor : Qt.OpenHandCursor
-            onPressed: mouse => {
-                if (mouse.button === Qt.RightButton) return;
-                slot.startY = mapToItem(slot,mouse.x,mouse.y).y;
-                slot.startInsertion = slot.insertion;
-                if (!slot.folder) slot.folder = slot.libraryFolder;
-            }
-            onPositionChanged: mouse => {
-                if (!(pressedButtons & Qt.LeftButton) || slot.stage === 2) return;
-                const p = mapToItem(slot,mouse.x,mouse.y);
-                const travel = slot.startY - p.y;
-                const depth = slot.startInsertion + travel;
-                slot.snapPreview = depth >= slot.catchDepth - slot.catchTolerance && travel >= 4
-                    && p.x >= 1 && p.x <= slot.width - 1;
-                slot.insertion = Math.max(0,Math.min(slot.catchDepth,depth));
-            }
-            onReleased: mouse => {
-                if (mouse.button === Qt.RightButton) {
-                    if (slot.stage === 2) slot.place(slot.catchDepth,1);
-                    return;
-                }
-                if (slot.stage === 2) return;
-                const p = mapToItem(slot,mouse.x,mouse.y);
-                const travel = slot.startY - p.y;
-                if (slot.startInsertion + travel >= slot.catchDepth - slot.catchTolerance && travel >= 4
-                        && p.x >= 1 && p.x <= slot.width - 1)
-                    slot.place(slot.seatDepth,2);
-                else slot.place(0,0);
-            }
-            onCanceled: slot.place(slot.stage === 2 ? slot.seatDepth
-                : slot.stage === 1 ? slot.catchDepth : 0,slot.stage)
+    }
+
+    function pressAt(p,button) {
+        if (button !== Qt.LeftButton) return;
+        startX = p.x;
+        startY = p.y;
+        startInsertion = insertion;
+        if (!folder) folder = libraryFolder;
+    }
+    function moveAt(p) {
+        if (stage === 2) return;
+        if (transferGrab) { moveAway(p); return; }
+        const travel = startY - p.y;
+        if (travel < -12 || Math.abs(p.x-startX) > 24) {
+            takeAway(p,Qt.point(tape.x,tape.y));
+            return;
         }
+        const depth = startInsertion + travel;
+        snapPreview = depth >= catchDepth - catchTolerance && travel >= 4
+            && p.x >= 1 && p.x <= width - 1;
+        insertion = Math.max(0,Math.min(catchDepth,depth));
+    }
+    function releaseAt(p,button) {
+        if (button === Qt.RightButton) {
+            if (stage === 2) place(catchDepth,1);
+            return;
+        }
+        if (stage === 2) return;
+        if (transferGrab) {
+            moveAway(p);
+            transferGrab = false;
+            finishAway();
+            return;
+        }
+        const travel = startY - p.y;
+        if (startInsertion + travel >= catchDepth - catchTolerance && travel >= 4
+                && p.x >= 1 && p.x <= width - 1)
+            place(seatDepth,2);
+        else place(0,0);
+    }
+    function cancelGrab() {
+        if (transferGrab) {
+            transferGrab = false;
+            finishAway();
+        } else place(stage === 2 ? seatDepth : stage === 1 ? catchDepth : 0,stage);
     }
 }

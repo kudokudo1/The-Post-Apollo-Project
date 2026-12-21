@@ -1,0 +1,172 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "../components"
+
+PanelWindow {
+    id: window
+    objectName: "mediaDeckLooseCassette"
+    property var token: null
+    property var output: null
+    property var parkedOutput: null
+    property bool warm: false
+    property rect mountedGrip: Qt.rect(0,0,0,0)
+    property rect heldGrip: Qt.rect(0,0,0,0)
+    signal mountedPressed(point pointer, int button)
+    signal mountedMoved(point pointer)
+    signal mountedReleased(point pointer, int button)
+    signal mountedCanceled()
+    readonly property rect effectiveMountedGrip: heldGrip.width > 0 ? heldGrip : mountedGrip
+    property point position: Qt.point(0,0)
+    property point offset: Qt.point(0,0)
+    property bool transferring: false
+    property bool mountedProjection: false
+    property bool acceptsSeat: false
+    readonly property rect pose: Qt.rect(position.x,position.y,token?.width ?? 0,token?.height ?? 0)
+    // Creating a new layer surface during a Wayland press can drop the
+    // opener's implicit grab. Keep this empty-masked surface already mapped
+    // while the slot can initiate a pull; a parked token keeps it alive.
+    screen: parkedOutput ?? output
+    visible: !!(parkedOutput ?? output) && (warm || !!token)
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+    focusable: false
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    signal poseDragged()
+    signal poseReleased()
+
+    function takeOut(payload, anchor, pointer) {
+        if (token || !output || !payload?.folder || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
+                || payload.width > output.width || payload.height > output.height) return false;
+        parkedOutput = output;
+        token = Object.freeze(payload);
+        position = anchor;
+        offset = Qt.point(pointer.x-anchor.x,pointer.y-anchor.y);
+        transferring = true;
+        poseDragged();
+        return true;
+    }
+    function move(pointer) {
+        if (!token || !parkedOutput || ![pointer.x,pointer.y].every(Number.isFinite)) return;
+        const w=parkedOutput.width-token.width, h=parkedOutput.height-token.height;
+        position = Qt.point(Math.max(0,Math.min(w,pointer.x-offset.x)),
+                            Math.max(0,Math.min(h,pointer.y-offset.y)));
+        poseDragged();
+    }
+    function finish() {
+        if (!token) return;
+        transferring = false;
+        poseReleased();
+    }
+    function retire(expected) {
+        if (token !== expected) return false;
+        token = null;
+        acceptsSeat = mountedProjection = false;
+        return true;
+    }
+
+    // The source pointer retains its native grab until release; this mask
+    // only belongs to the parked copy or that window's own active grab.
+    component TapeBand: Region {
+        required property real bandY
+        required property real bandHeight
+        property real inset: 0
+        x: Math.ceil(window.pose.x+inset)
+        y: Math.floor(window.pose.y+bandY)
+        width: !window.transferring && (!window.mountedProjection || grip.pressed)
+            ? Math.max(0,Math.floor(window.pose.width-2*inset)) : 0
+        height: width > 0 ? Math.ceil(bandHeight) : 0
+        intersection: Intersection.Combine
+    }
+    component TapeCutout: Region {
+        required property real originX
+        required property real originY
+        required property real span
+        required property real rise
+        x: Math.ceil(window.pose.x+originX*(window.token?.scale ?? 0))
+        y: Math.ceil(window.pose.y+originY*(window.token?.scale ?? 0))
+        width: window.token ? Math.floor(span*window.token.scale) : 0
+        height: window.token ? Math.floor(rise*window.token.scale) : 0
+        intersection: Intersection.Subtract
+    }
+    mask: Region {
+        Region {
+            x: Math.floor(window.effectiveMountedGrip.x)
+            y: Math.floor(window.effectiveMountedGrip.y)
+            width: Math.ceil(window.effectiveMountedGrip.width)
+            height: Math.ceil(window.effectiveMountedGrip.height)
+            intersection: Intersection.Combine
+        }
+        TapeBand { bandY: 0; bandHeight: 4; inset: 5 }
+        TapeBand { bandY: 4; bandHeight: Math.max(0,window.pose.height-8); inset: .75 }
+        TapeBand { bandY: Math.max(0,window.pose.height-4); bandHeight: 4; inset: 5 }
+        TapeCutout { originX: 54; originY: 122; span: 4; rise: 4 }
+        TapeCutout { originX: 168; originY: 122; span: 4; rise: 4 }
+        TapeCutout { originX: 77; originY: 119; span: 6; rise: 6 }
+        TapeCutout { originX: 143; originY: 119; span: 6; rise: 6 }
+    }
+
+    MouseArea {
+        id: mountedPointer
+        x: window.effectiveMountedGrip.x; y: window.effectiveMountedGrip.y
+        width: window.effectiveMountedGrip.width; height: window.effectiveMountedGrip.height
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        preventStealing: true
+        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        Accessible.name: "PX-7 cassette. Pull to remove, slide in to seat, or right-click to pop."
+        onPressed: mouse => {
+            window.heldGrip = window.mountedGrip;
+            window.mountedPressed(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
+        }
+        onPositionChanged: mouse => {
+            if (pressedButtons & Qt.LeftButton)
+                window.mountedMoved(mapToItem(window.contentItem,mouse.x,mouse.y));
+        }
+        onReleased: mouse => {
+            window.mountedReleased(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
+            window.heldGrip = Qt.rect(0,0,0,0);
+        }
+        onCanceled: {
+            window.mountedCanceled();
+            window.heldGrip = Qt.rect(0,0,0,0);
+        }
+    }
+
+    Item {
+        id: article
+        objectName: "mediaDeckLooseCassetteArticle"
+        x: window.pose.x; y: window.pose.y
+        width: window.pose.width; height: window.pose.height
+        opacity: window.mountedProjection ? 0 : 1
+        MediaCassetteArtwork {
+            x: -frontPaintBounds.x*(window.token?.scale ?? 0)
+            y: -frontPaintBounds.y*(window.token?.scale ?? 0)
+            width: implicitWidth*(window.token?.scale ?? 0)
+            height: implicitHeight*(window.token?.scale ?? 0)
+            frontOn: true
+            cassettePalette: "apollo"
+            mediaIdentity: window.token?.folder ?? ""
+        }
+        MouseArea {
+            id: grip
+            anchors.fill: parent
+            enabled: !window.transferring
+            acceptedButtons: Qt.LeftButton
+            preventStealing: true
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            Accessible.name: "Move the loose PX-7 cassette"
+            Accessible.description: window.token?.folder ?? ""
+            onPressed: mouse => { window.offset = Qt.point(mouse.x,mouse.y); }
+            onPositionChanged: mouse => {
+                if (pressed) window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
+            }
+            onReleased: mouse => {
+                window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
+                window.finish();
+            }
+            onCanceled: window.finish()
+        }
+    }
+}

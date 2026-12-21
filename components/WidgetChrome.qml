@@ -15,6 +15,7 @@ Item {
     // A widget can house its existing context surfaces in a separate piece
     // of its own chassis. Do not change their function or their owner.
     property Item contextualMenuHost: null
+    property bool contextualBackOwnsClose: false
     property Item contextualControlsHost: null
     readonly property bool contextualSoulOpen: soul.informationOpen
     readonly property Item contextualNavigationPage: currentContextMenu?.trayActiveSurface ?? null
@@ -447,6 +448,7 @@ Item {
             parent: root.contextualMenuHost || root
             objectName: "managedSoulInformation"
             embeddedViewport: !!root.contextualMenuHost
+            trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
             trayLocalScroller: informationScroll
             open: soul.informationOpen
             contextActive: root.contextActive && !root.tesseractOpen
@@ -485,6 +487,7 @@ Item {
             parent: root.contextualMenuHost || root
             objectName: "managedPrismInformation"
             embeddedViewport: !!root.contextualMenuHost
+            trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
             open: root.prismOpen
             contextActive: root.contextActive && root.contextualControlsFit
             title: "PRISM // " + root.widgetName
@@ -509,6 +512,7 @@ Item {
             id: tesseract
             parent: root.contextualMenuHost || root
             embeddedViewport: !!root.contextualMenuHost
+            trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
             showUnsupportedOwnerControls: true
             resizeParent: root.tesseractResizeParent
             ownerResizeProgress: root.tesseractResizeProgress

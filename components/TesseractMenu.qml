@@ -205,6 +205,7 @@ SoulPopup {
                 child.hostHeight = Qt.binding(() => Math.max(child.headerClearance + 64, child.stackHeight));
                 child.compactTop = Qt.binding(() => root.stackHost ? root.y + root.headerClearance : 0);
                 child.expandedTop = Qt.binding(() => child.compactTop);
+                child.trayBackOwnsClose = Qt.binding(() => root.trayBackOwnsClose);
                 child.contextActive = Qt.binding(() => root.visible);
                 child.open = true;
             }

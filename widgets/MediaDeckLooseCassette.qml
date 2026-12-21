@@ -21,6 +21,7 @@ PanelWindow {
     property point offset: Qt.point(0,0)
     property bool transferring: false
     property bool mountedProjection: false
+    property bool receiving: false
     property bool acceptsSeat: false
     readonly property rect pose: Qt.rect(position.x,position.y,token?.width ?? 0,token?.height ?? 0)
     // Creating a new layer surface during a Wayland press can drop the
@@ -35,7 +36,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     signal poseDragged()
-    signal poseReleased()
+    signal poseReleased(bool commit)
 
     function takeOut(payload, anchor, pointer) {
         if (token || !output || !payload?.folder || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
@@ -55,15 +56,24 @@ PanelWindow {
                             Math.max(0,Math.min(h,pointer.y-offset.y)));
         poseDragged();
     }
-    function finish() {
+    function finish(commit = true) {
         if (!token) return;
         transferring = false;
-        poseReleased();
+        poseReleased(commit);
+    }
+    function park(payload, at) {
+        if (token || !output || !payload?.folder || ![at.x,at.y].every(Number.isFinite)
+                || at.x < 0 || at.y < 0 || at.x+payload.width > output.width
+                || at.y+payload.height > output.height) return false;
+        parkedOutput = output;
+        position = at;
+        token = payload;
+        return true;
     }
     function retire(expected) {
         if (token !== expected) return false;
         token = null;
-        acceptsSeat = mountedProjection = false;
+        acceptsSeat = mountedProjection = receiving = false;
         return true;
     }
 
@@ -75,7 +85,7 @@ PanelWindow {
         property real inset: 0
         x: Math.ceil(window.pose.x+inset)
         y: Math.floor(window.pose.y+bandY)
-        width: !window.transferring && (!window.mountedProjection || grip.pressed)
+        width: !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
             ? Math.max(0,Math.floor(window.pose.width-2*inset)) : 0
         height: width > 0 ? Math.ceil(bandHeight) : 0
         intersection: Intersection.Combine
@@ -152,7 +162,7 @@ PanelWindow {
         MouseArea {
             id: grip
             anchors.fill: parent
-            enabled: !window.transferring
+            enabled: !window.transferring && !window.receiving
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -166,7 +176,7 @@ PanelWindow {
                 window.move(mapToItem(window.contentItem,mouse.x,mouse.y));
                 window.finish();
             }
-            onCanceled: window.finish()
+            onCanceled: window.finish(false)
         }
     }
 }

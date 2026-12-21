@@ -1,0 +1,132 @@
+import QtQuick
+
+// Art only. The owner places the fixed port and independently moves the plug
+// and mast; this Canvas has no input region, timer or radio state.
+Canvas {
+    id: hardware
+    required property string part
+    property real headY: 14
+    property bool seated: true
+    readonly property real mouthX: 34
+    readonly property real mouthY: 56
+
+    onHeadYChanged: requestPaint()
+    onSeatedChanged: requestPaint()
+    onPartChanged: requestPaint()
+    onAvailableChanged: if (available) requestPaint()
+
+    function shape(ctx, x, y, w, h, r, ink) {
+        ctx.beginPath();
+        ctx.roundedRect(x,y,w,h,r,r);
+        ctx.fillStyle = ink;
+        ctx.fill();
+    }
+    function alloy(ctx,x,y,w,h,horizontal) {
+        const ink = ctx.createLinearGradient(x,y,x+(horizontal?w:0),y+(horizontal?0:h));
+        ink.addColorStop(0, "#5a5366");
+        ink.addColorStop(.18, "#9d96a6");
+        ink.addColorStop(.41, "#ece8ef");
+        ink.addColorStop(.56, "#d0cad8");
+        ink.addColorStop(.8, "#918899");
+        ink.addColorStop(1, "#4a4257");
+        return ink;
+    }
+
+    function fixedPort(ctx) {
+        // Shallow machined sidewall plate, not a hollow socket cup.
+        shape(ctx, mouthX, 50.7, 6, 10.6, 1.05, "#251e2c");
+        shape(ctx, mouthX+.42, 51.16, 5.58, 9.68, .8, alloy(ctx,mouthX,51.16,6,9.68,false));
+        shape(ctx, mouthX+.45, 53.1, 1.08, 5.8, .24, "#5a5263");
+        shape(ctx, mouthX+3.45, 51.87, .46, 8.22, .2, "#8e8496");
+        if (!seated) {
+            const gold = ctx.createLinearGradient(0,55.2,0,56.8);
+            gold.addColorStop(0, "#efd390");
+            gold.addColorStop(.42, "#cfa657");
+            gold.addColorStop(1, "#8f6c32");
+            shape(ctx, mouthX-2.05, mouthY-.7, 2.24, 1.4, .55, gold);
+        }
+    }
+
+    function plug(ctx) {
+        // Thin chrome collar with a rounded domed back and a flat mating face.
+        shape(ctx, 24, 53.6, 6.9, 4.8, 1.35, alloy(ctx,24,53.6,6.9,4.8,false));
+        ctx.beginPath();
+        ctx.moveTo(34,51.54);
+        ctx.lineTo(34,60.46);
+        ctx.lineTo(30.45,60.46);
+        ctx.bezierCurveTo(28.82,60.42,28.16,59.27,28.16,58.05);
+        ctx.lineTo(28.16,53.95);
+        ctx.bezierCurveTo(28.16,52.73,28.82,51.58,30.45,51.54);
+        ctx.closePath();
+        ctx.fillStyle = alloy(ctx,28.16,51.54,5.84,8.92,false);
+        ctx.fill();
+        shape(ctx, 30.22,52.04,2.27,7.92,.42,"#978e9f");
+        for (let i = 0; i < 3; ++i) {
+            const x = 30.39+.69*i;
+            ctx.beginPath();
+            ctx.moveTo(x,53.03);
+            ctx.lineTo(x+.44,59.03);
+            ctx.strokeStyle = i % 2 ? "#d2cbd8" : "#5c5367";
+            ctx.lineWidth = .37;
+            ctx.stroke();
+        }
+        shape(ctx, 33.38,51.73,.62,8.54,.15,"#d6d0db");
+    }
+
+    function tube(ctx,top,bottom,w) {
+        const x = (width-w)/2;
+        shape(ctx,x,top,w,bottom-top,Math.min(.68,w/3),
+              alloy(ctx,x,top,w,bottom-top,true));
+        shape(ctx,x+.12,top+.26,w-.24,.34,.13,"#878093");
+    }
+
+    function mast(ctx) {
+        const y = Math.max(1, Math.min(14, headY));
+        const innerJoin = 16+(y-1)*.43;
+        const middleJoin = 24+(y-1)*.19;
+        tube(ctx,y+2.2,innerJoin+1.2,1.75);
+        tube(ctx,innerJoin-1,middleJoin+1.25,2.65);
+        tube(ctx,middleJoin-1,31,3.65);
+        shape(ctx,(width-5.8)/2,y,5.8,1.9,.88,alloy(ctx,0,y,0,1.9,false));
+        shape(ctx,(width-2.62)/2,y+1.52,2.62,1.35,.39,"#a9a0b0");
+        tube(ctx,43.4,height,4.55);
+
+        // The grip is one molded shape. Its flared lip and carved lines do not
+        // add rings outside the profile or interrupt the continuous sidewall.
+        const mold = ctx.createLinearGradient(.66,0,width-.66,0);
+        mold.addColorStop(0,"#181320");
+        mold.addColorStop(.24,"#302739");
+        mold.addColorStop(.49,"#51445b");
+        mold.addColorStop(.72,"#352a3e");
+        mold.addColorStop(1,"#191322");
+        const c = width/2;
+        ctx.beginPath();
+        ctx.moveTo(c-2.36,29.93);
+        ctx.quadraticCurveTo(c-2.95,30.02,c-2.8,31.32);
+        ctx.bezierCurveTo(c-2.65,33,c-2.65,37.8,c-2.28,41.2);
+        ctx.lineTo(c+2.28,41.2);
+        ctx.bezierCurveTo(c+2.65,37.8,c+2.65,33,c+2.8,31.32);
+        ctx.quadraticCurveTo(c+2.95,30.02,c+2.36,29.93);
+        ctx.closePath();
+        ctx.fillStyle = mold;
+        ctx.fill();
+        for (let i = 0; i < 3; ++i) {
+            const lineY = 33.22 + i*1.7;
+            shape(ctx,c-2.13,lineY,4.26,.43,.19,"#16121d");
+            shape(ctx,c-1.85,lineY+.44,3.7,.24,.11,"#695c73");
+        }
+        // Distinct rear band, almost flush with the sleeve it meets.
+        shape(ctx,c-2.26,40.6,4.52,3.8,.36,"#241d2c");
+        shape(ctx,c-2.03,40.8,4.06,.41,.15,"#55495f");
+        shape(ctx,c-2.11,43.62,4.22,.34,.13,"#393143");
+    }
+
+    onPaint: {
+        const ctx = getContext("2d");
+        ctx.reset();
+        ctx.clearRect(0,0,width,height);
+        if (part === "fixed") fixedPort(ctx);
+        else if (part === "plug") plug(ctx);
+        else if (part === "shaft") mast(ctx);
+    }
+}

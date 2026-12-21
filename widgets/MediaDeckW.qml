@@ -4989,37 +4989,55 @@ PanelWindow {
             surface.destroy();
             prepareTopLift();
         }
-        function findExit(surface, exitPoint, diameter) {
-            if (!surface || !exitPoint) return null;
-            const occupied = windows.concat([ejectedOpticalDisc]).filter(candidate =>
-                candidate !== surface && candidate.disc && candidate.parkedOutput === deck.screen).map(candidate => candidate.parkedRect);
-            const step = diameter + 12;
-            let seat = null;
-            search: for (const row of [0,-1,1,-2,2,-3,3]) {
-                for (const column of [0,1,-1,2,-2,3,-3,4,-4,5,-5]) {
-                    const candidate = Qt.point(exitPoint.x + step*column,exitPoint.y + step*row);
-                    const plan = surface.planFall(candidate,diameter);
-                    if (plan && !occupied.some(r => plan.rect.x < r.x+r.width+4
-                            && plan.rect.x+plan.rect.width+4 > r.x && plan.rect.y < r.y+r.height+4
-                            && plan.rect.y+plan.rect.height+4 > r.y)) {
-                        seat = candidate;
-                        break search;
-                    }
-                }
+        function inSamePile(surface, kind, mouth) {
+            return surface.ejectPile===kind && surface.parkedOutput===deck.screen
+                && Math.hypot(surface.ejectPileMouth.x-mouth.x,surface.ejectPileMouth.y-mouth.y)<=1;
+        }
+        function pileTop(kind,mouth) {
+            for (let i=windows.length-1;i>=0;--i) {
+                const surface=windows[i];
+                if (surface.disc && inSamePile(surface,kind,mouth)) return surface;
             }
-            return seat;
+            return null;
+        }
+        function planDiscPile(surface, kind, mouth, diameter) {
+            if (!surface || !mouth) return null;
+            const top=pileTop(kind,mouth);
+            const r=top?.parkedRect;
+            const maxDisc=Math.max(diameter,deck.physicalDiscFullDiameter*(152.4/120));
+            const reserve=surface.planFall(mouth,maxDisc);
+            // The first smaller disc should leave room to center a later
+            // six-inch disc at the same pile, when the output permits it.
+            const center=r ? Qt.point(r.x+r.width/2,r.y+r.height/2)
+                : reserve && reserve.rect.y>=mouth.y && Math.abs(reserve.rect.x+maxDisc/2-mouth.x)<=.75
+                    ? Qt.point(mouth.x,reserve.rect.y+maxDisc/2) : null;
+            const plan=surface.planFall(mouth,diameter,center);
+            if (!plan || plan.rect.y<mouth.y || Math.abs(plan.rect.x+diameter/2-mouth.x)>.75) return null;
+            const blocked=windows.concat([ejectedOpticalDisc]).some(other => {
+                if (other===surface || !other.disc || other.parkedOutput!==deck.screen
+                        || inSamePile(other,kind,mouth)) return false;
+                const r=other.parkedRect, p=plan.rect;
+                return p.x<r.x+r.width+4 && p.x+p.width+4>r.x
+                    && p.y<r.y+r.height+4 && p.y+p.height+4>r.y;
+            });
+            return blocked ? null : {center, rect:plan.rect};
+        }
+        function bindPile(surface, kind, mouth) {
+            surface.ejectPileMouth=mouth;
+            surface.ejectPile=kind;
         }
         function ejectTopExact(receipt,exitPoint) {
             if (receipt !== deck.px7TopSeat || !deck.px7TopIdle() || !exitPoint
                     || windows.length >= limit) return false;
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const seat=findExit(surface,exitPoint,receipt.diameter);
-            if (!seat || !surface.launchRecorderReceipt(receipt,seat)) {
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
                 surface.destroy();
                 notice="CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
             }
+            bindPile(surface,"px7",exitPoint);
             windows=windows.concat([surface]);
             deck.px7TopSeat=null;
             deck.px7TopMenu.takePort.browserSelection="";
@@ -5084,12 +5102,13 @@ PanelWindow {
             }
             const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const seat = findExit(surface,exitPoint,diameter);
-            if (!seat || !surface.launch(kind,ref,artwork,number,caption,seat,diameter,identity)) {
+            const plan=planDiscPile(surface,"px7",exitPoint,diameter);
+            if (!plan || !surface.launch(kind,ref,artwork,number,caption,exitPoint,diameter,identity,plan.center)) {
                 surface.destroy();
                 notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
             }
+            bindPile(surface,"px7",exitPoint);
             windows = windows.concat([surface]);
             return true;
         }
@@ -5099,6 +5118,7 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
+            pilePickable: !ejectPile || ejectedTakeDisc.pileTop(ejectPile,ejectPileMouth)===portable
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
             mounted: topLiftOwner && !disc ? deck.px7TopMountedGrip(portable) : null
             mountedGripName: "Lift the exposed PX-7 disc"

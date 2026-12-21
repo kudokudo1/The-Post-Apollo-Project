@@ -1,0 +1,101 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: port
+    required property string peer
+    property var media: null
+    property var ticket: null
+    property string state: "stop"
+    property string notice: ""
+    property var deferred: null
+    readonly property bool busy: command.running && command.action !== "status"
+    signal seatResolved(var disc, bool accepted)
+
+    onPeerChanged: {
+        deferred = null;
+        if (!media) return;
+        ticket = null;
+        media = null;
+        state = "stop";
+        notice = "OPTICAL OWNER CHANGED";
+    }
+    function invoke(action, disc = null) {
+        if (!peer) return false;
+        if (command.running) {
+            if (command.action !== "status" || deferred || !ticket
+                    || !["play","pause","stop","eject"].includes(action)) return false;
+            deferred = {action, peer, ticket};
+            return true;
+        }
+        const args = action === "seat" ? {action, uri:disc?.ref, identity:disc?.identity}
+            : {action, ticket};
+        if (action === "seat" ? !!media || !args.uri || !args.identity : !ticket) return false;
+        command.action = action;
+        command.peer = peer;
+        command.disc = disc;
+        if (action !== "status") notice = "";
+        command.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/optical_take_client.py"),
+            peer,JSON.stringify(args)]);
+        return true;
+    }
+    function canRun(action) {
+        if (!media || !ticket || busy || !!deferred) return false;
+        if (action === "play") return state !== "play";
+        if (action === "pause") return state === "play";
+        return action === "stop" && (state === "pause" || state === "play");
+    }
+    Timer {
+        interval: 800; repeat: true
+        running: !!port.ticket && !!port.peer
+        onTriggered: port.invoke("status")
+    }
+    Process {
+        id: command
+        property string action
+        property string peer
+        property var disc
+        stdout: StdioCollector { id: receipt }
+        onExited: code => {
+            let row = null;
+            try { row = JSON.parse(receipt.text); } catch (_) {}
+            const current = peer === port.peer;
+            const result = row?.result;
+            const ok = code === 0 && row?.ok === true && current;
+            if (action === "seat") {
+                const exact = ok && result?.ticket?.[1] === disc.ref
+                    && result?.ticket?.[2] === disc.identity && result.state === "stop";
+                if (exact) {
+                    port.media = disc;
+                    port.ticket = result.ticket;
+                    port.state = result.state;
+                } else port.notice = String(row?.error?.reason || row?.error?.message || "OPTICAL COULD NOT SEAT THIS TAKE");
+                port.seatResolved(disc,exact);
+            } else if (ok) {
+                port.state = result.state;
+                if (action === "status" && port.deferred) {
+                    const next = port.deferred;
+                    port.deferred = null;
+                    Qt.callLater(() => {
+                        if (next.peer === port.peer && next.ticket === port.ticket)
+                            port.invoke(next.action);
+                    });
+                }
+                if (action === "eject") {
+                    port.media = null;
+                    port.ticket = null;
+                    port.notice = "EJECTED";
+                }
+            } else {
+                port.notice = String(row?.error?.reason || row?.error?.message || "OPTICAL TAKE IS UNAVAILABLE");
+                if (action === "status") {
+                    port.deferred = null;
+                    port.media = null;
+                    port.ticket = null;
+                    port.state = "stop";
+                }
+            }
+        }
+    }
+}

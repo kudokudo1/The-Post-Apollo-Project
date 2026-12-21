@@ -3381,6 +3381,25 @@ AppControlPanel {
     // view mode, presentation, generic selection/detail integration, Favorites
     // pinning, and the navigation glue that binds the shared search field to
     // the provider.
+    component FilesMediaArtwork: MediaFormatIcon {
+        id: mediaIcon
+        property var fileRecord: null
+        readonly property string permissionBits: String(fileRecord?.permissions ?? "")
+        readonly property bool plainMediaCandidate: fileRecord?._fileRecord === true
+            && fileRecord.kind === "f" && !fileRecord.isDir && !fileRecord.isParent
+            && permissionBits.length >= 10
+            && !/[xst]/.test(permissionBits[3]+permissionBits[6]+permissionBits[9])
+        readonly property bool artworkReady: !!artworkName && status === Image.Ready
+        fileName: plainMediaCandidate ? String(fileRecord.name ?? "") : ""
+        detailed: false
+        visible: artworkReady
+        readonly property int iconRasterSize: Math.min(256,
+            Math.max(64,Math.ceil(Math.max(width,height)*Screen.devicePixelRatio)))
+        sourceSize: Qt.size(iconRasterSize,iconRasterSize)
+        // The row/detail already exposes the file’s accessible name.
+        Accessible.ignored: true
+    }
+
     readonly property string fileCurrentDir: fileService.currentDir
     readonly property var fileEntries: fileService.entries
     readonly property var fileSearchEntries: fileService.searchEntries
@@ -13559,6 +13578,15 @@ AppControlPanel {
                             || (sourceMode
                                 === appControlWindow.systemModeIndex
                                 && !!sourceItem._systemRecord)
+                            || selectorFileArtwork.artworkReady
+
+                        FilesMediaArtwork {
+                            id: selectorFileArtwork
+                            objectName: "appControlFilesRowArtwork"
+                            anchors.fill: parent
+                            fileRecord: selectorAppIconBox.sourceMode === appControlWindow.filesModeIndex
+                                ? selectorAppIconBox.sourceItem : null
+                        }
 
                         function scheduleResample() {
                             Qt.callLater(function() {
@@ -14266,7 +14294,8 @@ AppControlPanel {
                                 ? 1
                                 : 0
 
-                            text: appControlWindow.resultDisplayName(
+                            text: selectorFileArtwork.artworkReady ? String(resultNameGlowBox.sourceItem.name || "")
+                                  : appControlWindow.resultDisplayName(
                                       modelData,
                                       appControlWindow.selectedModeIndex
                                   )
@@ -19111,10 +19140,18 @@ AppControlPanel {
                                     }
 
 
+                                    FilesMediaArtwork {
+                                        id: detailFileArtwork
+                                        objectName: "appControlFilesDetailArtwork"
+                                        anchors.fill: parent
+                                        z: 12
+                                        fileRecord: selectedAppIdentity.showingFile ? selectedAppIdentity.safeResult : null
+                                    }
+
                                     GohuText {
                                         anchors.centerIn: parent
                                         z: 12
-                                        visible: selectedAppIdentity.showingFile
+                                        visible: (selectedAppIdentity.showingFile && !detailFileArtwork.artworkReady)
                                                  || selectedAppIdentity.showingRemote
                                         text: selectedAppIdentity.showingFile
                                               ? "⌯🗁๋࣭⭑"

@@ -2174,6 +2174,10 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (opticalTakePort.media) {
+            if (opticalTakePort.canRun(action)) opticalTakePort.invoke(action);
+            return;
+        }
         if (tinyVideo.selected) { tinyVideo.run(action); return; }
         if (opticalTransportFocus) {
             if (!opticalTransport.run(action)) browserStatus = opticalTransport.status;
@@ -2780,7 +2784,7 @@ PanelWindow {
     }
     // This is the user's session choice, not the current effective display:
     // context menus still temporarily take precedence over either source.
-    readonly property var contextTraySources: ["HI-FI", "TRAY", "USB-C", "HDMI"]
+    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C"]
     property int contextTraySourceIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
     readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
@@ -2929,8 +2933,13 @@ PanelWindow {
         - (rightSidePanelCanOpen ? rightSidePanelWidth + sideMixerGap : 0))
     readonly property real keyboardUnionRight: keyboardDeckSeat - deckSurfaceOrigin + panelWidth
         + (keyboardMixerWidth >= 116 ? keyboardMixerWidth + sideMixerGap : 0)
-    readonly property real normalSurfaceHeight: reservedReceiverChassisHeight + castTop
+    readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
+    // Reserve only a real, fitting full-size cassette. KEYS uses the same
+    // normalSurfaceHeight anchor, so it cannot cover the loose tape.
+    readonly property real normalSurfaceHeight: recorderFullTapeRoom
+        ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
+        : baselineSurfaceHeight
     // The instrument starts below existing jacks, plug tails, and speaker
     // hardware. A short output keeps the traditional deck rather than
     // putting keys over a jack, player control, or the edge of the screen.
@@ -3042,7 +3051,7 @@ PanelWindow {
         }
         SpeakerInputMask { module: recorderHangingSpeaker; activeHere: !deck.px7Detached }
         Region {
-            readonly property bool activeHere: px7Cassette.visible && !deck.px7Detached
+            readonly property bool activeHere: px7Cassette.visible && px7Cassette.accessReady && !deck.px7Detached
             x: px7Cassette.x + px7Cassette.grip.x
             y: px7Cassette.y + px7Cassette.grip.y
             width: activeHere ? px7Cassette.grip.width : 0
@@ -3857,9 +3866,44 @@ PanelWindow {
         intersection: Intersection.Combine
     }
 
+    MediaDeckOpticalTakePort {
+        id: opticalTakePort
+        peer: managedOptical.peer
+        onSeatResolved: (disc, accepted) => {
+            if (accepted) ejectedTakeDisc.retireExact(disc);
+            else ejectedTakeDisc.inDiscTransfer = false;
+            opticalDiscPickup.awaitingSeat = false;
+            opticalDiscPickup.externalMedia = null;
+        }
+    }
+    function updateOpticalTakeHover(disc, pointer, release) {
+        if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat) return;
+        opticalDiscPickup.externalHover = false;
+        ejectedTakeDisc.inDiscTransfer = false;
+        opticalDiscPickup.externalMedia = null;
+        if (disc?.kind !== "take" || !disc.ref || !disc.identity || !menuOpen || !opticalOpen
+                || !opticalMotion.ready || opticalDetached || ejectedTakeDisc.parkedOutput !== screen) return;
+        const localOrigin = opticalHousing.mapToItem(contentItem,0,0);
+        const dx = pointer.x - margins.left - localOrigin.x - opticalDiscPickup.well.x;
+        const dy = pointer.y - dragScreenTop - localOrigin.y - opticalDiscPickup.well.y;
+        if (dx*dx + dy*dy > opticalDiscPickup.snapRadius * opticalDiscPickup.snapRadius) return;
+        if (!managedOptical.ready || opticalTakePort.media || tinyVideo.media || opticalTransport.seat
+                || opticalTransport.pending || opticalTransport.ejecting) {
+            if (release) opticalTakePort.notice = "OPTICAL NOT READY OR ALREADY OCCUPIED";
+            return;
+        }
+        opticalDiscPickup.externalMedia = disc;
+        ejectedTakeDisc.inDiscTransfer = true;
+        if (release) {
+            if (!opticalDiscPickup.beginLanding(disc)) ejectedTakeDisc.inDiscTransfer = false;
+        } else opticalDiscPickup.externalHover = true;
+    }
+
     MediaDeckEjectedTakeDisc {
         id: ejectedTakeDisc
         output: deck.screen
+        onDiscMoved: (disc,pointer) => deck.updateOpticalTakeHover(disc,pointer,false)
+        onDiscReleased: (disc,pointer) => deck.updateOpticalTakeHover(disc,pointer,true)
     }
 
     function recorderDiscExit(face) {
@@ -4731,7 +4775,7 @@ PanelWindow {
             extraInput: {
                 const tab = deck.accessoryRect(recorderTab,accessoryHost,recorderTab.enabled);
                 const rocker = deck.accessoryRect(recorderRocker,accessoryHost,deck.recorderControlsReady);
-                const cassette = deck.accessoryRect(px7Cassette,accessoryHost,px7Cassette.visible);
+                const cassette = deck.accessoryRect(px7Cassette,accessoryHost,px7Cassette.visible && px7Cassette.accessReady);
                 const grip = px7Cassette.grip;
                 return [
                     Qt.rect(tab.x+recorderTab.thumbLeft-1,tab.y,tab.width>0?recorderTab.thumbWidth+2:0,tab.height),
@@ -4902,15 +4946,28 @@ PanelWindow {
         y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
     }
 
+    readonly property real recorderTapeLeft: Math.max(-1, Math.min(5, Math.floor(
+        rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075)
+            - px7Cassette.tapeWidth)))
+    readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady && px7Cassette.available
+        && px7Cassette.bayFitScale > 0
+        && recorderTapeLeft + px7Cassette.tapeWidth
+            <= rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075) + .25
+        && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
+
     MediaDeckPx7Cassette {
         id: px7Cassette
         objectName: "mediaDeckPx7CassetteSlot"
         parent: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
-        x: deck.recorderCaseOrigin + Math.round(deck.rightSidePanelWidth * .24)
+        x: deck.recorderCaseOrigin + deck.recorderTapeLeft
         y: rightSidePanel.y + rightSidePanel.height
+        bayFitScale: loadedMp3Cassette.item?.fitScale ?? 0
+        looseGap: Math.max(2,Math.min(10,Math.floor(
+            deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
+        connectorOffset: Math.round(deck.rightSidePanelWidth * .24) + 1 - deck.recorderTapeLeft
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
-        visible: available && deck.recorderControlsReady
-            && (deck.px7Detached || y + height <= deck.speakerScreenBottom)
+        accessReady: deck.recorderFullTapeRoom
+        visible: available && deck.recorderControlsReady && bayFitScale > 0
     }
 
     // Keep the hanging modules on the same moving mounts, but below the
@@ -7144,6 +7201,82 @@ PanelWindow {
                     }
                 }
             }
+            // The directional finish stays in light coordinates while the
+            // countersunk hardware carries the assembly's rotation.
+            function paintReelHub(ctx, c, phase, depressed) {
+                function cap(radius, stops, stroke) {
+                    const grad = ctx.createLinearGradient(0,c-radius,0,c+radius);
+                    for (const stop of stops) grad.addColorStop(stop[0],stop[1]);
+                    ctx.beginPath();
+                    ctx.arc(c,c,radius,0,Math.PI*2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    ctx.strokeStyle = stroke;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+                cap(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
+                ctx.save();
+                // Travel exposes the socket above the rigid cap. A darker
+                // pressed finish preserves the actual metal and engraving.
+                ctx.translate(0,depressed ? 2 : 0);
+                cap(c * 0.27, [[0,"#aaa2b5"],[.32,"#7c728c"],[.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
+                if (depressed) {
+                    // Match the existing pressed PX-7 Play/Stop metal keys.
+                    ctx.beginPath();
+                    ctx.arc(c,c,c*.27,0,Math.PI*2);
+                    ctx.fillStyle = "rgba(0,0,0,0.24)";
+                    ctx.fill();
+                }
+                ctx.beginPath();
+                ctx.arc(c, c, c * 0.225, Math.PI * 1.08, Math.PI * 1.81);
+                ctx.lineWidth = 0.8;
+                ctx.strokeStyle = "#d0c6d9";
+                ctx.stroke();
+                // Retain enough metal between the three countersunk heads
+                // and the hub rim even when the recorder must narrow.
+                ctx.save();
+                ctx.translate(c,c);
+                ctx.rotate(phase);
+                ctx.translate(-c,-c);
+                for (let j = 0; j < 3; ++j) {
+                    const angle = -1.77 + j * Math.PI * 2 / 3;
+                    const x = c + Math.cos(angle) * c * 0.167;
+                    const y = c + Math.sin(angle) * c * 0.167;
+                    const radius = Math.min(Math.max(1.35, c * 0.024), c * 0.043);
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius + 0.75, 0, Math.PI * 2);
+                    ctx.fillStyle = "#291e2f";
+                    ctx.fill();
+                    // Light hits the lower lip, not the recessed screw head.
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius + 0.32, Math.PI * 0.14, Math.PI * 0.88);
+                    ctx.lineWidth = 0.72;
+                    ctx.strokeStyle = "rgba(176,160,193,0.73)";
+                    ctx.stroke();
+                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
+                    steel.addColorStop(0, "#2a2032");
+                    steel.addColorStop(0.65, "#4c4057");
+                    steel.addColorStop(1, "#675a73");
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
+                    ctx.fillStyle = steel;
+                    ctx.fill();
+                    ctx.rotate(j * 0.68 + 0.36);
+                    ctx.strokeStyle = "#1c1322";
+                    ctx.lineWidth = Math.max(0.65, radius * 0.29);
+                    ctx.beginPath();
+                    ctx.moveTo(-radius * 0.62, 0);
+                    ctx.lineTo(radius * 0.62, 0);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
+                ctx.restore();
+            }
+
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -7184,49 +7317,7 @@ PanelWindow {
 
                 paintReelEtching(ctx, c);
 
-                disc(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
-                disc(c * 0.27, [[0,"#aaa2b5"],[0.32,"#7c728c"],[0.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
-                ctx.beginPath();
-                ctx.arc(c, c, c * 0.225, Math.PI * 1.08, Math.PI * 1.81);
-                ctx.lineWidth = 0.8;
-                ctx.strokeStyle = "#d0c6d9";
-                ctx.stroke();
-                // Retain enough metal between the three countersunk heads
-                // and the hub rim even when the recorder must narrow.
-                for (let j = 0; j < 3; ++j) {
-                    const angle = -1.77 + j * Math.PI * 2 / 3;
-                    const x = c + Math.cos(angle) * c * 0.167;
-                    const y = c + Math.sin(angle) * c * 0.167;
-                    const radius = Math.min(Math.max(1.35, c * 0.024), c * 0.043);
-                    ctx.save();
-                    ctx.translate(x, y);
-                    ctx.beginPath();
-                    ctx.arc(0, 0, radius + 0.75, 0, Math.PI * 2);
-                    ctx.fillStyle = "#291e2f";
-                    ctx.fill();
-                    // Light hits the lower lip, not the recessed screw head.
-                    ctx.beginPath();
-                    ctx.arc(0, 0, radius + 0.32, Math.PI * 0.14, Math.PI * 0.88);
-                    ctx.lineWidth = 0.72;
-                    ctx.strokeStyle = "rgba(176,160,193,0.73)";
-                    ctx.stroke();
-                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
-                    steel.addColorStop(0, "#2a2032");
-                    steel.addColorStop(0.65, "#4c4057");
-                    steel.addColorStop(1, "#675a73");
-                    ctx.beginPath();
-                    ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
-                    ctx.fillStyle = steel;
-                    ctx.fill();
-                    ctx.rotate(j * 0.68 + 0.36);
-                    ctx.strokeStyle = "#1c1322";
-                    ctx.lineWidth = Math.max(0.65, radius * 0.29);
-                    ctx.beginPath();
-                    ctx.moveTo(-radius * 0.62, 0);
-                    ctx.lineTo(radius * 0.62, 0);
-                    ctx.stroke();
-                    ctx.restore();
-                }
+                paintReelHub(ctx,c,0);
             }
         }
 
@@ -7271,6 +7362,11 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
             anchors.fill: takeReel
             z: reelTakeScreen.active || pickerRing.visible ? 1 : 0
+            readonly property bool savedTakeHub: reelTakeScreen.active && !!reelTakeScreen.item
+            readonly property real hubVisualPhase: savedTakeHub ? reelTakeScreen.item.lensAngle
+                : hubDown ? reelPointer.phase*Math.PI/180 : 0
+            onSavedTakeHubChanged: requestPaint()
+            onHubVisualPhaseChanged: requestPaint()
             readonly property bool hubDown: (reelPointer.pressed && reelPointer.hubTap)
                 || reelTakeScreen.item?.menuHubPressed === true || pickerHub.pressed
             readonly property bool hubHot: (reelPointer.hubHovered && !reelPointer.pressed)
@@ -7298,17 +7394,9 @@ PanelWindow {
                 const r = c * 0.27;
                 const y = c + (hubDown ? 2 : 0);
                 if (r < 4) return;
-                if (hubDown) {
-                    // Keep the rim seated while dropping the black cap into its socket.
-                    ctx.beginPath();
-                    ctx.arc(c, c, c * 0.30 + 0.45, 0, Math.PI * 2);
-                    ctx.fillStyle = "#120a19";
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(c, y, r, 0, Math.PI * 2);
-                    ctx.fillStyle = Colors.black;
-                    ctx.fill();
-                }
+                // The dome and cap share one phase. This Canvas never moves
+                // the separate center hit handler or the disc behind the dome.
+                if (savedTakeHub || hubDown) takeReel.paintReelHub(ctx,c,hubVisualPhase,hubDown);
                 if (reelHubLight.engaged) {
                     const haze = ctx.createRadialGradient(c, y, r - 2, c, y, r + 7);
                     haze.addColorStop(0, Qt.alpha(rimInk, 0));
@@ -7577,7 +7665,8 @@ PanelWindow {
                     const size = kind === "data-cdr" ? fullDiameter : discDiameter;
                     return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
                         discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
-                        deck.recorderDiscExit(moduleFace), Math.round(size));
+                        deck.recorderDiscExit(moduleFace), Math.round(size),
+                        kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : "");
                 }
                 function selectFront(uri) {
                     if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
@@ -9005,23 +9094,23 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: tinyVideo.selected ? "dvd" : opticalTransport.seat
+                    discKind: opticalTakePort.media ? "mini-cd" : tinyVideo.selected ? "dvd" : opticalTransport.seat
                         ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
                         : deck.opticalDiscKind
-                    discArtwork: tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
+                    discArtwork: opticalTakePort.media || tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
                     spindleAngle: deck.opticalSpindleAngle
                     motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
-                    motorSeatKey: tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
+                    motorSeatKey: opticalTakePort.media ? JSON.stringify(opticalTakePort.ticket) : tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
                         ? JSON.stringify([opticalTransport.seat.route, opticalTransport.seat.epoch,
                             opticalTransport.seat.queueId, opticalTransport.seat.ref.id]) : ""
-                    motorMode: tinyVideo.selected ? (tinyVideo.playing ? "play" : tinyVideo.paused ? "pause" : "stop")
+                    motorMode: opticalTakePort.media ? opticalTakePort.state : tinyVideo.selected ? (tinyVideo.playing ? "play" : tinyVideo.paused ? "pause" : "stop")
                         : opticalTransport.ejecting ? "eject"
                         : opticalTransport.activeSeat ? opticalMpd.playbackState : "stop"
                     Component {
                         id: seatedOpticalArtwork
                         MediaFormatIcon {
                             detailed: true
-                            fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
+                            fileName: opticalTakePort.media ? "take.wav" : tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
                             fileSizeBytes: tinyVideo.media?.fileSizeBytes ?? -1
                         }
                     }
@@ -9032,19 +9121,36 @@ PanelWindow {
                     ink: Colors.cyan
                 }
                 MediaDeckOpticalDiscPickup {
+                    id: opticalDiscPickup
                     objectName: "mediaDeckOpticalDiscPickup"
                     anchors.fill: parent
-                    visible: !!media && !tinyVideo.selected && opticalMotion.ready
+                    visible: (!!media || !!externalMedia) && !tinyVideo.selected && !opticalTakePort.media && opticalMotion.ready
                     media: tinyVideo.media
                     spindle: opticalSpindle
-                    canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting
+                    canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting && !opticalTakePort.media
                         && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
-                    onSeatRequested: expected => { if (canSeat) tinyVideo.seatLocalDvd(expected); }
+                    onSeatRequested: expected => {
+                        if (!canSeat) return;
+                        if (expected === externalMedia) {
+                            if (opticalTakePort.invoke("seat", expected)) awaitingSeat = true;
+                            else {
+                                externalMedia = null;
+                                ejectedTakeDisc.inDiscTransfer = false;
+                            }
+                        } else tinyVideo.seatLocalDvd(expected);
+                    }
+                    onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia) {
+                        externalHover = false;
+                        externalMedia = null;
+                        ejectedTakeDisc.inDiscTransfer = false;
+                    }
                 }
                 HiFiScreenText {
                     x: 76; y: 14
                     width: Math.max(0,parent.width-x-10)
-                    text: tinyVideo.feedback || (tinyVideo.selected
+                    text: opticalTakePort.notice || (opticalTakePort.media
+                        ? (opticalTakePort.state === "play" ? "PX-7 TAKE PLAYING" : "PX-7 TAKE SEATED / PRESS PLAY")
+                        : opticalTakePort.busy ? "CHECKING EXACT PX-7 TAKE" : "") || tinyVideo.feedback || (tinyVideo.selected
                         ? (tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
                             : "DVD SEATED / PRESS PLAY")
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
@@ -9067,7 +9173,7 @@ PanelWindow {
                         label: managedOptical.ready ? "SEAT DISC" : width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
                         labelPixelSize: 9
                         Accessible.name: managedOptical.ready ? "Seat the highlighted Library audio disc" : "Prepare Optical Line Out"
-                        interactive: !tinyVideo.selected && !tinyVideo.starting && (managedOptical.ready
+                        interactive: !opticalTakePort.media && !opticalTakePort.busy && !tinyVideo.selected && !tinyVideo.starting && (managedOptical.ready
                             ? deck.opticalSameCatalog && !!deck.opticalTrackCandidate
                                 && !opticalTransport.pending && !opticalTransport.ejecting
                                 && opticalMpd.canCueOpticalTrack(deck.opticalTrackCandidate.ref)
@@ -9095,7 +9201,7 @@ PanelWindow {
                         width: 38; height: parent.height
                         label: "DVD"; labelPixelSize: 9; contentPadding: 2
                         Accessible.name: "Choose a local MP4 and seat it in Optical"
-                        interactive: tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
+                        interactive: !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
                             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
                         onTriggered: if (interactive) tinyVideo.choose()
                     }
@@ -9104,15 +9210,18 @@ PanelWindow {
                         objectName: "mediaDeckOpticalEjectWav"
                         width: 47; height: parent.height
                         label: "EJECT"; labelPixelSize: 9
-                        interactive: tinyVideo.selected || (!!opticalTransport.seat && !opticalTransport.pending
+                        interactive: (!!opticalTakePort.media && !opticalTakePort.busy) || tinyVideo.selected || (!!opticalTransport.seat && !opticalTransport.pending
                             && !opticalTransport.ejecting && !opticalMpd.activeRequest)
                         property string picked: ""
                         onPressStateChanged: down => {
-                            if (down) picked = tinyVideo.selected ? "dvd:" + tinyVideo.ticket
+                            if (down) picked = opticalTakePort.media ? "take:" + JSON.stringify(opticalTakePort.ticket)
+                                : tinyVideo.selected ? "dvd:" + tinyVideo.ticket
                                 : opticalTransport.seat?.queueId ?? "";
                         }
                         onClicked: {
-                            if (tinyVideo.selected && picked === "dvd:" + tinyVideo.ticket) tinyVideo.dismiss();
+                            if (opticalTakePort.media && picked === "take:" + JSON.stringify(opticalTakePort.ticket))
+                                opticalTakePort.invoke("eject");
+                            else if (tinyVideo.selected && picked === "dvd:" + tinyVideo.ticket) tinyVideo.dismiss();
                             else if (picked && picked === opticalTransport.seat?.queueId) opticalTransport.eject();
                             picked = "";
                         }
@@ -9567,7 +9676,7 @@ PanelWindow {
             id: contextTrayTitle
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4; width: Math.max(0, Math.min(120, contextSourceKey.x - x - 5)); height: 19
+            x: 8; y: 4; width: Math.min(120, contextTrayChassis.width - 16); height: 19
             text: "CONTROL TRAY"
             color: Colors.cyan
             font.pixelSize: 11
@@ -9576,19 +9685,63 @@ PanelWindow {
             id: contextSourceKey
             objectName: "mediaDeckContextTraySource"
             parent: contextTrayChassis
-            x: parent.width - width - 8
-            y: 4
-            width: 76
-            height: 18
-            label: "SOURCE / " + deck.contextTraySource
-            labelPixelSize: 8
+            readonly property bool betweenControls: {
+                const left = x - contextTrayNav.x;
+                return left >= contextTrayNav.centeredKeyGapLeft
+                    && left + width <= contextTrayNav.centeredKeyGapRight;
+            }
+            readonly property int reservedDepth: betweenControls ? 0 : height + 4
+            x: Math.round((parent.width - width) / 2)
+            y: betweenControls ? contextTrayNav.y + 44 : contextTrayNav.y + contextTrayNav.height + 4
+            width: 24; height: width
+            showLabel: false
             contentPadding: 2
             plasticMaterial: deck.plasticMaterial
             accentColor: Colors.cyan
             interactive: deck.menuOpen && contextTrayMotion.ready
+            activeFocusOnTab: interactive
             acceptedButtons: Qt.LeftButton
-            Accessible.name: "Control Tray source: " + deck.contextTraySource + ". Switch source."
+            Accessible.role: Accessible.Button
+            Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
+                ? "Hi-Fi linked display." : deck.contextTraySource + " input, no signal.")
+            Accessible.description: "Switch to the next source"
+            Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
+            Keys.onReturnPressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
+            Keys.onSpacePressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
             onTriggered: deck.cycleContextTraySource()
+            Canvas {
+                width: 15; height: 15
+                anchors.centerIn: parent
+                readonly property string sourceMode: deck.contextTraySource
+                readonly property color ink: contextSourceKey.foregroundColor
+                onSourceModeChanged: requestPaint()
+                onInkChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    ctx.strokeStyle = ink;
+                    ctx.lineWidth = 1.20;
+                    ctx.lineJoin = "round";
+                    ctx.lineCap = "round";
+                    ctx.beginPath();
+                    if (sourceMode === "HDMI") {
+                        ctx.moveTo(1.6,4.7); ctx.lineTo(13.4,4.7);
+                        ctx.lineTo(13.4,9.0); ctx.lineTo(10.9,11.0);
+                        ctx.lineTo(4.1,11.0); ctx.lineTo(1.6,9.0); ctx.closePath();
+                        ctx.moveTo(4.2,7.5); ctx.lineTo(10.8,7.5);
+                    } else if (sourceMode === "USB-C") {
+                        ctx.roundedRect(1.55,4.6,11.9,6.2,3.1,3.1);
+                        ctx.moveTo(4.9,7.7); ctx.lineTo(10.1,7.7);
+                    } else {
+                        ctx.rect(1.55,3.75,11.9,7.65);
+                        ctx.moveTo(3.8,7.85); ctx.lineTo(5.6,7.85);
+                        ctx.lineTo(6.8,6); ctx.lineTo(8.5,9.25);
+                        ctx.lineTo(9.65,7.85); ctx.lineTo(11.25,7.85);
+                    }
+                    ctx.stroke();
+                }
+            }
         }
         RecessedScreenPocket {
             id: contextTrayGlass
@@ -9597,7 +9750,7 @@ PanelWindow {
             x: deck.contextTrayGlassSideMargin
             y: 25
             width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
-            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(116,contextSelectorRow.height+86)))
+            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(116,contextSelectorRow.height+86) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14
             fillColor: Colors.dark
@@ -9668,7 +9821,7 @@ PanelWindow {
             x: Math.round((contextTrayChassis.width - width) / 2)
             y: contextTrayGlass.y + contextTrayGlass.height + 5
             width: Math.max(0, Math.min(218 + sizeLane, contextTrayChassis.width - 18))
-            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - contextSelectorRow.height - 10))
+            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - contextSelectorRow.height - 10 - contextSourceKey.reservedDepth))
             visible: width >= 143 + sizeLane && height >= 74
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
@@ -9694,7 +9847,7 @@ PanelWindow {
             objectName: "mediaDeckContextSelectorRow"
             parent: contextTrayChassis
             x: Math.max(deck.contextTrayGlassSideMargin, Math.round((contextTrayChassis.width - width) / 2))
-            y: contextTrayNav.y + contextTrayNav.height + 5
+            y: contextTrayNav.y + contextTrayNav.height + 5 + contextSourceKey.reservedDepth
             spacing: 7
             readonly property bool localPopupActions: true
             readonly property bool scopeCovered: deck.contextTrayCompassOpen
@@ -10357,7 +10510,7 @@ PanelWindow {
 
             Item { width: 1; height: deck.sectionSpacing + deck.extraScreenGap }
 
-            // Middle zone: loaded MP3 cassette or alternate source evidence.
+            // Middle zone: two cassette seats. Source status stays in the display above.
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
@@ -10379,22 +10532,24 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
-                // One top-loading assembly shares the cassette's coordinate plane.
-                // The artwork retires with the widget; no playback owner changes.
+                // Each bay gets the same physical footprint and clearance.
+                // Preserve the original recess height and rear edge; no new
+                // deck-size calculation or second status lane is needed.
                 Loader {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
-                    anchors.fill: parent
-                    anchors.margins: -12
-                    // Give the seated mechanism four more vertical pixels
-                    // without changing the recess, hinge anchor, or content lane.
-                    anchors.topMargin: -14
-                    anchors.bottomMargin: -14
+                    readonly property real bayGap: 12
+                    readonly property real laneWidth: Math.max(0, (parent.width + 24 - bayGap) / 2)
+                    readonly property real cassetteRearEdge: cassetteSection.inner - cassetteSection.topInset - y
+                    x: -12 + (laneWidth - width) / 2
+                    y: -14
+                    width: Math.min(laneWidth, height * 280 / 165 + 8)
+                    height: parent.height + 28
                     active: deck.menuOpen
                     visible: active
                     sourceComponent: MediaCassetteBay {
                         insetFromLeft: true
-                        rearEdgeY: cassetteSection.inner - cassetteSection.topInset - loadedMp3Cassette.y
+                        rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         media: deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge
@@ -10404,56 +10559,16 @@ PanelWindow {
                     }
                 }
 
-                Column {
-                    id: cassetteStatus
-                    objectName: "mediaDeckCassetteStatus"
-                    anchors.top: parent.top
-                    x: Math.min(parent.width, tapeB.x + tapeB.width + 8)
-                    width: Math.max(0, parent.width - x)
-                    spacing: 4
-                    clip: true
-                    readonly property string modeLabel: deck.weatherBrowserVisible ? "WEATHER"
-                        : deck.transportMode === "mpris" ? "EMPRESS"
-                        : deck.catalogSource === "youtube" ? "YOUTUBE"
-                        : deck.catalogSource === "radio-browser" || deck.catalogSource === "direct-stream" ? "RADIO"
-                        : deck.libraryFavoritesView ? "FAVORITES" : "LIBRARY"
-                    readonly property var loadedItem: deck.transportMode === "mpd"
-                        && !deck.weatherBrowserVisible && modeLabel !== "YOUTUBE"
-                        ? deck.playbackController.loaded?.item : null
-                    HiFiScreenText {
-                        objectName: "mediaDeckCassetteBayLabel"
-                        width: parent.width
-                        text: parent.width >= 142 ? "CASSETTE BAY / " + cassetteStatus.modeLabel
-                            : cassetteStatus.modeLabel
-                        color: Colors.cyan
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-                    HiFiScreenText {
-                        width: parent.width
-                        text: ((cassetteStatus.modeLabel === "LIBRARY" || cassetteStatus.modeLabel === "FAVORITES")
-                            ? deck.cassetteView?.title : null) || cassetteStatus.loadedItem?.title
-                            || (cassetteStatus.modeLabel === "RADIO" ? "SELECT STATION"
-                                : cassetteStatus.modeLabel === "EMPRESS" ? "SELECT PLAYER"
-                                : cassetteStatus.modeLabel === "YOUTUBE" ? "NO VIDEO SELECTED"
-                                : cassetteStatus.modeLabel === "WEATHER" ? "SELECT WEATHER STATION" : "NO CASSETTE")
-                        color: Colors.white
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-                }
-
-                // Keep the source/title readout beside the new mechanism. Its
-                // contents still describe the selected source, never Tape B.
                 MediaDeckTapeB {
                     id: tapeB
                     objectName: "mediaDeckTapeB"
-                    x: Math.min(parent.width, loadedMp3Cassette.x
-                        + (loadedMp3Cassette.item?.mechanismRight ?? parent.width) + 12)
-                    width: Math.max(0, Math.min((parent.width - x) * 0.61, (parent.height + 28) * 1.70))
-                    y: -14
-                    height: parent.height + 28
-                    visible: deck.menuOpen && width >= 50 && height >= 38
+                    x: loadedMp3Cassette.x + loadedMp3Cassette.laneWidth + loadedMp3Cassette.bayGap
+                    width: loadedMp3Cassette.width
+                    y: loadedMp3Cassette.y
+                    height: loadedMp3Cassette.height
+                    visible: loadedMp3Cassette.visible
+                    rearEdgeY: loadedMp3Cassette.cassetteRearEdge
+                    insetFromLeft: true
                     material: deck.housingMaterial
                     ink: Colors.cyan
                     pickerPending: tapeBPicker.pending
@@ -10967,7 +11082,8 @@ PanelWindow {
                                 readonly property var weatherTicket:
                                     deck.weatherBrowserVisible && ["play", "pause", "stop"].includes(modelData.action)
                                     ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
-                                readonly property bool canControl: tinyVideo.selected ? tinyVideo.canRun(modelData.action)
+                                readonly property bool canControl: opticalTakePort.media ? opticalTakePort.canRun(modelData.action)
+                                    : tinyVideo.selected ? tinyVideo.canRun(modelData.action)
                                     : deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
@@ -10981,7 +11097,8 @@ PanelWindow {
                                     target:deck.weatherBrowserVisible ? deck.weatherRadioTransport
                                         : deck.transportMode === "mpris" ? mediaAdapter.activePlayer : deck.playbackController.routeKey,
                                     video:tinyVideo.ticket,
-                                    weather:!tinyVideo.selected && deck.weatherBrowserVisible,
+                                    recorderOptical:opticalTakePort.ticket,
+                                    weather:!opticalTakePort.media && !tinyVideo.selected && deck.weatherBrowserVisible,
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
@@ -11004,7 +11121,8 @@ PanelWindow {
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
-                                accessibleLabel: tinyVideo.selected ? modelData.name + " // Video (silent)"
+                                accessibleLabel: opticalTakePort.media ? modelData.name + " // Optical PX-7 disc"
+                                    : tinyVideo.selected ? modelData.name + " // Video (silent)"
                                     : deck.weatherBrowserVisible ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol
                                 enabled: canControl

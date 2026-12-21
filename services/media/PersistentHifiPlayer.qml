@@ -67,7 +67,7 @@ Scope {
             Quickshell.shellPath("scripts/media/hifi_persistent_player.py"),
             ensure ? "ensure" : "probe", role];
         if (ensure && role === "optical") {
-            args.push("--folder", musicFolder);
+            args.push("--folder", musicFolder, "--recorder-take-root", Quickshell.dataDir + "/hi-fi-takes");
         } else if (ensure) {
             const target = OutputPolicy.outputTuple(output);
             args.push("--sink",target.name,"--serial",String(target.serial));

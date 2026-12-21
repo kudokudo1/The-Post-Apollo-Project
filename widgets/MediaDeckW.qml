@@ -7144,6 +7144,82 @@ PanelWindow {
                     }
                 }
             }
+            // The directional finish stays in light coordinates while the
+            // countersunk hardware carries the assembly's rotation.
+            function paintReelHub(ctx, c, phase, depressed) {
+                function cap(radius, stops, stroke) {
+                    const grad = ctx.createLinearGradient(0,c-radius,0,c+radius);
+                    for (const stop of stops) grad.addColorStop(stop[0],stop[1]);
+                    ctx.beginPath();
+                    ctx.arc(c,c,radius,0,Math.PI*2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    ctx.strokeStyle = stroke;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+                cap(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
+                ctx.save();
+                // Travel exposes the socket above the rigid cap. A darker
+                // pressed finish preserves the actual metal and engraving.
+                ctx.translate(0,depressed ? 2 : 0);
+                cap(c * 0.27, [[0,"#aaa2b5"],[.32,"#7c728c"],[.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
+                if (depressed) {
+                    // Match the existing pressed PX-7 Play/Stop metal keys.
+                    ctx.beginPath();
+                    ctx.arc(c,c,c*.27,0,Math.PI*2);
+                    ctx.fillStyle = "rgba(0,0,0,0.24)";
+                    ctx.fill();
+                }
+                ctx.beginPath();
+                ctx.arc(c, c, c * 0.225, Math.PI * 1.08, Math.PI * 1.81);
+                ctx.lineWidth = 0.8;
+                ctx.strokeStyle = "#d0c6d9";
+                ctx.stroke();
+                // Retain enough metal between the three countersunk heads
+                // and the hub rim even when the recorder must narrow.
+                ctx.save();
+                ctx.translate(c,c);
+                ctx.rotate(phase);
+                ctx.translate(-c,-c);
+                for (let j = 0; j < 3; ++j) {
+                    const angle = -1.77 + j * Math.PI * 2 / 3;
+                    const x = c + Math.cos(angle) * c * 0.167;
+                    const y = c + Math.sin(angle) * c * 0.167;
+                    const radius = Math.min(Math.max(1.35, c * 0.024), c * 0.043);
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius + 0.75, 0, Math.PI * 2);
+                    ctx.fillStyle = "#291e2f";
+                    ctx.fill();
+                    // Light hits the lower lip, not the recessed screw head.
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius + 0.32, Math.PI * 0.14, Math.PI * 0.88);
+                    ctx.lineWidth = 0.72;
+                    ctx.strokeStyle = "rgba(176,160,193,0.73)";
+                    ctx.stroke();
+                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
+                    steel.addColorStop(0, "#2a2032");
+                    steel.addColorStop(0.65, "#4c4057");
+                    steel.addColorStop(1, "#675a73");
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
+                    ctx.fillStyle = steel;
+                    ctx.fill();
+                    ctx.rotate(j * 0.68 + 0.36);
+                    ctx.strokeStyle = "#1c1322";
+                    ctx.lineWidth = Math.max(0.65, radius * 0.29);
+                    ctx.beginPath();
+                    ctx.moveTo(-radius * 0.62, 0);
+                    ctx.lineTo(radius * 0.62, 0);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
+                ctx.restore();
+            }
+
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onPaint: {
@@ -7184,49 +7260,7 @@ PanelWindow {
 
                 paintReelEtching(ctx, c);
 
-                disc(c * 0.30, [[0,"#191121"],[1,"#110a19"]], "#110a19");
-                disc(c * 0.27, [[0,"#aaa2b5"],[0.32,"#7c728c"],[0.55,"#584f64"],[1,"#3f354b"]], "#a297ae");
-                ctx.beginPath();
-                ctx.arc(c, c, c * 0.225, Math.PI * 1.08, Math.PI * 1.81);
-                ctx.lineWidth = 0.8;
-                ctx.strokeStyle = "#d0c6d9";
-                ctx.stroke();
-                // Retain enough metal between the three countersunk heads
-                // and the hub rim even when the recorder must narrow.
-                for (let j = 0; j < 3; ++j) {
-                    const angle = -1.77 + j * Math.PI * 2 / 3;
-                    const x = c + Math.cos(angle) * c * 0.167;
-                    const y = c + Math.sin(angle) * c * 0.167;
-                    const radius = Math.min(Math.max(1.35, c * 0.024), c * 0.043);
-                    ctx.save();
-                    ctx.translate(x, y);
-                    ctx.beginPath();
-                    ctx.arc(0, 0, radius + 0.75, 0, Math.PI * 2);
-                    ctx.fillStyle = "#291e2f";
-                    ctx.fill();
-                    // Light hits the lower lip, not the recessed screw head.
-                    ctx.beginPath();
-                    ctx.arc(0, 0, radius + 0.32, Math.PI * 0.14, Math.PI * 0.88);
-                    ctx.lineWidth = 0.72;
-                    ctx.strokeStyle = "rgba(176,160,193,0.73)";
-                    ctx.stroke();
-                    const steel = ctx.createLinearGradient(0, -radius, 0, radius);
-                    steel.addColorStop(0, "#2a2032");
-                    steel.addColorStop(0.65, "#4c4057");
-                    steel.addColorStop(1, "#675a73");
-                    ctx.beginPath();
-                    ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
-                    ctx.fillStyle = steel;
-                    ctx.fill();
-                    ctx.rotate(j * 0.68 + 0.36);
-                    ctx.strokeStyle = "#1c1322";
-                    ctx.lineWidth = Math.max(0.65, radius * 0.29);
-                    ctx.beginPath();
-                    ctx.moveTo(-radius * 0.62, 0);
-                    ctx.lineTo(radius * 0.62, 0);
-                    ctx.stroke();
-                    ctx.restore();
-                }
+                paintReelHub(ctx,c,0);
             }
         }
 
@@ -7271,6 +7305,11 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderHubFeedback" : ""
             anchors.fill: takeReel
             z: reelTakeScreen.active || pickerRing.visible ? 1 : 0
+            readonly property bool savedTakeHub: reelTakeScreen.active && !!reelTakeScreen.item
+            readonly property real hubVisualPhase: savedTakeHub ? reelTakeScreen.item.lensAngle
+                : hubDown ? reelPointer.phase*Math.PI/180 : 0
+            onSavedTakeHubChanged: requestPaint()
+            onHubVisualPhaseChanged: requestPaint()
             readonly property bool hubDown: (reelPointer.pressed && reelPointer.hubTap)
                 || reelTakeScreen.item?.menuHubPressed === true || pickerHub.pressed
             readonly property bool hubHot: (reelPointer.hubHovered && !reelPointer.pressed)
@@ -7298,17 +7337,9 @@ PanelWindow {
                 const r = c * 0.27;
                 const y = c + (hubDown ? 2 : 0);
                 if (r < 4) return;
-                if (hubDown) {
-                    // Keep the rim seated while dropping the black cap into its socket.
-                    ctx.beginPath();
-                    ctx.arc(c, c, c * 0.30 + 0.45, 0, Math.PI * 2);
-                    ctx.fillStyle = "#120a19";
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(c, y, r, 0, Math.PI * 2);
-                    ctx.fillStyle = Colors.black;
-                    ctx.fill();
-                }
+                // The dome and cap share one phase. This Canvas never moves
+                // the separate center hit handler or the disc behind the dome.
+                if (savedTakeHub || hubDown) takeReel.paintReelHub(ctx,c,hubVisualPhase,hubDown);
                 if (reelHubLight.engaged) {
                     const haze = ctx.createRadialGradient(c, y, r - 2, c, y, r + 7);
                     haze.addColorStop(0, Qt.alpha(rimInk, 0));

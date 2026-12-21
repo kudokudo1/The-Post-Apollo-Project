@@ -7908,7 +7908,58 @@ PanelWindow {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
             visible: moduleFace.showsTransport && !liveMic.visible
-            rotation: reelPointer.phase
+            rotation: faceSplit > 0 ? 0 : reelPointer.phase
+            property real faceSplit: 0
+            property real domeRise: 1
+            property bool ownsEntrance: false
+            readonly property bool presentationBusy: splitCover.running || raiseDome.running || joinCover.running
+            readonly property real enclosedDomeDrop: (1-domeRise)*12
+            readonly property real enclosedDomeScale: 1-(1-domeRise)*.115
+            onFaceSplitChanged: requestPaint()
+            function presentStack() {
+                if (presentationBusy || deck.recorderTakeBrowserOpen || !deck.recorderControlsReady) return;
+                ownsEntrance = true;
+                domeRise = 0;
+                splitCover.start();
+            }
+            Connections {
+                target: deck
+                function onRecorderTakeBrowserOpenChanged() {
+                    if (!deck.recorderTakeBrowserOpen && takeReel.ownsEntrance
+                            && !splitCover.running && deck.recorderControlsReady) {
+                        raiseDome.stop();
+                        joinCover.start();
+                    }
+                }
+                function onRecorderControlsReadyChanged() {
+                    if (deck.recorderControlsReady) return;
+                    takeReel.ownsEntrance=false;
+                    splitCover.stop();raiseDome.stop();joinCover.stop();
+                    takeReel.faceSplit=0;
+                    takeReel.domeRise=1;
+                }
+            }
+            NumberAnimation {
+                id: splitCover
+                target: takeReel; property: "faceSplit"; from: 0; to: 1
+                duration: 225; easing.type: Easing.InOutCubic
+                onFinished: {
+                    if (!takeReel.ownsEntrance || !deck.recorderControlsReady) return;
+                    deck.recorderTakeBrowserOpen=true;
+                    raiseDome.start();
+                }
+            }
+            NumberAnimation {
+                id: raiseDome
+                target: takeReel; property: "domeRise"; from: 0; to: 1
+                duration: 195; easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                id: joinCover
+                target: takeReel; property: "faceSplit"; to: 0
+                duration: 205; easing.type: Easing.OutCubic
+                onFinished: {takeReel.ownsEntrance=false; takeReel.domeRise=1;}
+            }
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6
             width: Math.max(0, Math.min(moduleFace.width - 16, regionBottom - regionTop))
@@ -7970,7 +8021,7 @@ PanelWindow {
 
             Loader {
                 anchors.fill: parent
-                active: takeReel.visible && reelPointer.enabled
+                active: takeReel.visible && reelPointer.enabled && !takeReel.presentationBusy
                     && (reelPointer.containsMouse && (reelPointer.rimHovered || reelPointer.hubHovered)
                         || reelPointer.pressed)
                 sourceComponent: Item {
@@ -8179,11 +8230,7 @@ PanelWindow {
 
             onWidthChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.reset();
-                const c = width / 2;
-                if (c < 10) return;
+            function paintRegularPlate(ctx,c) {
                 function disc(radius, stops, stroke, offset) {
                     const g = ctx.createLinearGradient(0, c - radius, c, c + radius);
                     for (const stop of stops) g.addColorStop(stop[0], stop[1]);
@@ -8216,7 +8263,40 @@ PanelWindow {
                 ctx.restore();
 
                 paintReelEtching(ctx, c);
-
+            }
+            onPaint: {
+                const ctx=getContext("2d"), c=width/2;
+                ctx.reset();
+                if (c<10) return;
+                if (faceSplit <= .001) {
+                    paintRegularPlate(ctx,c);
+                    return;
+                }
+                // The shutter is decorative and fits inside the original
+                // circular recess. The actual media receive no transform.
+                ctx.save();
+                ctx.beginPath();ctx.arc(c,c,c-2,0,Math.PI*2);ctx.clip();
+                const bedInk=ctx.createRadialGradient(c,c,c*.21,c,c,c);
+                bedInk.addColorStop(0,"#31253c");
+                bedInk.addColorStop(1,"#0e0814");
+                ctx.fillStyle=bedInk;
+                ctx.fillRect(0,0,width,height);
+                for (const dir of [-1,1]) {
+                    ctx.save();
+                    ctx.translate(dir*c*1.05*faceSplit,0);
+                    ctx.beginPath();
+                    ctx.rect(dir<0 ? 0:c,0,c,height);
+                    ctx.clip();
+                    ctx.save();
+                    ctx.translate(c,c);ctx.rotate(reelPointer.phase*Math.PI/180);ctx.translate(-c,-c);
+                    paintRegularPlate(ctx,c);
+                    ctx.restore();
+                    ctx.beginPath();ctx.moveTo(c,2);ctx.lineTo(c,height-2);
+                    ctx.strokeStyle=Qt.alpha("#af9fbd",Math.min(.75,faceSplit*5));
+                    ctx.lineWidth=1.8;ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
             }
         }
 
@@ -8262,8 +8342,22 @@ PanelWindow {
             anchors.fill: takeReel
             z: reelTakeScreen.active || pickerRing.visible ? 1 : 0
             readonly property bool savedTakeHub: reelTakeScreen.active && !!reelTakeScreen.item
+            transform: [
+                Rotation {
+                    origin.x: reelHubFeedback.width/2
+                    origin.y: reelTakeScreen.item?.hingeY ?? 0
+                    axis.x: 1; axis.y: 0; axis.z: 0
+                    angle: reelTakeScreen.item?.lidAngle ?? 0
+                },
+                Scale {
+                    origin.x: reelHubFeedback.width/2; origin.y: reelHubFeedback.height/2
+                    xScale: reelTakeScreen.active ? takeReel.enclosedDomeScale : 1
+                    yScale: xScale
+                },
+                Translate { y: reelTakeScreen.active ? takeReel.enclosedDomeDrop : 0 }
+            ]
             readonly property real hubVisualPhase: savedTakeHub ? reelTakeScreen.item.lensAngle
-                : hubDown ? reelPointer.phase*Math.PI/180 : 0
+                : reelPointer.phase*Math.PI/180
             onSavedTakeHubChanged: requestPaint()
             onHubVisualPhaseChanged: requestPaint()
             readonly property bool hubDown: (reelPointer.pressed && reelPointer.hubTap)
@@ -8338,7 +8432,7 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderJogWheel" : ""
             anchors.fill: takeReel
             visible: moduleFace.showsTransport && !deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
-            enabled: visible && deck.rightSidePanelOpen
+            enabled: visible && deck.rightSidePanelOpen && !takeReel.presentationBusy
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             hoverEnabled: true
@@ -8503,7 +8597,7 @@ PanelWindow {
             onReleased: {
                 if (hubTap) {
                     hubTap = false;
-                    deck.recorderTakeBrowserOpen = true;
+                    takeReel.presentStack();
                 } else finish(true);
             }
             onCanceled: { hubTap = false; finish(false); }
@@ -8520,6 +8614,17 @@ PanelWindow {
                 readonly property var takePort: recorderControls.item
                 readonly property var newestFirst: takePort?.savedTakes?.slice().reverse() || []
                 readonly property real hubRadius: width * 0.15 + 1
+                // Reversible visual preview: no new disc admission or audio
+                // ownership. Hold the cap deliberately to flip the cover.
+                property bool lidRaised: false
+                readonly property real hingeY: 7
+                readonly property bool glassSettled: Math.abs(lidAngle - (lidRaised ? -60 : 0)) < .5
+                property real lidAngle: lidRaised ? -60 : 0
+                Behavior on lidAngle {
+                    NumberAnimation { duration: 245; easing.type: Easing.OutCubic }
+                }
+                onLidAngleChanged: takeAnnulus.requestPaint()
+
                 readonly property bool menuHubPressed: menuHub.pressed
                 readonly property bool menuHubHovered: menuHub.containsMouse && !menuHub.pressed
                 readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
@@ -8532,8 +8637,8 @@ PanelWindow {
                 onSeatedDiscAngleChanged: takeAnnulus.requestPaint()
                 readonly property color lensInk: frontDisc.pressed || lensCoast.running ? Colors.magenta
                     : frontDisc.containsMouse ? deck.externalHoverOrange : Colors.cyan
-                onLensAngleChanged: takeAnnulus.requestPaint()
-                onLensInkChanged: takeAnnulus.requestPaint()
+                onLensAngleChanged: glassSheet.requestPaint()
+                onLensInkChanged: glassSheet.requestPaint()
                 Timer {
                     id: lensCoast
                     interval: 16
@@ -8781,6 +8886,41 @@ PanelWindow {
                             else
                                 disc(ctx,prior,center-travel*t,cy-lift*t,-.35*t,.08);
                         }
+                        ctx.restore();
+                        // Keep the spindle in the original fixed disc plane.
+                        cutHub(ctx,center);
+                        if (Math.abs(takeMenu.lidAngle) > .3) {
+                            const seen=Math.min(1,Math.abs(takeMenu.lidAngle)/21);
+                            ctx.save();
+                            ctx.globalAlpha=seen;
+                            const r=center*.136;
+                            const pin=ctx.createLinearGradient(0,center-r,0,center+r);
+                            pin.addColorStop(0,"#938b9c");
+                            pin.addColorStop(.5,"#564b64");
+                            pin.addColorStop(1,"#291f32");
+                            ctx.beginPath();ctx.arc(center,center,r,0,Math.PI*2);
+                            ctx.fillStyle=pin;ctx.fill();
+                            ctx.strokeStyle="#21172b";ctx.lineWidth=1.35;ctx.stroke();
+                            ctx.beginPath();ctx.arc(center,center,r*.35,0,Math.PI*2);
+                            ctx.fillStyle="#160e20";ctx.fill();
+                            ctx.restore();
+                        }
+                    }
+                    function cutHub(ctx,center) {
+                        ctx.beginPath();
+                        ctx.arc(center,center,center*.27+.65,0,Math.PI*2);
+                        ctx.globalCompositeOperation = "destination-out";
+                        ctx.fill();
+                        ctx.globalCompositeOperation = "source-over";
+                    }
+                    function paintGlass(ctx) {
+                        const center=width/2, radius=center-4;
+                        ctx.reset();
+                        if (center<5 || takeMenu.hubRadius>=radius) return;
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(center,center,radius,0,Math.PI*2);
+                        ctx.clip();
                         lensLabels(ctx,center,radius,false);
                         // Light belongs to a single fixed glass cap, not to the
                         // spinning labels. A low-frequency curved light-to-dark
@@ -8870,20 +9010,43 @@ PanelWindow {
                         lensLabels(ctx,center,radius,true);
                         // Cut this Canvas only: show the real stationary hub
                         // underneath while the discs slide under the lip.
-                        ctx.beginPath();
-                        // The paint aperture meets the visible cap.
-                        // Keep the existing larger rotary exclusion zone
-                        // independent so the seam never becomes a hit edge.
-                        ctx.arc(center,center,center*.27+.65,0,Math.PI*2);
-                        ctx.globalCompositeOperation = "destination-out";
-                        ctx.fill();
-                        ctx.globalCompositeOperation = "source-over";
+                        cutHub(ctx,center);
+                    }
+                }
+                Item {
+                    id: hingedCover
+                    z: 1
+                    opacity: .75 + .25*takeReel.domeRise
+                    objectName: "mediaDeckRecorderHingedGlass"
+                    anchors.fill: parent
+                    transform: [
+                        Rotation {
+                            origin.x: hingedCover.width/2
+                            origin.y: takeMenu.hingeY
+                            axis.x: 1; axis.y: 0; axis.z: 0
+                            angle: takeMenu.lidAngle
+                        },
+                        Scale {
+                            origin.x: hingedCover.width/2; origin.y: hingedCover.height/2
+                            xScale: takeReel.enclosedDomeScale; yScale: xScale
+                        },
+                        Translate { y: takeReel.enclosedDomeDrop }
+                    ]
+                    Canvas {
+                        id: glassSheet
+                        objectName: "mediaDeckRecorderGlassSheet"
+                        anchors.fill: parent
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        onAvailableChanged: if (available) requestPaint()
+                        onPaint: takeAnnulus.paintGlass(getContext("2d"))
                     }
                 }
                 MouseArea {
                     id: frontDisc
                     objectName: "mediaDeckRecorderFrontDisc"
                     anchors.fill: parent
+                    enabled: !takeMenu.lidRaised && takeMenu.glassSettled && !takeReel.presentationBusy
                     hoverEnabled: true
                     preventStealing: true
                     acceptedButtons: Qt.LeftButton
@@ -8954,7 +9117,7 @@ PanelWindow {
                     opacity: 0
                     Text {
                         id: takeCaptionInk
-                        onTextChanged: takeAnnulus?.requestPaint()
+                        onTextChanged: glassSheet?.requestPaint()
                         width: parent.width
                         text: takeMenu.frontTake ? takeMenu.caption(takeMenu.frontTake) : takeMenu.stockLabel
                         horizontalAlignment: Text.AlignHCenter
@@ -8967,8 +9130,8 @@ PanelWindow {
                     }
                     Text {
                         id: takeTrashHint
-                        onTextChanged: takeAnnulus?.requestPaint()
-                        onColorChanged: takeAnnulus?.requestPaint()
+                        onTextChanged: glassSheet?.requestPaint()
+                        onColorChanged: glassSheet?.requestPaint()
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
@@ -8988,6 +9151,15 @@ PanelWindow {
                 MouseArea {
                     id: menuHub
                     objectName: "mediaDeckRecorderBackToReel"
+                    // This small hit area belongs to the physical lid, and
+                    // follows its projection. It never expands past the face.
+                    parent: hingedCover
+                    z: 2
+                    enabled: (takeMenu.glassSettled && !takeReel.presentationBusy) || pressed
+                    pressAndHoldInterval: 650
+                    property point grabStart: Qt.point(0,0)
+                    property bool latchCanceled: false
+                    property bool latchHandled: false
                     readonly property real radius: takeMenu.width * 0.135
                     width: radius * 2
                     height: width
@@ -9002,8 +9174,26 @@ PanelWindow {
                     Accessible.role: Accessible.Button
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     property string ejectEntry: ""
-                    onPressed: mouse => { if (mouse.button === Qt.RightButton) ejectEntry = takeMenu.frontEntry; }
-                    onCanceled: ejectEntry = ""
+                    onPressed: mouse => {
+                        grabStart=Qt.point(mouse.x,mouse.y);
+                        latchCanceled=false;
+                        latchHandled=false;
+                        if (mouse.button === Qt.RightButton) ejectEntry = takeMenu.frontEntry;
+                    }
+                    onPositionChanged: mouse => {
+                        if (pressed && Math.hypot(mouse.x-grabStart.x,mouse.y-grabStart.y) > 5)
+                            latchCanceled=true;
+                    }
+                    onPressAndHold: mouse => {
+                        if (mouse.button !== Qt.LeftButton || latchCanceled || !takeMenu.glassSettled) {
+                            mouse.accepted=false;
+                            return;
+                        }
+                        latchHandled=true;
+                        lensCoast.stop();
+                        takeMenu.lidRaised = !takeMenu.lidRaised;
+                    }
+                    onCanceled: { ejectEntry=""; latchCanceled=true; }
                     Accessible.name: "Back to the PX-7 reel"
                     Accessible.onPressAction: takeMenu.closeMenu()
                     Keys.onReturnPressed: takeMenu.closeMenu()
@@ -9012,7 +9202,7 @@ PanelWindow {
                         if (mouse.button === Qt.RightButton) {
                             takeMenu.ejectFront(ejectEntry);
                             ejectEntry = "";
-                        } else takeMenu.closeMenu();
+                        } else if (!latchHandled && !latchCanceled) takeMenu.closeMenu();
                     }
                 }
             }

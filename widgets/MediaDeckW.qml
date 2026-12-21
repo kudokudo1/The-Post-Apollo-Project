@@ -9784,7 +9784,7 @@ PanelWindow {
                 anchors.bottomMargin: 20
                 Loader {
                     anchors.fill: parent
-                    active: tinyVideo.spanning
+                    active: tinyVideo.traySpanning
                     sourceComponent: ShaderEffectSource {
                         sourceItem: tinyVideo.spanSource
                         sourceRect: tinyVideo.traySourceRect
@@ -9794,7 +9794,7 @@ PanelWindow {
             }
             HiFiScreenText {
                 anchors.fill: parent
-                visible: !tinyVideo.spanning && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+                visible: !tinyVideo.traySpanning && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
                 objectName: "mediaDeckContextTrayIdleLabel"

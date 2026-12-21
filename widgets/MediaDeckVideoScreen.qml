@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtMultimedia
 import Quickshell
 import Quickshell.Io
@@ -20,35 +21,64 @@ Item {
     readonly property alias videoSurface: surface
     readonly property alias videoAperture: aperture
     property Item adjacentAperture: null
-    // A GPU scene texture can be sampled by both apertures without adding
-    // another player or clock. The software scene graph uses the normal view.
-    readonly property rect adjacentRect: {
-        if (!adjacentAperture || !visible || !selected || !media
-                || GraphicsInfo.api === GraphicsInfo.Software)
+    // Optional closed planar cassette pane; its owner alone decides when
+    // the mechanism is safe to surrender to video.
+    property Item lowerAperture: null
+    readonly property bool canSpan: visible && selected && !!media
+        && GraphicsInfo.api !== GraphicsInfo.Software
+
+    function apertureInMain(target) {
+        if (!canSpan || !target || !target.visible || target.width <= 0 || target.height <= 0
+                || !aperture.Window.window || target.Window.window !== aperture.Window.window)
             return Qt.rect(0,0,0,0);
-        function trackPosition(item) {
-            // mapToItem alone does not bind to ancestor geometry.
-            for (let part=item; part; part=part.parent) {
-                const observed = part.x + part.y + part.width + part.height;
-                if (!Number.isFinite(observed)) return false;
+        // mapToItem does not expose dependencies on ancestor geometry.
+        for (const anchor of [aperture,target]) {
+            for (let part=anchor; part; part=part.parent) {
+                const observed = part.x + part.y + part.width + part.height
+                    + part.scale + part.rotation;
+                if (!Number.isFinite(observed)) return Qt.rect(0,0,0,0);
             }
-            return true;
         }
-        if (!trackPosition(aperture) || !trackPosition(adjacentAperture))
+        const topLeft = target.mapToItem(aperture,0,0);
+        const right = target.mapToItem(aperture,target.width,0);
+        const bottom = target.mapToItem(aperture,0,target.height);
+        const far = target.mapToItem(aperture,target.width,target.height);
+        // Reject skewed/open/rotated surfaces. Uniform scaling in the
+        // cassette mechanism is fine; the true painted edges set the crop.
+        if (Math.abs(right.y-topLeft.y)>.75 || Math.abs(bottom.x-topLeft.x)>.75
+                || Math.abs(far.x-right.x)>.75 || Math.abs(far.y-bottom.y)>.75
+                || right.x<=topLeft.x || bottom.y<=topLeft.y)
             return Qt.rect(0,0,0,0);
-        const relative = adjacentAperture.mapToItem(aperture,0,0);
-        const x = Math.round(relative.x), y = Math.round(relative.y);
-        const w = adjacentAperture.width, h = adjacentAperture.height;
-        // Require a real gap and shared scanlines. A tucked or overlapping
-        // fallback tray should not change the main video camera.
-        return w > 0 && h > 0 && x+w < 0 && y < aperture.height && y+h > 0
-            ? Qt.rect(x,y,w,h) : Qt.rect(0,0,0,0);
+        const x = Math.round(topLeft.x), y = Math.round(topLeft.y);
+        return Qt.rect(x,y,Math.round(right.x)-x,Math.round(bottom.y)-y);
     }
-    readonly property bool spanning: adjacentRect.width > 0
-    readonly property real spanLeft: spanning ? adjacentRect.x : 0
-    readonly property real spanTop: spanning ? Math.min(0,adjacentRect.y) : 0
-    readonly property rect traySourceRect: Qt.rect(adjacentRect.x-spanLeft,adjacentRect.y-spanTop,
-        adjacentRect.width,adjacentRect.height)
+    readonly property rect adjacentRect: {
+        const rect = apertureInMain(adjacentAperture);
+        // Preserve the two-screen policy: outside left with a real gap,
+        // never an overlapping or detached fallback tray.
+        return rect.width > 0 && rect.height > 0 && rect.x+rect.width < 0
+            && rect.y < aperture.height && rect.y+rect.height > 0 ? rect : Qt.rect(0,0,0,0);
+    }
+    readonly property rect lowerRect: {
+        const rect = apertureInMain(lowerAperture);
+        const tray = adjacentRect;
+        const overlapsTray = tray.width > 0 && rect.x < tray.x+tray.width && rect.x+rect.width > tray.x
+            && rect.y < tray.y+tray.height && rect.y+rect.height > tray.y;
+        return rect.width > 0 && rect.height > 0 && rect.y > aperture.height
+            && rect.x < aperture.width && rect.x+rect.width > 0 && !overlapsTray ? rect : Qt.rect(0,0,0,0);
+    }
+    readonly property bool traySpanning: adjacentRect.width > 0
+    readonly property bool lowerSpanning: lowerRect.width > 0
+    readonly property bool spanning: traySpanning || lowerSpanning
+    readonly property real spanLeft: Math.min(0,adjacentRect.x,lowerRect.x)
+    readonly property real spanTop: Math.min(0,adjacentRect.y,lowerRect.y)
+    readonly property real spanRight: Math.max(aperture.width,adjacentRect.x+adjacentRect.width,lowerRect.x+lowerRect.width)
+    readonly property real spanBottom: Math.max(aperture.height,adjacentRect.y+adjacentRect.height,lowerRect.y+lowerRect.height)
+    function sourceRect(rect) {
+        return Qt.rect(rect.x-spanLeft,rect.y-spanTop,rect.width,rect.height);
+    }
+    readonly property rect traySourceRect: sourceRect(adjacentRect)
+    readonly property rect lowerSourceRect: sourceRect(lowerRect)
     readonly property Item spanSource: spanning ? surface : null
 
     function dismiss() {
@@ -164,10 +194,8 @@ Item {
         clip: true
         VideoOutput {
             id: surface
-            width: aperture.width-preview.spanLeft
-            height: preview.spanning
-                ? Math.max(aperture.height,preview.adjacentRect.y+preview.adjacentRect.height)-preview.spanTop
-                : aperture.height
+            width: preview.spanRight-preview.spanLeft
+            height: preview.spanBottom-preview.spanTop
             fillMode: preview.spanning ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
         }
         Loader {
@@ -178,6 +206,18 @@ Item {
                 sourceRect: Qt.rect(-preview.spanLeft,-preview.spanTop,aperture.width,aperture.height)
                 hideSource: true
             }
+        }
+    }
+    Loader {
+        objectName: "mediaDeckLowerVideoCrop"
+        parent: active ? preview.lowerAperture : preview
+        anchors.fill: parent
+        active: preview.lowerSpanning
+        visible: active
+        sourceComponent: ShaderEffectSource {
+            sourceItem: preview.spanSource
+            sourceRect: preview.lowerSourceRect
+            hideSource: true
         }
     }
     Text {

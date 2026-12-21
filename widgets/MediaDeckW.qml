@@ -6011,7 +6011,8 @@ PanelWindow {
         ?? px7CassetteAtMouth ?? px7Magazine[0] ?? null
     readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && !px7Cassette.transferGrab
         && !px7MagazineAdmission && !bayCassetteAdmission && !cassetteEjectPlan && !px7LooseTape.transferring
-    readonly property bool px7MagazineCanEject: !!px7MagazineSelection && px7MagazineMotionReady && !px7LooseTape.token
+    readonly property bool px7MagazineCanEject: !!px7MagazineSelection && px7MagazineMotionReady
+        && !px7LooseTape.token && !px7TopMenu?.tapeRackTurning
     function px7MagazineOwnable(object) {
         return PhysicalCassette.valid(object) && !px7MagazineTapes.some(tape =>
             tape === object || tape.id === object.id || tape.folder === object.folder)
@@ -9235,6 +9236,27 @@ PanelWindow {
                     const index=newestFirst.indexOf(uri);
                     return index >= 0 ? newestFirst.length-index : 0;
                 }
+                property real tapeRackAngle: 0
+                readonly property bool tapeRackTurning: carrierRoll.running
+                readonly property real carrierProjection: Math.max(.02,Math.abs(Math.cos(tapeRackAngle*Math.PI/180)))
+                function rollCarrier() {
+                    if (!glassSettled || lidRaised || closeStackPending || tapeReelBusy()) return;
+                    carrierRoll.start();
+                }
+                function tapeReelBusy() { return takeReel.presentationBusy || carrierRoll.running; }
+                SequentialAnimation {
+                    id: carrierRoll
+                    NumberAnimation {
+                        target: takeMenu; property: "tapeRackAngle"; from: 0; to: 90
+                        duration: 160; easing.type: Easing.InQuad
+                    }
+                    ScriptAction { script: deck.px7TapeRackView=!deck.px7TapeRackView }
+                    NumberAnimation {
+                        target: takeMenu; property: "tapeRackAngle"; from: 90; to: 180
+                        duration: 180; easing.type: Easing.OutQuad
+                    }
+                    onFinished: takeMenu.tapeRackAngle=0
+                }
                 readonly property bool canBrowse: !!takePort && !takePort.recording
                     && !takePort.captureBusy && !takePort.trashBusy && !takePort.scrubbing
                 property string departingEntry: ""
@@ -9333,6 +9355,7 @@ PanelWindow {
                     objectName: "mediaDeckRecorderTakeAnnulus"
                     anchors.fill: parent
                     visible: !deck.px7TapeRackView
+                    transform: Scale { origin.y: takeMenu.height/2; yScale: takeMenu.carrierProjection }
                     readonly property string artwork: String(takeMenu.discArtwork)
                     readonly property url dataBlank: Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")
                     readonly property url miniBlank: Qt.resolvedUrl("../assets/media/mini-cdr-blank.svg")
@@ -9756,6 +9779,8 @@ PanelWindow {
                     objectName: "mediaDeckPx7TapeRack"
                     anchors.fill: parent
                     visible: deck.px7TapeRackView
+                    enabled: !takeMenu.tapeRackTurning
+                    transform: Scale { origin.y: takeMenu.height/2; yScale: takeMenu.carrierProjection }
                     readonly property var selected: deck.px7MagazineSelection
                     readonly property var sideSpines: deck.px7MagazineTapes.filter(tape => tape!==selected)
                     Rectangle {
@@ -9824,6 +9849,20 @@ PanelWindow {
                         onWheel: event => event.accepted=deck.px7MagazineNext(event.angleDelta.y>0?-1:1)
                     }
                 }
+                // The carrier still has a thin edge at ninety degrees.
+                // It stays behind the fixed dome and in front of the old
+                // face; only the half-turn changes which side faces out.
+                Rectangle {
+                    objectName: "mediaDeckPx7RackCarrierSpine"
+                    visible: takeMenu.tapeRackTurning && takeMenu.carrierProjection < .45
+                    anchors.centerIn: parent
+                    width: Math.max(0,parent.width*.87-2)
+                    height: Math.max(1,4*(1-takeMenu.carrierProjection))
+                    radius: height/2
+                    opacity: Math.min(1,(.45-takeMenu.carrierProjection)*5)
+                    color: "#3c3046"
+                    border.color: "#6b5b75"
+                }
                 ActionButton {
                     id: tapeRackToggle
                     objectName: "mediaDeckPx7TapeRackToggle"
@@ -9834,18 +9873,19 @@ PanelWindow {
                     width: parent.width*.28
                     height: Math.max(14,parent.height*.08)
                     contentPadding: 0
+                    available: !takeMenu.tapeRackTurning
                     label: deck.px7TapeRackView ? "DISCS" : "TAPES"
                     labelPixelSize: Math.max(8,parent.width*.056)
                     Accessible.role: Accessible.Button
                     Accessible.name: deck.px7TapeRackView ? "Show discs in PX-7" : "Show cassette magazine in PX-7"
-                    Accessible.onPressAction: deck.px7TapeRackView=!deck.px7TapeRackView
-                    onLeftClicked: deck.px7TapeRackView=!deck.px7TapeRackView
+                    Accessible.onPressAction: takeMenu.rollCarrier()
+                    onLeftClicked: takeMenu.rollCarrier()
                 }
                 MouseArea {
                     id: frontDisc
                     objectName: "mediaDeckRecorderFrontDisc"
                     anchors.fill: parent
-                    enabled: !deck.px7TapeRackView && !takeMenu.lidRaised && takeMenu.glassSettled
+                    enabled: !takeMenu.tapeRackTurning && !deck.px7TapeRackView && !takeMenu.lidRaised && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy && !deck.px7TopEmpty && !deck.px7TopSeat
                     hoverEnabled: true
                     preventStealing: true
@@ -9954,7 +9994,7 @@ PanelWindow {
                     objectName: "mediaDeckRecorderBackToReel"
                     parent: hingedCover
                     z: 2
-                    enabled: (!takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
+                    enabled: (!takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
                     width: takeMenu.width*.27
                     height: width

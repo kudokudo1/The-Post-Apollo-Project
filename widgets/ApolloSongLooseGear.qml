@@ -47,7 +47,7 @@ PanelWindow {
         MediaDeckJackContactPin {
             anchors.horizontalCenter: parent.horizontalCenter
             scale: grip.pinScale
-            shoulderY: grip.bodyOrigin
+            shoulderY: grip.bodyOrigin + 7 * (gear.unit.head === "microphone" ? grip.pinScale : 1)
         }
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent; anchors.topMargin: grip.bodyOrigin

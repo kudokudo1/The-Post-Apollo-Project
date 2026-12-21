@@ -3,30 +3,42 @@ import QtQuick.Layouts
 import "../components"
 import "../components/MediaFormatArtwork.js" as Formats
 
-// Media-facing Shelf. The Files provider owns local enumeration only.
+// The Shelf's Media and Files views share the chassis but not view state.
 Item {
     id: root
     objectName: "shelfExplorerLayout"
     property bool gridMode: true
+    property bool filesView: false
+    signal viewRequested()
+    property string fileFeedback: ""
     property string selectedPath: ""
     property bool dvdAvailable: false
     property string dvdFeedback: ""
     signal dvdRequested(var row)
-    readonly property bool canSetOutDvd: dvdAvailable && !scanning && !!selectedEntry
+    readonly property bool canSetOutDvd: !filesView && dvdAvailable && !scanning && !!selectedEntry
         && /\.mp4$/i.test(selectedEntry.name)
     required property var fileProvider
     readonly property string currentPath: fileProvider.currentDir
     readonly property string homePath: fileProvider.homeDir
     readonly property bool scanning: fileProvider.scanLoading
     readonly property var providerRows: !scanning && !fileProvider.scanError
-        && fileProvider.scanActiveDir === currentPath ? fileProvider.entries : []
-    readonly property var rows: providerRows.filter(row => !!Formats.supportedLocalMediaFormat(row))
+        && fileProvider.browseRowsDirectory === currentPath ? fileProvider.entries : []
+    readonly property var rows: providerRows.filter(row => filesView
+        ? !row.isParent : !!Formats.supportedLocalMediaFormat(row))
     readonly property var selectedEntry: rows.find(row => row.path === selectedPath) ?? null
     property var knownMediaPlaces: []
     readonly property var mediaPlaces: [{name:"Home",path:homePath}].concat(knownMediaPlaces)
+    readonly property string parentLocation: filesView ? fileProvider.parentPath(currentPath) : homePath
+    readonly property bool canOpenSelection: filesView && !!selectedEntry && selectedEntry.kind === "f"
+        && selectedEntry.path.startsWith("/") && selectedEntry.permissions.length >= 10
+        && !/[xst]/.test(selectedEntry.permissions[3]+selectedEntry.permissions[6]+selectedEntry.permissions[9])
+        && !/\.desktop$/i.test(selectedEntry.name)
+    readonly property string browseStatus: scanning ? "READING LOCATION"
+        : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
+        : filesView ? (fileFeedback || (rows.length + " ITEMS")) : (dvdFeedback || (rows.length + " MEDIA ITEMS"))
     property var history: []
     property int historyIndex: -1
-    onCurrentPathChanged: selectedPath = ""
+    onCurrentPathChanged: { selectedPath = ""; fileFeedback = ""; }
     onProviderRowsChanged: {
         if (currentPath === homePath && !scanning && !fileProvider.scanError)
             knownMediaPlaces = providerRows.filter(row => row.isDir && !row.isParent
@@ -35,9 +47,14 @@ Item {
                 .map(row => ({name:row.name,path:row.path}));
     }
 
+    function canNavigate(path) {
+        return !scanning && !!path && path !== currentPath && (filesView
+            ? path === homePath || path === parentLocation || history.includes(path)
+                || rows.some(row => row.isDir && row.path === path)
+            : mediaPlaces.some(place => place.path === path));
+    }
     function go(path, step) {
-        if (scanning || !path || path === currentPath
-                || !mediaPlaces.some(place => place.path === path)) return false;
+        if (!canNavigate(path)) return false;
         if (step) historyIndex += step;
         else {
             history = (historyIndex < 0 ? [currentPath] : history.slice(0,historyIndex+1)).concat([path]);
@@ -46,7 +63,23 @@ Item {
         compactPane = "explorer";
         return fileProvider.enterDirectory({isDir:true,path:path});
     }
+    function selectRow(row) {
+        const exact = row && rows.find(candidate => candidate.path === row.path && candidate.id === row.id);
+        if (!exact) return;
+        if (filesView && exact.isDir) go(exact.path, 0);
+        else { selectedPath = exact.path; fileFeedback = ""; }
+    }
+    function openSelection() {
+        if (!canOpenSelection || scanning) return false;
+        if (!fileProvider.openEntry(selectedEntry)) {
+            fileFeedback = "FILE COULD NOT BE OPENED"; return false;
+        }
+        fileFeedback = "OPEN REQUESTED";
+        return true;
+    }
     function formatLabel(entry) {
+        if (filesView) return entry ? (entry.isDir ? "FOLDER" : entry.kind === "l" ? "SYMBOLIC LINK"
+            : entry.mime) : "—";
         const format = Formats.supportedLocalMediaFormat(entry);
         return format ? (Formats.spindleKind(format) || format).toUpperCase() : "—";
     }
@@ -224,20 +257,24 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: root.compactLayout ? 3 : 5
-                    HardwareKey { label: "←"; accentColor: Colors.red; accessibleLabel: "Back to previous media location"
+                    HardwareKey { label: "←"; accentColor: Colors.red; accessibleLabel: "Back to previous location"
                         objectName: "shelfBack"
-                        available: !root.scanning && root.historyIndex > 0
-                            && root.mediaPlaces.some(p => p.path === root.history[root.historyIndex-1])
+                        available: root.historyIndex > 0 && root.canNavigate(root.history[root.historyIndex-1])
                         onTriggered: root.go(root.history[root.historyIndex-1],-1) }
-                    HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward to next media location"
+                    HardwareKey { label: "→"; accentColor: Colors.green; accessibleLabel: "Forward to next location"
                         objectName: "shelfForward"
-                        available: !root.scanning && root.historyIndex >= 0 && root.historyIndex+1 < root.history.length
-                            && root.mediaPlaces.some(p => p.path === root.history[root.historyIndex+1])
+                        available: root.historyIndex >= 0 && root.historyIndex+1 < root.history.length
+                            && root.canNavigate(root.history[root.historyIndex+1])
                         onTriggered: root.go(root.history[root.historyIndex+1],1) }
-                    HardwareKey { label: "↑"; accentColor: Colors.yellow; accessibleLabel: "Parent media location"
+                    HardwareKey { label: "↑"; accentColor: Colors.yellow; accessibleLabel: "Parent folder"
                         objectName: "shelfParent"
-                        available: !root.scanning && root.currentPath !== root.homePath
-                        onTriggered: root.go(root.homePath,0) }
+                        available: root.canNavigate(root.parentLocation)
+                        onTriggered: root.go(root.parentLocation,0) }
+                    HardwareKey { objectName: "shelfSwitchView"; label: root.filesView ? "MEDIA" : "FILES"; wide: true
+                        accentColor: Colors.magenta
+                        accessibleLabel: root.filesView ? "Switch to Shelf Media" : "Switch to Shelf Files"
+                        onTriggered: root.viewRequested()
+                        available: true }
                     // Passive single-line address display. Search donor is not yet confirmed.
                     Rectangle {
                         Layout.fillWidth: true
@@ -273,7 +310,7 @@ Item {
                             elide: Text.ElideRight
                         }
                     }
-                    HardwareKey { label: "↻"; accentColor: Colors.cyan; accessibleLabel: "Refresh current media location"
+                    HardwareKey { label: "↻"; accentColor: Colors.cyan; accessibleLabel: "Refresh current location"
                         objectName: "shelfRefresh"
                         available: !root.scanning
                         onTriggered: root.fileProvider.refreshBrowse() }
@@ -285,7 +322,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     Repeater {
-                        model: [{key:"places", label:"PLACES"}, {key:"explorer", label:"FILES"}, {key:"details", label:"DETAILS"}]
+                        model: [{key:"places", label:"PLACES"}, {key:"explorer", label:root.filesView ? "FILES" : "MEDIA"}, {key:"details", label:"DETAILS"}]
                         delegate: HardwareKey {
                             required property var modelData
                             objectName: "shelfPane_" + modelData.key
@@ -373,7 +410,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        Heading { Layout.fillWidth: true; Layout.minimumWidth: 0; text: "MEDIA //" }
+                        Heading { Layout.fillWidth: true; Layout.minimumWidth: 0; text: root.filesView ? "FILES //" : "MEDIA //" }
                         Tool {
                             idleFillColor: root.screenColor
                             label: "\uf03a"; accentColor: Colors.yellow
@@ -394,7 +431,7 @@ Item {
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                     GridView {
                         id: files
-                        objectName: "shelfMediaEntries"
+                        objectName: root.filesView ? "shelfOrdinaryEntries" : "shelfMediaEntries"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
@@ -412,7 +449,7 @@ Item {
                             width: Math.max(0, files.cellWidth - 3)
                             height: files.cellHeight - 3
                             normalFace: true
-                            objectName: "shelfMedia_" + index
+                            objectName: (root.filesView ? "shelfFile_" : "shelfMedia_") + index
                             accentColor: Colors.cyan
                             idleFillColor: root.screenColor
                             selected: root.selectedPath === modelData.path
@@ -420,15 +457,28 @@ Item {
                             softGlowEnabled: false
                             wideGlowEnabled: false
                             acceptedButtons: Qt.LeftButton
-                            Accessible.name: "Inspect media " + modelData.name
-                            onLeftClicked: if (root.rows.some(row => row.path === modelData.path && row.id === modelData.id))
-                                root.selectedPath = modelData.path
+                            Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder " : "Inspect file ")
+                                : "Inspect media ") + modelData.name
+                            onLeftClicked: root.selectRow(modelData)
                             LocalFileMediaArtwork {
+                                id: mediaFace
                                 x: root.gridMode ? (parent.width-width)/2 : 5
                                 y: root.gridMode ? 6 : (parent.height-height)/2
                                 width: root.gridMode ? (root.compactLayout ? 29 : 38) : 22
                                 height: width
                                 fileRecord: modelData
+                            }
+                            GohuText {
+                                visible: root.filesView && !mediaFace.artworkReady
+                                x: root.gridMode ? 0 : 5
+                                y: root.gridMode ? 5 : 0
+                                width: root.gridMode ? parent.width : 22
+                                height: root.gridMode ? 30 : parent.height
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: modelData.isDir ? "\uf07b" : modelData.kind === "l" ? "↗" : "\uf15b"
+                                color: entryButton.selected ? Colors.black : modelData.isDir ? Colors.orange : Colors.cyan
+                                font.pixelSize: root.gridMode ? 23 : 14
                             }
                             GohuText {
                                 x: root.gridMode ? 3 : 32
@@ -488,7 +538,7 @@ Item {
                         }
                         GohuText {
                             Layout.fillWidth: true
-                            text: root.selectedEntry ? root.selectedEntry.name : "Select media"
+                            text: root.selectedEntry ? root.selectedEntry.name : root.filesView ? "Select a file" : "Select media"
                             textFormat: Text.PlainText
                             color: Colors.white
                             font.pixelSize: 11
@@ -496,9 +546,10 @@ Item {
                         }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
                         Repeater {
-                            model: [{label:"FORMAT", value:root.formatLabel(root.selectedEntry)},
+                            model: [{label:root.filesView ? "TYPE" : "FORMAT", value:root.formatLabel(root.selectedEntry)},
                                     {label:"SIZE", value:root.selectedEntry ? root.fileProvider.humanBytes(root.selectedEntry.sizeBytes) : "—"},
                                     {label:"MODIFIED", value:root.selectedEntry ? root.fileProvider.modifiedText(root.selectedEntry) : "—"}]
+                                .concat(root.filesView ? [{label:"PERMISSIONS", value:root.selectedEntry?.permissions || "—"}] : [])
                             delegate: ColumnLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
@@ -530,25 +581,31 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     HardwareKey {
+                        visible: !root.filesView
                         objectName: "shelfSetOutDvd"; label: "SET OUT DVD"; wide: true; accentColor: Colors.cyan
                         accessibleLabel: "Set the selected MP4 out as a DVD to drag onto Optical"
                         available: root.canSetOutDvd
                         onTriggered: root.dvdRequested(root.selectedEntry)
                     }
+                    HardwareKey {
+                        visible: root.filesView
+                        objectName: "shelfOpenFile"; label: "OPEN"; wide: true; accentColor: Colors.cyan
+                        accessibleLabel: "Open the selected ordinary file in its default app"
+                        available: root.canOpenSelection
+                        onTriggered: root.openSelection()
+                    }
                     EngravedStatus {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         visible: !root.narrowLayout
-                        text: root.scanning ? "READING LOCATION" : root.fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-                            : root.dvdFeedback || (root.rows.length + " MEDIA ITEMS")
+                        text: root.browseStatus
                     }
                     Item { visible: root.narrowLayout; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                 }
                 EngravedStatus {
                     visible: root.narrowLayout
                     Layout.fillWidth: true
-                    text: root.scanning ? "READING LOCATION" : root.fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-                            : root.dvdFeedback || (root.rows.length + " MEDIA ITEMS")
+                    text: root.browseStatus
                     alignment: Text.AlignLeft
                 }
             }

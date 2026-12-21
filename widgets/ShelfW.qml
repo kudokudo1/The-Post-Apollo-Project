@@ -11,7 +11,17 @@ PanelWindow {
     objectName: "shelfWindow"
     property bool menuOpen: false
     property int sizeTick: 0
+    // Keep the media cradle and general file browser independent.
     FileService { id: shelfFiles }
+    FileService { id: ordinaryFiles }
+    property bool filesView: false
+    function refreshActiveFiles() {
+        if (!menuOpen) return;
+        // A view-change handler can run before derived bindings settle.
+        if (filesView) ordinaryFiles.refreshBrowse();
+        else shelfFiles.refreshBrowse();
+    }
+    onFilesViewChanged: refreshActiveFiles()
     signal shelfDvdRequested(var request)
     property var pendingDvd: null
     property string dvdFeedback: ""
@@ -19,9 +29,9 @@ PanelWindow {
         const exact = row && shelfFiles.entries.find(candidate => candidate.path === row.path
             && candidate.id === row.id && candidate.sizeBytes === row.sizeBytes
             && candidate.modifiedEpoch === row.modifiedEpoch);
-        if (!menuOpen || pendingDvd || !screen || !exact || row.path !== shelfBody.selectedPath
+        if (!menuOpen || filesView || pendingDvd || !screen || !exact || row.path !== shelfBody.selectedPath
                 || exact.kind !== "f" || !/\.mp4$/i.test(exact.name)
-                || shelfFiles.scanLoading || shelfFiles.scanActiveDir !== shelfFiles.currentDir) return false;
+                || shelfFiles.scanLoading || shelfFiles.browseRowsDirectory !== shelfFiles.currentDir) return false;
         const ticket = Object.freeze({path:exact.path,folder:shelfFiles.currentDir,
             bytes:exact.sizeBytes,modified:Math.floor(exact.modifiedEpoch),output:screen,
             edge:viewportWidth-margins.right-width+panel.x,
@@ -36,7 +46,7 @@ PanelWindow {
         shelfDvdRequested(ticket);
         return true;
     }
-    onMenuOpenChanged: if (menuOpen) shelfFiles.refreshBrowse()
+    onMenuOpenChanged: refreshActiveFiles()
     readonly property int viewportWidth: screen ? screen.width : 560
     readonly property int viewportHeight: screen ? screen.height : 625
     readonly property int maximumWidth: Math.max(1, viewportWidth - 30)
@@ -168,7 +178,7 @@ PanelWindow {
             y: 0
             width: parent.width
             height: Math.max(0, Math.min(parent.height,
-                panel.managedBodyTop + shelfBody.topDeckHeight))
+                panel.managedBodyTop + shelfViews.topDeckHeight))
             plastic: panel.shelfMaterial.base
             plasticEdge: panel.shelfMaterial.edge
             plasticHighlight: panel.shelfMaterial.highlight
@@ -182,7 +192,7 @@ PanelWindow {
             parent: panel.contentItem
             x: 0
             y: Math.max(0, Math.min(parent.height,
-                panel.managedBodyTop + shelfBody.bottomDeckTop))
+                panel.managedBodyTop + shelfViews.bottomDeckTop))
             width: parent.width
             height: Math.max(0, parent.height - y)
             plastic: panel.shelfMaterial.base
@@ -213,19 +223,44 @@ PanelWindow {
             Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Colors.blue; opacity: 0.65 }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: panel.shelfMaterial.highlight }
         }
-        managedBodyItem: shelfBody
-        ShelfExplorerLayout {
-            id: shelfBody
-            fileProvider: shelfFiles
-            dvdAvailable: !root.pendingDvd
-            dvdFeedback: root.dvdFeedback
-            onDvdRequested: row => root.setOutDvd(row)
-            material: panel.shelfMaterial
-            screenColor: panel.fillColor
-            outerBottomInset: panel.managedBodyHost ? Math.max(0, panel.height - panel.managedBodyTop - panel.managedBodyHost.height) : 12
+        managedBodyItem: shelfViews
+        Item {
+            id: shelfViews
             parent: panel.managedBodyHost
             anchors.fill: parent
             visible: root.menuOpen && !!panel.managedBodyHost
+            readonly property Item activeView: root.filesView ? fileBody : shelfBody
+            readonly property real topDeckHeight: activeView.topDeckHeight
+            readonly property real bottomDeckTop: activeView.bottomDeckTop
+            readonly property real bottomInset: panel.managedBodyHost
+                ? Math.max(0, panel.height - panel.managedBodyTop - panel.managedBodyHost.height) : 12
+
+            ShelfExplorerLayout {
+                id: shelfBody
+                anchors.fill: parent
+                visible: !root.filesView
+                fileProvider: shelfFiles
+                dvdAvailable: !root.pendingDvd
+                dvdFeedback: root.dvdFeedback
+                onDvdRequested: row => root.setOutDvd(row)
+                onViewRequested: root.filesView = true
+                material: panel.shelfMaterial
+                screenColor: panel.fillColor
+                outerBottomInset: shelfViews.bottomInset
+            }
+            ShelfExplorerLayout {
+                id: fileBody
+                objectName: "shelfOrdinaryFiles"
+                anchors.fill: parent
+                visible: root.filesView
+                filesView: true
+                gridMode: false
+                fileProvider: ordinaryFiles
+                onViewRequested: root.filesView = false
+                material: panel.shelfMaterial
+                screenColor: panel.fillColor
+                outerBottomInset: shelfViews.bottomInset
+            }
         }
     }
 }

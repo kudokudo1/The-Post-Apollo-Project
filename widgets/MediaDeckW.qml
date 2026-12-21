@@ -4190,26 +4190,14 @@ PanelWindow {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function clearWindow(surface) {
-            if (!surface || surface.disc || surface.inDiscTransfer || !windows.includes(surface)) return;
+            if (!surface || surface.disc || surface.inDiscTransfer || deck.px7MiniSeat?.source === surface || !windows.includes(surface)) return;
             windows = windows.filter(candidate => candidate !== surface);
             surface.destroy();
         }
-        function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
-            notice = "";
-            const parked = windows.map(surface => surface.disc);
-            if (parked.concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalVoiceBlank]).some(
-                    disc => matches(disc,kind,ref,identity))) {
-                notice = "DISC ALREADY OUT OR SEATED IN OPTICAL";
-                return false;
-            }
-            if (windows.length >= limit || !exitPoint) {
-                notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
-                return false;
-            }
-            const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
-            if (!surface) return false;
+        function findExit(surface, exitPoint, diameter) {
+            if (!surface || !exitPoint) return null;
             const occupied = windows.concat([ejectedOpticalDisc]).filter(candidate =>
-                candidate.disc && candidate.parkedOutput === deck.screen).map(candidate => candidate.parkedRect);
+                candidate !== surface && candidate.disc && candidate.parkedOutput === deck.screen).map(candidate => candidate.parkedRect);
             const step = diameter + 12;
             let seat = null;
             search: for (const row of [0,-1,1,-2,2,-3,3]) {
@@ -4224,6 +4212,23 @@ PanelWindow {
                     }
                 }
             }
+            return seat;
+        }
+        function launch(kind, ref, artwork, number, caption, exitPoint, diameter, identity) {
+            notice = "";
+            const parked = windows.map(surface => surface.disc);
+            if (parked.concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalVoiceBlank,deck.px7MiniSeat?.disc]).some(
+                    disc => matches(disc,kind,ref,identity))) {
+                notice = "DISC ALREADY OUT OR SEATED";
+                return false;
+            }
+            if (windows.length >= limit || !exitPoint) {
+                notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
+                return false;
+            }
+            const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!surface) return false;
+            const seat = findExit(surface,exitPoint,diameter);
             if (!seat || !surface.launch(kind,ref,artwork,number,caption,seat,diameter,identity)) {
                 surface.destroy();
                 notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
@@ -4238,8 +4243,8 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
-            onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(portable,disc,pointer,false)
-            onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(portable,disc,pointer,true)
+            onDiscMoved: (disc,pointer) => deck.updatePortableTakeDrop(portable,disc,pointer,false)
+            onDiscReleased: (disc,pointer) => deck.updatePortableTakeDrop(portable,disc,pointer,true)
             // The exact accepted source retires; other parked discs keep
             // their positions, artwork, and independent grab regions.
             onDiscChanged: if (!disc) Qt.callLater(() => ejectedTakeDisc.clearWindow(portable))
@@ -5332,6 +5337,99 @@ PanelWindow {
         && px7Cassette.bayFitScale > 0
         && recorderTapeLeft + px7Cassette.tapeWidth <= recorderTapeRightLimit + .25
         && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
+
+    property var px7MiniSeat: null
+    property var px7MiniHover: null
+    readonly property real px7MiniClearWidth: 136
+    readonly property real px7MiniLeft: Math.max(recorderTapeMinimumLeft,Math.min(
+        recorderTapeRightLimit - px7MiniClearWidth,recorderTapeLeft+(px7Cassette.width-px7MiniClearWidth)/2))
+    readonly property bool px7MiniIntakeReady: menuOpen && !px7Detached && !recorderLiveMode && recorderControlsReady
+        && px7MiniLeft + px7MiniClearWidth <= recorderTapeRightLimit && !!screen
+    function px7RecorderIdle(port) {
+        return !!port && !port.recording && !port.captureBusy && !port.trashBusy
+            && !port.playing && !port.replayPaused && !port.scrubbing && !port.pendingPlayTake;
+    }
+    function px7MiniIntakeCandidate(source, disc, pointer) {
+        const port = rightSidePanel.item?.transport;
+        if (!px7MiniIntakeReady || px7MiniSeat || !disc || source.disc !== disc
+                || source.parkedOutput !== screen || !px7RecorderIdle(port)
+                || disc.kind !== "take" || !disc.identity || !disc.ref
+                || port.recordPort?.savedTakeIdentities?.[disc.ref] !== disc.identity
+                || !port.savedTakes.includes(disc.ref) || source.parkedRect.width <= 0
+                || source.parkedRect.width > 130.25) return null;
+        const q = px7MiniTrack.mapToItem(contentItem,px7MiniClearWidth/2,px7MiniTrack.height/2);
+        const x = q.x + margins.left, y = q.y + dragScreenTop, r = source.parkedRect;
+        const left = pointer.x-source.discGrabOffset.x;
+        const leading = pointer.y-source.discGrabOffset.y;
+        if (Math.abs(left + r.width/2 - x) > 14
+                || leading < y-15 || leading > y+15) return null;
+        return {source,disc,diameter:r.width,port,output:screen};
+    }
+    function updatePortableTakeDrop(source,disc,pointer,release) {
+        const canceled = pointer.x < 0 || pointer.y < 0;
+        const hit = canceled ? null : px7MiniIntakeCandidate(source,disc,pointer);
+        const previewed = px7MiniHover?.source === source && px7MiniHover?.disc === disc;
+        px7MiniHover = release ? null : hit;
+        if (hit && (!release || previewed)) {
+            resetOpticalDiscPreview();
+            if (!release) return;
+            if (hit.port.chooseTakeFromBrowser(disc.ref)) {
+                px7MiniSeat = hit;
+                hit.port.browserSelection = "";
+                source.retireExact(disc);
+                ejectedTakeDisc.notice = "MINI CD SEATED / PRESS PLAY";
+            }
+            return;
+        }
+        updateOpticalDiscHover(source,disc,pointer,release);
+    }
+    function ejectPx7Mini(exact) {
+        if (!exact || px7MiniSeat !== exact || !px7MiniIntakeReady
+                || exact.output !== screen || !px7RecorderIdle(exact.port)) return false;
+        const q = px7MiniTrack.mapToItem(contentItem,px7MiniClearWidth/2,px7MiniTrack.height);
+        const exit = ejectedTakeDisc.findExit(exact.source,
+            Qt.point(q.x+margins.left,q.y+dragScreenTop+13),exact.diameter);
+        if (!exit || !exact.source.returnRecorderReceipt(exact.disc,exit,exact.diameter)) return false;
+        px7MiniSeat = null;
+        ejectedTakeDisc.notice = "MINI CD EJECTED";
+        return true;
+    }
+
+    // A separate shallow rail above the tape slot. Its 136px clear
+    // throat has room for a carried 130px disc without moving the tape or speaker.
+    Rectangle {
+        id: px7MiniTrack
+        objectName: "mediaDeckPx7MiniIntake"
+        x: deck.recorderCaseOrigin + deck.px7MiniLeft
+        y: rightSidePanel.y + rightSidePanel.height - 21
+        width: deck.px7MiniClearWidth
+        height: 8
+        z: 1.21
+        visible: deck.px7MiniIntakeReady
+        radius: 2
+        color: "#0e0a13"
+        border.width: 1
+        border.color: deck.px7MiniHover ? "#b35a9a" : "#68596e"
+        Item {
+            x: 1; y: 1; width: parent.width-2; height: parent.height-2
+            visible: !!deck.px7MiniSeat
+            clip: true
+            MediaDeckRecordedDiscFace {
+                readonly property real diameter: deck.px7MiniSeat?.diameter ?? 0
+                width: diameter; height: diameter
+                x: (parent.width-diameter)/2; y: parent.height-diameter
+                disc: deck.px7MiniSeat?.disc ?? null
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: !!deck.px7MiniSeat
+            acceptedButtons: Qt.RightButton
+            property var ticket
+            onPressed: ticket = deck.px7MiniSeat
+            onClicked: deck.ejectPx7Mini(ticket)
+        }
+    }
 
     // A captured tape owns one physical identity. During any overlap the
     // real PX-7 face paints in front of the projection, including its chamfer.

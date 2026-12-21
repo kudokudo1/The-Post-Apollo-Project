@@ -15,6 +15,12 @@ Item {
     // A widget can house its existing context surfaces in a separate piece
     // of its own chassis. Do not change their function or their owner.
     property Item contextualMenuHost: null
+    property Item contextualControlsHost: null
+    function closeContextMenus() {
+        tesseractOpen = false;
+        prismOpen = false;
+        soul.dismissInformation();
+    }
     readonly property bool contextualMenuOpen: contextActive
         && (tesseractOpen || prismOpen || soul.informationOpen)
     readonly property Item currentContextMenu: tesseractOpen ? tesseract
@@ -69,12 +75,12 @@ Item {
             titleWidth: Math.max(0, remainder - (accessoryWidth > 0 ? accessoryWidth + gap : 0)) };
     }
     readonly property var responsiveAllocation: allocateResponsiveHeader(header.width, header.spacing, headerTitleReserve,
-            [cube.width, close.width].concat(reload.visible ? [reload.width] : [],
+            (contextualControlsHost ? [close.width] : [cube.width, close.width]).concat(reload.visible ? [reload.width] : [],
                 identitySlot.visible ? [identitySlot.width] : [],
                 extrasSlot.visible ? [extrasSlot.width] : [],
                 externalExtrasHost.visible ? [externalExtrasHost.width] : [],
                 statusSlot.visible ? [statusSlot.width] : []),
-            [soul.width, prism.width], headerAccessoryMinimum,
+            (contextualControlsHost ? [] : [soul.width, prism.width]), headerAccessoryMinimum,
             headerAccessoryComponent ? Math.max(0, headerAccessoryMaximum) : 0)
     readonly property bool headerMinimumFits: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits)
     readonly property bool contextualControlsFit: !responsiveHeader || (!!responsiveAllocation && responsiveAllocation.contextFit)
@@ -232,13 +238,14 @@ Item {
                 objectName: "managedDefaultHeading"
                 visible: !titleSlot.visible
                 width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)
-                    : Math.max(0, header.width - soul.width - prism.width - cube.width - close.width
+                    : Math.max(0, header.width - close.width
+                    - (root.contextualControlsHost ? 0 : soul.width + prism.width + cube.width)
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
                     - (extrasSlot.visible ? extrasSlot.width + header.spacing : 0)
                     - (externalExtrasHost.visible ? externalExtrasHost.width + header.spacing : 0)
                     - (statusSlot.visible ? statusSlot.width + header.spacing : 0)
-                    - header.spacing * 4)
+                    - header.spacing * (root.contextualControlsHost ? 1 : 4))
                 height: header.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -259,6 +266,7 @@ Item {
             }
             SoulButton {
                 id: soul
+                parent: root.contextualControlsHost || header
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
@@ -272,6 +280,7 @@ Item {
             }
             PrismButton {
                 id: prism
+                parent: root.contextualControlsHost || header
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
@@ -291,7 +300,7 @@ Item {
             }
             Item {
                 id: specialistCubeHost
-                visible: root.specialistHeaderOrder && !root.statusHeaderOrder
+                visible: !root.contextualControlsHost && root.specialistHeaderOrder && !root.statusHeaderOrder
                 width: cube.width
                 height: cube.height
             }
@@ -322,7 +331,7 @@ Item {
             }
             Item {
                 id: statusCubeHost
-                visible: root.statusHeaderOrder
+                visible: !root.contextualControlsHost && root.statusHeaderOrder
                 width: cube.width
                 height: cube.height
             }
@@ -354,7 +363,7 @@ Item {
             }
             Item {
                 id: standardCubeHost
-                visible: !root.specialistHeaderOrder && !root.statusHeaderOrder
+                visible: !root.contextualControlsHost && !root.specialistHeaderOrder && !root.statusHeaderOrder
                 width: cube.width
                 height: cube.height
             }
@@ -365,8 +374,8 @@ Item {
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
                 width: root.enlargedPlasticKeys ? 42 : implicitWidth
                 height: root.enlargedPlasticKeys ? 40 : width * 16 / 17
-                parent: root.statusHeaderOrder ? statusCubeHost
-                    : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost)
+                parent: root.contextualControlsHost || (root.statusHeaderOrder ? statusCubeHost
+                    : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost))
                 objectName: "managedHeaderCube"
                 managementEnabled: true
                 selected: root.tesseractOpen
@@ -420,6 +429,7 @@ Item {
             id: information
             parent: root.contextualMenuHost || root
             objectName: "managedSoulInformation"
+            embeddedViewport: !!root.contextualMenuHost
             open: soul.informationOpen
             contextActive: root.contextActive && !root.tesseractOpen
             title: "SOUL // " + root.widgetName
@@ -430,18 +440,32 @@ Item {
             expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
             maximumHeight: root.contextualMenuHost?.height ?? root.height
             onCloseRequested: soul.dismissInformation()
-            SoulPopupText {
+            Flickable {
                 width: parent.width
-                text: root.soulExplanation || "NO CONTEXT-SPECIFIC INFORMATION YET"
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: Colors.white
+                height: information.embeddedViewport
+                    ? Math.max(0, information.height - information.headerHeight - information.bodyGap - 2 * information.inset)
+                    : informationText.implicitHeight
+                contentWidth: width
+                contentHeight: informationText.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                interactive: information.embeddedViewport && contentHeight > height
+                clip: information.embeddedViewport
+                SoulPopupText {
+                    id: informationText
+                    width: parent.width
+                    text: root.soulExplanation || "NO CONTEXT-SPECIFIC INFORMATION YET"
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Colors.white
+                }
             }
         },
         SoulPopup {
             id: prismInformation
             parent: root.contextualMenuHost || root
             objectName: "managedPrismInformation"
+            embeddedViewport: !!root.contextualMenuHost
             open: root.prismOpen
             contextActive: root.contextActive && root.contextualControlsFit
             title: "PRISM // " + root.widgetName
@@ -465,6 +489,7 @@ Item {
         TesseractMenu {
             id: tesseract
             parent: root.contextualMenuHost || root
+            embeddedViewport: !!root.contextualMenuHost
             showUnsupportedOwnerControls: true
             resizeParent: root.tesseractResizeParent
             ownerResizeProgress: root.tesseractResizeProgress

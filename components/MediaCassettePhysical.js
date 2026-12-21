@@ -16,11 +16,15 @@ function preview(folder, scale) {
 
 // Mint at the source only, never on drag, mount, or re-eject. This is session
 // identity, not filesystem authorization; the actual bay still checks folder access.
-function issue(folder, scale, folderIdentity = "") {
+function issue(folder, scale, folderIdentity = "", desktopFolderIdentity = "") {
     const seed = preview(folder,scale);
     if (!seed || (folderIdentity && !/^[0-9]+:[0-9]+$/.test(folderIdentity))) return null;
+    if (desktopFolderIdentity && (!folderIdentity
+            || !/^[0-9]+:[0-9]+:[0-9]+$/.test(desktopFolderIdentity)
+            || !desktopFolderIdentity.startsWith(folderIdentity+":"))) return null;
     const identity={id:"cassette:"+(++nextId)};
     if (folderIdentity) identity.folderIdentity=folderIdentity;
+    if (desktopFolderIdentity) identity.desktopFolderIdentity=desktopFolderIdentity;
     return Object.freeze(Object.assign({},seed,identity));
 }
 
@@ -29,6 +33,8 @@ function valid(receipt) {
         && Object.isFrozen(receipt) && typeof receipt.folder === "string"
         && typeof receipt.label === "string" && receipt.palette === "apollo"
         && (receipt.folderIdentity===undefined || /^[0-9]+:[0-9]+$/.test(receipt.folderIdentity))
+        && (receipt.desktopFolderIdentity===undefined || (/^[0-9]+:[0-9]+:[0-9]+$/.test(receipt.desktopFolderIdentity)
+            && !!receipt.folderIdentity && receipt.desktopFolderIdentity.startsWith(receipt.folderIdentity+":")))
         && Number.isFinite(receipt.scale) && receipt.scale > 0
         && receipt.width === front.width*receipt.scale && receipt.height === front.height*receipt.scale;
 }

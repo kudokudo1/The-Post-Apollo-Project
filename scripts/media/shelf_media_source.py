@@ -66,7 +66,7 @@ def inspect_mp3(path, folder, expected):
         return {"path":str(target), "uri":target.as_uri(), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or ""}
 
 
-def inspect_tape(path, expected=None, parent=None):
+def inspect_tape(path, expected=None, parent=None, *, desktop_proof=False):
     target = clean(path)
     if target == Path.home() or (parent is not None and target.parent != clean(parent)):
         raise ValueError("cassette must point to the directly selected folder")
@@ -79,7 +79,12 @@ def inspect_tape(path, expected=None, parent=None):
         current=os.fstat(open_absolute(stack,target,directory=True))
         if (expected is not None and expected != identity) or (current.st_dev,current.st_ino)!=(info.st_dev,info.st_ino):
             raise ValueError("selected cassette folder changed")
-        return {"folder":str(target), "identity":identity}
+        result = {"folder":str(target), "identity":identity}
+        if desktop_proof:
+            if current.st_ctime_ns != info.st_ctime_ns:
+                raise ValueError("selected cassette folder changed during issuance")
+            result["desktopIdentity"] = f"{identity}:{info.st_ctime_ns}"
+        return result
 
 
 if __name__ == "__main__":
@@ -93,7 +98,7 @@ if __name__ == "__main__":
         elif len(sys.argv) == 5 and sys.argv[1] == "cd-recheck":
             result = inspect_mp3(*sys.argv[2:])
         elif len(sys.argv) == 6 and sys.argv[1] == "tape-selected":
-            result = inspect_tape(sys.argv[2],sys.argv[4]+":"+sys.argv[5],sys.argv[3])
+            result = inspect_tape(sys.argv[2],sys.argv[4]+":"+sys.argv[5],sys.argv[3],desktop_proof=True)
         elif len(sys.argv) == 4 and sys.argv[1] == "tape-exact":
             result = {"version":1, **inspect_tape(sys.argv[2],sys.argv[3])}
         elif len(sys.argv) == 3 and sys.argv[1] == "tape":

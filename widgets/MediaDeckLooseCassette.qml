@@ -8,6 +8,11 @@ PanelWindow {
     id: window
     objectName: "mediaDeckLooseCassette"
     property var token: null
+    property bool desktopSaveEnabled: false
+    property bool desktopSaveHeld: false
+    readonly property bool desktopSaveIdle: !!token && !transferring && !mountedProjection
+        && !receiving && !cassetteDepart.running && !grip.pressed && !mountedPointer.pressed
+    signal desktopSaveRequested(var exact)
     property var receiptValid: Physical.valid
     property Component payloadArtwork: null
     property bool cassetteCutouts: true
@@ -221,10 +226,22 @@ PanelWindow {
                 sourceComponent:window.token ? window.payloadArtwork : null
             }
         }
+        HoverHandler { id: saveHover }
+        MediaDeckDesktopSaveKey {
+            anchors.horizontalCenter:parent.horizontalCenter
+            y:parent.height*.54
+            z:1
+            pending:window.desktopSaveHeld
+            visible:(window.desktopSaveEnabled || pending) && (saveHover.hovered || pending)
+                && !!window.token && !window.transferring && !window.receiving
+                && !grip.pressed && !cassetteDepart.running && parent.width>=64
+            onRequested: if (window.desktopSaveEnabled && window.desktopSaveIdle && !pending)
+                window.desktopSaveRequested(window.token)
+        }
         MouseArea {
             id: grip
             anchors.fill: parent
-            enabled: window.upwardDepartureCut<0 && !window.transferring && !window.receiving
+            enabled: !window.desktopSaveHeld && window.upwardDepartureCut<0 && !window.transferring && !window.receiving
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor

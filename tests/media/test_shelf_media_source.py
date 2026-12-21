@@ -38,6 +38,8 @@ class ShelfMedia(unittest.TestCase):
             before=folder.stat()
             readback=inspect_tape(str(folder))
             self.assertEqual(readback,{"folder":str(folder),"identity":f"{before.st_dev}:{before.st_ino}"})
+            issued=inspect_tape(str(folder),readback["identity"],str(root),desktop_proof=True)
+            self.assertEqual(issued["desktopIdentity"],f"{before.st_dev}:{before.st_ino}:{before.st_ctime_ns}")
             alias=root/"alias"; alias.symlink_to(folder,target_is_directory=True)
             with self.assertRaises(OSError):
                 inspect_tape(str(alias))

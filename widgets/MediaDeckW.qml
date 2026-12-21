@@ -2758,6 +2758,27 @@ PanelWindow {
         ? contextTray.x : deckFrame.x - contextTrayTuckedEdge
     readonly property int contextTrayGuideGap: contextTrayOutside ? Math.round(sideMixerGap * contextTrayMotion.progress) : 0
     property bool contextTrayManualOpen: false
+    property bool contextTrayCompassOpen: false
+    readonly property var contextTrayCompassTools: ["source","tesseract","prism","soul"]
+    property int contextTrayCompassIndex: -1
+    function toggleContextTrayCompass() {
+        if (!menuOpen || !contextTrayMotion.ready) return;
+        if (!contextTrayCompassOpen) contextTrayCompassIndex = -1;
+        contextTrayCompassOpen = !contextTrayCompassOpen;
+    }
+    function contextTrayCompassMove(horizontal,vertical) {
+        if (!contextTrayCompassOpen || (!horizontal && !vertical)) return;
+        contextTrayCompassIndex = Math.abs(horizontal) > Math.abs(vertical)
+            ? (horizontal < 0 ? 1 : 3) : (vertical < 0 ? 0 : 2);
+    }
+    function contextTrayCompassConfirm() {
+        if (!contextTrayCompassOpen || contextTrayCompassIndex < 0) return;
+        const tool = contextTrayCompassTools[contextTrayCompassIndex];
+        contextTrayCompassOpen = false;
+        if (tool === "source") deck.cycleContextTraySource();
+        else deckFrame.managedChrome.item?.openTrayTool(tool);
+    }
+    onContextTrayMenuOpenChanged: if (!contextTrayMenuOpen) contextTrayCompassOpen = false
     // This is the user's session choice, not the current effective display:
     // context menus still temporarily take precedence over either source.
     readonly property var contextTraySources: ["HI-FI", "TRAY", "USB-C", "HDMI"]
@@ -2795,7 +2816,9 @@ PanelWindow {
     }
     readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
-        if (!menuOpen || !contextTrayMotion.ready || !contextTrayCanBack) return;
+        if (!menuOpen || !contextTrayMotion.ready) return;
+        if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
+        if (!contextTrayCanBack) return;
         // The root page closes to neutral; CTL alone folds the tray.
         if (!deckFrame.managedChrome.item?.currentContextMenu?.trayChildSurface)
             contextTrayManualOpen = true;
@@ -9429,6 +9452,36 @@ PanelWindow {
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
+            Rectangle {
+                objectName: "mediaDeckContextTrayCompass"
+                anchors.fill: parent
+                visible: deck.contextTrayCompassOpen
+                color: "#100b19"
+                Accessible.name: "Tray shortcuts. Up Source, left Tesseract, down Prism, right Soul."
+                Repeater {
+                    model: ["SOURCE","TESSERACT","PRISM","SOUL"]
+                    Rectangle {
+                        required property int index
+                        required property string modelData
+                        readonly property bool marked: deck.contextTrayCompassIndex === index
+                        x: Math.round((parent.width-width) * (index === 1 ? .075 : index === 3 ? .925 : .5))
+                        y: Math.round((parent.height-height) * (index === 0 ? .11 : index === 2 ? .89 : .5))
+                        width: Math.min(82, Math.max(38,parent.width*.28))
+                        height: Math.min(22,Math.max(12,parent.height*.21))
+                        radius: 3
+                        color: marked ? "#362452" : "#1c1230"
+                        border.color: marked ? Colors.magenta : "#556b83"
+                        HiFiScreenText {
+                            anchors.fill: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: parent.modelData
+                            color: parent.marked ? Colors.magenta : Colors.cyan
+                            font.pixelSize: Math.min(9,Math.floor(parent.width/6.15))
+                        }
+                    }
+                }
+            }
         }
         MediaDeckContextTrayNavigation {
             id: contextTrayNav
@@ -9441,7 +9494,12 @@ PanelWindow {
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
-            backAvailable: deck.contextTrayCanBack
+            backAvailable: deck.contextTrayCompassOpen || deck.contextTrayCanBack
+            compassOpen: deck.contextTrayCompassOpen
+            compassSelection: deck.contextTrayCompassIndex
+            onToggleCompass: deck.toggleContextTrayCompass()
+            onCompassDirection: (horizontal,vertical) => deck.contextTrayCompassMove(horizontal,vertical)
+            onCompassConfirm: deck.contextTrayCompassConfirm()
             readonly property var sizeOwner: deckFrame.managedChrome.item
             ownerSizeTick: sizeOwner?.tesseractResizeProgress ?? -1
             ownerSizeAvailable: !!sizeOwner && sizeOwner.contextActive && sizeOwner.geometryReady
@@ -10079,7 +10137,7 @@ PanelWindow {
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
                     adjacentAperture: deck.contextTraySource === "HI-FI"
                         && deck.contextTrayOutside && contextTrayMotion.ready
-                        && !deck.contextTrayDetached && !deck.contextTrayDetachQueued
+                        && !deck.contextTrayDetached && !deck.contextTrayDetachQueued && !deck.contextTrayCompassOpen
                         && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                         ? contextVideoAperture : null
                     z: 12

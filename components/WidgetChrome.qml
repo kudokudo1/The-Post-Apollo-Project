@@ -30,6 +30,17 @@ Item {
         }
         return true;
     }
+    function openTrayTool(tool) {
+        if (!contextActive || !contextualControlsHost || !contextualControlsFit) return;
+        if (tool === "soul") {
+            if (!contextualSoulOpen) toggleContextSoul();
+            return;
+        }
+        if (tool !== "tesseract" && tool !== "prism") return;
+        soul.dismissInformation();
+        tesseractOpen = tool === "tesseract";
+        prismOpen = tool === "prism";
+    }
     function closeContextMenus() {
         tesseractOpen = false;
         prismOpen = false;

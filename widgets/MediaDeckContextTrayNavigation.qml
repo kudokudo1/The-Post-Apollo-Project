@@ -9,12 +9,21 @@ Item {
     required property var material
     property Item page: null
     signal back()
+    property bool compassOpen: false
+    property int compassSelection: -1
+    signal toggleCompass()
+    signal compassDirection(real horizontal, real vertical)
+    signal compassConfirm()
+    function confirm() {
+        if (compassOpen) compassConfirm();
+        else page?.trayConfirm();
+    }
     property bool backAvailable: false
     property real ownerSizeTick: -1
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
     readonly property int sizeLane: 30
-    readonly property bool canConfirm: enabled && !!page?.traySelectedAction
+    readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
                                        rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider)]
     function rectFor(item, on) {
@@ -58,10 +67,10 @@ Item {
         id: selectKey; objectName: "mediaDeckContextA"
         keyName:"A"; x: pad.sizeLane + 5; y: 32; width: 37; height: width
         available: pad.canConfirm
-        Accessible.name: available ? "A: " + pad.page.traySelectedAction.label : "A: select a tray action with the stick"
-        onClicked: pad.page?.trayConfirm()
-        Accessible.onPressAction: if (available) pad.page?.trayConfirm()
-        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.page?.trayConfirm(); }
+        Accessible.name: available ? (pad.compassOpen ? "A: open selected tray shortcut" : "A: " + pad.page.traySelectedAction.label) : "A: select a tray action with the stick"
+        onClicked: pad.confirm()
+        Accessible.onPressAction: if (available) pad.confirm()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.confirm(); }
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
@@ -132,7 +141,9 @@ Item {
         scale: Math.min(.64, pad.height / height, (pad.width - pad.sizeLane - 79) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale
-        interactive: pad.enabled && !!pad.page
+        interactive: pad.enabled
+        distinctAlternateSelection: true
+        onAlternateSelectionRequested: pad.toggleCompass()
         exposedGrabOutline: true
         focusedKeyFeedback: true
         litAtRest: true
@@ -149,21 +160,23 @@ Item {
             if (!dragging || nudged || Math.hypot(dragX, dragY) < 23) return;
             nudged = true;
             emittedStep = true;
-            if (Math.abs(x) >= Math.abs(y)) pad.page?.trayFocus(Math.sign(x));
+            if (pad.compassOpen) pad.compassDirection(x,y);
+            else if (Math.abs(x) >= Math.abs(y)) pad.page?.trayFocus(Math.sign(x));
             else pad.page?.trayScroll(Math.sign(y));
         }
         onStepped: (horizontal,vertical) => {
+            if (pad.compassOpen) { pad.compassDirection(horizontal,vertical); return; }
             if (horizontal) pad.page?.trayFocus(horizontal);
             if (vertical) pad.page?.trayScroll(vertical);
         }
-        onRotated: steps => pad.page?.trayFocus(Math.sign(steps))
-        onFlicked: (x,y) => { if (Math.abs(y) > Math.abs(x)) pad.page?.trayScroll(Math.sign(y) * 3); }
-        onSelectionRequested: if (pad.canConfirm) pad.page?.trayConfirm()
+        onRotated: steps => { if (!pad.compassOpen) pad.page?.trayFocus(Math.sign(steps)); }
+        onFlicked: (x,y) => { if (!pad.compassOpen && Math.abs(y) > Math.abs(x)) pad.page?.trayScroll(Math.sign(y) * 3); }
+        onSelectionRequested: if (pad.canConfirm) pad.confirm()
     }
     GohuText {
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: pad.sizeLane + 4 }
         width: Math.max(0,stick.x - pad.sizeLane - 7)
-        text: pad.page?.traySelectedAction ? "A " + pad.page.traySelectedAction.label.toUpperCase() : ""
+        text: !pad.compassOpen && pad.page?.traySelectedAction ? "A " + pad.page.traySelectedAction.label.toUpperCase() : ""
         color: Colors.cyan
         font.pixelSize: 7
         elide: Text.ElideRight

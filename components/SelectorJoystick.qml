@@ -70,6 +70,8 @@ Item {
     signal rotated(int steps)
     signal flicked(real x, real y)
     signal selectionRequested()
+    property bool distinctAlternateSelection: false
+    signal alternateSelectionRequested()
     activeFocusOnTab: interactive
 
     // The short cap throw is only visual. Scroll pressure follows the grabbed
@@ -250,9 +252,11 @@ Item {
         }
     }
     Timer { id: flashTimer; interval: 180; onTriggered: stick.flash=false }
-    function select() {
+    function select(alternateActivation) {
         if (!interactive) return
-        flash=true;flashTimer.restart();selectionRequested()
+        flash=true;flashTimer.restart()
+        if (alternateActivation && distinctAlternateSelection) alternateSelectionRequested()
+        else selectionRequested()
     }
     Rectangle {
         anchors.fill: parent
@@ -439,7 +443,7 @@ Item {
             onPositionChanged: function(event) {if (stick.dragging) stick.sample(event.x,event.y)}
             onReleased: function(event) {
                 if (event.button===Qt.RightButton) {
-                    if (stick.alternate) {stick.alternate=false;stick.select()}
+                    if (stick.alternate) {stick.alternate=false;stick.select(true)}
                 } else if (stick.dragging) {
                     const now=Date.now()
                     const flick=stick.isVerticalFlick(now)

@@ -141,7 +141,7 @@ class OwnedLocalController(MediaController):
                 or loaded.get("backend") != backend.id or self.active_backend != backend.id
                 or not self._queue_matches(backend, loaded)):
             raise MediaBackendError("STALE_TAPE_A", "The exact Library cue is no longer owned")
-        catalog.inspect(target["ref"])
+        catalog.cassette_ref(target["ref"])
         prior = backend.observe()
         if prior.get("state") in ("play", "pause"):
             current = prior.get("current") or {}
@@ -163,12 +163,59 @@ class OwnedLocalController(MediaController):
         self._advance()
         return {"ejected": target, "commandIssued": True, "session": self._session()}
 
+    def play_library_cassette(self, args):
+        """Only explicit Play may select or resume one cue from this exact cassette."""
+        catalog = self.folder_catalog
+        expected = args.get("expectedController")
+        if (set(args) != {"folder", "expectedController"} or not catalog
+                or self.optical_take is not None or "radio-browser" in self.allowed
+                or catalog.state != "ready" or args.get("folder") != str(catalog.active)
+                or not isinstance(expected, dict) or type(expected.get("generation")) is not int
+                or expected != {"ownerEpoch": self.owner_epoch, "generation": self.generation}):
+            raise MediaBackendError("STALE_TAPE_A", "This cassette is not the exact active Library")
+        backend = self.backends["mpd"]
+        loaded = self.loaded
+        try:
+            if (not loaded or loaded.get("backend") != backend.id or self.active_backend != backend.id
+                    or not self._queue_matches(backend, loaded)):
+                raise MediaBackendError("NO_EXACT_CUE", "No current cue for this cassette")
+            catalog.cassette_ref(loaded["ref"])
+        except MediaBackendError:
+            loaded = None
+        prior = backend.observe()
+        if prior.get("state") in ("play", "pause"):
+            current = prior.get("current") or {}
+            if (loaded is None or self.owned_active != loaded
+                    or str(current.get("queueId", "")) != loaded["queueId"]
+                    or current.get("ref") != loaded["ref"]):
+                raise MediaBackendError("OTHER_LIBRARY_PLAYBACK", "Stop the other playback before playing this cassette")
+        elif prior.get("state") not in ("stop", "unloaded"):
+            raise MediaBackendError("PLAY_NOT_CONFIRMED", "Current Library transport could not be verified")
+        if loaded is None:
+            # Preserve the user's queue. PLAY targets just the new verified cue,
+            # never MPD's default resume position or a previous cassette.
+            loaded = super().dispatch("load", {"ref": catalog.first_cassette_ref()})["loaded"]
+            queued = [row["ref"] for row in backend.queue() if str(row.get("queueId")) == loaded["queueId"]]
+            if len(queued) != 1 or catalog.cassette_ref(queued[0]) != catalog.cassette_ref(loaded["ref"]):
+                raise MediaBackendError("CASSETTE_CUE_UNVERIFIED", "MPD did not queue the exact cassette file")
+            if queued[0] != loaded["ref"]:
+                # Keep the exact observed queue identity after canonical
+                # same-file verification. Existing transport stays strict.
+                loaded = {**loaded, "ref": queued[0], "item": {**loaded["item"], "ref": queued[0]}}
+                self.loaded = loaded
+                self._save_intent()
+        result = super().dispatch("play", {"expectedLoaded": {
+            "queueId": loaded["queueId"], "ref": loaded["ref"]}})
+        return {"loaded": loaded, **result}
+
     def dispatch(self, op, args=None):
         args = {} if args is None else args
         if not isinstance(args, dict):
             raise MediaBackendError("INVALID_REQUEST", "Expected object")
         if op == "library_cassette_eject":
             return self.eject_library_cassette(args)
+        if op == "library_cassette_play":
+            return self.play_library_cassette(args)
         if op == "optical_take":
             return self.exchange_optical_take(args)
         if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot"):

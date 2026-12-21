@@ -141,6 +141,32 @@ audio_output {{
                     self.assertEqual(str(backend.observe()["current"]["queueId"]), active_id)
                     self.assertEqual(backend.observe()["state"], "play")
                     self.assertTrue((a / "first.wav").exists())
+
+                    # The next cassette changes browsing while the previous cue
+                    # stays loaded in MPD. Only its explicit Play starts a new one.
+                    call("stop")
+                    before_tape = backend.queue()
+                    call("library_folder_set", folder=str(a))
+                    wait_for(lambda: (snap if (snap := call("snapshot"))["libraryFolder"]["state"] == "ready"
+                                      and snap["libraryFolder"]["activeFolder"] == str(a) else None))
+                    self.assertEqual(backend.observe()["state"], "stop")
+                    self.assertEqual(backend.queue(), before_tape)
+                    stamp = lambda: {"ownerEpoch": controller.owner_epoch, "generation": controller.generation}
+                    def cassette(folder, expected):
+                        return controller.request({"version":1,"op":"library_cassette_play",
+                                                   "args":{"folder":str(folder),"expectedController":expected}})
+                    self.assertEqual(cassette(b, stamp())["error"]["code"], "STALE_TAPE_A")
+                    self.assertEqual(cassette(a, {"ownerEpoch":"0"*32,"generation":0})["error"]["code"], "STALE_TAPE_A")
+                    self.assertEqual(backend.observe()["state"], "stop")
+                    chosen = cassette(a, stamp())
+                    self.assertTrue(chosen["ok"], chosen)
+                    first = str(a / "first.wav")
+                    self.assertEqual(controller.folder_catalog.cassette_ref(chosen["result"]["loaded"]["ref"])["id"], first)
+                    self.assertEqual(controller.folder_catalog.cassette_ref(backend.observe()["current"]["ref"])["id"], first)
+                    self.assertEqual(backend.queue()[:-1], before_tape)
+                    self.assertTrue(cassette(a, stamp())["ok"])
+                    self.assertEqual(controller.folder_catalog.cassette_ref(backend.observe()["current"]["ref"])["id"], first)
+                    self.assertEqual(len(backend.queue()), len(before_tape) + 1)
                 finally:
                     proc.terminate()
                     proc.wait(timeout=4)

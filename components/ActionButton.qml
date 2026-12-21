@@ -78,27 +78,34 @@ Rectangle {
     property bool moldedInkStates: false
     // Opt-in: retain the label's idle hue pair while the working key responds.
     property bool keepAvailableLabelInks: false
+    // Shared round hardware used by the Hi-Fi deck and its Control Tray.
+    // Its callers own role, placement, size, and actions, not the cap mechanics.
+    property bool mediaRoundHardware: false
+    property bool mediaBackHardware: false
+    property color mediaBackHardwareBase: Colors.black
+    readonly property color mediaBackCapFill: Qt.tint(mediaBackHardwareBase, Qt.alpha(Colors.red, 0.89))
+    readonly property color mediaBackLegendInk: Qt.lighter(Colors.red, 1.50)
     // Paint only: rounded Hi-Fi face keys retain the same input rectangle.
-    property bool circularMoldedFace: false
+    property bool circularMoldedFace: mediaRoundHardware
     // Paint a low capsule without squaring the available artwork or
     // replacing the caller's original input rectangle.
     property bool capsuleMoldedFace: false
     readonly property bool roundedMoldedPaint: circularMoldedFace || capsuleMoldedFace
-    property bool shadeRoundMoldedFace: false
-    property bool roundMoldedRimGlow: false
+    property bool shadeRoundMoldedFace: mediaRoundHardware
+    property bool roundMoldedRimGlow: mediaRoundHardware
     property color roundMoldedOuterGlowColor: redDismissHeld ? Colors.red : activeBorderColor
-    property bool hideMoldedBottomShadow: false
+    property bool hideMoldedBottomShadow: mediaRoundHardware
     property color moldedLeftSocketLip: "transparent"
     property bool moldedLeftSocketHoverFollowsRim: false
-    property bool deepRoundMoldedSocket: false
-    property bool moldedSemanticPress: false
+    property bool deepRoundMoldedSocket: mediaRoundHardware
+    property bool moldedSemanticPress: mediaRoundHardware
     property bool moldedStateGlowUsesConfiguredColors: false
     // The Hi-Fi bean keys opt into a shaped socket; old consumers retain their paint and hit boxes.
     property bool beanMoldedFace: false
     property bool beanFacesUp: false
     property bool beanFacesLeft: false
     property bool beanArcAroundNeighbor: false
-    property bool matchMoldedHitShape: false
+    property bool matchMoldedHitShape: mediaRoundHardware
     readonly property var moldedHitShape: beanMoldedFace ? beanSurface.item?.hitShape ?? null
         : circularMoldedFace && matchMoldedHitShape ? circularHitShape : null
     containmentMask: moldedHitShape
@@ -140,7 +147,7 @@ Rectangle {
     property bool redActionFace: !normalFace && Qt.colorEqual(accentColor, Colors.red)
     // A non-destructive dismiss gesture travels in magenta but emits red.
     // Opt in by action, never by the label or exterior hue.
-    property bool redDismissPress: false
+    property bool redDismissPress: mediaBackHardware
     readonly property bool redDismissHeld: redDismissPress && !destructive && available && pressed
     // Ordinary actions sample an outline, never a filled shadow surface.
     // Red actions and explicitly wide/composite recipes retain their original
@@ -149,7 +156,7 @@ Rectangle {
     property bool perimeterGlowEnabled: normalFace || (washSafePerimeter && softGlowEnabled)
     property real perimeterGlowOpacity: effectiveSoftGlowOpacity
 
-    property color idleFillColor: Colors.black
+    property color idleFillColor: mediaBackHardware ? mediaBackCapFill : Colors.black
     property color hoverFillColor: Colors.yellow
     // Stationary secondary hover shows orange artwork/border/glow on black,
     // never the primary cursor's yellow fill.
@@ -159,7 +166,8 @@ Rectangle {
     property color selectedFillColor: redActionFace ? Colors.black : Colors.yellow
     property color keyboardSelectedFillColor: redActionFace ? Colors.yellow : selectedFillColor
 
-    property color idleForegroundColor: redActionFace ? Colors.white : accentColor
+    property color idleForegroundColor: mediaBackHardware ? mediaBackLegendInk
+        : redActionFace ? Colors.white : accentColor
     property color hoverForegroundColor: Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange
     property color pressedForegroundColor: Colors.black
     property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta
@@ -224,15 +232,15 @@ Rectangle {
     // implicit dependency tracking. Unreviewed sources keep the legacy path.
     property bool trackCustomGlowLocally: false
 
-    property color idleContentGlowColor: accentColor
+    property color idleContentGlowColor: mediaBackHardware ? Colors.red : accentColor
     property color hoverContentGlowColor: redActionFace ? Colors.red : Colors.orange
     property color pressedContentGlowColor:
         destructive ? destructiveColor : Colors.magenta
     property color selectedContentGlowColor: redActionFace ? Colors.red : Colors.magenta
     property color keyboardSelectedContentGlowColor: redActionFace ? Colors.red : Colors.orange
 
-    property real contentGlowIdleOpacity: VisualLanguage.actionContentIdleOpacity
-    property real contentGlowHoverOpacity: VisualLanguage.actionContentHoverOpacity
+    property real contentGlowIdleOpacity: mediaBackHardware ? 0.61 : VisualLanguage.actionContentIdleOpacity
+    property real contentGlowHoverOpacity: mediaBackHardware ? 0.78 : VisualLanguage.actionContentHoverOpacity
     property real contentGlowPressedOpacity: VisualLanguage.actionContentPressedOpacity
     property real contentGlowSelectedOpacity: VisualLanguage.actionContentSelectedOpacity
     property real contentGlowKeyboardSelectedOpacity: contentGlowHoverOpacity

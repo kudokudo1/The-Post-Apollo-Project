@@ -71,18 +71,13 @@ Item {
         required property string keyName
         readonly property bool commandKey: keyName === "A" || keyName === "B"
         label: keyName
-        circularMoldedFace: commandKey
+        mediaRoundHardware: commandKey
         beanMoldedFace: !commandKey
         beanFacesLeft: keyName === "Y"
         beanArcAroundNeighbor: beanMoldedFace
-        shadeRoundMoldedFace: commandKey
-        roundMoldedRimGlow: commandKey
         hideMoldedBottomShadow: true
-        deepRoundMoldedSocket: commandKey
         moldedInkStates: true
-        moldedSemanticPress: commandKey
         matchMoldedHitShape: true
-        redDismissPress: keyName === "B"
         raisedUnavailableMoldedCap: true
         keepAvailableLabelInks: true
         idleContentGlowColor: keyName === "A" ? Colors.green
@@ -115,9 +110,12 @@ Item {
         keyName:"B"; width: 33; height: width
         x: pad.backSeat.x + (pad.backSeat.width - width) / 2
         y: pad.backSeat.y + (pad.backSeat.height - height) / 2
+        mediaBackHardware: true
+        mediaBackHardwareBase: pad.material.base
+        idleFillColor: mediaBackCapFill
         label: BackLegend.glyph
         labelPixelSize: BackLegend.pixelSize(width)
-        labelCenterOffsetX: BackLegend.opticalInsetX() - 2
+        labelCenterOffsetX: BackLegend.opticalInsetX()
         labelCenterOffsetY: BackLegend.opticalInsetY()
         available: pad.enabled && pad.backAvailable
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"

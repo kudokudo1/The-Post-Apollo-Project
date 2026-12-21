@@ -335,11 +335,7 @@ Item {
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
                 objectName: "managedHeaderSoul"
                 visible: root.contextualControlsFit
-                circularMoldedFace: root.roundTrayActions
-                matchMoldedHitShape: root.roundTrayActions
-                shadeRoundMoldedFace: root.roundTrayActions
-                roundMoldedRimGlow: root.roundTrayActions
-                deepRoundMoldedSocket: root.roundTrayActions
+                mediaRoundHardware: root.roundTrayActions
                 width: traySoulSeat ? 29 : root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : 32
                 height: root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : width
                 contextId: root.widgetName

@@ -15147,14 +15147,8 @@ PanelWindow {
                             base: idleFillColor, edge: idleBorderColor,
                             highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
                         })
-                        circularMoldedFace: true
-                        shadeRoundMoldedFace: true
-                        roundMoldedRimGlow: true
-                        hideMoldedBottomShadow: true
-                        deepRoundMoldedSocket: true
+                        mediaRoundHardware: true
                         moldedInkStates: true
-                        moldedSemanticPress: true
-                        matchMoldedHitShape: true
                         activeFocusOnTab: available
                         Accessible.name: "Soul"
                         Accessible.description: "Open or close Soul information in the Hi-Fi control tray"

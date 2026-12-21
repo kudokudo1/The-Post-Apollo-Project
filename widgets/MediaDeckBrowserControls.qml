@@ -808,20 +808,16 @@ Item {
                             if (bay.shortcutSelectFace === physicalFace) bay.shortcutSelectFace = null;
                         }
                         idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.omnitrix, 0.92))
-                            : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.89))
+                            : backKey ? mediaBackCapFill
                             : bay.plasticMaterial.base
                         idleBorderColor: bay.plasticMaterial.edge
                         raisedUnavailableMoldedCap: true
                         moldedInkStates: bay.moldedKeys
                         readonly property bool selectKey: modelData.key === "A"
                         readonly property bool backKey: modelData.key === "B"
-                        circularMoldedFace: selectKey || backKey
-                        shadeRoundMoldedFace: circularMoldedFace
-                        roundMoldedRimGlow: circularMoldedFace
-                        hideMoldedBottomShadow: circularMoldedFace
-                        deepRoundMoldedSocket: circularMoldedFace
-                        moldedSemanticPress: circularMoldedFace
-                        redDismissPress: backKey
+                        mediaRoundHardware: selectKey || backKey
+                        mediaBackHardware: backKey
+                        mediaBackHardwareBase: bay.roundFaceCapColor
                         beanMoldedFace: !circularMoldedFace
                         beanFacesLeft: modelData.key === "Y"
                         beanArcAroundNeighbor: beanMoldedFace
@@ -854,7 +850,7 @@ Item {
                         idleContentGlowColor: selectKey ? Colors.omnitrix : backKey ? Colors.red
                             : modelData.key === "Y" ? Colors.yellow : Colors.cyan
                         idleForegroundColor: selectKey ? Qt.lighter(Colors.green, 1.35)
-                            : backKey ? Qt.lighter(Colors.red, 1.50) : idleContentGlowColor
+                            : backKey ? mediaBackLegendInk : idleContentGlowColor
                         keepAvailableLabelInks: circularMoldedFace
                         contentGlowIdleOpacity: circularMoldedFace ? 0.61 : VisualLanguage.actionContentIdleOpacity
                         contentGlowHoverOpacity: circularMoldedFace ? 0.78 : VisualLanguage.actionContentHoverOpacity

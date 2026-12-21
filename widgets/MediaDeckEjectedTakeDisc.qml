@@ -33,6 +33,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     property bool inDiscTransfer: false
+    property point discGrabOffset
     readonly property bool empty: !disc && !discGrip.pressed && !inDiscTransfer
     readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
@@ -73,6 +74,25 @@ PanelWindow {
         token.width=d;
         token.x=plan.rect.x;
         token.y=plan.baseY-Math.min(10,d*.12);
+        discFall.from=token.y;
+        discFall.to=plan.rect.y;
+        discFall.start();
+        return true;
+    }
+
+    // Return a verified read-only source from its own mechanical intake.
+    // Use the very same immutable receipt; never reissue file or stock IDs.
+    function returnCartridgeDisc(receipt,exitPoint,diameter) {
+        if (!empty || !receipt || !exitPoint) return false;
+        const plan=planFall(exitPoint,diameter);
+        if (!plan || plan.rect.y<exitPoint.y) return false;
+        discFall.stop();
+        discSlide.stop();
+        parkedOutput=output;
+        token.width=diameter;
+        token.x=plan.rect.x;
+        token.y=exitPoint.y;
+        disc=receipt;
         discFall.from=token.y;
         discFall.to=plan.rect.y;
         discFall.start();
@@ -278,7 +298,11 @@ PanelWindow {
             hoverEnabled: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
-            onPressed: { discFall.stop(); discSlide.stop(); }
+            onPressed: mouse => {
+                discFall.stop(); discSlide.stop();
+                if (mouse.button === Qt.LeftButton)
+                    layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
+            }
             onPositionChanged: mouse => {
                 if (pressedButtons & Qt.LeftButton)
                     layer.discMoved(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));

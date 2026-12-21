@@ -7,6 +7,7 @@ Item {
     id: socket
     property bool horizontal: false
     property real portScale: 1
+    property url artworkSource: "../assets/icons/hifi-fixed-jack-socket.svg"
     width: (horizontal ? JackDimensions.collarSpan : JackDimensions.collarDepth) * portScale
     height: (horizontal ? JackDimensions.collarDepth : JackDimensions.collarSpan) * portScale
     readonly property real seatGuideOffset: (JackDimensions.collarDepth + .5) * portScale
@@ -37,7 +38,7 @@ Item {
     Image {
         id: art
         objectName: "mediaDeckJackCollarArt"
-        source: "../assets/icons/hifi-fixed-jack-socket.svg"
+        source: socket.artworkSource
         width: socket.horizontal ? socket.height : socket.width
         height: socket.horizontal ? JackDimensions.collarSpan * socket.height / JackDimensions.collarDepth : socket.height
         anchors.centerIn: parent

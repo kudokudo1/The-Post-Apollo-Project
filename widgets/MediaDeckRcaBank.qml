@@ -9,21 +9,24 @@ Item {
     required property real analogRight
     required property real nextHardwareLeft
     required property real chassisWidth
-    readonly property var placement: Rca.bankPlacement(analogRight,nextHardwareLeft,chassisWidth)
+    required property real socketWidth
+    required property real socketHeight
+    readonly property var placement: Rca.bankPlacement(analogRight,nextHardwareLeft,chassisWidth,socketWidth)
     readonly property real paintedRight: placement?.right ?? 0
     x: placement?.left ?? 0
     visible: !!placement
-    implicitWidth: Rca.bankWidth
-    implicitHeight: 8
+    implicitWidth: socketWidth + (Rca.channels.length - 1) * Rca.pitch
+    implicitHeight: Math.max(8,socketHeight)
 
-    Repeater {
-        model: Rca.channels
-        delegate: MediaDeckRcaConnector {
-            required property var modelData
-            required property int index
-            channel: modelData.key
-            x: index * Rca.pitch
-            objectName: "mediaDeckTrayRca-" + channel
-        }
+    readonly property var installedSockets: [rightSocket, videoSocket, leftSocket]
+    function socketAt(index) { return installedSockets[index] ?? null; }
+
+    component Socket: MediaDeckRcaConnector {
+        width: bank.socketWidth
+        height: bank.socketHeight
+        objectName: "mediaDeckTrayRca-" + channel
     }
+    Socket { id: rightSocket; channel: "right"; x: 0 }
+    Socket { id: videoSocket; channel: "video"; x: Rca.pitch }
+    Socket { id: leftSocket; channel: "left"; x: 2 * Rca.pitch }
 }

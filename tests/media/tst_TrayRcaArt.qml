@@ -6,10 +6,10 @@ Item {
     id: surface
     width:320; height:165
     Rectangle { anchors.fill:parent; color:"#2c2c36" }
-    Rectangle { x:39;y:40;width:17.6;height:8;color:"#767888";radius:2 }
+    MediaDeckJackSocket { x:38.7; y:45; width:17.6; height:4.8; horizontal:true }
     MediaDeckRcaBank {
         id: bank
-        analogRight:56.3; nextHardwareLeft:249.6; chassisWidth:289; y:45
+        analogRight:56.3; nextHardwareLeft:249.6; chassisWidth:289; socketWidth:17.6; socketHeight:4.8; y:45
     }
     Row {
         id: plugs; x: bank.x; spacing: 6; y:61
@@ -28,7 +28,7 @@ Item {
         function test_draw() {
             tryCompare(bank,"visible",true);
             fuzzyCompare(bank.x,61.3,.001);
-            compare(bank.width,70);
+            fuzzyCompare(bank.width,73.6,.001);
             compare(red.width,24);
             compare(red.plugShoulder,10);
             wait(150);

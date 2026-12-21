@@ -10,6 +10,8 @@ QtObject {
     property var seat: null
     property bool ejecting: false
     property string notice: ""
+    signal ejected(var exactSeat)
+    signal ejectFailed()
     readonly property bool activeSeat: player?.opticalCurrentMatches(seat) ?? false
     readonly property string status: notice || (pending ? "SEATING DISC / NO AUTOPLAY"
         : seat ? (player.opticalLoadedMatches(seat)
@@ -18,12 +20,12 @@ QtObject {
             : "DISC NOT AVAILABLE / RESEAT")
         : "HIGHLIGHT A LIBRARY DISC")
 
-    function seatTrack(ref, title) {
-        if (pending || ejecting || !player?.cueOpticalTrack(ref)) return false;
+    function seatTrack(ref, title, parkedQueueId = "") {
+        if (pending || ejecting || !player?.cueOpticalTrack(ref,parkedQueueId)) return false;
         selected = true;
         notice = "";
         pending = {ref,title:String(title || ref.id),route:player.routeKey,
-                   epoch:player.ownerStamp(player.snapshot)?.epoch};
+                   epoch:player.ownerStamp(player.snapshot)?.epoch,parkedQueueId};
         return true;
     }
     function seatWav(ref, title) {
@@ -36,7 +38,8 @@ QtObject {
         const target = player.playTarget(player.snapshot);
         if (!ref || ref.source !== current.ref.source || ref.id !== current.ref.id
                 || player.routeKey !== current.route || player.ownerStamp(player.snapshot)?.epoch !== current.epoch
-                || !target?.queueId || target.id !== ref.id || target.source !== ref.source) {
+                || !target?.queueId || target.id !== ref.id || target.source !== ref.source
+                || (current.parkedQueueId && target.queueId !== current.parkedQueueId)) {
             seat = null;
             selected = false;
             notice = "SEAT FAILED / DRAG A DISC AND RETRY";
@@ -55,10 +58,12 @@ QtObject {
         return player.opticalTransport(action,seat);
     }
     function clearSeat() {
+        const exact = seat;
         seat = null;
         ejecting = false;
         selected = false;
         notice = "EJECTED / DRAG ANOTHER DISC";
+        if (exact) ejected(exact);
     }
     function eject() {
         if (!seat || pending || ejecting || player?.activeRequest) return false;
@@ -86,6 +91,7 @@ QtObject {
             if (optical.ejecting && !optical.player.activeRequest && optical.player.errorText) {
                 optical.ejecting = false;
                 optical.notice = "EJECT NOT CONFIRMED / RETRY";
+                optical.ejectFailed();
             }
         }
     }

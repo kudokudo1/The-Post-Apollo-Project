@@ -1,5 +1,5 @@
 import math, os, pathlib, select, socket, struct, subprocess, sys, time, wave
-from headless_mpd import MpdBackend
+from headless_mpd import MpdBackend, MediaBackendError
 from optical_take_lease import OpticalTakeLease
 from dedicated_hifi_owner import OwnedLocalController
 from hifi_record_take import take_identity
@@ -78,6 +78,27 @@ try:
     ticket=lease.seat(song.as_uri(),take_identity(song.stat()))
     song.rename(root/'replaced.wav')
     assert lease.expire_if_changed() and backend.queue()==[]
+    # A parked indexed disc carries its real stopped cue. Reinsert is
+    # read-only even when an unrelated bystander row is also present.
+    library=OwnedLocalController(backend=backend,dedicated_gain=object(),music=catalog)
+    bystander=backend.add(other.name)
+    ref={"source":"local-mpd","kind":"track","id":other.name}
+    expected=lambda: {"ownerEpoch":library.owner_epoch,"generation":library.generation}
+    loaded=library.dispatch("load",{"opticalSeat":True,"ref":ref,"expectedController":expected()})["loaded"]
+    before=backend.queue()
+    target={"queueId":loaded["queueId"],"ref":ref}
+    reseated=library.dispatch("load",{"opticalSeat":True,"ref":ref,
+                                "expectedController":expected(),"expectedLoaded":target})
+    assert reseated["reusedCue"] is True and reseated["loaded"]["queueId"]==target["queueId"]
+    assert backend.queue()==before and backend.observe()["state"]=="stop"
+    try:
+        library.dispatch("load",{"opticalSeat":True,"ref":ref,"expectedController":expected(),
+                                 "expectedLoaded":{"queueId":bystander,"ref":ref}})
+    except MediaBackendError as exc:
+        assert exc.code=="STALE_OPTICAL_CUE"
+    else:
+        raise AssertionError("unowned queue row was accepted as the parked disc")
+    assert backend.queue()==before
     print('EXACT_OPTICAL_WAV_PASS',len(seen),left,right,'no autoplay/no advance/erase none/stale eject')
 finally:
     p.terminate();p.wait()

@@ -382,9 +382,12 @@ Scope {
     function canCueOpticalTrack(ref) {
         return !activeRequest && !commandProcess.running && canPreviewOpticalTrack(ref);
     }
-    function cueOpticalTrack(ref) {
-        return canCueOpticalTrack(ref)
-            && startRequest("load", ["--uri",ref.id,"--source","local-mpd"],ownerStamp(snapshot),null,false,true);
+    function cueOpticalTrack(ref, parkedQueueId = "") {
+        if (!canCueOpticalTrack(ref)) return false;
+        const expected = parkedQueueId ? playTarget(snapshot) : null;
+        if (parkedQueueId && (expected?.queueId !== parkedQueueId || expected.id !== ref.id
+                || expected.source !== ref.source)) return false;
+        return startRequest("load", ["--uri",ref.id,"--source","local-mpd"],ownerStamp(snapshot),expected,false,true);
     }
     function canOpticalTransport(action,lease) {
         if (!opticalLeaseHere(lease) || activeRequest || commandProcess.running || queuedIntent

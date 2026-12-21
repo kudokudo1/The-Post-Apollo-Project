@@ -44,6 +44,8 @@ PanelWindow {
     MediaDeckOpticalTransport {
         id: opticalTransport
         player: opticalMpd
+        onEjected: exact => deck.finishOpticalEject(exact,true)
+        onEjectFailed: deck.rejectOpticalEject()
     }
     PersistentHifiPlayer {
         id: managedOptical
@@ -64,7 +66,19 @@ PanelWindow {
         ownedHifiPeer: managedOptical.peer
         routeReady: managedOptical.ready
         polling: routeReady && (deck.opticalOpen || opticalTransport.selected)
-        onLoadFinished: ref => opticalTransport.takeLoadReceipt(ref)
+        onRouteKeyChanged: if (deck.opticalEjectStage?.disc.kind === "library"
+                && routeKey !== deck.opticalEjectStage.current.route) {
+            opticalTransport.ejecting = false;
+            deck.rejectOpticalEject();
+        }
+        onLoadFinished: ref => {
+            if (opticalTransport.takeLoadReceipt(ref) && deck.awaitingParkedLibrary) {
+                const disc = deck.awaitingParkedLibrary;
+                deck.awaitingParkedLibrary = null;
+                deck.finishOpticalDiscDrop(disc,opticalTransport.seat?.ref.id === disc.ref.id
+                    && opticalTransport.seat?.epoch === disc.epoch);
+            }
+        }
     }
     property var weatherRadioStatus: null
     property var weatherRadioTransport: null
@@ -534,10 +548,20 @@ PanelWindow {
         && !hifiOutputOpen
     readonly property bool radioRecoveryArmed: radioRecoveryMode && !!radioRecoveryArmedPeer
         && radioRecoveryArmedPeer === managedRadio.peer
-    readonly property string deckEjectTicket: radioRecoveryMode
+    readonly property bool opticalEjectFocus: menuOpen
+        && (!!opticalTakePort.media || tinyVideo.selected || (!!opticalTransport.seat && opticalTransport.selected
+            && catalogSource === "local-mpd" && transportMode === "mpd" && playbackController === ownedMpd
+            && !deckQueueOpen))
+    readonly property string opticalEjectTicket: !opticalEjectFocus || opticalEjectStage ? ""
+        : opticalTakePort.media ? (!opticalTakePort.busy ? "optical-take:" + JSON.stringify(opticalTakePort.ticket) : "")
+        : tinyVideo.selected ? "optical-dvd:" + tinyVideo.ticket
+        : !opticalTransport.pending && !opticalTransport.ejecting
+            && (!opticalMpd.activeRequest || opticalMpd.activeRequest.action === "snapshot")
+            ? "optical-library:" + JSON.stringify(opticalTransport.seat) : ""
+    readonly property string deckEjectTicket: opticalEjectFocus ? opticalEjectTicket : radioRecoveryMode
         ? (managedRadio.canRestartRadio && !splitRadioMpd.activeRequest ? "radio:" + managedRadio.peer : "")
         : hifiEjectTicket || deferredLibraryEjectTicket
-    readonly property bool deckEjectRetainLight: radioRecoveryMode ? managedRadio.ready
+    readonly property bool deckEjectRetainLight: opticalEjectFocus ? !!opticalEjectTicket : radioRecoveryMode ? managedRadio.ready
         : hifiEjectCheckAllowed && hifiEjectProcess.running
             && hifiEjectProcess.requestKind === "probe" && !!hifiEjectVerified
     readonly property string radioRecoveryHint: !radioRecoveryMode ? ""
@@ -552,6 +576,7 @@ PanelWindow {
     }
     function requestDeckEject(ticket) {
         if (!ticket || ticket !== deckEjectTicket) return false;
+        if (opticalEjectFocus) return beginOpticalEject();
         if (!radioRecoveryMode) {
             if (ticket !== deferredLibraryEjectTicket) return requestHifiEject(ticket);
             if (queuedLibraryEject) return false;
@@ -2189,6 +2214,7 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (opticalEjectStage) return;
         if (opticalTakePort.media) {
             if (opticalTakePort.canRun(action)) opticalTakePort.invoke(action);
             return;
@@ -3922,12 +3948,8 @@ PanelWindow {
     MediaDeckOpticalTakePort {
         id: opticalTakePort
         peer: managedOptical.peer
-        onSeatResolved: (disc, accepted) => {
-            if (accepted) ejectedTakeDisc.retireExact(disc);
-            else ejectedTakeDisc.inDiscTransfer = false;
-            opticalDiscPickup.awaitingSeat = false;
-            opticalDiscPickup.externalMedia = null;
-        }
+        onSeatResolved: (disc, accepted) => deck.finishOpticalDiscDrop(disc,accepted)
+        onEjectResolved: (disc, accepted) => deck.finishOpticalEject(disc,accepted)
     }
     function canSeatOpticalTake(disc) {
         return !!disc?.ref && !!disc?.identity && managedOptical.ready
@@ -3935,37 +3957,184 @@ PanelWindow {
             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
             && opticalMpd.snapshot?.opticalTakeReady === true;
     }
-    function updateOpticalTakeHover(disc, pointer, release) {
-        if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat) return;
-        const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc;
+    property var awaitingParkedLibrary: null
+    property var opticalTransferOrigin: null
+    property var opticalEjectStage: null
+    readonly property var parkedOpticalReceipt: ejectedOpticalDisc.disc
+    function resetOpticalDiscPreview() {
+        if (opticalTransferOrigin) opticalTransferOrigin.inDiscTransfer = false;
+        opticalTransferOrigin = null;
         opticalDiscPickup.externalHover = false;
-        ejectedTakeDisc.inDiscTransfer = false;
         opticalDiscPickup.externalMedia = null;
-        if (disc?.kind !== "take" || !disc.ref || !disc.identity || !menuOpen || !opticalOpen
-                || !opticalMotion.ready || opticalDetached || ejectedTakeDisc.parkedOutput !== screen) return;
-        const localOrigin = opticalHousing.mapToItem(contentItem,0,0);
-        const dx = pointer.x - margins.left - localOrigin.x - opticalDiscPickup.well.x;
-        const dy = pointer.y - dragScreenTop - localOrigin.y - opticalDiscPickup.well.y;
-        const radius = opticalDiscPickup.snapRadius + (wasCaptured ? 4 : 0);
-        if (dx*dx + dy*dy > radius * radius) return;
-        if (!canSeatOpticalTake(disc)) {
-            if (release) opticalTakePort.notice = opticalMpd.snapshot?.opticalTakeReady === undefined
-                ? "OPTICAL TAKE CHECK NOT AVAILABLE / PREPARE A CURRENT OWNER"
-                : "OPTICAL NOT READY OR ALREADY OCCUPIED";
+    }
+    function finishOpticalDiscDrop(disc, accepted) {
+        if (accepted) opticalTransferOrigin?.retireExact(disc);
+        resetOpticalDiscPreview();
+        opticalDiscPickup.awaitingSeat = false;
+    }
+    function canDropOpticalDisc(disc) {
+        if (disc?.kind === "take") return canSeatOpticalTake(disc);
+        if (disc?.kind === "library") return canSeatOpticalLibrary(disc) && !tinyVideo.media
+            && (!disc.queueId || opticalMpd.opticalLoadedMatches(disc));
+        return disc?.kind === "dvd" && tinyVideo.deckOpen && !tinyVideo.media && !tinyVideo.starting
+            && tinyVideo.valid(disc.video);
+    }
+    function opticalPointOnOutput(x, y) {
+        if (!screen || !opticalHousing) return null;
+        const native = opticalNativeHost.item;
+        if (opticalDetached) {
+            if (!native?.hasExactOriginOn(screen)) return null;
+            return native.pointOnOutput(opticalHousing.mapToItem(native.accessoryHost,x,y),screen);
+        }
+        const p = opticalHousing.mapToItem(contentItem,x,y);
+        return Qt.point(margins.left+p.x,dragScreenTop+p.y);
+    }
+    function updateOpticalDiscHover(source, disc, pointer, release) {
+        if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat || opticalEjectStage) return;
+        const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc;
+        if (!disc || !menuOpen || !opticalOpen || !opticalMotion.ready || source.parkedOutput !== screen) {
+            resetOpticalDiscPreview();
             return;
         }
+        const well = opticalPointOnOutput(opticalDiscPickup.well.x,opticalDiscPickup.well.y);
+        if (!well) { resetOpticalDiscPreview(); return; }
+        const dx = pointer.x-well.x, dy = pointer.y-well.y;
+        const radius = opticalDiscPickup.snapRadius + (wasCaptured ? 4 : 0);
+        if (dx*dx + dy*dy > radius*radius || !canDropOpticalDisc(disc)) {
+            resetOpticalDiscPreview();
+            if (release && dx*dx + dy*dy <= radius*radius)
+                opticalTakePort.notice = "OPTICAL NOT READY OR ALREADY OCCUPIED";
+            return;
+        }
+        opticalTransferOrigin = source;
         opticalDiscPickup.externalMedia = disc;
-        ejectedTakeDisc.inDiscTransfer = true;
+        source.inDiscTransfer = true;
         if (release) {
-            if (!opticalDiscPickup.beginLanding(disc)) ejectedTakeDisc.inDiscTransfer = false;
+            opticalDiscPickup.externalHover = false;
+            if (!opticalDiscPickup.beginLanding(disc)) resetOpticalDiscPreview();
         } else opticalDiscPickup.externalHover = true;
+    }
+    function opticalMountedGrip() {
+        if (!opticalEjectTicket || !opticalOpen || !opticalMotion.ready || !ejectedOpticalDisc.empty)
+            return null;
+        const face = opticalSpindle.seatedDiscRect;
+        // Explicitly observe the real mounted transform. mapToItem alone
+        // does not make a binding react to moving ancestor geometry.
+        const tracked = opticalReveal.x + opticalReveal.y + opticalBoard.x + opticalHousing.x
+            + opticalHousing.y + margins.left + dragScreenTop;
+        if (!Number.isFinite(tracked) || !face.width) return null;
+        if (opticalDetached) {
+            const native = opticalNativeHost.item;
+            if (!native?.hasExactOriginOn(screen)) return null;
+            // Screen coordinates come from the same verified native face.
+            const observed = native.pointOnOutput(Qt.point(0,0),screen);
+            if (!observed || !Number.isFinite(observed.x+observed.y)) return null;
+        }
+        const topLeft = opticalPointOnOutput(opticalSpindle.x+face.x,opticalSpindle.y+face.y);
+        if (!topLeft || topLeft.x < 0 || topLeft.y < 0 || !screen
+                || topLeft.x+face.width > screen.width || topLeft.y+face.height > screen.height) return null;
+        return {ticket:opticalEjectTicket,rect:Qt.rect(topLeft.x,topLeft.y,face.width,face.height)};
+    }
+    function rejectOpticalEject() {
+        opticalEjectStage = null;
+        ejectedOpticalDisc.refuseLift();
+    }
+    function beginOpticalEject(lift = false) {
+        if (!opticalOpen || !opticalMotion.ready) {
+            opticalTakePort.notice = "OPEN OPTICAL TO EJECT THIS DISC";
+            return false;
+        }
+        const face = opticalSpindle.seatedDiscRect;
+        const origin = opticalPointOnOutput(opticalDiscPickup.well.x,opticalDiscPickup.well.y);
+        const edge = opticalPointOnOutput(opticalHousing.width,opticalDiscPickup.well.y);
+        const current = opticalTakePort.media ?? tinyVideo.media ?? opticalTransport.seat;
+        if (!current || !origin || !edge || !face?.width || !ejectedOpticalDisc.empty) {
+            opticalTakePort.notice = "CLEAR THE OPTICAL DISC DROP AREA TO EJECT";
+            return false;
+        }
+        const d = face.width;
+        const toX = edge.x + 6, y = origin.y-d/2;
+        if (!lift && (toX+d > screen.width-4 || y < 4 || y+d > screen.height-4)) {
+            opticalTakePort.notice = "MOVE OPTICAL LEFT TO MAKE ROOM TO EJECT";
+            return false;
+        }
+        const disc = opticalTakePort.media ? current
+            : tinyVideo.selected ? Object.freeze({kind:"dvd", name:current.name,
+                fileSizeBytes:current.fileSizeBytes, video:current})
+            : Object.freeze({kind:"library", name:current.ref.id, title:current.title,
+                ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId,
+                folder:managedOptical.musicFolder});
+        opticalEjectStage = {current, disc, lift, position:{output:screen, diameter:d,
+            fromX:origin.x-d/2,toX,y}, expires:Date.now()+650};
+        if (disc.kind === "dvd") {
+            tinyVideo.dismiss();
+            finishOpticalEject(current,true);
+            return true;
+        }
+        if (disc.kind === "library" && opticalMpd.activeRequest?.action === "snapshot") {
+            opticalEjectAfterObservation.start();
+            return true;
+        }
+        return runOpticalEject();
+    }
+    function runOpticalEject() {
+        const exact = opticalEjectStage;
+        if (!exact) return false;
+        const stillSeated = exact.disc.kind === "take" ? opticalTakePort.media
+            : opticalTransport.seat;
+        const sameOwner = exact.disc.kind === "take" || (opticalMpd.routeKey === exact.current.route
+            && opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch === exact.current.epoch);
+        if (sameOwner && stillSeated === exact.current && screen === exact.position.output
+                && (exact.disc.kind === "take" ? opticalTakePort.invoke("eject") : opticalTransport.eject()))
+            return true;
+        rejectOpticalEject();
+        return false;
+    }
+    Timer {
+        id: opticalEjectAfterObservation
+        interval: 24; repeat: true
+        onTriggered: {
+            const exact = deck.opticalEjectStage;
+            if (!exact || Date.now() > exact.expires) {
+                stop();
+                deck.rejectOpticalEject();
+                opticalTransport.notice = "OPTICAL STATUS STILL PENDING / PRESS EJECT AGAIN";
+            } else if (!opticalMpd.activeRequest || opticalMpd.activeRequest.action !== "snapshot") {
+                stop();
+                deck.runOpticalEject();
+            }
+        }
+    }
+    function finishOpticalEject(current, accepted) {
+        const exact = opticalEjectStage;
+        opticalEjectStage = null;
+        if (!accepted || !exact || exact.current !== current) {
+            ejectedOpticalDisc.refuseLift();
+            return;
+        }
+        const placed = exact.lift ? ejectedOpticalDisc.resolveLift(exact.disc,exact.position)
+            : ejectedOpticalDisc.launchOptical(exact.disc,exact.position);
+        if (!placed) opticalTakePort.notice = "OPTICAL DISC COULD NOT PARK ON THIS OUTPUT";
+        else if (exact.disc.kind === "take") opticalMpd.refresh();
     }
 
     MediaDeckEjectedTakeDisc {
         id: ejectedTakeDisc
         output: deck.screen
-        onDiscMoved: (disc,pointer) => deck.updateOpticalTakeHover(disc,pointer,false)
-        onDiscReleased: (disc,pointer) => deck.updateOpticalTakeHover(disc,pointer,true)
+        onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(ejectedTakeDisc,disc,pointer,false)
+        onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(ejectedTakeDisc,disc,pointer,true)
+    }
+    MediaDeckEjectedTakeDisc {
+        id: ejectedOpticalDisc
+        objectName: "mediaDeckEjectedOpticalDisc"
+        output: deck.screen
+        mounted: deck.opticalMountedGrip()
+        onStartLift: ticket => {
+            if (ticket !== deck.opticalEjectTicket || !deck.beginOpticalEject(true))
+                refuseLift();
+        }
+        onDiscMoved: (disc,pointer) => deck.updateOpticalDiscHover(ejectedOpticalDisc,disc,pointer,false)
+        onDiscReleased: (disc,pointer) => deck.updateOpticalDiscHover(ejectedOpticalDisc,disc,pointer,true)
     }
 
     function recorderDiscExit(face) {
@@ -9329,9 +9498,11 @@ PanelWindow {
                     anchors.fill: parent
                     visible: (!!media || !!externalMedia) && !tinyVideo.selected && !opticalTakePort.media && !opticalTransport.seat
                         && !opticalTransport.pending && opticalMotion.ready
-                    media: tinyVideo.media ?? deck.opticalLibraryDisc
-                    canSeatMedia: disc => disc?.kind === "library" ? deck.canSeatOpticalLibrary(disc)
-                        : disc?.kind === "take" ? deck.canSeatOpticalTake(disc) : true
+                    media: tinyVideo.media ?? (deck.parkedOpticalReceipt?.kind === "library"
+                        && sameReceipt(deck.parkedOpticalReceipt,deck.opticalLibraryDisc)
+                        ? null : deck.opticalLibraryDisc)
+                    canSeatMedia: disc => disc === externalMedia || disc?.kind === "library"
+                        ? deck.canDropOpticalDisc(disc) : true
                     commitWaiting: disc => disc?.kind === "library" && opticalMpd.activeRequest?.action === "snapshot"
                     onSeatTimedOut: opticalTransport.notice = "OPTICAL STATUS STILL PENDING / DRAG AGAIN"
                     spindle: opticalSpindle
@@ -9339,23 +9510,28 @@ PanelWindow {
                         && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
                     onSeatRequested: expected => {
                         if (!canSeat) return;
-                        if (expected === externalMedia) {
+                        const external = expected === externalMedia;
+                        if (external && expected.kind === "take") {
                             if (opticalTakePort.invoke("seat", expected)) awaitingSeat = true;
-                            else {
-                                externalMedia = null;
-                                ejectedTakeDisc.inDiscTransfer = false;
-                            }
+                            else deck.finishOpticalDiscDrop(expected,false);
                         } else if (expected?.kind === "library") {
-                            if (deck.canSeatOpticalLibrary(expected)
-                                    && !opticalTransport.seatTrack(expected.ref,expected.title))
-                                opticalTransport.notice = "OPTICAL NOT READY / DRAG DISC AGAIN";
+                            if (external) {
+                                awaitingSeat = true;
+                                deck.awaitingParkedLibrary = expected;
+                            }
+                            const sent = deck.canSeatOpticalLibrary(expected)
+                                && opticalTransport.seatTrack(expected.ref,expected.title,expected.queueId ?? "");
+                            if (external && !sent) {
+                                deck.awaitingParkedLibrary = null;
+                                deck.finishOpticalDiscDrop(expected,false);
+                            }
+                            if (!sent) opticalTransport.notice = "OPTICAL NOT READY / DRAG DISC AGAIN";
+                        } else if (external && expected.kind === "dvd") {
+                            deck.finishOpticalDiscDrop(expected,tinyVideo.seatParkedDvd(expected.video));
                         } else tinyVideo.seatLocalDvd(expected);
                     }
-                    onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia) {
-                        externalHover = false;
-                        externalMedia = null;
-                        ejectedTakeDisc.inDiscTransfer = false;
-                    }
+                    onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia
+                            && !deck.awaitingParkedLibrary) deck.resetOpticalDiscPreview()
                 }
                 HiFiScreenText {
                     x: 76; y: 14
@@ -9382,7 +9558,7 @@ PanelWindow {
                     ActionButton {
                         id: opticalSeatKey
                         objectName: "mediaDeckOpticalSeatWav"
-                        width: parent.width - parent.spacing * 2 - 85; height: parent.height
+                        width: parent.width - parent.spacing - 38; height: parent.height
                         visible: !managedOptical.ready
                         label: width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
                         labelPixelSize: 9
@@ -9413,27 +9589,6 @@ PanelWindow {
                         interactive: !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
                             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
                         onTriggered: if (interactive) tinyVideo.choose()
-                    }
-                    ActionButton {
-                        id: opticalEjectKey
-                        objectName: "mediaDeckOpticalEjectWav"
-                        width: 47; height: parent.height
-                        label: "EJECT"; labelPixelSize: 9
-                        interactive: (!!opticalTakePort.media && !opticalTakePort.busy) || tinyVideo.selected || (!!opticalTransport.seat && !opticalTransport.pending
-                            && !opticalTransport.ejecting && !opticalMpd.activeRequest)
-                        property string picked: ""
-                        onPressStateChanged: down => {
-                            if (down) picked = opticalTakePort.media ? "take:" + JSON.stringify(opticalTakePort.ticket)
-                                : tinyVideo.selected ? "dvd:" + tinyVideo.ticket
-                                : opticalTransport.seat?.queueId ?? "";
-                        }
-                        onClicked: {
-                            if (opticalTakePort.media && picked === "take:" + JSON.stringify(opticalTakePort.ticket))
-                                opticalTakePort.invoke("eject");
-                            else if (tinyVideo.selected && picked === "dvd:" + tinyVideo.ticket) tinyVideo.dismiss();
-                            else if (picked && picked === opticalTransport.seat?.queueId) opticalTransport.eject();
-                            picked = "";
-                        }
                     }
                 }
             }
@@ -11373,7 +11528,8 @@ PanelWindow {
                                 readonly property var weatherTicket:
                                     deck.weatherBrowserVisible && ["play", "pause", "stop"].includes(modelData.action)
                                     ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
-                                readonly property bool canControl: opticalTakePort.media ? opticalTakePort.canRun(modelData.action)
+                                readonly property bool canControl: deck.opticalEjectStage ? false
+                                    : opticalTakePort.media ? opticalTakePort.canRun(modelData.action)
                                     : tinyVideo.selected ? tinyVideo.canRun(modelData.action)
                                     : deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)

@@ -395,6 +395,20 @@ class MediaController:
                     and own.get("ref") == ref and str((session.get("current") or {}).get("queueId", "")) == target["queueId"])
                 if state not in ("stop", "unloaded") and not (state in ("play", "pause") and is_seated_playback):
                     raise MediaBackendError("OPTICAL_LIBRARY_BUSY", "Stop the active Library track before switching")
+                if op == "load" and "expectedLoaded" in args:
+                    # The parked physical disc owns the exact current cue.
+                    # Reinsert is a read-only acknowledgment, never a second addid.
+                    loaded = self.loaded
+                    backend = self.backends["mpd"]
+                    if (not isinstance(target, dict) or set(target) != {"queueId", "ref"}
+                            or type(target["queueId"]) is not str or not target["queueId"].isdecimal()
+                            or target["ref"] != ref or not loaded or loaded.get("ref") != ref
+                            or loaded.get("queueId") != target["queueId"] or self.active_backend != backend.id
+                            or not self._queue_matches(backend, loaded)):
+                        raise MediaBackendError("STALE_OPTICAL_CUE", "The parked disc no longer owns that exact Optical cue")
+                    self._source_for_client(ref,self._client(args)).inspect(ref)
+                    return {"loaded": loaded, "autoplay": False, "commandIssued": True,
+                            "reusedCue": True, "session": self._session()}
             else:
                 own = self.owned_active
                 if not own or own.get("queueId") != target["queueId"] or own.get("ref") != ref:

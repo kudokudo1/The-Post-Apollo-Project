@@ -16,6 +16,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from direct_stream_source import validate_https_audio_url
+from hifi_internet_lease import interrupt_on_revoke
 from headless_mpd import MediaBackendError
 
 # Fixed, trusted directory endpoints only. No station URL becomes an HTTP
@@ -51,9 +52,10 @@ class _RejectRedirects(HTTPRedirectHandler):
 class RadioBrowserCatalogSource:
     id = "radio-browser"
 
-    def __init__(self, fetch=None, relay=None):
+    def __init__(self, fetch=None, relay=None, *, permission=None):
         # Tests inject a fake GET transport; production uses fixed trusted mirrors.
         self._fetch = fetch
+        self._permission = permission
         self._relay = relay
         # Each consumer sees only its own latest search batch. The old default
         # client remains the unscoped Hi-Fi API. Playback and relay are shared.
@@ -197,6 +199,11 @@ class RadioBrowserCatalogSource:
     def _request(self, params: dict[str, str], *,
                  endpoints: tuple[str, ...] = _API_MIRRORS,
                  favorite_uuid: str | None = None) -> list[dict[str, Any]]:
+        grant=self._permission() if self._permission is not None else None
+        def authorized():
+            if self._permission is not None and (grant is None or self._permission()!=grant):
+                raise MediaBackendError("HIFI_INTERNET_OFF", "Raise the docked Hi-Fi antenna")
+        authorized()
         if self._fetch is not None:
             payload = self._fetch(dict(params, favorite_uuid=favorite_uuid) if favorite_uuid else dict(params))
         else:
@@ -206,12 +213,15 @@ class RadioBrowserCatalogSource:
             payload = None
             error = "SOURCE_OFFLINE"
             for endpoint in endpoints:
+                authorized()
                 req = Request(endpoint + "?" + urlencode(params),
                               headers={"Accept": "application/json",
                                        "User-Agent": "Post-Apollo-HiFi/0.1"})
                 try:
                     with opener.open(req, timeout=1.8) as response:
-                        raw = response.read(1_500_001)
+                        with interrupt_on_revoke(response,self._permission,grant):
+                            authorized()
+                            raw = response.read(1_500_001)
                     if len(raw) > 1_500_000:
                         raise MediaBackendError("SOURCE_PROTOCOL", "Radio directory response too large")
                     payload = json.loads(raw)
@@ -224,6 +234,7 @@ class RadioBrowserCatalogSource:
                     error = "SOURCE_PROTOCOL"
             if payload is None:
                 raise MediaBackendError(error, "Radio directory unavailable or invalid") from None
+        authorized()
         if not isinstance(payload, list) or len(payload) > _REQUEST_ROWS:
             raise MediaBackendError("SOURCE_PROTOCOL", "Invalid radio directory response")
         return payload

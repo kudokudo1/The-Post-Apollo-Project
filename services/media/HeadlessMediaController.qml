@@ -10,6 +10,21 @@ Scope {
     id: bridge
 
     property bool polling: false
+    // Opt in only from Hi-Fi. Local-only and independent Weather consumers
+    // keep their respective existing behavior.
+    property bool deckInternetScoped: false
+    property bool deckInternetReady: false
+    onDeckInternetReadyChanged: if (!deckInternetReady && queuedIntent
+            && networkRequest(queuedIntent.action,queuedIntent.args,queuedIntent.target))
+        cancelDeferredIntent("HI-FI INTERNET WAS WITHDRAWN")
+
+    function networkRequest(action,args,target) {
+        const picked=args.indexOf("--source");
+        const source=picked>=0 ? args[picked+1] : target?.source || loaded?.ref?.source || "";
+        return (["search","playlist","inspect","select","load","queue-add","play"].includes(action)
+            && ["youtube","radio-browser","direct-stream"].includes(source))
+            || (ownedDeckRadioRoute && ["search","inspect","select","load","play"].includes(action));
+    }
     property bool ownedHifiRoute: false
     property bool ownedDeckRadioRoute: false
     property bool ownedOpticalRoute: false
@@ -141,6 +156,11 @@ Scope {
     function startRequest(action, args, expected, target, quiet = false, opticalSeat = false) {
         if (commandProcess.running || activeRequest || !permittedRoute)
             return false;
+        const remote = deckInternetScoped && networkRequest(action,args,target);
+        if (remote && !deckInternetReady) {
+            deferredMessage="HI-FI INTERNET OFF / RAISE ANTENNA";
+            return false;
+        }
         const argv = [
             "/usr/bin/python3",
             Quickshell.shellPath("scripts/media/media_controller_cli.py")
@@ -155,6 +175,7 @@ Scope {
             argv.push("--owned-hifi");
             if (ownedHifiPeer) argv.push("--owned-hifi-peer",ownedHifiPeer);
         }
+        if (remote) argv.push("--hifi-antenna");
         if (opticalSeat) argv.push("--optical-seat");
         if (expected)
             argv.push("--expect-owner-epoch", expected.epoch, "--expect-generation", String(expected.generation));

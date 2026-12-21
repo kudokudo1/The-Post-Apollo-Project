@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import os
 import secrets
 import select
 import socket
@@ -113,10 +114,14 @@ def open_public_mp3_stream(uri: str, resolver=public_endpoint):
 class RadioStreamRelay:
     """One existing controller-owned loopback relay, started lazily on LOAD."""
 
-    def __init__(self, opener=open_public_mp3_stream, now=time.monotonic, *, retry=False):
+    def __init__(self, opener=open_public_mp3_stream, now=time.monotonic, *, retry=False, permission=None):
         self._opener = opener
         self._now = now
         self._retry = retry
+        self._permission = permission
+        self._grants = {}
+        self._active_sockets = {}
+        self._watcher_stop = threading.Event()
         self._readers: dict[str, set[threading.Event]] = {}
         self._entries: dict[str, tuple[str, float]] = {}
         # Token-scoped observations only: never expose origin URLs or tokens.
@@ -149,7 +154,7 @@ class RadioStreamRelay:
             def _wait_retry(self, path, uri, cancellation, seconds):
                 deadline = time.monotonic() + seconds
                 while True:
-                    if cancellation.is_set() or not self._client_open() or relay._resolve(path) != uri:
+                    if cancellation.is_set() or not self._client_open() or relay._resolve(path, authorize=True) != uri:
                         return False
                     left = deadline - time.monotonic()
                     if left <= 0:
@@ -177,7 +182,7 @@ class RadioStreamRelay:
 
                 try:
                     with relay._lock:
-                        uri = relay._resolve(token_path)
+                        uri = relay._resolve(token_path, authorize=True)
                         if uri is not None:
                             relay._readers.setdefault(token_path, set()).add(cancellation)
                     if uri is None:
@@ -188,7 +193,11 @@ class RadioStreamRelay:
                         connection = None
                         healthy_since = None
                         try:
+                            if relay._resolve(token_path, authorize=True) != uri:
+                                return
                             connection, response = relay._opener(uri)
+                            if not relay._track_socket(token_path,cancellation,response):
+                                return
                             if cancellation.is_set() or not self._client_open():
                                 return
                             if not headers_sent:
@@ -201,7 +210,8 @@ class RadioStreamRelay:
                             reader = getattr(response, "read1", response.read) if relay._retry else response.read
                             while not cancellation.is_set():
                                 frame = reader(16_384)
-                                if cancellation.is_set() or not self._client_open():
+                                if (cancellation.is_set() or not self._client_open()
+                                        or relay._resolve(token_path, authorize=True) != uri):
                                     return
                                 if not frame:
                                     break
@@ -231,6 +241,7 @@ class RadioStreamRelay:
                                               "STREAM_EMPTY" if not bytes_received else None)
                                 return
                         finally:
+                            relay._release_socket(cancellation)
                             if connection is not None:
                                 connection.close()
                         if attempts >= len(_RETRY_BACKOFF):
@@ -262,18 +273,65 @@ class RadioStreamRelay:
         self._thread = threading.Thread(target=self._server.serve_forever,
                                         name="post-apollo-radio-relay", daemon=True)
         self._thread.start()
+        if self._permission is not None:
+            self._watcher_stop = threading.Event()
+            threading.Thread(target=self._watch_permission,args=(self._watcher_stop,),
+                             name="post-apollo-hifi-radio-antenna",daemon=True).start()
 
-    def _resolve(self, path: str) -> str | None:
+    def _track_socket(self, path, stopped, response):
+        if self._permission is None:
+            return True
+        with self._lock:
+            if stopped.is_set() or self._resolve(path, authorize=True) is None:
+                return False
+            try:
+                # Duplicate only to interrupt a blocked SSL reader on revoke;
+                # never read or write application data through this socket.
+                self._active_sockets[stopped] = socket.socket(fileno=os.dup(response.fileno()))
+            except (AttributeError, OSError, ValueError):
+                return False
+            return True
+
+    def _release_socket(self, stopped):
+        with self._lock:
+            endpoint=self._active_sockets.pop(stopped,None)
+            if endpoint:
+                endpoint.close()
+
+    def _interrupt(self, stopped):
+        stopped.set()
+        endpoint=self._active_sockets.get(stopped)
+        if endpoint:
+            try:
+                endpoint.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def _watch_permission(self, stopped):
+        while not stopped.wait(.10):
+            grant=self._permission()
+            with self._lock:
+                for path, readers in self._readers.items():
+                    if grant is None or self._grants.get(path[7:]) != grant:
+                        for reader in readers:
+                            self._interrupt(reader)
+
+    def _resolve(self, path: str, *, authorize=False) -> str | None:
         if not path.startswith("/radio/"):
             return None
         token = path[len("/radio/"):]
         if len(token) != 64 or any(c not in "0123456789abcdef" for c in token):
             return None
         with self._lock:
+            if authorize and self._permission is not None:
+                grant=self._permission()
+                if grant is None or self._grants.get(token)!=grant:
+                    return None
             item = self._entries.get(token)
             if item is None or self._now() - item[1] > _TOKEN_LIFETIME_SECONDS:
                 self._entries.pop(token, None)
                 self._health.pop(token, None)
+                self._grants.pop(token,None)
                 return None
             return item[0]
 
@@ -308,18 +366,23 @@ class RadioStreamRelay:
     def register(self, uri: str) -> str:
         uri = validate_https_audio_url(uri)
         with self._lock:
+            grant=self._permission() if self._permission is not None else None
+            if self._permission is not None and grant is None:
+                raise MediaBackendError("HIFI_INTERNET_OFF", "Raise the docked Hi-Fi antenna")
             # Bounded in-memory capabilities. Expired entries never persist.
             self._entries = {
                 token: item for token, item in self._entries.items()
                 if self._now() - item[1] <= _TOKEN_LIFETIME_SECONDS
             }
-            self._health = {token: value for token, value in self._health.items()
-                            if token in self._entries}
+            self._health = {token: value for token, value in self._health.items() if token in self._entries}
+            self._grants = {token: value for token, value in self._grants.items() if token in self._entries}
             if len(self._entries) >= _MAX_REGISTERED_STATIONS:
                 raise MediaBackendError("RELAY_FULL", "Radio relay requires cleanup")
             self._start()
             token = secrets.token_hex(32)
             self._entries[token] = (uri, self._now())
+            if grant is not None:
+                self._grants[token]=grant
             self._health[token] = {"state": "queued", "bytesReceived": 0,
                                    "errorCode": None}
             assert self._server is not None
@@ -334,6 +397,10 @@ class RadioStreamRelay:
                 return False
             return self._resolve(uri[len(prefix):]) is not None
 
+    def may_deliver(self, uri):
+        with self._lock:
+            return self.owns(uri) and self._resolve("/radio/"+uri.rsplit("/",1)[-1], authorize=True) is not None
+
     def cancel_delivery(self, uri: str):
         """Cancel active delivery/retries without preventing explicit replay."""
         with self._lock:
@@ -341,7 +408,7 @@ class RadioStreamRelay:
                 return
             path = "/radio/" + uri.rsplit("/", 1)[-1]
             for event in self._readers.get(path, ()):
-                event.set()
+                self._interrupt(event)
 
     def revoke(self, uri: str):
         """Release an unused token if MPD rejected its queue addition."""
@@ -352,6 +419,7 @@ class RadioStreamRelay:
             token = uri.rsplit("/", 1)[-1]
             self._entries.pop(token, None)
             self._health.pop(token, None)
+            self._grants.pop(token,None)
 
     def close(self):
         with self._lock:
@@ -360,9 +428,11 @@ class RadioStreamRelay:
             self._thread = None
             for readers in self._readers.values():
                 for event in readers:
-                    event.set()
+                    self._interrupt(event)
+            self._watcher_stop.set()
             self._entries.clear()
             self._health.clear()
+            self._grants.clear()
         if server is not None:
             server.shutdown()
             server.server_close()

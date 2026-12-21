@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from hifi_internet_lease import current as internet_grant, interrupt_on_revoke
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -59,20 +60,29 @@ def mp3_prefix(data):
 
 
 class Discovery:
-    def __init__(self, client=None, fetch=None, downloads=None):
+    def __init__(self, client=None, fetch=None, downloads=None, *, permission=None):
         self.client = os.environ.get("POST_APOLLO_JAMENDO_CLIENT_ID", "") if client is None else client
         self.fetch = fetch if fetch is not None else build_opener(NoRedirect()).open
         self.downloads = downloads if downloads is not None else Path.home() / "Downloads"
+        self.permission = permission
+        self.grant = permission() if permission is not None else None
+
+    def require_internet(self):
+        if self.permission is not None and (self.grant is None or self.permission()!=self.grant):
+            raise Refuse("Hi-Fi internet is off. Raise the docked antenna.")
 
     def api(self, **params):
+        self.require_internet()
         if not MATCH_CLIENT.fullmatch(self.client):
             raise Refuse("Configure your own Jamendo app client ID to search, or open Jamendo in your browser.")
         req = Request(API + "?" + urlencode(dict(client_id=self.client, format="json",
                       audiodlformat="mp32", type="single albumtrack", **params)),
                       headers={"Accept": "application/json"})
         try:
-            with self.fetch(req, timeout=8) as response:
+            with self.fetch(req, timeout=8) as response, interrupt_on_revoke(response,self.permission,self.grant):
+                self.require_internet()
                 content = response.read(MAX_JSON + 1)
+            self.require_internet()
             if len(content) > MAX_JSON:
                 raise Refuse("Jamendo returned too much data.")
             doc = json.loads(content)
@@ -123,7 +133,9 @@ class Discovery:
                 raise Refuse("This download already exists in Downloads; nothing was replaced.")
             req = Request(url, headers={"Accept": "audio/mpeg"})
             deadline = time.monotonic() + 40
-            with self.fetch(req, timeout=8) as response:
+            self.require_internet()
+            with self.fetch(req, timeout=8) as response, interrupt_on_revoke(response,self.permission,self.grant):
+                self.require_internet()
                 if response.headers.get_content_type() not in ("audio/mpeg", "audio/mp3", "application/octet-stream"):
                     raise Refuse("Jamendo did not return MP3 audio. Try its official track page.")
                 declared = response.headers.get("Content-Length")
@@ -136,6 +148,7 @@ class Discovery:
                         raise Refuse("Jamendo did not return an MP3 file.")
                     size = 0
                     while piece:
+                        self.require_internet()
                         size += len(piece)
                         if size > MAX_AUDIO or time.monotonic() > deadline:
                             raise Refuse("Download exceeded the background limit.")
@@ -145,6 +158,7 @@ class Discovery:
                     raise Refuse("Jamendo returned an incomplete MP3.")
             # A same-directory hard link publishes only a complete file and
             # refuses collisions, including symlink destinations.
+            self.require_internet()
             os.link(temporary, target)
             return {"file": target.name}
         except Refuse:
@@ -158,7 +172,7 @@ class Discovery:
 
 def main(args):
     try:
-        source = Discovery()
+        source = Discovery(permission=internet_grant)
         if len(args) == 2 and args[0] == "search":
             result = source.search(args[1])
         elif len(args) == 2 and args[0] == "save":

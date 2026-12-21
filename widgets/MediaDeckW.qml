@@ -28,6 +28,12 @@ PanelWindow {
     property real opticalSpindleAngle: 0
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
+    readonly property bool hifiInternetIntent: contextWifiAntenna.internetIntentEnabled
+    readonly property bool hifiInternetReady: deckInternetLease.ready
+    MediaDeckInternetLease {
+        id:deckInternetLease
+        intent:deck.hifiInternetIntent
+    }
     readonly property bool opticalTransportFocus: opticalOpen && opticalTransport.selected && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
     readonly property var opticalTrackCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
@@ -2026,6 +2032,10 @@ PanelWindow {
         const source = catalogSource === "radio-browser" ? "RADIO"
             : catalogSource === "direct-stream" ? "DIRECT STREAM"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
+        if (catalogSource!=="local-mpd" && !hifiInternetReady) {
+            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA";
+            return;
+        }
         if (splitRadioView || splitLibraryView) {
             const player = splitRadioView ? managedRadio : managedLibrary;
             return source + " / " + (player.starting ? "PLAYER STARTING" : player.message || "SEARCH TO START PLAYER");
@@ -2235,6 +2245,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: ownedMpd
+        deckInternetScoped: true
+        deckInternetReady: deck.hifiInternetReady
         property double lastRouteObservationAt: -1
         onSnapshotChanged: if (pendingAction === "snapshot" || !snapshot)
             lastRouteObservationAt = snapshot?.session?.observed === true ? Date.now() : -1
@@ -2268,6 +2280,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: splitRadioMpd
+        deckInternetScoped: true
+        deckInternetReady: deck.hifiInternetReady
         ownedDeckRadioRoute: true
         requireOwnedPeer: true
         ownedHifiPeer: managedRadio.peer
@@ -2280,6 +2294,8 @@ PanelWindow {
 
     HeadlessMediaController {
         id: sharedMpd
+        deckInternetScoped: true
+        deckInternetReady: deck.hifiInternetReady
         property double lastRouteObservationAt: -1
         onSnapshotChanged: {
             if (pendingAction === "snapshot" || !snapshot) {
@@ -2935,8 +2951,8 @@ PanelWindow {
         Math.min(opticalTop, contextTrayHardwareClearance - sidecarChassisHeight))
     readonly property real contextTrayOuterHeight: Math.max(0,
         Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
-    readonly property int contextTrayAntennaWidth: 40
-    readonly property int contextTrayAntennaHeight: 38
+    readonly property int contextTrayAntennaWidth: 88
+    readonly property int contextTrayAntennaHeight: 108
     readonly property int contextTrayReservation: contextTrayPreferredWidth
         + Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap
@@ -12532,8 +12548,8 @@ PanelWindow {
             horizontalAlignment: Text.AlignRight
             text: contextWifiAntenna.label
             font.pixelSize: 8
-            color: contextWifiAntenna.requestFailed ? Colors.orange
-                : contextWifiAntenna.powered ? Colors.cyan : "#898390"
+            color: contextWifiAntenna.enforcementReady && contextWifiAntenna.internetIntentEnabled
+                ? Colors.cyan : "#898390"
         }
         HiFiJackFixedCollar {
             id: trayPatchIn
@@ -12933,24 +12949,26 @@ PanelWindow {
 
     MediaDeckTrayWifiAntenna {
         id: contextWifiAntenna
+        enforcementReady: true
+        ownedAccessReady: deck.hifiInternetReady
         readonly property var nativeOwner: deck.contextNativeOwner
         readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
         readonly property real openerY: deck.contextTrayOpenerY - hostTop
-        // Put the hardware above the left selector rail when there is room.
-        // On a short rail, snug it above the source tabs, below the opener.
-        readonly property real station: openerY >= 12 + height + 2 ? 12
-            : Math.max(12, openerY + deck.contextSwitchCtlHeight + 2)
-        readonly property real nextKeyY: deck.contextSwitchY(0) - hostTop
-        readonly property bool clearOfRail: station + height <=
-            (station < openerY ? openerY - 2 : nextKeyY - 2)
+        // Seat the fixed connector down near the first opener. The mast
+        // extends upwards into the clear exterior lane, never over a key.
+        readonly property real railRoom: Math.max(0, openerY - 18)
+        readonly property real station: openerY - height - 6
         parent: nativeOwner?.shadowHost ?? deck.contentItem
         x: wall - width
         y: hostTop + station
         width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
-        height: deck.contextTrayAntennaHeight
+        height: Math.min(deck.contextTrayAntennaHeight, railRoom)
         visible: deck.menuOpen && contextTrayMotion.ready
-            && width >= 20 && clearOfRail && station + height <= deck.contextTrayShellHeight
+            && width >= 20 && height >= 38 && station + height <= deck.contextTrayShellHeight
+        controlsHost: contextTrayChassis
+        attachedToHiFi: !deck.contextTrayDetached
+        material: deck.plasticMaterial
         controlsReady: visible && (nativeOwner || !deck.contextTrayDetached)
         z: nativeOwner ? -.1 : deckFrame.z + .1
     }
@@ -13729,6 +13747,7 @@ PanelWindow {
 
                 MediaDeckDiscoveryPane {
                     id: discoveryPane
+                    internetReady: deck.hifiInternetReady
                     anchors.fill: parent
                     active: modeRow.discovering && deck.menuOpen
                     onDismiss: modeRow.discovering = false

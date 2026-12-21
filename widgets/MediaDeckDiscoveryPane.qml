@@ -7,6 +7,12 @@ import "../components"
 Item {
     id: pane
     objectName: "mediaDeckDiscoveryPane"
+    property bool internetReady: false
+    onInternetReadyChanged: if (!internetReady) {
+        searchGeneration++;
+        downloads=[];
+        searchStatus="HI-FI INTERNET OFF";
+    }
     required property bool active
     signal dismiss()
     visible: active
@@ -38,16 +44,16 @@ Item {
     readonly property string sourceLabel: directory ? "CAT" : (provider.key === "soundcloud" ? "SC" : sourceName.charAt(0).toUpperCase())
     readonly property bool canEdit: directory || !!provider?.inDeck || !!provider?.searchUrl
     readonly property bool canSearch: active && canEdit && (directory || query.trim().length > 0)
-        && !searchWorker.running
+        && !searchWorker.running && (directory || internetReady)
     readonly property var rows: directory ? providers.filter(x => x.title.toLowerCase().includes(filter))
         : provider.inDeck ? items : []
     readonly property var selectedTrack: provider?.inDeck ? items[selectedIndex] ?? null : null
     readonly property bool canChoose: active && directory && !!rows[selectedIndex]
     readonly property bool officialTrack: active && provider?.key === "jamendo"
         && /^[1-9][0-9]{0,11}$/.test(selectedTrack?.id ?? "")
-    readonly property string officialUrl: !active || !provider ? ""
+    readonly property string officialUrl: !active || !provider || !internetReady ? ""
         : officialTrack ? "https://www.jamendo.com/track/" + selectedTrack.id : provider.site
-    readonly property bool canSave: active && selectedTrack?.download === true
+    readonly property bool canSave: active && internetReady && selectedTrack?.download === true
         && /^[1-9][0-9]{0,11}$/.test(selectedTrack.id)
         && selectedTrack.id !== activeDownload && !downloads.includes(selectedTrack.id) && downloads.length < 6
     readonly property string helper: Quickshell.shellPath("scripts/media/hifi_jamendo_discovery.py")
@@ -108,7 +114,7 @@ Item {
         return true;
     }
     function startNext() {
-        if (downloadWorker.running || activeDownload || !downloads.length) return;
+        if (!internetReady || downloadWorker.running || activeDownload || !downloads.length) return;
         activeDownload = downloads[0];
         downloads = downloads.slice(1);
         downloadStatus = "SAVING TO DOWNLOADS" + (downloads.length ? " · " + downloads.length + " WAITING" : "");

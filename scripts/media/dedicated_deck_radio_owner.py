@@ -20,9 +20,11 @@ from dedicated_hifi_owner import (
 )
 from headless_mpd import MediaBackendError
 from hifi_owner_identity import birth_ticks
+from hifi_internet_lease import current as current_internet_grant
 from media_controller import MediaController
 from media_controller_server import HiFiServer, default_socket
 from radio_stream_relay import RadioStreamRelay
+from radio_browser_catalog import RadioBrowserCatalogSource
 
 SOURCE = "radio-browser"
 SOCKET_BASENAME = "owned-deck-radio.sock"
@@ -62,9 +64,28 @@ class DeckRadioController(MediaController):
     }
     mutations = frozenset(("select", "load", "play", "pause", "stop"))
 
-    def __init__(self, backend, gain, relay, patch=None):
+    def __init__(self, backend, gain, relay, patch=None, *, internet_permission=None):
         super().__init__(backend=backend, dedicated_gain=gain, radio_relay=relay)
         self.radio_patch = patch
+        self.internet_permission = internet_permission
+        if internet_permission is not None:
+            self.sources[SOURCE]=RadioBrowserCatalogSource(relay=relay,permission=internet_permission)
+        self.play_grant = None
+
+    def tick_internet(self):
+        if self.internet_permission is None or self.play_grant is None:
+            return
+        if self.internet_permission() == self.play_grant:
+            return
+        self.play_grant = None
+        if self.owned_active is not None:
+            try:
+                # Stop only this controller's observed exact radio cue.
+                # Relay revocation separately interrupts the source socket.
+                super().dispatch("stop", {})
+            except (OSError, EOFError, MediaBackendError):
+                pass
+
 
     def dispatch(self, op, args=None):
         allowed = self.fields.get(op) if isinstance(op, str) else None
@@ -72,6 +93,13 @@ class DeckRadioController(MediaController):
         if allowed is None or not isinstance(args, dict) or set(args) - set(allowed):
             raise MediaBackendError("UNSUPPORTED", "Only the private Hi-Fi Radio route is admitted")
         args = dict(args)
+        self.tick_internet()
+        if self.internet_permission is not None and op in ("search", "inspect", "select", "load", "play"):
+            grant=self.internet_permission()
+            if grant is None:
+                raise MediaBackendError("HIFI_INTERNET_OFF", "Raise the docked Hi-Fi antenna")
+        else:
+            grant=None
         if op == "radio_deck_out":
             if self.radio_patch is None:
                 raise MediaBackendError("PATCH_UNAVAILABLE", "Radio is not in explicit PX-6 Deck Out mode")
@@ -101,6 +129,9 @@ class DeckRadioController(MediaController):
                     or expected[key] != self.loaded[key] or expected["ref"] != self.loaded["ref"]):
                 raise MediaBackendError("RADIO_STAGE_CHANGED", "Play needs the exact Hi-Fi Radio station")
             self._require_station(expected["ref"])
+            cue = self.loaded.get("cueUri") or (self._radio_stage or {}).get("cue", {}).get("cueUri")
+            if grant and cue and not self.backends["mpd"].radio_relay.may_deliver(cue):
+                raise MediaBackendError("HIFI_RADIO_RELOAD", "Antenna was lowered; load this station again")
         if op == "sources":
             return {"sources": [self.sources[SOURCE].describe()]}
         if op == "search":
@@ -108,7 +139,14 @@ class DeckRadioController(MediaController):
         if op == "load":
             args["autoplay"] = False
         previous = self.owned_active
+        if op=="play" and grant is not None:
+            # Record the requesting generation before the backend can block
+            # or return an uncertain PLAY. Never adopt a later antenna grant.
+            self.play_grant=grant
         result = super().dispatch(op, args)
+        if grant is not None and self.internet_permission() != grant:
+            self.tick_internet()
+            raise MediaBackendError("HIFI_INTERNET_OFF", "Hi-Fi internet was withdrawn")
         # Explicit Stop or verified station handoff disarms the earlier local
         # HTTP reader. Merely browsing, selecting or staging does not stop it.
         if previous and (op == "stop" or (op == "play" and self.owned_active
@@ -186,8 +224,10 @@ def run(name: str, serial: int, px6_deck_out=False) -> None:
                     raise RuntimeError("Hi-Fi Radio player did not start")
                 gain = DedicatedHifiGain(root, mpd, target=name, output_name=DECK_RADIO_OUTPUT_NAME)
                 backend = DeckRadioMpdBackend(gain)
-                relay = RadioStreamRelay(retry=True)
-                with DeckRadioServer(str(destination), DeckRadioController(backend, gain, relay, route)) as server:
+                permit = lambda: current_internet_grant(runtime)
+                relay = RadioStreamRelay(retry=True, permission=permit)
+                controller=DeckRadioController(backend,gain,relay,route,internet_permission=permit)
+                with DeckRadioServer(str(destination), controller) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
                     server.timeout = 0.20
@@ -195,6 +235,7 @@ def run(name: str, serial: int, px6_deck_out=False) -> None:
                     try:
                         while not exited(pidfd) and mpd.poll() is None:
                             server.handle_request()
+                            controller.tick_internet()
                             if route:
                                 route.tick()
                     finally:

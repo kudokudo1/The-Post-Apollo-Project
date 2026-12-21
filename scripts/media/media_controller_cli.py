@@ -51,6 +51,7 @@ def main() -> int:
     parser.add_argument("--owned-deck-radio-peer", help="Require the exact Hi-Fi Radio PID and birth ticks")
     parser.add_argument("--owned-hifi-peer", help="Require the Deck-launched process PID and birth ticks")
 
+    parser.add_argument("--hifi-antenna", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--optical-seat", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--expect-owner-epoch")
     parser.add_argument("--expect-generation", type=int)
@@ -194,8 +195,22 @@ def main() -> int:
     else:
         destination = default_socket().with_name("owned-hifi.sock") if args.owned_hifi else args.socket or default_socket()
         owner_peer = args.owned_hifi_peer
+    if args.hifi_antenna:
+        from hifi_internet_lease import current
+        grant=current()
+        if grant is None:
+            print("HI-FI // INTERNET OFF // RAISE ANTENNA", file=sys.stderr)
+            return 2
+        # Never ask the legacy shared backend to load/replay internet audio;
+        # it has no per-antenna streaming lifetime and can also serve Weather.
+        if op in ("load","play","queue_add") and not args.owned_deck_radio:
+            print("HI-FI // INTERNET AUDIO REQUIRES THE PRIVATE RADIO OWNER", file=sys.stderr)
+            return 2
     try:
         result = send(destination, op, data, owner_peer=owner_peer)
+        if args.hifi_antenna and current()!=grant:
+            print("HI-FI // INTERNET WAS WITHDRAWN", file=sys.stderr)
+            return 2
     except (OSError, RuntimeError, ValueError) as exc:
         print("HI-FI // CONNECTION ERROR // " + str(exc), file=sys.stderr)
         return 2

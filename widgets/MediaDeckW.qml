@@ -9605,7 +9605,8 @@ PanelWindow {
                 readonly property bool tapeRackTurning: carrierRoll.running
                 readonly property real carrierProjection: Math.max(.02,Math.abs(Math.cos(tapeRackAngle*Math.PI/180)))
                 function rollCarrier() {
-                    if (!glassSettled || lidRaised || closeStackPending || tapeReelBusy()) return;
+                    if (!glassSettled || lidRaised || closeStackPending || tapeReelBusy()
+                            || sideRecorderCapture.capturedVoiceOGraphBlank) return;
                     carrierRoll.start();
                 }
                 function tapeReelBusy() { return takeReel.presentationBusy || carrierRoll.running; }
@@ -11324,8 +11325,11 @@ PanelWindow {
                 recordPort: sideRecorderCapture
                 voiceDiscMode: deck.px7VoiceDiscMode
                 voiceRecordClaim: deck.px7VoiceRecordClaim
-                voicePlaybackReceipt: deck.px7VoiceExactSeatFits && !deck.px7TapeRackView
-                    && deck.px7TopSeat===deck.px7VoiceRecordedDisc ? deck.px7VoiceRecordedDisc : null
+                // Changing the face of the dome never changes the seated
+                // disc or interrupts previously approved local playback.
+                voicePlaybackReceipt: deck.px7TopSeat===deck.px7VoiceRecordedDisc
+                    && Math.abs((deck.px7TopSeat?.diameter || 0)-deck.px7VoiceDiameter)<.6
+                    ? deck.px7VoiceRecordedDisc : null
                 material: deck.plasticMaterial
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height

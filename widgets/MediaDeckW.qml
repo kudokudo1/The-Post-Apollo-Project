@@ -4698,9 +4698,12 @@ PanelWindow {
                 || port.screen!==screen || shelfTopPacket) return "FOLDER OR SHELF SLOT NOT AVAILABLE";
         if (px7LooseTape.token || px7LooseTape.transferring || px7LooseTape.receiving)
             return "PUT AWAY THE LOOSE CASSETTE FIRST";
-        // Use Tape A's actual format transform, even if its loader is tucked.
-        const scale=loadedMp3Cassette.item?.fitScale
+        // A newly issued Shelf tape should fit both Tape A and the real
+        // speaker-limited PX-7 mouth. An existing receipt is never resized.
+        const tapeAScale=loadedMp3Cassette.item?.fitScale
             ?? Math.min(loadedMp3Cassette.width/280,loadedMp3Cassette.height/165);
+        const commonScale=(recorderTapeRightLimit-recorderTapeMinimumLeft)/PhysicalCassette.front.width;
+        const scale=commonScale>0 ? Math.min(tapeAScale,commonScale) : tapeAScale;
         const preview=PhysicalCassette.preview(proof.folder,scale);
         const home=preview ? ShelfTop.ejectPosition(port,preview.width,preview.height) : null;
         if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT FOR A FULL CASSETTE";
@@ -7392,17 +7395,46 @@ PanelWindow {
         px7Cassette.place(0,0);
         return true;
     }
-    function px7MagazineEntrance(object) {
-        if (px7MiniDisc.hasCart || px7MiniDisc.pending?.op==="seat" || !menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
-                || px7LooseTape.parkedOutput!==screen || !PhysicalCassette.valid(object)) return null;
-        const returning=px7Cassette.transferred && object===px7Cassette.physicalTape;
-        if (!returning && !px7MagazineOwnable(object)) return null;
+    property string px7MouthNotice: ""
+    function notePx7Mouth(message) {
+        px7MouthNotice=message;
+        px7MouthNoticeTimeout.restart();
+    }
+    Timer {
+        id: px7MouthNoticeTimeout
+        interval: 3000
+        onTriggered: deck.px7MouthNotice=""
+    }
+    function px7MagazineFitIssue(object) {
+        if (!PhysicalCassette.valid(object) || !screen || !recorderControlsReady || px7Detached)
+            return "OPEN AND DOCK PX-7 TO FEED A CASSETTE";
+        const nominal=px7Cassette.sourceBounds.width*px7Cassette.bayFitScale;
+        const left=(nominal-object.width)/2;
+        if (nominal<=0 || object.width>nominal+.6
+                || recorderTapeLeft+left+object.width>recorderTapeRightLimit+.25)
+            return "CASSETTE TOO WIDE FOR PX-7 / TRY TAPE A";
+        if (px7Cassette.y+px7Cassette.looseGap+object.height+2>shadowOutputHeight-dragScreenTop)
+            return "NOT ENOUGH ROOM BELOW PX-7 / MOVE DECK UP";
+        return "";
+    }
+    function px7MagazinePhysicalFit(object) {
+        return recorderFullTapeRoom && !px7MagazineFitIssue(object);
+    }
+    function px7MagazineEligible(object) {
+        return px7MagazinePhysicalFit(object) && !px7MiniDisc.hasCart && px7MiniDisc.pending?.op!=="seat"
+            && ((px7Cassette.transferred && object===px7Cassette.physicalTape) || px7MagazineOwnable(object));
+    }
+    function px7MagazineLooseApproach(object) {
+        if (!object || !menuOpen || px7LooseTape.token!==object || px7LooseTape.parkedOutput!==screen) return null;
         const mount=px7TapeScreenPoint(Qt.point(0,0));
         const local=Qt.rect(px7LooseTape.pose.x-mount.x,px7LooseTape.pose.y-mount.y,
             object.width,object.height);
-        const tapeWidth=px7Cassette.sourceBounds.width * px7Cassette.bayFitScale;
-        return object.width<=tapeWidth+.6 && Math.abs((tapeWidth-object.width)/2-local.x)<=Math.max(8,object.width*.06)
+        const nominal=px7Cassette.sourceBounds.width*px7Cassette.bayFitScale;
+        return Math.abs((nominal-object.width)/2-local.x)<=Math.max(8,object.width*.06)
             && local.y<=7 && local.y>=-object.height*.82 ? local : null;
+    }
+    function px7MagazineEntrance(object) {
+        return px7MagazineEligible(object) ? px7MagazineLooseApproach(object) : null;
     }
     function stagePx7MagazineCassette(object, fromLoose) {
         if (px7MagazineStage || px7MagazineAdmission || px7MagazineProof.running
@@ -7425,7 +7457,8 @@ PanelWindow {
     function exactPx7MagazineStage(staged) {
         return !!staged && staged===px7MagazineStage && staged.screen===screen && recorderFullTapeRoom
             && !px7MiniDisc.hasCart && (staged.fromLoose
-                ? px7LooseTape.token===staged.object && !!px7MagazineEntrance(staged.object)
+                ? px7LooseTape.token===staged.object && px7LooseTape.parkedOutput===screen
+                    && px7MagazineEligible(staged.object)
                 : px7Cassette.physicalTape===staged.object && px7Cassette.awaitingFeed && px7Cassette.stage===1
                     && px7MagazineOwnable(staged.object));
     }
@@ -7435,8 +7468,10 @@ PanelWindow {
         if (staged.fromLoose) px7LooseTape.receiving=true;
         px7MagazineProof.reply="";
         px7MagazineProof.haveReply=px7MagazineProof.exited=false;
-        px7MagazineProof.exec(["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/shelf_media_source.py"),"tape",staged.object.folder]);
+        const expected=staged.object.folderIdentity || px7FolderFingerprints.get(staged.object) || "";
+        const command=["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py")];
+        command.push(...(expected ? ["tape-exact",staged.object.folder,expected] : ["tape",staged.object.folder]));
+        px7MagazineProof.exec(command);
         return true;
     }
     function finishPx7MouthAction(object, button) {
@@ -7490,9 +7525,16 @@ PanelWindow {
             && /^[0-9]+:[0-9]+$/.test(proof.identity);
         px7MagazineAdmission=null;
         px7LooseTape.receiving=false;
-        if (!valid) return;
-        const expected=px7FolderFingerprints.get(object);
-        if (expected && expected!==proof.identity) return;
+        if (!valid) {
+            if (staged && px7MagazineStage===staged)
+                notePx7Mouth("FOLDER UNAVAILABLE OR CHANGED / RIGHT-CLICK TO RETURN");
+            return;
+        }
+        const expected=object.folderIdentity || px7FolderFingerprints.get(object);
+        if ((object.folderIdentity && proof.version!==1) || (expected && expected!==proof.identity)) {
+            notePx7Mouth("FOLDER CHANGED / RIGHT-CLICK TO RETURN");
+            return;
+        }
         if (!exact.feed) {
             px7FolderFingerprints.set(object,proof.identity);
             px7MagazineStage=Object.assign({},staged,{directory:proof.identity});
@@ -7507,6 +7549,7 @@ PanelWindow {
         px7Cassette.awaitingFeed=px7Cassette.transferred=false;
         px7Cassette.place(px7Cassette.seatDepth,2);
         px7MagazineSelectedId=object.id;
+        px7MouthNotice="";
         clearPx7LooseProjection();
     }
     function ejectPx7MagazineCassette() {
@@ -7583,7 +7626,13 @@ PanelWindow {
         const object = px7LooseTape.token;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
-        if (commit && object && px7LooseTape.acceptsSeat && stagePx7MagazineCassette(object,true)) return;
+        if (commit && object && px7MagazineLooseApproach(object)) {
+            // Recompute from the final exact position. In particular a
+            // native PX-7 pull suppresses its hover while transferring.
+            if (stagePx7MagazineCassette(object,true)) return;
+            const issue=px7MagazineFitIssue(object);
+            if (issue) notePx7Mouth(issue);
+        }
         if (commit && object) reportCassetteBayRefusal(object);
         bayCassettePreview = null;
         // Outside release belongs to the desktop, never to an old slot.
@@ -7635,7 +7684,6 @@ PanelWindow {
         bayFitScale: deck.recorderTapeFitScale
         looseGap: Math.max(2,Math.min(10,Math.floor(
             deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
-        connectorOffset: Math.round((tapeWidth - connectorWidth) / 2)
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
         accessReady: deck.recorderFullTapeRoom
         visible: (available || projectionActive) && deck.recorderControlsReady && bayFitScale > 0
@@ -7699,31 +7747,37 @@ PanelWindow {
     // The cassette is sandwiched between the lower loading bed and
     // the upper rail. Only the rail crosses in front of its painted face.
     MediaDeckCartridgeMouth {
-        id: px7CassetteLoadingBed
-        objectName: "mediaDeckPx7CassetteLoadingBed"
-        visible: px7CassetteMouth.visible
-        x: px7CassetteMouth.x - 1
-        y: px7Cassette.y
-        width: px7CassetteMouth.width + 2
-        height: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
-        z: px7Cassette.z - .05
-        bedOnly: true
-    }
-
-    MediaDeckCartridgeMouth {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
         visible: deck.recorderControlsReady && !deck.px7Detached && deck.recorderCassetteMouthWidth > 0
         x: px7Cassette.x - deck.recorderMouthSideClearance
         y: px7Cassette.y - 5
         width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
-        height: 9
+        bedParent: px7CassetteMouth.parent
+        bedName: "mediaDeckPx7CassetteLoadingBed"
+        bedHeight: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
+        bedZ: px7Cassette.z - .05
+        sideClearance: deck.recorderMouthSideClearance
         z: 1.2
         preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage
         actionReceipt: deck.px7MouthActionReceipt
         insertEnabled: deck.px7MouthCanFeed
         ejectEnabled: deck.px7MouthCanEject
+        actionLabel: insertEnabled ? "Insert staged cassette in PX-7" : "Eject cassette from PX-7"
         onActionRequested: (exact,button) => deck.finishPx7MouthAction(exact,button)
+    }
+
+    Text {
+        visible: px7CassetteMouth.visible && !!deck.px7MouthNotice
+        x: px7CassetteMouth.x; y: px7CassetteMouth.y-29
+        width: Math.max(px7CassetteMouth.width,speakerModuleWidth+px7CassetteMouth.width)
+        height: 28; z: px7CassetteMouth.z+.1
+        text: deck.px7MouthNotice
+        font.pixelSize: 8; wrapMode: Text.WordWrap
+        verticalAlignment: Text.AlignBottom
+        color: Colors.orange
+        style: Text.Outline; styleColor: "#201526"
+        Accessible.name: text
     }
 
     // Keep the hanging modules on the same moving mounts, but below the

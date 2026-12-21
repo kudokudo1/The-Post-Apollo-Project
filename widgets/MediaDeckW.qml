@@ -4720,8 +4720,14 @@ PanelWindow {
             if (!opticalDiscPickup.beginLanding(disc)) resetOpticalDiscPreview();
         } else opticalDiscPickup.externalHover = true;
     }
+    // Physical pickup addresses the visible seat, not the transport currently
+    // selected by the deck's multipurpose Eject key.
+    readonly property var opticalMountedReceipt: opticalBlankDisc ?? opticalTakePort.media
+        ?? (tinyVideo.selected ? tinyVideo.media : opticalTransport.seat)
     function opticalMountedGrip() {
-        if (!opticalEjectTicket || !opticalOpen || !opticalMotion.ready || !ejectedOpticalDisc.empty)
+        const receipt = opticalMountedReceipt;
+        if (!menuOpen || !receipt || opticalEjectStage || !opticalOpen || !opticalMotion.ready
+                || opticalDiscPickup.landing || !ejectedOpticalDisc.empty)
             return null;
         const face = opticalSpindle.seatedDiscRect;
         // Explicitly observe the real mounted transform. mapToItem alone
@@ -4737,9 +4743,11 @@ PanelWindow {
             if (!observed || !Number.isFinite(observed.x+observed.y)) return null;
         }
         const topLeft = opticalPointOnOutput(opticalSpindle.x+face.x,opticalSpindle.y+face.y);
-        if (!topLeft || topLeft.x < 0 || topLeft.y < 0 || !screen
-                || topLeft.x+face.width > screen.width || topLeft.y+face.height > screen.height) return null;
-        return {ticket:opticalEjectTicket,rect:Qt.rect(topLeft.x,topLeft.y,face.width,face.height)};
+        if (!topLeft || !Number.isFinite(topLeft.x+topLeft.y) || !screen
+                || topLeft.x >= screen.width || topLeft.y >= screen.height
+                || topLeft.x+face.width <= 0 || topLeft.y+face.height <= 0) return null;
+        return {ticket:"optical-mounted", receipt:receipt, output:screen,
+            rect:Qt.rect(topLeft.x,topLeft.y,face.width,face.height)};
     }
     function rejectOpticalEject() {
         opticalEjectStage = null;
@@ -4753,7 +4761,7 @@ PanelWindow {
         const face = opticalSpindle.seatedDiscRect;
         const origin = opticalPointOnOutput(opticalDiscPickup.well.x,opticalDiscPickup.well.y);
         const edge = opticalPointOnOutput(opticalHousing.width,opticalDiscPickup.well.y);
-        const current = opticalBlankDisc ?? opticalTakePort.media ?? tinyVideo.media ?? opticalTransport.seat;
+        const current = opticalMountedReceipt;
         if (!current || !origin || !edge || !face?.width || !ejectedOpticalDisc.empty) {
             opticalTakePort.notice = "CLEAR THE OPTICAL DISC DROP AREA TO EJECT";
             return false;
@@ -4781,7 +4789,8 @@ PanelWindow {
             finishOpticalEject(current,true);
             return true;
         }
-        if (disc.kind === "library" && opticalMpd.activeRequest?.action === "snapshot") {
+        if (disc.kind === "library" && opticalMpd.activeRequest
+                && (lift || opticalMpd.activeRequest.action === "snapshot")) {
             opticalEjectAfterObservation.start();
             return true;
         }
@@ -4809,7 +4818,7 @@ PanelWindow {
                 stop();
                 deck.rejectOpticalEject();
                 opticalTransport.notice = "OPTICAL STATUS STILL PENDING / PRESS EJECT AGAIN";
-            } else if (!opticalMpd.activeRequest || opticalMpd.activeRequest.action !== "snapshot") {
+            } else if (!opticalMpd.activeRequest) {
                 stop();
                 deck.runOpticalEject();
             }
@@ -5217,7 +5226,11 @@ PanelWindow {
                 Math.ceil(rect.width)+1,Math.ceil(rect.height)+1) : Qt.rect(0,0,0,0);
         }
         onStartLift: ticket => {
-            if (ticket !== deck.opticalEjectTicket || !deck.beginOpticalEject(true))
+            const press = heldMount;
+            const current = deck.opticalMountedGrip();
+            if (ticket !== "optical-mounted" || !current || !press
+                    || press.receipt !== current.receipt || press.output !== current.output
+                    || !deck.beginOpticalEject(true))
                 refuseLift();
         }
         onDiscMoved: (disc,pointer) => deck.sharedPortableDiscDrop(ejectedOpticalDisc,disc,pointer,false)

@@ -10357,7 +10357,7 @@ PanelWindow {
 
             Item { width: 1; height: deck.sectionSpacing + deck.extraScreenGap }
 
-            // Middle zone: loaded MP3 cassette or alternate source evidence.
+            // Middle zone: two cassette seats. Source status stays in the display above.
             RecessedScreenPocket {
                 id: cassetteSection
                 objectName: "mediaDeckCassetteScreenPocket"
@@ -10379,22 +10379,24 @@ PanelWindow {
                 borderColor: Colors.cyan
                 borderOpacity: 0.68
 
-                // One top-loading assembly shares the cassette's coordinate plane.
-                // The artwork retires with the widget; no playback owner changes.
+                // Each bay gets the same physical footprint and clearance.
+                // Preserve the original recess height and rear edge; no new
+                // deck-size calculation or second status lane is needed.
                 Loader {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
-                    anchors.fill: parent
-                    anchors.margins: -12
-                    // Give the seated mechanism four more vertical pixels
-                    // without changing the recess, hinge anchor, or content lane.
-                    anchors.topMargin: -14
-                    anchors.bottomMargin: -14
+                    readonly property real bayGap: 12
+                    readonly property real laneWidth: Math.max(0, (parent.width + 24 - bayGap) / 2)
+                    readonly property real cassetteRearEdge: cassetteSection.inner - cassetteSection.topInset - y
+                    x: -12 + (laneWidth - width) / 2
+                    y: -14
+                    width: Math.min(laneWidth, height * 280 / 165 + 8)
+                    height: parent.height + 28
                     active: deck.menuOpen
                     visible: active
                     sourceComponent: MediaCassetteBay {
                         insetFromLeft: true
-                        rearEdgeY: cassetteSection.inner - cassetteSection.topInset - loadedMp3Cassette.y
+                        rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         media: deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge
@@ -10404,56 +10406,16 @@ PanelWindow {
                     }
                 }
 
-                Column {
-                    id: cassetteStatus
-                    objectName: "mediaDeckCassetteStatus"
-                    anchors.top: parent.top
-                    x: Math.min(parent.width, tapeB.x + tapeB.width + 8)
-                    width: Math.max(0, parent.width - x)
-                    spacing: 4
-                    clip: true
-                    readonly property string modeLabel: deck.weatherBrowserVisible ? "WEATHER"
-                        : deck.transportMode === "mpris" ? "EMPRESS"
-                        : deck.catalogSource === "youtube" ? "YOUTUBE"
-                        : deck.catalogSource === "radio-browser" || deck.catalogSource === "direct-stream" ? "RADIO"
-                        : deck.libraryFavoritesView ? "FAVORITES" : "LIBRARY"
-                    readonly property var loadedItem: deck.transportMode === "mpd"
-                        && !deck.weatherBrowserVisible && modeLabel !== "YOUTUBE"
-                        ? deck.playbackController.loaded?.item : null
-                    HiFiScreenText {
-                        objectName: "mediaDeckCassetteBayLabel"
-                        width: parent.width
-                        text: parent.width >= 142 ? "CASSETTE BAY / " + cassetteStatus.modeLabel
-                            : cassetteStatus.modeLabel
-                        color: Colors.cyan
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-                    HiFiScreenText {
-                        width: parent.width
-                        text: ((cassetteStatus.modeLabel === "LIBRARY" || cassetteStatus.modeLabel === "FAVORITES")
-                            ? deck.cassetteView?.title : null) || cassetteStatus.loadedItem?.title
-                            || (cassetteStatus.modeLabel === "RADIO" ? "SELECT STATION"
-                                : cassetteStatus.modeLabel === "EMPRESS" ? "SELECT PLAYER"
-                                : cassetteStatus.modeLabel === "YOUTUBE" ? "NO VIDEO SELECTED"
-                                : cassetteStatus.modeLabel === "WEATHER" ? "SELECT WEATHER STATION" : "NO CASSETTE")
-                        color: Colors.white
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-                }
-
-                // Keep the source/title readout beside the new mechanism. Its
-                // contents still describe the selected source, never Tape B.
                 MediaDeckTapeB {
                     id: tapeB
                     objectName: "mediaDeckTapeB"
-                    x: Math.min(parent.width, loadedMp3Cassette.x
-                        + (loadedMp3Cassette.item?.mechanismRight ?? parent.width) + 12)
-                    width: Math.max(0, Math.min((parent.width - x) * 0.61, (parent.height + 28) * 1.70))
-                    y: -14
-                    height: parent.height + 28
-                    visible: deck.menuOpen && width >= 50 && height >= 38
+                    x: loadedMp3Cassette.x + loadedMp3Cassette.laneWidth + loadedMp3Cassette.bayGap
+                    width: loadedMp3Cassette.width
+                    y: loadedMp3Cassette.y
+                    height: loadedMp3Cassette.height
+                    visible: loadedMp3Cassette.visible
+                    rearEdgeY: loadedMp3Cassette.cassetteRearEdge
+                    insetFromLeft: true
                     material: deck.housingMaterial
                     ink: Colors.cyan
                     pickerPending: tapeBPicker.pending

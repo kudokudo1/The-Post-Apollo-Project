@@ -9593,10 +9593,12 @@ PanelWindow {
                     paintRegularPlate(ctx,c);
                     return;
                 }
-                // The shutter is decorative and fits inside the original
-                // circular recess. The actual media receive no transform.
+                // This layer owns just the decorative shutter. Keep the
+                // stationary aperture in Canvas coordinates, independent
+                // of the translated halves and of the live disc under it.
+                const aperture=wellRadius-1.5;
                 ctx.save();
-                ctx.beginPath();ctx.arc(c,c,wellRadius,0,Math.PI*2);ctx.clip();
+                ctx.beginPath();ctx.arc(c,c,aperture,0,Math.PI*2);ctx.clip();
                 const bedInk=ctx.createRadialGradient(c,c,c*.21,c,c,c);
                 bedInk.addColorStop(0,"#31253c");
                 bedInk.addColorStop(1,"#0e0814");
@@ -9621,9 +9623,9 @@ PanelWindow {
                 // Paint the stationary inside lip above the sliding panels:
                 // the halves enter its shadow, never carry an edge with
                 // them. Fade it in/out only between the matched endpoints.
-                const lipStrength=Math.min(1,faceSplit*7,(1-faceSplit)*8);
+                const lipStrength=Math.min(1,.42+faceSplit*1.8);
                 if (lipStrength > .01) {
-                    const cut=wellRadius;
+                    const cut=aperture;
                     const occlusion=ctx.createRadialGradient(c,c,cut-10,c,c,cut);
                     occlusion.addColorStop(0,"transparent");
                     occlusion.addColorStop(.5,Qt.alpha("#0f0915",.20*lipStrength));
@@ -9640,6 +9642,21 @@ PanelWindow {
                         ctx.stroke();
                     }
                 }
+                ctx.restore();
+
+                // Clear the inverse circle in destination space *after*
+                // painting both halves, all etched edges and the well
+                // shadow. No graphics state from a moving half can carry
+                // its own clip onto the chassis (including raster fringe).
+                ctx.save();
+                ctx.globalCompositeOperation="destination-out";
+                ctx.fillStyle="black";
+                ctx.beginPath();
+                ctx.rect(0,0,width,height);
+                ctx.moveTo(c+aperture,c);
+                ctx.arc(c,c,aperture,0,-Math.PI*2,true);
+                ctx.closePath();
+                ctx.fill();
                 ctx.restore();
             }
         }

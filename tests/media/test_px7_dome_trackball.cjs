@@ -38,7 +38,39 @@ assert.deepEqual(Object.values(f.pose),[0,0,0]);
 const q = read('widgets/MediaDeckW.qml');
 const shutter = q.slice(q.indexOf('const aperture=wellRadius-1.5'),q.indexOf('// Paint the stationary inside lip'));
 assert.ok(shutter.indexOf('ctx.arc(c,c,aperture')<shutter.indexOf('ctx.rotate(breakawayDegrees'));
-assert.ok(shutter.indexOf('ctx.rotate(breakawayDegrees')<shutter.indexOf('-c+dir*c*1.05*faceSplit'));
+const angle = vm.runInNewContext(q.match(/readonly property real reelSeamAngle: ([^\n]+)/)[1]);
+assert.match(q,/function paintReelEtching[\s\S]*?ctx\.rotate\(reelSeamAngle\)/);
+const platePaint = q.slice(q.indexOf('                if (faceSplit <= 0) {'), q.indexOf('// Paint the stationary inside lip'));
+assert.doesNotMatch(platePaint,/ctx\.stroke|ctx\.lineTo/);
+const halves = shutter.slice(shutter.indexOf('for (const dir'), shutter.lastIndexOf('}')) + '}';
+for (const c of [70,125]) for (const phase of [-721,-90,0,71,180,359,410]) {
+    for (const faceSplit of [0,.00001,.25,1]) {
+        let x=0,y=0,a=0;
+        const clips=[],painted=[],stack=[];
+        const project=(u,v)=>[x+Math.cos(a)*u-Math.sin(a)*v,y+Math.sin(a)*u+Math.cos(a)*v];
+        const ctx={
+            save(){stack.push([x,y,a]);}, restore(){[x,y,a]=stack.pop();},
+            translate(u,v){[x,y]=project(u,v);}, rotate(r){a+=r;}, beginPath(){},
+            rect(u,v,w,h){clips.push([project(0,0),project(w/2,0),project(0,v+h/2)]);},
+            clip(){}
+        };
+        vm.runInNewContext(halves,{ctx,c,breakawayDegrees:phase,reelSeamAngle:angle,faceSplit,
+            paintRegularPlate:()=>painted.push(project(c,c))});
+        const axis=phase*Math.PI/180+angle;
+        const expectedShift=c*1.05*faceSplit;
+        const near=(p,t)=>assert.ok(Math.abs(p-t)<1e-8);
+        clips.forEach(([origin,leading,inside],i)=>{
+            const dir=i===0?-1:1;
+            near(origin[0],c-dir*Math.sin(axis)*expectedShift);
+            near(origin[1],c+dir*Math.cos(axis)*expectedShift);
+            near(leading[0]-origin[0],c*Math.cos(axis));
+            near(leading[1]-origin[1],c*Math.sin(axis));
+            near(inside[0]-origin[0],-dir*c/2*Math.sin(axis));
+            near(inside[1]-origin[1],dir*c/2*Math.cos(axis));
+            near(painted[i][0],origin[0]); near(painted[i][1],origin[1]);
+        });
+    }
+}
 assert.match(q,/breakawayDegrees = rotation/);
 const gesture=q.slice(q.indexOf('id: domeTrackball'),q.indexOf('// Keep the same short-middle gesture'));
 assert.match(gesture,/acceptedButtons: Qt.LeftButton/);

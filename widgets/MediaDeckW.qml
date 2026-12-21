@@ -9901,6 +9901,7 @@ PanelWindow {
             visible: moduleFace.showsTransport && !liveMic.visible
             rotation: faceSplit > 0 ? 0 : reelPointer.phase + settledPlatePhaseOffset
             property real breakawayDegrees: 0
+            readonly property real reelSeamAngle: -Math.PI / 4
             property real settledPlatePhaseOffset: 0
             NumberAnimation on settledPlatePhaseOffset {
                 id: settlePlatePhase
@@ -9998,10 +9999,9 @@ PanelWindow {
             function paintReelEtching(ctx, c, ink) {
                 const lit = ink !== undefined;
                 // Two halves of the etched diagonal terminate at the hub.
-                const seamAngle = -Math.PI / 4;
                 ctx.save();
                 ctx.translate(c, c);
-                ctx.rotate(seamAngle);
+                ctx.rotate(reelSeamAngle);
                 function seam(y, ink, weight) {
                     const lip = c - 10;
                     const hubGap = c * 0.34;
@@ -10292,10 +10292,8 @@ PanelWindow {
                 const ctx=getContext("2d"), c=width/2;
                 ctx.reset();
                 if (c<10) return;
-                if (faceSplit <= .001) {
+                if (faceSplit <= 0) {
                     paintRegularPlate(ctx,c);
-                    ctx.beginPath();ctx.moveTo(c,8);ctx.lineTo(c,height-8);
-                    ctx.strokeStyle=Qt.alpha("#21182a",.35);ctx.lineWidth=.8;ctx.stroke();
                     return;
                 }
                 // This layer owns just the decorative shutter. Keep the
@@ -10312,15 +10310,17 @@ PanelWindow {
                 for (const dir of [-1,1]) {
                     ctx.save();
                     ctx.translate(c,c);
-                    ctx.rotate(breakawayDegrees*Math.PI/180);
-                    ctx.translate(-c+dir*c*1.05*faceSplit,-c);
+                    // Cut on the same local axis as the existing lit etch.
+                    // Slide normal to it, then paint in the original plate
+                    // coordinates so engravings retain their orientation.
+                    ctx.rotate(breakawayDegrees*Math.PI/180+reelSeamAngle);
+                    ctx.translate(0,dir*c*1.05*faceSplit);
                     ctx.beginPath();
-                    ctx.rect(dir<0 ? 0:c,0,c,height);
+                    ctx.rect(-c,dir<0 ? -c : 0,2*c,c);
                     ctx.clip();
+                    ctx.rotate(-reelSeamAngle);
+                    ctx.translate(-c,-c);
                     paintRegularPlate(ctx,c);
-                    ctx.beginPath();ctx.moveTo(c,2);ctx.lineTo(c,height-2);
-                    ctx.strokeStyle=Qt.alpha("#af9fbd",Math.min(.75,faceSplit*5));
-                    ctx.lineWidth=1.8;ctx.stroke();
                     ctx.restore();
                 }
 

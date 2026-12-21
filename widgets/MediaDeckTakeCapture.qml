@@ -15,6 +15,50 @@ Item {
     property string patchTicket: ""
     property string capturedPatch: ""
     property string recordSource: "hi-fi"
+    // Only the seated media owner may supply this exact immutable blank receipt.
+    property var seatedMiniDiscBlank: null
+    property var probedMiniDiscBlank: null
+    property var probingMiniDiscBlank: null
+    property var capturedMiniDiscBlank: null
+    readonly property bool miniDiscEncodingAvailable: !!seatedMiniDiscBlank
+        && probedMiniDiscBlank === seatedMiniDiscBlank
+    readonly property bool canMiniDiscRecord: canRecord && miniDiscEncodingAvailable
+        && validMiniDiscBlank(seatedMiniDiscBlank)
+    signal miniDiscRecorded(var blank, var receipt)
+
+    function validMiniDiscBlank(blank) {
+        return !!blank && blank.kind === "blank-minidisc"
+            && typeof blank.id === "string" && !!blank.id;
+    }
+
+    function probeMiniDiscEncoder() {
+        if (!panelOpen || miniDiscProbe.running || !validMiniDiscBlank(seatedMiniDiscBlank)) return;
+        probingMiniDiscBlank = seatedMiniDiscBlank;
+        miniDiscProbe.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+            "--atrac-capability", "--directory", takesDirectory]);
+    }
+
+    onSeatedMiniDiscBlankChanged: {
+        probedMiniDiscBlank = null;
+        if (capturedMiniDiscBlank && capturedMiniDiscBlank !== seatedMiniDiscBlank) interruptCapture();
+        probeMiniDiscEncoder();
+    }
+    onRecordSourceChanged: if (capturedMiniDiscBlank) interruptCapture()
+
+    Process {
+        id: miniDiscProbe
+        stdout: StdioCollector { id: miniDiscProbeReply }
+        onExited: code => {
+            const exact = capture.probingMiniDiscBlank;
+            capture.probingMiniDiscBlank = null;
+            let event = null;
+            try { if (!code) event = JSON.parse(miniDiscProbeReply.text); } catch (_) {}
+            if (capture.panelOpen && exact && exact === capture.seatedMiniDiscBlank
+                    && event?.state === "atrac-capability" && event.available === true)
+                capture.probedMiniDiscBlank = exact;
+            if (exact !== capture.seatedMiniDiscBlank) Qt.callLater(capture.probeMiniDiscEncoder);
+        }
+    }
     readonly property bool memoActive: captureKind === "memo" && phase !== "idle"
     readonly property bool canMemo: panelOpen && !busy && !trashBusy && phase === "idle"
     property string replayMeterTake: ""
@@ -190,7 +234,16 @@ Item {
     }
 
     function startCapture() {
-        if (!canRecord) return false;
+        return !validMiniDiscBlank(seatedMiniDiscBlank) && startCaptureForBlank(null);
+    }
+    function startMiniDiscCapture(blank) {
+        if (!canMiniDiscRecord || blank !== seatedMiniDiscBlank) return false;
+        return startCaptureForBlank(blank);
+    }
+    function startCaptureForBlank(blank) {
+        if (!canRecord || (blank ? (!canMiniDiscRecord || blank !== seatedMiniDiscBlank)
+                : validMiniDiscBlank(seatedMiniDiscBlank))) return false;
+        capturedMiniDiscBlank = blank;
         const mic = recordSource === "mic";
         const patched = recordSource === "px6";
         capturedPatch = patched ? patchTicket : "";
@@ -202,7 +255,7 @@ Item {
             ? ["--record-patch", ...JSON.parse(capturedPatch).slice(1)]
             : ["--serial", capturedSerial];
         worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py")]
-            .concat(route, ["--directory", takesDirectory]));
+            .concat(route, ["--directory", takesDirectory], blank ? ["--format", "atrac1"] : []));
         return true;
     }
     function startMemo() {
@@ -230,12 +283,39 @@ Item {
         return true;
     }
     function stopCapture() {
-        if (!busy || phase === "stopping") return false;
+        // Legacy callers (including panel close) may never finalize a MiniDisc.
+        return capturedMiniDiscBlank ? interruptCapture() : finalizeCapture();
+    }
+    function stopMiniDiscCapture(blank) {
+        if (!panelOpen || !blank || blank !== capturedMiniDiscBlank || blank !== seatedMiniDiscBlank)
+            return false;
+        if ((captureKind === "patch" && (recordSource !== "px6" || patchTicket !== capturedPatch))
+                || (captureKind === "stream" && (recordSource !== "hi-fi" || sourceSerial !== capturedSerial))
+                || (captureKind === "record-mic" && recordSource !== "mic")) {
+            interruptCapture();
+            return false;
+        }
+        return finalizeCapture();
+    }
+    function interruptCapture() {
+        if (!capturedMiniDiscBlank) return finalizeCapture();
+        if (!busy || phase === "cancelling") return false;
+        phase = "cancelling";
+        // Queued input covers startup; SIGTERM covers already-running encoding.
+        worker.write("cancel\n");
+        worker.signal(15);
+        return true;
+    }
+    function finalizeCapture() {
+        if (!busy || phase === "stopping" || phase === "cancelling") return false;
         phase = "stopping";
         worker.write("stop\n");
         return true;
     }
-    onPanelOpenChanged: if (panelOpen) refreshTakes(); else stopCapture()
+    onPanelOpenChanged: {
+        if (panelOpen) { refreshTakes(); probeMiniDiscEncoder(); }
+        else { probedMiniDiscBlank = null; interruptCapture(); }
+    }
     onTakeListingAllowedChanged: {
         if (takeListingAllowed) refreshTakes();
         else refreshQueued = false;
@@ -258,8 +338,8 @@ Item {
             capture.refreshTakes();
         }
     }
-    onPatchTicketChanged: if (busy && captureKind === "patch" && patchTicket !== capturedPatch) stopCapture()
-    onSourceSerialChanged: if (busy && captureKind === "stream" && capturedSerial !== sourceSerial) stopCapture()
+    onPatchTicketChanged: if (busy && captureKind === "patch" && patchTicket !== capturedPatch) interruptCapture()
+    onSourceSerialChanged: if (busy && captureKind === "stream" && capturedSerial !== sourceSerial) interruptCapture()
 
     Process {
         id:worker
@@ -273,15 +353,27 @@ Item {
                     capture.captureRight = event.right;
                     captureMeterExpiry.restart();
                 }
-                if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping") {
+                if ((event.state === "recording" || event.state === "paused") && capture.phase !== "stopping" && capture.phase !== "cancelling") {
                     capture.verifiedMicSerial = (capture.captureKind === "memo" || capture.captureKind === "record-mic")
                         && typeof event.micSerial === "string" && /^[1-9][0-9]{0,19}$/.test(event.micSerial)
                         ? event.micSerial : "";
                     capture.phase = event.state;
                 }
                 if (event.state === "saved" && typeof event.take === "string" && event.take.startsWith("file:///")) {
-                    capture.lastTake = event.take;
-                    capture.refreshTakes();
+                    if (capture.capturedMiniDiscBlank) {
+                        if (capture.phase === "stopping" && capture.panelOpen
+                                && capture.capturedMiniDiscBlank === capture.seatedMiniDiscBlank
+                                && event.format === "aea" && event.codec === "atrac1" && event.take.endsWith(".aea")
+                                && typeof event.path === "string" && event.path.startsWith(capture.takesDirectory + "/")
+                                && typeof event.identity === "string" && /^(?:[0-9]+:){4}[0-9]+$/.test(event.identity)
+                                && Number.isFinite(event.seconds) && event.seconds >= 0)
+                            capture.miniDiscRecorded(capture.capturedMiniDiscBlank,
+                                Object.freeze({kind:"minidisc-atrac1", codec:"atrac1", format:"aea",
+                                    path:event.path, uri:event.take, identity:event.identity, seconds:event.seconds}));
+                    } else if (!event.format || event.format === "wav") {
+                        capture.lastTake = event.take;
+                        capture.refreshTakes();
+                    }
                     capture.phase = "idle";
                 } else if (event.state === "cancelled") {
                     capture.phase = "idle";
@@ -292,11 +384,12 @@ Item {
             }
         }
         onExited: (code,status) => {
-            if (capture.phase !== "idle" && code !== 0)
+            if (capture.phase !== "idle" && capture.phase !== "cancelling" && code !== 0)
                 capture.errorText = "RECORDING NOT SAVED";
             capture.phase = "idle";
             capture.capturedSerial = "";
             capture.captureKind = "";
+            capture.capturedMiniDiscBlank = null;
         }
     }
 }

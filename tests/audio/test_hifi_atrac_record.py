@@ -93,6 +93,7 @@ def test(encoder, intent=b"stop\n", *, mode="atrac1", fault=None):
         assert list(folder.iterdir()) == [file] and file.stat().st_mode & 0o077 == 0
         if mode == "atrac1":
             assert file.suffix == ".aea" and event["codec"] == "atrac1" and event["format"] == "aea"
+            assert event["path"] == str(file)
             assert event["identity"] == take.take_identity(file.stat())
             assert timeline.count(encoder) == 1 and len(verified) >= 2
             probe = json.loads(subprocess.check_output(

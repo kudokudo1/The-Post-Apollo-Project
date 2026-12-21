@@ -287,12 +287,17 @@ def main():
     mode.add_argument("--mic-memo", action="store_true")
     mode.add_argument("--mic-record", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
+    mode.add_argument("--atrac-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--format", choices=("wav", "atrac1"), default="wav")
     args = parser.parse_args()
+    if args.atrac_capability:
+        # Read only fixed executable capability paths. Never create the directory.
+        emit(state="atrac-capability", available=atrac_available())
+        return 0
     atrac = args.format == "atrac1"
     if atrac and (args.mic_memo or args.list_takes or args.meter_take is not None
                   or args.trash_take is not None):
@@ -465,7 +470,7 @@ def main():
             Path(encoded).unlink()
             encoded = None
             emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
-                 format="aea", codec="atrac1", identity=take_identity(final.lstat()))
+                 format="aea", codec="atrac1", path=str(final), identity=take_identity(final.lstat()))
             return 0
         if frames == 0:
             if microphone and stop:

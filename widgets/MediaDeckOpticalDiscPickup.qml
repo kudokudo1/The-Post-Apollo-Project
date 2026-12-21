@@ -20,15 +20,18 @@ Item {
     property var externalMedia: null
     property bool externalHover: false
     property bool awaitingSeat: false
-    readonly property var presentedMedia: landing ? settlingReceipt : (externalHover || awaitingSeat) ? externalMedia : media
+    property var pendingMedia: null
+    readonly property var presentedMedia: landing ? settlingReceipt : awaitingSeat ? (pendingMedia ?? externalMedia) : externalHover ? externalMedia : media
     readonly property real mountedDiameter: (presentedMedia?.kind === "take" || MediaFormats.isBlankDiscKind(presentedMedia?.kind))
         ? presentedMedia.diameter
         : MediaFormats.spindleKind(MediaFormats.formatFor(presentedMedia?.name ?? "")) === "mini-cd"
             ? spindle.miniDiameter : spindle.fullDiameter
     function sameReceipt(a, b) {
         if (a === b) return true;
-        return a?.kind === "library" && b?.kind === "library" && a.epoch === b.epoch
-            && a.route === b.route && a.folder === b.folder && a.ref.source === b.ref.source
+        return a?.kind === "library" && b?.kind === "library"
+            && (a.catalogEpoch && b.catalogEpoch ? a.catalogEpoch === b.catalogEpoch
+                : a.epoch === b.epoch && a.route === b.route)
+            && a.folder === b.folder && a.ref.source === b.ref.source
             && a.ref.id === b.ref.id;
     }
     function beginLanding(receipt) {

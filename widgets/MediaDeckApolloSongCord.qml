@@ -334,6 +334,12 @@ PanelWindow {
     readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
     property var presentedFrame: null
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
+    function paintDrape(aEnd,bEnd,tension,continuousLay) {
+        const r = Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
+            Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength,
+            outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
+        return continuousLay ? Cord.spreadElbow(r,shownLeadLength,outputWidth,outputHeight) : r;
+    }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same
         // samples (or the real case retreat for an unpainted head).
@@ -346,9 +352,7 @@ PanelWindow {
         // Covered ends still use their independent chassis retreat geometry.
         const continuousLay = a.paintHead && b.paintHead;
         const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
-            : Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-                Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength,
-                outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
+            : paintDrape(aEnd,bEnd,tension,continuousLay);
         if (!continuousLay) freeSlackSide = 0;
         else if (path?.slackSide) freeSlackSide = path.slackSide;
         presentedFrame = {key, first, second, route: path};

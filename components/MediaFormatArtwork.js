@@ -52,3 +52,9 @@ function fileSizeLabel(bytes) {
 function takePrintLabel(number) {
     return "Take " + String(number).padStart(2,"0");
 }
+
+
+// Mechanical media types; custody and source authorization stay with the owner.
+function isBlankDiscKind(kind) {
+    return kind === "mini-cdr" || kind === "data-cdr" || kind === "voice-o-graph"
+}

@@ -119,6 +119,7 @@ Item {
     }
     function discRectFor(kind, exactDiameter = 0) {
         const size = kind === "voice-o-graph" ? (fitsVoicePostcard(exactDiameter) ? exactDiameter : 0)
+            : kind === "mini-cdr" || kind === "data-cdr" ? (fitsPortableDiameter(exactDiameter) ? exactDiameter : 0)
             : kind === "mini-cd"
             ? exactDiameter ? (fitsPortableDiameter(exactDiameter) ? exactDiameter : 0) : miniDiameter
             : ["cd", "dvd", "blu-ray"].includes(kind) ? fullDiameter : 0;

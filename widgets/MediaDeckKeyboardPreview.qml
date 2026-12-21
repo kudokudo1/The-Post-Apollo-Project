@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import "../components"
+import "MediaDeckInstrumentShape.js" as InstrumentShape
 
 // Visual instrument: only the note caps have input. The preview readout
 // reports their held state; the side lever only demonstrates mechanical travel.
@@ -17,17 +18,17 @@ Item {
     readonly property rect nativeMoveGrip: Qt.rect(readout.x * face.scale, readout.y * face.scale,
         readout.width * face.scale, readout.height * face.scale)
     readonly property int whiteCount: 14
-    readonly property real chassisExtension: 30 * face.scale
+    readonly property real chassisExtension: (InstrumentShape.caseWidth - InstrumentShape.deckWidth) * face.scale
     readonly property real sideTabOverhang: (sideTab.x + sideTab.width - face.width) * face.scale
     readonly property var shell: material || Colors.shelfPlastic
 
     Item {
         id: face
-        width: 840; height: bed.height / Math.max(.001,scale)
+        width: InstrumentShape.deckWidth; height: bed.height / Math.max(.001,scale)
         scale: bed.width / width
         transformOrigin: Item.TopLeft
 
-        readonly property real extendedWidth: width + 30
+        readonly property real extendedWidth: InstrumentShape.caseWidth
         readonly property real gridLeft: 18
         readonly property real gridTop: 14
         readonly property real cellWidth: 802/17
@@ -40,7 +41,7 @@ Item {
             objectName: "mediaDeckKeyboardLowerChassisPlate"
             width: face.extendedWidth
             height: face.height
-            cornerCut: 13
+            cornerCut: InstrumentShape.corner
         }
         Canvas {
             objectName: "mediaDeckKeyboardTileGrid"
@@ -287,7 +288,8 @@ Item {
             id: sideTab
             objectName: "mediaDeckKeyboardLowerSideTab"
             // Match PX-6: bury the mounting edge in the wall, not the cap.
-            x: face.extendedWidth - 2; y: 236; width: 18; height: 39
+            x: face.extendedWidth - 2; y: 236
+            width: InstrumentShape.leverWidth - x; height: 39
             Shape {
                 anchors.fill: parent
                 ShapePath {

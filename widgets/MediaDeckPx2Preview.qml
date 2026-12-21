@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "MediaDeckInstrumentShape.js" as InstrumentShape
 
 // The sequencer's physical first pass, with no clock, edits or audio engine.
 Item {
@@ -10,38 +11,58 @@ Item {
     readonly property var tracks: ["1", "2", "3", "4"]
     property int selectedMode: 0
     property int selectedTrack: 0
-    readonly property rect nativeMoveGrip: Qt.rect(badge.x,badge.y,badge.width,badge.height)
-
-    MediaDeckAnodizedFace {
-        anchors.fill: parent
-        cornerCut: 9
+    readonly property rect nativeMoveGrip: Qt.rect(badge.x * face.scale, badge.y * face.scale,
+        badge.width * face.scale, badge.height * face.scale)
+    Item {
+        id: face
+        width: InstrumentShape.caseWidth
+        height: InstrumentShape.caseDepth
+        scale: panel.width / width
+        transformOrigin: Item.TopLeft
+        MediaDeckAnodizedFace {
+            objectName: "mediaDeckPx2LowerChassisPlate"
+            anchors.fill: parent
+            cornerCut: InstrumentShape.corner
+        }
+        ShelfEngravedText {
+            id: badge
+            x: 24; y: 17; width: 116; height: 33
+            text: "PX-2"
+            pixelSize: 22
+            ink: Colors.cyan
+            recess: panel.material.recess
+            highlight: panel.material.highlight
+            luminousCut: true
+        }
+        // Reserved chassis room; no simulated step pads or sequencer.
+        Rectangle {
+            x: 24; y: 65; width: face.width - 48; height: face.height - y - 19
+            radius: 8
+            color: panel.material.recess
+            border.color: panel.material.edge
+        }
+        Rectangle {
+            x: 458; y: 76; width: face.width - x - 36; height: face.height - y - 30
+            radius: 6
+            color: panel.material.base
+            border.color: Qt.alpha(panel.material.highlight, .24)
+        }
+        ControlBank {
+            x: 39; y: 80; width: 397; height: 94
+            modeBank: true; entries: panel.modes; title: "MODE"
+        }
+        ControlBank {
+            x: 39; y: 181; width: 397; height: 94
+            modeBank: false; entries: panel.tracks; title: "TRACK"
+        }
     }
-
-    ShelfEngravedText {
-        id: badge
-        x: 12; y: 5
-        width: 48; height: 19
-        text: "PX-2"
-        pixelSize: 14
-        ink: Colors.cyan
-        recess: panel.material.recess
-        highlight: panel.material.highlight
-        luminousCut: true
-    }
-    Rectangle {
-        x: 67; y: 14
-        width: parent.width - x - 12; height: 1
-        color: panel.material.highlight
-        opacity: .38
-    }
-
     component ControlBank: Item {
         id: bank
         required property bool modeBank
         required property var entries
         required property string title
-        readonly property real labelWidth: 43
-        readonly property real diameter: Math.min(26, (width - labelWidth - 7) / entries.length - 3)
+        readonly property real labelWidth: 80
+        readonly property real diameter: Math.min(62, (width - labelWidth - 14) / entries.length - 8)
 
         Rectangle {
             anchors.fill: parent
@@ -50,11 +71,11 @@ Item {
             border.color: panel.material.edge
         }
         ShelfEngravedText {
-            x: 6; width: bank.labelWidth - x
+            x: 14; width: bank.labelWidth - x
             anchors.verticalCenter: parent.verticalCenter
-            height: 15
+            height: 30
             text: bank.title
-            pixelSize: 8
+            pixelSize: 17
             ink: bank.modeBank ? Colors.cyan : Colors.orange
             recess: panel.material.recess
             highlight: panel.material.highlight
@@ -80,8 +101,8 @@ Item {
                     plasticMaterial: panel.material
                     accentColor: bank.modeBank ? Colors.cyan : Colors.orange
                     label: modelData
-                    labelPixelSize: 7
-                    labelMinimumPixelSize: 6
+                    labelPixelSize: 17
+                    labelMinimumPixelSize: 13
                     contentPadding: 0
                     acceptedButtons: Qt.LeftButton
                     selected: index === (bank.modeBank ? panel.selectedMode : panel.selectedTrack)
@@ -100,13 +121,5 @@ Item {
                 }
             }
         }
-    }
-    ControlBank {
-        x: 9; y: 28; width: parent.width - 18; height: 35
-        modeBank: true; entries: panel.modes; title: "MODE"
-    }
-    ControlBank {
-        x: 9; y: 68; width: parent.width - 18; height: 35
-        modeBank: false; entries: panel.tracks; title: "TRACK"
     }
 }

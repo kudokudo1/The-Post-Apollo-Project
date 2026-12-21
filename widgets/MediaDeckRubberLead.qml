@@ -17,6 +17,12 @@ Canvas {
     onTraceMagentaChanged: if (visible) requestPaint()
     onStartGlowChanged: if (visible) requestPaint()
     onEndGlowChanged: if (visible) requestPaint()
+    // Optional paint clips authored from the exact plug frame. They only
+    // hide the arc where it would double back through its own overmold.
+    property var startGrip: null
+    property var endGrip: null
+    onStartGripChanged: if (visible) requestPaint()
+    onEndGripChanged: if (visible) requestPaint()
     property real endScale: 1
     property real startScale: 1
     property point pathShift: Qt.point(0, 0)
@@ -194,6 +200,29 @@ Canvas {
             spill(startGlow, startScale, true);
             spill(endGlow, endScale, false);
         }
+
+        function hideGrip(frame) {
+            if (!frame || !frame.front || !(frame.length>0 && frame.span>0)) return;
+            const p=frame.front, ax=frame.axis;
+            const dx=ax.x,dy=ax.y, half=frame.span*.43;
+            const shoulder=frame.length*.16, taper=frame.length*.63;
+            // Stop short of the exact rear joining point, which must stay
+            // welded to the exposed cord mouth rather than be clipped.
+            const exit=Math.max(taper,frame.depth - .65*frame.scale);
+            const vertex=(f,w)=>({x:p.x-cable.x+dx*f-dy*w,y:p.y-cable.y+dy*f+dx*w});
+            const outline=[vertex(shoulder,half),vertex(taper,half),vertex(exit,half*.38),
+                vertex(exit,-half*.38),vertex(taper,-half),vertex(shoulder,-half)];
+            ctx.globalCompositeOperation="destination-out";
+            ctx.fillStyle="white";
+            ctx.beginPath();
+            ctx.moveTo(outline[0].x,outline[0].y);
+            for(let i=1;i<outline.length;i++)ctx.lineTo(outline[i].x,outline[i].y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalCompositeOperation="source-over";
+        }
+        hideGrip(startGrip);
+        hideGrip(endGrip);
 
         const cut = hiddenByCase;
         if (cut.width > 0 && cut.height > 0) {

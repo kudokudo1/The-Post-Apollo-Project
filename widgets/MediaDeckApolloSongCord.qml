@@ -398,6 +398,8 @@ PanelWindow {
         run: Cord.svg(rope,x,y)
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
+        startGrip: a.paintHead ? a.presentedHeadFrame : null
+        endGrip: b.paintHead ? b.presentedHeadFrame : null
         startGlow: a.paintHead ? a.headSeamInk : "transparent"
         endGlow: b.paintHead ? b.headSeamInk : "transparent"
         traceMagenta: lead.traceLight
@@ -920,6 +922,8 @@ PanelWindow {
                 startScale: frame?.scale ?? lead.scaleFactor
                 endScale: startScale
                 cordsVisible: lead.cordsVisible
+                startGrip: plug.isFirst ? frame : null
+                endGrip: plug.isFirst ? null : frame
                 startGlow: plug.isFirst ? plug.headSeamInk : "transparent"
                 endGlow: plug.isFirst ? "transparent" : plug.headSeamInk
             }

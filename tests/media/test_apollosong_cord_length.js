@@ -86,3 +86,31 @@ test("an anchored cord retains its sag through a lateral move after paying out",
         previous=lay;side=lay.slackSide || side;
     }
 });
+
+
+test("reverse exits use available slack for a short rear-directed throat", () => {
+    const a=p(200,120), b=p(340,120), back=p(-1,0);
+    const base=ctx.solve(a,back,b,v);
+    const exact=ctx.drape(base,140,1366,980);
+    const eased=ctx.drape(base,143,1366,980);
+    assert.equal(exact.a,a);
+    assert.equal(eased.b.x,b.x);
+    assert.equal(eased.b.y,b.y);
+    assert.ok(eased.c0.x<a.x-2 && eased.c0.y===a.y);
+    assert.ok(eased.c3.y>b.y && eased.c3.x===b.x);
+    tolerance(ctx.routeLength(exact),140);
+    tolerance(ctx.routeLength(eased),143);
+});
+
+
+test("very close opposite plugs keep outward derivatives and do not spend unavailable length", () => {
+    const a=p(200,120), b=p(218,120);
+    const base=ctx.solve(a,p(-1,0),b,p(1,0));
+    for (const length of [18,19.1,21]) {
+        const fit=ctx.drape(base,length,1366,980);
+        assert.ok(fit.c0.x < a.x && fit.c3.x > b.x);
+        assert.equal(fit.c0.y,a.y);
+        assert.equal(fit.c3.y,b.y);
+        tolerance(ctx.routeLength(fit),length);
+    }
+});

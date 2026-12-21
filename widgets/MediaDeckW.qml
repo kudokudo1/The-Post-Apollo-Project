@@ -9832,6 +9832,12 @@ PanelWindow {
                         ? deck.canDropOpticalDisc(disc) : true
                     commitWaiting: disc => disc?.kind === "library" && opticalMpd.activeRequest?.action === "snapshot"
                     onSeatTimedOut: opticalTransport.notice = "OPTICAL STATUS STILL PENDING / DRAG AGAIN"
+                    onSeatAborted: expected => {
+                        // Only roll back this exact pending desktop object.
+                        // Local chooser cards did not transfer any custody.
+                        if (expected === externalMedia && deck.opticalTransferOrigin?.disc === expected)
+                            deck.finishOpticalDiscDrop(expected,false);
+                    }
                     spindle: opticalSpindle
                     canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting && !opticalTakePort.media
                         && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting

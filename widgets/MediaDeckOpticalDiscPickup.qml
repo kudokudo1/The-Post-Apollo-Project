@@ -10,6 +10,13 @@ Item {
     property var canSeatMedia: receipt => true
     property var commitWaiting: receipt => false
     signal seatTimedOut()
+    signal seatAborted(var expected)
+    function abortLanding() {
+        if (!settlingReceipt) return;
+        const exact = settlingReceipt;
+        settlingReceipt = null;
+        seatAborted(exact);
+    }
     property var externalMedia: null
     property bool externalHover: false
     property bool awaitingSeat: false
@@ -46,7 +53,7 @@ Item {
     readonly property real lift: awaitingSeat ? 0 : landing ? (1 - depth) * 4 : 4
     property real elapsed: 0
     property real waited: 0
-    onCanSeatChanged: if (!canSeat && landing) settlingReceipt = null
+    onCanSeatChanged: if (!canSeat && landing) abortLanding()
     FrameAnimation {
         running: pickup.landing
         onTriggered: {
@@ -56,15 +63,23 @@ Item {
             pickup.depth = t * t * (3 - 2 * t);
             if (t < 1) return;
             const receipt = pickup.settlingReceipt;
-            if (pickup.canSeat && pickup.canSeatMedia(receipt)
-                    && (pickup.sameReceipt(receipt,pickup.media) || receipt === pickup.externalMedia)) {
-                if (pickup.commitWaiting(receipt)) {
-                    pickup.waited += Math.max(0,frameTime);
-                    if (pickup.waited < .55) return;
-                    pickup.seatTimedOut();
-                } else pickup.seatRequested(receipt);
+            if (!pickup.canSeat || !pickup.canSeatMedia(receipt)
+                    || (!pickup.sameReceipt(receipt,pickup.media) && receipt !== pickup.externalMedia)) {
+                pickup.abortLanding();
+                return;
             }
+            if (pickup.commitWaiting(receipt)) {
+                pickup.waited += Math.max(0,frameTime);
+                if (pickup.waited >= .55) {
+                    pickup.abortLanding();
+                    pickup.seatTimedOut();
+                }
+                return;
+            }
+            // Retire the animation before invoking the owner. A successful
+            // synchronous seat can itself flip canSeat to false.
             pickup.settlingReceipt = null;
+            pickup.seatRequested(receipt);
         }
     }
     readonly property bool preview: externalHover || (grip.pressed && moved && inZone(finger, armed))

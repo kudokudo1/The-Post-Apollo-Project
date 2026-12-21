@@ -15,6 +15,8 @@ Item {
         commitWaiting: receipt => test.waiting
     }
     SignalSpy { id: seated; target: pickup; signalName: "seatRequested" }
+    SignalSpy { id: aborted; target: pickup; signalName: "seatAborted" }
+    SignalSpy { id: timedOut; target: pickup; signalName: "seatTimedOut" }
     TestCase {
         id: test
         name: "OpticalDropOwnership"
@@ -31,6 +33,8 @@ Item {
             test.waiting = false;
             pickup.media = library("first.wav");
             seated.clear();
+            aborted.clear();
+            timedOut.clear();
         }
         function cleanup() {
             pickup.canSeat = false;
@@ -60,6 +64,30 @@ Item {
             verify(!pickup.inZone(pickup.well));
             verify(!pickup.beginLanding(pickup.media));
             pickup.heldReceipt = null;
+        }
+        function test_cancelNotifiesExactReceiptOnce() {
+            const captured = pickup.media;
+            verify(pickup.beginLanding(captured));
+            pickup.canSeat = false;
+            compare(pickup.landing, false);
+            compare(aborted.count, 1);
+            compare(aborted.signalArguments[0][0], captured);
+            compare(seated.count, 0);
+            compare(timedOut.count, 0);
+            pickup.canSeat = true;
+            verify(pickup.beginLanding(captured));
+            tryCompare(seated, "count", 1, 1000);
+            compare(aborted.count, 1);
+        }
+        function test_timeoutNotifiesExactReceiptOnce() {
+            const captured = pickup.media;
+            test.waiting = true;
+            verify(pickup.beginLanding(captured));
+            tryCompare(timedOut, "count", 1, 2500);
+            compare(pickup.landing, false);
+            compare(aborted.count, 1);
+            compare(aborted.signalArguments[0][0], captured);
+            compare(seated.count, 0);
         }
         function test_waitForReadOnlyStatus() {
             test.waiting = true;

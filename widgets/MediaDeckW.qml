@@ -2760,9 +2760,10 @@ PanelWindow {
     property bool contextTrayManualOpen: false
     // This is the user's session choice, not the current effective display:
     // context menus still temporarily take precedence over either source.
-    readonly property var contextTraySources: ["HI-FI", "TRAY"]
+    readonly property var contextTraySources: ["HI-FI", "TRAY", "USB-C", "HDMI"]
     property int contextTraySourceIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
+    readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
     function cycleContextTraySource() {
         if (menuOpen && contextTrayMotion.ready)
             contextTraySourceIndex = (contextTraySourceIndex + 1) % contextTraySources.length;
@@ -9423,8 +9424,9 @@ PanelWindow {
                 visible: !tinyVideo.spanning && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
-                text: "SOUL / TESSERACT / PRISM"
-                color: Colors.cyan
+                objectName: "mediaDeckContextTrayIdleLabel"
+                text: deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "SOUL / TESSERACT / PRISM"
+                color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
         }

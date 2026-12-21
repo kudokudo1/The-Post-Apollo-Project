@@ -13739,21 +13739,24 @@ PanelWindow {
             }
             Repeater {
                 id: opticalRcaSockets
+                parent: opticalAccessoryMount
                 model: deck.opticalRcaChannels
                 delegate: MediaDeckRcaConnector {
                     required property int index
                     required property string modelData
                     channel: modelData
-                    parent: opticalAccessoryMount
                     objectName: "mediaDeckOpticalRca-" + channel
-                    width: opticalLineOut.width
-                    height: opticalLineOut.height
+                    // RCA art starts horizontal (the same way as PX-3).
+                    // Rotate the installed collar just once to face outward.
+                    width: JackDimensions.collarSpan * deck.sharedJackScale
+                    height: JackDimensions.collarDepth * deck.sharedJackScale
                     readonly property real pitch: Math.max(24, 29 * deck.sharedJackScale)
+                    readonly property real centerY: opticalLineOut.y + opticalLineOut.height / 2 - (2 - index) * pitch
                     x: opticalLineOut.x + (opticalLineOut.width - width) / 2
-                    y: opticalLineOut.y - (2 - index) * pitch
+                    y: centerY - height / 2
                     rotation: -90
                     visible: opticalLineOut.visible && !deck.opticalDetached
-                        && opticalLineOut.y - 2 * pitch >= width / 2 + 5
+                        && opticalLineOut.y + opticalLineOut.height / 2 - 2 * pitch - width / 2 >= 5
                     Accessible.description: "PX-9 audio RCA input; visual fit only"
                 }
             }

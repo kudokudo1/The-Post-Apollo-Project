@@ -137,17 +137,24 @@ Item {
         y: bay.spindleCenter.y - d * .367
         width: d * .775
         height: d * .512
-        Shape {
-            anchors.fill: parent
+        component HolderContour: Shape {
+            id: contour
+            property color upper: "#26242a"
+            property color middle: "#2b282f"
+            property color lower: "#1b191e"
+            property color edgeInk: "#0d0b10"
+            property real edgeWidth: 1
+            width: mechanism.width; height: mechanism.height
+            preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: "#09080b"
-                strokeWidth: 2
+                strokeColor: contour.edgeInk
+                strokeWidth: contour.edgeWidth
                 joinStyle: ShapePath.RoundJoin
                 fillGradient: LinearGradient {
-                    x1: 0; y1: 0; x2: mechanism.width * .70; y2: mechanism.height
-                    GradientStop { position: 0; color: "#28252c" }
-                    GradientStop { position: .43; color: "#211e25" }
-                    GradientStop { position: 1; color: "#141217" }
+                    x1: 0; y1: 0; x2: mechanism.width * .38; y2: mechanism.height
+                    GradientStop { position: 0; color: contour.upper }
+                    GradientStop { position: .57; color: contour.middle }
+                    GradientStop { position: 1; color: contour.lower }
                 }
                 startX: mechanism.d * .028; startY: mechanism.height
                 PathLine { x: 0; y: mechanism.d * .474 }
@@ -164,40 +171,107 @@ Item {
                 PathLine { x: mechanism.d * .028; y: mechanism.height }
             }
         }
+        // The outline is cut into the housing; the broad matte insert sits
+        // proud within that cut. The second contour is the actual sidewall.
+        HolderContour {
+            objectName: "mediaDeckOpticalPickupCut"
+            x: -.75; y: 1.8
+            edgeWidth: 3.1
+            edgeInk: "#130f16"
+            upper: "#17131a"; middle: "#1b171e"; lower: "#3d3442"
+        }
+        HolderContour {
+            objectName: "mediaDeckOpticalPickupSidewall"
+            x: -1.15; y: 1.5
+            edgeInk: "#1a141d"
+            upper: "#463e4a"; middle: "#2a242e"; lower: "#141117"
+        }
+        HolderContour {
+            objectName: "mediaDeckOpticalPickupRaisedFace"
+            y: -.7
+            edgeInk: "#251f2a"
+            upper: "#35323a"; middle: "#2b282f"; lower: "#201d24"
+        }
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: "#504857"
+                strokeWidth: .95
+                joinStyle: ShapePath.RoundJoin
+                startX: .45; startY: mechanism.d * .253
+                PathLine { x: .45; y: mechanism.d * .468 }
+                PathLine { x: mechanism.d * .031; y: mechanism.height - .6 }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: "#5b535f"
+                strokeWidth: .85
+                startX: mechanism.d * .568; startY: mechanism.d * .009
+                PathLine { x: mechanism.d * .680; y: mechanism.d * .113 }
+            }
+        }
         Rectangle {
             id: slot
             objectName: "mediaDeckOpticalPickupAperture"
             x: mechanism.d * .029; y: mechanism.d * .332
             width: mechanism.d * .480; height: Math.max(3,mechanism.d * .071)
-            color: "#0b0b12"
+            color: "#0a0d14"
             border.width: 1
-            border.color: "#3e3946"
+            border.color: "#41414b"
             gradient: Gradient {
-                GradientStop { position: 0; color: "#0c0b11" }
-                GradientStop { position: .55; color: "#171a27" }
-                GradientStop { position: 1; color: "#111218" }
+                GradientStop { position: 0; color: "#080a11" }
+                GradientStop { position: .34; color: "#0f1420" }
+                GradientStop { position: 1; color: "#1b202a" }
             }
             Rectangle {
-                x: 1; y: Math.max(1,parent.height - 2)
-                width: Math.max(0,parent.width-2); height: 1
-                color: "#363440"
+                objectName: "mediaDeckOpticalPickupGuideRail"
+                x: 3; y: parent.height - 2
+                width: Math.max(0,parent.width - 6); height: .74
+                color: "#5e606a"
             }
             Rectangle {
-                x: parent.width * .64
-                width: parent.width * .26; height: parent.height - 1
+                x: 3; y: 2
+                width: Math.max(0,parent.width * .65); height: .72
+                color: "#303743"
+            }
+            Rectangle {
+                objectName: "mediaDeckOpticalLensCarriage"
+                x: parent.width * .63
+                width: parent.width * .26; height: parent.height - 3
                 anchors.verticalCenter: parent.verticalCenter
-                color: "#343039"
-                border.width: 1
-                border.color: "#514954"
+                radius: 1
+                border.width: .76
+                border.color: "#62636d"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#4a4a55" }
+                    GradientStop { position: .56; color: "#32343e" }
+                    GradientStop { position: 1; color: "#262630" }
+                }
+                Rectangle {
+                    x: 2; anchors.verticalCenter: parent.verticalCenter
+                    width: 2.5; height: 1.4; radius: .3
+                    color: "#8a8378"
+                }
+                Rectangle {
+                    x: parent.width - 4; anchors.verticalCenter: parent.verticalCenter
+                    width: 1.6; height: 2.5; radius: .3
+                    color: "#171924"
+                }
                 Rectangle {
                     objectName: "mediaDeckOpticalPickupLens"
                     anchors.centerIn: parent
-                    width: Math.max(2,parent.height * .72); height: width
+                    width: Math.max(3,parent.height * .79); height: width
                     radius: width / 2
-                    color: "#333949"
-                    border.width: 1
-                    border.color: "#7a808b"
-                    Rectangle { anchors.centerIn: parent; width: parent.width * .28; height: width; radius: width / 2; color: "#b4b9c7" }
+                    color: "#182333"
+                    border.width: .8
+                    border.color: "#8c8e9e"
+                    Rectangle {
+                        x: parent.width * .30; y: parent.height * .24
+                        width: parent.width * .29; height: width; radius: width/2
+                        color: "#838c9a"
+                    }
                 }
             }
         }
@@ -272,12 +346,26 @@ Item {
                     anchors.fill: parent
                     rotation: 120 * index
                     Rectangle {
+                        objectName: "mediaDeckOpticalRetentionRelief" + index
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height * .12
-                        width: Math.max(1,parent.width * .14)
-                        height: Math.max(1,parent.height * .18)
+                        y: parent.height * .10
+                        width: Math.max(2,parent.width * .22)
+                        height: Math.max(2,parent.width * .22)
                         radius: width / 3
-                        color: "#77727c"
+                        color: "#17131a"
+                        border.width: .5; border.color: "#514a56"
+                        Rectangle {
+                            objectName: "mediaDeckOpticalRetentionCatch" + index
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: .28
+                            width: parent.width * .58; height: parent.height * .60
+                            radius: width * .24
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: "#a19ca6" }
+                                GradientStop { position: .48; color: "#797481" }
+                                GradientStop { position: 1; color: "#4c4754" }
+                            }
+                        }
                     }
                 }
             }

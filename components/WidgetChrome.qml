@@ -326,8 +326,10 @@ Item {
             }
             SoulButton {
                 id: soul
-                parent: (root.roundTrayActions ? root.contextualControlsHost?.soulActionHost : null)
-                    || root.contextualControlsHost || header
+                readonly property Item traySoulSeat: root.roundTrayActions
+                    ? root.contextualControlsHost?.soulActionHost ?? null : null
+                parent: traySoulSeat || root.contextualControlsHost || header
+                anchors.centerIn: parent === traySoulSeat ? traySoulSeat : null
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
@@ -338,7 +340,7 @@ Item {
                 shadeRoundMoldedFace: root.roundTrayActions
                 roundMoldedRimGlow: root.roundTrayActions
                 deepRoundMoldedSocket: root.roundTrayActions
-                width: root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : 32
+                width: traySoulSeat ? 29 : root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : 32
                 height: root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : width
                 contextId: root.widgetName
                 available: root.useLocalTrayTools ? root.trayToolAvailable("soul") : root.contextActive

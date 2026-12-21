@@ -123,11 +123,27 @@ function drape(route, length, width, height, preferredSide = 0) {
         // Near full reach, draw a taut cable rather than allowing its usual
         // end-handle loops to visually add length. Keep the exit directions.
         const mix = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-        const throat = (a,b) => mix(a,b,Math.min(1,.55/Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y))));
-        const tight = {a:route.a,c0:throat(route.a,route.c0),c1:mix(route.a,route.b,1/3),
+        const throat = (a,b,reach) => mix(a,b,Math.min(1,reach/Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y))));
+        const near = reach => ({
+            a:route.a,c0:throat(route.a,route.c0,reach),c1:mix(route.a,route.b,1/3),
             mid:mix(route.a,route.b,.5),c2:mix(route.a,route.b,2/3),
-            c3:throat(route.b,route.c3),b:route.b};
-        if (routeLength(tight) >= length) return tight;
+            c3:throat(route.b,route.c3,reach),b:route.b});
+        const minimum=.55;
+        // Spend available slack on a short local departure before the rest
+        // curves. Keep the old tiny throat only when the span is truly taut.
+        const allowance=Math.max(0,length-span);
+        const reach=Math.min(5.25,minimum+allowance*2.6);
+        let tight=near(reach);
+        if (routeLength(tight) > length) {
+            let lo=minimum, hi=reach;
+            tight=near(lo);
+            if (routeLength(tight)>=length) return tight;
+            for (let j=0;j<4;j++) {
+                const m=(lo+hi)/2, candidate=near(m);
+                if (routeLength(candidate)>length) hi=m;
+                else {lo=m; tight=candidate;}
+            }
+        }
         const at = fraction => {
             const pose = {};
             for (const key of Object.keys(tight)) pose[key] = mix(tight[key],route[key],fraction);

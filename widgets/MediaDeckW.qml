@@ -3068,14 +3068,6 @@ PanelWindow {
             activeHere: !deck.px6Detached
         }
         SpeakerInputMask { module: recorderHangingSpeaker; activeHere: !deck.px7Detached }
-        Region {
-            readonly property bool activeHere: px7Cassette.visible && px7Cassette.accessReady && !deck.px7Detached
-            x: px7Cassette.x + px7Cassette.grip.x
-            y: px7Cassette.y + px7Cassette.grip.y
-            width: activeHere ? px7Cassette.grip.width : 0
-            height: activeHere ? px7Cassette.grip.height : 0
-            intersection: Intersection.Combine
-        }
         SpeakerInputMask { module: hifiSpeaker }
         MixerUpperKeyMask { key: mixerUpperEdgeKey }
         MixerUpperKeyMask { key: mixerLowerEdgeKey }
@@ -4965,18 +4957,76 @@ PanelWindow {
         y: deck.px7NativeHardware ? px7NativeHost.item.faceTop - rightSidePanel.y : 0
     }
 
-    readonly property real recorderTapeLeft: Math.max(-1, Math.min(5, Math.floor(
+    readonly property real recorderTapeLeft: Math.max(-1, Math.min(13, Math.floor(
         rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075)
-            - px7Cassette.tapeWidth)))
+            - px7Cassette.tapeWidth - 2)))
     readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady && px7Cassette.available
         && px7Cassette.bayFitScale > 0
         && recorderTapeLeft + px7Cassette.tapeWidth
             <= rightSidePanelWidth - speakerModuleWidth - Math.round(rightSidePanelWidth * .075) + .25
         && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
 
+    // A captured tape owns one physical identity. During any overlap the
+    // real PX-7 face paints in front of the projection, including its chamfer.
+    function px7TapeScreenPoint(local) {
+        const p = px7Cassette.mapToItem(contentItem,local.x,local.y);
+        return Qt.point(p.x + margins.left,p.y + dragScreenTop);
+    }
+    function px7TapeLocal(global) {
+        const p = px7TapeScreenPoint(Qt.point(0,0));
+        return Qt.point(global.x-p.x,global.y-p.y);
+    }
+    function projectPx7LooseTape() {
+        const object = px7LooseTape.token;
+        if (!object) return;
+        const mount = px7TapeScreenPoint(Qt.point(0,0));
+        const local = Qt.rect(px7LooseTape.pose.x-mount.x,px7LooseTape.pose.y-mount.y,
+            px7LooseTape.pose.width,px7LooseTape.pose.height);
+        const onThisCase = recorderFullTapeRoom && px7LooseTape.parkedOutput === screen;
+        const fits = Math.abs(object.width-px7Cassette.tapeWidth) < .6;
+        const xClose = Math.abs(local.x) <= Math.max(8,object.width*.06);
+        const entering = local.y <= 7 && local.y >= -object.height*.82;
+        px7LooseTape.acceptsSeat = !px7LooseTape.transferring && onThisCase && fits && xClose && entering;
+        px7LooseTape.mountedProjection = onThisCase && (px7LooseTape.acceptsSeat || (local.y < 0
+            && local.y+local.height > -rightSidePanel.height
+            && local.x < rightSidePanelWidth && local.x+local.width > -3));
+        px7Cassette.projectionAtMouth = px7LooseTape.acceptsSeat;
+        px7Cassette.projection = px7LooseTape.acceptsSeat
+            ? Qt.rect(0,px7Cassette.looseGap-px7Cassette.catchDepth,local.width,local.height) : local;
+        px7Cassette.projectionActive = px7LooseTape.mountedProjection;
+    }
+    function finishPx7LooseTape() {
+        const object = px7LooseTape.token;
+        if (object && px7LooseTape.acceptsSeat && px7Cassette.acceptReturned(object))
+            px7LooseTape.retire(object);
+        // Outside release belongs to the desktop, never to an old slot.
+        px7LooseTape.mountedProjection = false;
+        px7LooseTape.acceptsSeat = false;
+        px7Cassette.projectionActive = false;
+        px7Cassette.projectionAtMouth = false;
+    }
+
+    MediaDeckLooseCassette {
+        id: px7LooseTape
+        output: deck.screen
+        warm: deck.recorderFullTapeRoom
+        mountedGrip: {
+            if (!deck.recorderFullTapeRoom || px7Cassette.transferred) return Qt.rect(0,0,0,0);
+            const p = deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
+            return Qt.rect(p.x,p.y,px7Cassette.grip.width,px7Cassette.grip.height);
+        }
+        onMountedPressed: (pointer,button) => px7Cassette.pressAt(deck.px7TapeLocal(pointer),button)
+        onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
+        onMountedReleased: (pointer,button) => px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button)
+        onMountedCanceled: px7Cassette.cancelGrab()
+        onPoseDragged: deck.projectPx7LooseTape()
+        onPoseReleased: deck.finishPx7LooseTape()
+    }
+
     MediaDeckPx7Cassette {
         id: px7Cassette
         objectName: "mediaDeckPx7CassetteSlot"
+        z: -.35
         parent: deck.px7NativeHardware ? recorderUnderbodyOrigin : deck.contentItem
         x: deck.recorderCaseOrigin + deck.recorderTapeLeft
         y: rightSidePanel.y + rightSidePanel.height
@@ -4987,6 +5037,47 @@ PanelWindow {
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
         accessReady: deck.recorderFullTapeRoom
         visible: available && deck.recorderControlsReady && bayFitScale > 0
+        onTakeAway: (pointer,tapeOrigin) => {
+            if (px7LooseTape.takeOut({folder, scale:bayFitScale,width:tapeWidth,height:tapeHeight},
+                    deck.px7TapeScreenPoint(tapeOrigin),deck.px7TapeScreenPoint(pointer))) {
+                transferred = true;
+                transferGrab = true;
+            }
+        }
+        onMoveAway: pointer => px7LooseTape.move(deck.px7TapeScreenPoint(pointer))
+        onFinishAway: px7LooseTape.finish()
+    }
+
+    // This real lip is above the cassette and the metal face. Its tapered
+    // ends follow the 10px corner cut instead of inventing a square cover.
+    Shape {
+        id: px7CassetteMouth
+        objectName: "mediaDeckPx7CassetteMouth"
+        visible: px7Cassette.visible && !deck.px7Detached && px7Cassette.tapeWidth > 0
+        x: px7Cassette.x
+        y: px7Cassette.y - 5
+        width: px7Cassette.width
+        height: 9
+        z: 1.2
+        ShapePath {
+            strokeWidth: .7
+            strokeColor: px7Cassette.snapPreview || px7Cassette.projectionAtMouth ? "#c36aa9" : "#6c5b70"
+            fillColor: "#100d15"
+            startX: 7; startY: .5
+            PathLine { x: px7CassetteMouth.width - 7; y: .5 }
+            PathLine { x: px7CassetteMouth.width; y: 5 }
+            PathLine { x: px7CassetteMouth.width - 4; y: 8 }
+            PathLine { x: 4; y: 8 }
+            PathLine { x: 0; y: 5 }
+            PathLine { x: 7; y: .5 }
+        }
+        ShapePath {
+            strokeWidth: 1
+            strokeColor: "#95859b"
+            fillColor: "transparent"
+            startX: 7; startY: 1.1
+            PathLine { x: px7CassetteMouth.width - 7; y: 1.1 }
+        }
     }
 
     // Keep the hanging modules on the same moving mounts, but below the

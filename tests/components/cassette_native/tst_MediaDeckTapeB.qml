@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import "../../../widgets"
 import "../../../components"
+import "../../../components/MediaCassettePhysical.js" as Physical
 
 Item {
     width: 560
@@ -24,6 +25,9 @@ Item {
         y: 20
         width: 268
         height: 160
+        flatPaneWidth: width
+        rearEdgeY: 0
+        onEjectPhysicalCassette: exact => releasePhysicalCassette(exact)
         material: ({base:"#211b29",edge:"#584363",highlight:"#907b9d",recess:"#0b0610"})
     }
 
@@ -31,34 +35,28 @@ Item {
         name: "MediaDeckTapeB"
         when: windowShown
 
-        function clickAction(name) {
-            const control = findChild(tapeB,"mediaDeckTapeBAction-" + name);
-            verify(control);
-            if (name === "EJECT") tryVerify(() => control.x > 0);
-            else wait(40);
-            mouseClick(control,control.width / 2,control.height / 2);
-        }
-        function test_independent_seat_and_eject() {
+        function test_independent_physical_seat_and_eject() {
             verify(tapeA.engaged);
-            verify(!tapeB.seated);
-            verify(!tapeB.seatFolder("/tmp/B"));
-            clickAction("OPEN");
+            const exact = Physical.issue("/tmp/B",tapeB.bay.fitScale);
+            const latch = findChild(tapeB,"mediaCassetteLidLatch");
+            const face = findChild(tapeB,"mediaCassetteFaceEject");
+            const lid = findChild(tapeB,"mediaCassetteClosedEject");
+            verify(!tapeB.seatPhysicalCassette(exact));
+            mouseClick(latch,latch.width/2,latch.height/2);
             verify(tapeB.bay.lidOpen);
-            verify(!tapeB.seatFolder("relative"));
-            verify(tapeB.seatFolder("/tmp/B"));
-            compare(tapeB.folder, "/tmp/B");
-            compare(tapeB.bay.media.identity, "/tmp/B");
+            tryVerify(() => tapeB.bay.lidAngle >= 105);
+            verify(tapeB.seatPhysicalCassette(exact));
+            compare(tapeB.bay.physicalCassette,exact);
+            verify(tapeB.bay.lidOpen);
             verify(!tapeB.bay.playbackActive);
-            tryCompare(tapeB.bay, "lidClosed", true);
-            verify(tapeA.engaged);
-            verify(!tapeB.eject());
-            tapeB.visible = false;
-            tapeB.visible = true;
-            compare(tapeB.folder, "/tmp/B");
-            clickAction("OPEN");
-            clickAction("EJECT");
-            verify(!tapeB.bay.loaded);
-            compare(tapeA.media.identity, "tape-a");
+            mouseClick(face,face.width/2,face.height/2,Qt.RightButton);
+            verify(!tapeB.seated);
+            verify(tapeB.bay.lidOpen);
+            verify(tapeB.seatPhysicalCassette(exact));
+            mouseClick(latch,latch.width/2,latch.height/2);
+            tryCompare(tapeB.bay,"lidClosed",true);
+            mouseClick(lid,lid.width/2,lid.height/2,Qt.RightButton);
+            verify(!tapeB.seated);
             verify(tapeA.engaged);
         }
     }

@@ -170,7 +170,7 @@ test('lid pivots outward from the fixed upper edge and only animates reels for o
     assert.match(bay,/hingeY: bay\.rearEdgeY < 0 \|\| bay\.mechanismScale <= 0 \? 9/);
     assert.match(bay,/mechanismScale: physicalCassette\?\.scale \?\? fitScale/);
     assert.match(bay,/engaged: loaded && playbackActive && lidClosed/);
-    assert.match(bay,/onPlaybackActiveChanged: if \(playbackActive\) lidOpen = false/);
+    assert.match(bay,/onPlaybackActiveChanged: if \(playbackActive && !physicalCassette\) lidOpen = false/);
     assert.match(bay,/playing: bay\.engaged/);
     assert.doesNotMatch(bay,/Process\s*\{|\.transport\(|Qt\.openUrlExternally/);
 });

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "MediaCassettePhysical.js" as Physical
 
 // UI-only top-loading transport. The loaded media and playback state belong
 // to Hi-Fi's existing controller; this component never sends an audio command.
@@ -7,6 +8,12 @@ Item {
     id: bay
     property var media: null // observed playback, not the physical artwork identity
     property var physicalCassette: null
+    readonly property bool secondaryBayAction: !!physicalCassette
+    signal secondaryRequested(var exact)
+    function secondaryTicket() { return physicalCassette; }
+    function requestSecondary(exact) {
+        if (secondaryBayAction && exact === secondaryTicket()) secondaryRequested(exact);
+    }
     property color plastic: "#211B29"
     property color edge: "#584363"
     property color highlight: "#907B9D"
@@ -41,7 +48,7 @@ Item {
         lidOpen = !lidOpen;
         return true;
     }
-    onPlaybackActiveChanged: if (playbackActive) lidOpen = false
+    onPlaybackActiveChanged: if (playbackActive && !physicalCassette) lidOpen = false
     Behavior on lidAngle {
         NumberAnimation { duration: 320; easing.type: Easing.InOutCubic }
     }
@@ -144,7 +151,6 @@ Item {
             anchors.fill: parent
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; recess: bay.recess
             showsStandaloneTray: bay.rearEdgeY < 0
-            showLocatingPosts: !bay.loaded
             engaged: bay.engaged
         }
 
@@ -201,6 +207,17 @@ Item {
         }
 
         MouseArea {
+            objectName: "mediaCassetteFaceEject"
+            x: Physical.front.x; y: Physical.front.y
+            width: Physical.front.width; height: Physical.front.height
+            enabled: bay.lidAngle >= 105 && bay.secondaryBayAction
+            acceptedButtons: Qt.RightButton
+            property var ticket
+            onPressed: ticket = bay.secondaryTicket()
+            onClicked: bay.requestSecondary(ticket)
+        }
+
+        MouseArea {
             id: latch
             objectName: bay.flatPane ? "" : "mediaCassetteLidLatch"
             anchors.fill: parent
@@ -223,6 +240,16 @@ Item {
     // The display cover is broader than the internal mechanism. Give its
     // actual bay footprint a latch, not just the scaled transport plate.
     MouseArea {
+        objectName: "mediaCassetteClosedEject"
+        anchors.fill: flatLatch
+        enabled: bay.flatPane && bay.lidClosed && bay.secondaryBayAction && bay.loaded
+        acceptedButtons: Qt.RightButton
+        property var ticket
+        onPressed: ticket = bay.secondaryTicket()
+        onClicked: bay.requestSecondary(ticket)
+    }
+
+    MouseArea {
         id: flatLatch
         objectName: bay.flatPane ? "mediaCassetteLidLatch" : ""
         x: (bay.width - bay.flatPaneWidth) / 2
@@ -236,12 +263,16 @@ Item {
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: (bay.lidOpen ? "Close " : "Open ") + bay.lidName + " lid"
+        Accessible.description: bay.physicalCassette ? "Right-click or press the menu key to eject the cassette" : ""
         Accessible.checkable: true
         Accessible.checked: bay.lidOpen
         Accessible.onPressAction: bay.toggleLid()
         onClicked: bay.toggleLid()
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) bay.toggleLid() }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) bay.toggleLid() }
+        Keys.onMenuPressed: event => {
+            if (!event.isAutoRepeat && bay.secondaryBayAction) bay.requestSecondary(bay.secondaryTicket());
+        }
     }
 
 }

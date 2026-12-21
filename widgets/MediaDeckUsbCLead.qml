@@ -6,6 +6,20 @@ import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 MediaDeckApolloSongCord {
     id: digital
     property var registry: null
+    property var lastDataBank: null
+    readonly property string acceptedDataPath: endpointA?.hasClaim && endpointB?.hasClaim
+        && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey]) : ""
+    function publishDataPath() {
+        if (lastDataBank !== registry) lastDataBank?.publishDataPair(cordId,digital,"","",firstId,secondId);
+        lastDataBank = registry;
+        const ends = acceptedDataPath ? JSON.parse(acceptedDataPath) : ["",""];
+        registry?.publishDataPair(cordId,digital,ends[0],ends[1],firstId,secondId);
+    }
+    onAcceptedDataPathChanged: publishDataPath()
+    onRegistryChanged: publishDataPath()
+    Component.onCompleted: publishDataPath()
+    Component.onDestruction: lastDataBank?.publishDataPair(cordId,digital,"","",firstId,secondId)
     policyRows: registry?.rows ?? []
     layoutOccupant: row => registry?.claims?.[row.key] ?? ""
     layoutCanFit: (key,head) => !!registry && !!TypedPolicy.admitted(policyRows,registry.claims,key,"usb-c",head)

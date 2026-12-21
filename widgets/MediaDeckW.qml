@@ -7356,6 +7356,17 @@ PanelWindow {
 
     property var externalUsbCPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
+    readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
+    readonly property bool shelfOpticalUsbAvailable: opticalUsbInbox.available
+    readonly property bool opticalUsbExposed: menuOpen && opticalOpen && opticalMotion.ready && opticalUsbC.visible
+    property int opticalUsbEpoch: 1
+    onOpticalUsbExposedChanged: opticalUsbEpoch++
+    MediaDeckOpticalUsbInbox {
+        id: opticalUsbInbox
+        link: deck.shelfOpticalUsbLink
+        output: deck.screen
+    }
+    function receiveShelfUsb(request) { return opticalUsbInbox.receive(request); }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
@@ -7364,15 +7375,16 @@ PanelWindow {
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
                 .map(port => ({key:port.id, kind:"usb-c", visible:port.visible,
-                    seat:port.point, angle:digitalCordBankAngle(port.outward), launcherFace:port.launcherFace})))
+                    seat:port.point, angle:digitalCordBankAngle(port.outward), launcherFace:port.launcherFace,
+                    dataRole:port.dataRole, dataEpoch:port.dataEpoch})))
         function digitalCordBankAngle(axis) {
             return axis?.x > .5 ? -90 : axis?.x < -.5 ? 90 : axis?.y > .5 ? 0 : 180;
         }
     }
     function opticalUsbPort() {
         const point = outputSocketPoint(opticalUsbC,opticalUsbC.width / 2,.7);
-        return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalOpen && opticalMotion.ready,
-            seat:point ?? Qt.point(-1,-1),angle:180};
+        return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalUsbExposed,
+            seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"rx", dataEpoch:opticalUsbEpoch};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
@@ -11628,7 +11640,33 @@ PanelWindow {
                 Row {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
                     height: 22; spacing: 6
-                    Item { width: parent.width-parent.spacing-38; height: parent.height }
+                    GohuText {
+                        width: Math.max(0, parent.width - (opticalUsbInbox.receipt ? 143 : 44))
+                        height: parent.height
+                        text: opticalUsbInbox.receipt ? opticalUsbInbox.notice + " / " + opticalUsbInbox.receipt.name
+                            + " / " + opticalUsbInbox.receipt.bytes + " B" : opticalUsbInbox.notice
+                        textFormat: Text.PlainText
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        font.pixelSize: 8
+                        color: Colors.cyan
+                    }
+                    ActionButton {
+                        objectName: "opticalUsbVerifyReceipt"
+                        visible: !!opticalUsbInbox.receipt
+                        width: 45; height: parent.height; label: "VERIFY"
+                        contentPadding: 2; labelPixelSize: 8
+                        Accessible.name: "Verify the received USB-C MP4 without seating or playing"
+                        onTriggered: opticalUsbInbox.verify()
+                    }
+                    ActionButton {
+                        objectName: "opticalUsbClearReceipt"
+                        visible: !!opticalUsbInbox.receipt
+                        width: 42; height: parent.height; label: "CLEAR"
+                        contentPadding: 2; labelPixelSize: 8
+                        Accessible.name: "Remove the private received USB-C copy"
+                        onTriggered: opticalUsbInbox.clear()
+                    }
                     ActionButton {
                         id: opticalDvdKey
                         objectName: "mediaDeckOpticalSeatDvd"

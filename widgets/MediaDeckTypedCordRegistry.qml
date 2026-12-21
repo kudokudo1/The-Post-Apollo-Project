@@ -2,6 +2,41 @@ import QtQuick
 import "MediaDeckTypedCordPolicy.js" as Policy
 
 QtObject {
+    id: bank
+    property var dataCables: ({})
+    property int dataSequence: 0
+    function publishDataPair(id, token, a, b, headA, headB) {
+        if (!id) return;
+        const previous = dataCables[id];
+        if (!a || !b || a === b) {
+            if (previous?.token !== token) return;
+            const next = Object.assign({},dataCables);
+            delete next[id];
+            dataCables = next;
+            return;
+        }
+        if (previous?.token === token && previous.a === a && previous.b === b) return;
+        dataCables = Object.assign({},dataCables,
+            {[id]:{token, a, b, headA, headB, generation:++dataSequence}});
+    }
+    readonly property var shelfOpticalPairs: {
+        const result = [];
+        for (const [id, entry] of Object.entries(dataCables)) {
+            const source = entry.a === "shelf:usb-c" && entry.b === "optical:usb-c"
+                ? seated(entry.a,"usb-c",entry.headA)
+                : entry.b === "shelf:usb-c" && entry.a === "optical:usb-c"
+                    ? seated(entry.b,"usb-c",entry.headB) : null;
+            const destination = source && (entry.a === "optical:usb-c" ? seated(entry.a,"usb-c",entry.headA)
+                : seated(entry.b,"usb-c",entry.headB));
+            if (!source || !destination || [entry.headA,entry.headB].includes(activeHead)
+                    || source.dataRole !== "tx" || destination.dataRole !== "rx"
+                    || !source.dataEpoch || !destination.dataEpoch) continue;
+            result.push(JSON.stringify([id,entry.generation,source.dataEpoch,destination.dataEpoch]));
+        }
+        return result;
+    }
+    readonly property string shelfOpticalLink: shelfOpticalPairs.length === 1 ? shelfOpticalPairs[0] : ""
+
     property var rows: []
     property var claims: ({})
     property string activeHead: ""

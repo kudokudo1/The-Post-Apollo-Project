@@ -18,6 +18,9 @@ Item {
     property bool contextualBackOwnsClose: false
     property Item contextualControlsHost: null
     readonly property bool useLocalTrayTools: contextualControlsHost?.localPopupActions === true
+    readonly property bool roundTrayActions: useLocalTrayTools && contextualControlsHost?.roundActionCaps === true
+    readonly property bool trayUsesBeamContextTools: useLocalTrayTools && contextualControlsHost?.beamContextTools === true
+    readonly property var contextualActionCaps: [soul, cube, prism]
     property bool trayRootSoulOpen: false
     readonly property bool contextualSoulOpen: useLocalTrayTools ? trayRootSoulOpen : soul.informationOpen
     function dismissContextSoul() {
@@ -312,14 +315,20 @@ Item {
             }
             SoulButton {
                 id: soul
-                parent: root.contextualControlsHost || header
+                parent: (root.roundTrayActions ? root.contextualControlsHost?.soulActionHost : null)
+                    || root.contextualControlsHost || header
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
                 objectName: "managedHeaderSoul"
                 visible: root.contextualControlsFit
-                width: root.enlargedPlasticKeys ? 42 : 32
-                height: root.enlargedPlasticKeys ? 40 : width
+                circularMoldedFace: root.roundTrayActions
+                matchMoldedHitShape: root.roundTrayActions
+                shadeRoundMoldedFace: root.roundTrayActions
+                roundMoldedRimGlow: root.roundTrayActions
+                deepRoundMoldedSocket: root.roundTrayActions
+                width: root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : 32
+                height: root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : width
                 contextId: root.widgetName
                 available: root.useLocalTrayTools ? root.trayToolAvailable("soul") : root.contextActive
                 informationEnabled: !root.useLocalTrayTools && !root.tesseractOpen && !root.prismOpen
@@ -336,10 +345,15 @@ Item {
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
                 objectName: "managedHeaderPrism"
-                visible: root.contextualControlsFit
-                width: root.enlargedPlasticKeys ? 42 : 34
-                height: root.enlargedPlasticKeys ? 40 : 32
-                available: root.useLocalTrayTools ? root.trayToolAvailable("prism") : root.contextActive
+                visible: root.contextualControlsFit && !root.trayUsesBeamContextTools
+                circularMoldedFace: root.roundTrayActions
+                matchMoldedHitShape: root.roundTrayActions
+                shadeRoundMoldedFace: root.roundTrayActions
+                roundMoldedRimGlow: root.roundTrayActions
+                deepRoundMoldedSocket: root.roundTrayActions
+                width: root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : 34
+                height: root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : 32
+                available: root.useLocalTrayTools ? !root.trayUsesBeamContextTools && root.trayToolAvailable("prism") : root.contextActive
                 selected: !root.useLocalTrayTools && root.prismOpen
                 onLeftClicked: {
                     if (root.useLocalTrayTools) { root.activateTrayTool("prism"); return; }
@@ -424,15 +438,21 @@ Item {
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial
                 moldedStateRimOnly: root.headerPlasticStateRimOnly
-                width: root.enlargedPlasticKeys ? 42 : implicitWidth
-                height: root.enlargedPlasticKeys ? 40 : width * 16 / 17
+                circularMoldedFace: root.roundTrayActions
+                matchMoldedHitShape: root.roundTrayActions
+                shadeRoundMoldedFace: root.roundTrayActions
+                roundMoldedRimGlow: root.roundTrayActions
+                deepRoundMoldedSocket: root.roundTrayActions
+                width: root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : implicitWidth
+                height: root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : width * 16 / 17
                 parent: root.contextualControlsHost || (root.statusHeaderOrder ? statusCubeHost
                     : (root.specialistHeaderOrder ? specialistCubeHost : standardCubeHost))
                 objectName: "managedHeaderCube"
+                visible: !root.trayUsesBeamContextTools
                 managementEnabled: !root.useLocalTrayTools
                 onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("tesseract")
                 selected: !root.useLocalTrayTools && root.tesseractOpen
-                available: root.useLocalTrayTools ? root.trayToolAvailable("tesseract") : root.contextActive
+                available: root.useLocalTrayTools ? !root.trayUsesBeamContextTools && root.trayToolAvailable("tesseract") : root.contextActive
                 onResizeStepRequested: delta => { if (!root.useLocalTrayTools) root.stepSize(delta); }
                 onMenuRequested: if (root.contextActive) {
                     if (root.useLocalTrayTools) { root.activateTrayTool("tesseract"); return; }

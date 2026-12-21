@@ -125,6 +125,7 @@ Item {
     }
     readonly property var responsiveAllocation: allocateResponsiveHeader(header.width, header.spacing, headerTitleReserve,
             (contextualControlsHost ? [close.width] : [cube.width, close.width]).concat(reload.visible ? [reload.width] : [],
+                closeLegend.visible ? [closeLegend.width] : [],
                 identitySlot.visible ? [identitySlot.width] : [],
                 extrasSlot.visible ? [extrasSlot.width] : [],
                 externalExtrasHost.visible ? [externalExtrasHost.width] : [],
@@ -288,6 +289,7 @@ Item {
                 visible: !titleSlot.visible
                 width: root.responsiveHeader ? (root.responsiveAllocation ? root.responsiveAllocation.titleWidth : 0)
                     : Math.max(0, header.width - close.width
+                    - (closeLegend.visible ? closeLegend.width + header.spacing : 0)
                     - (root.contextualControlsHost ? 0 : soul.width + prism.width + cube.width)
                     - (reload.visible ? reload.width + header.spacing : 0)
                     - (identitySlot.visible ? identitySlot.width + header.spacing : 0)
@@ -461,9 +463,41 @@ Item {
                     root.tesseractOpen = !root.tesseractOpen;
                 }
             }
+            // Fixed artwork on the surrounding header, not on the moving key.
+            Item {
+                id: closeLegend
+                objectName: "managedHeaderCloseLegend"
+                visible: root.headerPlasticMaterial?.closeLegendOnChassis === true
+                width: visible ? 23 : 0
+                height: close.height
+                enabled: false
+                component EngravedCross: GohuText {
+                    anchors.fill: parent
+                    text: close.label
+                    font.pixelSize: close.labelPixelSize
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    transform: Translate { y: close.labelCenterOffsetY }
+                }
+                EngravedCross {
+                    anchors.verticalCenterOffset: 1
+                    color: root.headerPlasticMaterial?.highlight ?? "transparent"
+                    opacity: .64
+                    topPadding: 2
+                }
+                EngravedCross {
+                    color: Qt.darker(root.headerPlasticMaterial?.recess ?? "#111018", 1.35)
+                    bottomPadding: 3
+                }
+                EngravedCross {
+                    color: Qt.lighter(root.headerPlasticMaterial?.recess ?? "#111018", 1.48)
+                }
+            }
             CrossCloseButton {
                 washSafePerimeter: root.washSafePerimeter || root.closeBlackBacking
                 id: close
+                showLabel: !closeLegend.visible
                 useStandardActionFace: root.closeBlackBacking
                 interiorGlowEnabled: root.interiorGlowEnabled
                 plasticMaterial: root.headerPlasticMaterial

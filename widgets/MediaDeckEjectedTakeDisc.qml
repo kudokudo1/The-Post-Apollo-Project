@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "../components/MediaFormatArtwork.js" as MediaFormats
+import "MediaDeckOpticalDropGeometry.js" as DiscGeometry
 
 // One passive, session-only desktop object. The source is only a reference:
 // no FileView, playback action, file operation, or export is attached to it.
@@ -379,14 +380,20 @@ PanelWindow {
             id: discGrip
             enabled: layer.pilePickable || pressed
             property bool draggedDisc: false
+            property point pressPoint
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            drag.target: token
-            drag.axis: Drag.XAndYAxis
-            drag.minimumX: 0
-            drag.maximumX: Math.max(0,layer.width-token.width)
-            drag.minimumY: 0
-            drag.maximumY: Math.max(0,layer.height-token.height)
+            // One projection controls both visible position and drop admission.
+            // MouseArea.drag.target adds a threshold-dependent smoothing offset,
+            // which makes the painted hole disagree with the calibrated grab.
+            preventStealing: true
+            function moveDisc(point) {
+                const center=DiscGeometry.carriedCenter(point,layer.discGrabOffset,
+                    Qt.rect(0,0,token.width,token.height),layer.parkedOutput);
+                if (!center) return;
+                token.x=center.x-token.width/2;
+                token.y=center.y-token.height/2;
+            }
             hoverEnabled: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
@@ -394,6 +401,7 @@ PanelWindow {
                 discFall.stop(); discSlide.stop();
                 layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
+                    pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
                     draggedDisc=false;
                 }
@@ -401,15 +409,21 @@ PanelWindow {
             onPositionChanged: mouse => {
                 if (!(pressedButtons & Qt.LeftButton)) return;
                 const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
-                draggedDisc=draggedDisc || drag.active;
+                const limit=Math.max(9,Qt.styleHints?.startDragDistance ?? 9);
+                draggedDisc=draggedDisc || Math.hypot(point.x-pressPoint.x,point.y-pressPoint.y)>=limit;
                 if (draggedDisc) {
+                    moveDisc(point);
                     layer.ejectPile="";
                     layer.discMoved(layer.disc,point);
                 }
             }
             onReleased: mouse => {
                 if (mouse.button !== Qt.LeftButton) return;
-                if (draggedDisc) layer.discReleased(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));
+                if (draggedDisc) {
+                    const point=mapToItem(layer.contentItem,mouse.x,mouse.y);
+                    moveDisc(point);
+                    layer.discReleased(layer.disc,point);
+                }
                 draggedDisc=false;
             }
             onCanceled: {

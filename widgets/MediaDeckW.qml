@@ -9689,6 +9689,10 @@ PanelWindow {
             opacity: savedTakeHub ? (reelTakeScreen.item?.closeStackPending ? Math.min(1,takeReel.domeRise*2.1) : 1)
                 : joinCover.running ? 1-takeReel.faceSplit : 1
             transform: [
+                Scale {
+                    origin.y: reelHubFeedback.height/2
+                    yScale: reelHubFeedback.savedTakeHub ? reelTakeScreen.item.carrierProjection : 1
+                },
                 Rotation {
                     origin.x: reelHubFeedback.width/2
                     origin.y: reelTakeScreen.item?.hingeY ?? 0
@@ -9733,7 +9737,7 @@ PanelWindow {
             }
             onHubFaceOffsetChanged: requestPaint()
             readonly property color rimInk: reelHubLight.ink
-            visible: takeReel.visible
+            visible: takeReel.visible && (!savedTakeHub || !deck.px7TapeRackView)
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onHubDownChanged: requestPaint()
@@ -10510,9 +10514,9 @@ PanelWindow {
                         // Add the emitted halo outside the lens clip; the
                         // sharp letters remain underneath the glass.
                         lensLabels(ctx,center,radius,true);
-                        // Cut this Canvas only: show the real stationary hub
-                        // underneath while the discs slide under the lip.
-                        cutHub(ctx,center);
+                        // The reel cap owns its clearance. The separate
+                        // reverse cap sits under the intact transmissive glass.
+                        if (!deck.px7TapeRackView) cutHub(ctx,center);
                     }
                 }
                 // The old flat projection makes an upright glass lid
@@ -10653,11 +10657,38 @@ PanelWindow {
                         border.color: Colors.cyan
                         radius: 3
                     }
+                    Rectangle {
+                        objectName: "mediaDeckPx7TapeCarrierCap"
+                        anchors.centerIn: parent
+                        width: parent.width*.14
+                        height: parent.height*.083
+                        radius: height*.4
+                        color: "#342b40"
+                        border.color: "#726780"
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            anchors.bottomMargin: takeMenu.menuHubPressed ? 1 : 2
+                            radius: parent.radius-1
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: takeMenu.menuHubPressed ? "#70657f" : "#a293b0" }
+                                GradientStop { position: 1; color: "#50465f" }
+                            }
+                        }
+                        Rectangle {
+                            width: parent.width*.37
+                            height: 1
+                            anchors.centerIn: parent
+                            radius: .5
+                            color: "#d9b498"
+                        }
+                    }
                     ListView {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height*.415
+                        y: parent.height*.559
                         width: parent.width*.63
-                        height: parent.height*.143
+                        height: parent.height*.069
+                        visible: !deck.px7PlaylistMessage
                         clip: true
                         model: deck.px7PlaylistRows
                         delegate: Text {
@@ -10674,7 +10705,7 @@ PanelWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height*.561
                         width: parent.width*.68
-                        visible: !!tapeRack.selected
+                        visible: !!tapeRack.selected && (!!deck.px7PlaylistMessage || deck.px7PlaylistRows.length===0)
                         text: deck.px7PlaylistMessage || (deck.px7PlaylistRows.length>0 ? "" : "DROP A SAVED WAV")
                         color: Colors.cyan
                         horizontalAlignment: Text.AlignHCenter

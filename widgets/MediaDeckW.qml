@@ -13105,7 +13105,8 @@ PanelWindow {
         id: closeTopTabArt
         Item {
             id: tab
-            readonly property Item action: parent?.action ?? null
+            readonly property bool actionHovered: !!parent?.actionHovered
+            readonly property bool actionPressed: !!parent?.actionPressed
             Item {
                 width: tab.height
                 height: tab.width
@@ -13114,8 +13115,8 @@ PanelWindow {
                 Item {
                     id: openerState
                     anchors.fill: parent
-                    readonly property bool pressed: !!tab.action?.pressed
-                    readonly property bool containsMouse: !!tab.action?.hovered
+                    readonly property bool pressed: tab.actionPressed
+                    readonly property bool containsMouse: tab.actionHovered
                     readonly property bool capInset: pressed
                 }
                 SidecarOpenerCap {

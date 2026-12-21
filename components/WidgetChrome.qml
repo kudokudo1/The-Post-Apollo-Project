@@ -510,6 +510,8 @@ Item {
             width: close.width
             height: close.height + 4
             readonly property Item action: close
+            readonly property bool actionHovered: closeLegend.powerHovered
+            readonly property bool actionPressed: closeLegend.powerPressed
             sourceComponent: root.closeTopOpenerArt
         },
         // Fixed artwork on the surrounding header, not on the moving key.
@@ -521,10 +523,13 @@ Item {
             y: root.closeCapTop + root.closeTopShift + close.height + (root.closeTopOpenerArt ? 9 : 1)
             width: visible ? 23 : 0
             height: 22
-            enabled: false
-            Accessible.ignored: true
+            readonly property bool interactiveLegend: !!root.closeTopOpenerArt
+                && root.headerPlasticMaterial?.closeTopPowerInk === true
+            readonly property bool powerPressed: close.pressed || legendPointer.pressed
+            readonly property bool powerHovered: close.hovered || legendPointer.containsMouse
             readonly property bool powerLit: root.headerPlasticMaterial?.closeTopPowerInk === true
-                && close.available && (close.hovered || close.pressed)
+                && close.available && (powerHovered || powerPressed)
+            Accessible.ignored: true // The real Close control already owns keyboard/accessibility.
             component EngravedCross: GohuText {
                 anchors.fill: parent
                 text: close.label
@@ -568,7 +573,18 @@ Item {
             EngravedCross {
                 objectName: "managedHeaderClosePowerInk"
                 visible: closeLegend.powerLit
-                color: close.pressed ? Colors.black : Colors.red
+                color: closeLegend.powerPressed ? Colors.black : Colors.red
+            }
+            MouseArea {
+                id: legendPointer
+                objectName: "managedHeaderCloseLegendPointer"
+                anchors.fill: parent
+                enabled: closeLegend.visible && closeLegend.interactiveLegend && close.available
+                hoverEnabled: enabled
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton
+                onPressed: root.closePointerPressDispatched()
+                onClicked: close.closeRequested()
             }
         },
         Rectangle {

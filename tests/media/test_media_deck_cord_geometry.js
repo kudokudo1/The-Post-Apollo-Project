@@ -299,3 +299,24 @@ test("rounds downward socket bends at short and reversed pulls without changing 
     const straight=solve(p(550,430),p(0,1),p(550,565),p(0,-1));
     assert.equal(context.roundMiddleCrest(straight,screen.width,screen.height), straight);
 });
+
+test("a coaxially reversed cardinal neck turns beside its own plug", () => {
+    for (const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const neck = p(x,y), ortho = p(-y,x);
+        for (const reach of [12,48,115,350]) {
+            const a=p(520,360), b=p(a.x-reach*x,a.y-reach*y);
+            const route=solve(a,neck,b,neck,0);
+            const center=p((a.x+b.x)/2,(a.y+b.y)/2);
+            const bow=minus(route.mid,center);
+            assert.ok(Math.abs(bow.x*ortho.x+bow.y*ortho.y)>1,
+                "reserve a lateral shoulder, not a collinear retrace");
+            near(normalize(minus(route.c0,a)),neck);
+            near(normalize(minus(route.c3,b)),neck);
+            near(minus(route.mid,route.c1),minus(route.c2,route.mid));
+            const reversed=solve(b,neck,a,neck,0);
+            segments(route).forEach((point,i)=>near(point,segments(reversed)[6-i]));
+            const almost=solve(a,neck,p(b.x+ortho.x*.05,b.y+ortho.y*.05),neck,0);
+            near(route.mid,almost.mid,.1);
+        }
+    }
+});

@@ -56,7 +56,18 @@ function solve(a, aOut, b, bOut, tension = 0) {
     // Perpendicular bow keeps the center progressing along the chord.
     const lift = Math.min(33, distance * 0.19);
     const gravity = Math.min(13, Math.abs(dx) * 0.058, distance * 0.11);
-    const rawBow = (dot(u, normal) + dot(v, normal)) * lift * 0.7 + normal.y * gravity;
+    let rawBow = (dot(u, normal) + dot(v, normal)) * lift * 0.7 + normal.y * gravity;
+    // With a reversed cardinal exit, the chord and both neck handles
+    // can be collinear. A cubic would trace back over its own throat.
+    // Seed a shallow lateral turn only where existing natural bow is too
+    // small. Reverse endpoint order flips the normal and sign together.
+    const reversal = smoothUnit((Math.max(-dot(u,axis),dot(v,axis))-.88)/.12);
+    const vertical = Math.abs(axis.y) > Math.abs(axis.x);
+    const cardinal = smoothUnit((Math.max(Math.abs(axis.x),Math.abs(axis.y))-.94)/.06);
+    const handed = vertical ? Math.sign(normal.x) : Math.sign(normal.y);
+    const clearance = Math.min(12,distance*.17);
+    rawBow += handed * reversal * cardinal * clearance
+        * (1-smoothUnit(Math.abs(rawBow)/Math.max(.001,clearance)));
     const bound = Math.min(45, distance * 0.32);
     const stiffness = Math.max(0, Math.min(1, tension));
     const bow = Math.max(-bound, Math.min(bound, rawBow)) * (1-.82*stiffness);

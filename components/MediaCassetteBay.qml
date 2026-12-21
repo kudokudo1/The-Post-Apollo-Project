@@ -14,6 +14,9 @@ Item {
     readonly property bool loaded: !!media
     readonly property bool playbackActive: media?.playing === true
     property bool insetFromLeft: false
+    property bool flatPane: false
+    property real flatPaneWidth: 0
+    property string lidName: "cassette"
     // Local Y of the host recess’s rear edge, or -1 for the standalone tray.
     property real rearEdgeY: -1
     property bool lidOpen: false
@@ -23,6 +26,7 @@ Item {
     readonly property real fitScale: Math.max(0, Math.min(width / 280, height / 165))
     readonly property alias transportItem: transport
     readonly property alias doorItem: door
+    readonly property bool lidPressed: flatPane ? flatLatch.pressed : latch.pressed
     readonly property alias cassetteItem: cassetteLoader.item
     readonly property real mechanismRight: plane.x + (plane.width * (1 - fitScale) / 2) + (rearEdgeY >= 0 ? 254 : 262) * fitScale
     implicitWidth: 280
@@ -47,8 +51,8 @@ Item {
         // Position the entire scaled mechanism inside the left wall. Leave
         // clearance for the perspective expansion of the outward-swinging lid.
         readonly property real spareWidth: Math.max(0, bay.width - width * scale)
-        x: bay.insetFromLeft
-            ? Math.min(bay.rearEdgeY >= 0 ? 4 : 10, spareWidth / 2) - width * (1 - scale) / 2
+        x: bay.flatPane ? (bay.width - width) / 2 + 10 * scale
+            : bay.insetFromLeft ? Math.min(bay.rearEdgeY >= 0 ? 4 : 10, spareWidth / 2) - width * (1 - scale) / 2
             : (bay.width - width) / 2
         scale: bay.fitScale
 
@@ -75,7 +79,9 @@ Item {
                     + " L " + x1 + " " + (y1 + c) + " Z ";
             }
             readonly property string outerContour: chamfer(leftEdge, topEdge, rightEdge, bottomEdge, 7)
-            readonly property string windowContour: chamfer(15, door.hingeY, 245, 151, 4)
+            readonly property string windowContour: bay.flatPane
+                ? chamfer(8, door.hingeY, 252, 155, 3)
+                : chamfer(15, door.hingeY, 245, 151, 4)
 
             ShapePath {
                 fillRule: ShapePath.OddEvenFill
@@ -108,7 +114,7 @@ Item {
                     GradientStop { position: 1; color: Qt.alpha(Qt.tint(bay.recess, Qt.alpha(bay.highlight, 0.17)), 0.89) }
                 }
                 PathSvg {
-                    path: moldedSurround.chamfer(7.6, moldedSurround.topEdge + 0.7,
+                    path: bay.flatPane ? "" : moldedSurround.chamfer(7.6, moldedSurround.topEdge + 0.7,
                         252.4, moldedSurround.bottomEdge - 0.8, 6.4)
                         + moldedSurround.windowContour
                 }
@@ -116,7 +122,7 @@ Item {
             ShapePath {
                 fillColor: "transparent"
                 strokeWidth: 1.1
-                strokeColor: Qt.alpha(Qt.darker(bay.recess, 1.8), 0.82)
+                strokeColor: Qt.alpha(Qt.darker(bay.recess, 1.8), bay.flatPane ? 0.38 : 0.82)
                 PathSvg { path: moldedSurround.windowContour }
             }
 
@@ -124,7 +130,7 @@ Item {
             ShapePath {
                 fillColor: "transparent"
                 strokeWidth: 0.8
-                strokeColor: Qt.alpha(bay.highlight, 0.66)
+                strokeColor: Qt.alpha(bay.highlight, bay.flatPane ? 0.28 : 0.66)
                 startX: 14; startY: moldedSurround.topEdge + 1.2
                 PathLine { x: 246; y: moldedSurround.topEdge + 1.2 }
                 PathLine { x: 252.7; y: moldedSurround.topEdge + 8 }
@@ -143,6 +149,7 @@ Item {
         Loader {
             id: cassetteLoader
             objectName: "mediaCassetteSeatedArtwork"
+            opacity: bay.flatPane && bay.lidClosed ? 0.34 : 1
             anchors.fill: parent
             active: bay.loaded && bay.visible
             sourceComponent: MediaCassetteArtwork {
@@ -183,6 +190,8 @@ Item {
             anchors.fill: parent
             angle: bay.lidAngle
             fittedToCassette: bay.rearEdgeY >= 0
+            flatPane: bay.flatPane
+            flatPaneWidth: bay.flatPaneWidth > 0 && bay.fitScale > 0 ? bay.flatPaneWidth / bay.fitScale : 244
             hingeY: bay.rearEdgeY < 0 || bay.fitScale <= 0 ? 9
                 : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.fitScale) / 2) / bay.fitScale
             plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink
@@ -190,14 +199,15 @@ Item {
 
         MouseArea {
             id: latch
-            objectName: "mediaCassetteLidLatch"
+            objectName: bay.flatPane ? "" : "mediaCassetteLidLatch"
             anchors.fill: parent
-            enabled: bay.visible && !bay.playbackActive
+            visible: !bay.flatPane
+            enabled: visible && !bay.playbackActive
             acceptedButtons: Qt.LeftButton
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             activeFocusOnTab: enabled
             Accessible.role: Accessible.Button
-            Accessible.name: bay.lidOpen ? "Close cassette lid" : "Open cassette lid"
+            Accessible.name: (bay.lidOpen ? "Close " : "Open ") + bay.lidName + " lid"
             Accessible.checkable: true
             Accessible.checked: bay.lidOpen
             Accessible.onPressAction: bay.toggleLid()
@@ -206,4 +216,29 @@ Item {
             Keys.onSpacePressed: event => { if (!event.isAutoRepeat) bay.toggleLid() }
         }
     }
+
+    // The display cover is broader than the internal mechanism. Give its
+    // actual bay footprint a latch, not just the scaled transport plate.
+    MouseArea {
+        id: flatLatch
+        objectName: bay.flatPane ? "mediaCassetteLidLatch" : ""
+        x: (bay.width - bay.flatPaneWidth) / 2
+        y: bay.rearEdgeY
+        width: bay.flatPaneWidth
+        height: Math.max(0, door.lidFace.height * bay.fitScale)
+        visible: bay.flatPane
+        enabled: visible && !bay.playbackActive
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        activeFocusOnTab: enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: (bay.lidOpen ? "Close " : "Open ") + bay.lidName + " lid"
+        Accessible.checkable: true
+        Accessible.checked: bay.lidOpen
+        Accessible.onPressAction: bay.toggleLid()
+        onClicked: bay.toggleLid()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) bay.toggleLid() }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) bay.toggleLid() }
+    }
+
 }

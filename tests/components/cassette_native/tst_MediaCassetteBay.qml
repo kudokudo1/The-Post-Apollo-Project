@@ -18,6 +18,32 @@ Item {
             bay.lidOpen = false
             tryCompare(bay, "lidClosed", true)
         }
+        function test_flat_pane_fills_its_slot_without_stretching_the_mechanism() {
+            bay.width = 280;
+            bay.height = 165;
+            bay.rearEdgeY = 9;
+            bay.flatPane = true;
+            bay.flatPaneWidth = 370;
+            const face = bay.doorItem.lidFace;
+            compare(bay.fitScale, 1);
+            compare(face.width, 370);
+            verify(bay.doorItem.paneAperture.width > 340);
+            verify(bay.doorItem.paneAperture.width < face.width);
+            verify(bay.doorItem.panePaintItem.visible);
+            const hinge = face.mapToItem(bay, face.width / 2, 0);
+            verify(bay.toggleLid());
+            tryCompare(bay, "lidAngle", 112);
+            verify(!bay.doorItem.panePaintItem.visible);
+            const raisedHinge = face.mapToItem(bay, face.width / 2, 0);
+            fuzzyCompare(raisedHinge.x, hinge.x, 0.1);
+            fuzzyCompare(raisedHinge.y, hinge.y, 0.1);
+            verify(bay.toggleLid());
+            tryCompare(bay, "lidClosed", true);
+            bay.flatPane = false;
+            bay.flatPaneWidth = 0;
+            bay.rearEdgeY = -1;
+        }
+
         function test_empty_hinge_and_geometry() {
             verify(!bay.loaded)
             verify(!bay.cassetteItem)

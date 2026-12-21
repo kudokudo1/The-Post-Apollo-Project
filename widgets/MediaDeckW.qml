@@ -10609,17 +10609,24 @@ PanelWindow {
                 Loader {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
-                    readonly property real bayGap: 12
-                    readonly property real laneWidth: Math.max(0, (parent.width + 24 - bayGap) / 2)
+                    readonly property real bayGap: 16
+                    // Use the flat pocket up to its narrow sidewalls. The
+                    // glass is independent of the real, unstretched tape
+                    // geometry beneath it.
+                    readonly property real paneOverhang: 10
+                    readonly property real laneWidth: Math.max(0,
+                        (parent.width + 2 * paneOverhang - bayGap) / 2)
                     readonly property real cassetteRearEdge: cassetteSection.inner - cassetteSection.topInset - y
-                    x: -12 + (laneWidth - width) / 2
+                    x: -paneOverhang + (laneWidth - width) / 2
                     y: -14
-                    width: Math.min(laneWidth, height * 280 / 165 + 8)
+                    width: laneWidth
                     height: parent.height + 28
                     active: deck.menuOpen
                     visible: active
                     sourceComponent: MediaCassetteBay {
-                        insetFromLeft: true
+                        flatPane: true
+                        flatPaneWidth: loadedMp3Cassette.laneWidth
+                        lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         media: deck.cassetteView
                         plastic: deck.housingMaterial.base
@@ -10639,7 +10646,7 @@ PanelWindow {
                     height: loadedMp3Cassette.height
                     visible: loadedMp3Cassette.visible
                     rearEdgeY: loadedMp3Cassette.cassetteRearEdge
-                    insetFromLeft: true
+                    flatPaneWidth: loadedMp3Cassette.laneWidth
                     material: deck.housingMaterial
                     ink: Colors.cyan
                     pickerPending: tapeBPicker.pending

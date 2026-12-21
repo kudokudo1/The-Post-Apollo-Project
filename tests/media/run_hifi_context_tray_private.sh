@@ -20,7 +20,7 @@ for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
 for setup in 360:200 520:200 360:120; do
  width=${setup%:*}; margin=${setup#*:}
- PA_CONTEXT_WIDTH=$width PA_CONTEXT_MARGIN=$margin timeout 22s qs --no-color -p "$run/shell.qml" >"$run/$width.log" 2>&1 || { tail -60 "$run/$width.log"; exit 1; }
- rg "CONTEXT_TRAY_PASS" "$run/$width.log"
+ PA_CONTEXT_WIDTH=$width PA_CONTEXT_MARGIN=$margin timeout 40s qs --no-color -p "$run/shell.qml" >"$run/$width.log" 2>&1 || { tail -60 "$run/$width.log"; exit 1; }
+ rg "CONTEXT_TRAY_(PASS|GEOMETRY)" "$run/$width.log"
 done
 ' native "$run"

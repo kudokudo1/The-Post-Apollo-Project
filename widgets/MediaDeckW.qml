@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
 import QtQuick.Window
 import Quickshell
@@ -249,6 +250,7 @@ PanelWindow {
     function dismissHifiScreenOrMenus() {
         if (libraryFolders.opened) return libraryFolders.back();
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
+        if (contextTrayCompassOpen || contextTrayCanBack) { contextTrayBack(); return true; }
         if (deckFrame.dismissMenus()) return true;
         if (opticalOpen) { opticalOpen = false; return true; }
         if (rightSidePanelOpen) { rightSidePanelOpen = false; return true; }
@@ -2840,17 +2842,28 @@ PanelWindow {
         if (!menuOpen || !contextTrayMotion.ready) return;
         contextTrayCompassOpen = false;
         if (tool === "source") cycleContextTraySource();
-        else deckFrame.managedChrome.item?.openTrayTool(tool);
+        else {
+            const next = contextTraySources.indexOf(tool.toUpperCase());
+            if (next >= 3) setContextTraySource(next);
+        }
     }
-    // This is the user's session choice, not the current effective display:
-    // context menus still temporarily take precedence over either source.
-    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C"]
+    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C", "SOUL", "TESSERACT", "PRISM"]
     property int contextTraySourceIndex: 0
+    property int contextTrayLastSignalIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
     readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
+    function setContextTraySource(index) {
+        const chrome = deckFrame.managedChrome.item;
+        if (!menuOpen || !contextTrayMotion.ready || !chrome || index < 0 || index >= contextTraySources.length)
+            return;
+        contextTrayManualOpen = true;
+        chrome.closeContextMenus();
+        contextTraySourceIndex = index;
+        if (index < 3) contextTrayLastSignalIndex = index;
+        else chrome.openTrayTool(contextTraySource.toLowerCase());
+    }
     function cycleContextTraySource() {
-        if (menuOpen && contextTrayMotion.ready)
-            contextTraySourceIndex = (contextTraySourceIndex + 1) % contextTraySources.length;
+        setContextTraySource((contextTraySourceIndex + 1) % contextTraySources.length);
     }
     property bool contextTrayDetached: false
     property bool contextTrayNativeRequested: false
@@ -2877,26 +2890,28 @@ PanelWindow {
     readonly property int contextSwitchCapHeight: Math.floor(42 * contextSwitchScale)
     readonly property bool contextSwitchRailFits: contextSwitchCtlHeight >= 16 && contextSwitchCapHeight >= 22
     readonly property int contextSwitchRailHeight: contextSwitchCtlHeight + 3 * (contextSwitchGap + contextSwitchCapHeight)
+    readonly property int contextSwitchRailTop: Math.max(contextSwitchInset,
+        Math.floor(contextTrayShellHeight - contextSwitchInset - contextSwitchRailHeight))
     function contextSwitchY(index) {
         const trayY = contextNativeOwner ? contextNativeOwner.faceTop : contextTray.y;
         const offset = index < 0 ? 0
             : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
-        return trayY + contextSwitchInset + offset;
+        return trayY + contextSwitchRailTop + offset;
     }
     readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready) return;
         if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
         if (!contextTrayCanBack) return;
-        // The root page closes to neutral; CTL alone folds the tray.
-        if (!deckFrame.managedChrome.item?.currentContextMenu?.trayChildSurface)
-            contextTrayManualOpen = true;
+        const chrome = deckFrame.managedChrome.item;
         deckFrame.dismissMenus();
+        if (!chrome?.contextualMenuOpen && contextTraySourceIndex >= 3)
+            setContextTraySource(contextTrayLastSignalIndex);
     }
     function toggleContextSoulShortcut() {
         if (!menuOpen) return;
         if (contextTrayMotion.ready) {
-            deckFrame.managedChrome.item?.toggleContextSoul();
+            setContextTraySource(contextTraySource === "SOUL" ? contextTrayLastSignalIndex : 3);
             return;
         }
         contextTrayManualOpen = true;
@@ -2950,7 +2965,9 @@ PanelWindow {
         onReadyChanged: if (ready) {
             if (deck.contextSoulShortcutQueued) {
                 deck.contextSoulShortcutQueued = false;
-                Qt.callLater(() => deckFrame.managedChrome.item?.toggleContextSoul());
+                Qt.callLater(() => deck.setContextTraySource(3));
+            } else if (deck.contextTraySourceIndex >= 3) {
+                Qt.callLater(() => deck.setContextTraySource(deck.contextTraySourceIndex));
             }
             if (deck.contextTrayDetachQueued) {
                 deck.contextTrayDetachQueued = false;
@@ -3086,9 +3103,6 @@ PanelWindow {
             height: !deck.contextTrayDetached && contextSourceKey.interactive ? contextSourceKey.height : 0
             intersection: Intersection.Combine
         }
-        ContextRootModeHit { key: contextRootSoul }
-        ContextRootModeHit { key: contextRootTesseract }
-        ContextRootModeHit { key: contextRootPrism }
         ContextRoundActionHit { index: 0 }
         ContextRoundActionHit { index: 1 }
         ContextRoundActionHit { index: 2 }
@@ -4952,10 +4966,7 @@ PanelWindow {
                 [deck.nativeSidecarDockRect(contextTray.x,contextTray.y,contextTray.width,contextTray.height)])
             moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
-            initialPlacementRegion: Qt.rect(leftBand - deck.sideKeyOverhang, moveGrip.y,
-                moveGrip.x + moveGrip.width - (leftBand - deck.sideKeyOverhang),
-                Math.max(moveGrip.height, faceTop + deck.contextSwitchInset
-                    + deck.contextSwitchRailHeight - moveGrip.y))
+            initialPlacementRegion: moveGrip
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey].map(
                 item => item.enabled && item.parent === shadowHost
                     ? Qt.rect(item.x,item.y,deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
@@ -10268,21 +10279,6 @@ PanelWindow {
         }
     }
 
-    component TrayRootModeCap: ActionButton {
-        required property string mode
-        required property color modeInk
-        height: 22
-        available: contextRootModes.ready
-        acceptedButtons: Qt.LeftButton
-        plasticMaterial: deck.plasticMaterial
-        idleContentGlowColor: modeInk
-        accentColor: modeInk
-        labelPixelSize: 7
-        contentPadding: 2
-        Accessible.role: Accessible.Button
-        Accessible.name: "Open root " + label + " mode"
-        onTriggered: deck.chooseContextTrayRoot(mode)
-    }
     component ContextRoundActionBand: Region {
         required property Item key
         required property real from
@@ -10308,15 +10304,6 @@ PanelWindow {
         ContextRoundActionBand { key: actionHit.cap; from: .30; until: .70 }
         ContextRoundActionBand { key: actionHit.cap; from: .70; until: .85 }
         ContextRoundActionBand { key: actionHit.cap; from: .85; until: .97 }
-    }
-    component ContextRootModeHit: Region {
-        required property Item key
-        readonly property bool active: key.available && !deck.contextTrayDetached
-        x: contextTray.x + contextRootModes.x + key.x
-        y: contextTray.y + contextRootModes.y + key.y
-        width: active ? key.width : 0
-        height: active ? key.height : 0
-        intersection: Intersection.Combine
     }
     component ContextNavHit: Region {
         required property int index
@@ -10416,38 +10403,11 @@ PanelWindow {
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
             x: 8; y: 4
-            width: Math.max(0, Math.min(120, contextRootModes.x - x - 8)); height: 19
+            width: Math.max(0, Math.min(120, parent.width - x - 8)); height: 19
             text: "CONTROL TRAY"
             color: Colors.cyan
             font.pixelSize: 11
             elide: Text.ElideRight
-        }
-        // Dedicated root Mode controls stay physically above the glass.
-        // The lower contextual caps still operate on the deepest pane.
-        Row {
-            id: contextRootModes
-            objectName: "mediaDeckContextTrayRootModes"
-            parent: contextTrayChassis
-            x: parent.width - width - 8
-            y: 2
-            spacing: 4
-            readonly property bool ready: deck.menuOpen && contextTrayMotion.ready
-                && !!deckFrame.managedChrome.item
-            TrayRootModeCap {
-                id: contextRootSoul
-                objectName: "mediaDeckContextTrayRootSoul"
-                mode: "soul"; label: "SOUL"; width: 29; modeInk: Colors.yellow
-            }
-            TrayRootModeCap {
-                id: contextRootTesseract
-                objectName: "mediaDeckContextTrayRootTesseract"
-                mode: "tesseract"; label: "TESSERACT"; width: 49; modeInk: Colors.magenta
-            }
-            TrayRootModeCap {
-                id: contextRootPrism
-                objectName: "mediaDeckContextTrayRootPrism"
-                mode: "prism"; label: "PRISM"; width: 34; modeInk: Colors.cyan
-            }
         }
         ActionButton {
             id: contextSourceKey
@@ -10458,9 +10418,10 @@ PanelWindow {
                 return left >= contextTrayNav.centeredKeyGapLeft
                     && left + width <= contextTrayNav.centeredKeyGapRight;
             }
-            readonly property int reservedDepth: betweenControls ? 0 : height + 4
+            readonly property int reservedDepth: betweenControls ? 0 : height + 8
             x: Math.round((parent.width - width) / 2)
-            y: betweenControls ? contextTrayNav.y + 44 : contextTrayNav.y + contextTrayNav.height + 4
+            y: betweenControls ? contextTrayNav.y + 48
+                : Math.max(contextTrayNav.y + contextTrayNav.height + 8, parent.height - 79)
             width: 36; height: width
             showLabel: false
             contentPadding: 2
@@ -10471,17 +10432,29 @@ PanelWindow {
             acceptedButtons: Qt.LeftButton
             Accessible.role: Accessible.Button
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
-                ? "Hi-Fi linked display." : deck.contextTraySource + " input, no signal.")
+                ? "Hi-Fi linked display." : deck.contextTrayNoSignal
+                    ? deck.contextTraySource + " input, no signal." : deck.contextTraySource + " tool.")
             Accessible.description: "Switch to the next source"
             Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
             Keys.onReturnPressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
             Keys.onSpacePressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
             onTriggered: deck.cycleContextTraySource()
+            Image {
+                objectName: "mediaDeckContextSourceRootIcon"
+                width: 21; height: 21
+                anchors.centerIn: parent
+                visible: deck.contextTraySource === "SOUL" || deck.contextTraySource === "TESSERACT"
+                source: deck.contextTraySource === "SOUL"
+                    ? "../assets/prism/soul-kudo-compact.svg"
+                    : "../assets/resize/cube-v14a.svg"
+                fillMode: Image.PreserveAspectFit
+            }
             Canvas {
                 width: 15; height: 15
                 scale: 1.4
                 anchors.centerIn: parent
                 readonly property string sourceMode: deck.contextTraySource
+                visible: sourceMode !== "SOUL" && sourceMode !== "TESSERACT"
                 readonly property color ink: contextSourceKey.foregroundColor
                 onSourceModeChanged: requestPaint()
                 onInkChanged: requestPaint()
@@ -10494,7 +10467,11 @@ PanelWindow {
                     ctx.lineJoin = "round";
                     ctx.lineCap = "round";
                     ctx.beginPath();
-                    if (sourceMode === "HDMI") {
+                    if (sourceMode === "PRISM") {
+                        TrayPrismArtwork.paint(ctx, width, height, width, height, 0, .68,
+                            contextTrayNav.prismPalette, .86, false, true);
+                        return;
+                    } else if (sourceMode === "HDMI") {
                         ctx.moveTo(1.6,4.7); ctx.lineTo(13.4,4.7);
                         ctx.lineTo(13.4,9.0); ctx.lineTo(10.9,11.0);
                         ctx.lineTo(4.1,11.0); ctx.lineTo(1.6,9.0); ctx.closePath();
@@ -10519,7 +10496,7 @@ PanelWindow {
             x: deck.contextTrayGlassSideMargin
             y: 25
             width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
-            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(116,contextSelectorRow.height+86) - contextSourceKey.reservedDepth))
+            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(139,contextSelectorRow.height+109) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14
             fillColor: Colors.dark
@@ -10549,7 +10526,7 @@ PanelWindow {
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
                 objectName: "mediaDeckContextTrayIdleLabel"
-                text: deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "SOUL / TESSERACT / PRISM"
+                text: deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
@@ -10590,8 +10567,8 @@ PanelWindow {
             x: Math.round((contextTrayChassis.width - width) / 2)
             y: contextTrayGlass.y + contextTrayGlass.height + 5
             width: Math.max(0, Math.min(218 + sizeLane, contextTrayChassis.width - 18))
-            height: Math.max(0, Math.min(105, contextTrayChassis.height - y - contextSelectorRow.height - 10 - contextSourceKey.reservedDepth))
-            visible: width >= 143 + sizeLane && height >= 74
+            height: Math.max(0, Math.min(113, contextTrayChassis.height - y - contextSelectorRow.height - 10 - contextSourceKey.reservedDepth))
+            visible: width >= 143 + sizeLane && height >= 82
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null

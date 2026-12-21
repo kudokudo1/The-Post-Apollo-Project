@@ -30,6 +30,17 @@ FloatingWindow {
     // Some sidecars have essential tabs beyond the move grip. Check their
     // combined envelope only at map time; the actual dock gesture is unchanged.
     property rect initialPlacementRegion: moveGrip
+    // While mapping at the compositor default, the real face is still docked.
+    property bool stagedDockMap: false
+    property var stagedMapTarget: null
+    property var stagedBufferAtDock: () => null
+    property var acceptStagedWitness: witness => {}
+    signal stagedMapFinished(bool positioned)
+    function finishStagedMap(positioned) {
+        initialPlacementPending = false;
+        stagedMapTarget = null;
+        stagedMapFinished(positioned);
+    }
     property int placementAttempts: 0
     property bool initialPlacementPending: false
     property var observedNativeBody: null
@@ -52,9 +63,10 @@ FloatingWindow {
     }
     onVisibleChanged: {
         if (!visible) {
+            stagedMapTarget = null;
             initialPlacementPending = false;
             cancelTracking();
-        } else if (bareChassis && dockOccluders.length) {
+        } else if (bareChassis && (stagedDockMap || dockOccluders.length)) {
             placementAttempts = 0;
             initialPlacementPending = true;
         }
@@ -102,19 +114,45 @@ FloatingWindow {
     }
     function requestInitialPlacement() {
         if (!initialPlacementPending || !visible || moveTicket) return;
-        if (++placementAttempts > 8) { initialPlacementPending = false; return; }
+        if (++placementAttempts > (stagedDockMap ? 18 : 8)) {
+            if (stagedDockMap) finishStagedMap(false);
+            else initialPlacementPending = false;
+            return;
+        }
         if (!canTrackNativeDock || compositorGeometry.running || moveGrip.width < 8) return;
         requestGeometry({placement: true});
     }
     function placeIfObscured(body) {
         if (!initialPlacementPending || !visible || moveTicket || !body
                 || body.output !== screen?.name) return;
-        initialPlacementPending = false;
         const viewport = Qt.rect(screen.x, screen.y, screen.width, screen.height);
+        if (stagedDockMap) {
+            const target = stagedBufferAtDock(viewport);
+            if (!target) { finishStagedMap(false); return; }
+            if (stagedMapTarget && (stagedMapTarget.id !== body.id
+                    || stagedMapTarget.x !== target.x || stagedMapTarget.y !== target.y)) {
+                finishStagedMap(false);
+                return;
+            }
+            if (Math.abs(body.x-target.x) <= 1 && Math.abs(body.y-target.y) <= 1) {
+                acceptStagedWitness(body);
+                finishStagedMap(true);
+                return;
+            }
+            if (!stagedMapTarget) {
+                stagedMapTarget = {id: body.id, x: target.x, y: target.y};
+                moveInitialBody(body, target);
+            }
+            return;
+        }
+        initialPlacementPending = false;
         const position = SwayBody.uncoveredPosition(body, viewport, initialPlacementRegion, dockOccluders, dockSeat);
         if (!position) return;
         // Own process, exact title, unique floating container, same screen,
         // and only for a new window whose sole grip the dock covers.
+        moveInitialBody(body, position);
+    }
+    function moveInitialBody(body, position) {
         initialMove.exec(["swaymsg", "[con_id=" + body.id + "]",
             "move absolute position " + position.x + " px " + position.y + " px"]);
     }

@@ -10570,13 +10570,21 @@ PanelWindow {
                     // Cut on the same local axis as the existing lit etch.
                     // Slide normal to it, then paint in the original plate
                     // coordinates so engravings retain their orientation.
-                    ctx.rotate(breakawayDegrees*Math.PI/180+reelSeamAngle);
-                    ctx.translate(0,dir*c*1.05*faceSplit);
-                    ctx.beginPath();
-                    ctx.rect(-c,dir<0 ? -c : 0,2*c,c);
-                    ctx.clip();
-                    ctx.rotate(-reelSeamAngle);
+                    const pose=breakawayDegrees*Math.PI/180;
+                    const cut=pose+reelSeamAngle;
+                    const shift=dir*c*1.05*faceSplit;
+                    ctx.translate(-Math.sin(cut)*shift,Math.cos(cut)*shift);
+                    ctx.rotate(pose);
                     ctx.translate(-c,-c);
+                    const cs=Math.cos(reelSeamAngle), sn=Math.sin(reelSeamAngle);
+                    const edge=(x,y)=>[c+cs*x-sn*y,c+sn*x+cs*y];
+                    ctx.beginPath();
+                    ctx.moveTo(...edge(-c,0));
+                    ctx.lineTo(...edge(c,0));
+                    ctx.lineTo(...edge(c,dir*c));
+                    ctx.lineTo(...edge(-c,dir*c));
+                    ctx.closePath();
+                    ctx.clip();
                     paintRegularPlate(ctx,c);
                     ctx.restore();
                 }

@@ -8,6 +8,8 @@ Item {
     property bool pressed: false
     property bool hovered: false
     property bool contacting: false
+    property bool showMetalNose: true
+    property bool waistedGrip: false
     readonly property real shoulder: height * .33
     readonly property real freeFace: height * .855
     readonly property real face: contacting ? height : freeFace
@@ -20,7 +22,7 @@ Item {
         width: art.width * .64
         height: art.height * .183
         radius: Math.min(height / 2, 2.9 * art.scaleFactor)
-        visible: !art.contacting
+        visible: art.showMetalNose && !art.contacting
         border.color: "#443B4A"
         gradient: Gradient {
             GradientStop { position: 0; color: "#77707E" }
@@ -78,6 +80,7 @@ Item {
     }
     Rectangle {
         objectName: "usbCRubberGrip"
+        visible: !art.waistedGrip
         y: art.shoulder
         width: art.width
         height: art.face - y
@@ -108,6 +111,63 @@ Item {
             opacity: .62
         }
     }
+    Item {
+        id: waist
+        objectName: "hdmiWaistedGrip"
+        visible: art.waistedGrip
+        x: 0; y: art.shoulder
+        width: art.width; height: art.face - y
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: art.pressed ? Colors.magenta : art.hovered ? Colors.orange : "#16051f"
+                strokeWidth: .75 * art.scaleFactor
+                joinStyle: ShapePath.RoundJoin
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: waist.height
+                    GradientStop { position: 0; color: "#16051F" }
+                    GradientStop { position: .28; color: "#30153E" }
+                    GradientStop { position: .77; color: "#472B56" }
+                    GradientStop { position: 1; color: "#16051F" }
+                }
+                startX: waist.width*.18; startY: 0
+                PathLine { x: waist.width*.82; y: 0 }
+                PathQuad { x: waist.width*.95; y: waist.height*.09; controlX: waist.width*.95; controlY: 0 }
+                PathLine { x: waist.width*.95; y: waist.height*.21 }
+                PathCubic {
+                    x: waist.width*.985; y: waist.height*.51
+                    control1X: waist.width*.85; control1Y: waist.height*.32
+                    control2X: waist.width*.90; control2Y: waist.height*.42
+                }
+                PathLine { x: waist.width*.985; y: waist.height*.91 }
+                PathQuad { x: waist.width*.90; y: waist.height; controlX: waist.width*.985; controlY: waist.height }
+                PathLine { x: waist.width*.10; y: waist.height }
+                PathQuad { x: waist.width*.015; y: waist.height*.91; controlX: waist.width*.015; controlY: waist.height }
+                PathLine { x: waist.width*.015; y: waist.height*.51 }
+                PathCubic {
+                    x: waist.width*.05; y: waist.height*.21
+                    control1X: waist.width*.10; control1Y: waist.height*.42
+                    control2X: waist.width*.15; control2Y: waist.height*.32
+                }
+                PathLine { x: waist.width*.05; y: waist.height*.09 }
+                PathQuad { x: waist.width*.18; y: 0; controlX: waist.width*.05; controlY: 0 }
+            }
+        }
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                x: waist.width * (.23 + index*.22)
+                y: waist.height * .55
+                width: Math.max(.75, art.scaleFactor * 1.25)
+                height: waist.height * .27
+                radius: width / 2
+                color: "#7c6385"
+                border.width: width * .23
+                border.color: "#30153e"
+            }
+        }
+    }
     PlasticGrain {
         anchors.fill: parent
         strength: .11
@@ -116,8 +176,13 @@ Item {
         clipPolygons: [
             [[width*.365, 2*art.scaleFactor], [width*.635, 2*art.scaleFactor],
              [width*.70, art.shoulder], [width*.30, art.shoulder]],
-            [[width*.08, art.shoulder+2*art.scaleFactor], [width*.92, art.shoulder+2*art.scaleFactor],
-             [width*.92, art.face-2*art.scaleFactor], [width*.08, art.face-2*art.scaleFactor]]
+            art.waistedGrip
+                ? [[width*.18, art.shoulder+art.scaleFactor], [width*.82, art.shoulder+art.scaleFactor],
+                   [width*.83, art.shoulder+waist.height*.49], [width*.92, art.shoulder+waist.height*.55],
+                   [width*.92, art.face-art.scaleFactor], [width*.08, art.face-art.scaleFactor],
+                   [width*.08, art.shoulder+waist.height*.55], [width*.17, art.shoulder+waist.height*.49]]
+                : [[width*.08, art.shoulder+2*art.scaleFactor], [width*.92, art.shoulder+2*art.scaleFactor],
+                   [width*.92, art.face-2*art.scaleFactor], [width*.08, art.face-2*art.scaleFactor]]
         ]
     }
 }

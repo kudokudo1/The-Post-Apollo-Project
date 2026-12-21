@@ -57,6 +57,7 @@ QtObject {
     readonly property string shelfOpticalLink: shelfOpticalPairs.length === 1 ? shelfOpticalPairs[0] : ""
 
     readonly property var trayOpticalPairs: committedDataPairs("tray:usb-c-out","optical:usb-c","tray-to-optical")
+        .concat(committedDataPairs("tray:usb-c-out-bottom","optical:usb-c","tray-to-optical"))
     readonly property string trayOpticalLink: trayOpticalPairs.length === 1 ? trayOpticalPairs[0] : ""
 
     property var rows: []

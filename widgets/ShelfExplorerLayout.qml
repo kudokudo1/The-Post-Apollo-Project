@@ -608,84 +608,106 @@ Item {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.cyan }
-                    GridView {
-                        id: files
-                        objectName: root.filesView ? "shelfOrdinaryEntries" : "shelfMediaEntries"
+                    Item {
+                        id: listingViewport
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 0
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: root.rows
-                        cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
-                        cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
-                        currentIndex: root.rows.findIndex(row => row.path === root.selectedPath)
-                        interactive: true
-                        delegate: ActionButton {
-                            id: entryButton
-                            required property int index
-                            required property var modelData
-                            width: Math.max(0, files.cellWidth - 3)
-                            height: files.cellHeight - 3
-                            normalFace: true
-                            objectName: (root.filesView ? "shelfFile_" : "shelfMedia_") + index
-                            accentColor: Colors.cyan
-                            idleFillColor: root.screenColor
-                            selected: root.selectedPath === modelData.path
-                            contentGlowEnabled: false
-                            softGlowEnabled: false
-                            wideGlowEnabled: false
-                            acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
-                            onRightClicked: { root.selectedPath = modelData.path; root.fileFeedback = ""; }
-                            Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder (right-click to select for cassette) " : "Inspect file ")
-                                : modelData.isDir ? "Open media folder " : "Inspect media ") + modelData.name
-                            onLeftClicked: root.selectRow(modelData)
-                            LocalFileMediaArtwork {
-                                id: mediaFace
-                                x: root.gridMode ? (parent.width-width)/2 : 5
-                                y: root.gridMode ? 6 : (parent.height-height)/2
-                                width: root.gridMode ? (root.compactLayout ? 29 : 38) : 22
-                                height: width
-                                fileRecord: modelData
+                        Layout.minimumWidth: 0
+                        GridView {
+                            id: files
+                            objectName: root.filesView ? "shelfOrdinaryEntries" : "shelfMediaEntries"
+                            anchors.fill: parent
+                            anchors.rightMargin: listingRail.reservedExtent
+                            clip: true
+                            flickableDirection: Flickable.VerticalFlick
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: root.rows
+                            cellWidth: root.gridMode ? width / Math.max(1, Math.floor(width / (root.compactLayout ? 74 : 82))) : width
+                            cellHeight: root.gridMode ? (root.compactLayout ? 62 : 76) : (root.compactLayout ? 24 : 27)
+                            currentIndex: root.rows.findIndex(row => row.path === root.selectedPath)
+                            interactive: true
+                            delegate: ActionButton {
+                                id: entryButton
+                                required property int index
+                                required property var modelData
+                                width: Math.max(0, files.cellWidth - 3)
+                                height: files.cellHeight - 3
+                                normalFace: true
+                                objectName: (root.filesView ? "shelfFile_" : "shelfMedia_") + index
+                                accentColor: Colors.cyan
+                                idleFillColor: root.screenColor
+                                selected: root.selectedPath === modelData.path
+                                contentGlowEnabled: false
+                                softGlowEnabled: false
+                                wideGlowEnabled: false
+                                acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+                                onRightClicked: { root.selectedPath = modelData.path; root.fileFeedback = ""; }
+                                Accessible.name: (root.filesView ? (modelData.isDir ? "Open folder (right-click to select for cassette) " : "Inspect file ")
+                                    : modelData.isDir ? "Open media folder " : "Inspect media ") + modelData.name
+                                onLeftClicked: root.selectRow(modelData)
+                                // The ActionButton owns its MouseArea's wheel event:
+                                // forward it rather than swallowing a wheel over a tile.
+                                onWheel: event => listingRail.handleWheel(event)
+                                LocalFileMediaArtwork {
+                                    id: mediaFace
+                                    x: root.gridMode ? (parent.width-width)/2 : 5
+                                    y: root.gridMode ? 6 : (parent.height-height)/2
+                                    width: root.gridMode ? (root.compactLayout ? 29 : 38) : 22
+                                    height: width
+                                    fileRecord: modelData
+                                }
+                                GohuText {
+                                    visible: (root.filesView || modelData.isDir) && !mediaFace.artworkReady
+                                    x: root.gridMode ? 0 : 5
+                                    y: root.gridMode ? 5 : 0
+                                    width: root.gridMode ? parent.width : 22
+                                    height: root.gridMode ? 30 : parent.height
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: modelData.isDir ? "\uf07b" : modelData.kind === "l" ? "↗" : "\uf15b"
+                                    color: entryButton.selected ? Colors.black : modelData.isDir ? Colors.orange : Colors.cyan
+                                    font.pixelSize: root.gridMode ? 23 : 14
+                                }
+                                GohuText {
+                                    x: root.gridMode ? 3 : 32
+                                    y: root.gridMode ? (root.compactLayout ? 35 : 45) : 0
+                                    width: Math.max(0, parent.width - x - 3 - (sizeLabel.visible ? sizeLabel.width+4 : 0))
+                                    height: root.gridMode ? (root.compactLayout ? 19 : 22) : parent.height
+                                    text: modelData.name
+                                    textFormat: Text.PlainText
+                                    color: entryButton.selected ? Colors.black : Colors.white
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    horizontalAlignment: root.gridMode ? Text.AlignHCenter : Text.AlignLeft
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                GohuText {
+                                    id:sizeLabel
+                                    visible:root.filesView && !root.gridMode && parent.width>=118
+                                    x:parent.width-width-5; y:0
+                                    width:Math.min(83,parent.width*.36); height:parent.height
+                                    text:root.fileRowSize(modelData)
+                                    textFormat:Text.PlainText
+                                    color:entryButton.selected ? Colors.black : Colors.cyan
+                                    font.pixelSize:10
+                                    horizontalAlignment:Text.AlignRight
+                                    verticalAlignment:Text.AlignVCenter
+                                    elide:Text.ElideRight
+                                }
                             }
-                            GohuText {
-                                visible: (root.filesView || modelData.isDir) && !mediaFace.artworkReady
-                                x: root.gridMode ? 0 : 5
-                                y: root.gridMode ? 5 : 0
-                                width: root.gridMode ? parent.width : 22
-                                height: root.gridMode ? 30 : parent.height
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: modelData.isDir ? "\uf07b" : modelData.kind === "l" ? "↗" : "\uf15b"
-                                color: entryButton.selected ? Colors.black : modelData.isDir ? Colors.orange : Colors.cyan
-                                font.pixelSize: root.gridMode ? 23 : 14
-                            }
-                            GohuText {
-                                x: root.gridMode ? 3 : 32
-                                y: root.gridMode ? (root.compactLayout ? 35 : 45) : 0
-                                width: Math.max(0, parent.width - x - 3 - (sizeLabel.visible ? sizeLabel.width+4 : 0))
-                                height: root.gridMode ? (root.compactLayout ? 19 : 22) : parent.height
-                                text: modelData.name
-                                textFormat: Text.PlainText
-                                color: entryButton.selected ? Colors.black : Colors.white
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                                horizontalAlignment: root.gridMode ? Text.AlignHCenter : Text.AlignLeft
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            GohuText {
-                                id:sizeLabel
-                                visible:root.filesView && !root.gridMode && parent.width>=118
-                                x:parent.width-width-5; y:0
-                                width:Math.min(83,parent.width*.36); height:parent.height
-                                text:root.fileRowSize(modelData)
-                                textFormat:Text.PlainText
-                                color:entryButton.selected ? Colors.black : Colors.cyan
-                                font.pixelSize:10
-                                horizontalAlignment:Text.AlignRight
-                                verticalAlignment:Text.AlignVCenter
-                                elide:Text.ElideRight
-                            }
+                        }
+                        NeonScrollBar {
+                            id: listingRail
+                            objectName: "shelfListingScrollBar"
+                            flickable: files
+                            mountingParent: listingViewport
+                            geometryHost: listingViewport
+                            accountForContentOrigin: true
+                            handleStyle: "star"
+                            starSceneGraphRenderer: true
+                            keyboardEnabled: false
+                            visible: files.visible && scrollable && height >= starHandleSize
                         }
                     }
                 }

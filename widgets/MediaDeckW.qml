@@ -7680,7 +7680,7 @@ PanelWindow {
                     const size = kind === "data-cdr" ? fullDiameter : discDiameter;
                     return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
                         discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
-                        deck.recorderDiscExit(moduleFace), Math.round(size * .8),
+                        deck.recorderDiscExit(moduleFace), Math.round(size),
                         kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : "");
                 }
                 function selectFront(uri) {

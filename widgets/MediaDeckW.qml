@@ -5624,8 +5624,37 @@ PanelWindow {
         onFinishAway: commit => px7LooseTape.finish(commit)
     }
 
-    // This real lip is above the cassette and the metal face. Its tapered
-    // ends follow the 10px corner cut instead of inventing a square cover.
+    // The cassette is sandwiched between the lower loading bed and
+    // the upper rail. Only the rail crosses in front of its painted face.
+    Shape {
+        id: px7CassetteLoadingBed
+        objectName: "mediaDeckPx7CassetteLoadingBed"
+        visible: px7CassetteMouth.visible
+        x: px7Cassette.x - 2
+        y: px7Cassette.y
+        width: px7Cassette.width + 4
+        height: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
+        z: px7Cassette.z - .05
+        ShapePath {
+            strokeWidth: .65
+            strokeColor: "#51465b"
+            startX: 1; startY: 1.5
+            PathLine { x: px7CassetteLoadingBed.width - 1; y: 1.5 }
+            PathLine { x: px7CassetteLoadingBed.width - .6; y: px7CassetteLoadingBed.height - 3 }
+            PathLine { x: px7CassetteLoadingBed.width - 4; y: px7CassetteLoadingBed.height - .6 }
+            PathLine { x: 4; y: px7CassetteLoadingBed.height - .6 }
+            PathLine { x: .6; y: px7CassetteLoadingBed.height - 3 }
+            PathLine { x: 1; y: 1.5 }
+            fillGradient: LinearGradient {
+                x1: 0; y1: 2
+                x2: 0; y2: px7CassetteLoadingBed.height
+                GradientStop { position: 0; color: "#141019" }
+                GradientStop { position: .7; color: "#3b3142" }
+                GradientStop { position: 1; color: "#66546a" }
+            }
+        }
+    }
+
     Shape {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
@@ -5638,7 +5667,6 @@ PanelWindow {
         ShapePath {
             strokeWidth: .7
             strokeColor: px7Cassette.snapPreview || px7Cassette.projectionAtMouth ? "#c36aa9" : "#6c5b70"
-            fillColor: "#100d15"
             startX: 7; startY: .5
             PathLine { x: px7CassetteMouth.width - 7; y: .5 }
             PathLine { x: px7CassetteMouth.width; y: 5 }
@@ -5646,6 +5674,12 @@ PanelWindow {
             PathLine { x: 4; y: 8 }
             PathLine { x: 0; y: 5 }
             PathLine { x: 7; y: .5 }
+            fillGradient: LinearGradient {
+                x1: 0; y1: .5; x2: 0; y2: 8
+                GradientStop { position: 0; color: "#342a3c" }
+                GradientStop { position: .46; color: "#24202c" }
+                GradientStop { position: 1; color: "#100d15" }
+            }
         }
         ShapePath {
             strokeWidth: 1

@@ -83,7 +83,7 @@ Item {
         visible: slot.transferGrab || slot.projectionActive || (slot.accessReady && !slot.transferred)
         opacity: slot.transferred && !slot.projectionActive ? 0 : 1
         y: slot.projectionActive ? slot.projection.y : slot.looseGap - slot.insertion
-        Accessible.name: slot.stage === 2 ? "Seated folder cassette. Right-click to eject."
+        Accessible.name: slot.stage === 2 ? "Seated folder cassette. Pull down to remove, or right-click to pop."
             : slot.stage === 1 ? "Ejected folder cassette. Slide up and release to seat."
             : "Slide the current Library folder cassette up into PX-7."
         Accessible.description: slot.representedFolder
@@ -102,9 +102,17 @@ Item {
         if (!physicalTape) physicalTape = Physical.issue(libraryFolder,bayFitScale);
     }
     function moveAt(p) {
-        if (stage === 2) return;
         if (transferGrab) { moveAway(p); return; }
         const travel = startY - p.y;
+        if (stage === 2) {
+            // Pull the exposed lip straight out of its rail before the
+            // existing desktop handoff takes over. Releasing a slight
+            // tug leaves the original cassette seated.
+            insertion = Math.max(catchDepth, Math.min(seatDepth, startInsertion + travel));
+            if (startInsertion + travel < catchDepth - catchTolerance && physicalTape)
+                takeAway(p,Qt.point(tape.x,tape.y),physicalTape);
+            return;
+        }
         if (travel < -12 || Math.abs(p.x-startX) > 24) {
             if (physicalTape) takeAway(p,Qt.point(tape.x,tape.y),physicalTape);
             return;
@@ -119,11 +127,14 @@ Item {
             if (stage === 2) place(catchDepth,1);
             return;
         }
-        if (stage === 2) return;
         if (transferGrab) {
             moveAway(p);
             transferGrab = false;
             finishAway(true);
+            return;
+        }
+        if (stage === 2) {
+            place(seatDepth,2);
             return;
         }
         const travel = startY - p.y;

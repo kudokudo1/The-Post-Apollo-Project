@@ -5833,8 +5833,12 @@ PanelWindow {
     // Keep its opening the same width as a tape would use at this fit.
     readonly property real recorderCassetteMouthWidth: px7Cassette.tapeWidth > 0 ? px7Cassette.tapeWidth
         : Math.max(0, px7Cassette.sourceBounds.width * recorderTapeFitScale)
-    readonly property real recorderTapeLeft: Math.max(recorderTapeMinimumLeft,
-        Math.min(recorderTapePreferredLeft, Math.floor(recorderTapeRightLimit - recorderCassetteMouthWidth + .01)))
+    // Give the painted rail 4 px of clearance per side without resizing
+    // the tape or changing the receipt used for pickup and return.
+    readonly property real recorderMouthSideClearance: 4
+    readonly property real recorderTapeLeft: Math.max(recorderTapeMinimumLeft - 3,
+        Math.min(recorderTapePreferredLeft, Math.floor(recorderTapeRightLimit
+            - recorderCassetteMouthWidth - (recorderMouthSideClearance - 1) + .01)))
     readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady && px7Cassette.available
         && px7Cassette.bayFitScale > 0
         && recorderTapeLeft + px7Cassette.tapeWidth <= recorderTapeRightLimit + .25
@@ -6210,9 +6214,9 @@ PanelWindow {
         id: px7CassetteLoadingBed
         objectName: "mediaDeckPx7CassetteLoadingBed"
         visible: px7CassetteMouth.visible
-        x: px7CassetteMouth.x - 2
+        x: px7CassetteMouth.x - 1
         y: px7Cassette.y
-        width: px7CassetteMouth.width + 4
+        width: px7CassetteMouth.width + 2
         height: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
         z: px7Cassette.z - .05
         ShapePath {
@@ -6238,22 +6242,22 @@ PanelWindow {
     Shape {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
-        visible: deck.recorderControlsReady && !deck.px7Detached && width > 0
-        x: px7Cassette.x
+        visible: deck.recorderControlsReady && !deck.px7Detached && deck.recorderCassetteMouthWidth > 0
+        x: px7Cassette.x - deck.recorderMouthSideClearance
         y: px7Cassette.y - 5
-        width: deck.recorderCassetteMouthWidth
+        width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
         height: 9
         z: 1.2
         ShapePath {
             strokeWidth: .7
             strokeColor: px7Cassette.snapPreview || px7Cassette.projectionAtMouth ? "#c36aa9" : "#6c5b70"
-            startX: 7; startY: .5
-            PathLine { x: px7CassetteMouth.width - 7; y: .5 }
+            startX: 3; startY: .5
+            PathLine { x: px7CassetteMouth.width - 3; y: .5 }
             PathLine { x: px7CassetteMouth.width; y: 5 }
-            PathLine { x: px7CassetteMouth.width - 4; y: 8 }
-            PathLine { x: 4; y: 8 }
+            PathLine { x: px7CassetteMouth.width - 1.5; y: 8 }
+            PathLine { x: 1.5; y: 8 }
             PathLine { x: 0; y: 5 }
-            PathLine { x: 7; y: .5 }
+            PathLine { x: 3; y: .5 }
             fillGradient: LinearGradient {
                 x1: 0; y1: .5; x2: 0; y2: 8
                 GradientStop { position: 0; color: "#342a3c" }
@@ -6265,8 +6269,8 @@ PanelWindow {
             strokeWidth: 1
             strokeColor: "#95859b"
             fillColor: "transparent"
-            startX: 7; startY: 1.1
-            PathLine { x: px7CassetteMouth.width - 7; y: 1.1 }
+            startX: 3; startY: 1.1
+            PathLine { x: px7CassetteMouth.width - 3; y: 1.1 }
         }
     }
 

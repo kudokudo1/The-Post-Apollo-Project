@@ -23,7 +23,7 @@
     <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
-    <path d="M39 17Q39 24 46 24Q39 24 39 31Q39 24 32 24Q39 24 39 17Z" fill="#DCF3FA" />
+    <path transform="translate(39 24) scale(1.4)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#DCF3FA" />
     <text x="49" y="23" font-size="8" font-weight="bold" font-style="italic" fill="#DCF3FA">Apollo</text>
     <text x="49" y="31" font-size="7" font-weight="bold" fill="#DCF3FA">Blu-ray</text>
     <path d="M29 36Q55 44 82 29" stroke="#DCF3FA" stroke-width=".8" fill="none" />

@@ -104,7 +104,8 @@ Item {
         keyName:"B"; x: pad.sizeLane + 51; y: 49; width: 33; height: width
         label: BackLegend.glyph
         labelPixelSize: BackLegend.pixelSize(width)
-        labelCenterOffsetY: BackLegend.opticalInset(width,labelPixelSize)
+        labelCenterOffsetX: BackLegend.opticalInsetX()
+        labelCenterOffsetY: BackLegend.opticalInsetY()
         available: pad.enabled && pad.backAvailable
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
         onClicked: pad.back()

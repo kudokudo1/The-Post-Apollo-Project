@@ -264,6 +264,6 @@
   <text x="150" y="208" text-anchor="middle" fill="#9a4433" font-family="Georgia" font-size="6.5" letter-spacing=".4">PERSONAL VOICE RECORDING</text>
   <circle cx="150" cy="151" r="8" fill="#b58d59" stroke="#A34631" stroke-width="1.5" />
   <circle cx="150" cy="151" r="4.6" fill="#0c0a0d" stroke="#eed9b1" />
-  <path d="M115 185q0 3 3 3q-3 0 -3 3q0 -3 -3 -3q3 0 3 -3z" fill="#A34631" />
-  <path d="M185 185q0 3 3 3q-3 0 -3 3q0 -3 -3 -3q3 0 3 -3z" fill="#A34631" />
+  <path transform="translate(115 188) scale(0.6)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#A34631" />
+  <path transform="translate(185 188) scale(0.6)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#A34631" />
 </svg>

@@ -36,7 +36,7 @@
     <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
-    <path d="M28 43Q28 50 35 50Q28 50 28 57Q28 50 21 50Q28 50 28 43Z" fill="#56415E" />
+    <path transform="translate(28 50) scale(1.4)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#56415E" />
     <text x="28" y="66" font-size="7.3" font-weight="bold" text-anchor="middle" fill="#56415E">APOLLO</text>
     <text x="28" y="73" font-size="4.1" text-anchor="middle" fill="#56415E">OPTICAL</text>
     <text x="99" y="58" font-family="Georgia" font-size="13" font-style="italic" font-weight="bold" text-anchor="middle" fill="#56415E">DVD</text>

@@ -74,5 +74,5 @@
   <path d="M18 199H35M194 199H211" stroke="#bed8d7" stroke-width="2" />
   <circle cx="18" cy="131" r="2" fill="#172D32" stroke="#79a3a5" />
   <circle cx="212" cy="131" r="2" fill="#172D32" stroke="#79a3a5" />
-  <path d="M187 148q0 3 3 3q-3 0 -3 3q0 -3 -3 -3q3 0 3 -3z" fill="#294B4C" />
+  <path transform="translate(187 151) scale(0.6)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#294B4C" />
 </svg>

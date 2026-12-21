@@ -24,7 +24,7 @@
     <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
     <g fill="#4B3D23">
-      <path d="M35 16Q35 22 41 22Q35 22 35 28Q35 22 29 22Q35 22 35 16Z" />
+      <path transform="translate(35 22) scale(1.2)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" />
       <text x="44" y="24" font-size="7" font-weight="bold" letter-spacing=".6">POST APOLLO</text>
     </g>
     <path d="M39 32H89" stroke="#685838" stroke-width=".45" opacity=".75" />

@@ -2868,7 +2868,10 @@ PanelWindow {
         Math.min(opticalTop, contextTrayHardwareClearance - sidecarChassisHeight))
     readonly property real contextTrayOuterHeight: Math.max(0,
         Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
-    readonly property int contextTrayReservation: contextTrayPreferredWidth + sideKeyOverhang
+    readonly property int contextTrayAntennaWidth: 40
+    readonly property int contextTrayAntennaHeight: 38
+    readonly property int contextTrayReservation: contextTrayPreferredWidth
+        + Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap
     readonly property int contextTrayRequiredRight: Math.round(Math.max(0,
         baseChassisHeight - managedHeaderHeight - 2 * contentInset - 2 * sectionSpacing - extraScreenGap)
@@ -2880,7 +2883,9 @@ PanelWindow {
     readonly property bool contextTraySurfaceReserved: contextTrayOutside
         && (contextTrayMenuOpen || contextTrayMotion.progress > 0)
     readonly property int contextTrayLeftEnvelope: contextTrayOutside
-        ? Math.min(restingChassisLeft, contextTrayReservation) : 0
+        ? contextTraySurfaceReserved && !rightSidePanelCanOpen
+            ? contextTrayReservation : Math.min(restingChassisLeft, contextTrayReservation)
+        : 0
     readonly property real contextTrayWidth: contextTrayOutside ? contextTrayPreferredWidth
         : Math.max(0, Math.min(contextTrayPreferredWidth, panelWidth - 2 * contentInset))
     // Like the other modules, a little of the actual molded case stays
@@ -3196,6 +3201,13 @@ PanelWindow {
             x: contextTray.x; y: contextTray.y
             width: contextNativeHost.item?.nativeDockTracking ? contextTray.width : 0
             height: contextNativeHost.item?.nativeDockTracking ? contextTray.height : 0
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: Math.floor(contextWifiAntenna.x); y: Math.floor(contextWifiAntenna.y)
+            width: !deck.contextTrayDetached && contextWifiAntenna.controlsReady
+                ? Math.ceil(contextWifiAntenna.width) : 0
+            height: Math.ceil(contextWifiAntenna.height)
             intersection: Intersection.Combine
         }
         MediaDeckChamferInputRegion {
@@ -5638,7 +5650,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Hi-Fi Context Tray"
             bareChassis: true
-            leftBand: deck.sideKeyOverhang + 4
+            leftBand: Math.max(deck.sideKeyOverhang + 4, deck.contextTrayAntennaWidth + 2)
             rightBand: deck.sideMixerGap + 4
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
             dockOccluders: deck.sidecarDockOccluders.concat(
@@ -5646,9 +5658,10 @@ PanelWindow {
             moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: moveGrip
-            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey].map(
+            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,contextWifiAntenna].map(
                 item => item.enabled && item.parent === shadowHost
-                    ? Qt.rect(item.x,item.y,deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
+                    && (item !== contextWifiAntenna || item.controlsReady)
+                    ? Qt.rect(item.x,item.y,item === contextWifiAntenna ? item.width : deck.sideKeyOverhang,item.height) : Qt.rect(0,0,0,0))
             dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
                 && deck.contextDetachedHeight <= contextTray.height + 1
                 ? deck.nativeSidecarDockRect(contextTray.x, contextTray.y,
@@ -12128,16 +12141,19 @@ PanelWindow {
             font.pixelSize: 11
             elide: Text.ElideRight
         }
-        MediaDeckTrayWifiAntenna {
-            id: contextWifiAntenna
+        GohuText {
             parent: contextTrayChassis
-            x: parent.width - width - 11
-            y: 3
-            width: Math.min(94, Math.max(0, parent.width - contextTrayTitle.x - contextTrayTitle.width - 21))
-            height: 20
-            visible: width >= 64
-            controlsReady: deck.menuOpen && contextTrayMotion.ready
-            material: deck.plasticMaterial
+            x: Math.max(contextTrayTitle.x + contextTrayTitle.width + 5, parent.width - width - 11)
+            y: 4
+            width: 59
+            height: 19
+            visible: x + width <= parent.width - 7
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight
+            text: contextWifiAntenna.label
+            font.pixelSize: 8
+            color: contextWifiAntenna.requestFailed ? Colors.orange
+                : contextWifiAntenna.powered ? Colors.cyan : "#898390"
         }
         ActionButton {
             id: contextSourceKey
@@ -12450,6 +12466,29 @@ PanelWindow {
         }
     }
 
+    MediaDeckTrayWifiAntenna {
+        id: contextWifiAntenna
+        readonly property var nativeOwner: deck.contextNativeOwner
+        readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
+        readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
+        readonly property real openerY: deck.contextTrayOpenerY - hostTop
+        // Put the hardware above the left selector rail when there is room.
+        // On a short rail, snug it above the source tabs, below the opener.
+        readonly property real station: openerY >= 12 + height + 2 ? 12
+            : Math.max(12, openerY + deck.contextSwitchCtlHeight + 2)
+        readonly property real nextKeyY: deck.contextSwitchY(0) - hostTop
+        readonly property bool clearOfRail: station + height <=
+            (station < openerY ? openerY - 2 : nextKeyY - 2)
+        parent: nativeOwner?.shadowHost ?? deck.contentItem
+        x: wall - width
+        y: hostTop + station
+        width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
+        height: deck.contextTrayAntennaHeight
+        visible: deck.menuOpen && contextTrayMotion.ready
+            && width >= 20 && clearOfRail && station + height <= deck.contextTrayShellHeight
+        controlsReady: visible && (nativeOwner || !deck.contextTrayDetached)
+        z: nativeOwner ? -.1 : deckFrame.z + .1
+    }
     MouseArea {
         id: contextTrayOpener
         objectName: "mediaDeckContextTrayOpener"

@@ -2951,8 +2951,8 @@ PanelWindow {
         Math.min(opticalTop, contextTrayHardwareClearance - sidecarChassisHeight))
     readonly property real contextTrayOuterHeight: Math.max(0,
         Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
-    readonly property int contextTrayAntennaWidth: 40
-    readonly property int contextTrayAntennaHeight: 38
+    readonly property int contextTrayAntennaWidth: 88
+    readonly property int contextTrayAntennaHeight: 108
     readonly property int contextTrayReservation: contextTrayPreferredWidth
         + Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap
@@ -12548,8 +12548,8 @@ PanelWindow {
             horizontalAlignment: Text.AlignRight
             text: contextWifiAntenna.label
             font.pixelSize: 8
-            color: contextWifiAntenna.requestFailed ? Colors.orange
-                : contextWifiAntenna.powered ? Colors.cyan : "#898390"
+            color: contextWifiAntenna.enforcementReady && contextWifiAntenna.internetIntentEnabled
+                ? Colors.cyan : "#898390"
         }
         HiFiJackFixedCollar {
             id: trayPatchIn
@@ -12953,20 +12953,20 @@ PanelWindow {
         readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
         readonly property real openerY: deck.contextTrayOpenerY - hostTop
-        // Put the hardware above the left selector rail when there is room.
-        // On a short rail, snug it above the source tabs, below the opener.
-        readonly property real station: openerY >= 12 + height + 2 ? 12
-            : Math.max(12, openerY + deck.contextSwitchCtlHeight + 2)
-        readonly property real nextKeyY: deck.contextSwitchY(0) - hostTop
-        readonly property bool clearOfRail: station + height <=
-            (station < openerY ? openerY - 2 : nextKeyY - 2)
+        // Seat the fixed connector down near the first opener. The mast
+        // extends upwards into the clear exterior lane, never over a key.
+        readonly property real railRoom: Math.max(0, openerY - 18)
+        readonly property real station: openerY - height - 6
         parent: nativeOwner?.shadowHost ?? deck.contentItem
         x: wall - width
         y: hostTop + station
         width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
-        height: deck.contextTrayAntennaHeight
+        height: Math.min(deck.contextTrayAntennaHeight, railRoom)
         visible: deck.menuOpen && contextTrayMotion.ready
-            && width >= 20 && clearOfRail && station + height <= deck.contextTrayShellHeight
+            && width >= 20 && height >= 38 && station + height <= deck.contextTrayShellHeight
+        controlsHost: contextTrayChassis
+        attachedToHiFi: !deck.contextTrayDetached
+        material: deck.plasticMaterial
         controlsReady: visible && (nativeOwner || !deck.contextTrayDetached)
         z: nativeOwner ? -.1 : deckFrame.z + .1
     }

@@ -188,6 +188,39 @@ PanelWindow {
         y: panel.y
         width: root.menuOpen ? panel.width : 0
         height: root.menuOpen ? panel.height : 0
+        Region {
+            x: shelfTopMediaSlot.x
+            y: shelfTopMediaSlot.y
+            width: shelfTopMediaSlot.visible && !!shelfTopMediaSlot.packet ? shelfTopMediaSlot.width : 0
+            height: shelfTopMediaSlot.height
+            intersection: Intersection.Combine
+        }
+    }
+
+    // Resolves in output-local coordinates, without owning a media token or
+    // making an empty slot intercept input outside the Shelf chassis.
+    readonly property var shelfMediaSlotPort: {
+        const p = shelfTopMediaSlot.mouthCenter;
+        const shown = !!root.screen && root.visible && shelfTopMediaSlot.visible;
+        return {
+            screen: root.screen, visible: shown, outward: Qt.point(0,-1),
+            openingWidth: shown ? shelfTopMediaSlot.openingWidth : 0,
+            point: shown ? Qt.point(viewportWidth-margins.right-width+p.x,
+                viewportHeight-margins.bottom-height+p.y) : Qt.point(-1,-1)
+        };
+    }
+
+    MediaDeckOpticalSourceCartridge {
+        id: shelfTopMediaSlot
+        objectName: "shelfTopMediaSlot"
+        outwardUp: true
+        x: panel.x + 14
+        y: panel.y - height/2
+        // A 195px reference CD scales to a 247.65px six-inch postcard.
+        // Leave real side clearance, and don't paint over the existing USB-C.
+        width: Math.max(0,Math.min(258,usbCSocket.x-x-12))
+        z: 1
+        visible: root.menuOpen && width >= 38
     }
 
     // Digital visual endpoint only. It is not in the analog registry and

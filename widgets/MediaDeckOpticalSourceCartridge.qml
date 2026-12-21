@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import "../components"
 
 // One underside slot, independent of the top spindle and its player.
@@ -9,8 +8,8 @@ Item {
     property var packet: null
     property bool preview: false
     property bool outwardUp: false
-    readonly property real openingWidth: Math.max(0, width-6)
-    readonly property real openingTop: outwardUp ? height-5 : 1
+    readonly property real openingWidth: rail.openingWidth
+    readonly property real openingTop: rail.openingTop
     readonly property point mouthCenter: Qt.point(x+width/2,y+openingTop+2)
     signal ejectRequested(var exact)
     height: 7
@@ -24,25 +23,12 @@ Item {
         return Math.abs(left+mediaWidth/2-mouthX) <= Math.min(14,slack)
             && Math.abs(leading-mouthY) <= 13;
     }
-    Shape {
+    MediaDeckCartridgeMouth {
+        id: rail
         anchors.fill: parent
-        rotation: bay.outwardUp ? 180 : 0
-        ShapePath {
-            strokeWidth: .7
-            strokeColor: bay.preview ? "#c775ad" : "#66576c"
-            fillColor: "#211827"
-            startX: 3; startY: .15
-            PathLine { x: bay.width-3; y: .15 }
-            PathLine { x: bay.width; y: 2.5 }
-            PathLine { x: bay.width-3; y: 6.6 }
-            PathLine { x: 3; y: 6.6 }
-            PathLine { x: 0; y: 2.5 }
-            PathLine { x: 3; y: .15 }
-        }
-    }
-    Rectangle {
-        x: 3; y: bay.openingTop; width: bay.openingWidth; height: 4; radius: 1
-        color: bay.preview ? "#552947" : "#09070b"
+        outwardUp: bay.outwardUp
+        preview: bay.preview
+        showOpening: true
     }
     Item {
         x: 3; y: bay.openingTop; width: bay.openingWidth; height: 4

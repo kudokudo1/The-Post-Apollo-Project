@@ -117,6 +117,7 @@ MediaTransportGlyph 1.0 MediaTransportGlyph.qml
 MediaCassetteIcon 1.0 MediaCassetteIcon.qml
 MediaCassetteArtwork 1.0 MediaCassetteArtwork.qml
 MediaCassettePhysicalFace 1.0 MediaCassettePhysicalFace.qml
+MediaDeckCartridgeMouth 1.0 MediaDeckCartridgeMouth.qml
 PlaybackTransportKey 1.0 PlaybackTransportKey.qml
 DockAnalogClockFace 1.0 DockAnalogClockFace.qml
 MediaCassetteTransport 1.0 MediaCassetteTransport.qml

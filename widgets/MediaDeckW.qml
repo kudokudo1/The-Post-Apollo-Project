@@ -7298,7 +7298,7 @@ PanelWindow {
 
     // The cassette is sandwiched between the lower loading bed and
     // the upper rail. Only the rail crosses in front of its painted face.
-    Shape {
+    MediaDeckCartridgeMouth {
         id: px7CassetteLoadingBed
         objectName: "mediaDeckPx7CassetteLoadingBed"
         visible: px7CassetteMouth.visible
@@ -7307,27 +7307,10 @@ PanelWindow {
         width: px7CassetteMouth.width + 2
         height: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
         z: px7Cassette.z - .05
-        ShapePath {
-            strokeWidth: .65
-            strokeColor: "#51465b"
-            startX: 1; startY: 1.5
-            PathLine { x: px7CassetteLoadingBed.width - 1; y: 1.5 }
-            PathLine { x: px7CassetteLoadingBed.width - .6; y: px7CassetteLoadingBed.height - 3 }
-            PathLine { x: px7CassetteLoadingBed.width - 4; y: px7CassetteLoadingBed.height - .6 }
-            PathLine { x: 4; y: px7CassetteLoadingBed.height - .6 }
-            PathLine { x: .6; y: px7CassetteLoadingBed.height - 3 }
-            PathLine { x: 1; y: 1.5 }
-            fillGradient: LinearGradient {
-                x1: 0; y1: 2
-                x2: 0; y2: px7CassetteLoadingBed.height
-                GradientStop { position: 0; color: "#141019" }
-                GradientStop { position: .7; color: "#3b3142" }
-                GradientStop { position: 1; color: "#66546a" }
-            }
-        }
+        bedOnly: true
     }
 
-    Shape {
+    MediaDeckCartridgeMouth {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
         visible: deck.recorderControlsReady && !deck.px7Detached && deck.recorderCassetteMouthWidth > 0
@@ -7336,30 +7319,7 @@ PanelWindow {
         width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
         height: 9
         z: 1.2
-        ShapePath {
-            strokeWidth: .7
-            strokeColor: px7Cassette.snapPreview || px7Cassette.projectionAtMouth ? "#c36aa9" : "#6c5b70"
-            startX: 3; startY: .5
-            PathLine { x: px7CassetteMouth.width - 3; y: .5 }
-            PathLine { x: px7CassetteMouth.width; y: 5 }
-            PathLine { x: px7CassetteMouth.width - 1.5; y: 8 }
-            PathLine { x: 1.5; y: 8 }
-            PathLine { x: 0; y: 5 }
-            PathLine { x: 3; y: .5 }
-            fillGradient: LinearGradient {
-                x1: 0; y1: .5; x2: 0; y2: 8
-                GradientStop { position: 0; color: "#342a3c" }
-                GradientStop { position: .46; color: "#24202c" }
-                GradientStop { position: 1; color: "#100d15" }
-            }
-        }
-        ShapePath {
-            strokeWidth: 1
-            strokeColor: "#95859b"
-            fillColor: "transparent"
-            startX: 3; startY: 1.1
-            PathLine { x: px7CassetteMouth.width - 3; y: 1.1 }
-        }
+        preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth
     }
 
     // Keep the hanging modules on the same moving mounts, but below the

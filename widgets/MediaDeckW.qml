@@ -2911,18 +2911,53 @@ PanelWindow {
         : chassisLeft - surfaceLeft
     // Do not treat the transparent, preallocated pixels as hardware room.
     readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
-    implicitWidth: hardwarePaintRight + Math.max(0,
+    readonly property real normalSurfaceWidth: hardwarePaintRight + Math.max(0,
         rightSidePanelCanOpen ? recorderChassisLeft - chassisLeft : 0,
         contextTrayOutside ? contextTrayTargetLeft - chassisLeft : 0)
-    // Size the layer once at the start of an opening, then animate only
-    // the visible chassis until it is safe to retire the extra surface.
-    implicitHeight: reservedReceiverChassisHeight + castTop + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
+    // Sample the default full-open dock geometry, rather than growing the
+    // keys with the visible crops of the two sliding chassis.
+    property bool keyboardPreviewOpen: false
+    readonly property real keyboardDeckSeat: rightSidePanelCanOpen ? recorderChassisLeft : restingChassisLeft
+    readonly property int keyboardRightRoom: Math.max(0, shadowOutputWidth - keyboardDeckSeat - panelWidth - sidecarPad)
+    readonly property int keyboardMixerWidth: Math.min(
+        pairedSideWidth >= 116 ? pairedSideWidth : Math.min(preferredSidecarWidth, controlSection.width),
+        keyboardRightRoom - Math.min(17, Math.max(0, keyboardRightRoom - 116)))
+    readonly property real keyboardUnionLeft: Math.max(0, keyboardDeckSeat - deckSurfaceOrigin
+        - (rightSidePanelCanOpen ? rightSidePanelWidth + sideMixerGap : 0))
+    readonly property real keyboardUnionRight: keyboardDeckSeat - deckSurfaceOrigin + panelWidth
+        + (keyboardMixerWidth >= 116 ? keyboardMixerWidth + sideMixerGap : 0)
+    readonly property real normalSurfaceHeight: reservedReceiverChassisHeight + castTop
+        + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
+    // The instrument starts below existing jacks, plug tails, and speaker
+    // hardware. A short output keeps the traditional deck rather than
+    // putting keys over a jack, player control, or the edge of the screen.
+    readonly property real keyboardTop: normalSurfaceHeight + 7
+    readonly property int keyboardInstrumentHeight: 92
+    readonly property bool keyboardPreviewFits: menuOpen && keyboardUnionRight - keyboardUnionLeft >= 300
+        && keyboardTop + keyboardTab.height + keyboardInstrumentHeight + 4 <= shadowOutputHeight - dragScreenTop
+    readonly property bool keyboardShowing: keyboardPreviewFits && keyboardPreviewOpen
+    onKeyboardPreviewFitsChanged: if (!keyboardPreviewFits) keyboardPreviewOpen = false
+    implicitWidth: Math.max(normalSurfaceWidth, keyboardShowing ? keyboardUnionRight : 0)
+    implicitHeight: keyboardPreviewFits ? keyboardTop + keyboardTab.height
+        + (keyboardShowing ? keyboardInstrumentHeight : 0) : normalSurfaceHeight
     mask: Region {
         x: deck.framePaintLeft
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
 
+        Region {
+            x: keyboardTab.x; y: keyboardTab.y
+            width: keyboardTab.available ? keyboardTab.width : 0
+            height: keyboardTab.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: deck.keyboardUnionLeft; y: deck.keyboardTop + keyboardTab.height
+            width: deck.keyboardShowing ? deck.keyboardUnionRight - deck.keyboardUnionLeft : 0
+            height: deck.keyboardInstrumentHeight
+            intersection: Intersection.Combine
+        }
         Region {
             x: contextTrayOpener.x; y: contextTrayOpener.y
             width: !deck.contextTrayDetached && contextTrayOpener.enabled ? deck.sideKeyOverhang : 0
@@ -9614,6 +9649,36 @@ PanelWindow {
         }
     }
 
+    ActionButton {
+        id: keyboardTab
+        objectName: "mediaDeckKeyboardTab"
+        x: Math.round(deckFrame.x + (deckFrame.width - width) / 2)
+        y: deck.keyboardTop
+        width: 76
+        height: 21
+        visible: available
+        available: deck.keyboardPreviewFits
+        label: deck.keyboardShowing ? "KEYS ▲" : "KEYS ▼"
+        labelPixelSize: 9
+        idleFillColor: deck.housingMaterial.base
+        idleBorderColor: deck.housingMaterial.edge
+        idleContentGlowColor: Colors.cyan
+        Accessible.role: Accessible.Button
+        Accessible.name: deck.keyboardShowing ? "Tuck keyboard preview" : "Open keyboard preview"
+        onClicked: deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
+    }
+    Loader {
+        active: deck.keyboardShowing
+        x: deck.keyboardUnionLeft
+        y: deck.keyboardTop + keyboardTab.height
+        width: deck.keyboardUnionRight - deck.keyboardUnionLeft
+        height: deck.keyboardInstrumentHeight
+        sourceComponent: MediaDeckKeyboardPreview {
+            material: deck.housingMaterial
+            lighting: deck.plasticSceneLight
+            cyan: Colors.cyan
+        }
+    }
     WindowPanelFrame {
         id: deckFrame
         objectName: "mediaDeckHousingFrame"

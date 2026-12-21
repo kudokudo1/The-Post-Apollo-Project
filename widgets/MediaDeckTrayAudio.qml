@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
+import "../services/media/AudioEndpointInventory.js" as AudioInventory
 
 // This panel owns only the lifetime and gain of its explicitly patched monitor.
 Item {
@@ -9,7 +11,11 @@ Item {
     required property var source
     required property bool presented
     property bool choosing: false
-    property var outputs: []
+    property var admittedOutputs: []
+    readonly property var systemPlaybackEndpoints: choosing
+        ? AudioInventory.endpoints(Pipewire, PwNodeType.AudioSink) : []
+    readonly property var outputs: AudioInventory.admittedOutputs(systemPlaybackEndpoints, admittedOutputs)
+    PwObjectTracker { objects: audio.systemPlaybackEndpoints }
     property string outputName: ""
     property string outputSerial: ""
     property string armedSource: ""
@@ -35,14 +41,14 @@ Item {
     onEligibleSourceChanged: {
         if (armedSource !== eligibleSource) disconnect();
         choosing = false;
-        outputs = [];
+        admittedOutputs = [];
         failure = "";
     }
     function togglePicker() {
         if (choosing) { choosing = false; return; }
         if (!eligibleSource || inventory.running) return;
         failure = "";
-        outputs = [];
+        admittedOutputs = [];
         choosing = true;
         inventory.key = eligibleSource;
         inventory.exec(["/usr/bin/python3","-B",helper,"--outputs"]);
@@ -81,8 +87,8 @@ Item {
         stdout: StdioCollector { id: listed }
         onExited: {
             if (!audio.choosing || key !== audio.eligibleSource) return;
-            try { audio.outputs = JSON.parse(listed.text).devices || []; }
-            catch (_) { audio.outputs = []; }
+            try { audio.admittedOutputs = JSON.parse(listed.text).devices || []; }
+            catch (_) { audio.admittedOutputs = []; }
         }
     }
     Process {

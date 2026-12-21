@@ -102,8 +102,10 @@ def main():
                and n["info"]["props"].get("post-apollo.hifi-aux-speaker.link")]
         assert len(owned)==2
         assert max(measured(routed))<250
+        (root / "mix.json").unlink()  # private fixture only; no consumer is running
         mix._publish(output=str(chosen.serial))
         f.refuses(lambda: plan(f.graph(), "hifi:speaker-aux", witness["epoch"]))
+        (root / "mix.json").unlink()
         mix._publish(output=str(px6_target.serial))
         with connect(f.graph,"hifi:speaker-aux",witness["epoch"]) as valid:
             assert valid() and px6.ready()

@@ -2597,10 +2597,18 @@ PanelWindow {
     readonly property int contextTrayGlassSideMargin: 8
     readonly property int contextTrayMargin: 4
     readonly property int contextTrayMinimumWidth: 160
-    // Match the real upper screen's outside aperture at the requested
-    // deck width. Budget conservatively before the animation starts.
-    readonly property int contextTrayPreferredWidth: Math.max(contextTrayMinimumWidth,
-        panelWidth - 2 * contentInset + 2 * contextTrayGlassSideMargin)
+    // Standard uses the actual PX-7 housing as its size reference. Other
+    // presets keep the existing wide gallery and full-size Hi-Fi glass.
+    readonly property bool contextTrayRecorderFormat: sizeTick === sizeStops[2].tick
+        && rightSidePanelWidth >= contextTrayMinimumWidth
+    readonly property int contextTrayPreferredWidth: contextTrayRecorderFormat ? rightSidePanelWidth
+        : Math.max(contextTrayMinimumWidth, panelWidth - 2 * contentInset + 2 * contextTrayGlassSideMargin)
+    readonly property real contextTrayRecorderClearance: sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8
+    readonly property bool contextTrayRecorderFits: contextTrayRecorderFormat
+        && contextTrayRecorderClearance - castTop >= sidecarChassisHeight
+    readonly property real contextTrayOuterTop: contextTrayRecorderFits
+        ? Math.max(castTop, Math.min(opticalTop, contextTrayRecorderClearance - sidecarChassisHeight))
+        : Math.max(castTop, opticalTop)
     readonly property int contextTrayReservation: contextTrayPreferredWidth + sideKeyOverhang
         + contextTrayMargin + sideMixerGap
     readonly property int contextTrayRequiredRight: Math.round(Math.max(0,
@@ -9080,12 +9088,13 @@ PanelWindow {
         x: deck.contextTrayOutside ? deckFrame.x - width - deck.contextTrayGuideGap
             : Math.round(deckFrame.x - deck.contextTrayTuckedEdge
                 + (deck.contentInset + deck.contextTrayTuckedEdge) * contextTrayMotion.progress)
-        y: deck.contextTrayOutside ? Math.max(deck.castTop, deck.opticalTop)
+        y: deck.contextTrayOutside ? deck.contextTrayOuterTop
             : Math.max(deck.opticalTop, deckFrame.y + deckFrame.managedBodyTop)
         width: Math.round(deck.contextTrayTuckedEdge
             + (deck.contextTrayShellWidth - deck.contextTrayTuckedEdge) * contextTrayMotion.progress)
         // Keep the outside tray and its hitmask above PX-7's top hardware.
-        height: deck.contextTrayOutside ? Math.max(0, deck.opticalBottom - y)
+        height: deck.contextTrayOutside ? (deck.contextTrayRecorderFits ? deck.sidecarChassisHeight
+            : Math.max(0, deck.opticalBottom - y))
             : Math.max(0, deckFrame.y + deckFrame.height - deck.contentInset - y)
         visible: deck.menuOpen && width > 0 && height > 0
         enabled: contextTrayMotion.ready

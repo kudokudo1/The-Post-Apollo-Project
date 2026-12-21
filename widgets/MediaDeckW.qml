@@ -2747,13 +2747,15 @@ PanelWindow {
         + cassetteSection.height - contentInset
     readonly property real opticalBottom: Math.min(opticalRestBottom,
         sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8)
-    readonly property real opticalUnobstructedHeight: Math.min(sidecarChassisHeight,
-        Math.max(0, opticalRestBottom - opticalRestTop))
+    // Match the shared sidecar case without pushing its lower edge into
+    // the PX-6 patch space. On short displays use only safe upper room,
+    // keeping the protruding USB hardware inside the output.
     readonly property real opticalTop: opticalRestTop - Math.min(
         Math.max(0, opticalRestTop - usbReceptacleHeight - 1),
-        Math.max(0, opticalUnobstructedHeight - (opticalBottom - opticalRestTop)))
+        Math.max(0, sidecarChassisHeight - (opticalBottom - opticalRestTop)))
     readonly property int opticalHeight: Math.max(0,Math.floor(Math.min(sidecarChassisHeight,
         opticalBottom - opticalTop)))
+    readonly property real opticalDockOpenerCenterY: opticalTop + opticalHeight / 2
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
         && opticalWidth >= 148 && opticalHeight >= 144
     // The physical disc keeps this ruler through PX-7, hand-off and Optical.
@@ -2827,7 +2829,8 @@ PanelWindow {
         : Math.max(0, Math.min(contextTrayPreferredWidth, panelWidth - 2 * contentInset))
     // Like the other modules, a little of the actual molded case stays
     // exposed at rest. Its full-size interior is never scaled by the reveal.
-    readonly property int contextTrayTuckedEdge: Math.min(7, Math.max(0, restingChassisLeft - sideKeyOverhang))
+    readonly property int contextTrayTuckedEdge: Math.min(mixerTuckedEdge,
+        Math.max(0, restingChassisLeft - sideKeyOverhang))
     readonly property real contextTraySwitchEdge: contextTrayOutside
         ? contextTray.x : deckFrame.x - contextTrayTuckedEdge
     readonly property int contextTrayGuideGap: contextTrayOutside ? Math.round(sideMixerGap * contextTrayMotion.progress) : 0
@@ -2908,6 +2911,14 @@ PanelWindow {
         const offset = index < 0 ? 0
             : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
         return trayY + contextSwitchRailTop + offset;
+    }
+    readonly property int contextTrayOpenerY: {
+        const railY = contextSwitchY(-1);
+        if (contextNativeOwner || opticalDetached || !opticalCanOpen) return railY;
+        const bevelY = Math.ceil(contextTray.y + contextSwitchInset);
+        const nextCapY = Math.floor(contextSwitchY(0) - contextSwitchGap - contextSwitchCtlHeight);
+        const alignedY = Math.round(opticalDockOpenerCenterY - contextSwitchCtlHeight / 2);
+        return Math.min(nextCapY, Math.max(bevelY, alignedY));
     }
     readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
@@ -10812,7 +10823,8 @@ PanelWindow {
         x: carried ? nativeOwner.leftBand + nativeOwner.panelWidth
             : opticalReveal.x + opticalBoard.x + opticalBoard.width
         z: carried ? -.1 : opticalReveal.z - .1
-        y: Math.round((carried ? nativeOwner.faceTop : deck.opticalTop) + (deck.opticalHeight - height) / 2)
+        y: Math.round((carried ? nativeOwner.faceTop + deck.opticalHeight / 2
+            : deck.opticalDockOpenerCenterY) - height / 2)
         width: deck.mixerKeyOverhang; height: 42
         visible: deck.menuOpen && deck.opticalCanOpen
         enabled: visible
@@ -11465,7 +11477,7 @@ PanelWindow {
         width: deck.sideKeyOverhang + 4; height: deck.contextSwitchCtlHeight
         x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
             : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(-1)
+        y: deck.contextTrayOpenerY
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
         containmentMask: Item { width: deck.sideKeyOverhang; height: contextTrayOpener.height }
         visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits

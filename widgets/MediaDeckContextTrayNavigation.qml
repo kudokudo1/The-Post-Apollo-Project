@@ -35,13 +35,13 @@ Item {
     property real ownerSizeTick: -1
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
-    readonly property int sizeLane: 30
+    readonly property int sizeLane: 34
     readonly property rect selectCapBounds: rectFor(selectKey, true)
     readonly property real sizeTrackRight: sizeTrack.x + sizeTrack.width
     readonly property real centeredKeyGapLeft: Math.max(selectKey.x + selectKey.width, backKey.x + backKey.width) + 4
     // Use the largest possible stick footprint so vertical resize cannot
     // push it into a nearby key or introduce a layout binding loop.
-    readonly property real centeredKeyGapRight: Math.max(sizeLane + 79, width - 136 * .64) - 4
+    readonly property real centeredKeyGapRight: Math.max(sizeLane + 88, width - 136 * .70) - 4
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
                                        rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider),
@@ -85,7 +85,7 @@ Item {
     }
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
-        keyName:"A"; x: pad.sizeLane + 5; y: 32; width: 37; height: width
+        keyName:"A"; x: pad.sizeLane + 5; y: 32; width: 42; height: width
         available: pad.canConfirm
         Accessible.name: available ? (pad.compassOpen ? "A: open selected tray shortcut" : "A: " + pad.page.traySelectedAction.label) : "A: select a tray action with the stick"
         onClicked: pad.confirm()
@@ -94,7 +94,7 @@ Item {
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
-        keyName:"B"; x: pad.sizeLane + 47; y: 48; width: 28; height: width
+        keyName:"B"; x: pad.sizeLane + 51; y: 49; width: 33; height: width
         available: pad.enabled && pad.backAvailable
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
         onClicked: pad.back()
@@ -104,7 +104,7 @@ Item {
     TrayFace {
         id: beamX
         objectName: "mediaDeckContextX"
-        keyName:"X"; x: pad.sizeLane + 10; y: 11; width: 29; height: 17
+        keyName:"X"; x: pad.sizeLane + 10; y: 8; width: 34; height: 20
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
         Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
@@ -113,7 +113,7 @@ Item {
         Canvas {
             objectName: "mediaDeckBeamPrismArtwork"
             anchors.centerIn: parent
-            width: 14; height: 14
+            width: 16; height: 16
             visible: pad.beamContextTools
             opacity: beamX.available ? 1 : .43
             onAvailableChanged: if (available) requestPaint()
@@ -129,7 +129,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 49; y: 15; width: 17; height: 28
+        keyName:"Y"; x: pad.sizeLane + 52; y: 13; width: 21; height: 32
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
@@ -138,7 +138,7 @@ Item {
         Image {
             objectName: "mediaDeckBeamTesseractArtwork"
             anchors.centerIn: parent
-            width: 14; height: 14
+            width: 16; height: 16
             source: Qt.resolvedUrl("../assets/resize/cube-v14a.svg")
             fillMode: Image.PreserveAspectFit
             visible: pad.beamContextTools
@@ -158,7 +158,7 @@ Item {
         objectName: "mediaDeckControlTraySizeTrack"
         x: 3
         y: 14
-        width: 22
+        width: 27
         height: Math.max(0, pad.height - 22)
         selectorProfile: "step"
         minimumValue: 0
@@ -167,6 +167,7 @@ Item {
         currentValue: Math.max(0, pad.ownerSizeTick)
         enabledSlider: pad.enabled && pad.ownerSizeAvailable && validStepDomain
         responsiveHardware: true
+        responsiveThumbMinLength: 27
         energizedValueFill: true
         compactVerticalStep: true
         compactVerticalRailInset: 5
@@ -190,7 +191,7 @@ Item {
         // Render the same mechanism at a bounded scale, including its hit
         // shape, so the glass and row above remain at their original size.
         width: 136; height: 160
-        scale: Math.min(.64, pad.height / height, (pad.width - pad.sizeLane - 79) / width)
+        scale: Math.min(.70, pad.height / height, (pad.width - pad.sizeLane - 79) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale
         interactive: pad.enabled

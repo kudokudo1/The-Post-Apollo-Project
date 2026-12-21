@@ -67,7 +67,8 @@ Rectangle {
         ? Math.max(0, Math.min(1, thumb.y / handleTravel())) : 0.5
     property bool energizedValueFill: false
     readonly property real hardwareThumbWidth: responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28
-    readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52
+    property real responsiveThumbMinLength: 22
+    readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(responsiveThumbMinLength, Math.round(height*0.105))) : 52
     readonly property real liveFillFraction: numericMode && handleTravel()>0
         ? Math.max(0,Math.min(1,1-thumb.y/handleTravel())) : 0
     // Opt-in palette only: Git/Hospital and every existing consumer keep

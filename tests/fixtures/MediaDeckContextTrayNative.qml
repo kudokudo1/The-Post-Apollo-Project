@@ -4,14 +4,6 @@ import Quickshell
 import "widgets"
 ShellRoot {
  id: witness
- property int phase: 0
- property int ticks: 0
- property bool dispatching: false
- property var keys
- property real originalKeyX
- property real originalChassis
- property real openX
- property var firstHost
  TestEvent { id: pointer }
  MediaDeckW {
   id: deck; menuOpen: true; selectedOutput: Quickshell.screens[0]
@@ -20,81 +12,121 @@ ShellRoot {
   splitHifiPlayers: false; opticalOpen: true
   anchors.top: true; anchors.left: true
  }
+ property int phase: 0
+ property int ticks: 0
+ property bool delivering: false
+ property bool childEntered: false
+ property bool childExited: false
  function find(parent,name) {
   if (!parent) return null;
   if (parent.objectName === name) return parent;
-  for (const c of parent.children ?? []) { const here = find(c,name); if (here) return here; }
+  for (const child of parent.children ?? []) { const item = find(child,name); if (item) return item; }
   return null;
  }
  function n(name) { return find(deck.contentItem,name); }
  function click(item,button=Qt.LeftButton) {
-  if (!item?.visible) return false;
-  dispatching=true;
-  try { return pointer.mouseClick(item,Math.max(1,item.width/2-2),item.height/2,button,Qt.NoModifier,0); }
-  finally { dispatching=false; }
+  if (!item?.visible) throw Error("missing/hidden input: " + item);
+  delivering = true;
+  try { pointer.mouseClick(item,item.width/2,item.height/2,button,Qt.NoModifier,0); }
+  finally { delivering = false; }
  }
- function fail(m) { console.error("CONTEXT_TRAY_FAIL", phase, m); Qt.exit(1); }
+ function require(ok,why) { if (!ok) throw Error(why); }
  Timer {
-  running: true; repeat: true; interval: 145
-  onTriggered: {
-   if(witness.dispatching)return;
+  running:true; repeat:true; interval:180
+  onTriggered: if (!witness.delivering) try {
+   if (++witness.ticks>95) throw Error("timed out");
    const tray=witness.n("mediaDeckContextTray");
-   const soul=witness.n("managedSoulInformation");
-   const prism=witness.n("managedPrismInformation");
-   const tess=witness.n("tesseractMenu");
-   const frame=witness.n("mediaDeckHousingFrame");
-   const shown=[soul,prism,tess].filter(m=>m?.visible);
-   const external = deck.panelLeftMargin >= 175;
-   if(++witness.ticks>120) return witness.fail(JSON.stringify([tray?.x,tray?.width,shown.map(x=>x.objectName)]));
-   switch(witness.phase) {
-    case 0:
-     witness.keys = ["mediaDeckRightPanelKey","mediaDeckSideMixerKey","mediaDeckReceiverBayKey"].map(witness.n);
-     if (!tray || witness.keys.some(x=>!x?.visible)) return;
-     witness.originalKeyX=witness.keys[0].x;
-     witness.originalChassis=frame.x+deck.margins.left;
-     if (tray.width!==0) return witness.fail("opened without requested menu");
-     if (witness.click(witness.n("managedHeaderCube"),Qt.MiddleButton)) witness.phase++;
-     return;
-    case 1:
-     if(!tess?.visible || !tray.enabled) return;
-     if(shown.length!==1 || !tess.incrementalReady || !tess.dimensionEnabled || tray.width < 160)
-         return witness.fail("lost existing Tesseract dimension controls");
-     if(external && (!(tray.x+tray.width===frame.x) || !witness.keys.every(x=>x.x===witness.originalKeyX-tray.width))
-         || !external && (tray.x<=frame.x || witness.keys.some(x=>x.x!==witness.originalKeyX)))
-         return witness.fail("left tray or real actuator alignment");
-     if(frame.x+deck.margins.left!==witness.originalChassis) return witness.fail("chassis shifted");
-     witness.firstHost=tess.parent;
-     if(witness.click(witness.n("managedHeaderPrism"))) witness.phase++;
-     return;
-    case 2:
-     if(!prism?.visible) return;
-     if(shown.length!==1||prism.parent!==witness.firstHost||!prism.prismContextSurface)
-         return witness.fail("Prism did not reuse tray");
-     if(witness.click(witness.n("managedHeaderPrism"))) witness.phase++;
-     return;
-    case 3:
-     if(tray.width!==0) return;
-     if(witness.click(witness.n("managedHeaderSoul"))) witness.phase++;
-     return;
-    case 4:
-     if(!soul?.visible || !tray.enabled) return;
-     if(shown.length!==1||soul.parent!==witness.firstHost||!soul.title.includes("SOUL"))
-         return witness.fail("Soul did not reuse tray");
-     if (witness.click(witness.keys[1])) witness.phase++;
-     return;
-    case 5:
-     if(!deck.sideMixerOpen) return;
-     if (witness.click(witness.keys[2])) witness.phase++;
-     return;
-    case 6:
-     if(deck.receiverBayOpen) return;
-     if (witness.click(witness.keys[0])) witness.phase++;
-     return;
-    case 7:
-     if(!deck.rightSidePanelOpen) return;
-     console.info("CONTEXT_TRAY_PASS",deck.panelWidth,external?"outside":"inside", "shared menu + independent hardware");
-     Qt.exit(0);
+   const source=witness.n("mediaDeckContextTraySource");
+   const back=witness.n("mediaDeckContextB");
+   const compass=witness.n("mediaDeckContextTrayCompass");
+   const modes=["HI-FI","HDMI","USB-C","SOUL","TESSERACT","PRISM"];
+   const pages=["managedSoulInformation","tesseractMenu","managedPrismInformation"].map(witness.n);
+   const shown=pages.filter(page=>page?.visible);
+   if (!tray || !source || !back) return;
+   const openers=["mediaDeckContextTrayOpener","mediaDeckReceiverBayKey","mediaDeckSideMixerKey","mediaDeckRightPanelKey"].map(witness.n);
+   const video=witness.n("mediaDeckTinyVideo");
+   if(openers.some(item=>!item)) return;
+   if (witness.phase===0) {
+    witness.require(openers[0].y>tray.y+tray.height/2, "opener rail not in lower half");
+    witness.require(openers.every(item=>item.y>=tray.y+13&&item.y+item.height<=tray.y+tray.height-13), "opener ran into bevel");
+    witness.click(openers[0]);
+   } else if (witness.phase>=1 && witness.phase<=6) {
+    if (!tray.enabled) return;
+    const current=witness.phase-1;
+    witness.require(deck.contextTraySource===modes[current], "unexpected cycle "+deck.contextTraySource);
+    witness.require(shown.length===(current>=3?1:0), "mode surfaces overlapped");
+    if(current>=3) witness.require(shown[0]===pages[current-3], "wrong root screen");
+    if(current===1 || current===2) witness.require(witness.n("mediaDeckContextTrayIdleLabel").text===modes[current]+" / NO SIGNAL", "fake signal");
+    if(current===0) {
+     const names=["mediaDeckContextA","mediaDeckContextB","mediaDeckContextX","mediaDeckContextY",
+       "mediaDeckContextThumbstick","mediaDeckControlTraySizeTrack"];
+     const hardware=names.map(witness.n);
+     witness.require(!witness.n("mediaDeckContextTrayRootModes") && source.interactive,"physical Source clearance");
+     witness.require(hardware.every(item=>item && item.visible),"hardware hidden");
+     witness.require(hardware[0].width===42&&hardware[1].width===33&&hardware[5].width===27,"hardware sizing");
+     const box=source.mapToItem(hardware[0].parent,0,0);
+     for(const item of hardware) {
+      const w=item.width*item.scale,h=item.height*item.scale;
+      witness.require(box.x>=item.x+w || box.x+source.width<=item.x ||
+        box.y>=item.y+h || box.y+source.height<=item.y,"Source covers "+item.objectName);
+     }
+     console.info("CONTEXT_TRAY_GEOMETRY", deck.panelWidth,source.x,source.y,
+        hardware[4].width*hardware[4].scale,hardware[4].height*hardware[4].scale,hardware[5].height);
+    }
+    witness.require(!!video?.adjacentAperture === (current===0 && deck.contextTrayOutside), "video aperture used by wrong source");
+    if(current===3) {
+      const beam=witness.n("mediaDeckContextX");
+      if (!pages[0].prismHelpOpen && beam.available && !witness.childEntered) {
+        witness.childEntered = true; witness.click(beam); return;
+      }
+      if (witness.childEntered && !witness.childExited) {
+        witness.require(pages[0].prismHelpOpen, "Beam did not open contextual Prism");
+        witness.childExited = true; witness.click(back); return;
+      }
+      witness.require(witness.childExited && !pages[0].prismHelpOpen,"B did not return to Soul root");
+    }
+    if(current<5) witness.click(source);
+    else witness.click(back);
+   } else if(witness.phase===7) {
+    witness.require(deck.contextTraySource==="USB-C"&&shown.length===0&&tray.enabled,"B missed previous source");
+    deck.chooseContextTrayRoot("prism");
+   } else if(witness.phase===8) {
+    witness.require(deck.contextTraySource==="PRISM"&&shown[0]===pages[2],"alternate Prism path");
+    witness.click(source);
+   } else if(witness.phase===9) {
+    witness.require(deck.contextTraySource==="HI-FI"&&shown.length===0&&!deck.contextTrayNoSignal,"Hi-Fi video source not restored");
+    witness.click(witness.n("mediaDeckContextThumbstick"),Qt.RightButton);
+   } else {
+    if (witness.phase===10) {
+      witness.require(compass?.visible,"alternate picker unavailable");
+      const stick=witness.n("mediaDeckContextThumbstick");
+      witness.delivering=true;
+      try {
+        pointer.mousePress(stick,stick.width/2,stick.height/2,Qt.LeftButton,Qt.NoModifier,0);
+        witness.require(stick.dragging,"enlarged stick did not grab in its cap");
+        pointer.mouseMove(stick,stick.width/2-56,stick.height/2,20,Qt.LeftButton,Qt.NoModifier);
+        pointer.mouseRelease(stick,stick.width/2-56,stick.height/2,Qt.LeftButton,Qt.NoModifier,0);
+      } finally { witness.delivering=false; }
+      witness.require(deck.contextTrayCompassIndex===1,"enlarged stick drag did not navigate the picker");
+      witness.click(back);
+      witness.require(!compass.visible&&deck.contextTraySource==="HI-FI","B changed source leaving picker");
+      witness.click(openers[2]);
+    } else if(witness.phase===11) {
+      witness.require(deck.sideMixerOpen,"PX6 opener lost its action");
+      witness.click(openers[3]);
+    } else if(witness.phase===12) {
+      witness.require(deck.rightSidePanelOpen,"PX7 opener lost its action");
+      witness.click(openers[1]);
+    } else if(witness.phase===13) {
+      witness.require(!deck.receiverBayOpen,"Receiver opener lost its action");
+      witness.click(openers[0]);
+    } else {
+      witness.require(!deck.contextTrayMenuOpen,"CTL opener did not tuck");
+      console.info("CONTEXT_TRAY_PASS",deck.panelWidth,deck.panelLeftMargin);
+      Qt.exit(0); return;
+    }
    }
-  }
+   witness.phase++;
+  } catch(e) { console.error("CONTEXT_TRAY_FAIL",witness.phase,String(e),e.stack); Qt.exit(1); }
  }
 }

@@ -251,8 +251,16 @@ class DesktopMedia:
             raise ValueError("Ambiguous display")
         result = []
         for record in self._read():
-            reason = "source-unavailable" if not self._present(record["source"]) \
-                else "display-unavailable" if viewport(record["pose"], True) not in outputs else None
+            source = record["source"]
+            if source["kind"] == "cassette":
+                actual = folder_fingerprint(source["ref"])
+                expected = source["identity"]
+                same_dir_changed = actual and actual.rsplit(":", 1)[0] == expected.rsplit(":", 1)[0]
+                reason = None if actual == expected else "source-changed" if same_dir_changed else "source-unavailable"
+            else:
+                reason = None if self._present(source) else "source-unavailable"
+            if not reason and viewport(record["pose"], True) not in outputs:
+                reason = "display-unavailable"
             if reason is not None:
                 result.append({"id": record["id"], "state": reason})
             else:

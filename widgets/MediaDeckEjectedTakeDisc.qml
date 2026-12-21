@@ -11,6 +11,11 @@ PanelWindow {
     id: layer
     objectName: "mediaDeckEjectedTakeDisc"
     property var disc: null
+    property bool desktopSaveEnabled: false
+    property bool desktopSaveHeld: false
+    readonly property bool desktopSaveIdle: !!disc && pilePickable && !inDiscTransfer
+        && !discGrip.pressed && !liftGrip.pressed && !discSlide.running && !discFall.running
+    signal desktopSaveRequested(var exact)
     property var output: null
     property var parkedOutput: null
     // Arm only the actual seated face. Keeping this Wayland surface for both
@@ -419,9 +424,21 @@ PanelWindow {
                 }
             }
         }
+        HoverHandler { id: saveHover }
+        MediaDeckDesktopSaveKey {
+            anchors.horizontalCenter:parent.horizontalCenter
+            y:parent.height*.68
+            z:2
+            pending:layer.desktopSaveHeld
+            visible:(layer.desktopSaveEnabled || pending) && (saveHover.hovered || pending)
+                && !!layer.disc && !layer.inDiscTransfer && !discGrip.pressed
+                && !discSlide.running && !discFall.running && parent.width>=64
+            onRequested: if (layer.desktopSaveEnabled && layer.desktopSaveIdle && !pending)
+                layer.desktopSaveRequested(layer.disc)
+        }
         MouseArea {
             id: discGrip
-            enabled: (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
+            enabled: !layer.desktopSaveHeld && (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
             property bool draggedDisc: false
             property point pressPoint
             anchors.fill: parent

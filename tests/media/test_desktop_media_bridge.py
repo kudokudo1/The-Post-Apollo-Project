@@ -82,6 +82,9 @@ class DesktopMediaBridgeTest(unittest.TestCase):
                               "size":.75,"savedId":None})
         ret = self.call({"action":"restore","displays":[{**self.display,"output":"DP-2"}]})[1]
         self.assertEqual(ret["items"], [{"id":saved["id"],"state":"display-unavailable"}])
+        (self.folder/"new-title").touch()
+        ret = self.call({"action":"restore","displays":[self.display]})[1]
+        self.assertEqual(ret["items"], [{"id":saved["id"],"state":"source-changed"}])
         self.folder.rename(self.root/"Old folder")
         self.folder.mkdir()
         ret = self.call({"action":"restore","displays":[self.display]})[1]

@@ -4701,7 +4701,7 @@ PanelWindow {
         const preview=PhysicalCassette.preview(proof.folder,scale);
         const home=preview ? ShelfTop.ejectPosition(port,preview.width,preview.height) : null;
         if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT FOR A FULL CASSETTE";
-        const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity);
+        const tape=PhysicalCassette.issue(proof.folder,scale,proof.identity,proof.desktopIdentity ?? "");
         return tape && px7LooseTape.park(tape,Qt.point(home.x,home.y),Qt.point(home.x,port.point.y),port.point.y)
             ? "CASSETTE SET OUT / DRAG TO AN OPEN BAY" : "CASSETTE COULD NOT BE SET OUT";
     }
@@ -5340,13 +5340,24 @@ PanelWindow {
         duration: 180; easing.type: Easing.InOutCubic
         onFinished: deck.seatPx7Top()
     }
+    MediaDeckDesktopMediaBridge { id: desktopMediaStore }
+    MediaDeckDesktopMediaOwner {
+        id: desktopMedia
+        store:desktopMediaStore
+        looseTakes:ejectedTakeDisc.liveLoose
+        looseTape:px7LooseTape.token
+    }
     Scope {
         id: ejectedTakeDisc
         property var windows: []
         property string notice: ""
         readonly property int limit: 16
-        readonly property var outOfStack: windows.map(surface => surface.disc)
-            .concat([ejectedOpticalDisc.disc,opticalTakePort.media,deck.opticalBlankDisc,deck.opticalCartridgeDisc]).filter(disc => !!disc)
+        readonly property var liveLoose: windows.map(surface => surface.disc)
+            .concat([ejectedOpticalDisc.disc]).filter(disc=>!!disc)
+        readonly property var outOfStack: liveLoose
+            .concat([opticalTakePort.media,deck.opticalBlankDisc,deck.opticalCartridgeDisc])
+            .filter(disc=>!!disc).concat(desktopMedia.readyRows.filter(row=>row.receipt.kind==="take")
+                .map(row=>({kind:"take",ref:row.receipt.uri,identity:row.receipt.identity})))
         readonly property var parkedStock: outOfStack.filter(disc => !disc.ref).map(disc => disc.identity)
         function matches(disc, kind, ref, identity) {
             if (kind==="voice-o-graph" || kind==="voice-o-graph-opus")
@@ -5590,6 +5601,8 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
+            desktopSaveEnabled:desktopMedia.canSave("take",portable,disc)
+            onDesktopSaveRequested: exact=>desktopMedia.request("take",portable,exact)
             property bool opticalAutoEject: false
             pilePickable: !ejectPile || ejectedTakeDisc.pileTop(ejectPile,ejectPileMouth)===portable
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
@@ -5631,6 +5644,8 @@ PanelWindow {
         id: ejectedOpticalDisc
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
+        desktopSaveEnabled:desktopMedia.canSave("take",ejectedOpticalDisc,disc)
+        onDesktopSaveRequested: exact=>desktopMedia.request("take",ejectedOpticalDisc,exact)
         // Prime the output before Shelf or Optical produces a loose DVD.
         // An empty disc mask stays click-through while this surface is warm.
         screen: parkedOutput ?? output
@@ -7578,6 +7593,8 @@ PanelWindow {
     MediaDeckLooseCassette {
         id: px7LooseTape
         output: deck.screen
+        desktopSaveEnabled:desktopMedia.canSave("cassette",px7LooseTape,token)
+        onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
         warm: deck.recorderFullTapeRoom
         mountedMiddleClick: true
         mountedGestureOnly: !!deck.px7MagazineStage
@@ -11746,7 +11763,7 @@ PanelWindow {
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
                         text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
-                            : ejectedTakeDisc.notice || (deck.px7TopSeat
+                            : ejectedTakeDisc.notice || desktopMedia.notice || (deck.px7TopSeat
                                 ? deck.px7SeatedDiscs.length + (deck.px7SeatedDiscs.length === 1 ? " DISC SEATED" : " DISCS SEATED")
                                     + (deck.px7SeatedDiscs.length > 1 && !deck.px7TopIdle() ? " / STOP TO CYCLE" : "")
                                 : sideRecorderCapture.trashStatus || (takeMenu.frontTake

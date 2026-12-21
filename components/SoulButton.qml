@@ -47,6 +47,8 @@ ActionButton {
     label: "i"
     showLabel: false
     contentPadding: Math.max(2, Math.round(Math.min(width, height) / 7))
+    // Opt-in for mechanically traveling keys whose hover should stay bright.
+    property bool yellowHoverBlackPress: false
     readonly property real artworkExtent: Math.max(0, Math.min(artworkFaceWidth, artworkFaceHeight) - contentPadding)
     readonly property bool artworkGlowActive: soulArtwork.layer.enabled
     accentColor: Colors.yellow
@@ -79,10 +81,16 @@ ActionButton {
         anchors.centerIn: parent
         width: root.artworkExtent
         height: root.artworkExtent
-        source: Qt.resolvedUrl(root.pressed || root.selected || root.cursorPrimaryNotActivated
-                               || (root.hovered && !root.pointerSecondaryHovered)
-                               ? "../assets/prism/soul-kudo-compact-active.svg"
-                               : "../assets/prism/soul-kudo-compact.svg")
+        source: root.yellowHoverBlackPress
+            ? Qt.resolvedUrl(root.pressed && root.moldedFaceInset
+                ? "../assets/prism/soul-kudo-compact-active.svg"
+                : root.hovered && !root.pointerSecondaryHovered
+                    ? "../assets/prism/soul-kudo-compact-hover-yellow.svg"
+                    : "../assets/prism/soul-kudo-compact.svg")
+            : Qt.resolvedUrl(root.pressed || root.selected || root.cursorPrimaryNotActivated
+                || (root.hovered && !root.pointerSecondaryHovered)
+                ? "../assets/prism/soul-kudo-compact-active.svg"
+                : "../assets/prism/soul-kudo-compact.svg")
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: false

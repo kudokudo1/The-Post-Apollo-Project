@@ -10225,6 +10225,8 @@ PanelWindow {
 
                     SoulButton {
                         objectName: "mediaDeckBodySoulShortcut"
+                        yellowHoverBlackPress: true
+                        moldedStateGlowUsesConfiguredColors: true
                         readonly property rect seat: browserControls.soulShortcutSeat
                         x: browserControls.x + seat.x
                         y: browserControls.y + seat.y

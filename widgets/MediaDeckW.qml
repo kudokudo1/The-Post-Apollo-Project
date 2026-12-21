@@ -5041,10 +5041,11 @@ PanelWindow {
         const pin=px7TopPoint();
         const held=px7TopHover?.source === source && px7TopHover?.disc === disc;
         const gate=held ? 18 : 14;
+        const carriedCenter=OpticalDropGeometry.carriedCenter(pointer,o,source.parkedRect,screen);
         if (pin && disc && source.disc === disc && source.parkedOutput === screen
                 && px7TopIdle() && px7TopFits(disc)
                 && !px7SeatedDiscs.some(seated => seated.identity === disc.identity)
-                && Math.hypot(pointer.x-pin.x,pointer.y-pin.y) <= gate
+                && OpticalDropGeometry.withinSpindle(pin,carriedCenter,gate)
                 && (!released || (held && px7TopHover.stack === px7SeatedDiscs))) {
             resetOpticalDiscPreview();
             if (px7TopHover && !held) cancelPx7TopPreview();
@@ -5253,6 +5254,16 @@ PanelWindow {
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
             mounted: topLiftOwner && !disc ? deck.px7TopMountedGrip(portable) : null
             mountedGripName: "Lift the exposed PX-7 disc"
+            mountedOccluders: {
+                const under=mounted?.rect;
+                if (!topLiftOwner || !under) return [];
+                return ejectedTakeDisc.windows.concat([ejectedOpticalDisc]).filter(peer => {
+                    if (peer===portable || peer.parkedOutput!==output) return false;
+                    const r=peer.looseInputRect;
+                    return r.width>0 && r.height>0 && r.x<under.x+under.width && r.x+r.width>under.x
+                        && r.y<under.y+under.height && r.y+r.height>under.y;
+                });
+            }
             mountedCutout: topLiftOwner ? deck.px7TopLidCutout() : Qt.rect(0,0,0,0)
             onStartLift: ticket => {
                 if (!deck.liftPx7Top(portable,ticket,heldMount?.receipt)) refuseLift();

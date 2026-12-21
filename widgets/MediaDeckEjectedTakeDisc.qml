@@ -17,6 +17,7 @@ PanelWindow {
     property var mounted: null // {ticket, rect} in actual output coordinates
     property string mountedGripName: "Pull the seated Optical disc off the spindle"
     property rect mountedCutout: Qt.rect(0,0,0,0) // native controls above a seated disc only
+    property var mountedOccluders: []
     property var liftRequested: null
     property var heldMount: null
     property point liftDown
@@ -43,6 +44,16 @@ PanelWindow {
     readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
             discFall.running ? discFall.to : token.y,token.width,token.height)
+    readonly property rect looseInputRect: visible && disc && pilePickable && !inDiscTransfer
+        && !liftGrip.pressed ? Qt.rect(token.x,token.y,token.width,token.height) : Qt.rect(0,0,0,0)
+    readonly property var discBands: [[.025,.16],[.16,.31],[.31,.5],[.5,.69],[.69,.84],[.84,.975]]
+    function discBandRect(face, top, bottom, floorY) {
+        const inner=Math.max(Math.abs(top-.5),Math.abs(bottom-.5));
+        const half=Math.sqrt(Math.max(0,.25-inner*inner));
+        const y=Math.max(Math.ceil(face.y+face.height*top),floorY);
+        return Qt.rect(Math.ceil(face.x+face.width*(.5-half)),y,Math.floor(face.width*2*half),
+            Math.max(0,Math.ceil(face.y+face.height*bottom)+1-y));
+    }
     function planFall(exitPoint,d, pileCenter = null) {
         if (!output || !exitPoint || ![exitPoint.x,exitPoint.y,d].every(Number.isFinite)
                 || d < 32 || d > output.width-16 || d > output.height-16) return null;
@@ -198,20 +209,40 @@ PanelWindow {
     component DiscInputBand: Region {
         required property real topFraction
         required property real bottomFraction
-        readonly property real inner: Math.max(Math.abs(topFraction-.5),Math.abs(bottomFraction-.5))
-        readonly property real half: Math.sqrt(Math.max(0,.25-inner*inner))
         property bool forMount: false
         readonly property rect face: forMount ? (layer.mountGrip?.rect ?? Qt.rect(0,0,0,0))
             : Qt.rect(token.x,token.y,token.width,token.height)
         readonly property bool enabledForFace: layer.visible && (forMount ? !!layer.mountGrip
             : !!layer.disc && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed))
-        x: Math.ceil(face.x + face.width*(.5-half))
-        y: Math.max(Math.ceil(face.y+face.height*topFraction),forMount ? 0 : Math.ceil(layer.downwardMouthY))
-        width: enabledForFace ? Math.floor(face.width*(2*half)) : 0
-        height: enabledForFace ? Math.max(0,Math.ceil(face.y+face.height*bottomFraction)+1-y) : 0
+        readonly property rect band: layer.discBandRect(face,topFraction,bottomFraction,
+            forMount ? 0 : Math.ceil(layer.downwardMouthY))
+        x: band.x; y: band.y
+        width: enabledForFace ? band.width : 0
+        height: enabledForFace ? band.height : 0
         intersection: Intersection.Combine
     }
+    // A newer transparent lift window must not grab through the visible
+    // loose disc. Subtract the exact same input bands it offers itself.
+    Instantiator {
+        model: layer.mountGrip && !layer.disc && !liftGrip.pressed
+            ? layer.mountedOccluders.length * layer.discBands.length : 0
+        delegate: Region {
+            required property int index
+            readonly property int bandIndex: index % layer.discBands.length
+            readonly property var peer: layer.mountedOccluders[Math.floor(index/layer.discBands.length)]
+            readonly property rect band: peer ? layer.discBandRect(peer.looseInputRect,
+                layer.discBands[bandIndex][0], layer.discBands[bandIndex][1],
+                Math.ceil(peer.downwardMouthY)) : Qt.rect(0,0,0,0)
+            x: band.x; y: band.y; width: band.width; height: band.height
+            intersection: Intersection.Subtract
+        }
+        onObjectAdded: (index,object) => inputMask.regions.push(object)
+        onObjectRemoved: (index,object) => {
+            inputMask.regions=Array.from(inputMask.regions).filter(region => region!==object);
+        }
+    }
     mask: Region {
+        id: inputMask
         DiscInputBand { topFraction: .025; bottomFraction: .16 }
         DiscInputBand { topFraction: .16; bottomFraction: .31 }
         DiscInputBand { topFraction: .31; bottomFraction: .5 }

@@ -9213,9 +9213,25 @@ PanelWindow {
             borderColor: Colors.cyan
             borderOpacity: .68
             Item { id: contextMenuMount; anchors.fill: parent; clip: true }
+            Item {
+                id: contextVideoAperture
+                objectName: "mediaDeckTrayVideoAperture"
+                anchors.fill: parent
+                anchors.topMargin: 22
+                anchors.bottomMargin: 20
+                Loader {
+                    anchors.fill: parent
+                    active: tinyVideo.spanning
+                    sourceComponent: ShaderEffectSource {
+                        sourceItem: tinyVideo.spanSource
+                        sourceRect: tinyVideo.traySourceRect
+                        hideSource: true
+                    }
+                }
+            }
             HiFiScreenText {
                 anchors.fill: parent
-                visible: !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+                visible: !tinyVideo.spanning && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
                 text: "SOUL / TESSERACT / PRISM"
@@ -9839,6 +9855,10 @@ PanelWindow {
                     anchors.fill: parent
                     visible: !modeRow.discovering && tinyVideo.selected && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
+                    adjacentAperture: deck.contextTrayOutside && contextTrayMotion.ready
+                        && !deck.contextTrayDetached && !deck.contextTrayDetachQueued
+                        && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+                        ? contextVideoAperture : null
                     z: 12
                 }
             }

@@ -10560,15 +10560,13 @@ PanelWindow {
             id: contextSourceKey
             objectName: "mediaDeckContextTraySource"
             parent: contextTrayChassis
-            readonly property bool betweenControls: {
-                const left = x - contextTrayNav.x;
-                return left >= contextTrayNav.centeredKeyGapLeft
-                    && left + width <= contextTrayNav.centeredKeyGapRight;
-            }
-            readonly property int reservedDepth: betweenControls ? 0 : height + 8
+            readonly property int footerGap: 7
+            readonly property int footerMargin: 10
+            // Keep Source in its own hardware band at every tray size.
+            readonly property int reservedDepth: height + footerGap + footerMargin
+                + (contextSelectorRow.beamContextTools ? 0 : contextSelectorRow.height + 4)
             x: Math.round((parent.width - width) / 2)
-            y: betweenControls ? contextTrayNav.y + 48
-                : Math.max(contextTrayNav.y + contextTrayNav.height + 8, parent.height - 79)
+            y: contextTrayNav.y + contextTrayNav.height + footerGap
             width: 36; height: width
             showLabel: false
             contentPadding: 2
@@ -10643,7 +10641,7 @@ PanelWindow {
             x: deck.contextTrayGlassSideMargin
             y: 25
             width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
-            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - Math.max(139,contextSelectorRow.height+109) - contextSourceKey.reservedDepth))
+            height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - (5 + 113 + contextTrayNav.addedSizeTrackDepth) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14
             fillColor: Colors.dark
@@ -10714,8 +10712,8 @@ PanelWindow {
             x: Math.round((contextTrayChassis.width - width) / 2)
             y: contextTrayGlass.y + contextTrayGlass.height + 5
             width: Math.max(0, Math.min(218 + sizeLane, contextTrayChassis.width - 18))
-            height: Math.max(0, Math.min(113, contextTrayChassis.height - y - contextSelectorRow.height - 10 - contextSourceKey.reservedDepth))
-            visible: width >= 143 + sizeLane && height >= 82
+            height: Math.max(0, Math.min(113 + addedSizeTrackDepth, contextTrayChassis.height - y - contextSourceKey.reservedDepth))
+            visible: width >= minimumWidth && height >= 82
             enabled: contextTrayMotion.ready
             material: deck.plasticMaterial
             page: deckFrame.managedChrome.item?.contextualNavigationPage ?? null
@@ -10754,7 +10752,7 @@ PanelWindow {
             objectName: "mediaDeckContextSelectorRow"
             parent: contextTrayChassis
             x: Math.max(deck.contextTrayGlassSideMargin, Math.round((contextTrayChassis.width - width) / 2))
-            y: contextTrayNav.y + contextTrayNav.height + 5 + contextSourceKey.reservedDepth
+            y: contextSourceKey.y + contextSourceKey.height + 4
             spacing: 7
             readonly property bool localPopupActions: true
             readonly property bool roundActionCaps: true

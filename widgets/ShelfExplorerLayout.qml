@@ -27,6 +27,10 @@ Item {
     property bool dvdAvailable: false
     property string dvdFeedback: ""
     signal dvdRequested(var row)
+    property bool fileOutletAvailable: false
+    property string fileOutletFeedback: ""
+    signal fileOutletRequested(var row)
+    readonly property bool regularOutletRow: selectedEntry?.kind==="f" && !selectedEntry.isDir && !selectedEntry.isParent
     property bool cassetteAvailable: false
     property string cassetteFeedback: ""
     signal cassetteRequested(var folder)
@@ -62,7 +66,7 @@ Item {
         && !/\.desktop$/i.test(selectedEntry.name)
     readonly property string browseStatus: scanning ? "READING LOCATION"
         : fileProvider.scanError ? "LOCATION COULD NOT BE READ"
-        : filesView ? (fileFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || (rows.length + " MEDIA ITEMS"))
+        : filesView ? (fileFeedback || fileOutletFeedback || cassetteFeedback || (cassetteFolderSelected ? "" : "RIGHT-CLICK A FOLDER TO SET OUT A CASSETTE") || (rows.length + " ITEMS")) : (usbFeedback || dvdFeedback || cdFeedback || fileOutletFeedback || (rows.length + " MEDIA ITEMS"))
     property var history: []
     property int historyIndex: -1
     onCurrentPathChanged: { selectedPath = ""; fileFeedback = ""; }
@@ -606,6 +610,32 @@ Item {
                 height: implicitHeight
                 spacing: 3
                 RowLayout {
+                    // This hardware row does not change position as a folder
+                    // becomes selected. Keep it separate from file edits.
+                    Layout.fillWidth: true
+                    spacing: 4
+                    HardwareKey {
+                        objectName: root.cassetteFolderSelected ? "shelfSetOutCassette" : "shelfSetOutFile"
+                        label: root.cassetteFolderSelected ? "SET OUT CASSETTE" : "SET OUT FILE"
+                        wide:true
+                        accentColor:Colors.cyan
+                        available: !root.scanning && (root.cassetteFolderSelected ? root.cassetteAvailable
+                            : root.regularOutletRow && root.fileOutletAvailable)
+                        accessibleLabel: root.cassetteFolderSelected
+                            ? "Set this exact folder out from the Shelf top slot as a cassette"
+                            : "Set this exact local file out as a passive carrier"
+                        onTriggered: {
+                            if (root.cassetteFolderSelected) root.cassetteRequested(root.selectedEntry);
+                            else root.fileOutletRequested(root.selectedEntry);
+                        }
+                    }
+                    EngravedStatus {
+                        Layout.fillWidth:true
+                        Layout.minimumWidth:0
+                        text:root.cassetteFolderSelected ? root.cassetteFeedback : root.fileOutletFeedback
+                    }
+                }
+                RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
                     HardwareKey {
@@ -628,13 +658,6 @@ Item {
                         accessibleLabel: "Send the selected MP4 and its bytes to the connected Optical USB-C inbox"
                         available: root.canSendUsb
                         onTriggered: root.usbRequested(root.selectedEntry)
-                    }
-                    HardwareKey {
-                        visible:root.cassetteFolderSelected
-                        objectName:"shelfSetOutCassette"; label:"SET OUT CASSETTE"; wide:true; accentColor:Colors.cyan
-                        accessibleLabel:"Set this exact folder out from the Shelf top slot as a cassette"
-                        available:root.cassetteAvailable && !root.scanning
-                        onTriggered:root.cassetteRequested(root.selectedEntry)
                     }
                     HardwareKey {
                         visible: root.filesView

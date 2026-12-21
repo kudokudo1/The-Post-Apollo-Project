@@ -84,7 +84,7 @@ PanelWindow {
         target: ordinaryFiles
         function onCurrentDirChanged() { root.cancelEditor(); }
     }
-    onFilesViewChanged: { cancelEditor(); cassetteIssueFeedback=""; refreshActiveFiles(); }
+    onFilesViewChanged: { cancelEditor(); cassetteIssueFeedback=""; fileOutletFeedback=""; refreshActiveFiles(); }
     property string opticalUsbLink: ""
     property bool opticalUsbAvailable: false
     property int usbEpoch: 1
@@ -131,6 +131,10 @@ PanelWindow {
     property var pendingCd: null
     property var pendingCassetteIssue: null
     property string cassetteIssueFeedback: ""
+    property var pendingFileOutlet: null
+    property string fileOutletFeedback: ""
+    readonly property bool fileOutletAvailable: !!shelfMediaDeck && topPort.visible && !topMediaPacket
+        && !pendingTape && !pendingCd && !pendingCassetteIssue && !pendingFileOutlet
     property string topMediaFeedback: ""
     property string pendingTapeBrowse: ""
     Connections {
@@ -146,9 +150,47 @@ PanelWindow {
     }
     readonly property var topPort: ({point:shelfMediaSlotPort.point, visible:shelfMediaSlotPort.visible,
         screen:shelfMediaSlotPort.screen, aperture:shelfMediaSlotPort.openingWidth})
+    function setOutShelfFile(row) {
+        const provider=filesView ? ordinaryFiles : shelfFiles;
+        const view=filesView ? fileBody : shelfBody;
+        if (!menuOpen || !fileOutletAvailable || !row || row!==view.selectedEntry
+                || row.kind!=="f" || row.isParent || row.isDir || provider.scanLoading || provider.scanError
+                || provider.browseRowsDirectory!==provider.currentDir || !Array.isArray(row.identity)
+                || row.identity.length!==2 || !row.identity.every(value=>/^[0-9]+$/.test(value))
+                || !Number.isSafeInteger(row.sizeBytes) || row.sizeBytes<0 || !row.modifiedExact)
+            return false;
+        const ticket=Object.freeze({row, provider, view, files:filesView, folder:provider.currentDir, screen:screen});
+        pendingFileOutlet=ticket;
+        fileOutletFeedback="VERIFYING SELECTED FILE / NO FILE COPIES";
+        shelfGenericVerifier.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_disc_source.py"),
+            "disc",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact]);
+        return true;
+    }
+    Process {
+        id:shelfGenericVerifier
+        stdout:StdioCollector { id:shelfGenericProof }
+        onExited: code => {
+            const ticket=root.pendingFileOutlet;
+            root.pendingFileOutlet=null;
+            if (!ticket) return;
+            let proof=null;
+            try { if (code===0) proof=JSON.parse(shelfGenericProof.text); } catch (_) {}
+            const port=root.topPort;
+            if (!root.menuOpen || ticket.files!==root.filesView || !port.visible || port.screen!==ticket.screen
+                    || root.topMediaPacket || ticket.provider.scanLoading || ticket.provider.scanError
+                    || ticket.provider.currentDir!==ticket.folder || ticket.provider.browseRowsDirectory!==ticket.folder
+                    || ticket.view.selectedEntry!==ticket.row || proof?.kind!=="shelf-file"
+                    || proof.path!==ticket.row.path || proof.folder!==ticket.folder || proof.name!==ticket.row.name
+                    || proof.bytes!==ticket.row.sizeBytes) {
+                root.fileOutletFeedback="FILE CHANGED, INACCESSIBLE, OR NOT SELECTED";
+                return;
+            }
+            root.fileOutletFeedback=root.shelfMediaDeck?.setOutShelfFile(proof,port) || "FILE COULD NOT BE SET OUT";
+        }
+    }
     function setOutShelfCassette(row) {
         const port=topPort;
-        if (!menuOpen || !filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue
+        if (!menuOpen || !filesView || !fileOutletAvailable
                 || !port.visible || !shelfMediaDeck || row!==fileBody.selectedEntry || row?.kind!=="d" || row.isParent
                 || ordinaryFiles.scanLoading || ordinaryFiles.scanError
                 || ordinaryFiles.browseRowsDirectory!==ordinaryFiles.currentDir || row.path===ordinaryFiles.homeDir
@@ -187,7 +229,7 @@ PanelWindow {
     }
     function setOutShelfCd(row) {
         const port=topPort;
-        if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || !port.visible
+        if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
                 || !shelfMediaDeck || row!==shelfBody.selectedEntry || !/\.mp3$/i.test(row?.name||"")
                 || shelfFiles.scanLoading || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
                 || !Array.isArray(row.identity) || row.identity.length!==2 || !row.modifiedExact) return false;
@@ -199,7 +241,7 @@ PanelWindow {
         return true;
     }
     function shelfTapeTarget(source, object) {
-        return !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && Cassette.valid(object)
+        return !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && Cassette.valid(object)
             && source?.token===object && source.parkedOutput===screen
             && TopSlot.canReceive(topPort,source.pose,object.width);
     }
@@ -218,7 +260,7 @@ PanelWindow {
         return true;
     }
     function offerTopVoice(source, object, pose, release) {
-        const admissible=!!object && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && source?.disc===object && source.parkedOutput===screen
+        const admissible=!!object && !topMediaPacket && !pendingCd && !pendingTape && !pendingCassetteIssue && !pendingFileOutlet && source?.disc===object && source.parkedOutput===screen
             && TopSlot.canReceive(topPort,pose,object.diameter);
         const armed=topMediaPreview?.source===source && topMediaPreview?.media===object;
         if (topMediaPreview?.kind!=="tape") topMediaPreview=admissible && !release ? {kind:"cd",source,media:object} : null;
@@ -533,6 +575,9 @@ PanelWindow {
                 anchors.fill: parent
                 visible: !root.filesView
                 fileProvider: shelfFiles
+                fileOutletAvailable:root.fileOutletAvailable
+                fileOutletFeedback:root.fileOutletFeedback
+                onFileOutletRequested: row => root.setOutShelfFile(row)
                 cdAvailable: !root.pendingCd && !root.pendingTape && !root.topMediaPacket && root.topPort.visible
                 cdFeedback: root.topMediaFeedback
                 onCdRequested: row => root.setOutShelfCd(row)
@@ -556,8 +601,10 @@ PanelWindow {
                 filesView: true
                 gridMode: false
                 fileProvider: ordinaryFiles
-                cassetteAvailable: !!root.shelfMediaDeck && root.topPort.visible && !root.topMediaPacket
-                    && !root.pendingTape && !root.pendingCd && !root.pendingCassetteIssue
+                fileOutletAvailable:root.fileOutletAvailable
+                fileOutletFeedback:root.fileOutletFeedback
+                onFileOutletRequested: row => root.setOutShelfFile(row)
+                cassetteAvailable: root.fileOutletAvailable
                 cassetteFeedback:root.cassetteIssueFeedback
                 onCassetteRequested: folder => root.setOutShelfCassette(folder)
                 editAction: root.editor?.action || ""

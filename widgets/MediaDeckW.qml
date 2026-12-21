@@ -3023,7 +3023,7 @@ PanelWindow {
         : contextTrayOpticalOnly ? contextTraySoloGrade
         : contextTraySource === "HI-FI" ? contextTrayLinkedGrade : Qt.vector3d(0,0,0)
     function setTrayPictureGrade(channel,value) {
-        if (!tinyVideo.pictureGradeSupported || !trayPictureFaders.visible
+        if (!trayPictureFaders.canAdjust
                 || channel<0 || channel>2 || !Number.isFinite(value)) return;
         const old = contextTrayActiveGrade;
         const level = Math.max(-100,Math.min(100,value));
@@ -12689,17 +12689,21 @@ PanelWindow {
         }
         HiFiJackFixedCollar {
             id: trayPatchIn
-            parent: contextTrayChassis
+            parent: contextTray.parent
             objectName: "mediaDeckTrayAudioIn"
-            // Reserve the drop zone below the Tray, not above its screen-edge header.
-            x: trayVolume.x + (trayVolume.width - width) / 2
-            y: parent.height - height - 1
-            width: 14
-            portScale: deck.sharedJackScale * .7
-            levelLight: trayAudio.active ? "live" : "idle"
+            // The fixed bottom collar sits outside the clip of the moving
+            // tray. Its painted lip remains the authoritative snap position.
+            readonly property real mountX: trayVolume.x + (trayVolume.width - width) / 2
+            readonly property real mountY: contextTrayChassis.height - height * .35
+            x: contextTray.x + mountX
+            y: contextTray.y + mountY
+            z: contextTray.z + .01
+            width: JackDimensions.collarSpan * deck.sharedJackScale
+            portScale: deck.sharedJackScale
+            levelLight: trayAudio.muted ? "muted" : trayAudio.active ? "live" : "idle"
             visible: trayAudio.presented && trayVolume.visible
-                && x >= deck.contextTrayCornerCut
-                && y >= trayVolume.y + trayVolume.height
+                && mountX >= deck.contextTrayCornerCut
+                && mountY >= trayVolume.y + trayVolume.height
             Accessible.role: Accessible.Graphic
             Accessible.name: "Tray stereo audio input (PX-6 Main Mix)"
         }
@@ -12717,8 +12721,11 @@ PanelWindow {
                 + (contextSelectorRow.beamContextTools ? 0 : contextSelectorRow.height + 4)
             readonly property int buttonGap: 4
             readonly property int volumeGap: 5
-            x: Math.max(trayVolume.x + 26 + volumeGap + width + buttonGap,
-                Math.round((parent.width - width) / 2))
+            x: Math.round((parent.width - (2 * width + buttonGap)) / 2) + width + buttonGap
+            readonly property real faderLead: x + width + 6
+            readonly property real faderSpan: Math.max(0, Math.min(76,
+                contextPictureSettings.x - trayVolume.x - volumeGap,
+                parent.width - faderLead - 9 - trayPictureFaders.labelGutter))
             // Center the resting molded face on the Volume track itself,
             // not on the combined VOL label and slider group.
             y: trayVolume.y + trayVolumeFader.y + (trayVolumeFader.height - artworkFaceHeight) / 2 - 2
@@ -12799,20 +12806,23 @@ PanelWindow {
             objectName: "mediaDeckTrayVolume"
             parent: contextTrayChassis
             x: 11; y: contextSourceKey.bandTop + 2
-            width: Math.min(65, Math.max(0, contextPictureSettings.x - x - contextSourceKey.volumeGap)); height: 30
+            width: contextSourceKey.faderSpan; height: 30
             visible: width >= 26
+            GohuText {
+                x: 1; width: 12; height: 12
+                verticalAlignment: Text.AlignVCenter
+                text: "VOL"; font.pixelSize: 6; color: trayAudio.active ? Colors.cyan : "#93869c"
+            }
             ActionButton {
-                objectName: "mediaDeckTrayAudioOutput"
-                x: 0; width: parent.width; height: 12
-                label: trayAudio.active ? "VOL" : trayAudio.eligibleSource ? "OUTPUT" : "VOL"
-                labelPixelSize: 7; contentPadding: 0
+                objectName: "mediaDeckTrayMute"
+                x: 13; y: 0; width: parent.width - x; height: 12
+                label: "MUTE"; labelPixelSize: 6; contentPadding: 0
                 plasticMaterial: deck.plasticMaterial
-                accentColor: trayAudio.active ? Colors.cyan : "#93869c"
-                interactive: !!trayAudio.eligibleSource
-                Accessible.name: "Choose separate Tray audio output"
-                Accessible.description: trayAudio.status
-                Accessible.onPressAction: if (interactive) trayAudio.togglePicker()
-                onTriggered: trayAudio.togglePicker()
+                accentColor: trayAudio.muted ? Colors.red : Colors.cyan
+                interactive: trayAudio.active
+                Accessible.name: trayAudio.muted ? "Unmute Tray audio" : "Mute Tray audio"
+                Accessible.onPressAction: if (interactive) trayAudio.setMuted(!trayAudio.muted)
+                onTriggered: trayAudio.setMuted(!trayAudio.muted)
             }
             SelectorSlider {
                 id: trayVolumeFader
@@ -12848,20 +12858,24 @@ PanelWindow {
             labelPixelSize: 8
             contentPadding: 2
             interactive: deck.menuOpen && contextTrayMotion.ready && !deck.contextTrayDetached
-                && !deck.contextTrayCompassOpen && tinyVideo.pictureGradeSupported
-                && (deck.contextTraySource === "HI-FI" || deck.contextTrayOpticalOnly)
-            Accessible.name: "Tray picture settings"
+                && !deck.contextTrayCompassOpen && (!!trayAudio.eligibleSource
+                    || (tinyVideo.pictureGradeSupported && (deck.contextTraySource === "HI-FI" || deck.contextTrayOpticalOnly)))
+            Accessible.name: "Tray picture and audio settings"
             Accessible.onPressAction: if (interactive) deck.contextTrayPictureSettingsOpen = !deck.contextTrayPictureSettingsOpen
             onTriggered: deck.contextTrayPictureSettingsOpen = !deck.contextTrayPictureSettingsOpen
         }
         MediaDeckTrayPictureFaders {
             id: trayPictureFaders
             parent: contextTrayChassis
-            x: contextSourceKey.x + contextSourceKey.width + 6
+            x: contextSourceKey.faderLead
             y: contextSourceKey.bandTop
-            width: Math.max(0,Math.min(94,contextTrayChassis.width-x-9))
+            width: contextSourceKey.faderSpan + labelGutter
             height: 36
-            visible: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass && contextTrayCanPresentVideo && width >= 56 && tinyVideo.pictureGradeSupported
+            // Keep the molded H/S/B hardware in place when the signal is
+            // absent, bypassed, or behind a settings screen.
+            visible: width >= 31
+            adjustmentAvailable: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass
+                && contextTrayCanPresentVideo && width >= 31 && tinyVideo.pictureGradeSupported
                 && (tinyVideo.trayOnlyPresenting || (contextTraySource === "HI-FI" && tinyVideo.traySpanning))
             solo: deck.contextTrayOpticalOnly
             grade: deck.contextTrayActiveGrade
@@ -12967,10 +12981,26 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: 3
                     HiFiScreenText {
-                        text: "PICTURE OUTPUT"; color: Colors.cyan; font.pixelSize: 9
+                        text: "TRAY SETTINGS"; color: Colors.cyan; font.pixelSize: 9
+                    }
+                    ActionButton {
+                        objectName: "mediaDeckTrayAudioOutput"
+                        width: 95; height: 19
+                        plasticMaterial: deck.plasticMaterial
+                        accentColor: Colors.cyan
+                        label: "OUTPUT"
+                        interactive: !!trayAudio.eligibleSource
+                        Accessible.name: "Choose separate Tray audio output"
+                        Accessible.description: trayAudio.status
+                        function openOutput() {
+                            trayAudio.togglePicker();
+                            if (trayAudio.choosing) deck.contextTrayPictureSettingsOpen = false;
+                        }
+                        Accessible.onPressAction: if (interactive) openOutput()
+                        onTriggered: openOutput()
                     }
                     Repeater {
-                        model: ["LINKED","BYPASS","TRAY"]
+                        model: tinyVideo.pictureGradeSupported ? ["LINKED","BYPASS","TRAY"] : []
                         ActionButton {
                             required property string modelData
                             objectName: "mediaDeckTrayGrade" + modelData

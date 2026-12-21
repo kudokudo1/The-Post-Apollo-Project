@@ -62,11 +62,14 @@ Item {
         required property string keyName
         readonly property bool commandKey: keyName === "A" || keyName === "B"
         label: keyName
-        circularMoldedFace: true
-        shadeRoundMoldedFace: true
-        roundMoldedRimGlow: true
+        circularMoldedFace: commandKey
+        beanMoldedFace: !commandKey
+        beanFacesLeft: keyName === "Y"
+        beanArcAroundNeighbor: beanMoldedFace
+        shadeRoundMoldedFace: commandKey
+        roundMoldedRimGlow: commandKey
         hideMoldedBottomShadow: true
-        deepRoundMoldedSocket: true
+        deepRoundMoldedSocket: commandKey
         moldedInkStates: true
         moldedSemanticPress: commandKey
         matchMoldedHitShape: true
@@ -114,7 +117,7 @@ Item {
     TrayFace {
         id: beamX
         objectName: "mediaDeckContextX"
-        keyName:"X"; x: pad.sizeLane + 11.5; y: 2; width: 30; height: width
+        keyName:"X"; x: pad.sizeLane + 5; y: 3; width: 43; height: 27
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
         Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
@@ -138,7 +141,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 51.5; y: 9 + pad.viewDrop; width: 32; height: width
+        keyName:"Y"; x: pad.sizeLane + 54; y: 6 + pad.viewDrop; width: 30; height: 40
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"

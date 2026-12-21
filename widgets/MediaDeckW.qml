@@ -2340,6 +2340,8 @@ PanelWindow {
     onMenuOpenChanged: {
         if (!menuOpen) {
             pendingNativeDockMap = "";
+            px1Detached = false;
+            px2Detached = false;
         }
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else favoritePreferencesStarted = true;
@@ -2672,6 +2674,10 @@ PanelWindow {
             else if (which === "px7") px7Detached = true;
             else if (which === "optical") opticalDetached = true;
             else if (which === "tray") contextTrayDetached = true;
+            else if (which === "px1" && keyboardShowing && px1NativeHost.item
+                     && px1NativeHost.item.visible) px1Detached = true;
+            else if (which === "px2" && px2Showing && px2NativeHost.item
+                     && px2NativeHost.item.visible) px2Detached = true;
         }
         // Keep the native surface mapped across the state change.
         if (pendingNativeDockMap === which) pendingNativeDockMap = "";
@@ -2706,6 +2712,8 @@ PanelWindow {
         px6Detached = false;
         px7Detached = false;
         opticalDetached = false;
+        px1Detached = false;
+        px2Detached = false;
     }
     onOpticalOpenChanged: if (!opticalOpen) {
         opticalDetached = false;
@@ -3214,6 +3222,32 @@ PanelWindow {
     // Same future mount, whether the upper sidecars happen to be open today.
     // PX-1 begins under PX-7 and may extend inward. Its lever clearance is
     // reserved separately from the PX-2 body under the mixer.
+    property bool px1Detached: false
+    property bool px2Detached: false
+    property bool px1NativeRequested: false
+    property real px1NativeWidth: 0
+    property real px1NativeHeight: 0
+    property real px2NativeWidth: 0
+    property bool px2NativeRequested: false
+    readonly property var px1NativeOwner: px1Detached ? px1NativeHost.item : null
+    readonly property var px2NativeOwner: px2Detached ? px2NativeHost.item : null
+    function toggleLowerNativeDetach(which) {
+        if (!pxNativeDetachAvailable || !menuOpen || plugDragLayer.owner || pendingNativeDockMap) return;
+        if (which === "px1") {
+            if (px1Detached) { px1Detached = false; return; }
+            if (!keyboardShowing || !keyboardPreview.item || keyboardPreview.item.heldNote) return;
+            px1NativeWidth = keyboardInstrumentWidth;
+            px1NativeHeight = keyboardInstrumentHeight;
+            px1NativeRequested = true;
+            if (px1NativeHost.status !== Loader.Error) beginNativeDetach(which);
+        } else if (which === "px2") {
+            if (px2Detached) { px2Detached = false; return; }
+            if (!px2Showing) return;
+            px2NativeWidth = px2PanelWidth;
+            px2NativeRequested = true;
+            if (px2NativeHost.status !== Loader.Error) beginNativeDetach(which);
+        }
+    }
     property bool px2Open: false
     readonly property bool keyboardDirectLaneRoom: (keyboardUsableBottom - keyboardEjectClearTop
         - keyboardTab.height) * keyboardAspect >= 400
@@ -3235,7 +3269,11 @@ PanelWindow {
     readonly property bool px2Fits: menuOpen && keyboardMixerWidth >= 116 && px2PanelWidth >= 144
         && (px2Staggered ? px2NearTop : keyboardEjectClearTop)
             + px2Tab.height + px2PanelHeight <= keyboardUsableBottom
-    readonly property bool px2Showing: px2BodyFits && px2Open
+    readonly property bool px2Showing: (px2BodyFits || px2Detached) && px2Open
+    onPx2OpenChanged: if (!px2Open) {
+        px2Detached = false;
+        if (pendingNativeDockMap === "px2") pendingNativeDockMap = "";
+    }
     onPx2FitsChanged: if (!px2Fits) px2Open = false
     readonly property real keyboardLeftLane: Math.max(0, px2PanelLeft - keyboardUnionLeft - 13) * 840 / 878
     readonly property bool keyboardCanStaggerFull: px2Staggered
@@ -3263,10 +3301,16 @@ PanelWindow {
             ? Math.max(keyboardEjectClearTop, keyboardTop + keyboardTab.height + keyboardInstrumentHeight + 8)
             : keyboardEjectClearTop
     readonly property bool px2BodyFits: px2Fits && px2Top + px2Tab.height + px2PanelHeight <= keyboardUsableBottom
-    onPx2BodyFitsChanged: if (!px2BodyFits) px2Open = false
+    onPx2BodyFitsChanged: if (!px2BodyFits && !px2Detached) px2Open = false
     readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
-    readonly property bool keyboardShowing: keyboardPreviewFits && keyboardPreviewOpen
-    onKeyboardPreviewFitsChanged: if (!keyboardPreviewFits) keyboardPreviewOpen = false
+    readonly property bool keyboardShowing: (keyboardPreviewFits || px1Detached) && keyboardPreviewOpen
+    onKeyboardPreviewFitsChanged: if (!keyboardPreviewFits && !px1Detached) keyboardPreviewOpen = false
+    onKeyboardPreviewOpenChanged: if (!keyboardPreviewOpen) {
+        px1Detached = false;
+        if (pendingNativeDockMap === "px1") pendingNativeDockMap = "";
+    }
+    readonly property real px1DockY: keyboardTop + keyboardTab.height
+    readonly property real px2DockY: px2Top + px2Tab.height
     implicitWidth: Math.max(normalSurfaceWidth, px2BodyFits ? px2PanelLeft + px2PanelWidth : 0,
         keyboardShowing ? Math.max(keyboardUnionRight,
         Math.ceil(keyboardInstrumentLeft + keyboardInstrumentWidth + (keyboardPreview.item?.sideTabOverhang ?? 0))) : 0)
@@ -3298,7 +3342,7 @@ PanelWindow {
         }
         Region {
             x: px2Panel.x; y: px2Panel.y
-            width: deck.px2Showing ? px2Panel.width : 0
+            width: deck.px2Showing && !deck.px2Detached ? px2Panel.width : 0
             height: px2Panel.height
             intersection: Intersection.Combine
         }
@@ -3311,13 +3355,14 @@ PanelWindow {
         }
         Region {
             x: deck.keyboardInstrumentLeft; y: deck.keyboardTop + keyboardTab.height
-            width: deck.keyboardShowing ? deck.keyboardInstrumentWidth + (keyboardPreview.item?.chassisExtension ?? 0) : 0
+            width: deck.keyboardShowing && !deck.px1Detached
+                ? deck.keyboardInstrumentWidth + (keyboardPreview.item?.chassisExtension ?? 0) : 0
             height: deck.keyboardInstrumentHeight
             intersection: Intersection.Combine
         }
         Region {
             x: keyboardLeverInput.x; y: keyboardLeverInput.y
-            width: keyboardLeverInput.enabled ? keyboardLeverInput.width : 0
+            width: keyboardLeverInput.enabled && !deck.px1Detached ? keyboardLeverInput.width : 0
             height: keyboardLeverInput.height
             intersection: Intersection.Combine
         }
@@ -5917,7 +5962,76 @@ PanelWindow {
         }
     }
 
-    MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item, contextNativeHost.item] }
+    MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item,
+        contextNativeHost.item, px1NativeHost.item, px2NativeHost.item] }
+
+    component LowerPanelPortWindow: MediaDeckPxNativePortWindow {
+        id: lower
+        required property string dockId
+        required property bool owned
+        required property bool lowerShowing
+        required property bool lowerFits
+        required property rect dockLocal
+        required property rect grip
+        bareChassis: true
+        screen: deck.screen
+        moveGrip: grip
+        dockGuideCapture: { return {inset: 8, main: 7, gap: 3, companion: 3, contact: 4}; }
+        dockOccluders: deck.sidecarDockOccluders
+        dockSeat: lowerFits && dockLocal.width === panelWidth && dockLocal.height === panelHeight
+            ? deck.nativeSidecarDockRect(dockLocal.x,dockLocal.y,panelWidth,panelHeight) : Qt.rect(0,0,0,0)
+        stagedDockMap: deck.pendingNativeDockMap === dockId
+        visible: deck.menuOpen && lowerShowing && (owned || stagedDockMap)
+        onStagedMapFinished: positioned => deck.finishNativeDetach(dockId,positioned)
+        onDockRequested: if (dockId === "px1") deck.px1Detached = false; else deck.px2Detached = false;
+    }
+    Loader {
+        id: px1NativeHost
+        active: deck.pxNativeDetachAvailable && deck.px1NativeRequested
+        onStatusChanged: if (status === Loader.Error) {
+            deck.px1Detached = false;
+            if (deck.pendingNativeDockMap === "px1") deck.pendingNativeDockMap = "";
+        }
+        sourceComponent: LowerPanelPortWindow {
+            id: nativeKeyboard
+            moduleName: "PX-1 Keyboard"
+            dockId: "px1"
+            owned: deck.px1Detached
+            lowerShowing: deck.keyboardShowing
+            lowerFits: deck.keyboardPreviewFits
+            panelWidth: Math.ceil(deck.px1NativeWidth + (keyboardPreview.item?.chassisExtension ?? 0))
+            panelHeight: Math.ceil(deck.px1NativeHeight)
+            rightBand: Math.max(0, Math.ceil((keyboardPreview.item?.sideTabOverhang ?? 0)
+                - (keyboardPreview.item?.chassisExtension ?? 0)))
+            dockLocal: Qt.rect(deck.keyboardInstrumentLeft, deck.px1DockY,
+                Math.ceil(deck.keyboardInstrumentWidth + (keyboardPreview.item?.chassisExtension ?? 0)),
+                Math.ceil(deck.keyboardInstrumentHeight))
+            grip: keyboardPreview.item?.nativeMoveGrip ?? Qt.rect(0,0,0,0)
+            Binding { target: nativeKeyboard.faceHost; property: "clip"; value: false }
+            extraInput: owned && keyboardLeverInput.enabled
+                ? [Qt.rect(keyboardLeverInput.x,keyboardLeverInput.y,keyboardLeverInput.width,keyboardLeverInput.height)] : []
+        }
+    }
+    Loader {
+        id: px2NativeHost
+        active: deck.pxNativeDetachAvailable && deck.px2NativeRequested
+        onStatusChanged: if (status === Loader.Error) {
+            deck.px2Detached = false;
+            if (deck.pendingNativeDockMap === "px2") deck.pendingNativeDockMap = "";
+        }
+        sourceComponent: LowerPanelPortWindow {
+            moduleName: "PX-2 Controls"
+            dockId: "px2"
+            owned: deck.px2Detached
+            lowerShowing: deck.px2Showing
+            lowerFits: deck.px2BodyFits
+            panelWidth: Math.ceil(deck.px2NativeWidth)
+            panelHeight: deck.px2PanelHeight
+            dockLocal: Qt.rect(deck.px2PanelLeft, deck.px2DockY,
+                Math.ceil(deck.px2PanelWidth), deck.px2PanelHeight)
+            grip: px2Panel.nativeMoveGrip
+        }
+    }
 
     Loader {
         id: contextNativeHost
@@ -12998,19 +13112,24 @@ PanelWindow {
         y: deckFrame.y + deckFrame.height
         width: 73
         height: 17
-        visible: deck.keyboardPreviewFits
+        visible: deck.keyboardPreviewFits || deck.px1Detached
         enabled: visible && !plugDragLayer.owner
         hoverEnabled: enabled
         readonly property bool capInset: pressed || deck.keyboardShowing
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable && deck.keyboardShowing ? Qt.RightButton : Qt.NoButton)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: deck.keyboardShowing ? "Tuck keyboard preview" : "Open keyboard preview"
+        Accessible.description: deck.pxNativeDetachAvailable && deck.keyboardShowing
+            ? "Right click to detach or restore PX-1 and its two mounts." : ""
         Accessible.onPressAction: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
         Keys.onReturnPressed: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
         Keys.onSpacePressed: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
-        onClicked: deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) deck.toggleLowerNativeDetach("px1");
+            else deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen;
+        }
         Item {
             width: keyboardTab.height + 4
             height: keyboardTab.width
@@ -13034,20 +13153,25 @@ PanelWindow {
         x: Math.round(deckFrame.x + deckFrame.width * 2 / 3 - width / 2)
         y: deckFrame.y + deckFrame.height
         width: 60; height: 17
-        visible: deck.px2BodyFits
+        visible: deck.px2BodyFits || deck.px2Detached
         enabled: visible && !plugDragLayer.owner
         hoverEnabled: enabled
         readonly property bool capInset: pressed || deck.px2Showing
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable && deck.px2Showing ? Qt.RightButton : Qt.NoButton)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: deck.px2Showing ? "Tuck PX-2 sequencer controls" : "Open PX-2 sequencer controls"
+        Accessible.description: deck.pxNativeDetachAvailable && deck.px2Showing
+            ? "Right click to detach or restore PX-2 and its two mounts." : ""
         function toggle() { if (enabled) deck.px2Open = !deck.px2Open; }
         Accessible.onPressAction: toggle()
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) toggle(); }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) toggle(); }
-        onClicked: toggle()
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) deck.toggleLowerNativeDetach("px2");
+            else toggle();
+        }
         GohuText {
             anchors.centerIn: parent
             z: 1
@@ -13078,8 +13202,11 @@ PanelWindow {
         z: 13
         visible: deck.px2Showing
         enabled: visible
-        x: deck.px2PanelLeft; y: deck.px2Top + px2Tab.height
-        width: Math.max(0, deck.px2PanelWidth); height: deck.px2PanelHeight
+        parent: deck.px2NativeOwner?.faceHost ?? deck.contentItem
+        x: deck.px2Detached ? 0 : deck.px2PanelLeft
+        y: deck.px2Detached ? 0 : deck.px2DockY
+        width: Math.max(0, deck.px2Detached ? deck.px2NativeWidth : deck.px2PanelWidth)
+        height: deck.px2PanelHeight
     }
     // Turn the existing brushed slide-guide finish vertically. Both rail
     // roots are on the Hi-Fi chassis; PX-6 does not own a keyboard mount.
@@ -13109,11 +13236,11 @@ PanelWindow {
         required property bool dockedOpen
         // The bottom-edge stock has a much smaller pitch than the
         // full-height PX-6/7 slide guide; fit it between socket and corner.
-        readonly property int mainSpan: 7
-        readonly property int smallSpan: 3
-        readonly property int rodGap: 3
+        property int mainSpan: 7
+        property int smallSpan: 3
+        property int rodGap: 3
         readonly property int groupWidth: mainSpan + rodGap + smallSpan
-        readonly property real entrance: deckFrame.y + deckFrame.height
+        property real entrance: deckFrame.y + deckFrame.height
         readonly property real socketBottom: controller.y + 4
         readonly property real controllerRight: controller.x + controller.width
         readonly property bool seats: x >= controller.x + 3
@@ -13140,23 +13267,55 @@ PanelWindow {
         controller: keyboardPreview
         // PX-1's wide bed extends left; its inward shoulder faces the deck.
         rootCenter: deckFrame.x + deckFrame.width * .62
-        dockedOpen: deck.keyboardShowing
+        dockedOpen: deck.keyboardShowing && !deck.px1Detached
     }
     LowerInstrumentDock {
         objectName: "mediaDeckPx2PrimaryHiFiDock"
         controller: px2Panel
         // Outside the Hi-Fi speaker, but inside the chassis wall.
         rootCenter: deckFrame.x + deckFrame.width - 8
-        dockedOpen: deck.px2Showing
+        dockedOpen: deck.px2Showing && !deck.px2Detached
+    }
+    // Secondary joints seat strictly between both attached identities.
+    // They cannot carry either controller in place of its Hi-Fi primary dock.
+    LowerInstrumentDock {
+        objectName: "mediaDeckPx1SecondaryPx7Dock"
+        mainSpan: 6; smallSpan: 2; rodGap: 2
+        controller: keyboardPreview
+        entrance: rightSidePanel.y + rightSidePanel.height
+        readonly property real leftEdge: deck.recorderCaseOrigin + 8
+        readonly property real rightEdge: px7Cassette.x - 3
+        rootCenter: (leftEdge + rightEdge) / 2
+        dockedOpen: deck.keyboardShowing && !deck.px1Detached && deck.recorderControlsReady
+            && !deck.px7Detached && rightEdge - leftEdge >= width + 2
+    }
+    LowerInstrumentDock {
+        objectName: "mediaDeckPx2SecondaryPx6Dock"
+        controller: px2Panel
+        entrance: mixerHangingSpeaker.mountY
+        readonly property real leftEdge: mixerHangingSpeaker.x + mixerHangingSpeaker.width + 4
+        readonly property real rightEdge: mixerAuxOut.x - 3
+        rootCenter: (leftEdge + rightEdge) / 2
+        dockedOpen: deck.px2Showing && !deck.px2Detached && deck.mixerControlsReady
+            && !deck.px6Detached && rightEdge - leftEdge >= width + 2
+    }
+    Item {
+        x: deck.keyboardInstrumentLeft; y: deck.px1DockY
+        NativeSidecarDockReturn { nativeHost: px1NativeHost.item }
+    }
+    Item {
+        x: deck.px2PanelLeft; y: deck.px2DockY
+        NativeSidecarDockReturn { nativeHost: px2NativeHost.item }
     }
     Loader {
         id: keyboardPreview
+        parent: deck.px1NativeOwner?.faceHost ?? deck.contentItem
         z: 13
         active: deck.keyboardShowing
-        x: deck.keyboardInstrumentLeft
-        y: deck.keyboardTop + keyboardTab.height
-        width: deck.keyboardInstrumentWidth
-        height: deck.keyboardInstrumentHeight
+        x: deck.px1Detached ? 0 : deck.keyboardInstrumentLeft
+        y: deck.px1Detached ? 0 : deck.px1DockY
+        width: deck.px1Detached ? deck.px1NativeWidth : deck.keyboardInstrumentWidth
+        height: deck.px1Detached ? deck.px1NativeHeight : deck.keyboardInstrumentHeight
         sourceComponent: MediaDeckKeyboardPreview {
             material: deck.housingMaterial
             lighting: deck.plasticSceneLight
@@ -13167,6 +13326,7 @@ PanelWindow {
     // bounding rectangle is painted by Qt but does not receive pointer hits.
     MouseArea {
         id: keyboardLeverInput
+        parent: deck.px1NativeOwner?.accessoryHost ?? deck.contentItem
         z: 14
         x: keyboardPreview.x + (keyboardPreview.item?.sideTabInput.x ?? 0)
         y: keyboardPreview.y + (keyboardPreview.item?.sideTabInput.y ?? 0)

@@ -550,7 +550,7 @@ function middleCurvaturePeak(curve, from=.4, samples=10) {
 // loose length is stored in a tall drape. Round only that crest: lengthen
 // both shared tangent handles and repay the added arc by adjusting the
 // same bow, never the plug throats or the side on which the cord hangs.
-function roundMiddleCrest(route, width, height) {
+function roundMiddleCrest(route, width, height, expanded = true) {
     if (!route || Array.isArray(route)) return route;
     const {a,b,mid,c1} = route;
     const dx=b.x-a.x, dy=b.y-a.y, span=Math.hypot(dx,dy);
@@ -561,8 +561,17 @@ function roundMiddleCrest(route, width, height) {
     const bow=(mid.x-(a.x+b.x)/2)*nx+(mid.y-(a.y+b.y)/2)*ny;
     const depth=Math.abs(bow), side=Math.sign(bow);
     const weight=smoothUnit((depth/oldHandle-.9)/1.1)*smoothUnit((span-10)/16);
-    const added=Math.min(span*.20, Math.max(0,span*.36-oldHandle), depth*.46)*weight;
-    if (added < .06) return route;
+    // A long retained cable between nearby heads needs room to round a
+    // U-turn. A chord-only cap makes the middle nearly pointed when the
+    // heads are close, irrespective of their true rear tangents. Expand
+    // symmetrically only as there is demonstrable depth to spend.
+    const deepLay=smoothUnit((depth/span-.48)/1.2);
+    const spreadRoom=expanded ? Math.sqrt(depth*span)*.54*deepLay : 0;
+    const slackRoom=Math.max(0,spreadRoom-.06);
+    const original=slackRoom>0 ? roundMiddleCrest(route,width,height,false) : route;
+    const added=Math.min(span*.20+slackRoom,
+        Math.max(0,span*.36+slackRoom-oldHandle),depth*.46)*weight;
+    if (added < .06) return original;
     const target=routeLength(route);
     const x=nx*side, y=ny*side;
     const depthRoom=(u,v,size) => Math.abs(v)<.001 ? Infinity : ((v>0 ? size-4 : 4)-u)/v;
@@ -584,12 +593,26 @@ function roundMiddleCrest(route, width, height) {
     }
     let extra=added, candidate=fit(extra);
     if (!candidate) { extra *= .5; candidate=fit(extra); }
-    if (!candidate) return route;
+    if (!candidate) return original;
     const before=middleCurvaturePeak(route,.55,24);
-    if (before < .001) return route;
+    if (before < .001) return original;
     const after=middleCurvaturePeak(candidate,.55,24);
     const improvement=smoothUnit((1-after/before)/.14);
-    if (improvement < .01) return route;
-    if (improvement < .99) candidate=fit(extra*improvement);
-    return candidate && middleCurvaturePeak(candidate,.55,24) <= before ? candidate : route;
+    if (improvement < .01) return original;
+    if (improvement < .99) { extra*=improvement; candidate=fit(extra); }
+    if (!candidate || middleCurvaturePeak(candidate,.55,24) > before) return original;
+    if (!expanded || !slackRoom) return candidate;
+    // Check the shoulders of the widened bend as well as the center. If
+    // it only moves the sharper spot, keep the previously valid lay.
+    const priorPeak=middleCurvaturePeak(original,.4,28);
+    const priorCore=middleCurvaturePeak(original,.45,24);
+    const gain=smoothUnit((1-Math.max(
+        middleCurvaturePeak(candidate,.4,28)/Math.max(.001,priorPeak),
+        middleCurvaturePeak(candidate,.45,24)/Math.max(.001,priorCore)))/.12);
+    if (gain <= .001) return original;
+    if (gain >= .999) return candidate;
+    const oldExtra=Math.hypot(original.mid.x-original.c1.x,original.mid.y-original.c1.y)-oldHandle;
+    const scaled=fit(oldExtra+(extra-oldExtra)*gain);
+    return scaled && middleCurvaturePeak(scaled,.4,28)<=priorPeak
+        && middleCurvaturePeak(scaled,.45,24)<=priorCore ? scaled : original;
 }

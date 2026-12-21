@@ -527,6 +527,8 @@ Item {
             height: 22
             enabled: false
             Accessible.ignored: true
+            readonly property bool powerLit: root.headerPlasticMaterial?.closeTopPowerInk === true
+                && close.available && (close.hovered || close.pressed)
             component EngravedCross: GohuText {
                 anchors.fill: parent
                 text: close.label
@@ -547,7 +549,30 @@ Item {
                 bottomPadding: 3
             }
             EngravedCross {
+                visible: !closeLegend.powerLit
                 color: Qt.lighter(root.headerPlasticMaterial?.recess ?? "#111018", 1.48)
+            }
+            // Paint a tiny glyph-shaped halo beneath the engraving so it
+            // remains visible on the software as well as GPU renderer.
+            Repeater {
+                model: closeLegend.powerLit ? [
+                    [-1.15,0,.36],[1.15,0,.36],[0,-1.15,.36],[0,1.15,.36],
+                    [-1,-1,.24],[1,1,.24],[-1,1,.24],[1,-1,.24],
+                    [-2,0,.13],[2,0,.13],[0,-2,.13],[0,2,.13]
+                ] : []
+                delegate: EngravedCross {
+                    required property var modelData
+                    anchors.leftMargin: modelData[0]
+                    anchors.rightMargin: -modelData[0]
+                    anchors.topMargin: modelData[1]
+                    anchors.bottomMargin: -modelData[1]
+                    color: Qt.alpha(Colors.red, modelData[2])
+                }
+            }
+            EngravedCross {
+                objectName: "managedHeaderClosePowerInk"
+                visible: closeLegend.powerLit
+                color: close.pressed ? Colors.black : Colors.red
             }
         },
         Rectangle {

@@ -867,7 +867,8 @@ PanelWindow {
         property bool pressedPaint: false
         property bool fillFace: true
         property color hoverTint: deck.externalHoverOrange
-        readonly property color interactionTint: pressedPaint ? Colors.magenta : hoverTint
+        property color pressTint: Colors.magenta
+        readonly property color interactionTint: pressedPaint ? pressTint : hoverTint
         onInteractionTintChanged: if (visible) requestPaint()
         property real corner: 3
         property bool topRightChamfer: false
@@ -12519,6 +12520,7 @@ PanelWindow {
                     overhang: deck.closeTopTabDepth
                     travelInset: 4
                     latched: false
+                    powerCloseStyle: true
                 }
             }
         }
@@ -12531,6 +12533,7 @@ PanelWindow {
         required property real overhang
         required property bool latched
         property bool bottomMounted: false
+        property bool powerCloseStyle: false
         property real travelInset: 5
         readonly property bool openInk: opener.enabled && (opener.pressed || latched)
         readonly property bool hoverAccent: opener.enabled && opener.containsMouse && !opener.pressed
@@ -12538,18 +12541,22 @@ PanelWindow {
         height: bottomMounted ? opener.width : opener.height
         x: opener.capInset ? Math.min(travelInset, overhang) : 0
         radius: 3
-        color: openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
-        border.color: openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
+        color: powerCloseStyle && openInk ? Colors.black
+            : openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
+        border.color: powerCloseStyle && (openInk || hoverAccent) ? Qt.alpha(Colors.red, .68)
+            : openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterLight, .85)
+                color: cap.powerCloseStyle && cap.openInk ? Colors.black
+                    : cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterLight, .85)
                                    : deck.recorderPlatterLight
             }
             GradientStop { position: .55; color: cap.color }
             GradientStop {
                 position: 1
-                color: cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterShade, .70)
+                color: cap.powerCloseStyle && cap.openInk ? Colors.black
+                    : cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterShade, .70)
                                    : deck.recorderPlatterShade
             }
         }
@@ -12564,8 +12571,10 @@ PanelWindow {
             objectName: cap.faceId + "HoverBleed"
             corner: cap.radius
             pressedPaint: cap.openInk || cap.opener.pressed
-            fillFace: !cap.openInk
-            opacity: cap.openInk ? .42 : 1
+            fillFace: !cap.powerCloseStyle && !cap.openInk
+            hoverTint: cap.powerCloseStyle ? Colors.red : deck.externalHoverOrange
+            pressTint: cap.powerCloseStyle ? Colors.red : Colors.magenta
+            opacity: cap.powerCloseStyle ? .8 : cap.openInk ? .42 : 1
             visible: cap.opener.enabled && (cap.hoverAccent || pressedPaint)
         }
         SidecarOpenerFaceShadow {
@@ -12578,17 +12587,20 @@ PanelWindow {
             id: notch
             objectName: cap.faceId + "Notch"
             x: 2
-            y: cap.bottomMounted ? (parent.height - height) / 2 : 4
+            y: cap.bottomMounted || cap.powerCloseStyle ? (parent.height - height) / 2 : 4
             width: 1
-            height: cap.bottomMounted ? Math.min(48, parent.height - 8) : parent.height - 8
+            height: cap.powerCloseStyle ? Math.max(0,parent.height - 14)
+                : cap.bottomMounted ? Math.min(48, parent.height - 8) : parent.height - 8
             radius: .5
             color: !cap.opener.enabled ? deck.recorderPlatterLip
+                : cap.powerCloseStyle ? (cap.openInk ? Colors.black : Colors.red)
                 : cap.opener.capInset ? Colors.magenta
                 : cap.opener.containsMouse ? deck.externalHoverOrange : Colors.cyan
             opacity: !cap.opener.enabled ? .4 : cap.openInk ? 1 : .95
             HeldOpenerNotchGlow {
                 objectName: cap.faceId + "NotchGlow"
-                visible: cap.openInk
+                pressTint: cap.powerCloseStyle ? Colors.red : Colors.magenta
+                visible: cap.openInk || (cap.powerCloseStyle && cap.hoverAccent)
             }
         }
     }
@@ -14228,7 +14240,7 @@ PanelWindow {
         glowVisible: false
         managed: true
         managedChrome.z: 20
-        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: deck.closeTopTabDepth, closeTopHost: deck.contentItem, closeTopOpenerArt: closeTopTabArt, closeTopArtZ: deckFrame.z - 0.1, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
+        managedHeaderPlasticMaterial: Object.assign({}, deck.housingMaterial, {deepIconCut: true, closeLegendOnChassis: true, closeTopOverhang: deck.closeTopTabDepth, closeTopHost: deck.contentItem, closeTopOpenerArt: closeTopTabArt, closeTopPowerInk: true, closeTopArtZ: deckFrame.z - 0.1, closeTopOrigin: Qt.point(deck.framePaintLeft, deck.castTop)})
         managedHeaderPlasticKeepsGeometry: true
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true

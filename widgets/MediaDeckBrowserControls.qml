@@ -22,6 +22,21 @@ Item {
     property bool searchEnterDown: false
     property string searchEnterMode: ""
 
+    // Actual molded B and A geometry, mapped back to the bank so a caller
+    // can mount a separate shortcut even while browser keys are disabled.
+    property Item shortcutBackFace: null
+    property Item shortcutSelectFace: null
+    readonly property rect soulShortcutSeat: {
+        const b = shortcutBackFace, a = shortcutSelectFace;
+        if (!b || !a) return Qt.rect(0,0,0,0);
+        const size = 23, separation = 5;
+        const sx = b.x - size - separation;
+        const overlapsA = sx < a.x + a.width + separation && sx + size > a.x - separation;
+        const sy = Math.max(Math.round(b.y + (b.height - size) / 2),
+            overlapsA ? a.y + a.height + separation : 0);
+        return Qt.rect(navigationRig.x + faceControls.x + faceCluster.x + sx,
+            navigationRig.y + faceControls.y + faceCluster.y + sy,size,size);
+    }
     readonly property real searchControlsBottom: searchRow.y + searchRow.height
     readonly property bool searchPowered: enabled && (!discovery || discovery.canEdit)
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
@@ -774,8 +789,17 @@ Item {
                         { key: "Y", name: "Cycle browser view", object: "mediaDeckBrowserViewKey" }
                     ]
                     ActionButton {
+                        id: physicalFace
                         required property var modelData
                         objectName: modelData.object
+                        Component.onCompleted: {
+                            if (backKey) bay.shortcutBackFace = physicalFace;
+                            if (selectKey) bay.shortcutSelectFace = physicalFace;
+                        }
+                        Component.onDestruction: {
+                            if (bay.shortcutBackFace === physicalFace) bay.shortcutBackFace = null;
+                            if (bay.shortcutSelectFace === physicalFace) bay.shortcutSelectFace = null;
+                        }
                         idleFillColor: selectKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.omnitrix, 0.92))
                             : backKey ? Qt.tint(bay.roundFaceCapColor, Qt.alpha(Colors.red, 0.89))
                             : bay.plasticMaterial.base

@@ -2622,6 +2622,7 @@ PanelWindow {
     property bool contextTrayDetached: false
     property bool contextTrayNativeRequested: false
     property bool contextTrayDetachQueued: false
+    property bool contextSoulShortcutQueued: false
     property int contextDetachedWidth: 0
     property int contextDetachedHeight: 0
     readonly property var contextNativeOwner: contextTrayDetached ? contextNativeHost.item : null
@@ -2642,6 +2643,15 @@ PanelWindow {
     function contextSwitchY(offset) {
         return (contextNativeOwner ? contextNativeOwner.faceTop + contextSwitchTop - contextTray.y
                                    : contextSwitchTop) + offset;
+    }
+    function toggleContextSoulShortcut() {
+        if (!menuOpen) return;
+        if (contextTrayMotion.ready) {
+            deckFrame.managedChrome.item?.toggleContextSoul();
+            return;
+        }
+        contextTrayManualOpen = true;
+        contextSoulShortcutQueued = true;
     }
     function toggleContextTray() {
         if (!menuOpen) return;
@@ -2673,15 +2683,22 @@ PanelWindow {
             deck.contextTrayDetached = false;
             deck.contextTrayManualOpen = false;
             deck.contextTrayDetachQueued = false;
+            deck.contextSoulShortcutQueued = false;
         }
     }
     MediaDeckPhysicalSlide {
         id: contextTrayMotion
         open: deck.contextTrayMenuOpen
         animate: deck.menuOpen && deck.contextTrayWidth > 0
-        onReadyChanged: if (ready && deck.contextTrayDetachQueued) {
-            deck.contextTrayDetachQueued = false;
-            deck.toggleNativeContextTray();
+        onReadyChanged: if (ready) {
+            if (deck.contextSoulShortcutQueued) {
+                deck.contextSoulShortcutQueued = false;
+                Qt.callLater(() => deckFrame.managedChrome.item?.toggleContextSoul());
+            }
+            if (deck.contextTrayDetachQueued) {
+                deck.contextTrayDetachQueued = false;
+                deck.toggleNativeContextTray();
+            }
         }
     }
     readonly property int surfaceLeft: Math.max(castLeft, sideKeyOverhang, contextTrayLeftEnvelope,
@@ -9132,6 +9149,17 @@ PanelWindow {
             faceId: "mediaDeckContextTrayOpenerCap"
             overhang: deck.sideKeyOverhang
             latched: deck.contextTrayMenuOpen
+            GohuText {
+                objectName: "mediaDeckContextTrayTabInk"
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: contextTrayOpener.capInset ? 0 : -2
+                rotation: -90
+                text: "CTL"
+                color: contextTrayOpener.pressed ? Colors.magenta : Colors.cyan
+                font.pixelSize: 7
+                visible: deck.sideKeyOverhang >= 8
+                Accessible.ignored: true
+            }
         }
     }
 
@@ -10161,6 +10189,39 @@ PanelWindow {
                         unavailableDecorationOpacity: 0.30
                         discovery: modeRow.discovering ? discoveryPane : null
                         enabled: modeRow.discovering || deck.transportMode === "mpd"
+                    }
+
+                    SoulButton {
+                        objectName: "mediaDeckBodySoulShortcut"
+                        readonly property rect seat: browserControls.soulShortcutSeat
+                        x: browserControls.x + seat.x
+                        y: browserControls.y + seat.y
+                        width: seat.width
+                        height: seat.height
+                        z: 2
+                        visible: deck.menuOpen && width > 0
+                        available: visible
+                        contextId: "Hi-Fi control tray shortcut"
+                        informationEnabled: false
+                        selected: deckFrame.managedChrome.item?.contextualSoulOpen ?? false
+                        idleFillColor: Qt.tint(deck.plasticMaterial.base, Qt.alpha(Colors.magenta, .16))
+                        idleBorderColor: deck.plasticMaterial.edge
+                        plasticMaterial: ({
+                            base: idleFillColor, edge: idleBorderColor,
+                            highlight: deck.plasticMaterial.highlight, recess: deck.plasticMaterial.recess
+                        })
+                        circularMoldedFace: true
+                        shadeRoundMoldedFace: true
+                        roundMoldedRimGlow: true
+                        hideMoldedBottomShadow: true
+                        deepRoundMoldedSocket: true
+                        moldedInkStates: true
+                        moldedSemanticPress: true
+                        matchMoldedHitShape: true
+                        activeFocusOnTab: available
+                        Accessible.name: "Soul"
+                        Accessible.description: "Open or close Soul information in the Hi-Fi control tray"
+                        onLeftClicked: deck.toggleContextSoulShortcut()
                     }
 
                     component ControlBayCrease: EngravedPlasticDivider {

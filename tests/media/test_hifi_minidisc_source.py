@@ -1,6 +1,8 @@
+import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,36 +14,37 @@ from hifi_minidisc_source import main, verify
 
 
 class TestMiniDiscSource(unittest.TestCase):
-    def test_exact_owned_audio_fingerprint_and_no_writes(self):
+    def test_renamed_aac_and_non_aea_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for suffix in ("m4a", "aac"):
-                source = root / f"selected.{suffix}"
-                subprocess.run(["/usr/bin/ffmpeg", "-v", "error", "-f", "lavfi",
-                                "-i", "sine=frequency=520:duration=0.25", "-c:a", "aac",
-                                str(source)], check=True)
-                content = source.read_bytes()
-                receipt = verify(str(source))
-                self.assertEqual(receipt["kind"], "minidisc-aac")
-                self.assertEqual(receipt, verify(str(source), receipt["identity"]))
-                self.assertEqual(content, source.read_bytes())
-                branch = root / f"shortcut.{suffix}"
-                branch.symlink_to(source)
-                self.assertEqual(main(["--verify", str(branch), receipt["identity"]]), 65)
-                stale = root / f"stale.{suffix}"
-                stale.write_bytes(content)
-                os.replace(stale, source)
-                self.assertEqual(main(["--verify", str(source), receipt["identity"]]), 65)
-
-    def test_playback_holds_exact_instance_across_path_replacement(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source = root / "audio.m4a"
+            aac = root / "different-format.m4a"
             subprocess.run(["/usr/bin/ffmpeg", "-v", "error", "-f", "lavfi",
                             "-i", "sine=frequency=520:duration=0.25", "-c:a", "aac",
-                            str(source)], check=True)
-            original = source.read_bytes()
+                            str(aac)], check=True)
+            spoof = root / "renamed.aea"
+            shutil.copyfile(aac, spoof)
+            self.assertEqual(main(["--verify", str(aac), "fake"]), 65)
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                verify(str(spoof))
+
+    @unittest.skipUnless(os.environ.get("PA_SYNTHETIC_AEA_FIXTURE"), "requires verified synthetic ATRAC1 fixture")
+    def test_authentic_source_and_permanent_descriptor_ownership(self):
+        fixture = Path(os.environ["PA_SYNTHETIC_AEA_FIXTURE"])
+        original = fixture.read_bytes()
+        self.assertEqual(hashlib.sha256(original).hexdigest(),
+                         "ab28db423babdd5504e04b349cf19a06dd9b3fd952d5d33757248644f5994d40")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "audio.aea"
+            source.write_bytes(original)
             proof = verify(str(source))
+            self.assertEqual(proof["kind"], "minidisc-atrac1")
+            self.assertEqual(proof["codec"], "atrac1")
+            self.assertEqual(verify(str(source), proof["identity"]), proof)
+            branch = root / "shortcut.aea"
+            branch.symlink_to(source)
+            with self.assertRaises(ValueError):
+                verify(str(branch))
             with subprocess.Popen(
                 [sys.executable, "-B", str(SRC/"hifi_minidisc_source.py"), "--play-lease",
                  str(source), proof["identity"]],
@@ -50,27 +53,14 @@ class TestMiniDiscSource(unittest.TestCase):
                 try:
                     wire = json.loads(process.stdout.readline())
                     leased = Path(wire["leaseUri"].removeprefix("file://"))
-                    source.rename(root/"replaced.m4a")
+                    source.rename(root/"previous.aea")
                     source.write_bytes(b"new unrelated file")
                     self.assertEqual(leased.read_bytes(), original)
+                    self.assertEqual(main(["--verify", str(source), proof["identity"]]), 65)
                 finally:
                     process.stdin.close()
                     self.assertEqual(process.wait(timeout=5), 0)
             self.assertFalse(leased.exists())
-
-    def test_renamed_wav_and_audio_plus_video_reject(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            corrupt = root / "bogus.aac"
-            corrupt.write_bytes(b"not a recognized stream " * 5)
-            video = root / "video.m4a"
-            subprocess.run(["/usr/bin/ffmpeg", "-v", "error", "-f", "lavfi",
-                            "-i", "color=c=black:size=16x16:duration=0.3",
-                            "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
-                            "-c:a", "aac", "-c:v", "mpeg4", "-f", "mp4", str(video)], check=True)
-            for candidate in (video, corrupt):
-                with self.assertRaises((ValueError, subprocess.CalledProcessError)):
-                    verify(str(candidate))
 
 
 if __name__ == "__main__":

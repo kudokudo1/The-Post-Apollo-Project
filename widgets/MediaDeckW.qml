@@ -3158,14 +3158,6 @@ PanelWindow {
         height: deck.menuOpen ? deckFrame.height : 0
 
         Region {
-            x:Math.floor(px7CassetteMouth.x)
-            y:Math.floor(px7CassetteMouth.y)
-            width:px7MiniDisc.ready && px7MiniDisc.mechanismClear && !px7MiniDisc.occupied
-                ? Math.ceil(px7CassetteMouth.width) : 0
-            height:width>0 ? Math.ceil(px7CassetteMouth.height) : 0
-            intersection:Intersection.Combine
-        }
-        Region {
             // The body already owns the rest of the existing Close cap.
             readonly property var chrome: deckFrame.managedChrome.item
             readonly property rect cap: chrome?.closeTopHit ?? Qt.rect(0,0,0,0)
@@ -6444,16 +6436,18 @@ PanelWindow {
             && !deck.px7Detached && width>0 && !!deck.screen
         mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineAdmission
             && !px7Cassette.transferGrab && !px7LooseTape.transferring
-        transportIdle:!!recorderControls.item && !recorderControls.item.playing
-            && !recorderControls.item.replayPaused && !recorderControls.item.recording
-            && !recorderControls.item.captureBusy && !recorderControls.item.scrubbing
+        readonly property var wavTransport:rightSidePanel.item?.transport
+        transportIdle:!!wavTransport && !wavTransport.playing
+            && !wavTransport.replayPaused && !wavTransport.recording
+            && !wavTransport.captureBusy && !wavTransport.scrubbing
             && sideRecorderCapture.phase==="idle"
         pixelsPerMm:deck.physicalDiscFullDiameter/120
         portOnOutput: {
             const home=deck.px7TapeScreenPoint(Qt.point(0,3));
             return Qt.rect(home.x,home.y,width,height);
         }
-        playbackDevice:recorderControls.item?.resolvedOutput ?? null
+        captureOwner:sideRecorderCapture
+        playbackDevice:wavTransport?.resolvedOutput ?? null
         gainPercent:deck.recorderMixerGain
         muted:deck.recorderMixerMuted
     }
@@ -6498,18 +6492,6 @@ PanelWindow {
         width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
         height: 9
         z: 1.2
-        MouseArea {
-            anchors.fill:parent
-            enabled:px7MiniDisc.ready && px7MiniDisc.mechanismClear && !px7MiniDisc.hasCart
-                && !px7MiniDisc.occupied
-            acceptedButtons:Qt.RightButton
-            hoverEnabled:enabled
-            cursorShape:enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            Accessible.role:Accessible.Button
-            Accessible.name:"Choose a local AAC MiniDisc for the PX-7 slot"
-            Accessible.onPressAction: if (enabled) px7MiniDisc.mouthClick()
-            onClicked: px7MiniDisc.mouthClick()
-        }
         ShapePath {
             strokeWidth: .7
             strokeColor: px7Cassette.snapPreview || px7Cassette.projectionAtMouth ? "#c36aa9" : "#6c5b70"
@@ -8600,9 +8582,13 @@ PanelWindow {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
                           leftMargin: 7; rightMargin: 7 }
-                text: deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
+                text: px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
+                        : px7MiniDisc.playing ? "PLAYING ATRAC1"
+                        : px7MiniDisc.paused ? "ATRAC1 PAUSED" : px7MiniDisc.status)
+                    : deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
                     ? liveMic.headline : (recorderControls.item?.headline || "RECORDER")
-                color: recorderControls.item?.recording || liveMic.phase === "live" ? Colors.red : Colors.cyan
+                color: px7MiniDisc.recording || recorderControls.item?.recording || liveMic.phase === "live"
+                    ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2

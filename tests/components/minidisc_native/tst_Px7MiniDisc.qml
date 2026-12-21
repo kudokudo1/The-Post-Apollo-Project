@@ -4,8 +4,17 @@ import "../../../components/Px7MiniDisc.js" as Disc
 
 TestCase {
     name:"Px7MiniDiscReceipt"
-    property var proof: ({kind:"minidisc-aac",codec:"aac",path:"/tmp/synthetic.m4a",
-        uri:"file:///tmp/synthetic.m4a",name:"synthetic.m4a",identity:"1:2:3:4:5"})
+    property var proof: ({kind:"minidisc-atrac1",codec:"atrac1",path:"/tmp/synthetic.aea",
+        uri:"file:///tmp/synthetic.aea",name:"synthetic.aea",identity:"1:2:3:4:5"})
+    function test_blank_holds_exact_identity_and_has_no_source() {
+        const blank=Disc.blank(1.625);
+        verify(Disc.valid(blank));
+        verify(Disc.isBlank(blank));
+        compare(blank.kind,"blank-minidisc");
+        verify(!blank.uri && !blank.path);
+        verify(blank.id!==Disc.blank(1.625).id);
+        verify(!Disc.same(blank,proof));
+    }
     function test_preserveSizeAndTypedSlot_data() {
         return [{tag:"compact",ruler:150},{tag:"standard",ruler:195}];
     }

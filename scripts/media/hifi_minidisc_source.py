@@ -19,29 +19,27 @@ def fingerprint(info: os.stat_result) -> str:
 def verify(path: str, expected: str | None = None) -> dict:
     target = Path(path)
     suffix = target.suffix.lower()
-    if (suffix not in (".aac", ".m4a") or not target.is_absolute()
+    if (suffix != ".aea" or not target.is_absolute()
             or any(ord(c) < 32 for c in path) or len(os.fsencode(path)) > 4096
             or target.resolve(strict=True) != target):
-        raise ValueError("local AAC or M4A required")
+        raise ValueError("local ATRAC1 AEA required")
     fd = os.open(target, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         info = os.fstat(fd)
         receipt = fingerprint(info)
         if not stat.S_ISREG(info.st_mode) or info.st_size < 16 or (expected and receipt != expected):
             raise ValueError("source identity changed")
-        # Fixed demuxer, no network or MOV external data references. Probe the
-        # already-open file descriptor rather than resolving the path again.
-        demux = ["-f", "aac"] if suffix == ".aac" else [
-            "-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"
-        ]
+        # AEA is the only allowed container; probe the already open descriptor.
+        demux = ["-f", "aea"]
         probe = subprocess.run([
             "/usr/bin/ffprobe", "-v", "error", "-protocol_whitelist", "file",
-            *demux, "-show_entries", "stream=codec_name,codec_type",
+            *demux, "-show_entries", "format=format_name:stream=codec_name,codec_type",
             "-of", "json", f"/proc/self/fd/{fd}",
         ], stdin=subprocess.DEVNULL, capture_output=True, pass_fds=(fd,), check=True, timeout=5)
-        streams = json.loads(probe.stdout)["streams"]
-        if len(streams) != 1 or streams[0] != {"codec_name": "aac", "codec_type": "audio"}:
-            raise ValueError("expected one AAC audio stream")
+        media = json.loads(probe.stdout)
+        if (media.get("format", {}).get("format_name") != "aea"
+                or media.get("streams") != [{"codec_name": "atrac1", "codec_type": "audio"}]):
+            raise ValueError("expected one ATRAC1 audio stream in AEA")
         # Decode a bounded first frame privately to reject well-labeled corrupt
         # media that exposes headers but cannot be played at all.
         subprocess.run([
@@ -51,8 +49,8 @@ def verify(path: str, expected: str | None = None) -> dict:
         ], stdin=subprocess.DEVNULL, capture_output=True, pass_fds=(fd,), check=True, timeout=5)
         if fingerprint(os.fstat(fd)) != receipt or fingerprint(target.lstat()) != receipt:
             raise ValueError("source changed during verification")
-        return {"kind": "minidisc-aac", "path": str(target), "uri": target.as_uri(),
-                "name": target.name, "identity": receipt, "codec": "aac"}
+        return {"kind": "minidisc-atrac1", "path": str(target), "uri": target.as_uri(),
+                "name": target.name, "identity": receipt, "codec": "atrac1"}
     finally:
         os.close(fd)
 
@@ -84,14 +82,13 @@ def choose():
             return UNAVAILABLE, None
     except (ImportError, RuntimeError, ValueError):
         return UNAVAILABLE, None
-    dialog = Gtk.FileChooserDialog(title="Choose local AAC or M4A for a PX-7 MiniDisc",
+    dialog = Gtk.FileChooserDialog(title="Choose local ATRAC1 AEA for a PX-7 MiniDisc",
                                    action=Gtk.FileChooserAction.OPEN)
     dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Choose", Gtk.ResponseType.OK)
     dialog.set_local_only(True)
     audio = Gtk.FileFilter()
-    audio.set_name("AAC audio")
-    audio.add_pattern("*.[aA][aA][cC]")
-    audio.add_pattern("*.[mM]4[aA]")
+    audio.set_name("ATRAC1 MiniDisc (AEA)")
+    audio.add_pattern("*.[aA][eE][aA]")
     dialog.add_filter(audio)
     show_over_deck(dialog)
     try:

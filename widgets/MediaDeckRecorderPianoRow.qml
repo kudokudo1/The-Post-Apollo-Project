@@ -33,16 +33,17 @@ Row {
             width: controls.slotWidth
             height: controls.height
             accessibleLabel: controls.miniDiscOwnsKeys
-                ? (modelData === "record" ? "MiniDisc is read-only" : action+" MiniDisc")
+                ? (modelData === "record" ? "Record onto the seated blank MiniDisc" : action+" MiniDisc")
                 : modelData === "record" ? (controls.transport?.recordPort?.recordSource === "mic"
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"
                 : modelData === "play" ? "Play or resume recording"
                 : controls.transport?.canTrashBrowserSelection ? "Move selected take to Trash" : "Stop recorder"
             available: controls.miniDiscOwnsKeys
-                ? (action==="play" ? controls.miniDisc.canPlay()
+                ? (action==="record" ? controls.miniDisc.canRecord()
+                    : action==="play" ? controls.miniDisc.canPlay()
                     : action==="pause" ? controls.miniDisc.playing
-                    : action==="stop" && (controls.miniDisc.playing || controls.miniDisc.paused))
+                    : action==="stop" && (controls.miniDisc.playing || controls.miniDisc.paused || controls.miniDisc.recording))
                 : controls.transport?.canAct(action) === true
             enabled: available
             pinActivation: true
@@ -60,9 +61,13 @@ Row {
                 if (!context || context !== activationContext) return;
                 if (context.cartridge) {
                     if (controls.miniDisc?.loaded!==context.cartridge) return;
-                    if (context.command==="play") controls.miniDisc.play();
+                    if (context.command==="record") controls.miniDisc.record();
+                    else if (context.command==="play") controls.miniDisc.play();
                     else if (context.command==="pause") controls.miniDisc.pause();
-                    else if (context.command==="stop") controls.miniDisc.stop();
+                    else if (context.command==="stop") {
+                        if (controls.miniDisc.recording) controls.miniDisc.finishRecord();
+                        else controls.miniDisc.stop();
+                    }
                     return;
                 }
                 if (!controls.miniDiscOwnsKeys) controls.transport?.issue(context.command);

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "../components/MediaFormatArtwork.js" as MediaFormats
 
 // One passive, session-only desktop object. The source is only a reference:
 // no FileView, playback action, file operation, or export is attached to it.
@@ -90,7 +91,7 @@ PanelWindow {
     }
 
     function launchOptical(receipt, position) {
-        if (!empty || !receipt || !position?.output || !["dvd", "library", "take", "voice-o-graph"].includes(receipt.kind))
+        if (!empty || !receipt || !position?.output || !(["dvd", "library", "take"].includes(receipt.kind) || MediaFormats.isBlankDiscKind(receipt.kind)))
             return false;
         const output = position.output;
         const d = position.diameter, x = position.toX, y = position.y;

@@ -70,6 +70,29 @@ Item {
             compare(face.disc,receipt);
             compare(face.width,receipt.diameter);
         }
+        function test_blankReceiptKeepsCapturedDiameter_data() {
+            return [{tag:"mini", kind:"mini-cdr", fraction:2/3},
+                    {tag:"data", kind:"data-cdr", fraction:1},
+                    {tag:"voice", kind:"voice-o-graph", fraction:1.27}];
+        }
+        function test_blankReceiptKeepsCapturedDiameter(data) {
+            fixture.height = 398;
+            const size = spindle.fullDiameter * data.fraction;
+            const receipt = Object.freeze({kind:data.kind, ref:"", number:0,
+                identity:"stock:"+data.kind, diameter:size,
+                artwork:Qt.resolvedUrl("../../../assets/media/wav-apollo-disc.svg")});
+            pickup.externalMedia = receipt;
+            pickup.externalHover = true;
+            compare(pickup.presentedMedia,receipt);
+            compare(pickup.mountedDiameter,size);
+            compare(spindle.discRectFor(data.kind,size).width,size);
+            compare(spindle.discRectFor(data.kind,spindle.fullDiameter+1).width,0);
+            const blank = findChild(pickup,"mediaDeckOpticalPreviewBlank");
+            verify(blank.visible);
+            verify(pickup.beginLanding(receipt));
+            tryCompare(seated,"count",1,1200);
+            compare(seated.signalArguments[0][0],receipt);
+        }
         function test_sameExactIdentityAcrossObservation() {
             const captured = pickup.media;
             verify(pickup.beginLanding(captured));

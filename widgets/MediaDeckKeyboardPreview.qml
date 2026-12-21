@@ -46,18 +46,18 @@ Item {
             width: face.cellWidth*17; height: face.cellHeight*6
             readonly property color tilePigment: bed.shell.base
             readonly property color seamPigment: bed.shell.recess
+            readonly property color bevelPigment: Qt.alpha(bed.shell.highlight, .30)
+            readonly property color grooveReflection: Qt.alpha(bed.shell.highlight, .14)
             onTilePigmentChanged: requestPaint()
             onSeamPigmentChanged: requestPaint()
+            onBevelPigmentChanged: requestPaint()
+            onGrooveReflectionChanged: requestPaint()
             onPaint: {
                 const ctx=getContext("2d");
                 const w=face.cellWidth, h=face.cellHeight;
                 ctx.reset();
                 ctx.fillStyle=tilePigment;
                 ctx.fillRect(0,0,width,height);
-                ctx.strokeStyle=seamPigment;
-                ctx.lineWidth=1.65;
-                ctx.beginPath();
-                ctx.rect(.85,.85,width-1.7,height-1.7);
                 const rules=[
                     [0,2,17,2],[0,3,17,3],[0,4,17,4],
                     [2,0,2,2],[4,0,4,2],[8,0,8,2],
@@ -69,37 +69,67 @@ Item {
                 for(let c=4;c<17;c++) rules.push([c,4,c,6]);
                 for(const c of [4.5,5.5,7,8.5,10,11.5,12.5,14,15.5])
                     rules.push([c,3,c,4]);
-                for(const r of rules) {
-                    ctx.moveTo(r[0]*w,r[1]*h);
-                    ctx.lineTo(r[2]*w,r[3]*h);
+                function strokeGrooves(offset, ink, thickness) {
+                    ctx.beginPath();
+                    for (const r of rules) {
+                        ctx.moveTo(r[0]*w + offset, r[1]*h + offset);
+                        ctx.lineTo(r[2]*w + offset, r[3]*h + offset);
+                    }
+                    ctx.strokeStyle=ink;
+                    ctx.lineWidth=thickness;
+                    ctx.stroke();
                 }
+                // Only the existing molded grooves get a reflected edge.
+                // The cut remains shallower and finer than the case seam.
+                strokeGrooves(.78, grooveReflection, 2.05);
+                strokeGrooves(0, seamPigment, 2.05);
+
+                // Cut the perimeter more deeply than the internal tile
+                // lines. Both marks stay inside the existing plastic face.
+                ctx.lineWidth=3.2;
+                ctx.strokeRect(1.6,1.6,width-3.2,height-3.2);
+                ctx.strokeStyle=bevelPigment;
+                ctx.lineWidth=1.2;
+                ctx.beginPath();
+                ctx.moveTo(3.8,height-3.8);
+                ctx.lineTo(width-3.8,height-3.8);
+                ctx.lineTo(width-3.8,3.8);
                 ctx.stroke();
             }
         }
         Item {
             x: face.gx(0)+12; y: face.gy(0)+8; width: face.cellWidth*2-24; height: face.cellHeight*2-16
-            PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 4 }
-            Rectangle {
-                anchors.fill: parent; anchors.margins: 5; radius: 3
-                color: Qt.darker(bed.shell.base, 1.16); border.color: bed.shell.edge
+            MoldedShoulder {
+                objectName: "mediaDeckKeyboardSpeakerMold"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(parent.width,parent.height)-5)
+                height: width
+                radius: width/2
             }
             Canvas {
                 objectName: "mediaDeckKeyboardSpeakerPerforations"
                 anchors.fill: parent; anchors.margins: 10
+                readonly property real pitch: 5.35
+                readonly property real hole: 1.6
+                readonly property real fieldRadius: Math.max(0, Math.min(width,height)/2-hole-.75)
+                readonly property int columns: Math.floor(width/pitch)
+                readonly property int rows: Math.floor(height/pitch)
+                function holeAt(row,col) {
+                    const dx=(col-(columns-1)/2)*pitch, dy=(row-(rows-1)/2)*pitch;
+                    return dx*dx + dy*dy <= fieldRadius*fieldRadius;
+                }
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
                 onPaint: {
                     const ctx=getContext("2d");
                     ctx.reset();
-                    const pitch=5.35, hole=1.6;
-                    const columns=Math.floor(width/pitch), rows=Math.floor(height/pitch);
                     const startX=(width-(columns-1)*pitch)/2;
                     const startY=(height-(rows-1)*pitch)/2;
-                    // Match the unlit PX-7 grille’s hollow centers and
-                    // offset rim catch; lay them out on a regular tile grid.
+                    // Same punched highlights and dark holes as PX-7.
+                    // Omitting outer centers makes a stepped circular field.
                     for(let row=0;row<rows;row++) {
                         for(let col=0;col<columns;col++) {
-                            const u=Math.abs(2*col/(columns-1)-1);
-                            const v=Math.abs(2*row/(rows-1)-1);
-                            if (Math.pow(u,4)+Math.pow(v,4)>1.63) continue;
+                            if (!holeAt(row,col)) continue;
                             const x=startX+col*pitch, y=startY+row*pitch;
                             ctx.beginPath();
                             ctx.arc(x,y+.48,hole+.22,0,Math.PI*2);
@@ -370,14 +400,38 @@ Item {
         }
     }
 
+    // The apron begins in the same plastic as the tile. Its face rolls
+    // up into the cap, with the dark cut confined to the actual contact.
+    component MoldedShoulder: Rectangle {
+        objectName: "mediaDeckKeyboardMoldedShoulder"
+        readonly property color plastic: bed.shell.base
+        antialiasing: true
+        gradient: Gradient {
+            GradientStop { position: 0; color: plastic }
+            GradientStop { position: .18; color: Qt.tint(plastic, Qt.alpha(bed.shell.highlight, .26)) }
+            GradientStop { position: .40; color: Qt.lighter(plastic, 1.34) }
+            GradientStop { position: .70; color: Qt.lighter(plastic, 1.16) }
+            GradientStop { position: 1; color: plastic }
+        }
+    }
+
     component AuxiliaryCap: Item {
         id: aux
         property bool round: false
-        PlasticControlRecess { anchors.fill: parent; material: bed.shell; corner: 3 }
+        MoldedShoulder {
+            anchors.fill: parent
+            radius: aux.round ? width / 2 : 8
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: aux.round ? 4.3 : 3.3
+            radius: Math.min(width,height) / 2
+            color: Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,.55))
+        }
         Rectangle {
             anchors.fill: parent; anchors.margins: aux.round ? 5 : 4
             radius: Math.min(width,height) / 2
-            border.color: bed.shell.edge
+            border.color: Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
                 GradientStop { position: 1; color: Qt.darker(bed.shell.base, 1.17) }
@@ -421,13 +475,22 @@ Item {
                     border.color: "#67546E"
                     border.width: 1
                 }
+                MoldedShoulder {
+                    visible: !key.accidental
+                    x: 2; y: 2
+                    width: parent.width - 4; height: parent.height - 4
+                    radius: 14
+                }
                 Rectangle {
-                    // Contact shadow stays in the cell and tightens as
-                    // the independent cap sinks; its hitbox never shrinks.
-                    x: cap.x + 1; y: cap.y + (key.held ? 1 : 3)
-                    width: cap.width; height: cap.height; radius: cap.radius
-                    color: Qt.alpha(Colors.black,key.accidental ? (key.held ? .8 : .58)
-                        : (key.held ? .34 : .22))
+                    // Only the narrow contact line follows the moving
+                    // natural cap; keep the accidental's own ring and seam.
+                    x: key.accidental ? cap.x + 1 : cap.x - .6
+                    y: cap.y + (key.accidental ? (key.held ? 1 : 3) : (key.held ? .15 : .75))
+                    width: cap.width + (key.accidental ? 0 : 1.2)
+                    height: cap.height + (key.accidental ? 0 : .6)
+                    radius: cap.radius
+                    color: key.accidental ? Qt.alpha(Colors.black,key.held ? .8 : .58)
+                        : Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,key.held ? .60 : .51))
                 }
                 Rectangle {
                     id: cap

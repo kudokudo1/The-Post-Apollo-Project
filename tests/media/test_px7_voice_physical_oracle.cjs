@@ -27,7 +27,7 @@ assert(context.results.every(Boolean), String(context.results));
 // These guards belong to the actual mounted object, not a buffered queue or
 // browsing fallback. The two transport branches stay independent.
 assert.match(deck, /Px7Voice\.blank\(px7TopSeat\)/);
-assert.match(deck, /px7VoiceExactSeatFits && !px7VoiceRecordedDisc/);
+assert.match(deck, /px7VoiceExactSeatFits && (?:!px7SpecialMediaConflict && )?!px7VoiceRecordedDisc/);
 assert.match(deck, /blank!==exact \|\| exact\.disc!==px7TopSeat/);
 assert.match(deck, /receipt === px7VoiceRecordedDisc && Px7Voice\.isFilled/);
 assert.match(transport, /return recordPort\.startVoiceOGraphCapture\(voiceRecordClaim\)/);

@@ -127,6 +127,7 @@ Item {
     readonly property int keyRowEnd: 3 * (Math.floor(width / 4) + 2)
     property var recordPort: null
     property bool voiceDiscMode: false
+    property bool specialMediaConflict: false
     property var voiceRecordClaim: null
     property var voicePlaybackReceipt: null
     property var voiceLeaseOwner: null
@@ -391,7 +392,7 @@ Item {
     }
 
     function canAct(action) {
-        if (!panelOpen || !faceOpen || trashBusy) return false;
+        if (!panelOpen || !faceOpen || trashBusy || specialMediaConflict) return false;
         if (scrubbing) return action === "stop";
         if (voiceDiscMode) {
             if (action==="record") return !!voiceRecordClaim && !recording && !captureBusy

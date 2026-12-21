@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture only one explicit live playback node and store a local WAV or explicitly requested Voice-O-Graph Opus take."""
+"""Capture only one explicit live playback node and store a local WAV, explicit Voice-O-Graph Opus, or explicit MiniDisc ATRAC1 take."""
 from __future__ import annotations
 
 import argparse
@@ -31,6 +31,8 @@ FRAME_BYTES = 4
 MAX_SECONDS = 30 * 60
 # Optional installed capability; never search PATH or fall back to another codec.
 OPUS_ENCODER = "/usr/bin/ffmpeg"
+ATRAC_ENCODER = "/usr/bin/atracdenc"
+RESAMPLER = "/usr/bin/ffmpeg"
 MEDIA_PROBE = "/usr/bin/ffprobe"
 
 
@@ -238,7 +240,7 @@ def opus_available():
         return False
 
 
-def run_conversion(argv, guard_parent, cancelled, seconds):
+def run_conversion(argv, guard_parent, cancelled, seconds, label="OPUS"):
     with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, preexec_fn=guard_parent) as child:
         try:
@@ -247,12 +249,12 @@ def run_conversion(argv, guard_parent, cancelled, seconds):
                 if cancelled():
                     return False
                 if time.monotonic() >= deadline:
-                    raise ValueError("OPUS ENCODER TIMED OUT")
+                    raise ValueError(f"{label} ENCODER TIMED OUT")
                 time.sleep(.025)
             if cancelled():
                 return False
             if child.returncode:
-                raise ValueError("OPUS ENCODING FAILED")
+                raise ValueError(f"{label} ENCODING FAILED")
             return True
         finally:
             end_child(child)
@@ -285,6 +287,41 @@ def encode_opus(source, output, guard_parent, cancelled, frames):
     return not cancelled()
 
 
+def atrac_available():
+    return all(os.path.isfile(tool) and os.access(tool, os.X_OK)
+               for tool in (ATRAC_ENCODER, RESAMPLER, MEDIA_PROBE))
+
+
+def encode_atrac(source, pcm441, output, guard_parent, cancelled, frames):
+    # Convert the already captured private stereo PCM, never open another device.
+    if not run_conversion(
+        [RESAMPLER, "-nostdin", "-v", "error", "-f", "wav", "-i", source,
+         "-map", "0:a:0", "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le",
+         "-f", "wav", "-y", pcm441], guard_parent, cancelled, 90, "ATRAC1"
+    ) or not run_conversion(
+        [ATRAC_ENCODER, "-e", "atrac1", "-i", pcm441, "-o", output],
+        guard_parent, cancelled, 120, "ATRAC1"
+    ):
+        return False
+    if not is_private_take(Path(output).lstat()):
+        raise ValueError("ATRAC1 OUTPUT IS NOT A PRIVATE TAKE")
+    try:
+        media = json.loads(subprocess.check_output(
+            [MEDIA_PROBE, "-v", "error", "-show_entries",
+             "stream=codec_name,sample_rate,channels:format=format_name,duration",
+             "-of", "json", output], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=4, preexec_fn=guard_parent))
+        kind = media["format"]
+        [audio] = media["streams"]
+        if (kind["format_name"], audio["codec_name"], audio["sample_rate"], audio["channels"]) != (
+                "aea", "atrac1", "44100", 2
+        ) or not abs(float(kind["duration"]) - frames / RATE) < .15:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        raise ValueError("ATRAC1 OUTPUT DID NOT VERIFY") from None
+    return not cancelled()
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -294,22 +331,31 @@ def main():
     mode.add_argument("--mic-record", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
     mode.add_argument("--opus-capability", action="store_true")
+    mode.add_argument("--atrac-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--format", choices=("wav", "opus"), default="wav")
+    parser.add_argument("--format", choices=("wav", "opus", "atrac1"), action="append", default=[])
     args = parser.parse_args()
+    if len(args.format) > 1:
+        parser.error("Specify exactly one capture format, or omit it for WAV.")
+    args.format = args.format[0] if args.format else "wav"
     if args.opus_capability:
         # Read only fixed executable capability paths. Never create the directory.
         emit(state="opus-capability", available=opus_available())
         return 0
+    if args.atrac_capability:
+        emit(state="atrac-capability", available=atrac_available())
+        return 0
+    typed = args.format != "wav"
     opus = args.format == "opus"
-    if opus and (args.mic_memo or args.list_takes or args.meter_take is not None
+    label = "OPUS" if opus else "ATRAC1"
+    if typed and (args.mic_memo or args.list_takes or args.meter_take is not None
                   or args.trash_take is not None):
-        parser.error("OPUS is only available for an explicit new recording.")
-    if opus and not opus_available():
-        emit(state="error", reason="OPUS ENCODER NOT AVAILABLE")
+        parser.error(f"{label} is only available for an explicit new recording.")
+    if typed and not (opus_available() if opus else atrac_available()):
+        emit(state="error", reason=f"{label} ENCODER NOT AVAILABLE")
         return 1
     if args.meter_take is not None:
         try:
@@ -346,11 +392,12 @@ def main():
 
     child = None
     partial = None
+    pcm441 = None
     encoded = None
     explicit_stop = False
     try:
         folder = private_folder(args.directory)
-        folder_info = folder.stat() if opus else None
+        folder_info = folder.stat() if typed else None
         memo = args.mic_memo
         output = None
         if microphone:
@@ -424,10 +471,10 @@ def main():
                         line = sys.stdin.readline(80)
                         if line.strip() == "stop":
                             explicit_stop = True
-                            if not opus:
+                            if not typed:
                                 stop = True
                             break
-                        if not line or (opus and line.strip() == "cancel"):
+                        if not line or (typed and line.strip() == "cancel"):
                             stop = True
                             break
                         if approved and not memo and line.strip() in {"pause", "resume"}:
@@ -452,28 +499,35 @@ def main():
                                 left_peak = right_peak = 0.0
                                 next_meter = now + METER_WINDOW_MS / 1000
                         chunks = chunks[used:]
-        if opus:
+        if typed:
             if stop or not explicit_stop or not frames:
                 emit(state="cancelled")
                 return 0
             if child.poll() is not None or not verify_capture():
-                raise ValueError("OPUS SOURCE CHANGED BEFORE STOP")
+                raise ValueError(f"{label} SOURCE CHANGED BEFORE STOP")
             end_child(child)
             child = None
-            fd, encoded = tempfile.mkstemp(prefix=".take-", suffix=".opus", dir=folder)
+            extension = "opus" if opus else "aea"
+            fd, encoded = tempfile.mkstemp(prefix=".take-", suffix="." + extension, dir=folder)
             os.close(fd)
-            if not encode_opus(partial, encoded, guard_parent, lambda: stop, frames) or stop:
+            if opus:
+                verified = encode_opus(partial, encoded, guard_parent, lambda: stop, frames)
+            else:
+                fd, pcm441 = tempfile.mkstemp(prefix=".take-", suffix=".wav", dir=folder)
+                os.close(fd)
+                verified = encode_atrac(partial, pcm441, encoded, guard_parent, lambda: stop, frames)
+            if not verified or stop:
                 emit(state="cancelled")
                 return 0
             current = private_folder(folder, create=False).stat()
             if (folder_info.st_dev, folder_info.st_ino) != (current.st_dev, current.st_ino):
-                raise ValueError("OPUS SAVE LOCATION CHANGED")
-            final = folder / take_name(extension="opus")
+                raise ValueError(f"{label} SAVE LOCATION CHANGED")
+            final = folder / take_name(extension=extension)
             os.link(encoded, final, follow_symlinks=False)
             Path(encoded).unlink()
             encoded = None
             emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
-                 format="ogg", codec="opus", path=str(final), identity=take_identity(final.lstat()))
+                 format=("ogg" if opus else "aea"), codec=args.format, path=str(final), identity=take_identity(final.lstat()))
             return 0
         if frames == 0:
             if microphone and stop:
@@ -490,7 +544,7 @@ def main():
         return 1
     finally:
         end_child(child)
-        for temporary in (partial, encoded):
+        for temporary in (partial, pcm441, encoded):
             if temporary:
                 Path(temporary).unlink(missing_ok=True)
 

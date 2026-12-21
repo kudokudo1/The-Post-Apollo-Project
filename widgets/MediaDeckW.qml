@@ -2253,6 +2253,10 @@ PanelWindow {
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
         objectName: "mediaDeckTakeCapture"
+        specialMediaConflict: deck.px7SpecialMediaConflict
+        seatedMiniDiscBlank: px7MiniDisc.ready ? px7MiniDisc.blank : null
+        onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
+        onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
         readonly property var replayOwner: rightSidePanel.item?.transport
@@ -3123,9 +3127,9 @@ PanelWindow {
     readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
     // Keep main's real loose tape reservation, even when KEYS is tucked.
-    readonly property real normalSurfaceHeight: recorderFullTapeRoom
-        ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
-        : baselineSurfaceHeight
+    readonly property real normalSurfaceHeight: Math.max(baselineSurfaceHeight,
+        recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
+        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Fit the measured 2.8:1 instrument without distorting key travel.
     // The open instrument may cover occasional underbody hardware, but
     // starts below the main transport. Keep a short centered fit right
@@ -4558,6 +4562,16 @@ PanelWindow {
     property var px7TopMenu: null
     property var px7TopSeat: null
     property var px7VoiceRecordedDisc: null
+    readonly property bool px7SpecialMediaConflict: px7VoiceDiscMode && px7MiniDisc.hasCart
+    property var px7MiniDiscPendingFill: null
+    function commitPx7MiniDiscRecording() {
+        const pending=px7MiniDiscPendingFill;
+        px7MiniDiscPendingFill=null;
+        if (!pending || px7SpecialMediaConflict || pending.blank!==px7MiniDisc.blank)
+            return false;
+        return px7MiniDisc.recordingFinished(pending.blank,pending.receipt);
+    }
+
     readonly property real px7VoiceDiameter: physicalDiscFullDiameter * (152.4 / 120)
     readonly property bool px7VoiceExactSeatFits: !!px7TopMenu?.voiceFits
         && !!px7TopSeat && Math.abs(px7TopSeat.diameter-px7VoiceDiameter)<.6
@@ -4566,7 +4580,7 @@ PanelWindow {
         && !!px7VoiceRecordedDisc
     readonly property var px7VoiceRecordClaim: menuOpen && recorderControlsReady
         && rightSidePanelOpen && recorderTakeBrowserOpen && !px7TapeRackView
-        && px7VoiceExactSeatFits && !px7VoiceRecordedDisc && !px7TopLanding && !px7TopHover
+        && px7VoiceExactSeatFits && !px7SpecialMediaConflict && !px7VoiceRecordedDisc && !px7TopLanding && !px7TopHover
         && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning ? px7VoiceSeatedBlank : null
     property var px7VoicePendingFill: null
     function finishPx7VoiceRecording(blank,proof) {
@@ -4627,7 +4641,8 @@ PanelWindow {
     function px7TopIdle() {
         const port = px7TopMenu?.takePort;
         return !!port && !port.recording && !port.captureBusy && !port.trashBusy && !port.scrubbing
-            && !port.playing && !port.replayPaused && !port.pendingPlayTake && !port.voicePlayPending;
+            && !port.playing && !port.replayPaused && !port.pendingPlayTake && !port.voicePlayPending
+            && !px7MiniDisc.playing && !px7MiniDisc.paused && !px7MiniDisc.pending;
     }
     function px7TopFits(receipt) {
         const menu = px7TopMenu, d = receipt?.diameter;
@@ -6414,7 +6429,7 @@ PanelWindow {
         return true;
     }
     function px7MagazineEntrance(object) {
-        if (!menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
+        if (px7MiniDisc.hasCart || px7MiniDisc.pending?.op==="seat" || !menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
                 || px7LooseTape.parkedOutput!==screen || !PhysicalCassette.valid(object)) return null;
         const returning=px7Cassette.transferred && object===px7Cassette.physicalTape;
         if (!returning && !px7MagazineOwnable(object)) return null;
@@ -6568,6 +6583,36 @@ PanelWindow {
         }
         onMoveAway: pointer => px7LooseTape.move(deck.px7TapeScreenPoint(pointer))
         onFinishAway: commit => px7LooseTape.finish(commit)
+    }
+
+    MediaDeckPx7MiniDisc {
+        id:px7MiniDisc
+        objectName:"mediaDeckPx7MiniDisc"
+        x:px7Cassette.x
+        y:px7Cassette.y+3
+        width:recorderCassetteMouthWidth
+        height:Math.max(8,Math.min(depthVisible || 8,16))
+        z:1.1
+        output:deck.screen
+        ready:deck.menuOpen && deck.recorderControlsReady && deck.rightSidePanelOpen
+            && !deck.px7Detached && width>0 && !!deck.screen
+        mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineAdmission
+            && !px7Cassette.transferGrab && !px7LooseTape.transferring
+        readonly property var wavTransport:rightSidePanel.item?.transport
+        transportIdle:!!wavTransport && !wavTransport.playing
+            && !wavTransport.replayPaused && !wavTransport.recording
+            && !wavTransport.captureBusy && !wavTransport.scrubbing
+            && sideRecorderCapture.phase==="idle"
+        pixelsPerMm:deck.physicalDiscFullDiameter/120
+        portOnOutput: {
+            const home=deck.px7TapeScreenPoint(Qt.point(0,3));
+            return Qt.rect(home.x,home.y,width,height);
+        }
+        captureOwner:sideRecorderCapture
+        formatBlocked:deck.px7SpecialMediaConflict
+        playbackDevice:wavTransport?.resolvedOutput ?? null
+        gainPercent:deck.recorderMixerGain
+        muted:deck.recorderMixerMuted
     }
 
     // The cassette is sandwiched between the lower loading bed and
@@ -8700,9 +8745,14 @@ PanelWindow {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
                           leftMargin: 7; rightMargin: 7 }
-                text: deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
+                text: deck.px7SpecialMediaConflict ? "REMOVE ONE RECORDER MEDIUM"
+                    : px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
+                        : px7MiniDisc.playing ? "PLAYING ATRAC1"
+                        : px7MiniDisc.paused ? "ATRAC1 PAUSED" : px7MiniDisc.status)
+                    : deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
                     ? liveMic.headline : (recorderControls.item?.headline || "RECORDER")
-                color: recorderControls.item?.recording || liveMic.phase === "live" ? Colors.red : Colors.cyan
+                color: px7MiniDisc.recording || recorderControls.item?.recording || liveMic.phase === "live"
+                    ? Colors.red : Colors.cyan
                 font.pixelSize: 8
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -11297,6 +11347,8 @@ PanelWindow {
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderPianoRow {
                 transport: recorderControls.item
+                miniDisc: px7MiniDisc
+                specialMediaConflict: deck.px7SpecialMediaConflict
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }
@@ -11326,6 +11378,7 @@ PanelWindow {
                 onMixerMuteRequested: muted => deck.recorderMixerMuted = muted
                 recordPort: sideRecorderCapture
                 voiceDiscMode: deck.px7VoiceDiscMode
+                specialMediaConflict: deck.px7SpecialMediaConflict
                 voiceRecordClaim: deck.px7VoiceRecordClaim
                 // Changing the face of the dome never changes the seated
                 // disc or interrupts previously approved local playback.

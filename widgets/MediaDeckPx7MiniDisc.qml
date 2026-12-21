@@ -1,0 +1,279 @@
+import QtQuick
+import QtMultimedia
+import Quickshell
+import Quickshell.Io
+import "../components/Px7MiniDisc.js" as Disc
+
+Item {
+    id: reader
+    required property var output
+    required property bool ready
+    required property bool mechanismClear
+    required property bool transportIdle
+    required property real pixelsPerMm
+    required property rect portOnOutput
+    required property var playbackDevice
+    required property int gainPercent
+    required property bool muted
+    required property var captureOwner
+    readonly property bool hasCart: !!loaded
+    readonly property var blank: Disc.isBlank(loaded) ? loaded : null
+    readonly property bool recording: !!blank && captureOwner?.capturedMiniDiscBlank === blank
+        && captureOwner.busy
+    readonly property bool encoderAvailable: captureOwner?.miniDiscEncodingAvailable === true
+    readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
+    readonly property bool paused: player.playbackState === MediaPlayer.PausedState
+    readonly property bool occupied: !!loaded || !!portable.token || !!pending
+    readonly property real depthVisible: loaded ? Math.min(16,loaded.height*.24) : 0
+    readonly property bool outputReady: !!String(playbackDevice?.id || "")
+    property var loaded: null
+    property var pending: null
+    property string status: ""
+    property string playbackUri: ""
+    // Picker and proof callbacks carry both the exact cartridge and original output.
+    function command(op, cart) {
+        if (!ready || pending || !mechanismClear)
+            return false;
+        pending = { op, cart, output, pixelsPerMm, blank:reader.blank };
+        probe.haveReply = probe.exited = false;
+        probe.reply = "";
+        const argv = ["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_minidisc_source.py")];
+        if (op === "choose") argv.push("--choose");
+        else argv.push("--verify",cart.path,cart.identity);
+        probe.exec(argv);
+        return true;
+    }
+    function mouthClick() {
+        if (loaded) return eject();
+        return !portable.token && command("choose",null);
+    }
+    function issueBlank() {
+        if (!ready || !mechanismClear || occupied) return false;
+        const token=Disc.blank(pixelsPerMm);
+        const place=parkPoint(token,20);
+        if (!place || !portable.park(token,place)) return false;
+        status=encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE";
+        return true;
+    }
+    property bool formatBlocked: false
+    function canRecord() {
+        return !formatBlocked && ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable
+            && captureOwner?.canMiniDiscRecord === true
+            && typeof captureOwner?.startMiniDiscCapture==="function";
+    }
+    function record() { return canRecord() && captureOwner.startMiniDiscCapture(blank); }
+    function finishRecord() {
+        return recording && typeof captureOwner?.stopMiniDiscCapture==="function" && captureOwner.stopMiniDiscCapture(blank);
+    }
+    function recordingFinished(expected, receipt) {
+        if (expected!==blank || pending || !ready || !mechanismClear || !receipt
+                || receipt.kind!=="minidisc-atrac1" || receipt.codec!=="atrac1"
+                || receipt.format!=="aea" || !/^file:\/\/\//.test(receipt.uri)) return false;
+        const path=receipt.path;
+        if (typeof path!=="string" || !path.startsWith("/")) return false;
+        const issued=Disc.issue(Object.assign({},receipt,{name:path.split("/").pop()}),loaded.scale);
+        return issued ? command("recorded",Object.freeze(Object.assign({},issued,{id:expected.id}))) : false;
+    }
+    function canPlay() {
+        return !formatBlocked && ready && transportIdle && !!loaded && !blank && outputReady && !playing && !pending;
+    }
+    function play() {
+        if (!canPlay()) return false;
+        if (paused && playbackUri && playLease.running) { player.play(); return true; }
+        if (playLease.running) return false;
+        const exact=loaded;
+        pending={op:"play",cart:exact,output};
+        playLease.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_minidisc_source.py"),
+            "--play-lease",exact.path,exact.identity]);
+        return true;
+    }
+    function pause() { if (playing) player.pause(); }
+    function stop() {
+        player.stop();
+        playbackUri="";
+        if (pending?.op==="play") pending=null;
+        if (playLease.running) playLease.running=false;
+    }
+    function eject() {
+        const exact=loaded;
+        const origin=parkPoint(exact,0);
+        const destination=parkPoint(exact,20);
+        if (!exact || recording || pending || !destination || !portable.park(exact,destination,origin)) return false;
+        stop();
+        loaded=null;
+        status="";
+        return true;
+    }
+    function parkPoint(cart,offset) {
+        if (!cart || !output || portOnOutput.width < cart.width) return null;
+        const p=Qt.point(portOnOutput.x+(portOnOutput.width-cart.width)/2,portOnOutput.y+offset);
+        return p.x>=0 && p.y>=0 && p.x+cart.width<=output.width && p.y+cart.height<=output.height ? p : null;
+    }
+    function canSeat() {
+        return ready && mechanismClear && transportIdle && !pending && !loaded
+            && portable.parkedOutput===output && Disc.entrance(portable.token,portable.pose,portOnOutput);
+    }
+    function interruptOwnedCapture() {
+        if (recording && typeof captureOwner?.interruptCapture==="function")
+            captureOwner.interruptCapture();
+    }
+    onReadyChanged: if (!ready) { interruptOwnedCapture(); stop(); }
+    onMechanismClearChanged: if (!mechanismClear) { interruptOwnedCapture(); stop(); }
+    onTransportIdleChanged: if (!transportIdle) stop()
+    onOutputReadyChanged: if (!outputReady) stop()
+    onPlaybackDeviceChanged: stop()
+    AudioOutput { id: audio; muted: reader.muted || !reader.outputReady
+        volume: Math.max(0,Math.min(100,reader.gainPercent))/100 }
+    Binding {
+        target: audio; property: "device"; value:reader.playbackDevice
+        when:reader.outputReady; restoreMode:Binding.RestoreNone
+    }
+    MediaPlayer {
+        id: player
+        objectName:"mediaDeckPx7MiniDiscPlayer"
+        source:reader.playbackUri
+        audioOutput:reader.outputReady ? audio : null
+        onMediaStatusChanged: if (mediaStatus===MediaPlayer.EndOfMedia) reader.stop()
+        onErrorOccurred: {
+            reader.status="ATRAC1 PLAYBACK UNAVAILABLE";
+            reader.stop();
+        }
+    }
+    Process {
+        id:playLease
+        stdinEnabled:true
+        stdout:SplitParser {
+            onRead: line => {
+                const req=reader.pending;
+                if (req?.op!=="play") return;
+                reader.pending=null;
+                let proof=null;
+                try { if (line.length<=24000) proof=JSON.parse(line); } catch (_) {}
+                if (reader.loaded!==req.cart || reader.output!==req.output || !reader.canPlay()
+                        || !Disc.same(req.cart,proof) || !/^file:\/\/\/proc\/[0-9]+\/fd\/[0-9]+$/.test(proof.leaseUri)) {
+                    reader.stop();
+                    reader.status="MINIDISC SOURCE UNAVAILABLE";
+                    return;
+                }
+                reader.playbackUri=proof.leaseUri;
+                player.play();
+            }
+        }
+        onExited: {
+            if (reader.pending?.op==="play") {
+                reader.pending=null;
+                reader.status="MINIDISC SOURCE UNAVAILABLE";
+            }
+            if (reader.playbackUri) reader.stop();
+        }
+    }
+    Process {
+        id: probe
+        property bool haveReply:false
+        property bool exited:false
+        property int code:-1
+        property string reply:""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                probe.reply=text.length<=24000 ? text : "";
+                probe.haveReply=true;
+                probe.complete();
+            }
+        }
+        onExited: (c,s) => {code=s===0?c:-1;exited=true;complete();}
+        function complete() {
+            if (!haveReply || !exited || !reader.pending) return;
+            const req=reader.pending;
+            reader.pending=null;
+            portable.receiving=false;
+            if (!reader.ready || !reader.mechanismClear || reader.output!==req.output) return;
+            let proof=null;
+            try {if (code===0) proof=JSON.parse(reply);} catch (_) {}
+            if (req.op==="choose") {
+                if (code===1) return;
+                const cart=Disc.issue(proof,req.pixelsPerMm);
+                const place=reader.parkPoint(cart,20);
+                if (!place || !portable.park(cart,place)) {
+                    reader.status=proof ? "CLEAR ROOM FOR MINIDISC" : "LOCAL ATRAC1 AEA UNAVAILABLE";
+                    return;
+                }
+                reader.status="SLIDE CARTRIDGE UP TO LOAD";
+            } else if (req.op==="recorded") {
+                if (reader.blank!==req.blank || !Disc.same(req.cart,proof)) {
+                    reader.status="RECORDING NOT LOADED";
+                    return;
+                }
+                reader.loaded=req.cart;
+                reader.status="MINIDISC RECORDING READY";
+            } else if (req.op==="seat") {
+                if (portable.token!==req.cart || !reader.canSeat() || !Disc.same(req.cart,proof)) {
+                    reader.status="MINIDISC NOT LOADED";
+                    return;
+                }
+                reader.loaded=req.cart;
+                portable.retire(req.cart);
+                reader.status="MINIDISC READY";
+            }
+        }
+    }
+    Component {
+        id: art
+        Image {
+            source: Qt.resolvedUrl("../assets/media/atrac1-apollo-minidisc.svg")
+            fillMode:Image.Stretch
+            sourceSize:Qt.size(230,220)
+        }
+    }
+    MediaDeckLooseCassette {
+        id: portable
+        objectName:"mediaDeckPx7LooseMiniDisc"
+        output:reader.output
+        warm:reader.ready
+        receiptValid:Disc.valid
+        payloadArtwork:art
+        cassetteCutouts:false
+        mediaNoun:"PX-7 MiniDisc"
+        onPoseDragged: acceptsSeat=reader.canSeat()
+        onPoseReleased: commit => {
+            if (commit && acceptsSeat && reader.canSeat()) {
+                if (Disc.isBlank(token)) {
+                    reader.loaded=token;
+                    retire(token);
+                    reader.status=reader.encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
+                } else if (reader.command("seat",token)) receiving=true;
+            }
+            acceptsSeat=false;
+        }
+        mountedGrip: {
+            if (!reader.ready || !reader.mechanismClear) return Qt.rect(0,0,0,0);
+            const mouth=reader.portOnOutput;
+            if (reader.loaded) return Qt.rect(mouth.x+(mouth.width-reader.loaded.width)/2,
+                mouth.y,reader.loaded.width,reader.depthVisible);
+            return reader.occupied ? Qt.rect(0,0,0,0) : Qt.rect(mouth.x,mouth.y-8,mouth.width,8);
+        }
+        onMountedReleased: (p,button) => {
+            if (button===Qt.RightButton) reader.mouthClick();
+            else if (button===Qt.LeftButton && !reader.hasCart) reader.issueBlank();
+        }
+    }
+    // Peg/mouth hardware stays with PX-7; the seated cartridge has only its tail visible.
+    Item {
+        visible: !!reader.loaded
+        width:reader.loaded?.width ?? 0
+        height:reader.depthVisible
+        x:(reader.width-width)/2
+        clip:true
+        Loader {
+            y:reader.depthVisible-(reader.loaded?.height ?? 0)
+            width:parent.width; height:reader.loaded?.height ?? 0
+            sourceComponent:art
+        }
+    }
+    Rectangle {
+        anchors.fill:parent
+        visible:portable.acceptsSeat
+        color:"transparent"
+        border.color:"#d58fc5"
+        radius:3
+    }
+}

@@ -2596,19 +2596,19 @@ PanelWindow {
     // transparent room without changing the absolute Hi-Fi chassis origin.
     readonly property int contextTrayGlassSideMargin: 8
     readonly property int contextTrayMargin: 4
-    readonly property int contextTrayMinimumWidth: 160
-    // Standard uses the actual PX-7 housing as its size reference. Other
-    // presets keep the existing wide gallery and full-size Hi-Fi glass.
-    readonly property bool contextTrayRecorderFormat: sizeTick === sizeStops[2].tick
-        && rightSidePanelWidth >= contextTrayMinimumWidth
-    readonly property int contextTrayPreferredWidth: contextTrayRecorderFormat ? rightSidePanelWidth
-        : Math.max(contextTrayMinimumWidth, panelWidth - 2 * contentInset + 2 * contextTrayGlassSideMargin)
-    readonly property real contextTrayRecorderClearance: sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8
-    readonly property bool contextTrayRecorderFits: contextTrayRecorderFormat
-        && contextTrayRecorderClearance - castTop >= sidecarChassisHeight
-    readonly property real contextTrayOuterTop: contextTrayRecorderFits
-        ? Math.max(castTop, Math.min(opticalTop, contextTrayRecorderClearance - sidecarChassisHeight))
-        : Math.max(castTop, opticalTop)
+    // Use the same measured chassis format for every deck size. PX-7's
+    // width is decided from resting geometry, unlike PX-6's right room
+    // which itself can depend on how far an opening tray pushes the deck.
+    // A very small output gets just enough width for the control pad and
+    // SIZE rail, rather than growing to the full width of the main screen.
+    readonly property int contextTrayMinimumWidth: 191
+    readonly property int contextTrayPreferredWidth: Math.max(contextTrayMinimumWidth,
+        rightSidePanelWidth > 0 ? rightSidePanelWidth : preferredSidecarWidth)
+    readonly property real contextTrayHardwareClearance: sidecarRestTop - Math.ceil(47 * sharedJackScale) - 8
+    readonly property real contextTrayOuterTop: Math.max(castTop,
+        Math.min(opticalTop, contextTrayHardwareClearance - sidecarChassisHeight))
+    readonly property real contextTrayOuterHeight: Math.max(0,
+        Math.min(sidecarChassisHeight, contextTrayHardwareClearance - contextTrayOuterTop))
     readonly property int contextTrayReservation: contextTrayPreferredWidth + sideKeyOverhang
         + contextTrayMargin + sideMixerGap
     readonly property int contextTrayRequiredRight: Math.round(Math.max(0,
@@ -2623,7 +2623,7 @@ PanelWindow {
     readonly property int contextTrayLeftEnvelope: contextTrayOutside
         ? Math.min(restingChassisLeft, contextTrayReservation) : 0
     readonly property real contextTrayWidth: contextTrayOutside ? contextTrayPreferredWidth
-        : Math.max(0, panelWidth - 2 * contentInset)
+        : Math.max(0, Math.min(contextTrayPreferredWidth, panelWidth - 2 * contentInset))
     // Like the other modules, a little of the actual molded case stays
     // exposed at rest. Its full-size interior is never scaled by the reveal.
     readonly property int contextTrayTuckedEdge: Math.min(7, Math.max(0, restingChassisLeft - sideKeyOverhang))
@@ -9116,10 +9116,10 @@ PanelWindow {
             : Math.max(deck.opticalTop, deckFrame.y + deckFrame.managedBodyTop)
         width: Math.round(deck.contextTrayTuckedEdge
             + (deck.contextTrayShellWidth - deck.contextTrayTuckedEdge) * contextTrayMotion.progress)
-        // Keep the outside tray and its hitmask above PX-7's top hardware.
-        height: deck.contextTrayOutside ? (deck.contextTrayRecorderFits ? deck.sidecarChassisHeight
-            : Math.max(0, deck.opticalBottom - y))
-            : Math.max(0, deckFrame.y + deckFrame.height - deck.contentInset - y)
+        // Keep the body format in the in-deck fallback too, unless the
+        // usable window is even shorter. Only the viewport clips in motion.
+        height: deck.contextTrayOutside ? deck.contextTrayOuterHeight
+            : Math.max(0, Math.min(deck.sidecarChassisHeight, deckFrame.y + deckFrame.height - deck.contentInset - y))
         visible: deck.menuOpen && width > 0 && height > 0
         enabled: contextTrayMotion.ready
         clip: true

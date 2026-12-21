@@ -6262,14 +6262,11 @@ PanelWindow {
         const from = Qt.point(p.x+margins.left,p.y+dragScreenTop);
         if (![from.x,from.y].every(Number.isFinite) || from.x < 0 || from.y < 0
                 || from.x+object.width > screen.width || from.y+object.height > screen.height) return null;
-        const chassis = externalCordChassis;
-        const opticalEdge = opticalOpen && !opticalDetached
-            ? opticalPointOnOutput(opticalHousing.width,0)?.x : 0;
-        const right = Math.max(chassis.x+chassis.width,opticalEdge || 0)+12;
-        const left = chassis.x-object.width-12;
-        const x = right+object.width <= screen.width-6 ? right : left >= 6 ? left : -1;
-        if (x < 0) return null;
-        return {from,to:Qt.point(x,from.y),bay,output:screen};
+        // Pop straight off this transport. The loose overlay retains
+        // this exact tape and starts at the same x as the seated cassette.
+        const rise = Math.min(18,Math.round(object.height*.16),from.y-4);
+        if (rise < 5) return null;
+        return {from,to:Qt.point(from.x,from.y-rise),bay,output:screen};
     }
     function ejectBayCassette(which, object) {
         if (!object || cassetteToken(which) !== object || cassetteEjectPlan) return false;
@@ -6277,7 +6274,7 @@ PanelWindow {
         const proof = cassetteAudioEjectProof(which,object);
         if (!spot || !proof) {
             loadGuardStatus = spot ? "CASSETTE OWNER NOT VERIFIED / EJECT NOT SENT"
-                                   : "CLEAR ROOM BESIDE HI-FI TO EJECT";
+                                   : "CLEAR ROOM ABOVE THE CASSETTE TO EJECT";
             return false;
         }
         cassetteEjectPlan = {which,object,spot,proof,phase:"confirm",until:Date.now()+900};
@@ -13675,7 +13672,6 @@ PanelWindow {
                     id: loadedMp3Cassette
                     objectName: "mediaDeckLoadedMp3Cassette"
                     readonly property real bayGap: 16
-                    readonly property real joinedLidExtension: (bayGap - 3) / 2
                     // Use the flat pocket up to its narrow sidewalls. The
                     // glass is independent of the real, unstretched tape
                     // geometry beneath it.
@@ -13692,7 +13688,7 @@ PanelWindow {
                     sourceComponent: MediaCassetteBay {
                         flatPane: true
                         flatPaneWidth: loadedMp3Cassette.laneWidth
-                        joinedLidExtension: loadedMp3Cassette.joinedLidExtension
+                        squarePane: true
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                         physicalCassette: deck.physicalTapeA
@@ -13716,7 +13712,7 @@ PanelWindow {
                     visible: loadedMp3Cassette.visible
                     rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                     flatPaneWidth: loadedMp3Cassette.laneWidth
-                    joinedLidExtension: -loadedMp3Cassette.joinedLidExtension
+                    squarePane: true
                     material: deck.housingMaterial
                     ink: Colors.cyan
                     onEjectPhysicalCassette: exact => deck.ejectBayCassette("B",exact)

@@ -9,6 +9,7 @@ Item {
     property real rearEdgeY: 10
     property bool insetFromLeft: false
     property real flatPaneWidth: 0
+    property bool squarePane: false
     property real joinedLidExtension: 0
     property color ink: "#55CFCA"
     readonly property alias bay: mechanism
@@ -38,6 +39,7 @@ Item {
         lidName: "Tape B"
         joinedLidExtension: tape.joinedLidExtension
         flatPaneWidth: tape.flatPaneWidth
+        squarePane: tape.squarePane
         physicalCassette: tape.physicalCassette
         onSecondaryRequested: exact => tape.ejectPhysicalCassette(exact)
         plastic: tape.material.base

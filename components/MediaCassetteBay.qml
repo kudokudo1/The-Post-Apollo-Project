@@ -24,6 +24,7 @@ Item {
     property bool insetFromLeft: false
     property bool flatPane: false
     property real flatPaneWidth: 0
+    property bool squarePane: false
     property real joinedLidExtension: 0
     // An unpainted reference for layout only. It lets the shared frame
     // hold its crop while either lid rotates out and stops receiving video.
@@ -223,6 +224,7 @@ Item {
             angle: bay.lidAngle
             fittedToCassette: bay.rearEdgeY >= 0
             flatPane: bay.flatPane
+            squarePane: bay.squarePane
             flatPaneWidth: bay.flatPaneWidth > 0 && bay.mechanismScale > 0 ? bay.flatPaneWidth / bay.mechanismScale : 244
             joinedExtension: bay.mechanismScale > 0 ? bay.joinedLidExtension / bay.mechanismScale : 0
             hingeY: bay.rearEdgeY < 0 || bay.mechanismScale <= 0 ? 9

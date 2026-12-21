@@ -2249,6 +2249,8 @@ PanelWindow {
     MediaDeckTakeCapture {
         id: sideRecorderCapture
         objectName: "mediaDeckTakeCapture"
+        seatedMiniDiscBlank: px7MiniDisc.ready ? px7MiniDisc.blank : null
+        onMiniDiscRecorded: (blank,receipt) => px7MiniDisc.recordingFinished(blank,receipt)
         panelOpen: deck.menuOpen && deck.rightSidePanelOpen
         takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
         readonly property var replayOwner: rightSidePanel.item?.transport

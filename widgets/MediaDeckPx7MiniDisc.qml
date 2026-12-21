@@ -18,7 +18,8 @@ Item {
     required property var captureOwner
     readonly property bool hasCart: !!loaded
     readonly property var blank: Disc.isBlank(loaded) ? loaded : null
-    readonly property bool recording: !!blank && captureOwner?.miniDiscCaptureActive === true
+    readonly property bool recording: !!blank && captureOwner?.capturedMiniDiscBlank === blank
+        && captureOwner.busy
     readonly property bool encoderAvailable: captureOwner?.miniDiscEncodingAvailable === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
@@ -70,7 +71,7 @@ Item {
         const path=receipt.path;
         if (typeof path!=="string" || !path.startsWith("/")) return false;
         const issued=Disc.issue(Object.assign({},receipt,{name:path.split("/").pop()}),loaded.scale);
-        return issued ? command("recorded",issued) : false;
+        return issued ? command("recorded",Object.freeze(Object.assign({},issued,{id:expected.id}))) : false;
     }
     function canPlay() {
         return ready && transportIdle && !!loaded && !blank && outputReady && !playing && !pending;

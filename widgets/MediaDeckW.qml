@@ -28,7 +28,7 @@ PanelWindow {
     property real opticalSpindleAngle: 0
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
-    property bool hifiInternetIntent: false // the docked, raised antenna supplies this
+    readonly property bool hifiInternetIntent: contextWifiAntenna.internetIntentEnabled
     readonly property bool hifiInternetReady: deckInternetLease.ready
     MediaDeckInternetLease {
         id:deckInternetLease
@@ -12949,6 +12949,8 @@ PanelWindow {
 
     MediaDeckTrayWifiAntenna {
         id: contextWifiAntenna
+        enforcementReady: true
+        ownedAccessReady: deck.hifiInternetReady
         readonly property var nativeOwner: deck.contextNativeOwner
         readonly property real wall: nativeOwner ? nativeOwner.leftBand : contextTray.x
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y

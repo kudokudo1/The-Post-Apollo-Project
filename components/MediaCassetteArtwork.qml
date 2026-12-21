@@ -1,4 +1,5 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import "MediaCassetteMotion.js" as Motion
 
 // Render-only media cassette. The owner supplies observed state and local artwork.
@@ -78,12 +79,34 @@ Item {
     // its outer stroke. Removable hosts fit this, not the artwork's blank canvas.
     readonly property rect frontPaintBounds: Qt.rect(17.25, 16.25, 225.5, 132.5)
 
+    // All front-on coats participate: sleeve thumbnails, both original
+    // SVG fills, hub backing, rotating teeth and the depth-only shadow.
+    // Put one subtractive mask on their final paint instead of painting
+    // over the white hubs. These are visual bores only, never input holes.
+    Image {
+        id: reelApertures
+        anchors.centerIn: parent
+        width: 280; height: 165
+        source: cassette.frontOn ? Qt.resolvedUrl("../assets/media/mp3-cassette-reel-apertures.svg") : ""
+        sourceSize: Qt.size(560, 330)
+        visible: false
+    }
+
     // All layers use the original approved 280x165 coordinate system.
     Item {
         id: face
         width: 280; height: 165
         anchors.centerIn: parent
         scale: Math.max(0, Math.min(cassette.width / width, cassette.height / height))
+        // Qt Quick software cannot run the mask shader; keep the ordinary
+        // artwork visible rather than hiding the entire cassette on it.
+        layer.enabled: cassette.frontOn && cassette.visible && scale > 0
+            && GraphicsInfo.api !== GraphicsInfo.Software && reelApertures.status === Image.Ready
+        layer.textureSize: Qt.size(560, 330)
+        layer.effect: OpacityMask {
+            maskSource: reelApertures
+            invert: true
+        }
         Item {
             width: cassette.frontOn ? 243 : face.width
             height: face.height

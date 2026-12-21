@@ -36,13 +36,11 @@ Item {
     property real ownerSizeTick: -1
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
-    readonly property int sizeLane: 34
+    readonly property int minimumWidth: 177
+    readonly property int sizeLane: 44
+    readonly property int addedSizeTrackDepth: 8
     readonly property rect selectCapBounds: rectFor(selectKey, true)
     readonly property real sizeTrackRight: sizeTrack.x + sizeTrack.width
-    readonly property real centeredKeyGapLeft: Math.max(selectKey.x + selectKey.width, backKey.x + backKey.width) + 4
-    // Use the largest possible stick footprint so vertical resize cannot
-    // push it into a nearby key or introduce a layout binding loop.
-    readonly property real centeredKeyGapRight: Math.max(sizeLane + 88, width - 136 * .70) - 4
     readonly property bool canConfirm: enabled && (compassOpen ? compassSelection >= 0 : !!page?.traySelectedAction)
     readonly property var inputRects: [rectFor(selectKey, canConfirm), rectFor(backKey, backKey.available),
                                        rectFor(stick, stick.interactive), rectFor(sizeTrack, sizeTrack.enabledSlider),
@@ -86,7 +84,7 @@ Item {
     }
     TrayFace {
         id: selectKey; objectName: "mediaDeckContextA"
-        keyName:"A"; x: pad.sizeLane + 5; y: 32; width: 42; height: width
+        keyName:"A"; x: pad.sizeLane + 1; y: 32; width: 50; height: width
         showLabel: false
         MediaDeckActionFaceGlyph {
             objectName: "mediaDeckSelectStarEngraving"
@@ -115,7 +113,7 @@ Item {
     TrayFace {
         id: beamX
         objectName: "mediaDeckContextX"
-        keyName:"X"; x: pad.sizeLane + 10; y: 8; width: 34; height: 20
+        keyName:"X"; x: pad.sizeLane + 5; y: 4; width: 43; height: 25
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
         Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
@@ -140,7 +138,7 @@ Item {
     TrayFace {
         id: beamY
         objectName: "mediaDeckContextY"
-        keyName:"Y"; x: pad.sizeLane + 52; y: 13; width: 21; height: 32
+        keyName:"Y"; x: pad.sizeLane + 54; y: 5; width: 27; height: 40
         showLabel: !pad.beamContextTools
         available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
@@ -168,9 +166,9 @@ Item {
         id: sizeTrack
         objectName: "mediaDeckControlTraySizeTrack"
         x: 3
-        y: 14
-        width: 27
-        height: Math.max(0, pad.height - 22)
+        y: 12
+        width: 37
+        height: Math.max(0, pad.height - 17)
         selectorProfile: "step"
         minimumValue: 0
         maximumValue: 100
@@ -178,7 +176,7 @@ Item {
         currentValue: Math.max(0, pad.ownerSizeTick)
         enabledSlider: pad.enabled && pad.ownerSizeAvailable && validStepDomain
         responsiveHardware: true
-        responsiveThumbMinLength: 27
+        responsiveThumbMinLength: 34
         energizedValueFill: true
         compactVerticalStep: true
         compactVerticalRailInset: 5
@@ -202,9 +200,13 @@ Item {
         // Render the same mechanism at a bounded scale, including its hit
         // shape, so the glass and row above remain at their original size.
         width: 136; height: 160
-        scale: Math.min(.70, pad.height / height, (pad.width - pad.sizeLane - 79) / width)
+        // Match the normal joystick dimensions and only reduce them at
+        // narrower widths, where the added key depth needs breathing room.
+        scale: Math.min(.70, (pad.height - pad.addedSizeTrackDepth) / height,
+            (pad.width - 113 - Math.max(0, 204 - pad.width) * .55) / width)
         transformOrigin: Item.TopLeft
         x: pad.width - width * scale
+        y: Math.max(0, sizeTrack.y + sizeTrack.height - height * scale)
         interactive: pad.enabled
         distinctAlternateSelection: true
         onAlternateSelectionRequested: pad.toggleCompass()

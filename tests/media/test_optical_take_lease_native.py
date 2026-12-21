@@ -1,0 +1,70 @@
+import math, os, pathlib, select, socket, struct, subprocess, sys, time, wave
+from headless_mpd import MpdBackend
+from optical_take_lease import OpticalTakeLease
+from hifi_record_take import take_identity
+
+root=pathlib.Path(sys.argv[1]); catalog=root/'catalog'; catalog.mkdir()
+takes=root/'hi-fi-takes'; takes.mkdir(mode=0o700)
+run=root/'run'; run.mkdir(mode=0o700)
+song=takes/'Hi-Fi Take 2026-12-21 010203 abcdef12.wav'
+other=catalog/'Bystander.wav'
+for i, path in enumerate((song,other)):
+    with wave.open(str(path),'wb') as out:
+        out.setparams((2,2,48000,0,'NONE','not compressed'))
+        out.writeframes(b''.join(struct.pack('<hh',int((2000+i*16000)*math.sin(n*.07)),int(500*math.cos(n*.09))) for n in range(14000)))
+    os.chmod(path,0o600)
+sock=root/'mpd.sock'; fifo=root/'optical-pcm'
+os.mkfifo(fifo)
+reader=os.open(fifo,os.O_RDONLY|os.O_NONBLOCK)
+conf=root/'mpd.conf'
+conf.write_text(f'music_directory "{catalog}"\ndb_file "{root}/db"\nbind_to_address "{sock}"\naudio_output {{\n type "fifo"\n name "Private Optical Stereo Sink"\n path "{fifo}"\n format "48000:16:2"\n}}\n')
+class PrivateMpd(MpdBackend):
+    def connect(self):
+        s=socket.socket(socket.AF_UNIX); s.connect(str(sock)); return s
+
+p=subprocess.Popen(['/usr/bin/mpd','--no-daemon',str(conf)],stdout=subprocess.DEVNULL)
+try:
+    for _ in range(80):
+        if sock.is_socket(): break
+        time.sleep(.04)
+    backend=PrivateMpd()
+    lease=OpticalTakeLease(backend,takes,run)
+    try: lease.seat(song.as_uri(),"0:0:0:0:0")
+    except ValueError: pass
+    else: raise AssertionError('stale identity admitted')
+    assert backend.queue()==[]
+    library_id=backend.add(other.as_uri())
+    try: lease.seat(song.as_uri(),take_identity(song.stat()))
+    except ValueError: pass
+    else: raise AssertionError("existing Optical queue was taken over")
+    assert backend.queue()[0]["queueId"]==library_id
+    backend.remove(library_id)
+    ticket=lease.seat(song.as_uri(),take_identity(song.stat()))
+    assert backend.observe()["state"]=="stop"
+    try: assert os.read(reader,65536)==b''
+    except BlockingIOError: pass
+    lease.play(ticket)
+    seen=b''
+    deadline=time.monotonic()+5
+    while time.monotonic()<deadline:
+        select.select([reader],[],[],.04)
+        try: seen+=os.read(reader,65536)
+        except BlockingIOError: pass
+        state=backend.observe()
+        assert state['state']!='play' or str(state['current']['queueId'])==ticket[0]
+        if state["state"] in ("stop","pause") and seen: break
+    assert state["state"] in ("stop","pause") and len(seen)>200,(state,len(seen))
+    assert not state["current"] or str(state["current"]["queueId"])==ticket[0]
+    pcm=list(struct.iter_unpack('<hh',seen[:len(seen)//4*4]))
+    left,right=(max(abs(p[n]) for p in pcm) for n in (0,1))
+    assert 1900<=left<=2001 and 480<=right<=501,(left,right)
+    lease.eject()
+    assert backend.queue()==[]
+    assert song.exists() and list(run.iterdir())==[]
+    ticket=lease.seat(song.as_uri(),take_identity(song.stat()))
+    song.rename(root/'replaced.wav')
+    assert lease.expire_if_changed() and backend.queue()==[]
+    print('EXACT_OPTICAL_WAV_PASS',len(seen),left,right,'no autoplay/no advance/erase none/stale eject')
+finally:
+    p.terminate();p.wait()
+    os.close(reader)

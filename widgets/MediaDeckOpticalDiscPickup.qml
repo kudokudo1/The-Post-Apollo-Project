@@ -6,6 +6,18 @@ Item {
     required property var media
     required property Item spindle
     required property bool canSeat
+    property var externalMedia: null
+    property bool externalHover: false
+    property bool awaitingSeat: false
+    readonly property var presentedMedia: landing ? settlingReceipt : (externalHover || awaitingSeat) ? externalMedia : media
+    readonly property real mountedDiameter: presentedMedia?.kind === "take" ? spindle.miniDiameter : spindle.fullDiameter
+    function beginLanding(receipt) {
+        if (!canSeat || !receipt || landing || awaitingSeat) return false;
+        depth = 0;
+        elapsed = 0;
+        settlingReceipt = receipt;
+        return true;
+    }
     signal seatRequested(var expected)
     readonly property point well: Qt.point(spindle.x + spindle.spindleCenter.x,
         spindle.y + spindle.spindleCenter.y)
@@ -18,7 +30,7 @@ Item {
     property real depth: 0
     property var settlingReceipt: null
     readonly property bool landing: !!settlingReceipt
-    readonly property real lift: landing ? (1 - depth) * 4 : 4
+    readonly property real lift: awaitingSeat ? 0 : landing ? (1 - depth) * 4 : 4
     property real elapsed: 0
     onCanSeatChanged: if (!canSeat && landing) settlingReceipt = null
     FrameAnimation {
@@ -30,11 +42,12 @@ Item {
             pickup.depth = t * t * (3 - 2 * t);
             if (t < 1) return;
             const receipt = pickup.settlingReceipt;
-            if (pickup.canSeat && receipt === pickup.media) pickup.seatRequested(receipt);
+            if (pickup.canSeat && (receipt === pickup.media || receipt === pickup.externalMedia))
+                pickup.seatRequested(receipt);
             pickup.settlingReceipt = null;
         }
     }
-    readonly property bool preview: grip.pressed && moved && inZone(finger)
+    readonly property bool preview: externalHover || (grip.pressed && moved && inZone(finger))
 
     function inZone(p) {
         const dx = well.x - p.x, dy = well.y - p.y;
@@ -66,21 +79,21 @@ Item {
     }
     MediaFormatIcon {
         id: looseDisc
-        readonly property real diameter: (pickup.preview || pickup.landing) ? pickup.spindle.fullDiameter * (1 - .06 * pickup.lift / 4) : pickup.looseDiameter
-        readonly property point center: (pickup.preview || pickup.landing) ? Qt.point(pickup.well.x,pickup.well.y - pickup.lift)
+        readonly property real diameter: (pickup.preview || pickup.landing || pickup.awaitingSeat) ? pickup.mountedDiameter * (1 - .06 * pickup.lift / 4) : pickup.looseDiameter
+        readonly property point center: (pickup.preview || pickup.landing || pickup.awaitingSeat) ? Qt.point(pickup.well.x,pickup.well.y - pickup.lift)
             : grip.pressed && pickup.moved ? pickup.finger : pickup.rest
         width: diameter; height: diameter
         x: center.x - width / 2; y: center.y - height / 2
         detailed: true
-        fileName: pickup.media?.name ?? ""
-        fileSizeBytes: pickup.media?.fileSizeBytes ?? -1
+        fileName: pickup.presentedMedia?.name ?? (pickup.presentedMedia?.kind === "take" ? "take.wav" : "")
+        fileSizeBytes: pickup.presentedMedia?.fileSizeBytes ?? -1
     }
     MouseArea {
         id: grip
         objectName: "mediaDeckOpticalLooseDvdGrip"
         width: pickup.looseDiameter; height: width
         x: pickup.rest.x - width / 2; y: pickup.rest.y - height / 2
-        enabled: !pickup.landing
+        enabled: !!pickup.media && !pickup.landing && !pickup.awaitingSeat
         acceptedButtons: Qt.LeftButton
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         preventStealing: true
@@ -98,9 +111,7 @@ Item {
         onReleased: mouse => {
             const p = pickup.paintPoint(mouse);
             if (pickup.moved && pickup.inZone(p)) {
-                pickup.depth = 0;
-                pickup.elapsed = 0;
-                pickup.settlingReceipt = pickup.heldReceipt;
+                pickup.beginLanding(pickup.heldReceipt);
             }
             pickup.heldReceipt = null;
             pickup.moved = false;

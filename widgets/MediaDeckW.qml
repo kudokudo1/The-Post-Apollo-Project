@@ -2174,6 +2174,10 @@ PanelWindow {
     }
 
     function runTransport(action) {
+        if (opticalTakePort.media) {
+            if (opticalTakePort.canRun(action)) opticalTakePort.invoke(action);
+            return;
+        }
         if (tinyVideo.selected) { tinyVideo.run(action); return; }
         if (opticalTransportFocus) {
             if (!opticalTransport.run(action)) browserStatus = opticalTransport.status;
@@ -3857,9 +3861,44 @@ PanelWindow {
         intersection: Intersection.Combine
     }
 
+    MediaDeckOpticalTakePort {
+        id: opticalTakePort
+        peer: managedOptical.peer
+        onSeatResolved: (disc, accepted) => {
+            if (accepted) ejectedTakeDisc.retireExact(disc);
+            else ejectedTakeDisc.inDiscTransfer = false;
+            opticalDiscPickup.awaitingSeat = false;
+            opticalDiscPickup.externalMedia = null;
+        }
+    }
+    function updateOpticalTakeHover(disc, pointer, release) {
+        if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat) return;
+        opticalDiscPickup.externalHover = false;
+        ejectedTakeDisc.inDiscTransfer = false;
+        opticalDiscPickup.externalMedia = null;
+        if (disc?.kind !== "take" || !disc.ref || !disc.identity || !menuOpen || !opticalOpen
+                || !opticalMotion.ready || opticalDetached || ejectedTakeDisc.parkedOutput !== screen) return;
+        const localOrigin = opticalHousing.mapToItem(contentItem,0,0);
+        const dx = pointer.x - margins.left - localOrigin.x - opticalDiscPickup.well.x;
+        const dy = pointer.y - dragScreenTop - localOrigin.y - opticalDiscPickup.well.y;
+        if (dx*dx + dy*dy > opticalDiscPickup.snapRadius * opticalDiscPickup.snapRadius) return;
+        if (!managedOptical.ready || opticalTakePort.media || tinyVideo.media || opticalTransport.seat
+                || opticalTransport.pending || opticalTransport.ejecting) {
+            if (release) opticalTakePort.notice = "OPTICAL NOT READY OR ALREADY OCCUPIED";
+            return;
+        }
+        opticalDiscPickup.externalMedia = disc;
+        ejectedTakeDisc.inDiscTransfer = true;
+        if (release) {
+            if (!opticalDiscPickup.beginLanding(disc)) ejectedTakeDisc.inDiscTransfer = false;
+        } else opticalDiscPickup.externalHover = true;
+    }
+
     MediaDeckEjectedTakeDisc {
         id: ejectedTakeDisc
         output: deck.screen
+        onDiscMoved: (disc,pointer) => deck.updateOpticalTakeHover(disc,pointer,false)
+        onDiscReleased: (disc,pointer) => deck.updateOpticalTakeHover(disc,pointer,true)
     }
 
     function recorderDiscExit(face) {
@@ -7577,7 +7616,8 @@ PanelWindow {
                     const size = kind === "data-cdr" ? fullDiameter : discDiameter;
                     return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
                         discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
-                        deck.recorderDiscExit(moduleFace), Math.round(size * .8));
+                        deck.recorderDiscExit(moduleFace), Math.round(size * .8),
+                        kind === "take" ? takePort.recordPort?.savedTakeIdentities?.[entry] ?? "" : "");
                 }
                 function selectFront(uri) {
                     if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
@@ -9005,23 +9045,23 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: tinyVideo.selected ? "dvd" : opticalTransport.seat
+                    discKind: opticalTakePort.media ? "mini-cd" : tinyVideo.selected ? "dvd" : opticalTransport.seat
                         ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
                         : deck.opticalDiscKind
-                    discArtwork: tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
+                    discArtwork: opticalTakePort.media || tinyVideo.selected || opticalTransport.seat ? seatedOpticalArtwork : deck.opticalDiscArtwork
                     spindleAngle: deck.opticalSpindleAngle
                     motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
-                    motorSeatKey: tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
+                    motorSeatKey: opticalTakePort.media ? JSON.stringify(opticalTakePort.ticket) : tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
                         ? JSON.stringify([opticalTransport.seat.route, opticalTransport.seat.epoch,
                             opticalTransport.seat.queueId, opticalTransport.seat.ref.id]) : ""
-                    motorMode: tinyVideo.selected ? (tinyVideo.playing ? "play" : tinyVideo.paused ? "pause" : "stop")
+                    motorMode: opticalTakePort.media ? opticalTakePort.state : tinyVideo.selected ? (tinyVideo.playing ? "play" : tinyVideo.paused ? "pause" : "stop")
                         : opticalTransport.ejecting ? "eject"
                         : opticalTransport.activeSeat ? opticalMpd.playbackState : "stop"
                     Component {
                         id: seatedOpticalArtwork
                         MediaFormatIcon {
                             detailed: true
-                            fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
+                            fileName: opticalTakePort.media ? "take.wav" : tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
                             fileSizeBytes: tinyVideo.media?.fileSizeBytes ?? -1
                         }
                     }
@@ -9032,19 +9072,36 @@ PanelWindow {
                     ink: Colors.cyan
                 }
                 MediaDeckOpticalDiscPickup {
+                    id: opticalDiscPickup
                     objectName: "mediaDeckOpticalDiscPickup"
                     anchors.fill: parent
-                    visible: !!media && !tinyVideo.selected && opticalMotion.ready
+                    visible: (!!media || !!externalMedia) && !tinyVideo.selected && !opticalTakePort.media && opticalMotion.ready
                     media: tinyVideo.media
                     spindle: opticalSpindle
-                    canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting
+                    canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !tinyVideo.starting && !opticalTakePort.media
                         && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
-                    onSeatRequested: expected => { if (canSeat) tinyVideo.seatLocalDvd(expected); }
+                    onSeatRequested: expected => {
+                        if (!canSeat) return;
+                        if (expected === externalMedia) {
+                            if (opticalTakePort.invoke("seat", expected)) awaitingSeat = true;
+                            else {
+                                externalMedia = null;
+                                ejectedTakeDisc.inDiscTransfer = false;
+                            }
+                        } else tinyVideo.seatLocalDvd(expected);
+                    }
+                    onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia) {
+                        externalHover = false;
+                        externalMedia = null;
+                        ejectedTakeDisc.inDiscTransfer = false;
+                    }
                 }
                 HiFiScreenText {
                     x: 76; y: 14
                     width: Math.max(0,parent.width-x-10)
-                    text: tinyVideo.feedback || (tinyVideo.selected
+                    text: opticalTakePort.notice || (opticalTakePort.media
+                        ? (opticalTakePort.state === "play" ? "PX-7 TAKE PLAYING" : "PX-7 TAKE SEATED / PRESS PLAY")
+                        : opticalTakePort.busy ? "CHECKING EXACT PX-7 TAKE" : "") || tinyVideo.feedback || (tinyVideo.selected
                         ? (tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
                             : "DVD SEATED / PRESS PLAY")
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
@@ -9067,7 +9124,7 @@ PanelWindow {
                         label: managedOptical.ready ? "SEAT DISC" : width < 77 ? "LINE OUT" : "PREPARE LINE OUT"
                         labelPixelSize: 9
                         Accessible.name: managedOptical.ready ? "Seat the highlighted Library audio disc" : "Prepare Optical Line Out"
-                        interactive: !tinyVideo.selected && !tinyVideo.starting && (managedOptical.ready
+                        interactive: !opticalTakePort.media && !opticalTakePort.busy && !tinyVideo.selected && !tinyVideo.starting && (managedOptical.ready
                             ? deck.opticalSameCatalog && !!deck.opticalTrackCandidate
                                 && !opticalTransport.pending && !opticalTransport.ejecting
                                 && opticalMpd.canCueOpticalTrack(deck.opticalTrackCandidate.ref)
@@ -9095,7 +9152,7 @@ PanelWindow {
                         width: 38; height: parent.height
                         label: "DVD"; labelPixelSize: 9; contentPadding: 2
                         Accessible.name: "Choose a local MP4 and seat it in Optical"
-                        interactive: tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
+                        interactive: !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
                             && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
                         onTriggered: if (interactive) tinyVideo.choose()
                     }
@@ -9104,15 +9161,18 @@ PanelWindow {
                         objectName: "mediaDeckOpticalEjectWav"
                         width: 47; height: parent.height
                         label: "EJECT"; labelPixelSize: 9
-                        interactive: tinyVideo.selected || (!!opticalTransport.seat && !opticalTransport.pending
+                        interactive: (!!opticalTakePort.media && !opticalTakePort.busy) || tinyVideo.selected || (!!opticalTransport.seat && !opticalTransport.pending
                             && !opticalTransport.ejecting && !opticalMpd.activeRequest)
                         property string picked: ""
                         onPressStateChanged: down => {
-                            if (down) picked = tinyVideo.selected ? "dvd:" + tinyVideo.ticket
+                            if (down) picked = opticalTakePort.media ? "take:" + JSON.stringify(opticalTakePort.ticket)
+                                : tinyVideo.selected ? "dvd:" + tinyVideo.ticket
                                 : opticalTransport.seat?.queueId ?? "";
                         }
                         onClicked: {
-                            if (tinyVideo.selected && picked === "dvd:" + tinyVideo.ticket) tinyVideo.dismiss();
+                            if (opticalTakePort.media && picked === "take:" + JSON.stringify(opticalTakePort.ticket))
+                                opticalTakePort.invoke("eject");
+                            else if (tinyVideo.selected && picked === "dvd:" + tinyVideo.ticket) tinyVideo.dismiss();
                             else if (picked && picked === opticalTransport.seat?.queueId) opticalTransport.eject();
                             picked = "";
                         }
@@ -10967,7 +11027,8 @@ PanelWindow {
                                 readonly property var weatherTicket:
                                     deck.weatherBrowserVisible && ["play", "pause", "stop"].includes(modelData.action)
                                     ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
-                                readonly property bool canControl: tinyVideo.selected ? tinyVideo.canRun(modelData.action)
+                                readonly property bool canControl: opticalTakePort.media ? opticalTakePort.canRun(modelData.action)
+                                    : tinyVideo.selected ? tinyVideo.canRun(modelData.action)
                                     : deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
@@ -10981,7 +11042,8 @@ PanelWindow {
                                     target:deck.weatherBrowserVisible ? deck.weatherRadioTransport
                                         : deck.transportMode === "mpris" ? mediaAdapter.activePlayer : deck.playbackController.routeKey,
                                     video:tinyVideo.ticket,
-                                    weather:!tinyVideo.selected && deck.weatherBrowserVisible,
+                                    recorderOptical:opticalTakePort.ticket,
+                                    weather:!opticalTakePort.media && !tinyVideo.selected && deck.weatherBrowserVisible,
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
@@ -11004,7 +11066,8 @@ PanelWindow {
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
-                                accessibleLabel: tinyVideo.selected ? modelData.name + " // Video (silent)"
+                                accessibleLabel: opticalTakePort.media ? modelData.name + " // Optical PX-7 disc"
+                                    : tinyVideo.selected ? modelData.name + " // Video (silent)"
                                     : deck.weatherBrowserVisible ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol
                                 enabled: canControl

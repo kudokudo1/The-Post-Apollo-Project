@@ -68,10 +68,12 @@ class GuardedDeckPreset(DirectHttpsStreamSource):
 
 
 class OwnedLocalController(MediaController):
-    def __init__(self, backend, dedicated_gain, radio_relay=None, *, music=None, deck_out=None):
+    def __init__(self, backend, dedicated_gain, radio_relay=None, *, music=None, deck_out=None, optical_take=None):
         super().__init__(backend=backend, dedicated_gain=dedicated_gain, radio_relay=radio_relay)
         self.allowed = {"local-mpd"}
         self.deck_out = deck_out
+        self.optical_take = optical_take
+        self.optical_take_deadline = 0
         self.folder_catalog = OwnedFolderCatalog(backend, music) if music is not None else None
         if self.folder_catalog is not None:
             self.sources["local-mpd"] = self.folder_catalog
@@ -79,10 +81,51 @@ class OwnedLocalController(MediaController):
             self.allowed.update(("radio-browser", "direct-stream"))
             self.sources["direct-stream"] = GuardedDeckPreset(backend, radio_relay)
 
+    def tick_optical_take(self):
+        lease = self.optical_take
+        if lease and lease.ticket:
+            if lease.expire_if_changed() or time.monotonic() > self.optical_take_deadline:
+                lease.eject()
+
+    def exchange_optical_take(self, args):
+        lease = self.optical_take
+        action = args.get("action")
+        if not lease or action not in ("seat", "status", "play", "pause", "stop", "eject"):
+            raise MediaBackendError("OPTICAL_TAKE_UNAVAILABLE", "Prepare a fresh Optical Line Out for PX-7 discs")
+        expected = {"action", "uri", "identity"} if action == "seat" else {"action", "ticket"}
+        if set(args) != expected:
+            raise MediaBackendError("INVALID_REQUEST", "Exact recorder disc arguments required")
+        try:
+            self.tick_optical_take()
+            if action == "seat":
+                if self.loaded or self.owned_active or not all(isinstance(args[k],str) and 0 < len(args[k]) <= 4096
+                                                            for k in ("uri", "identity")):
+                    raise ValueError("OPTICAL ALREADY HAS A DISC OR THE TAKE IS UNKNOWN")
+                lease.seat(args["uri"], args["identity"])
+            else:
+                if not lease.ticket or args["ticket"] != list(lease.ticket):
+                    raise ValueError("OPTICAL TAKE SEAT IS NO LONGER CURRENT")
+                if action == "play":
+                    lease.play(lease.ticket)
+                elif action in ("pause", "stop"):
+                    lease.transport(lease.ticket, action)
+                elif action == "eject":
+                    lease.eject()
+            self.optical_take_deadline = time.monotonic() + 6
+            state = lease.backend.observe() if lease.ticket else {"state":"stop"}
+            return {"ticket": list(lease.ticket) if lease.ticket else None, "state":state["state"]}
+        except (OSError, ValueError, EOFError) as exc:
+            raise MediaBackendError("OPTICAL_TAKE_REFUSED", str(exc) if type(exc) is ValueError
+                                    else "THE EXACT PX-7 TAKE COULD NOT BE OPENED") from None
+
     def dispatch(self, op, args=None):
         args = {} if args is None else args
         if not isinstance(args, dict):
             raise MediaBackendError("INVALID_REQUEST", "Expected object")
+        if op == "optical_take":
+            return self.exchange_optical_take(args)
+        if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot"):
+            raise MediaBackendError("OPTICAL_TAKE_SEATED", "Eject the PX-7 disc first")
         ref = args.get("ref") or {}
         if (not isinstance(ref, dict)
                 or ref.get("source", "local-mpd") not in tuple(self.allowed)
@@ -352,7 +395,7 @@ def exited(pidfd: int) -> bool:
 
 OPTICAL_BUS = "post-apollo-hifi-optical-line-out"
 
-def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False, *, optical=False) -> None:
+def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=False, use_px6_lib=False, *, optical=False, recorder_root=None) -> None:
     if optical and (guarded_radio or use_deck_out or use_px6_lib or name is not None or serial is not None):
         raise RuntimeError("Optical Line Out is isolated and cannot target another output")
     if music.resolve(strict=True) in (Path("/"), Path.home().resolve(strict=True)):
@@ -406,8 +449,13 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                 export = (publish_owned_audio_output(destination.with_suffix(".audio.json"),
                                                      "optical:line-out", provision[0])
                           if optical else nullcontext())
-                with export, HiFiServer(str(destination),
-                                OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay, music=music, deck_out=deck_out)) as server:
+                optical_take = None
+                if optical and recorder_root is not None:
+                    from optical_take_lease import OpticalTakeLease
+                    optical_take = OpticalTakeLease(backend,recorder_root,root)
+                controller = OwnedLocalController(backend=backend, dedicated_gain=gain, radio_relay=relay,
+                                                  music=music, deck_out=deck_out, optical_take=optical_take)
+                with export, HiFiServer(str(destination), controller) as server:
                     os.chmod(destination, 0o600)
                     identity = owned_socket(destination)
                     server.timeout = 0.20
@@ -416,6 +464,7 @@ def run(music: Path, name: str, serial: int, guarded_radio=False, use_deck_out=F
                     try:
                         while not exited(pidfd) and mpd.poll() is None:
                             server.handle_request()
+                            controller.tick_optical_take()
                             if deck_out:
                                 deck_out.tick()
                     finally:
@@ -446,6 +495,7 @@ def main() -> int:
     parser.add_argument("--music-directory", type=Path, required=True)
     parser.add_argument("--deck-out", action="store_true", help="Explicit opt-in: start local Library into a silent private Deck Out bus")
     parser.add_argument("--px6-lib", action="store_true", help="Explicit opt-in: dedicated Library through Receiver into PX-6 LIB")
+    parser.add_argument("--recorder-take-root", type=Path)
     parser.add_argument("--optical-line-out", action="store_true",
                         help="Explicit opt-in: separate local Optical player, silent line out only")
     parser.add_argument("--sink-node", help="Exact current PipeWire output node.name")
@@ -465,7 +515,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib, optical=args.optical_line_out)
+        run(args.music_directory, args.sink_node, args.sink_serial, args.guarded_deck_radio, args.deck_out, args.px6_lib, optical=args.optical_line_out, recorder_root=args.recorder_take_root)
     except KeyboardInterrupt:
         return 0
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

@@ -8593,7 +8593,7 @@ PanelWindow {
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayHdmiPort()])
-            .concat(deck.trayRcaPorts())
+            .concat(deck.trayRcaPorts(), deck.opticalRcaPorts())
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8605,6 +8605,19 @@ PanelWindow {
         }
     }
     readonly property var trayRcaChannels: ["right", "video", "left"]
+    // PX-9 is a distinct RCA source endpoint. The stock Tray cords own
+    // their visual seating; neither these rows nor a seated pin route audio.
+    function opticalRcaPorts() {
+        return trayRcaChannels.map((channel,index) => {
+            const socket = opticalRcaSockets?.itemAt(index);
+            const point = socket?.visible
+                ? outputSocketPoint(socket,socket.contactCenter.x,socket.contactCenter.y) : null;
+            const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
+                && point.x < screen.width && point.y < screen.height;
+            return {key:"optical:rca:"+channel,kind:"rca:"+channel,visible:exposed,
+                seat:point ?? Qt.point(-1,-1),angle:-90};
+        });
+    }
     function trayRcaPorts() {
         return trayRcaChannels.map((channel,index) => {
             const socket = rcaBank.socketAt(index);
@@ -13585,6 +13598,26 @@ PanelWindow {
                 visible: opticalMotion.ready
                 deviceLabel: "Optical sidecar"
                 x: 15; y: .15
+            }
+            Repeater {
+                id: opticalRcaSockets
+                model: deck.trayRcaChannels
+                delegate: MediaDeckRcaConnector {
+                    required property int index
+                    required property string modelData
+                    channel: modelData
+                    parent: opticalAccessoryMount
+                    objectName: "mediaDeckOpticalRca-" + channel
+                    width: opticalLineOut.width
+                    height: opticalLineOut.height
+                    readonly property real pitch: Math.max(24, 29 * deck.sharedJackScale)
+                    x: opticalLineOut.x + (opticalLineOut.width - width) / 2
+                    y: opticalLineOut.y - (3 - index) * pitch
+                    rotation: -90
+                    visible: opticalLineOut.visible && !deck.opticalDetached
+                        && opticalLineOut.y - 3 * pitch >= width / 2 + 5
+                    Accessible.description: "PX-9 visual RCA output; no signal is routed"
+                }
             }
             MediaDeckJackSocket {
                 id: opticalLineOut

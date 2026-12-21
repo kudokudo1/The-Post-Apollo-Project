@@ -107,7 +107,9 @@ Item {
     }
     readonly property string patchTicket: {
         const n = liveNodes.patch;
-        return n && requested && Exact.serial(outputSerial)
+        const outputs = routeSinks.filter(s => s.ready
+            && Exact.serial(s.properties?.["object.serial"]) === outputSerial);
+        return n && requested && Exact.serial(outputSerial) && outputs.length === 1
             ? JSON.stringify([n.id, Exact.serial(n.properties?.["object.serial"]), outputSerial]) : "";
     }
     function nodeFor(channel) { return liveNodes[channel] ?? null; }

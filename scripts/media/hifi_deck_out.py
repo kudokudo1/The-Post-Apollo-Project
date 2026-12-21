@@ -111,7 +111,7 @@ class Graph:
 @contextmanager
 def deck_bus(graph, *, bus_name=DECK_OUT):
     """A separate, non-lingering lossless stereo sink; never set a default."""
-    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx", "post-apollo-hifi-optical-line-out"):
+    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx", "post-apollo-hifi-optical-line-out", "post-apollo-hifi-library-speaker-source"):
         raise ValueError("Unknown managed Deck Out bus")
     if any(props(item).get("node.name") == bus_name for item in graph.snapshot()):
         raise ValueError("Deck Out bus name is already in use")

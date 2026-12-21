@@ -2369,7 +2369,10 @@ PanelWindow {
             px2Detached = false;
         }
         if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
-        else favoritePreferencesStarted = true;
+        else {
+            favoritePreferencesStarted = true;
+            portableMediaOrder.request();
+        }
         layoutRecoveryArmed = menuOpen && resizePreferencesEnabled;
         if (layoutRecoveryArmed) {
             resizePreferencesStarted = true;
@@ -5541,6 +5544,47 @@ PanelWindow {
             bindPile(surface,"px7",exitPoint);
             windows = windows.concat([surface]);
             return true;
+        }
+    }
+    // Layer-shell has no raise within Overlay. On Sway a quiet layer
+    // re-entry restores ordering after the deck maps over older portable
+    // surfaces. Pulse only real same-output loose objects; never touch the
+    // deck layer, a mounted receiver, or an active Wayland pointer capture.
+    Timer {
+        id: portableMediaOrder
+        interval: restoring ? 32 : 80
+        property bool restoring: false
+        property var targets: []
+        function surfaces() {
+            // Oldest first so the newest disc at a pile mouth stays on top.
+            return [ejectedOpticalDisc].concat(ejectedTakeDisc?.windows ?? [], [px7LooseTape]);
+        }
+        function request() {
+            if (!restoring && deck.menuOpen && deck.screen
+                    && surfaces().some(surface => surface && surface.portableOrderEligible))
+                restart();
+        }
+        onTriggered: {
+            const all = surfaces().filter(surface => !!surface && surface.screen === deck.screen);
+            if ((restoring ? targets.concat(all) : all)
+                    .some(surface => surface && surface.portableGrabActive)) {
+                // An existing pointer keeps its surface and implicit grab.
+                restart();
+                return;
+            }
+            if (restoring) {
+                for (const surface of targets)
+                    if (surface) surface.portableOrderPulse = false;
+                targets = [];
+                restoring = false;
+                return;
+            }
+            if (!deck.menuOpen || !deck.screen) return;
+            targets = all.filter(surface => surface.portableOrderEligible);
+            if (!targets.length) return;
+            restoring = true;
+            for (const surface of targets) surface.portableOrderPulse = true;
+            start();
         }
     }
     Component {

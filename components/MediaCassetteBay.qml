@@ -28,6 +28,7 @@ Item {
     // An unpainted reference for layout only. It lets the shared frame
     // hold its crop while either lid rotates out and stops receiving video.
     readonly property alias closedPaneReference: closedPaneGeometry
+    readonly property alias closedCoverReference: closedCoverGeometry
     readonly property Item closedPaneDisplay: flatPane && visible
         && !lidOpen && lidAngle === 0 && !lidPressed ? door.panePaintItem : null
     property string lidName: "cassette"
@@ -206,6 +207,15 @@ Item {
             y: door.lidFace.y + door.paneAperture.y
             width: door.paneAperture.width
             height: door.paneAperture.height
+        }
+        // The fixed chassis insert follows the closed footprint even when
+        // this lid swings. This reference has no drawing or input.
+        Item {
+            id: closedCoverGeometry
+            x: door.lidFace.x + door.capFootprint.x
+            y: door.lidFace.y + door.capFootprint.y
+            width: door.capFootprint.width
+            height: door.capFootprint.height
         }
         MediaCassetteDoor {
             id: door

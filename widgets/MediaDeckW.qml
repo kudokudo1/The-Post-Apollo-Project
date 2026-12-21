@@ -14,6 +14,7 @@ import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/Px7VoiceOGraph.js" as Px7Voice
 import "../components/Px7DiscStack.js" as Px7DiscStack
+import "../components/Px7DomeTrackball.js" as DomeTrackball
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
@@ -8822,6 +8823,9 @@ PanelWindow {
         required property Item lidOwner
         pressAndHoldInterval: 650
         property point grabStart: Qt.point(0,0)
+        property point raisedDragWorldStart
+        property point raisedDragWorldPrevious
+        property bool raisedCapRolling: false
         property bool latchCanceled: false
         property bool latchHandled: false
         containmentMask: QtObject {
@@ -8839,6 +8843,8 @@ PanelWindow {
         property var ejectBrowseReceipt: null
         onPressed: mouse => {
             grabStart=Qt.point(mouse.x,mouse.y);
+            raisedDragWorldStart=raisedDragWorldPrevious=capHit.mapToItem(deck.contentItem,mouse.x,mouse.y);
+            raisedCapRolling=false;
             latchCanceled=false;
             latchHandled=false;
             if (mouse.button === Qt.RightButton) {
@@ -8848,8 +8854,25 @@ PanelWindow {
             }
         }
         onPositionChanged: mouse => {
-            if (pressed && Math.hypot(mouse.x-grabStart.x,mouse.y-grabStart.y)>5)
+            if (!pressed) return;
+            const world=capHit.mapToItem(deck.contentItem,mouse.x,mouse.y);
+            if (DomeTrackball.legitimateDrag(raisedDragWorldStart.x,raisedDragWorldStart.y,world.x,world.y))
                 latchCanceled=true;
+            // Open lid already publishes only its real latch to Wayland's
+            // transparent upper hit mask. Use that existing grip, without
+            // blocking cords or controls behind the glass.
+            if (!latchHandled && latchCanceled && lidOwner.lidRaised && lidOwner.glassSettled
+                    && (pressedButtons & Qt.LeftButton)) {
+                if (!raisedCapRolling) lidOwner.beginSurfaceGrab();
+                raisedCapRolling=true;
+                lidOwner.nudgeRaisedSurface(world.x-raisedDragWorldPrevious.x,world.y-raisedDragWorldPrevious.y);
+                raisedDragWorldPrevious=world;
+            }
+        }
+        onWheel: wheel => {
+            const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
+            wheel.accepted=lidOwner.lidRaised && lidOwner.glassSettled && delta!==0;
+            if (wheel.accepted) lidOwner.wheelSurface(delta);
         }
         onPressAndHold: mouse => {
             if (mouse.button!==Qt.LeftButton || latchCanceled || !lidOwner.glassSettled) {
@@ -8859,7 +8882,12 @@ PanelWindow {
             latchHandled=true;
             lidOwner.toggleLidFromCap();
         }
-        onCanceled: {ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
+        function finishRaisedRoll() {
+            if (raisedCapRolling) lidOwner.settleSurface();
+            raisedCapRolling=false;
+        }
+        onReleased: finishRaisedRoll()
+        onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
         Accessible.description: "Middle-click to move the glass lid; Menu key or Shift+F10 switches the media view."
         Keys.onPressed: event => {
@@ -9808,7 +9836,14 @@ PanelWindow {
             id: takeReel
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReel" : ""
             visible: moduleFace.showsTransport && !liveMic.visible
-            rotation: faceSplit > 0 ? 0 : reelPointer.phase
+            rotation: faceSplit > 0 ? 0 : reelPointer.phase + settledPlatePhaseOffset
+            property real breakawayDegrees: 0
+            property real settledPlatePhaseOffset: 0
+            NumberAnimation on settledPlatePhaseOffset {
+                id: settlePlatePhase
+                to: 0; duration: 150; easing.type: Easing.OutCubic
+                running: false
+            }
             property real faceSplit: 0
             property real domeRise: 1
             property bool ownsEntrance: false
@@ -9820,6 +9855,8 @@ PanelWindow {
             onFaceSplitChanged: requestPaint()
             function presentStack() {
                 if (presentationBusy || deck.recorderTakeBrowserOpen || !deck.recorderControlsReady) return;
+                breakawayDegrees = rotation;
+                settlePlatePhase.stop();
                 ownsEntrance = true;
                 domeRise = 0;
                 splitCover.start();
@@ -9844,6 +9881,8 @@ PanelWindow {
                     if (deck.recorderControlsReady) return;
                     takeReel.ownsEntrance=false;
                     splitCover.stop();raiseDome.stop();lowerDome.stop();joinCover.stop();
+                    settlePlatePhase.stop();
+                    takeReel.settledPlatePhaseOffset=0;
                     takeReel.faceSplit=0;
                     takeReel.domeRise=1;
                 }
@@ -9874,7 +9913,13 @@ PanelWindow {
                 id: joinCover
                 target: takeReel; property: "faceSplit"; to: 0
                 duration: 205; easing.type: Easing.OutCubic
-                onFinished: {takeReel.ownsEntrance=false; takeReel.domeRise=1;}
+                onFinished: {
+                    takeReel.ownsEntrance=false;
+                    takeReel.domeRise=1;
+                    settlePlatePhase.start();
+                }
+                onStarted: takeReel.settledPlatePhaseOffset =
+                    DomeTrackball.nearestDegreeOffset(takeReel.breakawayDegrees,reelPointer.phase)
             }
             readonly property real regionTop: panelReadout.y + panelReadout.height + 3
             readonly property real regionBottom: recorderControls.y - 6
@@ -10186,6 +10231,8 @@ PanelWindow {
                 if (c<10) return;
                 if (faceSplit <= .001) {
                     paintRegularPlate(ctx,c);
+                    ctx.beginPath();ctx.moveTo(c,8);ctx.lineTo(c,height-8);
+                    ctx.strokeStyle=Qt.alpha("#21182a",.35);ctx.lineWidth=.8;ctx.stroke();
                     return;
                 }
                 // This layer owns just the decorative shutter. Keep the
@@ -10201,14 +10248,13 @@ PanelWindow {
                 ctx.fillRect(0,0,width,height);
                 for (const dir of [-1,1]) {
                     ctx.save();
-                    ctx.translate(dir*c*1.05*faceSplit,0);
+                    ctx.translate(c,c);
+                    ctx.rotate(breakawayDegrees*Math.PI/180);
+                    ctx.translate(-c+dir*c*1.05*faceSplit,-c);
                     ctx.beginPath();
                     ctx.rect(dir<0 ? 0:c,0,c,height);
                     ctx.clip();
-                    ctx.save();
-                    ctx.translate(c,c);ctx.rotate(reelPointer.phase*Math.PI/180);ctx.translate(-c,-c);
                     paintRegularPlate(ctx,c);
-                    ctx.restore();
                     ctx.beginPath();ctx.moveTo(c,2);ctx.lineTo(c,height-2);
                     ctx.strokeStyle=Qt.alpha("#af9fbd",Math.min(.75,faceSplit*5));
                     ctx.lineWidth=1.8;ctx.stroke();
@@ -10366,7 +10412,10 @@ PanelWindow {
                 if (r < 4) return;
                 // The dome and cap share one phase. This Canvas never moves
                 // the separate center hit handler or the disc behind the dome.
+                ctx.save();
+                if (savedTakeHub) reelTakeScreen.item.applySurfacePose(ctx,c);
                 takeReel.paintReelHub(ctx,c,hubVisualPhase,hubFaceOffset,hubDown);
+                ctx.restore();
                 if (!reelHubLight.available || savedTakeHub) return;
                 ctx.save();
                 // The pressed rim goes under the same lip as the face.
@@ -10650,6 +10699,73 @@ PanelWindow {
                 readonly property bool menuHubHovered: (menuHub.containsMouse || mirrorLatch.containsMouse) && !menuHubPressed
                 readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
                 readonly property real lensAngle: playbackAngle + lensHandOffset
+                property var surfacePose: DomeTrackball.home()
+                readonly property var surfaceProjection: DomeTrackball.projection(surfacePose,takeReel.wellRadius)
+                function applySurfacePose(ctx,c) {
+                    const m=surfaceProjection;
+                    ctx.translate(c+m.x,c+m.y);
+                    ctx.transform(m.a,m.b,m.c,m.d,0,0);
+                    ctx.translate(-c,-c);
+                }
+                onSurfaceProjectionChanged: {
+                    glassSheet?.requestPaint();
+                    reelHubFeedback.requestPaint();
+                }
+                property var surfaceVelocity: DomeTrackball.home()
+                property double surfaceLastSample: 0
+                property int surfaceSettleTicks: 0
+                function beginSurfaceGrab() {
+                    surfaceWheelIdle.stop();
+                    surfaceSettle.stop();
+                    surfaceVelocity=DomeTrackball.home();
+                    surfaceLastSample=0;
+                }
+                function sampleSurface(next) {
+                    const now=Date.now();
+                    surfaceVelocity=DomeTrackball.speed(surfacePose,next,
+                        surfaceLastSample ? (now-surfaceLastSample)/1000 : .016);
+                    surfaceLastSample=now;
+                    surfacePose=next;
+                }
+                function rollSurface(previous,next) {
+                    sampleSurface(DomeTrackball.move(surfacePose,previous.x-width/2,previous.y-height/2,
+                        next.x-width/2,next.y-height/2,takeReel.wellRadius));
+                }
+                function wheelSurface(delta) {
+                    if (!surfaceWheelIdle.running) beginSurfaceGrab();
+                    sampleSurface(DomeTrackball.wheel(surfacePose,delta));
+                    surfaceWheelIdle.restart();
+                }
+                function nudgeRaisedSurface(dx,dy) {
+                    // Invert local y for the exposed underside presented by
+                    // the hinged mirror transform.
+                    sampleSurface(DomeTrackball.move(surfacePose,0,0,dx,-dy,takeReel.wellRadius));
+                }
+                function settleSurface(maySwitch = true) {
+                    const idle=surfaceLastSample ? (Date.now()-surfaceLastSample)/1000 : .35;
+                    surfaceVelocity=DomeTrackball.decay(surfaceVelocity,idle);
+                    if (DomeTrackball.wantsReverse(surfacePose,surfaceVelocity,
+                            maySwitch && glassSettled && !lidRaised && !closeStackPending && !tapeReelBusy()
+                            && !sideRecorderCapture.busy && !sideRecorderCapture.recording && !sideRecorderCapture.capturedVoiceOGraphBlank))
+                        rollCarrier();
+                    surfaceSettleTicks=0;
+                    surfaceSettle.restart();
+                }
+                Timer {
+                    id: surfaceSettle
+                    interval: 16; repeat: true
+                    onTriggered: {
+                        const frame=DomeTrackball.spring(takeMenu.surfacePose,takeMenu.surfaceVelocity,.016);
+                        takeMenu.surfacePose=frame.pose;
+                        takeMenu.surfaceVelocity=frame.velocity;
+                        if (frame.done || ++takeMenu.surfaceSettleTicks>=56) stop();
+                    }
+                }
+                Timer {
+                    id: surfaceWheelIdle
+                    interval: 95
+                    onTriggered: takeMenu.settleSurface()
+                }
                 property real lensHandOffset: 0
                 property real lensVelocity: 0
                 readonly property real seatedDiscAngle: slide >= 1 && !!frontTake
@@ -11054,6 +11170,9 @@ PanelWindow {
                         ctx.translate(center,center);
                         if (takeMenu.insideGlassFacesViewer) ctx.scale(1,-1);
                         ctx.scale(1,takeMenu.carrierProjection);
+                        ctx.translate(-center,-center);
+                        takeMenu.applySurfacePose(ctx,center);
+                        ctx.translate(center,center);
                         if (!reverse) ctx.rotate(takeMenu.lensAngle);
                         ctx.translate(-center,-center);
                         lensLabel(ctx,reverse ? tapeRackTitle.caption : takeCaptionInk.text,
@@ -11270,8 +11389,11 @@ PanelWindow {
                         lensLabels(ctx,center,radius,true);
                         // The reel cap owns its clearance. The separate
                         // reverse cap sits under the intact transmissive glass.
+                        ctx.save();
+                        takeMenu.applySurfacePose(ctx,center);
                         if (!deck.px7TapeRackView) cutHub(ctx,center);
                         glassDetailCenter(ctx,center);
+                        ctx.restore();
                     }
                 }
                 // The old flat projection makes an upright glass lid
@@ -11413,8 +11535,18 @@ PanelWindow {
                         radius: 3
                     }
                     Rectangle {
+                        id: reverseCap
                         objectName: "mediaDeckPx7TapeCarrierCap"
                         anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: takeMenu.surfaceProjection.x
+                        anchors.verticalCenterOffset: takeMenu.surfaceProjection.y
+                        transform: Matrix4x4 {
+                            matrix: {
+                                const m=takeMenu.surfaceProjection, x=reverseCap.width/2, y=reverseCap.height/2;
+                                return Qt.matrix4x4(m.a,m.c,0,x-m.a*x-m.c*y, m.b,m.d,0,y-m.b*x-m.d*y,
+                                    0,0,1,0, 0,0,0,1);
+                            }
+                        }
                         width: parent.width*.14
                         height: parent.height*.083
                         radius: height*.4
@@ -11560,7 +11692,7 @@ PanelWindow {
                     containmentMask: QtObject {
                         function contains(point: point): bool {
                             const r=domeGestures.radial(point);
-                            return r > takeMenu.hubRadius && r <= domeGestures.width/2-.6;
+                            return r <= takeReel.wellRadius-.6;
                         }
                     }
                     onPressed: mouse => {
@@ -11580,6 +11712,69 @@ PanelWindow {
                         else if (!startedOnDisc) takeMenu.rollCarrier();
                         else if (pressedReceipt) takeMenu.ejectSeatedExact(pressedReceipt);
                         else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry,pressedBrowseReceipt);
+                    }
+                }
+                MouseArea {
+                    id: domeTrackball
+                    objectName: "mediaDeckRecorderDomeTrackball"
+                    parent: hingedCover
+                    anchors.fill: parent
+                    z: 1.1
+                    acceptedButtons: Qt.LeftButton
+                    preventStealing: true
+                    enabled: takeMenu.glassSettled && !takeMenu.closeStackPending
+                        && !takeMenu.tapeReelBusy()
+                    property point origin
+                    property point previous
+                    property bool rolling: false
+                    function withinGlass(point) {
+                        const r=domeGestures.radial(point);
+                        return r <= takeReel.wellRadius-.5;
+                    }
+                    function rackControls(point) {
+                        // Keep the actual reverse-side cassette, list, spines
+                        // and Library button available in their center lane.
+                        return deck.px7TapeRackView && Math.abs(point.x-width/2)<width*.36
+                            && point.y>height*.14;
+                    }
+                    containmentMask: QtObject {
+                        function contains(point: point): bool {
+                            return domeTrackball.withinGlass(point) && !domeTrackball.rackControls(point);
+                        }
+                    }
+                    onPressed: mouse => {
+                        const at=Qt.point(mouse.x,mouse.y);
+                        const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
+                        // A real top-disc grab always wins. Reserve no
+                        // invisible expanded region beyond the actual rim.
+                        if (!takeMenu.lidRaised && !deck.px7TapeRackView && !deck.px7TopEmpty
+                                && disc && domeGestures.radial(at)<=disc.diameter/2) {
+                            mouse.accepted=false;
+                            return;
+                        }
+                        takeMenu.beginSurfaceGrab();
+                        origin=previous=at;
+                        rolling=false;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return;
+                        const at=Qt.point(mouse.x,mouse.y);
+                        if (!rolling && !DomeTrackball.legitimateDrag(origin.x,origin.y,at.x,at.y)) return;
+                        rolling=true;
+                        takeMenu.rollSurface(previous,at);
+                        previous=at;
+                    }
+                    function finishRoll(permitDetent) {
+                        const maySwitch=permitDetent && rolling;
+                        rolling=false;
+                        takeMenu.settleSurface(maySwitch);
+                    }
+                    onReleased: finishRoll(true)
+                    onCanceled: finishRoll(false)
+                    onWheel: wheel => {
+                        const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
+                        wheel.accepted=delta!==0;
+                        if (wheel.accepted) takeMenu.wheelSurface(delta);
                     }
                 }
                 // Keep the same short-middle gesture reachable over the
@@ -11729,6 +11924,8 @@ PanelWindow {
                     width: takeMenu.width*.27
                     height: width
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: takeMenu.surfaceProjection.x
+                    anchors.verticalCenterOffset: takeMenu.surfaceProjection.y*takeMenu.carrierProjection
                 }
                 RecorderLidCapPointer {
                     id: mirrorLatch
@@ -11745,7 +11942,8 @@ PanelWindow {
                         // Item map helpers do not observe changes in their
                         // transform automatically; sample actual geometry.
                         const pose=takeMenu.lidAngle+takeMenu.lidProjectionY+takeMenu.lidOpenScreenDrop+takeReel.x+takeReel.y
-                            +takeReel.domeRise+menuHub.width+takeMenu.counterLidOrigin.x+takeMenu.counterLidOrigin.y;
+                            +takeReel.domeRise+menuHub.width+menuHub.x+menuHub.y
+                            +takeMenu.counterLidOrigin.x+takeMenu.counterLidOrigin.y;
                         if (!Number.isFinite(pose)) return Qt.rect(0,0,0,0);
                         const r=menuHub.width/2;
                         const l=menuHub.mapToItem(mirrorLatch.parent,0,r), q=menuHub.mapToItem(mirrorLatch.parent,r*2,r);

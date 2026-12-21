@@ -12128,6 +12128,17 @@ PanelWindow {
             font.pixelSize: 11
             elide: Text.ElideRight
         }
+        MediaDeckTrayWifiAntenna {
+            id: contextWifiAntenna
+            parent: contextTrayChassis
+            x: parent.width - width - 11
+            y: 3
+            width: Math.min(94, Math.max(0, parent.width - contextTrayTitle.x - contextTrayTitle.width - 21))
+            height: 20
+            visible: width >= 64
+            controlsReady: deck.menuOpen && contextTrayMotion.ready
+            material: deck.plasticMaterial
+        }
         ActionButton {
             id: contextSourceKey
             objectName: "mediaDeckContextTraySource"

@@ -3469,6 +3469,23 @@ PanelWindow {
         intersection: Intersection.Combine
     }
 
+    MediaDeckEjectedTakeDisc {
+        id: ejectedTakeDisc
+        output: deck.screen
+    }
+
+    function recorderDiscExit(face) {
+        if (!screen || !face || !recorderControlsReady) return null;
+        const native = px7NativeHost.item;
+        if (px7Detached) {
+            if (!native?.hasExactOriginOn(screen)) return null;
+            return native.pointOnOutput(face.mapToItem(native.accessoryHost,
+                face.width / 2, face.height - 1), screen);
+        }
+        const p = face.mapToItem(contentItem, face.width / 2, face.height - 1);
+        return Qt.point(margins.left + p.x, dragScreenTop + p.y);
+    }
+
     // The initiating deck owns the pointer grab. This surface only paints
     // the preview; its empty input region never blocks the rest of the UI.
     PanelWindow {
@@ -7075,6 +7092,18 @@ PanelWindow {
                     takePort.browserSelection = "";
                     moveDisc.start();
                 }
+                function ejectFront(entry) {
+                    if (!entry || entry !== frontEntry || !canBrowse || slide < 1) return false;
+                    const kind = entry === miniStock ? "mini-cdr" : entry === dataStock ? "data-cdr"
+                        : entry === frontTake ? "take" : "";
+                    if (!kind) return false;
+                    const art = kind === "data-cdr" ? takeAnnulus.dataBlank
+                        : kind === "mini-cdr" ? takeAnnulus.miniBlank : discArtwork;
+                    const size = kind === "data-cdr" ? fullDiameter : discDiameter;
+                    return ejectedTakeDisc.launch(kind, kind === "take" ? entry : "", art,
+                        discNumber(entry), kind === "take" ? caption(entry) : stockLabel,
+                        deck.recorderDiscExit(moduleFace), Math.round(size * .8));
+                }
                 function selectFront(uri) {
                     if (uri && uri === frontTake && canBrowse) takePort.chooseTakeFromBrowser(uri);
                 }
@@ -7335,11 +7364,20 @@ PanelWindow {
                     hoverEnabled: true
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    property string ejectEntry: ""
+                    onPressed: mouse => { if (mouse.button === Qt.RightButton) ejectEntry = takeMenu.frontEntry; }
+                    onCanceled: ejectEntry = ""
                     Accessible.name: "Back to the PX-7 reel"
                     Accessible.onPressAction: takeMenu.closeMenu()
                     Keys.onReturnPressed: takeMenu.closeMenu()
                     Keys.onSpacePressed: takeMenu.closeMenu()
-                    onClicked: takeMenu.closeMenu()
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            takeMenu.ejectFront(ejectEntry);
+                            ejectEntry = "";
+                        } else takeMenu.closeMenu();
+                    }
                 }
             }
         }

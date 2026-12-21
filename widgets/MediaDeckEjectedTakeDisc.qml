@@ -266,12 +266,12 @@ PanelWindow {
                 MediaDiscUndersideLip {
                     objectName: "mediaDeckDesktopTakeUnderside"
                     anchors.fill: parent
-                    edgeColor: layer.disc?.kind === "voice-o-graph" ? "#221b26"
+                    edgeColor: ["voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? "#221b26"
                         : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
                 }
                 Image {
                     objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-                    readonly property int printPixels: ["data-cdr","voice-o-graph"].includes(layer.disc?.kind) ? 360 : 300
+                    readonly property int printPixels: ["data-cdr","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
                     visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
                     anchors.fill: parent
                     source: layer.disc?.artwork ?? ""

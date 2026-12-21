@@ -7,7 +7,6 @@ Item {
     id: antenna
     objectName: "mediaDeckTrayWifiAntenna"
     required property bool controlsReady
-    required property var material
     // One authority shared with the Network dock and Apollo Hub. Injectable
     // for private native tests; no shell fallback or per-panel radio state.
     property var radio: Networking
@@ -54,18 +53,15 @@ Item {
         }
     }
 
-    ActionButton {
+    MouseArea {
         id: radioSwitch
         objectName: "mediaDeckTrayWifiSwitch"
         anchors.fill: parent
-        plasticMaterial: antenna.material
-        showLabel: false
-        available: antenna.available && antenna.requestedState === null
-        interactive: available && antenna.controlsReady
-        hoverWhenUnavailable: true
-        activeFocusOnTab: interactive
+        enabled: antenna.controlsReady
+        hoverEnabled: enabled
+        activeFocusOnTab: enabled && antenna.available && antenna.requestedState === null
         acceptedButtons: Qt.LeftButton
-        accentColor: antenna.requestFailed ? Colors.orange : antenna.powered ? Colors.cyan : "#898390"
+        cursorShape: antenna.available ? Qt.PointingHandCursor : Qt.ArrowCursor
         Accessible.role: Accessible.CheckBox
         Accessible.checked: antenna.powered
         Accessible.name: "Computer Wi-Fi"
@@ -73,119 +69,151 @@ Item {
         Accessible.onPressAction: antenna.requestToggle()
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) antenna.requestToggle(); }
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) antenna.requestToggle(); }
-        onTriggered: antenna.requestToggle()
+        onClicked: antenna.requestToggle()
 
-        GohuText {
-            id: label
-            x: 5; width: parent.width - 33
-            anchors.verticalCenter: parent.verticalCenter
-            text: antenna.label
-            font.pixelSize: 8
-            color: radioSwitch.pressed || radioSwitch.hovered ? Colors.black : radioSwitch.accentColor
-            elide: Text.ElideRight
-        }
         Item {
             anchors.right: parent.right
-            anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
-            width: 23; height: 17
-            // Fixed socket, round knurled connector and the separate screw hinge. Only
-            // the telescoping rod rotates on the pivot; it is never a drag grab.
+            width: 40; height: 38
+            transformOrigin: Item.Right
+            scale: Math.min(1, radioSwitch.width / width)
+            // The collar is fixed to the straight sidewall. This is antenna
+            // hardware only, not a registered USB or audio connection.
             Rectangle {
-                x: 1; y: 10; width: 8; height: 6; radius: 1.75
-                color: "#17131c"; border.color: "#706575"
-            }
-            Rectangle {
-                x: 3; y: 10.5; width: 7; height: 5.1; radius: 1.6
+                x: 34; y: 24; width: 6; height: 12; radius: 1.45
+                border.color: "#201726"
                 gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0; color: "#ddd5e0" }
-                    GradientStop { position: .44; color: "#aaa1ae" }
-                    GradientStop { position: 1; color: "#554f5e" }
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "#443B4A" }
+                    GradientStop { position: .22; color: "#B4AEB8" }
+                    GradientStop { position: .46; color: "#E0D9E1" }
+                    GradientStop { position: .68; color: "#77707E" }
+                    GradientStop { position: 1; color: "#2E2636" }
+                }
+                Rectangle {
+                    x: .5; y: 1.8; width: 2; height: 8.4; radius: .8
+                    color: "#2E2636"
+                }
+            }
+            // Round collar nut: pale, knurled and visibly seated in the rim.
+            Rectangle {
+                x: 30; y: 26; width: 6.4; height: 8; radius: 1.55
+                border.color: "#776E7C"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#E0D9E1" }
+                    GradientStop { position: .46; color: "#B4AEB8" }
+                    GradientStop { position: 1; color: "#77707E" }
                 }
                 Repeater {
                     model: 3
                     Rectangle {
                         required property int index
-                        x: 1.1 + index * 1.45; y: .65
-                        width: .55; height: 3
-                        color: "#7f7683"
+                        x: 1.4 + index * 1.25; y: 1.2
+                        width: .55; height: 5.6
+                        color: "#827887"
                     }
                 }
             }
+            // Short sleeve and L-elbow stay horizontal. Only the round
+            // pivot carries the chrome mast and its ribbed lower grip.
+            Rectangle {
+                x: 24; y: 27.35; width: 7.6; height: 5.3; radius: 1.3
+                border.color: "#524957"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#E0D9E1" }
+                    GradientStop { position: .47; color: "#B4AEB8" }
+                    GradientStop { position: 1; color: "#51485B" }
+                }
+            }
             Item {
-                x: 9; y: .25; width: 4; height: 12.75
+                x: 21.25; y: 3; width: 7.5; height: 27
                 transformOrigin: Item.Bottom
-                rotation: antenna.powered ? 9 : 73
+                rotation: antenna.powered ? -9 : -67
                 Behavior on rotation { NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
+                // Long, smooth chrome uninterrupted between the small tip
+                // neck and the grip. The round flat disc is wider than both.
                 Rectangle {
-                    x: .72; y: 2.7; width: 2.56; height: 5.5; radius: .8
+                    x: 2.45; y: 3; width: 2.6; height: 14.8; radius: .8
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#8a8490" }
-                        GradientStop { position: .55; color: "#f0e8ee" }
-                        GradientStop { position: 1; color: "#a29aa6" }
+                        GradientStop { position: 0; color: "#77707E" }
+                        GradientStop { position: .49; color: "#F1E9EF" }
+                        GradientStop { position: .7; color: "#E0D9E1" }
+                        GradientStop { position: 1; color: "#8D8493" }
                     }
                 }
                 Rectangle {
-                    x: .15; y: -.1; width: 3.7; height: 1.8; radius: .9
+                    x: .85; y: .1; width: 5.8; height: 2.05; radius: 1.025
                     gradient: Gradient {
-                        GradientStop { position: 0; color: "#f1e8ef" }
-                        GradientStop { position: 1; color: "#a79ead" }
+                        GradientStop { position: 0; color: "#F1E9EF" }
+                        GradientStop { position: 1; color: "#A79EAD" }
                     }
                 }
                 Rectangle {
-                    x: .83; y: 1.28; width: 2.35; height: 1.4; radius: .55
-                    color: "#aaa1ad"
+                    x: 2.05; y: 1.65; width: 3.4; height: 1.65; radius: .55
+                    color: "#AAA1AD"
                 }
                 Rectangle {
-                    x: 1.05; y: 2.5; width: 1.9; height: 1.2; radius: .45
-                    color: "#c9c0cd"
+                    x: 2.6; y: 3.05; width: 2.3; height: .9; radius: .38
+                    color: "#C9C0CD"
                 }
                 Shape {
-                    x: 0; y: 6.3; width: 4; height: 4
+                    x: .5; y: 16.2; width: 6.5; height: 7.9
                     ShapePath {
-                        strokeWidth: .35; strokeColor: "#16051F"
-                        // Same shell finish as hifi-underbody-jack.svg and the USB-C plug housing.
+                        strokeWidth: .55; strokeColor: "#16051F"
                         fillGradient: LinearGradient {
-                            x1: 0; y1: 0; x2: 4; y2: 0
+                            x1: 0; y1: 0; x2: 6.5; y2: 0
                             GradientStop { position: 0; color: "#16051F" }
                             GradientStop { position: .45; color: "#472B56" }
                             GradientStop { position: 1; color: "#30153E" }
                         }
-                        startX: 1; startY: 0
-                        PathLine { x: 3; y: 0 }
-                        PathLine { x: 3.9; y: 4 }
-                        PathLine { x: .1; y: 4 }
-                        PathLine { x: 1; y: 0 }
+                        startX: 1.55; startY: 0
+                        PathLine { x: 4.95; y: 0 }
+                        PathQuad { x: 6.3; y: 7.6; controlX: 5.1; controlY: 4.3 }
+                        PathLine { x: .2; y: 7.6 }
+                        PathQuad { x: 1.55; y: 0; controlX: 1.4; controlY: 4.3 }
                     }
-                    Rectangle { x: 1.1; y: 1.15; width: 1.8; height: .45; color: "#472B56" }
-                    Rectangle { x: .7; y: 2.35; width: 2.6; height: .5; color: "#30153E" }
-                    Rectangle { x: .45; y: 3.25; width: 3.1; height: .5; color: "#472B56" }
+                    Repeater {
+                        model: 4
+                        Rectangle {
+                            required property int index
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 1.45 + index * 1.35
+                            width: 3.6 + index * .48; height: .8; radius: .35
+                            color: "#16051F"
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width; height: .35; radius: .17
+                                color: "#6B5474"; opacity: .58
+                            }
+                        }
+                    }
                 }
                 Rectangle {
-                    x: .12; y: 10.2; width: 3.76; height: 2.55; radius: .73
+                    x: .65; y: 23.4; width: 6.2; height: 3.65; radius: .85
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#7c7481" }
-                        GradientStop { position: .45; color: "#e7dfe7" }
-                        GradientStop { position: 1; color: "#958a98" }
+                        GradientStop { position: 0; color: "#77707E" }
+                        GradientStop { position: .46; color: "#E0D9E1" }
+                        GradientStop { position: 1; color: "#958A98" }
                     }
                 }
             }
             Rectangle {
-                x: 8.7; y: 10.5; width: 4.6; height: 4.6; radius: 2.3
-                color: "#cbc2ce"; border.color: "#807386"
+                x: 21.75; y: 26.75; width: 6.5; height: 6.5; radius: 3.25
+                color: "#CBC2CE"; border.color: "#807386"
                 Rectangle {
                     anchors.centerIn: parent
-                    width: 2; height: .65; rotation: -24
-                    color: "#534b5a"
+                    width: 3.2; height: .85; rotation: -24
+                    color: "#534B5A"
                 }
             }
             Rectangle {
-                x: 17; y: 11
-                width: 3; height: 3; radius: 1.5
-                color: antenna.connected ? Colors.cyan : antenna.powered ? Colors.orange : "#453d4a"
+                x: 29; y: 34.8
+                width: 2.25; height: 2.25; radius: width / 2
+                color: radioSwitch.pressed ? Colors.magenta
+                    : radioSwitch.containsMouse || radioSwitch.activeFocus ? Colors.yellow
+                    : antenna.connected ? Colors.cyan : antenna.powered ? Colors.orange : "#796885"
             }
         }
     }

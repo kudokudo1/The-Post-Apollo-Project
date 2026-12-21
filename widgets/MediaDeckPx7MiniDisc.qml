@@ -62,8 +62,9 @@ Item {
         status=encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE";
         return true;
     }
+    property bool formatBlocked: false
     function canRecord() {
-        return ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable
+        return !formatBlocked && ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable
             && captureOwner?.canMiniDiscRecord === true
             && typeof captureOwner?.startMiniDiscCapture==="function";
     }
@@ -81,7 +82,7 @@ Item {
         return issued ? command("recorded",Object.freeze(Object.assign({},issued,{id:expected.id}))) : false;
     }
     function canPlay() {
-        return ready && transportIdle && !!loaded && !blank && outputReady && !playing && !pending;
+        return !formatBlocked && ready && transportIdle && !!loaded && !blank && outputReady && !playing && !pending;
     }
     function play() {
         if (!canPlay()) return false;

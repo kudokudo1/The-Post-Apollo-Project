@@ -1,4 +1,5 @@
 import QtQuick
+import "../../services/media/AudioEndpointInventory.js" as AudioInventory
 
 // Own only the explicit Sound selection and bounded native writes. Node object
 // identity (not numeric ID/name) protects against reused identities on reconnect.
@@ -11,15 +12,7 @@ QtObject {
     property bool hardwareDetails: false
     property string message: ""
     readonly property bool connected: !!backend && backend.ready === true
-    readonly property var endpoints: {
-        const found = [];
-        const nodes = connected && backend.nodes ? backend.nodes.values : [];
-        for (let i = 0; i < nodes.length; ++i) {
-            if (isEndpoint(nodes[i]))
-                found.push(nodes[i]);
-        }
-        return found;
-    }
+    readonly property var endpoints: AudioInventory.endpoints(backend, sinkType, sourceType)
     readonly property var selected: endpoints.indexOf(chosen) >= 0 ? chosen : null
     readonly property var selectedAudio: selected && selected.ready ? selected.audio : null
     readonly property bool writable: !!selectedAudio && !hardwareDetails
@@ -32,7 +25,7 @@ QtObject {
     }
 
     function isEndpoint(node) {
-        return !!node && !node.isStream && (node.type === sinkType || node.type === sourceType);
+        return AudioInventory.isEndpoint(node, sinkType, sourceType);
     }
 
     function isPlayback(node) {
@@ -40,7 +33,7 @@ QtObject {
     }
 
     function label(node) {
-        return node ? String(node.nickname || node.description || node.name || "Audio endpoint") : "";
+        return AudioInventory.label(node);
     }
 
     function choose(node) {

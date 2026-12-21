@@ -57,7 +57,10 @@ PanelWindow {
     color: "transparent"
     focusable: false
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
+    property bool portableOrderPulse: false
+    readonly property bool portableGrabActive: grip.pressed || mountedPointer.pressed || transferring
+    readonly property bool portableOrderEligible: visible && !!token && !mountedProjection && !receiving
+    WlrLayershell.layer: portableOrderPulse ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     signal poseDragged()
     signal poseReleased(bool commit)

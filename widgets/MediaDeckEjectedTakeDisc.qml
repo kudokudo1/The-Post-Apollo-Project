@@ -31,7 +31,12 @@ PanelWindow {
     color: "transparent"
     focusable: false
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
+    // A deck can remap above an older Overlay surface. Only the deck's
+    // quiet ordering pass may briefly cycle this surface through Top.
+    property bool portableOrderPulse: false
+    readonly property bool portableGrabActive: discGrip.pressed || liftGrip.pressed || inDiscTransfer
+    readonly property bool portableOrderEligible: visible && !!disc && !mountGrip
+    WlrLayershell.layer: portableOrderPulse ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     property string ejectPile: ""

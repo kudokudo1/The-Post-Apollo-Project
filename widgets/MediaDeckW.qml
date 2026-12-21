@@ -3119,9 +3119,9 @@ PanelWindow {
     readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
     // Keep main's real loose tape reservation, even when KEYS is tucked.
-    readonly property real normalSurfaceHeight: recorderFullTapeRoom
-        ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
-        : baselineSurfaceHeight
+    readonly property real normalSurfaceHeight: Math.max(baselineSurfaceHeight,
+        recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
+        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Fit the measured 2.8:1 instrument without distorting key travel.
     // The open instrument may cover occasional underbody hardware, but
     // starts below the main transport. Keep a short centered fit right
@@ -3157,6 +3157,14 @@ PanelWindow {
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
 
+        Region {
+            x:Math.floor(px7CassetteMouth.x)
+            y:Math.floor(px7CassetteMouth.y)
+            width:px7MiniDisc.ready && px7MiniDisc.mechanismClear && !px7MiniDisc.occupied
+                ? Math.ceil(px7CassetteMouth.width) : 0
+            height:width>0 ? Math.ceil(px7CassetteMouth.height) : 0
+            intersection:Intersection.Combine
+        }
         Region {
             // The body already owns the rest of the existing Close cap.
             readonly property var chrome: deckFrame.managedChrome.item
@@ -6267,7 +6275,7 @@ PanelWindow {
         return true;
     }
     function px7MagazineEntrance(object) {
-        if (!menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
+        if (px7MiniDisc.hasCart || px7MiniDisc.pending?.op==="seat" || !menuOpen || !recorderFullTapeRoom || !object || px7LooseTape.token!==object
                 || px7LooseTape.parkedOutput!==screen || !PhysicalCassette.valid(object)) return null;
         const returning=px7Cassette.transferred && object===px7Cassette.physicalTape;
         if (!returning && !px7MagazineOwnable(object)) return null;
@@ -6423,6 +6431,33 @@ PanelWindow {
         onFinishAway: commit => px7LooseTape.finish(commit)
     }
 
+    MediaDeckPx7MiniDisc {
+        id:px7MiniDisc
+        objectName:"mediaDeckPx7MiniDisc"
+        x:px7Cassette.x
+        y:px7Cassette.y+3
+        width:recorderCassetteMouthWidth
+        height:Math.max(8,Math.min(depthVisible || 8,16))
+        z:1.1
+        output:deck.screen
+        ready:deck.menuOpen && deck.recorderControlsReady && deck.rightSidePanelOpen
+            && !deck.px7Detached && width>0 && !!deck.screen
+        mechanismClear:!deck.px7CassetteAtMouth && !deck.px7MagazineAdmission
+            && !px7Cassette.transferGrab && !px7LooseTape.transferring
+        transportIdle:!!recorderControls.item && !recorderControls.item.playing
+            && !recorderControls.item.replayPaused && !recorderControls.item.recording
+            && !recorderControls.item.captureBusy && !recorderControls.item.scrubbing
+            && sideRecorderCapture.phase==="idle"
+        pixelsPerMm:deck.physicalDiscFullDiameter/120
+        portOnOutput: {
+            const home=deck.px7TapeScreenPoint(Qt.point(0,3));
+            return Qt.rect(home.x,home.y,width,height);
+        }
+        playbackDevice:recorderControls.item?.resolvedOutput ?? null
+        gainPercent:deck.recorderMixerGain
+        muted:deck.recorderMixerMuted
+    }
+
     // The cassette is sandwiched between the lower loading bed and
     // the upper rail. Only the rail crosses in front of its painted face.
     Shape {
@@ -6463,6 +6498,18 @@ PanelWindow {
         width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
         height: 9
         z: 1.2
+        MouseArea {
+            anchors.fill:parent
+            enabled:px7MiniDisc.ready && px7MiniDisc.mechanismClear && !px7MiniDisc.hasCart
+                && !px7MiniDisc.occupied
+            acceptedButtons:Qt.RightButton
+            hoverEnabled:enabled
+            cursorShape:enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            Accessible.role:Accessible.Button
+            Accessible.name:"Choose a local AAC MiniDisc for the PX-7 slot"
+            Accessible.onPressAction: if (enabled) px7MiniDisc.mouthClick()
+            onClicked: px7MiniDisc.mouthClick()
+        }
         ShapePath {
             strokeWidth: .7
             strokeColor: px7Cassette.snapPreview || px7Cassette.projectionAtMouth ? "#c36aa9" : "#6c5b70"
@@ -11108,6 +11155,7 @@ PanelWindow {
             active: moduleFace.showsTransport
             sourceComponent: MediaDeckRecorderPianoRow {
                 transport: recorderControls.item
+                miniDisc: px7MiniDisc
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }

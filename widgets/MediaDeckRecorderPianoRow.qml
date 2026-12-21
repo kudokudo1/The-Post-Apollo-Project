@@ -5,6 +5,8 @@ import "../components"
 Row {
     id: controls
     property var transport: null
+    property var miniDisc: null
+    readonly property bool miniDiscOwnsKeys: miniDisc?.hasCart === true
     property color capColor: Colors.black
     property real panelFaceHeight: height
     readonly property bool transportKeyPressed: {
@@ -23,23 +25,29 @@ Row {
             id: key
             required property string modelData
             readonly property string action: modelData === "play"
-                && (controls.transport?.playing || (controls.transport?.recording && !controls.transport?.capturePaused))
+                && (controls.miniDiscOwnsKeys ? controls.miniDisc.playing : (controls.transport?.playing || (controls.transport?.recording && !controls.transport?.capturePaused)))
                 ? "pause" : modelData
             readonly property bool recordInk: modelData === "record"
                 && (pressed || (controls.transport?.recording && !controls.transport?.capturePaused))
             objectName: "mediaDeckRecorderTransport_" + modelData
             width: controls.slotWidth
             height: controls.height
-            accessibleLabel: modelData === "record" ? (controls.transport?.recordPort?.recordSource === "mic"
+            accessibleLabel: controls.miniDiscOwnsKeys
+                ? (modelData === "record" ? "MiniDisc is read-only" : action+" MiniDisc")
+                : modelData === "record" ? (controls.transport?.recordPort?.recordSource === "mic"
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"
                 : modelData === "play" ? "Play or resume recording"
                 : controls.transport?.canTrashBrowserSelection ? "Move selected take to Trash" : "Stop recorder"
-            available: controls.transport?.canAct(action) === true
+            available: controls.miniDiscOwnsKeys
+                ? (action==="play" ? controls.miniDisc.canPlay()
+                    : action==="pause" ? controls.miniDisc.playing
+                    : action==="stop" && (controls.miniDisc.playing || controls.miniDisc.paused))
+                : controls.transport?.canAct(action) === true
             enabled: available
             pinActivation: true
             activationContext: available ? Object.freeze({
-                command:action, port:controls.transport?.recordPort, take:String(controls.transport?.take),
+                command:action, cartridge:controls.miniDiscOwnsKeys ? controls.miniDisc.loaded : null, port:controls.transport?.recordPort, take:String(controls.transport?.take),
                 recordSource: action === "record" ? controls.transport?.recordPort?.recordSource : null,
                 recordSerial: action === "record" && controls.transport?.recordPort?.recordSource === "hi-fi"
                     ? controls.transport?.recordPort.sourceSerial : null,
@@ -49,8 +57,15 @@ Row {
                 browserSelection:controls.transport?.browserSelection
             }) : null
             onContextTriggered: context => {
-                if (context && context === activationContext)
-                    controls.transport?.issue(context.command);
+                if (!context || context !== activationContext) return;
+                if (context.cartridge) {
+                    if (controls.miniDisc?.loaded!==context.cartridge) return;
+                    if (context.command==="play") controls.miniDisc.play();
+                    else if (context.command==="pause") controls.miniDisc.pause();
+                    else if (context.command==="stop") controls.miniDisc.stop();
+                    return;
+                }
+                if (!controls.miniDiscOwnsKeys) controls.transport?.issue(context.command);
             }
             alternateFace: Component {
                 Item {

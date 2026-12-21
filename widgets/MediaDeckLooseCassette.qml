@@ -8,6 +8,10 @@ PanelWindow {
     id: window
     objectName: "mediaDeckLooseCassette"
     property var token: null
+    property var receiptValid: Physical.valid
+    property Component payloadArtwork: null
+    property bool cassetteCutouts: true
+    property string mediaNoun: "PX-7 cassette"
     property var output: null
     property var parkedOutput: null
     property bool warm: false
@@ -52,7 +56,7 @@ PanelWindow {
     signal poseReleased(bool commit)
 
     function takeOut(payload, anchor, pointer) {
-        if (token || !output || !Physical.valid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
+        if (token || !output || !receiptValid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
                 || payload.width > output.width || payload.height > output.height) return false;
         parkedOutput = output;
         token = payload;
@@ -75,7 +79,7 @@ PanelWindow {
         poseReleased(commit);
     }
     function park(payload, at, from = null) {
-        if (token || !output || !Physical.valid(payload) || ![at.x,at.y].every(Number.isFinite)
+        if (token || !output || !receiptValid(payload) || ![at.x,at.y].every(Number.isFinite)
                 || at.x < 0 || at.y < 0 || at.x+payload.width > output.width
                 || at.y+payload.height > output.height) return false;
         cassetteDepart.stop();
@@ -118,7 +122,7 @@ PanelWindow {
         required property real rise
         x: Math.ceil(window.pose.x+originX*(window.token?.scale ?? 0))
         y: Math.ceil(window.pose.y+originY*(window.token?.scale ?? 0))
-        width: window.token ? Math.floor(span*window.token.scale) : 0
+        width: window.token && window.cassetteCutouts ? Math.floor(span*window.token.scale) : 0
         height: window.token ? Math.floor(rise*window.token.scale) : 0
         intersection: Intersection.Subtract
     }
@@ -146,7 +150,7 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        Accessible.name: "PX-7 cassette. Pull to remove, slide in to seat, or right-click to pop."
+        Accessible.name: window.mediaNoun + ". Pull to remove, slide in to seat, or right-click to eject."
         onPressed: mouse => {
             window.heldGrip = window.mountedGrip;
             window.mountedPressed(mapToItem(window.contentItem,mouse.x,mouse.y),mouse.button);
@@ -171,7 +175,8 @@ PanelWindow {
         x: window.pose.x; y: window.pose.y
         width: window.pose.width; height: window.pose.height
         opacity: window.mountedProjection ? 0 : 1
-        MediaCassettePhysicalFace { physicalCassette: window.token }
+        MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
+        Loader { anchors.fill: parent; sourceComponent: window.token ? window.payloadArtwork : null }
         MouseArea {
             id: grip
             anchors.fill: parent
@@ -179,8 +184,8 @@ PanelWindow {
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            Accessible.name: "Move the loose PX-7 cassette"
-            Accessible.description: window.token?.folder ?? ""
+            Accessible.name: "Move the loose " + window.mediaNoun
+            Accessible.description: window.token?.folder ?? window.token?.name ?? ""
             property point down
             property bool dragged: false
             onPressed: mouse => {

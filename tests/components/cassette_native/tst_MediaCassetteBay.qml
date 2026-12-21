@@ -9,6 +9,25 @@ Item {
         width: 280; height: 165
         x: 60; y: 80
     }
+    Components.MediaCassetteBay {
+        id: otherBay
+        visible: false
+        x: bay.x + bay.width + 16
+        y: bay.y
+        width: bay.width; height: bay.height
+        flatPane: true; squarePane: true
+        rearEdgeY: bay.rearEdgeY
+        flatPaneWidth: bay.flatPaneWidth
+        squareCoverSeal: surround.seal
+    }
+    Components.MediaCassetteFixedSurround {
+        id: surround
+        visible: false
+        x: 30; y: 30; width: 700; height: 270
+        leftCover: bay.closedCoverReference
+        rightCover: otherBay.closedCoverReference
+        plastic: bay.plastic
+    }
     TestCase {
         name: "MediaCassetteBay"
         when: windowShown
@@ -44,6 +63,46 @@ Item {
             bay.rearEdgeY = -1;
         }
 
+        function test_square_panes_cover_the_two_openings_without_moving_the_divider() {
+            tryCompare(bay, "lidAngle", 0);
+            bay.flatPane = true;
+            bay.squarePane = true;
+            bay.rearEdgeY = 14;
+            for (const size of [[182,121], [246,158]]) {
+                bay.width = size[0];
+                bay.height = size[1];
+                bay.flatPaneWidth = size[0];
+                bay.squareCoverSeal = surround.seal;
+                const web = surround.dividerWidth;
+                verify(web > 0);
+                for (const [unit, cut] of [[bay,surround.leftOpening],
+                                           [otherBay,surround.rightOpening]]) {
+                    const door = unit.doorItem;
+                    const paint = door.paintedCap;
+                    const first = door.lidFace.mapToItem(surround,paint.x,paint.y);
+                    const last = door.lidFace.mapToItem(surround,paint.x+paint.width,paint.y+paint.height);
+                    fuzzyCompare(first.x,cut.x,0.01);
+                    fuzzyCompare(first.y,cut.y,0.01);
+                    fuzzyCompare(last.x,cut.x+cut.width,0.01);
+                    fuzzyCompare(last.y,cut.y+cut.height,0.01);
+                    compare(door.panePaintItem.clip,true);
+                    compare(door.paneAperture,door.smokedInsert);
+                    verify(door.paneAperture.width > door.originalPaneAperture.width);
+                    verify(door.paneAperture.height > door.originalPaneAperture.height);
+                    fuzzyCompare(unit.closedPaneReference.width,door.originalPaneAperture.width,0.01);
+                }
+                verify(bay.toggleLid());
+                tryCompare(bay,"lidAngle",112);
+                compare(surround.dividerWidth,web);
+                compare(bay.closedPaneDisplay,null);
+                compare(otherBay.lidAngle,0);
+                verify(bay.toggleLid());
+                tryCompare(bay,"lidAngle",0);
+            }
+            bay.width = 280; bay.height = 165;
+            bay.flatPane = false; bay.squarePane = false; bay.rearEdgeY = -1;
+            bay.flatPaneWidth = 0; bay.squareCoverSeal = 0;
+        }
         function test_empty_hinge_and_geometry() {
             verify(!bay.loaded)
             verify(!bay.cassetteItem)

@@ -10,6 +10,9 @@ Item {
     property bool flatPane: false
     property real flatPaneWidth: 244
     property bool squarePane: false
+    // Local projection of the fixed surround's clearance around the
+    // nominal footprint. Extend the moving face, not the fixed divider.
+    property real squareCoverSeal: 0
     // Positive extends the right lip of Tape A; negative extends the
     // left lip of Tape B. Never move either hinge or tape mechanism.
     property real joinedExtension: 0
@@ -17,6 +20,10 @@ Item {
     readonly property real capLeft: steppedCover ? Math.min(0,joinedExtension) + 0.2 : 0
     readonly property real capRight: steppedCover ? face.width + Math.max(0,joinedExtension) - 0.2 : face.width
     readonly property rect capFootprint: Qt.rect(capLeft, 2, capRight-capLeft, Math.max(0,face.height-8))
+    readonly property rect paintedCap: squarePane
+        ? Qt.rect(capFootprint.x - squareCoverSeal, capFootprint.y - squareCoverSeal,
+            capFootprint.width + 2 * squareCoverSeal, capFootprint.height + 2 * squareCoverSeal)
+        : capFootprint
     readonly property real joinLeft: joinedExtension < 0 ? 1.3 : 10
     readonly property real joinRight: joinedExtension > 0 ? 1.3 : 10
     readonly property rect baseInsert: Qt.rect(11, 9,
@@ -28,8 +35,9 @@ Item {
             Math.max(0, face.height - 24)) : baseInsert
     readonly property real apertureLeft: joinedExtension < 0 ? .55 : 1.4
     readonly property real apertureRight: joinedExtension > 0 ? .55 : 1.4
-    readonly property rect paneAperture: Qt.rect(smokedInsert.x + apertureLeft, smokedInsert.y + 1.4,
+    readonly property rect originalPaneAperture: Qt.rect(smokedInsert.x + apertureLeft, smokedInsert.y + 1.4,
         Math.max(0, smokedInsert.width - apertureLeft - apertureRight), Math.max(0, smokedInsert.height - 2.8))
+    readonly property rect paneAperture: squarePane ? smokedInsert : originalPaneAperture
     readonly property color matte: Qt.rgba(plastic.r, plastic.g, plastic.b, 1)
 
     function chamfer(x, y, w, h, r) {
@@ -82,7 +90,7 @@ Item {
                 PathSvg {
                     path: door.chamfer(0, 0, face.width, face.height, door.squarePane ? 0 : 4)
                         + door.chamfer(door.baseInsert.x, door.baseInsert.y,
-                            door.baseInsert.width, door.baseInsert.height, 3)
+                            door.baseInsert.width, door.baseInsert.height, door.squarePane ? 0 : 3)
                 }
             }
         }
@@ -101,13 +109,15 @@ Item {
                     GradientStop { position: 0.60; color: Qt.lighter(door.matte, 1.10) }
                     GradientStop { position: 1; color: Qt.darker(door.matte, 1.22) }
                 }
-                strokeWidth: 1
+                // The fixed surround already draws the contact seam; a
+                // second border here would recreate a dark stripe.
+                strokeWidth: door.squarePane ? -1 : 1
                 strokeColor: Qt.darker(door.matte, 1.70)
                 PathSvg {
-                    path: door.chamfer(door.capFootprint.x, door.capFootprint.y, door.capFootprint.width,
-                        door.capFootprint.height, door.squarePane ? 0 : 2.4)
+                    path: door.chamfer(door.paintedCap.x, door.paintedCap.y, door.paintedCap.width,
+                        door.paintedCap.height, door.squarePane ? 0 : 2.4)
                         + door.chamfer(door.smokedInsert.x, door.smokedInsert.y,
-                            door.smokedInsert.width,door.smokedInsert.height, 1.8)
+                            door.smokedInsert.width,door.smokedInsert.height, door.squarePane ? 0 : 1.8)
                 }
             }
         }
@@ -117,7 +127,7 @@ Item {
             visible: door.flatPane
             x: door.smokedInsert.x; y: door.smokedInsert.y
             width: door.smokedInsert.width; height: door.smokedInsert.height
-            radius: 3
+            radius: door.squarePane ? 0 : 3
             border.width: 0.85
             border.color: "#8820252C"
             gradient: Gradient {

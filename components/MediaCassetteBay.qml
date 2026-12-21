@@ -25,6 +25,7 @@ Item {
     property bool flatPane: false
     property real flatPaneWidth: 0
     property bool squarePane: false
+    property real squareCoverSeal: 0
     property real joinedLidExtension: 0
     // An unpainted reference for layout only. It lets the shared frame
     // hold its crop while either lid rotates out and stops receiving video.
@@ -204,10 +205,12 @@ Item {
         }
         Item {
             id: closedPaneGeometry
-            x: door.lidFace.x + door.paneAperture.x
-            y: door.lidFace.y + door.paneAperture.y
-            width: door.paneAperture.width
-            height: door.paneAperture.height
+            // Keep the shared scene's original frame scale as the visible
+            // moving clip grows to the squared glass corners.
+            x: door.lidFace.x + door.originalPaneAperture.x
+            y: door.lidFace.y + door.originalPaneAperture.y
+            width: door.originalPaneAperture.width
+            height: door.originalPaneAperture.height
         }
         // The fixed chassis insert follows the closed footprint even when
         // this lid swings. This reference has no drawing or input.
@@ -225,6 +228,7 @@ Item {
             fittedToCassette: bay.rearEdgeY >= 0
             flatPane: bay.flatPane
             squarePane: bay.squarePane
+            squareCoverSeal: bay.mechanismScale > 0 ? bay.squareCoverSeal / bay.mechanismScale : 0
             flatPaneWidth: bay.flatPaneWidth > 0 && bay.mechanismScale > 0 ? bay.flatPaneWidth / bay.mechanismScale : 244
             joinedExtension: bay.mechanismScale > 0 ? bay.joinedLidExtension / bay.mechanismScale : 0
             hingeY: bay.rearEdgeY < 0 || bay.mechanismScale <= 0 ? 9

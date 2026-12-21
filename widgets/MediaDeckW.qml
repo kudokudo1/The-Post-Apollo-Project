@@ -3062,7 +3062,7 @@ PanelWindow {
         }
         Region {
             x: deck.keyboardInstrumentLeft; y: deck.keyboardTop + keyboardTab.height
-            width: deck.keyboardShowing ? deck.keyboardInstrumentWidth : 0
+            width: deck.keyboardShowing ? deck.keyboardInstrumentWidth + (keyboardPreview.item?.chassisExtension ?? 0) : 0
             height: deck.keyboardInstrumentHeight
             intersection: Intersection.Combine
         }

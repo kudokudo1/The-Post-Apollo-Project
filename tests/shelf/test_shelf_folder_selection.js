@@ -8,8 +8,8 @@ const folder={kind:"d",isDir:true,path:"/fixtures/Music",id:"row"}, other={...fo
 const file={kind:"f",path:"/fixtures/tone.wav"};
 const c=vm.createContext({rows:[folder,other,file],scanning:false,currentPath:"/fixtures",
     selectedPath:"",selectedDirectory:null,folderClick:null,filesView:true,fileFeedback:"",
-    Sizes:{key:row=>row?.path},fileRowSize:()=>"AT LEAST 5 KiB ON DISK",
-    folderMeter:{active:false,queue:[]},
+    Sizes:{key:row=>row?.path},fileRowSize:()=>"≥ 5 KiB",
+    folderMeter:{active:false,queue:[],results:{[folder.path]:{state:"partial"}}},
     go:(path,step)=>(moved.push([path,step]),true)});
 Object.defineProperty(c,"selectedEntry",{get:()=>c.rows.find(r=>r.path===c.selectedPath &&
     (c.selectedDirectory ? r===c.selectedDirectory : !r.isDir))||null});
@@ -26,7 +26,9 @@ assert.equal(c.selectRow(folder,true,15),true);
 assert.equal(c.selectedEntry,folder);
 assert.deepEqual(moved,[]);
 assert.equal(c.openFolder(other,true,15),false);
-assert.equal(c.openFolder(folder,true,41),false);
+c.folderClick=null; // a real drag/flick/wheel invalidates the gesture
+assert.equal(c.openFolder(folder,true),false);
+c.selectRow(folder,true);
 assert.equal(c.openFolder(folder,true,15),true);
 assert.equal(c.openFolder(folder,true,15),false);
 assert.deepEqual(moved,[[folder.path,0]]);
@@ -40,12 +42,16 @@ assert.equal(c.openFolder(),false);
 assert.equal(c.selectRow(file,true,8),true);
 assert.equal(c.openFolder(),false);
 assert.equal(c.selectedEntry,file);
-assert.equal(c.folderDetailText(folder),"AT LEAST 5 KiB ON DISK");
+assert.equal(c.folderDetailText(folder),"≥ 5 KiB");
 c.folderMeter={active:true,job:{item:folder},queue:[]};
-assert.equal(c.folderDetailText(folder),"MEASURING CONTENTS");
+assert.equal(c.folderDetailText(folder),"…");
 c.filesView=false;
-assert.equal(c.folderDetailText(folder),"MEASURE CONTENTS IN FILES");
+assert.equal(c.folderDetailText(folder),"N//A");
 assert.match(action,/property bool leftDoubleClickEnabled: false/);
 assert.match(action,/onDoubleClicked:[\s\S]+?mouseEvent\.accepted = false;[\s\S]+?actionButton\.leftDoubleClicked\(mouseEvent\)/);
 assert.match(src,/onWheel: event => \{ root\.folderClick=null; listingRail\.handleWheel\(event\); \}/);
 console.log("SHELF_FOLDER_SELECTION_PASS");
+
+assert.match(src,/visible:root.compactLayout\s+Layout.preferredHeight:/);
+assert.match(src,/onDragStarted: root.folderClick=null/);
+assert.match(src,/onFlickStarted: root.folderClick=null/);

@@ -65,7 +65,12 @@ function storageLabel(bytes) {
     while (n>=1024 && i<units.length-1) {n/=1024;i++;}
     return (i===0 ? String(bytes) : n.toFixed(n>=10 ? 1 : 2))+" "+units[i];
 }
-function resultLabel(result) {
+function resultLabel(result, compact=false) {
+    if (compact) {
+        if (!result) return "N//A";
+        if (result.state !== "ready" && result.state !== "partial") return "X//X";
+        return (result.state === "partial" ? "≥ " : "") + storageLabel(result.bytes);
+    }
     if (!result) return "NOT MEASURED";
     if (result.state==="stale") return "FOLDER CHANGED";
     if (result.state==="error") return "COULD NOT MEASURE";

@@ -179,14 +179,18 @@ PanelWindow {
     readonly property var hifiDeckOutChoice: ({nickname: "START LIBRARY IN DECK OUT MODE"})
     readonly property bool hifiDeckOutCanStart: splitLibraryView && managedLibrary.canStartDeckOut
     readonly property var librarySpeakerChoice: ({nickname: "START LIBRARY IN PX-6 PATCH MODE"})
+    readonly property var hifiSpeakerAuxChoice: ({nickname: "START LIBRARY IN SPEAKER + AUX MODE"})
+    readonly property bool hifiSpeakerAuxCanStart: splitLibraryView && managedLibrary.canStartSpeakerAux
     readonly property var radioDeckOutChoice: ({nickname: "START RADIO IN PX-6 PATCH MODE"})
     readonly property bool radioDeckOutCanStart: splitRadioView && managedRadio.canStartRadioDeckOut
         && !libraryDeckOut.socket
     readonly property var hifiOutputRows: hifiSetup.outputOptions.concat(
-        hifiDeckOutCanStart ? [hifiDeckOutChoice, librarySpeakerChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [])
+        hifiDeckOutCanStart ? [hifiDeckOutChoice, librarySpeakerChoice] : radioDeckOutCanStart ? [radioDeckOutChoice] : [],
+        hifiSpeakerAuxCanStart ? [hifiSpeakerAuxChoice] : [])
     readonly property int hifiOutputIndex: hifiOutputRows.indexOf(hifiOutputHighlight)
     readonly property bool hifiOutputCanChoose: hifiOutputOpen && (hifiOutputHighlight === hifiDeckOutChoice || hifiOutputHighlight === librarySpeakerChoice
-        ? hifiDeckOutCanStart : hifiOutputHighlight === radioDeckOutChoice
+        ? hifiDeckOutCanStart : hifiOutputHighlight === hifiSpeakerAuxChoice
+            ? hifiSpeakerAuxCanStart : hifiOutputHighlight === radioDeckOutChoice
             ? radioDeckOutCanStart : hifiSetup.canRequestOutput(hifiOutputHighlight))
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && (hifiSetup.outputChoiceAvailable || hifiDeckOutCanStart || radioDeckOutCanStart)
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible
@@ -302,6 +306,12 @@ PanelWindow {
             hifiOutputOpen = false;
             browserStatus = speaker ? "LIBRARY / STARTING PX-6 PATCH MODE · SILENT UNTIL PATCHED"
                 : "DECK OUT / STARTING LIBRARY · SILENT UNTIL PATCHED";
+            return true;
+        }
+        if (node === hifiSpeakerAuxChoice) {
+            if (!hifiSpeakerAuxCanStart || !managedLibrary.startSpeakerAux()) return false;
+            hifiOutputOpen = false;
+            browserStatus = "LIBRARY / STARTING SPEAKER + AUX · PLAY SEPARATELY";
             return true;
         }
         if (node === radioDeckOutChoice) {
@@ -1438,7 +1448,7 @@ PanelWindow {
     PersistentHifiPlayer {
         id: managedLibrary
         role: "library"
-        observing: deck.splitHifiPlayers && (deck.menuOpen || libraryDeckOut.observeWhileHidden)
+        observing: deck.splitHifiPlayers && (deck.menuOpen || libraryDeckOut.observeWhileHidden || speakerAuxReady)
         output: hifiSetup.output || deck.dedicatedSetupOwner?.suggestedOutput || null
         musicFolder: hifiSetup.folder || deck.dedicatedSetupOwner?.savedFolder || ""
         onLibrarySpeakerStartResolved: (ready, detail) => {
@@ -3745,6 +3755,8 @@ PanelWindow {
         if (hifiSpeakerAux.visible) {
             const home = hifiSpeaker.objectName;
             rows.push({id: "hifi:speaker-aux", role: "out", home,
+                audioSignal: managedLibrary.speakerAuxReady ? "stereo" : "", audioDestination: "px6:patch-in",
+                audioEpoch: managedLibrary.speakerAuxReady ? managedLibrary.audioEpoch : "",
                 // An offset compact mount belongs to the home speaker itself.
                 // A different straight-seated speaker must clear the controls.
                 speakerClear: hifiSpeaker.canAcceptStraightSpeaker,
@@ -5140,7 +5152,9 @@ PanelWindow {
         dragAvailable: visible
         hitName: "mediaDeckHiFiSpeakerDrag"
         glowName: "mediaDeckHiFiSpeakerHoverBleed"
-        pickerLabel: "Removable Hi-Fi speaker, visual only"
+        pickerLabel: managedLibrary.speakerAuxReady
+            ? "Hi-Fi speaker AUX; patch to PX-6 PATCH IN with a different selected speaker"
+            : "Removable Hi-Fi speaker; AUX requires Library Speaker + AUX mode"
         Accessible.role: Accessible.Graphic
         Accessible.name: "Hi-Fi speaker with unpatched auxiliary socket"
 

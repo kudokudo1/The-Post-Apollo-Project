@@ -111,7 +111,7 @@ class Graph:
 @contextmanager
 def deck_bus(graph, *, bus_name=DECK_OUT):
     """A separate, non-lingering lossless stereo sink; never set a default."""
-    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx", "post-apollo-hifi-optical-line-out"):
+    if bus_name not in (DECK_OUT, "post-apollo-hifi-radio-deck-out", "post-apollo-hifi-weather-wx", "post-apollo-hifi-optical-line-out", "post-apollo-hifi-library-speaker-source"):
         raise ValueError("Unknown managed Deck Out bus")
     if any(props(item).get("node.name") == bus_name for item in graph.snapshot()):
         raise ValueError("Deck Out bus name is already in use")
@@ -138,7 +138,7 @@ def deck_bus(graph, *, bus_name=DECK_OUT):
 
 
 @contextmanager
-def publish_owned_audio_output(path, port, node):
+def publish_owned_audio_output(path, port, node, *, selected_speaker=None):
     """Export an exact virtual sink while its already-held owner lock is live."""
     epoch = uuid4().hex
     temporary = path.with_name("." + path.name + "." + epoch)
@@ -147,7 +147,8 @@ def publish_owned_audio_output(path, port, node):
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             json.dump({"version": 1, "audioOutputs": {port: {
                 "epoch": epoch, "kind": "stereo-sink-monitor", "name": props(node)["node.name"],
-                "serial": str(serial(node)), "id": node["id"]}}}, out)
+                "serial": str(serial(node)), "id": node["id"],
+                **({"localSpeakerSerial": str(selected_speaker)} if selected_speaker is not None else {})}}}, out)
         os.link(temporary, path)
         try:
             yield epoch

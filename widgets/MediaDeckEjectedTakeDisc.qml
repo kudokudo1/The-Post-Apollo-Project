@@ -214,7 +214,8 @@ PanelWindow {
         readonly property rect face: forMount ? (layer.mountGrip?.rect ?? Qt.rect(0,0,0,0))
             : Qt.rect(token.x,token.y,token.width,token.height)
         readonly property bool enabledForFace: layer.visible && (forMount ? !!layer.mountGrip
-            : !!layer.disc && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed))
+            : !!layer.disc && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed)
+                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0))
         readonly property rect band: layer.discBandRect(face,topFraction,bottomFraction,
             forMount ? 0 : Math.ceil(layer.downwardMouthY))
         x: band.x; y: band.y
@@ -359,9 +360,46 @@ PanelWindow {
                         coverPng: stockCover.coverPng
                     }
                 }
+                Rectangle {
+                    objectName:"mediaDeckPassiveFileCarrier"
+                    anchors.fill:parent
+                    anchors.margins:3
+                    visible:layer.disc?.kind==="shelf-file" && (!layer.disc.artwork || stockFace.status===Image.Error)
+                    radius:width/2
+                    color:"#26333a"
+                    border.width:2
+                    border.color:"#a5bbc2"
+                    Rectangle {
+                        anchors.centerIn:parent
+                        width:parent.width*.8
+                        height:parent.height*.54
+                        radius:4
+                        color:"#1a252a"
+                        border.color:"#5c7179"
+                    }
+                    Text {
+                        anchors.horizontalCenter:parent.horizontalCenter
+                        y:parent.height*.31
+                        width:parent.width*.69
+                        horizontalAlignment:Text.AlignHCenter
+                        textFormat:Text.PlainText
+                        elide:Text.ElideRight
+                        color:"#ecf4f5"
+                        font.pixelSize:Math.max(8,parent.width*.095)
+                        text:layer.disc?.name ?? ""
+                    }
+                    Text {
+                        anchors.horizontalCenter:parent.horizontalCenter
+                        y:parent.height*.54
+                        textFormat:Text.PlainText
+                        color:"#8fd5dd"
+                        font.pixelSize:Math.max(7,parent.width*.075)
+                        text:layer.disc?.extension ? "."+layer.disc.extension.toUpperCase().slice(0,12) : "FILE DATA"
+                    }
+                }
                 MediaFormatIcon {
                     anchors.fill: parent
-                    visible: !!layer.disc?.name && !layer.disc?.artwork
+                    visible: !!layer.disc?.name && !layer.disc?.artwork && layer.disc.kind!=="shelf-file"
                     detailed: true
                     fileName: layer.disc?.name ?? ""
                     fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
@@ -378,7 +416,7 @@ PanelWindow {
         }
         MouseArea {
             id: discGrip
-            enabled: layer.pilePickable || pressed
+            enabled: (layer.pilePickable || pressed) && (layer.disc?.kind!=="shelf-file" || layer.upwardMouthY<=0)
             property bool draggedDisc: false
             property point pressPoint
             anchors.fill: parent

@@ -4579,6 +4579,30 @@ PanelWindow {
             artwork:Qt.resolvedUrl("../assets/media/mp3-apollo-disc.svg"),diameter:d,coverPng:file.coverPng||""});
         return ejectedTakeDisc.issueShelfMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
     }
+    function setOutShelfFile(file, port) {
+        if (file?.kind!=="shelf-file" || typeof file.uri!=="string" || !file.uri.startsWith("file:///")
+                || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity ?? "")
+                || !Number.isSafeInteger(file.bytes) || file.bytes<0 || !port?.visible || port.screen!==screen
+                || shelfTopPacket) return "SELECT AN EXACT FILE / CLEAR THE SHELF SLOT";
+        const ext=MediaFormats.extension(file.name);
+        const format=MediaFormats.formatFor(file.name);
+        const art=MediaFormats.artworkName(format) || (ext==="aea" ? "atrac1-apollo-minidisc" : "");
+        // Format artwork is a recognized drawing, never an admission credential.
+        // Declared diameter is frozen when the new passive carrier is issued.
+        const preferredDiameter=format==="opus" ? physicalDiscFullDiameter*152.4/120
+            : format==="wav" || format==="aac" || ext==="aea" || !art
+                ? physicalDiscFullDiameter*2/3 : physicalDiscFullDiameter;
+        // This is a newly issued file carrier, not a disc already in flight.
+        // Fit the available slot without requiring that a device can read it.
+        const d=Math.min(preferredDiameter,port.aperture,port.point.y-18);
+        const home=d>=32 ? ShelfTop.ejectPosition(port,d,d) : null;
+        if (!home) return "MAKE ROOM ABOVE THE SHELF SLOT TO SET OUT THIS FILE";
+        const exact=Object.freeze({kind:"shelf-file",name:file.name,caption:file.name,
+            extension:ext, fileSizeBytes:file.bytes, shelfFile:Object.freeze(file),
+            identity:file.identity, diameter:d, artwork:art ? Qt.resolvedUrl("../assets/media/"+art+".svg") : ""});
+        return ejectedTakeDisc.issueShelfMedia(exact,port,home)
+            ? "FILE SET OUT / ORIGINAL UNCHANGED" : "MOVE THE EXISTING LOOSE MEDIA CLEAR OF THE MOUTH";
+    }
     function setOutShelfCassette(proof, port) {
         if (!proof || !/^[0-9]+:[0-9]+$/.test(proof.identity ?? "") || !port?.visible
                 || port.screen!==screen || shelfTopPacket) return "FOLDER OR SHELF SLOT NOT AVAILABLE";
@@ -4878,7 +4902,8 @@ PanelWindow {
         if (!aligned || !canDropOpticalDisc(disc)) {
             resetOpticalDiscPreview();
             if (release && aligned)
-                opticalTakePort.notice = "OPTICAL NOT READY OR ALREADY OCCUPIED";
+                opticalTakePort.notice = disc.kind==="shelf-file" ? "VERIFY THIS FILE AS AN OPTICAL DISC FIRST"
+                    : "OPTICAL NOT READY OR ALREADY OCCUPIED";
             return;
         }
         opticalTransferOrigin = source;

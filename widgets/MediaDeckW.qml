@@ -2935,23 +2935,38 @@ PanelWindow {
         + (keyboardMixerWidth >= 116 ? keyboardMixerWidth + sideMixerGap : 0)
     readonly property real baselineSurfaceHeight: reservedReceiverChassisHeight + castTop
         + receiverSurfaceBottomFor(reservedReceiverChassisHeight)
-    // Reserve only a real, fitting full-size cassette. KEYS uses the same
-    // normalSurfaceHeight anchor, so it cannot cover the loose tape.
+    // Keep main's real loose tape reservation, even when KEYS is tucked.
     readonly property real normalSurfaceHeight: recorderFullTapeRoom
         ? Math.max(baselineSurfaceHeight, Math.ceil(px7Cassette.y + px7Cassette.height))
         : baselineSurfaceHeight
-    // The instrument starts below existing jacks, plug tails, and speaker
-    // hardware. A short output keeps the traditional deck rather than
-    // putting keys over a jack, player control, or the edge of the screen.
-    readonly property real keyboardTop: normalSurfaceHeight + 7
-    readonly property int keyboardInstrumentHeight: 92
-    readonly property bool keyboardPreviewFits: menuOpen && keyboardUnionRight - keyboardUnionLeft >= 300
-        && keyboardTop + keyboardTab.height + keyboardInstrumentHeight + 4 <= shadowOutputHeight - dragScreenTop
+    // Fit the measured 2.8:1 instrument without distorting key travel.
+    // The open instrument may cover occasional underbody hardware, but
+    // starts below the main transport. Keep a short centered fit right
+    // of PX-7's docked media exits; full width starts below both exits.
+    readonly property real keyboardAspect: 2.8
+    readonly property real keyboardSpan: keyboardUnionRight - keyboardUnionLeft
+    readonly property real keyboardNormalTop: reservedReceiverChassisHeight + castTop + 1
+    readonly property real keyboardUsableBottom: shadowOutputHeight - dragScreenTop - 4
+    readonly property real keyboardFullDepth: keyboardSpan / keyboardAspect
+    readonly property real keyboardEjectClearTop: rightSidePanelCanOpen ? Math.max(keyboardNormalTop,
+        reservedReceiverChassisHeight + castTop - contentInset + Math.max(
+            Math.ceil(rightSidePanelWidth * .8) + 26, Math.ceil(px7Cassette.tapeHeight) + 14))
+        : keyboardNormalTop
+    readonly property bool keyboardCanSpan: keyboardEjectClearTop + keyboardTab.height + keyboardFullDepth <= keyboardUsableBottom
+    readonly property real keyboardTop: keyboardCanSpan ? keyboardEjectClearTop : keyboardNormalTop
+    readonly property real keyboardCenteredLimit: rightSidePanelCanOpen
+        ? Math.max(0, keyboardSpan - 2 * (Math.ceil(Math.max(rightSidePanelWidth * .9,
+            recorderTapeLeft + px7Cassette.tapeWidth)) + 6)) : keyboardSpan
+    readonly property real keyboardInstrumentWidth: keyboardCanSpan ? keyboardSpan : Math.max(0,
+        Math.min(keyboardCenteredLimit, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
+    readonly property real keyboardInstrumentHeight: keyboardInstrumentWidth / keyboardAspect
+    readonly property real keyboardInstrumentLeft: keyboardUnionLeft + (keyboardSpan - keyboardInstrumentWidth) / 2
+    readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
     readonly property bool keyboardShowing: keyboardPreviewFits && keyboardPreviewOpen
     onKeyboardPreviewFitsChanged: if (!keyboardPreviewFits) keyboardPreviewOpen = false
     implicitWidth: Math.max(normalSurfaceWidth, keyboardShowing ? keyboardUnionRight : 0)
-    implicitHeight: keyboardPreviewFits ? keyboardTop + keyboardTab.height
-        + (keyboardShowing ? keyboardInstrumentHeight : 0) : normalSurfaceHeight
+    implicitHeight: Math.max(normalSurfaceHeight, keyboardPreviewFits ? keyboardTop + keyboardTab.height
+        + (keyboardShowing ? keyboardInstrumentHeight : 0) : 0)
     mask: Region {
         x: deck.framePaintLeft
         y: deck.castTop
@@ -2960,13 +2975,13 @@ PanelWindow {
 
         Region {
             x: keyboardTab.x; y: keyboardTab.y
-            width: keyboardTab.available ? keyboardTab.width : 0
+            width: keyboardTab.enabled ? keyboardTab.width : 0
             height: keyboardTab.height
             intersection: Intersection.Combine
         }
         Region {
-            x: deck.keyboardUnionLeft; y: deck.keyboardTop + keyboardTab.height
-            width: deck.keyboardShowing ? deck.keyboardUnionRight - deck.keyboardUnionLeft : 0
+            x: deck.keyboardInstrumentLeft; y: deck.keyboardTop + keyboardTab.height
+            width: deck.keyboardShowing ? deck.keyboardInstrumentWidth : 0
             height: deck.keyboardInstrumentHeight
             intersection: Intersection.Combine
         }
@@ -9899,29 +9914,87 @@ PanelWindow {
         }
     }
 
-    ActionButton {
+    MouseArea {
         id: keyboardTab
         objectName: "mediaDeckKeyboardTab"
+        z: deckFrame.z - .1
         x: Math.round(deckFrame.x + (deckFrame.width - width) / 2)
-        y: deck.keyboardTop
-        width: 76
-        height: 21
-        visible: available
-        available: deck.keyboardPreviewFits
-        label: deck.keyboardShowing ? "KEYS ▲" : "KEYS ▼"
-        labelPixelSize: 9
-        idleFillColor: deck.housingMaterial.base
-        idleBorderColor: deck.housingMaterial.edge
-        idleContentGlowColor: Colors.cyan
+        y: deckFrame.y + deckFrame.height
+        width: 73
+        height: 17
+        visible: deck.keyboardPreviewFits
+        enabled: visible && !plugDragLayer.owner
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: deck.keyboardShowing ? "Tuck keyboard preview" : "Open keyboard preview"
+        Accessible.onPressAction: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
+        Keys.onReturnPressed: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
+        Keys.onSpacePressed: if (enabled) deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
         onClicked: deck.keyboardPreviewOpen = !deck.keyboardPreviewOpen
+        Rectangle {
+            anchors { left: parent.left; right: parent.right }
+            y: keyboardTab.pressed || deck.keyboardShowing ? -7 : -4
+            height: keyboardTab.height + 4
+            radius: 4
+            gradient: Gradient {
+                GradientStop { position: 0; color: deck.recorderPlatterShade }
+                GradientStop { position: .56; color: deck.recorderPlatterLight }
+                GradientStop { position: 1; color: deck.recorderPlatterMid }
+            }
+            border.color: keyboardTab.pressed ? Colors.magenta : deck.sideKeyMoldedRim
+            Behavior on y { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+            GohuText {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: 2
+                text: "KEYS"
+                color: keyboardTab.pressed || deck.keyboardShowing ? Colors.magenta
+                    : keyboardTab.containsMouse ? deck.externalHoverOrange : Colors.cyan
+                font.pixelSize: 8
+            }
+        }
+    }
+    // Turn the existing brushed slide-guide finish vertically. Both rail
+    // roots are on the Hi-Fi chassis; PX-6 does not own a keyboard mount.
+    component KeyboardGuide: Rectangle {
+        radius: 3
+        border.color: "#42354e"
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#9e91a8" }
+            GradientStop { position: .28; color: "#685c76" }
+            GradientStop { position: .70; color: "#3e334d" }
+            GradientStop { position: 1; color: "#21172c" }
+        }
+        Rectangle {
+            anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: 1; color: "#231830"; opacity: .8
+        }
+    }
+    Item {
+        visible: deck.keyboardShowing
+        z: deckFrame.z - .2
+        readonly property real bedTop: deck.keyboardTop + keyboardTab.height
+        readonly property real bedRight: deck.keyboardInstrumentLeft + deck.keyboardInstrumentWidth
+        KeyboardGuide {
+            x: Math.max(deckFrame.x + 24, deck.keyboardInstrumentLeft + 10)
+            y: keyboardTab.y - 4
+            width: 11; height: Math.max(0,parent.bedTop - y + 5)
+        }
+        KeyboardGuide {
+            x: Math.min(deckFrame.x + deckFrame.width - 35, parent.bedRight - 21)
+            y: keyboardTab.y - 4
+            width: 11; height: Math.max(0,parent.bedTop - y + 5)
+        }
     }
     Loader {
+        z: 13
         active: deck.keyboardShowing
-        x: deck.keyboardUnionLeft
+        x: deck.keyboardInstrumentLeft
         y: deck.keyboardTop + keyboardTab.height
-        width: deck.keyboardUnionRight - deck.keyboardUnionLeft
+        width: deck.keyboardInstrumentWidth
         height: deck.keyboardInstrumentHeight
         sourceComponent: MediaDeckKeyboardPreview {
             material: deck.housingMaterial

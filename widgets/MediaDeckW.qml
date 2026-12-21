@@ -3251,12 +3251,12 @@ PanelWindow {
     readonly property real keyboardSpan: keyboardPlanRight - keyboardPlanLeft
     readonly property real keyboardNormalTop: reservedReceiverChassisHeight + castTop + 1
     readonly property real keyboardUsableBottom: shadowOutputHeight - dragScreenTop - 4
-    // Reserve the painted hanging speaker and the complete travel of a
-    // real available cassette. An empty bay isn't a full record-depth hole.
+    // Keep the lower instrument dock fixed while a cartridge is prepared,
+    // seated, moved into the magazine, or ejected. The legal exit envelope
+    // belongs to the bay, not to the current cartridge receipt.
     readonly property real keyboardEjectClearTop: rightSidePanelCanOpen ? Math.max(
         keyboardNormalTop + Math.ceil(speakerModuleHeight) + 12,
-        recorderFullTapeRoom && !px7Cassette.transferred
-            ? Math.ceil(px7Cassette.y + px7Cassette.height) + 8 : 0,
+        recorderCassetteExitBottom > 0 ? Math.ceil(recorderCassetteExitBottom) + 8 : 0,
         px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y + px7MiniDisc.height) + 8 : 0)
         : keyboardNormalTop
     // Same future mount, whether the upper sidecars happen to be open today.
@@ -3300,7 +3300,7 @@ PanelWindow {
     readonly property bool keyboardDirectSeat: keyboardSeatWidth >= 400
     readonly property real keyboardTop: keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop
     readonly property real keyboardReservedExitWidth: rightSidePanelCanOpen
-        ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderTapeLeft + px7Cassette.tapeWidth)) + 6 : 0
+        ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderCassetteExitRight)) + 6 : 0
     readonly property real keyboardInstrumentWidth: keyboardDirectSeat ? keyboardSeatWidth : Math.min(
         Math.max(0, keyboardFitSpan - keyboardReservedExitWidth),
         Math.max(0, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
@@ -6517,6 +6517,16 @@ PanelWindow {
     readonly property real recorderTapeFitScale: Math.max(0,
         Math.min(loadedMp3Cassette.item?.fitScale ?? 0,
             (recorderTapeRightLimit - recorderTapeMinimumLeft) / Math.max(1, px7Cassette.sourceBounds.width)))
+    // Admission allows up to .6 px beyond the nominal fit. The magazine can
+    // eject a cassette 20 px below the mouth (10 px loose gap + 10 px).
+    readonly property real recorderCassetteExitWidth: recorderTapeFitScale > 0
+        ? px7Cassette.sourceBounds.width * recorderTapeFitScale + .6 : 0
+    readonly property real recorderCassetteExitRight: recorderCassetteExitWidth > 0
+        ? Math.min(recorderTapeRightLimit + .25, recorderTapePreferredLeft + recorderCassetteExitWidth) : 0
+    readonly property real recorderCassetteExitBottom: recorderCassetteExitWidth > 0
+        ? Math.min(shadowOutputHeight - dragScreenTop - 2,
+            px7Cassette.y + 20 + recorderCassetteExitWidth * px7Cassette.sourceBounds.height
+                / Math.max(1, px7Cassette.sourceBounds.width)) : 0
     // The physical slit is visible even without a folder-backed cassette.
     // Keep its opening the same width as a tape would use at this fit.
     readonly property real recorderCassetteMouthWidth: px7Cassette.tapeWidth > 0 ? px7Cassette.tapeWidth

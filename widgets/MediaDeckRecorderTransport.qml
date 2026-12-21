@@ -1,5 +1,7 @@
 import QtQuick
 import QtMultimedia
+import Quickshell
+import Quickshell.Io
 import "../components"
 
 Item {
@@ -9,7 +11,8 @@ Item {
     onFaceOpenChanged: if (!faceOpen) {
         pendingPlayTake = "";
         endScrub(false, false);
-        if (playing) player.pause();
+        if (voiceDiscMode) releaseVoicePlayback();
+        else if (playing) player.pause();
     }
     // A narrow interface to this take player's AudioOutput, not a system sink.
     property int mixerGainPercent: 100
@@ -67,7 +70,10 @@ Item {
         if (playing) player.pause();
         return true;
     }
-    onOutputRouteReadyChanged: if (!outputRouteReady && playing) player.pause()
+    onOutputRouteReadyChanged: if (!outputRouteReady) {
+        if (voiceDiscMode) releaseVoicePlayback();
+        else if (playing) player.pause();
+    }
 
     MediaDevices { id: recorderMediaDevices }
     AudioOutput {
@@ -120,12 +126,72 @@ Item {
     readonly property int pianoPlaybackState: player.playbackState
     readonly property int keyRowEnd: 3 * (Math.floor(width / 4) + 2)
     property var recordPort: null
+    property bool voiceDiscMode: false
+    property var voiceRecordClaim: null
+    property var voicePlaybackReceipt: null
+    property var voiceLeaseOwner: null
+    property string voiceLeaseUri: ""
+    property string voiceStatus: ""
+    readonly property bool voicePlayPending: voicePlayLease.running && !voiceLeaseUri
+    readonly property bool voiceLeaseUsable: !!voiceLeaseUri && voiceLeaseOwner===voicePlaybackReceipt
+    onVoicePlaybackReceiptChanged: releaseVoicePlayback()
+    function releaseVoicePlayback() {
+        if (!voiceLeaseOwner && !voicePlayLease.running && !voiceLeaseUri) return;
+        player.stop();
+        voiceLeaseOwner=null;
+        voiceLeaseUri="";
+        if (voicePlayLease.running) voicePlayLease.running=false;
+    }
+    function beginVoicePlayback() {
+        const exact=voicePlaybackReceipt;
+        if (!exact || !panelOpen || !faceOpen || !outputRouteReady || !recordPort?.takesDirectory)
+            return false;
+        if (voiceLeaseUsable && voicePlayLease.running) { player.play(); return true; }
+        if (voicePlayLease.running) return false;
+        voiceStatus="";
+        voiceLeaseOwner=exact;
+        voicePlayLease.exec(["/usr/bin/python3","-B", Quickshell.shellPath("scripts/audio/hifi_voice_replay_lease.py"),
+            recordPort.takesDirectory,exact.path,exact.fileIdentity]);
+        return true;
+    }
+    Process {
+        id: voicePlayLease
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                let proof=null;
+                try { if (line.length < 4096) proof=JSON.parse(line); } catch (_) {}
+                const exact=recorder.voiceLeaseOwner;
+                if (!exact || exact!==recorder.voicePlaybackReceipt || !recorder.outputRouteReady
+                        || !recorder.panelOpen || !recorder.faceOpen || proof?.kind!=="voice-o-graph-opus"
+                        || proof.codec!=="opus" || proof.format!=="ogg" || proof.identity!==exact.fileIdentity
+                        || !/^file:\/\/\/proc\/[0-9]+\/fd\/[0-9]+$/.test(proof.leaseUri)) {
+                    recorder.voiceStatus="OPUS RECORDING UNAVAILABLE";
+                    recorder.releaseVoicePlayback();
+                    return;
+                }
+                recorder.voiceLeaseUri=proof.leaseUri;
+                Qt.callLater(function() {
+                    if (recorder.voiceLeaseUsable && recorder.outputRouteReady && voicePlayLease.running)
+                        player.play();
+                });
+            }
+        }
+        onExited: (code,status) => {
+            if (recorder.voiceLeaseOwner) recorder.voiceStatus="OPUS RECORDING UNAVAILABLE";
+            recorder.releaseVoicePlayback();
+        }
+    }
+
+    readonly property var capturedVoiceClaim: recordPort?.capturedVoiceOGraphBlank ?? null
+
     readonly property bool recording: recordPort?.recording === true
     readonly property bool capturePaused: recordPort?.paused === true
     readonly property bool captureBusy: recordPort?.busy === true
     readonly property bool transportKeyPressed: (pianoOwner || localPianoLoader.item)?.transportKeyPressed === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
-    readonly property string playbackTake: String(player.source || "")
+    readonly property string playbackTake: voiceDiscMode
+        ? (voiceLeaseUsable ? voicePlaybackReceipt.ref : "") : String(player.source || "")
     readonly property real takePlaybackRate: player.mediaStatus === MediaPlayer.StalledMedia
         || player.mediaStatus === MediaPlayer.LoadingMedia ? 0 : player.playbackRate
     readonly property bool replayPaused: player.playbackState === MediaPlayer.PausedState
@@ -136,7 +202,7 @@ Item {
     readonly property string defaultTake: lastSaved
             && (savedTakes.length === 0 || !savedTakes.includes(lastSaved))
         ? lastSaved : (savedTakes[savedTakes.length - 1] || "")
-    property string take: selectedTake && savedTakes.includes(selectedTake) ? selectedTake : defaultTake
+    property string take: voiceDiscMode ? "" : selectedTake && savedTakes.includes(selectedTake) ? selectedTake : defaultTake
     readonly property bool hasTake: String(take).startsWith("file:///")
     readonly property int takeIndex: savedTakes.indexOf(String(take))
     readonly property string takeNumber: takeIndex >= 0 && savedTakes.length > 1
@@ -151,6 +217,12 @@ Item {
     property bool scrubResume: false
     property bool scrubDirty: false
     readonly property string headline: scrubbing ? clockText(scrubTime)
+        : voiceDiscMode && capturedVoiceClaim ? "RECORDING OPUS"
+        : voiceDiscMode && voiceRecordClaim ? (recordPort?.canVoiceOGraphRecord ? "VOICE-O-GRAPH / OPUS READY" : recordPort?.statusText)
+        : voiceDiscMode ? (voiceStatus || (playing ? "PLAYING VOICE-O-GRAPH"
+            : replayPaused ? "VOICE-O-GRAPH PAUSED" : voicePlaybackReceipt && !outputRouteReady ? "VOICE-O-GRAPH / OUTPUT UNAVAILABLE"
+            : voicePlaybackReceipt ? "VOICE-O-GRAPH / OPUS READY"
+            : "VOICE-O-GRAPH SEATED"))
         : recordPort?.memoActive ? (recording ? "MIC MEMO" : "MIC / WAIT")
         : recording ? (capturePaused ? "TAKE PAUSED"
             : recordPort?.captureKind === "record-mic" ? "RECORDING MIC"
@@ -298,20 +370,38 @@ Item {
     MediaPlayer {
         id: player
         objectName: "mediaDeckRecorderTakePlayer"
-        source: recorder.hasTake ? recorder.take : ""
+        source: recorder.voiceDiscMode
+            ? (recorder.voiceLeaseUsable ? recorder.voiceLeaseUri : "")
+            : recorder.hasTake ? recorder.take : ""
         audioOutput: recorder.outputRouteReady ? takeAudio : null
+        onMediaStatusChanged: if (recorder.voiceLeaseUsable && mediaStatus===MediaPlayer.EndOfMedia)
+            recorder.releaseVoicePlayback()
+        onErrorOccurred: if (recorder.voiceLeaseUsable) {
+            recorder.voiceStatus="OPUS RECORDING UNAVAILABLE";
+            recorder.releaseVoicePlayback();
+        }
     }
 
     onPanelOpenChanged: if (!panelOpen) {
         pendingBrowserTrash = "";
         pendingPlayTake = "";
         if (playing || replayPaused) player.stop();
-        if (recording || captureBusy) recordPort?.stopCapture();
+        if (capturedVoiceClaim) recordPort?.interruptCapture();
+        else if (recording || captureBusy) recordPort?.stopCapture();
     }
 
     function canAct(action) {
         if (!panelOpen || !faceOpen || trashBusy) return false;
         if (scrubbing) return action === "stop";
+        if (voiceDiscMode) {
+            if (action==="record") return !!voiceRecordClaim && !recording && !captureBusy
+                && recordPort?.canVoiceOGraphRecord===true;
+            if (action==="play") return !!voicePlaybackReceipt && outputRouteReady && !voicePlayPending
+                && !playing && !captureBusy;
+            if (action==="pause") return playing;
+            return action==="stop" && ((!!capturedVoiceClaim && (recording || captureBusy))
+                || playing || replayPaused || voicePlayPending);
+        }
         switch (action) {
         case "record": return !recording && !captureBusy && recordPort?.canRecord === true;
         case "play": return recording ? capturePaused : !captureBusy && outputRouteReady && hasTake && !playing;
@@ -324,6 +414,22 @@ Item {
 
     function issue(action) {
         if (!canAct(action)) return false;
+        if (voiceDiscMode) {
+            if (action==="record") {
+                pendingPlayTake="";
+                pendingBrowserTrash="";
+                browserSelection="";
+                player.stop();
+                return recordPort.startVoiceOGraphCapture(voiceRecordClaim);
+            }
+            if (action==="play") return beginVoicePlayback();
+            if (action==="pause") { player.pause(); return true; }
+            if (action!=="stop") return false;
+            if (capturedVoiceClaim)
+                return capturedVoiceClaim===voiceRecordClaim && recordPort.stopVoiceOGraphCapture(capturedVoiceClaim);
+            releaseVoicePlayback();
+            return true;
+        }
         switch (action) {
         case "record":
             pendingPlayTake = "";

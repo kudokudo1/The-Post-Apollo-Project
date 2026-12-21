@@ -30,7 +30,9 @@ Row {
             objectName: "mediaDeckRecorderTransport_" + modelData
             width: controls.slotWidth
             height: controls.height
-            accessibleLabel: modelData === "record" ? (controls.transport?.recordPort?.recordSource === "mic"
+            accessibleLabel: modelData === "record" ? (controls.transport?.voiceDiscMode
+                ? "Record Opus onto the loaded Voice-O-Graph"
+                : controls.transport?.recordPort?.recordSource === "mic"
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"
                 : modelData === "play" ? "Play or resume recording"
@@ -46,7 +48,10 @@ Row {
                 patchTicket:action === "record" ? controls.transport?.recordPort?.patchTicket : null,
                 recording:controls.transport?.recording, paused:controls.transport?.capturePaused,
                 replay:controls.transport?.pianoPlaybackState, browser:controls.transport?.takeBrowserOpen,
-                browserSelection:controls.transport?.browserSelection
+                browserSelection:controls.transport?.browserSelection,
+                voiceBlank:controls.transport?.voiceRecordClaim,
+                voiceCapture:controls.transport?.capturedVoiceClaim,
+                voicePlayback:controls.transport?.voicePlaybackReceipt
             }) : null
             onContextTriggered: context => {
                 if (context && context === activationContext)

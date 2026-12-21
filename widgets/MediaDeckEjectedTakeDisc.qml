@@ -32,7 +32,6 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     property bool inDiscTransfer: false
-    property point discGrabOffset
     readonly property bool empty: !disc && !discGrip.pressed && !inDiscTransfer
     readonly property rect parkedRect: !disc ? Qt.rect(0,0,0,0)
         : Qt.rect(discSlide.running ? discSlide.to : token.x,
@@ -67,23 +66,6 @@ PanelWindow {
         token.width = d;
         token.x = plan.rect.x;
         token.y = plan.baseY - Math.min(10,d*.12);
-        discFall.from = token.y;
-        discFall.to = plan.rect.y;
-        discFall.start();
-        return true;
-    }
-
-    function returnRecorderReceipt(receipt, exitPoint, diameter) {
-        if (!empty || receipt?.kind !== "take" || !receipt.identity) return false;
-        const plan = planFall(exitPoint,diameter);
-        if (!plan) return false;
-        discFall.stop();
-        discSlide.stop();
-        parkedOutput = output;
-        token.width = diameter;
-        token.x = plan.rect.x;
-        token.y = plan.baseY - Math.min(10,diameter*.12);
-        disc = receipt;
         discFall.from = token.y;
         discFall.to = plan.rect.y;
         discFall.start();
@@ -287,11 +269,7 @@ PanelWindow {
             hoverEnabled: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
-            onPressed: mouse => {
-                discFall.stop(); discSlide.stop();
-                if (mouse.button === Qt.LeftButton)
-                    layer.discGrabOffset = Qt.point(mouse.x,mouse.y);
-            }
+            onPressed: { discFall.stop(); discSlide.stop(); }
             onPositionChanged: mouse => {
                 if (pressedButtons & Qt.LeftButton)
                     layer.discMoved(layer.disc,mapToItem(layer.contentItem,mouse.x,mouse.y));

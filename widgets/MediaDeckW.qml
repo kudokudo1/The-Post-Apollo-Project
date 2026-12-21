@@ -9693,22 +9693,16 @@ PanelWindow {
                     origin.y: reelHubFeedback.height/2
                     yScale: reelHubFeedback.savedTakeHub ? reelTakeScreen.item.carrierProjection : 1
                 },
-                Rotation {
-                    origin.x: reelHubFeedback.width/2
-                    origin.y: reelTakeScreen.item?.hingeY ?? 0
-                    axis.x: 1; axis.y: 0; axis.z: 0
-                    angle: reelTakeScreen.item?.lidAngle ?? 0
-                },
                 Scale {
                     origin.y: reelTakeScreen.item?.hingeY ?? 0
-                    yScale: reelTakeScreen.item?.lidViewportScale ?? 1
+                    yScale: reelTakeScreen.item?.lidProjectionY ?? 1
                 },
                 Scale {
                     origin.x: reelHubFeedback.width/2; origin.y: reelHubFeedback.height/2
                     xScale: reelTakeScreen.active ? takeReel.enclosedDomeScale : 1
                     yScale: xScale
                 },
-                Translate { y: reelTakeScreen.active ? takeReel.enclosedDomeDrop : 0 }
+                Translate { y: reelTakeScreen.active ? takeReel.enclosedDomeDrop+(reelTakeScreen.item?.lidOpenScreenDrop ?? 0) : 0 }
             ]
             readonly property real hubVisualPhase: savedTakeHub ? reelTakeScreen.item.lensAngle
                 : reelPointer.phase*Math.PI/180
@@ -9992,16 +9986,23 @@ PanelWindow {
                 property bool lidRaised: false
                 readonly property real hingeY: 7
                 property bool closeStackPending: false
-                readonly property real raisedLidAngle: -113
-                readonly property bool insideGlassFacesViewer: lidAngle < -90
-                // The past-vertical leaf would otherwise strike the dock's
-                // paint clip. Shorten its screen projection, not the metal
-                // hinge, so the cap stays in the real input surface.
-                readonly property real lidViewportScale: {
-                    if (!insideGlassFacesViewer) return 1;
-                    const rise=(height-hingeY)*-Math.cos(lidAngle*Math.PI/180);
-                    return Math.min(1,Math.max(12,takeReel.y+hingeY-8)/(rise+2));
+                readonly property real raisedLidAngle: -90
+                readonly property real lidOpenFraction: Math.min(1,Math.abs(lidAngle/raisedLidAngle))
+                // The face camera is oblique to the real hinge. The lid
+                // crosses its narrow silhouette, then presents the inward
+                // face frontward, rather than multiplying two foreshortening
+                // transforms and leaving an almost edge-on strip.
+                readonly property real lidProjectionY: {
+                    const projection=Math.cos(lidOpenFraction*Math.PI);
+                    return projection >= 0 ? Math.max(.013,projection)
+                        : Math.min(-.013,projection*.54);
                 }
+                readonly property real lidOpenScreenDrop: {
+                    if (lidProjectionY>=0) return 0;
+                    const available=Math.max(10,takeReel.y+hingeY-12-takeReel.enclosedDomeDrop);
+                    return Math.max(0,-lidProjectionY*(height-hingeY)-available);
+                }
+                readonly property bool insideGlassFacesViewer: lidProjectionY < 0
                 readonly property bool glassSettled: Math.abs(lidAngle - (lidRaised ? raisedLidAngle : 0)) < .5
                 property real lidAngle: lidRaised ? raisedLidAngle : 0
                 Behavior on lidAngle {
@@ -10441,6 +10442,25 @@ PanelWindow {
                         dome.addColorStop(1,Qt.rgba(.047,.032,.10,.34));
                         ctx.fillStyle=dome;
                         ctx.fillRect(0,0,width,height);
+                        if (takeMenu.insideGlassFacesViewer) {
+                            // Inward glass reads as a shallow bowl: light
+                            // rides the curved lower rim; the center well
+                            // is smoked, not an opaque flat mirror.
+                            const depth=Math.min(1,(takeMenu.lidOpenFraction-.5)*2);
+                            const bowl=ctx.createRadialGradient(center,center-radius*.11,radius*.13,
+                                center,center-radius*.11,radius*.98);
+                            bowl.addColorStop(0,Qt.rgba(.035,.029,.086,.40*depth));
+                            bowl.addColorStop(.65,Qt.rgba(.06,.059,.14,.31*depth));
+                            bowl.addColorStop(.90,Qt.rgba(.64,.71,.88,.18*depth));
+                            bowl.addColorStop(1,Qt.rgba(.13,.14,.24,.04*depth));
+                            ctx.fillStyle=bowl;
+                            ctx.fillRect(0,0,width,height);
+                            ctx.beginPath();
+                            ctx.arc(center,center,radius*.82,.17,Math.PI-.17);
+                            ctx.strokeStyle=Qt.rgba(.75,.83,.99,.26*depth);
+                            ctx.lineWidth=radius*.045;
+                            ctx.stroke();
+                        }
 
                         // Two reflected softboxes on the same curved surface.
                         // Feather in both directions, rather than drawing an
@@ -10544,10 +10564,9 @@ PanelWindow {
                         const center=hingedCover.mapToItem(domeProfile,c,c);
                         const free=hingedCover.mapToItem(domeProfile,c,c+r);
                         const hinged=hingedCover.mapToItem(domeProfile,c,c-r);
-                        // Once the leaf is past upright its free edge is
-                        // above the hinge in view. The glass still bulges in
-                        // the same physical direction; test the other half
-                        // of the curved profile instead of inverting it.
+                        // The affine face and separately projected crown
+                        // share the same hinge and free edge. Retain dome
+                        // thickness when looking into the raised bowl.
                         const near=free.y>=hinged.y ? 1 : -1;
                         const lower=near===1 ? free : hinged;
                         const projectedRadius=Math.abs(free.y-hinged.y)/2;
@@ -10590,21 +10609,15 @@ PanelWindow {
                     objectName: "mediaDeckRecorderHingedGlass"
                     anchors.fill: parent
                     transform: [
-                        Rotation {
-                            origin.x: hingedCover.width/2
-                            origin.y: takeMenu.hingeY
-                            axis.x: 1; axis.y: 0; axis.z: 0
-                            angle: takeMenu.lidAngle
-                        },
                         Scale {
                             origin.y: takeMenu.hingeY
-                            yScale: takeMenu.lidViewportScale
+                            yScale: takeMenu.lidProjectionY
                         },
                         Scale {
                             origin.x: hingedCover.width/2; origin.y: hingedCover.height/2
                             xScale: takeReel.enclosedDomeScale; yScale: xScale
                         },
-                        Translate { y: takeReel.enclosedDomeDrop }
+                        Translate { y: takeReel.enclosedDomeDrop+takeMenu.lidOpenScreenDrop }
                     ]
                     Canvas {
                         id: glassSheet
@@ -10981,7 +10994,7 @@ PanelWindow {
                     readonly property rect projection: {
                         // Item map helpers do not observe changes in their
                         // transform automatically; sample actual geometry.
-                        const pose=takeMenu.lidAngle+takeMenu.lidViewportScale+takeReel.x+takeReel.y
+                        const pose=takeMenu.lidAngle+takeMenu.lidProjectionY+takeMenu.lidOpenScreenDrop+takeReel.x+takeReel.y
                             +takeReel.domeRise+menuHub.width;
                         if (!Number.isFinite(pose)) return Qt.rect(0,0,0,0);
                         const r=menuHub.width/2;

@@ -5244,9 +5244,190 @@ PanelWindow {
         const p = px7TapeScreenPoint(Qt.point(0,0));
         return Qt.point(global.x-p.x,global.y-p.y);
     }
+    // One physical token stays with PX-7, the desktop, or one seated bay.
+    // Tape A is a presentation of the exact already-active Library folder,
+    // never an implicit folder switch. Tape B is an independent silent seat.
+    property var physicalTapeA: null
+    property var bayCassettePreview: null
+    property var bayCassetteAdmission: null
+    property real bayCassetteDepth: 0
+    readonly property var physicalTapeAMedia: !physicalTapeA ? null
+        : (libraryFolderState?.activeFolder === physicalTapeA.folder && cassetteView)
+            ? cassetteView : ({identity:physicalTapeA.folder, title:physicalTapeA.folder.split("/").filter(Boolean).pop(),
+                    artist:"TAPE A", playing:false, positionSeconds:-1, durationSeconds:-1})
+
+    function cassetteBayTarget(which, object) {
+        const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
+        if (!object || !menuOpen || px7LooseTape.parkedOutput !== screen
+                || !bay?.visible || !bay.lidOpen || bay.lidAngle < 105 || bay.loaded) return null;
+        if (which === "A") {
+            const now = Date.now();
+            const session = ownedMpd.snapshot?.session;
+            if (physicalTapeA || catalogSource !== "local-mpd" || transportMode !== "mpd"
+                    || cassetteOwner !== ownedMpd || !ownedMpd.permittedRoute || ownedMpd.errorText
+                    || !ownedMpd.ownerStamp(ownedMpd.snapshot)?.epoch
+                    || !ownedMpd.lastRouteObservationAt || now-ownedMpd.lastRouteObservationAt > 3200
+                    || libraryFolderState?.state !== "ready" || libraryFolderState.activeFolder !== object.folder
+                    || !session?.observed || !["stop","unloaded"].includes(session.state)
+                    || ownedMpd.loaded || pendingLoadController
+                    || (ownedMpd.activeRequest && ownedMpd.activeRequest.action !== "snapshot"))
+                return null;
+        } else if (tapeB.pickerPending || tapeB.seated) return null;
+        const bounds = px7Cassette.sourceBounds;
+        const p = bay.transportItem.mapToItem(contentItem,bounds.x,bounds.y);
+        const rect = Qt.rect(p.x+margins.left,p.y+dragScreenTop,
+            bounds.width*bay.fitScale,bounds.height*bay.fitScale);
+        if (Math.abs(rect.width-object.width) > 1 || Math.abs(rect.height-object.height) > 1) return null;
+        return {which,rect,scale:bay.fitScale,epoch:which==="A" ? ownedMpd.ownerStamp(ownedMpd.snapshot).epoch : ""};
+    }
+    function pointFitsCassetteBay(target, pose) {
+        return Math.abs(pose.x-target.rect.x) <= Math.max(12,target.rect.width*.23)
+            && Math.abs(pose.y-target.rect.y) <= Math.max(10,target.rect.height*.26);
+    }
+    function sameCassetteBayPose(a,b) {
+        return a && b && a.which === b.which && a.epoch === b.epoch
+            && Math.abs(a.rect.x-b.rect.x) <= 2 && Math.abs(a.rect.y-b.rect.y) <= 2
+            && Math.abs(a.rect.width-b.rect.width) <= 1 && Math.abs(a.rect.height-b.rect.height) <= 1;
+    }
+    function retireCassettePreview() {
+        bayCassetteDepth = 0;
+        bayCassettePreview = null;
+        bayCassetteAdmission = null;
+        px7LooseTape.receiving = false;
+        px7LooseTape.mountedProjection = false;
+    }
+    function projectHiFiLooseTape(object) {
+        if (bayCassetteAdmission) return true;
+        for (const which of ["A","B"]) {
+            const target = cassetteBayTarget(which,object);
+            if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose)) continue;
+            bayCassettePreview = target;
+            px7LooseTape.acceptsSeat = false;
+            px7LooseTape.mountedProjection = true;
+            px7Cassette.projectionActive = px7Cassette.projectionAtMouth = false;
+            return true;
+        }
+        bayCassettePreview = null;
+        return false;
+    }
+    function beginHiFiCassetteSeat(object) {
+        const shown = bayCassettePreview;
+        const target = shown && cassetteBayTarget(shown.which,object);
+        if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose) || cassetteFolderProof.running)
+            return false;
+        bayCassetteAdmission = {object,target};
+        px7LooseTape.receiving = true;
+        cassetteFolderProof.reply = "";
+        cassetteFolderProof.haveReply = cassetteFolderProof.exited = false;
+        cassetteFolderProof.exec(["/usr/bin/python3","-B",
+            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--verify-existing",object.folder]);
+        return true;
+    }
+    function finishHiFiCassetteSeat() {
+        const exact = bayCassetteAdmission;
+        if (!exact || px7LooseTape.token !== exact.object) {
+            retireCassettePreview();
+            return;
+        }
+        const target = cassetteBayTarget(exact.target.which,exact.object);
+        if (!sameCassetteBayPose(target,exact.target)) {
+            retireCassettePreview();
+            return;
+        }
+        const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object) : true;
+        if (placed) {
+            if (target.which === "A") {
+                physicalTapeA = exact.object;
+                loadedMp3Cassette.item.lidOpen = false;
+            }
+            px7LooseTape.retire(exact.object);
+        }
+        retireCassettePreview();
+    }
+    function ejectBayCassette(which, object) {
+        const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
+        if (!object || !bay?.lidOpen || !screen || px7LooseTape.token
+                || (which==="A" ? physicalTapeA !== object : tapeB.physicalCassette !== object)) return false;
+        const p = bay.transportItem.mapToItem(contentItem,px7Cassette.sourceBounds.x,px7Cassette.sourceBounds.y);
+        const x = Math.max(2,Math.min(screen.width-object.width-2,p.x+margins.left));
+        const baseY = p.y+dragScreenTop;
+        const up = baseY-object.height-13, down = baseY+object.height+13;
+        const y = up >= 2 ? up : down;
+        if (y+object.height > screen.height-2 || !px7LooseTape.park(object,Qt.point(x,y))) return false;
+        if (which==="A") physicalTapeA = null;
+        else tapeB.releasePhysicalCassette(object);
+        return true;
+    }
+    NumberAnimation {
+        id: cassetteSeatDelay
+        target: deck; property:"bayCassetteDepth"
+        from: 0; to: 1; duration: 168; easing.type: Easing.OutCubic
+        onFinished: deck.finishHiFiCassetteSeat()
+    }
+    Process {
+        id: cassetteFolderProof
+        property string reply: ""
+        property bool haveReply: false
+        property bool exited: false
+        property int exitCode: -1
+        stdout: StdioCollector {
+            onStreamFinished: {
+                cassetteFolderProof.reply = text.length <= 16000 ? text : "";
+                cassetteFolderProof.haveReply = true;
+                cassetteFolderProof.complete();
+            }
+        }
+        onExited: (code,status) => {
+            exitCode = status === 0 ? code : -1;
+            exited = true;
+            complete();
+        }
+        function complete() {
+            if (!haveReply || !exited) return;
+            haveReply = exited = false;
+            const exact = deck.bayCassetteAdmission;
+            let receipt = null;
+            try { receipt = JSON.parse(reply); } catch (_) {}
+            const target = exact && deck.cassetteBayTarget(exact.target.which,exact.object);
+            if (exitCode !== 0 || !deck.sameCassetteBayPose(target,exact?.target)
+                    || receipt?.version !== 1 || receipt.folder !== exact.object.folder) {
+                deck.retireCassettePreview();
+                return;
+            }
+            cassetteSeatDelay.start();
+        }
+    }
+    Item {
+        id: cassetteBayApproach
+        readonly property var target: deck.bayCassettePreview
+        readonly property bool lowering: cassetteSeatDelay.running
+        objectName: "mediaDeckCassetteBayApproach"
+        z: 26
+        visible: !!target && !!px7LooseTape.token
+        x: target ? target.rect.x-deck.margins.left : 0
+        y: target ? target.rect.y-deck.dragScreenTop-(1-deck.bayCassetteDepth)*5 : 0
+        width: target?.rect.width ?? 0
+        height: target?.rect.height ?? 0
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: 4
+            color: "transparent"
+            border.color: "#c873af"
+            visible: !cassetteBayApproach.lowering
+        }
+        MediaCassetteArtwork {
+            x: -frontPaintBounds.x*(cassetteBayApproach.target?.scale ?? 0)
+            y: -frontPaintBounds.y*(cassetteBayApproach.target?.scale ?? 0)
+            width: implicitWidth*(cassetteBayApproach.target?.scale ?? 0)
+            height: implicitHeight*(cassetteBayApproach.target?.scale ?? 0)
+            frontOn: true
+            mediaIdentity: px7LooseTape.token?.folder ?? ""
+        }
+    }
     function projectPx7LooseTape() {
         const object = px7LooseTape.token;
-        if (!object) return;
+        if (!object || projectHiFiLooseTape(object)) return;
         const mount = px7TapeScreenPoint(Qt.point(0,0));
         const local = Qt.rect(px7LooseTape.pose.x-mount.x,px7LooseTape.pose.y-mount.y,
             px7LooseTape.pose.width,px7LooseTape.pose.height);
@@ -5264,10 +5445,12 @@ PanelWindow {
             ? Qt.rect(0,px7Cassette.looseGap-px7Cassette.catchDepth,local.width,local.height) : local;
         px7Cassette.projectionActive = px7LooseTape.mountedProjection;
     }
-    function finishPx7LooseTape() {
+    function finishPx7LooseTape(commit) {
         const object = px7LooseTape.token;
-        if (object && px7LooseTape.acceptsSeat && px7Cassette.acceptReturned(object))
+        if (commit && object && beginHiFiCassetteSeat(object)) return;
+        if (commit && object && px7LooseTape.acceptsSeat && px7Cassette.acceptReturned(object))
             px7LooseTape.retire(object);
+        bayCassettePreview = null;
         // Outside release belongs to the desktop, never to an old slot.
         px7LooseTape.mountedProjection = false;
         px7LooseTape.acceptsSeat = false;
@@ -5289,7 +5472,7 @@ PanelWindow {
         onMountedReleased: (pointer,button) => px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button)
         onMountedCanceled: px7Cassette.cancelGrab()
         onPoseDragged: deck.projectPx7LooseTape()
-        onPoseReleased: deck.finishPx7LooseTape()
+        onPoseReleased: commit => deck.finishPx7LooseTape(commit)
     }
 
     MediaDeckPx7Cassette {
@@ -5314,7 +5497,7 @@ PanelWindow {
             }
         }
         onMoveAway: pointer => px7LooseTape.move(deck.px7TapeScreenPoint(pointer))
-        onFinishAway: px7LooseTape.finish()
+        onFinishAway: commit => px7LooseTape.finish(commit)
     }
 
     // This real lip is above the cassette and the metal face. Its tapered
@@ -11116,13 +11299,23 @@ PanelWindow {
                         flatPaneWidth: loadedMp3Cassette.laneWidth
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
-                        media: deck.cassetteView
+                        media: deck.physicalTapeA ? deck.physicalTapeAMedia : deck.cassetteView
                         plastic: deck.housingMaterial.base
                         edge: deck.housingMaterial.edge
                         highlight: deck.housingMaterial.highlight
                         recess: deck.housingMaterial.recess
                         ink: Colors.cyan
                     }
+                }
+
+                ActionButton {
+                    objectName: "mediaDeckTapeAEjectPhysical"
+                    visible: !!deck.physicalTapeA && (loadedMp3Cassette.item?.lidOpen ?? false)
+                    x: loadedMp3Cassette.x + (loadedMp3Cassette.width - width) / 2
+                    y: loadedMp3Cassette.y + loadedMp3Cassette.height - 30
+                    width: 52; height: 16
+                    label: "EJECT"; labelPixelSize: 9
+                    onTriggered: deck.ejectBayCassette("A",deck.physicalTapeA)
                 }
 
                 MediaDeckTapeB {
@@ -11140,6 +11333,7 @@ PanelWindow {
                     pickerPending: tapeBPicker.pending
                     onChooseFolder: initialFolder => tapeBPicker.choose(initialFolder)
                     onCancelPicker: tapeBPicker.cancel()
+                    onEjectPhysicalCassette: exact => deck.ejectBayCassette("B",exact)
                 }
 
                 MediaDeckTapeBPicker {

@@ -72,6 +72,14 @@ def prefer_native_wayland():
 
 
 def main(argv):
+    if len(argv) == 2 and argv[0] == "--verify-existing":
+        # An already-authorized physical cassette carries this exact path.
+        # Verify only that directory: never enumerate, index, or open a picker.
+        folder = checked_directory(argv[1])
+        if not folder or not os.access(folder, os.R_OK | os.X_OK):
+            return INVALID
+        print(json.dumps({"version": 1, "folder": folder}, ensure_ascii=True))
+        return 0
     if len(argv) != 1:
         return INVALID
     prefer_native_wayland()

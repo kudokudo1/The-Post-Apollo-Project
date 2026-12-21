@@ -14,6 +14,20 @@ Item {
     readonly property string folder: mountedFolder
     readonly property bool seated: mountedFolder !== ""
     property string mountedFolder: ""
+    property var physicalCassette: null
+    signal ejectPhysicalCassette(var cassette)
+    function seatPhysicalCassette(cassette) {
+        if (seated || pickerPending || !seatFolder(cassette?.folder)) return false;
+        physicalCassette = cassette;
+        return true;
+    }
+    function releasePhysicalCassette(cassette) {
+        if (physicalCassette !== cassette) return false;
+        physicalCassette = null;
+        mountedFolder = "";
+        status = "";
+        return true;
+    }
     property string status: ""
     property bool pickerPending: false
     signal chooseFolder(string initialFolder)
@@ -35,13 +49,17 @@ Item {
     function eject() {
         if (!mechanism.lidOpen || !seated || pickerPending)
             return false;
+        if (physicalCassette) {
+            ejectPhysicalCassette(physicalCassette);
+            return true;
+        }
         mountedFolder = "";
         status = "";
         return true;
     }
 
     function choose() {
-        if (!visible || !mechanism.lidOpen || pickerPending)
+        if (!visible || !mechanism.lidOpen || pickerPending || physicalCassette)
             return;
         status = "";
         chooseFolder(mountedFolder);
@@ -83,7 +101,8 @@ Item {
         anchors.bottomMargin: 14
         spacing: 7
         Repeater {
-            model: mechanism.lidOpen ? (tape.seated ? ["FOLDER", "EJECT", "CLOSE"] : ["FOLDER", "CLOSE"])
+            model: mechanism.lidOpen ? (tape.seated ? (tape.physicalCassette ? ["EJECT", "CLOSE"] : ["FOLDER", "EJECT", "CLOSE"])
+                : ["FOLDER", "CLOSE"])
                 : [tape.seated ? tape.folderTitle : "OPEN"]
             delegate: Text {
                 required property string modelData

@@ -14,7 +14,7 @@ Item {
     property real startX: 0
     signal takeAway(point pointer, point tapeOrigin)
     signal moveAway(point pointer)
-    signal finishAway()
+    signal finishAway(bool commit)
     property real connectorOffset: 0
     readonly property int connectorWidth: 46
     readonly property int connectorHeight: 3
@@ -126,7 +126,7 @@ Item {
         if (transferGrab) {
             moveAway(p);
             transferGrab = false;
-            finishAway();
+            finishAway(true);
             return;
         }
         const travel = startY - p.y;
@@ -138,7 +138,7 @@ Item {
     function cancelGrab() {
         if (transferGrab) {
             transferGrab = false;
-            finishAway();
+            finishAway(false);
         } else place(stage === 2 ? seatDepth : stage === 1 ? catchDepth : 0,stage);
     }
 }

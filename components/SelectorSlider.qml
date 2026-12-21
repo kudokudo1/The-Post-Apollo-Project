@@ -92,6 +92,7 @@ Rectangle {
     property bool horizontalStepPresentation: false
     // True unrotated STEP geometry for hosts that provide upright readouts.
     property bool horizontalLayout: false
+    property real horizontalTrackInset: 4
     property var insetPlastic: null
     readonly property real insetOuterOverhang: insetRim.item?.outerOverhang ?? 0
     readonly property bool shallowInset: insetPlastic?.shallowSliderBevel === true
@@ -1464,7 +1465,7 @@ Rectangle {
         objectName: "selectorHorizontalTrack"
         visible: slider.nativeHorizontalStep
         anchors.fill: parent
-        anchors.margins: 4
+        anchors.margins: slider.horizontalTrackInset
         readonly property real thumbWidth: Math.min(18, Math.max(8, height * 0.72), Math.max(8, width * 0.1))
         readonly property real travel: Math.max(0, width - thumbWidth)
         readonly property real lead: thumbWidth / 2

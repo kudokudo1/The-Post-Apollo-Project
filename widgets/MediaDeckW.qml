@@ -2862,7 +2862,10 @@ PanelWindow {
     readonly property bool contextTrayOpticalOnly: contextTraySource === "OPTICAL"
     property vector3d contextTraySoloGrade: Qt.vector3d(0,0,0)
     property vector3d contextTrayLinkedGrade: Qt.vector3d(0,0,0)
-    readonly property vector3d contextTrayActiveGrade: contextTrayOpticalOnly ? contextTraySoloGrade
+    property bool contextTrayPictureSettingsOpen: false
+    property bool contextTrayGradeBypass: false
+    readonly property vector3d contextTrayActiveGrade: contextTrayGradeBypass ? Qt.vector3d(0,0,0)
+        : contextTrayOpticalOnly ? contextTraySoloGrade
         : contextTraySource === "HI-FI" ? contextTrayLinkedGrade : Qt.vector3d(0,0,0)
     function setTrayPictureGrade(channel,value) {
         if (!tinyVideo.pictureGradeSupported || !trayPictureFaders.visible
@@ -2884,6 +2887,7 @@ PanelWindow {
         const chrome = deckFrame.managedChrome.item;
         if (!menuOpen || !contextTrayMotion.ready || !chrome || index < 0 || index >= contextTraySources.length)
             return;
+        contextTrayPictureSettingsOpen = false;
         contextTrayManualOpen = true;
         chrome.closeContextMenus();
         contextTraySourceIndex = index;
@@ -2926,9 +2930,10 @@ PanelWindow {
             : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
         return trayY + contextSwitchRailTop + offset;
     }
-    readonly property bool contextTrayCanBack: !!deckFrame.managedChrome.item?.contextualMenuOpen
+    readonly property bool contextTrayCanBack: contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready) return;
+        if (contextTrayPictureSettingsOpen) { contextTrayPictureSettingsOpen = false; return; }
         if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
         if (!contextTrayCanBack) return;
         const chrome = deckFrame.managedChrome.item;
@@ -2947,6 +2952,7 @@ PanelWindow {
     }
     function toggleContextTray() {
         if (!menuOpen) return;
+        contextTrayPictureSettingsOpen = false;
         if (contextTrayDetached) {
             contextTrayDetached = false;
             return;
@@ -2958,6 +2964,7 @@ PanelWindow {
         else contextTrayManualOpen = true;
     }
     function toggleNativeContextTray() {
+        contextTrayPictureSettingsOpen = false;
         if (contextTrayDetached) { contextTrayDetached = false; return; }
         if (!contextTrayDetachAvailable || plugDragLayer.owner) return;
         contextTrayManualOpen = true;
@@ -2973,6 +2980,7 @@ PanelWindow {
     }
     onContextTrayMenuOpenChanged: {
         if (contextTrayMenuOpen) return;
+        contextTrayPictureSettingsOpen = false;
         contextTrayCompassOpen = false;
         if (pendingNativeDockMap === "tray") pendingNativeDockMap = "";
     }
@@ -11344,14 +11352,58 @@ PanelWindow {
                 }
             }
         }
+        Item {
+            objectName: "mediaDeckTrayVolume"
+            parent: contextTrayChassis
+            x: 11; y: contextSourceKey.y + 2
+            width: Math.min(65, Math.max(0, contextPictureSettings.x - x - 6)); height: 30
+            visible: width >= 26
+            Accessible.role: Accessible.Slider
+            Accessible.name: "Tray volume"
+            Accessible.description: "No tray audio route"
+            enabled: false
+            GohuText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "VOL"; font.pixelSize: 7; color: "#93869c"
+            }
+            SelectorSlider {
+                y: 9; width: parent.width; height: 17
+                selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
+                insetPlastic: deck.plasticMaterial
+                enabledSlider: false; currentValue: 0
+                opacity: .58
+                minimumValue: 0; maximumValue: 100; valueStep: 10
+                showIndexReadout: false
+                Accessible.ignored: true
+            }
+        }
+        ActionButton {
+            id: contextPictureSettings
+            objectName: "mediaDeckTrayPictureSettings"
+            parent: contextTrayChassis
+            x: contextSourceKey.x - width - 5
+            y: contextSourceKey.y + Math.round((contextSourceKey.height-height)/2)
+            width: 30; height: 22
+            plasticMaterial: deck.plasticMaterial
+            accentColor: Colors.cyan
+            label: "SET"
+            labelPixelSize: 8
+            contentPadding: 2
+            interactive: deck.menuOpen && contextTrayMotion.ready && !deck.contextTrayDetached
+                && !deck.contextTrayCompassOpen && tinyVideo.pictureGradeSupported
+                && (deck.contextTraySource === "HI-FI" || deck.contextTrayOpticalOnly)
+            Accessible.name: "Tray picture settings"
+            Accessible.onPressAction: if (interactive) deck.contextTrayPictureSettingsOpen = !deck.contextTrayPictureSettingsOpen
+            onTriggered: deck.contextTrayPictureSettingsOpen = !deck.contextTrayPictureSettingsOpen
+        }
         MediaDeckTrayPictureFaders {
             id: trayPictureFaders
             parent: contextTrayChassis
             x: contextSourceKey.x + contextSourceKey.width + 8
-            y: contextSourceKey.y - 2
+            y: contextSourceKey.y
             width: Math.max(0,Math.min(94,contextTrayChassis.width-x-9))
-            height: 42
-            visible: contextTrayCanPresentVideo && width >= 56 && tinyVideo.pictureGradeSupported
+            height: 36
+            visible: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass && contextTrayCanPresentVideo && width >= 56 && tinyVideo.pictureGradeSupported
                 && (tinyVideo.trayOnlyPresenting || (contextTraySource === "HI-FI" && tinyVideo.traySpanning))
             solo: deck.contextTrayOpticalOnly
             grade: deck.contextTrayActiveGrade
@@ -11403,6 +11455,40 @@ PanelWindow {
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
+            }
+            Rectangle {
+                objectName: "mediaDeckTrayPictureSettingsPage"
+                z: 5
+                anchors.fill: parent
+                visible: deck.contextTrayPictureSettingsOpen && deck.contextTrayOutside
+                color: "#100b19"
+                MouseArea { anchors.fill: parent }
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 3
+                    HiFiScreenText {
+                        text: "PICTURE OUTPUT"; color: Colors.cyan; font.pixelSize: 9
+                    }
+                    Repeater {
+                        model: ["LINKED","BYPASS","TRAY"]
+                        ActionButton {
+                            required property string modelData
+                            objectName: "mediaDeckTrayGrade" + modelData
+                            width: 95; height: 19
+                            plasticMaterial: deck.plasticMaterial
+                            accentColor: (deck.contextTrayGradeBypass ? modelData === "BYPASS"
+                                : modelData === (deck.contextTrayOpticalOnly ? "TRAY" : "LINKED"))
+                                ? Colors.magenta : Colors.cyan
+                            label: modelData
+                            Accessible.name: modelData === "BYPASS" ? "Bypass picture adjustments" : modelData + " picture output"
+                            onTriggered: {
+                                deck.contextTrayGradeBypass = modelData === "BYPASS";
+                                if (modelData !== "BYPASS") deck.setContextTraySource(modelData === "TRAY" ? 6 : 0);
+                                deck.contextTrayPictureSettingsOpen = false;
+                            }
+                        }
+                    }
+                }
             }
             Rectangle {
                 objectName: "mediaDeckContextTrayCompass"

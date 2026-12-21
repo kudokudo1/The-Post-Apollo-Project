@@ -12,36 +12,29 @@ Item {
     readonly property var labels: ["H","S","L"]
     readonly property var names: ["Hue","Saturation","Brightness"]
     readonly property var values: [grade.x,grade.y,grade.z]
-    GohuText {
-        width: parent.width; height: 8
-        text: panel.solo ? "TRAY" : "LINKED"
-        horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: 7
-        color: panel.solo ? Colors.cyan : Colors.magenta
-    }
-    Row {
-        y: 8; width: parent.width; height: parent.height-y
-        spacing: 3
+    Column {
+        width: parent.width; height: parent.height
+        spacing: 1
         Repeater {
             model: 3
             delegate: Item {
                 id: strip
                 required property int index
-                width: (panel.width-6)/3; height: parent.height
+                width: panel.width; height: (panel.height-2)/3
                 SelectorSlider {
                     id: fader
                     objectName: "mediaDeckTrayPictureFader"+strip.index
-                    width: parent.width; height: parent.height-9
+                    x: 12; width: parent.width-x; height: parent.height
                     selectorProfile: "step"
-                    compactVerticalStep: true
-                    compactVerticalRailInset: 2
+                    horizontalLayout: true
+                    horizontalTrackInset: 1
                     enabledSlider: panel.visible
                     currentValue: panel.values[strip.index]
                     minimumValue: -100; maximumValue: 100
                     valueStep: 5
                     showIndexReadout: false
                     responsiveHardware: true; responsiveThumbMinLength: 9
-                    slimVerticalTrack: true; insetMetalVerticalTrack: true
+                    horizontalTickColor: panel.material.highlight
                     facetedJoystickGrip: true
                     standardInteractionInk: true
                     interactionHoverColor: Colors.orange
@@ -52,8 +45,8 @@ Item {
                     Connections { target: panel; function onSoloChanged() { fader.cancelStepPreview(); } }
                 }
                 GohuText {
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                    height: 9
+                    width: 11; height: parent.height
+                    verticalAlignment: Text.AlignVCenter
                     text: panel.labels[strip.index]
                     horizontalAlignment: Text.AlignHCenter
                     font.pixelSize: 7

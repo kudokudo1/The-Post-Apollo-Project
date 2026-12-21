@@ -8878,6 +8878,7 @@ PanelWindow {
                         MediaFormatIcon {
                             detailed: true
                             fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
+                            fileSizeBytes: tinyVideo.media?.fileSizeBytes ?? -1
                         }
                     }
                     plastic: deck.housingMaterial.base

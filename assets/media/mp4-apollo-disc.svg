@@ -41,7 +41,6 @@
     <text x="28" y="73" font-size="4.1" text-anchor="middle" fill="#56415E">OPTICAL</text>
     <text x="99" y="58" font-family="Georgia" font-size="13" font-style="italic" font-weight="bold" text-anchor="middle" fill="#56415E">DVD</text>
     <path d="M85 63H113" stroke="#56415E" stroke-width=".7" />
-    <text x="99" y="71" font-family="Georgia" font-size="6.2" font-style="italic" text-anchor="middle" fill="#56415E">4.7 GB</text>
     <rect x="89" y="77" width="20" height="7" rx="1" fill="#56415E" />
     <text x="99" y="82" font-size="5.3" font-weight="bold" text-anchor="middle" fill="#EEE9F0">MP4</text>
     <text x="64" y="107" font-size="5" text-anchor="middle" letter-spacing=".7" fill="#56415E">DIGITAL VIDEO DISC</text>

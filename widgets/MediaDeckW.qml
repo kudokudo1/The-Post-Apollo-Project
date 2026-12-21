@@ -12485,10 +12485,14 @@ PanelWindow {
                 objectName: "mediaDeckTrayAudioVolumeFader"
                 y: 13; width: parent.width; height: 17
                 selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
-                insetPlastic: deck.plasticMaterial
+                insetPlastic: deck.sliderPlastic
+                facetedJoystickGrip: true
+                handleColor: Colors.joystickFaceGray
+                handleGlowColor: Colors.magenta
+                horizontalHandleHoverGlowColor: Colors.orange
+                handlePressedGlowColor: Colors.magenta
                 enabledSlider: trayAudio.active; currentValue: trayAudio.gain
                 onValueRequested: level => trayAudio.setGain(level)
-                opacity: trayAudio.active ? 1 : .58
                 minimumValue: 0; maximumValue: 100; valueStep: 5
                 showIndexReadout: false
                 Accessible.name: "Tray volume"
@@ -12527,7 +12531,7 @@ PanelWindow {
                 && (tinyVideo.trayOnlyPresenting || (contextTraySource === "HI-FI" && tinyVideo.traySpanning))
             solo: deck.contextTrayOpticalOnly
             grade: deck.contextTrayActiveGrade
-            material: deck.plasticMaterial
+            material: deck.sliderPlastic
             onAdjust: (channel,value) => deck.setTrayPictureGrade(channel,value)
         }
         RecessedScreenPocket {

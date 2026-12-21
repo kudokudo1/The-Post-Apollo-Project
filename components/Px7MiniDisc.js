@@ -24,6 +24,8 @@ function issue(proof, pixelsPerMm) {
     return Object.freeze({
         kind: proof.kind, codec: proof.codec, format: proof.format, uri: proof.uri, path: proof.path,
         identity: proof.identity, name: proof.name, scale:pixelsPerMm,
+        face: isDataPlay(proof) && typeof proof.face === "string" && proof.face.length < 320000
+            && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+=*$/.test(proof.face) ? proof.face : "",
         width:(isDataPlay(proof) ? dataplayWidthMm : shellWidthMm)*pixelsPerMm,
         height:(isDataPlay(proof) ? dataplayHeightMm : shellHeightMm)*pixelsPerMm
     });

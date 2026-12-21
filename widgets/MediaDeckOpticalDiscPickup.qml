@@ -134,6 +134,7 @@ Item {
             detailed: true
             fileName: pickup.presentedMedia?.name ?? ""
             fileSizeBytes: pickup.presentedMedia?.fileSizeBytes ?? -1
+            coverPng: pickup.presentedMedia?.coverPng ?? ""
         }
         MediaDiscUndersideLip {
             anchors.fill: parent

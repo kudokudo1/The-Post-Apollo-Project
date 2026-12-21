@@ -18,14 +18,15 @@ function formatFor(name) {
 }
 function artworkName(format) {
     if (["mp3","flac","wav","ogg","mp4","bluray"].includes(format)) return format + "-apollo-disc";
-    if (format === "aac") return "aac-apollo-minidisc";
+    if (format === "aac") return "aac-apollo-dataplay-orange";
     if (format === "opus") return "opus-apollo-record";
     return "";
 }
 // The checked-in mini artwork inventory is independent of format support.
 function hasMiniArtwork(name) {
     return ["mp3-apollo-disc","flac-apollo-disc","wav-apollo-disc","ogg-apollo-disc",
-            "mp4-apollo-disc","bluray-apollo-disc","aac-apollo-minidisc","opus-apollo-record"].includes(name);
+            "mp4-apollo-disc","bluray-apollo-disc","aac-apollo-minidisc","opus-apollo-record",
+            "aac-apollo-dataplay-orange","aac-apollo-dataplay-cyan","aac-apollo-dataplay-magenta"].includes(name);
 }
 
 // Unsigned-looking media art isn't a valid file type authority. Only
@@ -71,4 +72,25 @@ function takePrintLabel(number) {
 // Mechanical media types; custody and source authorization stay with the owner.
 function isBlankDiscKind(kind) {
     return kind === "mini-cdr" || kind === "data-cdr" || kind === "voice-o-graph"
+}
+
+// SVG print windows, not decoder or playback policy. Preserve the existing
+// material rim/hub: the face uses an annulus, vinyl only the inner label.
+function discCoverMask(format, detailed) {
+    if (format === "opus")
+        return {origin:0, view:300, cx:150, cy:148, outer:69.7, hx:150, hy:151, inner:9.35};
+    if (format === "wav")
+        return {origin:detailed ? 23.5 : 3.5, view:detailed ? 81 : 121,
+                cx:64, cy:64, outer:37.8, hx:64, hy:64, inner:11.15};
+    if (["mp3","flac","ogg","mp4","bluray"].includes(format))
+        return {origin:3.5, view:121, cx:64, cy:64, outer:format === "ogg" ? 56.4 : 57.7,
+                hx:64, hy:64, inner:11.15};
+    return null; // DataPlay/MiniDisc have their own inner shell paint.
+}
+
+function coverPngUrl(encoded) {
+    if (typeof encoded !== "string" || encoded.length < 32 || encoded.length > 262144
+            || encoded.length % 4 !== 0 || !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(encoded))
+        return "";
+    return "data:image/png;base64," + encoded;
 }

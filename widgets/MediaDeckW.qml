@@ -52,7 +52,20 @@ PanelWindow {
             && (!disc.epoch || (opticalMpd.ownerStamp(opticalMpd.snapshot)?.epoch===disc.epoch
                 && opticalMpd.routeKey===disc.route));
     }
-    function setOutSelectedOpticalCatalog() {
+    Process {
+        id: selectedCatalogCover
+        property var pendingRef: null
+        stdout: StdioCollector { id: selectedCatalogCoverText }
+        onExited: code => {
+            const request = pendingRef;
+            pendingRef = null;
+            if (!request) return;
+            let cover = "";
+            try { if (code === 0) cover = JSON.parse(selectedCatalogCoverText.text)?.coverPng || ""; } catch (_) {}
+            deck.setOutSelectedOpticalCatalog(request, cover);
+        }
+    }
+    function setOutSelectedOpticalCatalog(request = null, coverPng = "") {
         const candidate=opticalLibraryDisc, mouth=opticalCartridgeMouth();
         if (!candidate || !mouth || opticalCartridgePacket || opticalCartridgeCdHover
                 || bayCassettePreview?.which==="OPTICAL" || bayCassetteAdmission?.target?.which==="OPTICAL"
@@ -80,8 +93,22 @@ PanelWindow {
         }
         const art=MediaFormats.artworkName(MediaFormats.formatFor(candidate.name));
         if (!art) return false;
+        if (!request) {
+            if (selectedCatalogCover.running) return false;
+            selectedCatalogCover.pendingRef={id:candidate.ref.id, folder:candidate.folder,
+                epoch:candidate.catalogEpoch, output:screen};
+            selectedCatalogCover.exec(["/usr/bin/python3","-B",
+                Quickshell.shellPath("scripts/media/hifi_catalog_cover.py"), candidate.folder,candidate.ref.id]);
+            browserStatus="PREPARING SELECTED DISC";
+            return true;
+        }
+        if (candidate.ref.id!==request.id || candidate.folder!==request.folder
+                || candidate.catalogEpoch!==request.epoch || screen!==request.output) {
+            if (browserStatus==="PREPARING SELECTED DISC") browserStatus="SELECTION CHANGED / DISC NOT SET OUT";
+            return false;
+        }
         const exact=Object.freeze(Object.assign({},candidate,{
-            ref:Object.freeze({source:candidate.ref.source,kind:candidate.ref.kind,id:candidate.ref.id}),
+            coverPng, ref:Object.freeze({source:candidate.ref.source,kind:candidate.ref.kind,id:candidate.ref.id}),
             kind:"library",diameter:d,caption:candidate.title || candidate.name,
             artwork:Qt.resolvedUrl("../assets/media/"+art+".svg")
         }));
@@ -4307,7 +4334,7 @@ PanelWindow {
             awaitingParkedLibrary=disc;
             opticalDiscPickup.awaitingSeat=true;
         }
-        if (!opticalTransport.seatTrack(disc.ref,disc.title,disc.queueId ?? "")) {
+        if (!opticalTransport.seatTrack(disc.ref,disc.title,disc.queueId ?? "",disc.coverPng ?? "")) {
             if (source) {
                 awaitingParkedLibrary=null;
                 opticalDiscPickup.awaitingSeat=prior;
@@ -4432,7 +4459,7 @@ PanelWindow {
             const y = Math.max(4, Math.min(screen.height-d-4,
                 spaceAboveShelf ? request.top-d-12 : request.top+20));
             const placed = ejectedOpticalDisc.launchOptical(Object.freeze({kind:"dvd",
-                name:media.name, fileSizeBytes:media.fileSizeBytes, video:Object.freeze(media)}),
+                name:media.name, fileSizeBytes:media.fileSizeBytes, coverPng:media.coverPng, video:Object.freeze(media)}),
                 {output:screen, diameter:d, fromX:x, toX:x, y:y});
             request.finish(placed,placed ? "DRAG DVD TO OPTICAL" : "DVD COULD NOT BE SET OUT");
         }
@@ -4611,9 +4638,9 @@ PanelWindow {
         }
         const disc = opticalBlankDisc || opticalTakePort.media ? current
             : tinyVideo.selected ? Object.freeze({kind:"dvd", name:current.name,
-                fileSizeBytes:current.fileSizeBytes, video:current})
+                fileSizeBytes:current.fileSizeBytes, coverPng:current.coverPng, video:current})
             : Object.freeze({kind:"library", name:current.ref.id, title:current.title,
-                ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId,
+                ref:current.ref, route:current.route, epoch:current.epoch, queueId:current.queueId, coverPng:current.coverPng,
                 folder:managedOptical.musicFolder});
         opticalEjectStage = {current, disc, lift, position:{output:screen, diameter:d,
             fromX:origin.x-d/2,toX,y}, expires:Date.now()+650};
@@ -11799,6 +11826,8 @@ PanelWindow {
                             detailed: true
                             fileName: tinyVideo.media?.name ?? opticalTransport.seat?.ref.id ?? ""
                             fileSizeBytes: tinyVideo.media?.fileSizeBytes ?? -1
+                            coverPng: tinyVideo.selected ? tinyVideo.media?.coverPng ?? ""
+                                : opticalTransport.seat?.coverPng ?? ""
                         }
                     }
                     plastic: deck.housingMaterial.base

@@ -270,6 +270,7 @@ PanelWindow {
                         : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
                 }
                 Image {
+                    id: stockFace
                     objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
                     readonly property int printPixels: ["data-cdr","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
                     visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
@@ -282,12 +283,28 @@ PanelWindow {
                     smooth: true
                     mipmap: true
                 }
+                Loader {
+                    readonly property var discMask: layer.disc?.kind === "library"
+                        ? MediaFormats.discCoverMask(MediaFormats.formatFor(layer.disc.name),true) : null
+                    readonly property string coverPng: layer.disc?.coverPng ?? ""
+                    id: stockCover
+                    active: stockFace.visible && stockFace.status === Image.Ready && !!discMask
+                        && !!MediaFormats.coverPngUrl(coverPng)
+                    anchors.centerIn: stockFace
+                    width: stockFace.paintedWidth
+                    height: stockFace.paintedHeight
+                    sourceComponent: MediaDiscCoverPrint {
+                        discMask: stockCover.discMask
+                        coverPng: stockCover.coverPng
+                    }
+                }
                 MediaFormatIcon {
                     anchors.fill: parent
                     visible: !!layer.disc?.name && !layer.disc?.artwork
                     detailed: true
                     fileName: layer.disc?.name ?? ""
                     fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
+                    coverPng: layer.disc?.coverPng ?? ""
                 }
                 MediaDeckRecordedDiscFace {
                     anchors.fill: parent

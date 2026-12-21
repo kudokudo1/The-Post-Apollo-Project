@@ -3174,26 +3174,73 @@ PanelWindow {
     readonly property real keyboardSpan: keyboardUnionRight - keyboardUnionLeft
     readonly property real keyboardNormalTop: reservedReceiverChassisHeight + castTop + 1
     readonly property real keyboardUsableBottom: shadowOutputHeight - dragScreenTop - 4
-    readonly property real keyboardFullDepth: keyboardSpan / keyboardAspect
-    readonly property real keyboardEjectClearTop: rightSidePanelCanOpen ? Math.max(keyboardNormalTop,
-        reservedReceiverChassisHeight + castTop - contentInset + Math.max(
-            Math.ceil(rightSidePanelWidth * .8) + 26, Math.ceil(px7Cassette.tapeHeight) + 14))
+    // Reserve the painted hanging speaker and the complete travel of a
+    // real available cassette. An empty bay isn't a full record-depth hole.
+    readonly property real keyboardEjectClearTop: rightSidePanelCanOpen ? Math.max(
+        keyboardNormalTop + Math.ceil(speakerModuleHeight) + 12,
+        recorderFullTapeRoom && !px7Cassette.transferred
+            ? Math.ceil(px7Cassette.y + px7Cassette.height) + 8 : 0,
+        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y + px7MiniDisc.height) + 8 : 0)
         : keyboardNormalTop
-    readonly property bool keyboardCanSpan: keyboardEjectClearTop + keyboardTab.height + keyboardFullDepth <= keyboardUsableBottom
-    readonly property real keyboardTop: keyboardCanSpan ? keyboardEjectClearTop : keyboardNormalTop
-    readonly property real keyboardCenteredLimit: rightSidePanelCanOpen
-        ? Math.max(0, keyboardSpan - 2 * (Math.ceil(Math.max(rightSidePanelWidth * .9,
-            recorderTapeLeft + px7Cassette.tapeWidth)) + 6)) : keyboardSpan
-    readonly property real keyboardInstrumentWidth: keyboardCanSpan ? keyboardSpan : Math.max(0,
+    // Same future mount, whether the upper sidecars happen to be open today.
+    // PX-1 begins under PX-7 and may extend inward. Its lever clearance is
+    // reserved separately from the PX-2 body under the mixer.
+    property bool px2Open: false
+    readonly property bool keyboardDirectLaneRoom: (keyboardUsableBottom - keyboardEjectClearTop
+        - keyboardTab.height) * keyboardAspect >= 400
+    readonly property real px2MountLeft: keyboardDeckSeat - deckSurfaceOrigin + panelWidth + sideMixerGap
+    readonly property real px2LaneInset: keyboardCanStaggerFull ? 0 : Math.min(
+        Math.max(0, keyboardMixerWidth - 168), Math.max(0, Math.ceil(
+            keyboardUnionLeft + (keyboardDirectLaneRoom ? 400 : keyboardReservedExitWidth + 400)
+                * 878 / 840 + 13 - px2MountLeft)))
+    readonly property real px2PanelLeft: px2MountLeft + px2LaneInset
+    readonly property real px2PanelWidth: Math.min(Math.max(168, keyboardMixerWidth - px2LaneInset), 242,
+        Math.max(0, keyboardRightRoom - sideMixerGap - px2LaneInset))
+    readonly property real px2PanelHeight: 113
+    readonly property real px2NearTop: keyboardNormalTop + Math.ceil(speakerModuleHeight) + 22
+    // Stagger vertically when PX-7's eject clearance already puts PX-1
+    // lower. This preserves the original wide piano-key scale.
+    readonly property bool px2Staggered: px2NearTop + px2Tab.height + px2PanelHeight + 8 <= keyboardEjectClearTop
+    readonly property bool px2Fits: menuOpen && keyboardMixerWidth >= 116 && px2PanelWidth >= 144
+        && (px2Staggered ? px2NearTop : keyboardEjectClearTop)
+            + px2Tab.height + px2PanelHeight <= keyboardUsableBottom
+    readonly property bool px2Showing: px2BodyFits && px2Open
+    onPx2FitsChanged: if (!px2Fits) px2Open = false
+    readonly property real keyboardLeftLane: Math.max(0, px2PanelLeft - keyboardUnionLeft - 13) * 840 / 878
+    readonly property bool keyboardCanStaggerFull: px2Staggered
+        && keyboardEjectClearTop + keyboardTab.height + keyboardSpan / keyboardAspect <= keyboardUsableBottom
+    readonly property bool keyboardSeparateLane: px2Fits && !keyboardCanStaggerFull && keyboardLeftLane >= 400
+    readonly property real keyboardFitSpan: keyboardSeparateLane ? keyboardLeftLane : keyboardSpan
+    readonly property real keyboardSeatWidth: Math.min(keyboardFitSpan,
+        Math.max(0, (keyboardUsableBottom - keyboardEjectClearTop - keyboardTab.height) * keyboardAspect))
+    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= 400
+    readonly property real keyboardTop: keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop
+    readonly property real keyboardReservedExitWidth: rightSidePanelCanOpen
+        ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderTapeLeft + px7Cassette.tapeWidth)) + 6 : 0
+    readonly property real keyboardCenteredLimit: Math.max(0, keyboardFitSpan
+        - (keyboardSeparateLane ? 1 : 2) * keyboardReservedExitWidth)
+    readonly property real keyboardInstrumentWidth: keyboardDirectSeat ? keyboardSeatWidth : Math.max(0,
         Math.min(keyboardCenteredLimit, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
     readonly property real keyboardInstrumentHeight: keyboardInstrumentWidth / keyboardAspect
-    readonly property real keyboardInstrumentLeft: keyboardUnionLeft + (keyboardSpan - keyboardInstrumentWidth) / 2
+    readonly property real keyboardInstrumentLeft: keyboardDirectSeat ? keyboardUnionLeft
+        : keyboardUnionLeft + (keyboardSeparateLane ? keyboardReservedExitWidth
+            : (keyboardFitSpan - keyboardInstrumentWidth) / 2)
+    // If the playably sized keybed occupies the right lane on a narrow
+    // screen, stack the new panel below it rather than covering either.
+    readonly property real px2Top: (keyboardCanStaggerFull || keyboardSeparateLane) ? px2NearTop
+        : keyboardShowing && !keyboardSeparateLane
+            ? Math.max(keyboardEjectClearTop, keyboardTop + keyboardTab.height + keyboardInstrumentHeight + 8)
+            : keyboardEjectClearTop
+    readonly property bool px2BodyFits: px2Fits && px2Top + px2Tab.height + px2PanelHeight <= keyboardUsableBottom
+    onPx2BodyFitsChanged: if (!px2BodyFits) px2Open = false
     readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
     readonly property bool keyboardShowing: keyboardPreviewFits && keyboardPreviewOpen
     onKeyboardPreviewFitsChanged: if (!keyboardPreviewFits) keyboardPreviewOpen = false
-    implicitWidth: Math.max(normalSurfaceWidth, keyboardShowing ? Math.max(keyboardUnionRight,
+    implicitWidth: Math.max(normalSurfaceWidth, px2BodyFits ? px2PanelLeft + px2PanelWidth : 0,
+        keyboardShowing ? Math.max(keyboardUnionRight,
         Math.ceil(keyboardInstrumentLeft + keyboardInstrumentWidth + (keyboardPreview.item?.sideTabOverhang ?? 0))) : 0)
-    implicitHeight: Math.max(normalSurfaceHeight, keyboardPreviewFits ? keyboardTop + keyboardTab.height
+    implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2Top + px2Tab.height
+        + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? keyboardTop + keyboardTab.height
         + (keyboardShowing ? keyboardInstrumentHeight : 0) : 0)
     mask: Region {
         x: deck.framePaintLeft
@@ -3209,6 +3256,19 @@ PanelWindow {
             x: Math.floor(origin.x); y: Math.floor(origin.y)
             width: deck.menuOpen ? Math.ceil(cap.width) : 0
             height: deck.menuOpen ? Math.ceil(cap.height) : 0
+            intersection: Intersection.Combine
+        }
+
+        Region {
+            x: px2Tab.x; y: px2Tab.y
+            width: px2Tab.enabled ? px2Tab.width : 0
+            height: px2Tab.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: px2Panel.x; y: px2Panel.y
+            width: deck.px2Showing ? px2Panel.width : 0
+            height: px2Panel.height
             intersection: Intersection.Combine
         }
 
@@ -12792,8 +12852,10 @@ PanelWindow {
         id: keyboardTab
         objectName: "mediaDeckKeyboardTab"
         z: deckFrame.z - .1
-        x: Math.round(deckFrame.x + (deckFrame.width - width) / 2)
-        y: deckFrame.y + deckFrame.height
+        x: Math.round(deck.keyboardUnionLeft
+            + (Math.min(deck.keyboardInstrumentWidth, deck.rightSidePanelCanOpen
+                ? deck.rightSidePanelWidth : deck.keyboardInstrumentWidth) - width) / 2)
+        y: deck.keyboardTop
         width: 73
         height: 17
         visible: deck.keyboardPreviewFits
@@ -12825,6 +12887,60 @@ PanelWindow {
             }
         }
     }
+    MouseArea {
+        id: px2Tab
+        objectName: "mediaDeckPx2Tab"
+        z: deckFrame.z - .1
+        x: Math.round(deck.px2PanelLeft + (deck.px2PanelWidth - width) / 2)
+        y: deck.px2Top
+        width: 60; height: 17
+        visible: deck.px2BodyFits
+        enabled: visible && !plugDragLayer.owner
+        hoverEnabled: enabled
+        readonly property bool capInset: pressed || deck.px2Showing
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        activeFocusOnTab: enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: deck.px2Showing ? "Tuck PX-2 sequencer controls" : "Open PX-2 sequencer controls"
+        function toggle() { if (enabled) deck.px2Open = !deck.px2Open; }
+        Accessible.onPressAction: toggle()
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) toggle(); }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) toggle(); }
+        onClicked: toggle()
+        GohuText {
+            anchors.centerIn: parent
+            z: 1
+            text: "PX-2"
+            font.pixelSize: 8
+            color: px2Tab.capInset ? Colors.magenta : Colors.cyan
+        }
+        Item {
+            width: px2Tab.height + 4
+            height: px2Tab.width
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -2
+            rotation: -90
+            SidecarOpenerCap {
+                opener: px2Tab
+                faceId: "mediaDeckPx2Opener"
+                overhang: px2Tab.height
+                latched: deck.px2Showing
+                bottomMounted: true
+            }
+        }
+    }
+    // Keep only mode and track selection here. No sequencer recurrence,
+    // audio leases, patch sockets or linked control behavior are implied.
+    MediaDeckPx2Preview {
+        id: px2Panel
+        material: deck.housingMaterial
+        z: 13
+        visible: deck.px2Showing
+        enabled: visible
+        x: deck.px2PanelLeft; y: deck.px2Top + px2Tab.height
+        width: Math.max(0, deck.px2PanelWidth); height: deck.px2PanelHeight
+    }
     // Turn the existing brushed slide-guide finish vertically. Both rail
     // roots are on the Hi-Fi chassis; PX-6 does not own a keyboard mount.
     component KeyboardGuide: Rectangle {
@@ -12850,10 +12966,8 @@ PanelWindow {
         readonly property real bedRight: deck.keyboardInstrumentLeft + deck.keyboardInstrumentWidth
         readonly property int groupWidth: deck.nativeDockGuideProfile.main + deck.nativeDockGuideProfile.gap
             + deck.nativeDockGuideProfile.companion
-        readonly property real inwardInset: Math.max(62, Math.round(deckFrame.width * .17))
-        readonly property real leftMount: Math.max(deckFrame.x + inwardInset, deck.keyboardInstrumentLeft + 10)
-        readonly property real rightMount: Math.min(deckFrame.x + deckFrame.width - inwardInset - groupWidth,
-            bedRight - groupWidth - 10)
+        readonly property real leftMount: deck.keyboardInstrumentLeft + 10
+        readonly property real rightMount: Math.min(leftMount + 52, bedRight - groupWidth - 10)
         Repeater {
             model: 4
             delegate: KeyboardGuide {

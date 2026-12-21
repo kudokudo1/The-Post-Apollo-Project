@@ -10823,6 +10823,30 @@ PanelWindow {
                         else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry);
                     }
                 }
+                // Keep the same short-middle gesture reachable over the
+                // well with the cover up, too. On compact layouts the
+                // projected latch lands in a shallow strip by the top edge.
+                MouseArea {
+                    id: raisedDomeClose
+                    objectName: "mediaDeckRecorderRaisedDomeClose"
+                    anchors.fill: parent
+                    enabled: takeMenu.lidRaised && takeMenu.glassSettled && !takeMenu.closeStackPending
+                        && !takeMenu.tapeReelBusy()
+                    acceptedButtons: Qt.MiddleButton
+                    property point down
+                    property bool moved: false
+                    containmentMask: QtObject {
+                        function contains(point: point): bool {
+                            return Math.hypot(point.x-raisedDomeClose.width/2,
+                                point.y-raisedDomeClose.height/2) <= takeReel.wellRadius;
+                        }
+                    }
+                    onPressed: mouse => { down=Qt.point(mouse.x,mouse.y); moved=false; }
+                    onPositionChanged: mouse => {
+                        if (pressed && Math.hypot(mouse.x-down.x,mouse.y-down.y)>5) moved=true;
+                    }
+                    onClicked: if (!moved && enabled) takeMenu.toggleLidFromCap()
+                }
                 MouseArea {
                     id: frontDisc
                     objectName: "mediaDeckRecorderFrontDisc"

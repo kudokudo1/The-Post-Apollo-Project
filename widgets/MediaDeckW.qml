@@ -1,5 +1,6 @@
 import "MediaDeckTrayRhythm.js" as TrayRhythm
 import "../components/Px7FormatExamples.js" as Px7Examples
+import "../components/Px9NumericEntry.js" as Px9Numeric
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
 import "MediaDeckConnectedRail.js" as ConnectedRail
@@ -13770,6 +13771,32 @@ PanelWindow {
                 readonly property bool chassisLit: chassisPressed || chassisHovered
                 readonly property color chassisInk: chassisPressed ? Colors.magenta
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
+                readonly property bool faceMediaBusy: !!deck.opticalEjectStage || !!deck.opticalAudioIntent
+                    || opticalDiscPickup.landing || !opticalControlsReady
+                function faceIntent(action) {
+                    if (faceMediaBusy || deck.opticalBlankDisc) return null;
+                    if (opticalTakePort.media)
+                        return opticalTakePort.canRun(action) ? opticalTakePort.media : null;
+                    if (tinyVideo.selected)
+                        return (action==="rewind5" || action==="forward5"
+                            ? !!tinyVideo.scrubTicket && tinyVideo.scrubDuration>0 : tinyVideo.canRun(action))
+                            ? tinyVideo.media : null;
+                    return opticalTransport.canRun(action) ? opticalTransport.seat : null;
+                }
+                function runFaceIntent(action, exact) {
+                    if (!exact || exact!==faceIntent(action)) return false;
+                    if (exact===opticalTakePort.media) return opticalTakePort.invoke(action);
+                    if (tinyVideo.selected && exact===tinyVideo.media) {
+                        if (action==="rewind5" || action==="forward5") {
+                            const delta=action==="rewind5" ? -5000 : 5000;
+                            const fraction=(tinyVideo.scrubPosition+delta)/tinyVideo.scrubDuration;
+                            return tinyVideo.seekOwnedDvd(tinyVideo.scrubTicket,
+                                Math.max(0,Math.min(1,fraction)));
+                        }
+                        return tinyVideo.run(action);
+                    }
+                    return opticalTransport.run(action);
+                }
                 HoverHandler {
                     id: opticalFaceHover
                     enabled: opticalHousing.opticalControlsReady
@@ -13820,6 +13847,20 @@ PanelWindow {
                     recess: opticalEngraving.recess
                     highlight: opticalEngraving.highlight
                     pixelSize: 14
+                }
+                MediaDeckOpticalNumpad {
+                    id: opticalFaceNumpad
+                    mounted: true
+                    readonly property var lane: Px9Numeric.mountedLane(opticalHousing.width,
+                        opticalHousing.height-34,opticalSpindle.pickupLowerEdge,
+                        opticalSpindle.x+opticalSpindle.spindleCenter.x,
+                        opticalSpindle.y+opticalSpindle.spindleCenter.y,
+                        opticalSpindle.fullDiameter,opticalSpindle.fullDiameter*1.27)
+                    visible: opticalHousing.opticalControlsReady && lane.fits
+                    enabled: visible
+                    x: lane.x ?? 0; y: lane.y ?? 0
+                    width: lane.width ?? 0; height: lane.height ?? 0
+                    onVisibleChanged: if (!visible) { digits=""; feedback=""; }
                 }
                 MediaDeckOpticalSpindle {
                     id: opticalSpindle
@@ -13960,10 +14001,14 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 Row {
+                    id: opticalFaceKeys
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
                     height: 22; spacing: 6
+                    readonly property real existingWidth: opticalUsbInbox.receipt ? 143 : 44
+                    readonly property int faceKeyCount: width-existingWidth >= 126 ? 4
+                        : width-existingWidth >= 74 ? 2 : 0
                     GohuText {
-                        width: Math.max(0, parent.width - (opticalUsbInbox.receipt ? 143 : 44))
+                        width: Math.max(0, parent.width - opticalFaceKeys.existingWidth - 26*opticalFaceKeys.faceKeyCount)
                         height: parent.height
                         text: opticalUsbInbox.receipt ? opticalUsbInbox.notice + " / " + opticalUsbInbox.receipt.name
                             + " / " + opticalUsbInbox.receipt.bytes + " B" : opticalUsbInbox.notice
@@ -13988,6 +14033,30 @@ PanelWindow {
                         contentPadding: 2; labelPixelSize: 8
                         Accessible.name: "Remove the private received USB-C copy"
                         onTriggered: opticalUsbInbox.clear()
+                    }
+                    Repeater {
+                        model: opticalFaceKeys.faceKeyCount===4 ? ["rewind5","toggle","stop","forward5"]
+                            : opticalFaceKeys.faceKeyCount===2 ? ["toggle","stop"] : []
+                        PlaybackTransportKey {
+                            required property string modelData
+                            readonly property string action: modelData==="toggle"
+                                ? (opticalHousing.faceIntent("pause") ? "pause" : "play") : modelData
+                            readonly property var receipt: opticalHousing.faceIntent(action)
+                            objectName: "mediaDeckOpticalFaceKey_" + modelData
+                            readonly property string name: action==="rewind5" ? "Jog back 5 seconds"
+                                : action==="forward5" ? "Jog forward 5 seconds"
+                                : action==="pause" ? "Pause" : action==="play" ? "Play" : "Stop"
+                            accessibleLabel: "PX-9 " + name
+                            symbol: action==="rewind5" ? "rewind" : action==="forward5" ? "forward" : action
+                            width: 20; height: opticalFaceKeys.height
+                            compactMaterial: deck.plasticMaterial
+                            compactSmallGlyph: true
+                            enabled: !!receipt
+                            available: enabled
+                            pinActivation: true
+                            activationContext: receipt ? Object.freeze({exact:receipt,action}) : null
+                            onContextTriggered: ctx => opticalHousing.runFaceIntent(ctx.action,ctx.exact)
+                        }
                     }
                     ActionButton {
                         id: opticalDvdKey

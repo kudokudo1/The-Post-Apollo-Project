@@ -111,6 +111,7 @@ Item {
             chassisWidth - rightClearance - fullDiameter / 2)) - x,
         Math.max(fullDiameter / 2, Math.min(chassisHeight - y - bottomControlKeepout - fullDiameter / 2,
             chassisHeight * .35 - y)))
+    readonly property real pickupLowerEdge: y + mechanism.y + mechanism.height
     readonly property rect seatedDiscRect: discRectFor(discKind, portableDiameter)
     visible: fullDiameter >= 40
 

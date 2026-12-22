@@ -31,3 +31,52 @@ assert.equal(fixedLane(289,260).width,42);
 assert.equal(fixedLane(289,260).fits,false);
 assert.equal(fixedLane(310,260).fits,true);
 console.log("PASS fixed largest-media keepout: 23px compact, 42px standard, wider chassis fit");
+
+const layout=vm.runInNewContext(read("components/Px9NumericEntry.js")+"\n(mountedLane)");
+let mounted=0;
+for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4) {
+    const d=Math.floor(Math.min(195,w*.675,h-64));
+    const cx=Math.max(w*.64,Math.min(w*.69,w-Math.max(4,w*.03)-d/2));
+    const cy=30+Math.max(d/2,Math.min(h-64-d/2,h*.35-30));
+    const box=layout(w,h-34,cy+d*.145,cx,cy,d,d*1.27);
+    if(!box.fits) continue;
+    mounted++;
+    const closest=(b,r)=>Math.hypot(cx-Math.max(b[0],Math.min(cx,b[2])),
+        cy-Math.max(b[1],Math.min(cy,b[3])))<r;
+    const top=box.y+4, capW=(box.width-12)/3, capH=(box.height-24)/4;
+    assert.ok(box.y>cy+d*.145);
+    assert.ok(box.y+box.height<=h-34);
+    assert.ok(!closest([box.x,box.y,box.x+box.width,box.y+box.height],d/2));
+    for(let i=0;i<12;i++){
+        const x=box.x+4+(i%3)*(capW+2),y=top+Math.floor(i/3)*(capH+2);
+        if(i!==2) assert.ok(!closest([x,y,x+capW,y+capH],d*.635),`${w},${h},${i}`);
+        else {
+            assert.ok(!closest([x,y,x+capW*.75,y+capH],d*.635));
+            assert.ok(!closest([x,y+capH*.25,x+capW,y+capH],d*.635));
+        }
+    }
+}
+assert.ok(mounted>1500);
+console.log("PASS mounted circle clearance, at most 9 corner, all other caps clear");
+
+const deck=read("widgets/MediaDeckW.qml");
+const faceActions=deck.slice(deck.indexOf("                function faceIntent("),deck.indexOf("                HoverHandler {\n                    id: opticalFaceHover"));
+const r={deck:{opticalBlankDisc:null},faceMediaBusy:false, opticalTakePort:{media:null,
+    canRun:()=>true,invoke:(action)=>r.track.push("take:"+action)},
+    tinyVideo:{selected:false,media:null,canRun:()=>true,scrubTicket:"exact",scrubPosition:1000,scrubDuration:12500,
+      run:(action)=>r.track.push("video:"+action),seekOwnedDvd:(id,f)=>r.track.push([id,f])},
+    opticalTransport:{seat:null,canRun:()=>true, run:(action)=>r.track.push("library:"+action)},track:[]};
+vm.createContext(r);vm.runInContext(faceActions,r);
+assert.equal(r.runFaceIntent("play",{}),false);
+r.opticalTransport.seat={id:"owned"};
+r.runFaceIntent("play",r.opticalTransport.seat);
+r.tinyVideo.selected=true;
+r.tinyVideo.media={id:"DVD"};
+assert.equal(r.runFaceIntent("play",r.opticalTransport.seat),false);
+r.runFaceIntent("pause",r.tinyVideo.media);
+r.runFaceIntent("rewind5",r.tinyVideo.media);
+r.runFaceIntent("forward5",r.tinyVideo.media);
+r.faceMediaBusy=true;
+assert.equal(r.runFaceIntent("stop",r.tinyVideo.media),false);
+assert.deepEqual(JSON.parse(JSON.stringify(r.track)),["library:play","video:pause",["exact",0],["exact",.48]]);
+console.log("PASS optical face transports use only the exact seized receipt and ignore busy/replaced media");

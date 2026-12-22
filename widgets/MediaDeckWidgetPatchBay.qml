@@ -9,7 +9,8 @@ import "MediaDeckCordGeometry.js" as Cord
 PanelWindow {
     id: bay
     property bool detachedMicrophone: false
-    readonly property bool detachedHardware: detachedMicrophone
+    property bool detachedSpeaker: false
+    readonly property bool detachedHardware: detachedMicrophone || detachedSpeaker
     property bool inlineSwitchEnabled: true
     property point detachedA: Qt.point(0, 0)
     required property string widgetId
@@ -188,7 +189,7 @@ PanelWindow {
         y: bay.outFacesDown ? bay.outBottom + width / 2 - 1 - height / 2 : bay.outY - height / 2
         rotation: bay.outFacesDown ? -90 : 0
         transform: Scale { origin.x: outCollar.width / 2; xScale: bay.outFacesDown ? 1 : bay.outSide }
-        visible: bay.shown && !bay.detachedMicrophone
+        visible: bay.shown && !bay.detachedHardware
         Accessible.role: Accessible.Graphic
         Accessible.name: bay.widgetId + " OUT, visual only"
     }
@@ -277,18 +278,18 @@ PanelWindow {
         fallbackSeat: bay.detachedMicrophone ? bay.detachedA : bay.lipAt(bay.micY)
         fallbackAngle: bay.detachedMicrophone ? 0 : -90 * bay.side
         microphone: true
-        available: true
+        available: !bay.detachedSpeaker
         Accessible.name: bay.widgetId + " detachable microphone, visual only"
     }
     PatchHead {
         id: localSpeaker
         objectName: bay.widgetId + "PatchOutputGrip"
         plugId: bay.widgetId + ":speaker"
-        homeRow: outSocket.row
-        fallbackSeat: bay.outLip
-        fallbackAngle: bay.outAngle
+        homeRow: bay.detachedSpeaker ? null : outSocket.row
+        fallbackSeat: bay.detachedSpeaker ? bay.detachedA : bay.outLip
+        fallbackAngle: bay.detachedSpeaker ? 0 : bay.outAngle
         speaker: true
-        available: bay.speakerOutput
+        available: bay.speakerOutput || bay.detachedSpeaker
         Accessible.name: bay.widgetId + " detachable speaker, visual only"
     }
 

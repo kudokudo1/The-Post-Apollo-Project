@@ -126,9 +126,14 @@ Scope {
     }
     Variants {
         model: workspace.units.filter(unit => unit.type === "speaker")
-        ApolloSongLooseGear {
+        MediaDeckWidgetPatchBay {
             required property var modelData
-            unit: modelData
+            widgetId: modelData.id
+            sourceScreen: modelData.screen
+            hostVisible: true
+            face: Qt.rect(0, 0, 0, 0)
+            detachedSpeaker: true
+            detachedA: Qt.point(modelData.position.x + speakerWidth / 2, modelData.position.y + 7)
             deckWindow: workspace.deck
         }
     }

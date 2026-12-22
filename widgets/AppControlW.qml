@@ -12237,6 +12237,24 @@ AppControlPanel {
         Accessible.name: "Empress OUT, visual audio patch"
     }
 
+    // Physical Empress output bank only. Keep the existing 3.5 mm
+    // audio lease independent; no RCA channel carries media.
+    readonly property var rcaPatchPorts: empressRcaOut.patchPorts
+    MediaDeckExternalRcaBank {
+        id: empressRcaOut
+        objectName: "appControlEmpressRcaOut"
+        hostId: "app-control:empress-out"
+        portRole: "out"
+        outputScreen: appControlWindow.screen
+        exposed: empressOutCollar.visible && x + width <= appControlWindow.width
+            && y >= detailPane.y + 12 && y + height + 10 <= empressOutCollar.y
+        wall: detailPane.x + detailPane.width
+        railTop: Math.floor(empressOutCollar.y - height - 12)
+        windowOrigin: Qt.point(appControlWindow.margins.left,
+            appControlWindow.margins.top + appControlWindow.usbCPatchTopReservation)
+        z: 2
+    }
+
     // ============================================================
     // MODE RAIL
     // ============================================================

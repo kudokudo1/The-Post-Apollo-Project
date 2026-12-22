@@ -41,6 +41,68 @@ class GalleryM2Tests(unittest.TestCase):
         path.write_bytes(contents)
         return path
 
+    def test_configured_pictures_and_legacy_screenshots_share_one_gallery(self):
+        custom = self.user_home / "My Pictures"
+        custom.mkdir()
+        config = self.base / "config"
+        config.mkdir()
+        (config / "user-dirs.dirs").write_text('XDG_PICTURES_DIR="$HOME/My Pictures"\n')
+        new_keyboard = self.image("My Pictures/Screenshots/Screen from 2026.png")
+        legacy_keyboard = self.image("Pictures/20261221_115400_grim.png")
+        old_camera = self.image("Pictures/Screenshots/Post-Apollo/post-apollo_all_legacy.png")
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}):
+            def fake_grim(argv, **kwargs):
+                self.assertTrue(Path(argv[-1]).name.startswith(".capture-"))
+                Path(argv[-1]).write_bytes(b"test capture")
+                self.assertEqual(camera.gallery(media_filter="screenshots")["total"], 3)
+                return Mock(returncode=0)
+            with patch.object(camera.shutil, "which", return_value="/fake/grim"), \
+                     patch.object(camera.subprocess, "run", side_effect=fake_grim):
+                receipt = camera.capture("all")
+            self.assertTrue(receipt["ok"], receipt)
+            path = Path(receipt["path"])
+            self.assertEqual(path.parent, custom / "Screenshots" / "Post-Apollo")
+            self.assertEqual(path.read_bytes(), b"test capture")
+            self.assertEqual(set(x["path"] for x in camera.gallery(media_filter="screenshots")["files"]),
+                             {str(new_keyboard), str(legacy_keyboard), str(old_camera), str(path)})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_xdg_config_does_not_expand_private_or_untrusted_directories(self):
+        config = self.base / "config"
+        config.mkdir()
+        external = self.base / "outside"
+        external.mkdir()
+        (self.user_home / "PublicLink").symlink_to(external, target_is_directory=True)
+        (self.user_home / ".private").mkdir()
+        config_file = config / "user-dirs.dirs"
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config)}):
+            for value in [str(external), "$HOME", "$HOME/.private", "$HOME/PublicLink",
+                          "$HOME/../outside", "$(command)", "`command`"]:
+                config_file.write_text(f'XDG_PICTURES_DIR="{value}"\n')
+                self.assertEqual(camera.picture_directory(), self.user_home / "Pictures")
+
+    def test_screenshot_roots_precede_busy_general_media(self):
+        shot = self.image("Pictures/Screenshots/Screenshot_just_now.png")
+        widget = self.image("Pictures/Screenshots/Post-Apollo/post-apollo_region.png")
+        for n in range(10):
+            self.image(f"Videos/Post-Apollo/other{n}.mp4")
+            self.image(f"Downloads/other{n}.jpg")
+        with patch.object(camera, "MAX_SCAN_FILES", 4):
+            result = camera.gallery(media_filter="screenshots")
+        self.assertTrue(result["truncated"])
+        self.assertEqual({row["path"] for row in result["files"]}, {str(shot), str(widget)})
+
+    def test_hotkey_notifications_report_committed_path_or_failure_not_cancel(self):
+        with patch.object(camera.shutil, "which", return_value="/bin/notify-send"), \
+                patch.object(camera.subprocess, "run") as run:
+            camera.notify_capture({"ok": False, "error": "REGION_CANCELLED"})
+            run.assert_not_called()
+            camera.notify_capture({"ok": True, "path": "/home/test/Shot (1).png"})
+            self.assertEqual(run.call_args.args[0][-2:],
+                             ["Camera screenshot saved", "/home/test/Shot (1).png"])
+            camera.notify_capture({"ok": False, "error": "GRIM_FAILED"})
+            self.assertEqual(run.call_args.args[0][-1], "GRIM_FAILED")
+
     def test_five_thousand_old_desktop_screenshots_are_pageable(self):
         # Before M2, the first 150 were all the UI could ever see.
         desktop = self.user_home / "Desktop"

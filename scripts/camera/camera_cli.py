@@ -21,6 +21,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -54,8 +55,39 @@ def desktop():
     return home() / "Desktop"
 
 
+def picture_directory():
+    """Read only XDG Pictures configuration; never evaluate shell content.
+
+    Gallery admits explicit directories below HOME, not HOME itself, private
+    trees, symlink ancestors, or external volumes implied by a config file.
+    """
+    default = home() / "Pictures"
+    config_dir = Path(os.environ.get("XDG_CONFIG_HOME") or home() / ".config")
+    if not config_dir.is_absolute():
+        return default
+    path = config_dir / "user-dirs.dirs"
+    try:
+        if path.is_symlink() or not path.is_file():
+            return default
+        with path.open(encoding="utf-8") as stream:
+            config = stream.read(16385)
+    except (OSError, UnicodeError):
+        return default
+    if len(config) > 16384:
+        return default
+    matches = re.findall(r'^XDG_PICTURES_DIR="([^"\\]*)"[ \t]*$', config, re.MULTILINE)
+    if len(matches) != 1:
+        return default
+    value = matches[0]
+    if value.startswith("$HOME/"):
+        value = str(home() / value[len("$HOME/"):])
+    if "$" in value or "`" in value:
+        return default
+    return safe_user_folder(value) or default
+
+
 def pictures():
-    return home() / "Pictures" / "Screenshots" / "Post-Apollo"
+    return screenshots_root() / "Post-Apollo"
 
 
 def video_root():
@@ -71,7 +103,7 @@ def recording_state_path():
 
 
 def screenshots_root():
-    return home() / "Pictures" / "Screenshots"
+    return picture_directory() / "Screenshots"
 
 
 def plan_dir():
@@ -131,8 +163,8 @@ def direct_images(root, source, only_screenshots=False):
     return out
 
 
-def safe_user_folder(raw):
-    """User-requested local folder. Refuse HOME root and symlink traversal."""
+def public_home_path(raw):
+    """Public path below HOME, even if its final directories do not yet exist."""
     candidate = os.path.expanduser(str(raw or "").strip())
     if not candidate or not os.path.isabs(candidate):
         return None
@@ -152,44 +184,68 @@ def safe_user_folder(raw):
         current = current / part
         if current.is_symlink():
             return None
-    return path if path.is_dir() else None
+    return path
+
+
+def safe_user_folder(raw):
+    """User-requested existing local folder; no HOME root or symlinks."""
+    path = public_home_path(raw)
+    return path if path is not None and path.is_dir() else None
 
 
 def gallery_roots(extra_folder=""):
     # Pictures covers legacy nested screenshot folders, while Desktop and
     # Downloads catch screenshots saved before Camera existed. Do not scan
     # the whole home, network mounts or private dotdirectories by default.
+    configured_pictures = picture_directory()
+    screenshot_dir = configured_pictures / "Screenshots"
+    legacy_pictures = home() / "Pictures"
+    legacy_screenshot_dir = legacy_pictures / "Screenshots"
     roots = [
-        (webcam_root(), "webcam"),
-        (video_root(), "recordings"),
-        (pictures(), "camera"),
-        (screenshots_root(), "screenshots"),
-        (home() / "Pictures", "pictures"),
-        (desktop(), "desktop"),
-        (home() / "Downloads", "downloads"),
+        (screenshot_dir / "Post-Apollo", "camera"),
+        (screenshot_dir, "screenshots"),
+        (legacy_screenshot_dir / "Post-Apollo", "camera"),
+        (legacy_screenshot_dir, "screenshots"),
         (home() / "Screenshots", "screenshots"),
     ]
+    roots.extend([
+        (configured_pictures, "pictures"),
+        (legacy_pictures, "pictures"),
+        (webcam_root(), "webcam"),
+        (video_root(), "recordings"),
+        (desktop(), "desktop"),
+        (home() / "Downloads", "downloads"),
+    ])
     if extra_folder:
         custom = safe_user_folder(extra_folder)
         if custom is None:
             return None
-        roots.append((custom, "chosen-folder"))
-    return roots
+        # An explicit non-default folder must not wait behind unrelated media.
+        if custom not in {root for root, _ in roots}:
+            roots.insert(0, (custom, "chosen-folder"))
+    # First label wins, so the same path is never exposed twice.
+    ordered = {}
+    for root, source in roots:
+        ordered.setdefault(root, source)
+    return list(ordered.items())
 
 
-def scan_gallery(extra_folder=""):
+def scan_gallery(extra_folder="", *, screenshots_only=False):
     roots = gallery_roots(extra_folder)
     if roots is None:
         return None, [], True
     by_path = {}
     seen_dirs = set()
-    queue = deque((root, source, 0) for root, source in roots)
+    # Screenshot discovery never traverses Camera's private photo or video
+    # shelves. General Gallery/Trash still use the complete original inventory.
+    queue = deque((root, source, 0) for root, source in roots
+                  if not screenshots_only or source not in ("webcam", "recordings"))
     files_examined = 0
     folders_examined = 0
     truncated = False
     while queue:
         root, source, depth = queue.popleft()
-        if root in seen_dirs or root.is_symlink() or not root.is_dir():
+        if root in seen_dirs or safe_user_folder(str(root)) != root:
             continue
         if folders_examined >= MAX_SCAN_DIRS:
             truncated = True
@@ -227,6 +283,9 @@ def scan_gallery(extra_folder=""):
                         continue
                     shot_dir = (source in ("camera", "screenshots") or
                                 "screenshot" in str(root).lower())
+                    screenshot = bool(shot_dir or is_screenshot_name(entry.name)) and path.suffix.lower() in IMAGE_EXTS
+                    if screenshots_only and not screenshot:
+                        continue
                     by_path[str(path)] = {
                         "id": hashlib.sha256(os.fsencode(str(path))).hexdigest()[:24],
                         "path": str(path),
@@ -234,7 +293,7 @@ def scan_gallery(extra_folder=""):
                         "source": source,
                         "bytes": st.st_size,
                         "modifiedMs": st.st_mtime_ns // 1000000,
-                        "screenshotLikely": bool(shot_dir or is_screenshot_name(entry.name)) and path.suffix.lower() in IMAGE_EXTS,
+                        "screenshotLikely": screenshot,
                         "mediaType": media_type(path, source),
                     }
         except OSError:
@@ -248,7 +307,8 @@ def gallery(page=0, query="", extra_folder="", shots_only=False, media_filter="a
         return {"ok": False, "kind": "gallery", "error": "INVALID_PAGE"}
     if len(query) > 200:
         return {"ok": False, "kind": "gallery", "error": "QUERY_TOO_LONG"}
-    roots, records, truncated = scan_gallery(extra_folder)
+    roots, records, truncated = scan_gallery(
+        extra_folder, screenshots_only=shots_only or media_filter == "screenshots")
     if roots is None:
         return {"ok": False, "kind": "gallery", "error": "FOLDER_NOT_PERMITTED"}
     if media_filter not in ("all", "screenshots", "webcam", "videos", "screen-recordings"):
@@ -364,7 +424,7 @@ def capture(mode):
         args.extend(["-g", geometry])
 
     root = pictures()
-    if root.is_symlink():
+    if public_home_path(str(root)) != root:
         return {"ok": False, "kind": "capture", "error": "SAVE_DIR_SYMLINK"}
     try:
         root.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -373,19 +433,47 @@ def capture(mode):
             mode, now.strftime("%Y%m%d_%H%M%S_%f"),
             secrets.token_hex(3))
         target = root / filename
-        if target.exists():
-            return {"ok": False, "kind": "capture", "error": "OUTPUT_EXISTS"}
-        result = subprocess.run(args + [str(target)], capture_output=True,
-                                timeout=40, check=False)
-        if result.returncode or not target.is_file() or target.stat().st_size == 0:
-            target.unlink(missing_ok=True)
-            return {"ok": False, "kind": "capture", "error": "GRIM_FAILED"}
+        fd, temporary = tempfile.mkstemp(prefix=".capture-", suffix=".png", dir=root)
+        os.close(fd)
+        staging = Path(temporary)
+        try:
+            result = subprocess.run(args + [str(staging)], capture_output=True,
+                                    timeout=40, check=False)
+            size = staging.stat().st_size
+            if result.returncode or size == 0:
+                return {"ok": False, "kind": "capture", "error": "GRIM_FAILED"}
+            # Gallery skips the private dot file. Publish in one operation,
+            # without overwriting an existing screenshot even on collision.
+            try:
+                os.link(staging, target, follow_symlinks=False)
+            except FileExistsError:
+                return {"ok": False, "kind": "capture", "error": "OUTPUT_EXISTS"}
+        finally:
+            staging.unlink(missing_ok=True)
         return {
             "ok": True, "kind": "capture", "path": str(target),
-            "name": filename, "bytes": target.stat().st_size, "mode": mode,
+            "name": filename, "bytes": size, "mode": mode,
         }
     except (OSError, subprocess.SubprocessError):
         return {"ok": False, "kind": "capture", "error": "CAPTURE_UNAVAILABLE"}
+
+
+def notify_capture(result):
+    """Opt-in native hotkey feedback. Never change the capture receipt."""
+    if result.get("error") == "REGION_CANCELLED":
+        return
+    notifier = shutil.which("notify-send")
+    if not notifier:
+        return
+    if result.get("ok"):
+        title, detail = "Camera screenshot saved", str(result["path"])
+    else:
+        title, detail = "Camera could not take a screenshot", str(result.get("error", "CAPTURE_UNAVAILABLE"))
+    try:
+        subprocess.run([notifier, "--app-name=Post Apollo Camera", "--", title, detail],
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=3, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return
 
 
 def preview_desktop_trash():
@@ -1364,6 +1452,7 @@ def main(argv=None):
     gallery_parser.add_argument("--media-filter", default="all", choices=["all", "screenshots", "webcam", "videos", "screen-recordings"])
     capture_parser = command.add_parser("capture")
     capture_parser.add_argument("mode", choices=["region", "focused", "all"])
+    capture_parser.add_argument("--notify", action="store_true")
     webcam_photo = command.add_parser("webcam-photo")
     webcam_photo.add_argument("--device", default="")
     record_start = command.add_parser("record-start")
@@ -1413,6 +1502,8 @@ def main(argv=None):
                          options.folder, options.shots_only, options.media_filter)
     elif options.action == "capture":
         result = capture(options.mode)
+        if options.notify:
+            notify_capture(result)
     elif options.action == "webcam-photo":
         result = webcam_photo_capture(options.device)
     elif options.action == "record-start":

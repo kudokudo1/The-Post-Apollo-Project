@@ -471,9 +471,9 @@ function svg(route, originX = 0, originY = 0) {
 // Stable distance along the actual two-cubic cord, starting at its home head.
 // Dense or tucked runs may choose not to expose the switch at all.
 function inlineMount(route, fromStart = 44, minLength = 40, endClearance = 24, admit = null) {
-    if (!route || Array.isArray(route)) return null;
-    const halves = [[route.a, route.c0, route.c1, route.mid],
-        [route.mid, route.c2, route.c3, route.b]];
+    if (!route) return null;
+    const halves = (Array.isArray(route) ? route : [route]).flatMap(r =>
+        [[r.a, r.c0, r.c1, r.mid], [r.mid, r.c2, r.c3, r.b]]);
     const sample = (p, t) => {
         const s = 1 - t;
         const blend = k => s*s*s*p[0][k] + 3*s*s*t*p[1][k]
@@ -570,27 +570,37 @@ function coincidentInlineBerth(aEnd,bEnd,width,height,heads,cover) {
 // Do not move either plug to make room. If the actual drape cannot hold
 // the barrel, spend only the necessary extra wire in an outward bend.
 function reserveInlineBerth(route,width,height,heads,cover) {
-    if (!route || Array.isArray(route) || inlineBerthMount(route,width,height,heads,cover))
+    if (!route || inlineBerthMount(route,width,height,heads,cover))
         return route;
-    const dx=route.b.x-route.a.x,dy=route.b.y-route.a.y,span=Math.hypot(dx,dy);
+    const parts=Array.isArray(route) ? route : [route], index=Math.floor(parts.length/2);
+    const first=parts[0],last=parts[parts.length-1],middle=parts[index];
+    if (!first || !last || !middle) return route;
+    const dx=last.b.x-first.a.x,dy=last.b.y-first.a.y,span=Math.hypot(dx,dy);
     if (span<.02) return route;
     const ax=dx/span,ay=dy/span,nx=-ay,ny=ax;
-    const tx=(route.c0.x-route.a.x+route.c3.x-route.b.x)*nx
-        +(route.c0.y-route.a.y+route.c3.y-route.b.y)*ny;
-    const natural=(route.mid.x-(route.a.x+route.b.x)/2)*nx
-        +(route.mid.y-(route.a.y+route.b.y)/2)*ny;
+    const tx=(first.c0.x-first.a.x+last.c3.x-last.b.x)*nx
+        +(first.c0.y-first.a.y+last.c3.y-last.b.y)*ny;
+    const natural=(middle.mid.x-(first.a.x+last.b.x)/2)*nx
+        +(middle.mid.y-(first.a.y+last.b.y)/2)*ny;
     const preferred=route.slackSide || Math.sign(Math.abs(natural)>.1 ? natural : tx) || 1;
-    const center={x:(route.a.x+route.b.x)/2,y:(route.a.y+route.b.y)/2};
+    const center={x:(first.a.x+last.b.x)/2,y:(first.a.y+last.b.y)/2};
     const spanHandle=Math.max(15,Math.min(30,span*.4));
     for (const excursion of [24,34,46,62,80,102]) for (const side of [preferred,-preferred]) {
         const maxx=center.x+nx*side*excursion,maxy=center.y+ny*side*excursion;
         if(maxx<8 || maxy<8 || maxx>width-8 || maxy>height-8) continue;
-        const candidate=Object.assign({},route,{
+        const updated=Object.assign({},middle,{
             mid:{x:maxx,y:maxy},
             c1:{x:maxx-ax*spanHandle,y:maxy-ay*spanHandle},
             c2:{x:maxx+ax*spanHandle,y:maxy+ay*spanHandle},
             slackSide:side
         });
+        // Reserve the barrel under the middle curve; neither rounded
+        // connector throat nor either contact may be reshaped to fit it.
+        const candidate=Array.isArray(route) ? parts.slice() : updated;
+        if (Array.isArray(candidate)) {
+            candidate[index]=updated;
+            candidate.slackSide=side;
+        }
         if(inlineBerthMount(candidate,width,height,heads,cover)) return candidate;
     }
     return route;
@@ -891,14 +901,15 @@ function layMiddleInflection(route,length,width,height) {
 // Uniform geometry for an exposed plug, or the last known physical mouth of
 // a covered widget. If no material budget exists, use the unmodified base
 // route once for the paint sample; never feed decorated length into it.
-function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0) {
+function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0, roundReturn=false) {
     const base=solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
         cordTension(aEnd.point,bEnd.point,tension));
     const length=available>0 ? available : routeLength(base);
     const r=drape(base,length,width,height,preferredSide);
     const spread=spreadElbow(r,length,width,height);
     const rounded=roundMiddleCrest(softenMiddleJoin(spread,length),width,height);
-    return layMiddleInflection(rounded,length,width,height);
+    const final=layMiddleInflection(rounded,length,width,height);
+    return roundReturn ? (roundedReturnRoute(final,aEnd,bEnd,length,width,height,preferredSide || 1) || final) : final;
 }
 
 // One damped follower tick toward the immutable-pickup target. Stored
@@ -930,4 +941,59 @@ function towardYaw(junction,pull,initialAngle,response,wobble=0) {
     const bearing=Math.atan2(junction.x-pull.x,pull.y-junction.y)*180/Math.PI;
     const turn=48*Math.sin((bearing-initialAngle)*Math.PI/180)*response;
     return ((initialAngle+turn+wobble+540)%360+360)%360-180;
+}
+// Two real local turns use the existing laid length, not the stored cord
+// budget. Blend equal topologies on approach so the neck does not snap from
+// a backwards throat to a separate arc shape.
+function roundedReturnRoute(base,aEnd,bEnd,L,w,h,side=1) {
+ if (!base || !(L>0)) return null;
+ const a=aEnd.point,b=bEnd.point,dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy);
+ const axis={x:dx/span,y:dy/span},op={x:-axis.x,y:-axis.y};
+ const dot=(p,q)=>p.x*q.x+p.y*q.y,cross=(p,q)=>p.x*q.y-p.y*q.x;
+ const reversal=-Math.max(dot(aEnd.axis,axis),dot(bEnd.axis,op));
+ const weight=smoothUnit((reversal-.62)/.18)*smoothUnit((span-20)/12)*smoothUnit((L-span-5)/8);
+ if(weight<.001)return null;
+ const add=(p,q,k)=>({x:p.x+q.x*k,y:p.y+q.y*k});
+ const turn=(from,to)=>{
+  const t=Math.atan2(cross(from,to),dot(from,to));
+  return t*side<0 ? t+side*2*Math.PI : t;
+ };
+ const aTurn=turn(aEnd.axis,axis),bTurn=turn(bEnd.axis,op);
+ const rotate=(u,t)=>({x:u.x*Math.cos(t)-u.y*Math.sin(t),y:u.x*Math.sin(t)+u.y*Math.cos(t)});
+ const curve=(a,u,t,r)=>{
+   const center=add(a,rotate(u,Math.PI/2),Math.sign(t)*r);
+   const step=t/2, p=tau=>add(center,rotate({x:a.x-center.x,y:a.y-center.y},tau),1);
+   const mid=p(step),b=p(t),k=Math.abs(4/3*Math.tan(step/4))*r;
+   return {a,b,mid,c0:add(a,u,k),c1:add(mid,rotate(u,step),-k),c2:add(mid,rotate(u,step),k),c3:add(b,rotate(u,t),-k)};
+ };
+ const reverse=r=>({a:r.b,b:r.a,mid:r.mid,c0:r.c3,c1:r.c2,c2:r.c1,c3:r.c0});
+ const at=r=>{
+  const ar=curve(a,aEnd.axis,aTurn,r),br=curve(b,bEnd.axis,bTurn,r);
+  const start=ar.b,end=br.b,mid={x:(start.x+end.x)/2,y:(start.y+end.y)/2};
+  const k=Math.hypot(end.x-start.x,end.y-start.y)/6;
+  const body={a:start,b:end,mid,c0:add(start,axis,k),c1:add(mid,axis,-k),c2:add(mid,axis,k),c3:add(end,axis,-k)};
+  return [ar,body,reverse(br)];
+ };
+ let lo=0,hi=Math.min(13,(L-span)/Math.max(1,Math.abs(aTurn)+Math.abs(bTurn))*1.7);
+ for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(routeLength(at(mid))>L)hi=mid;else lo=mid;}
+ if(lo<.7)return null;
+ const path=at(lo);path.slackSide=side;
+ if(path.some(p=>[p.mid,p.b,p.a,p.c0,p.c1,p.c2,p.c3].some(q=>q.x<2||q.y<2||q.x>w-2||q.y>h-2)))return null;
+ if(weight>.999)return path;
+ const mix=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+ const split=(p,t)=>{
+  const a=mix(p[0],p[1],t),b=mix(p[1],p[2],t),c=mix(p[2],p[3],t);
+  const d=mix(a,b,t),e=mix(b,c,t),f=mix(d,e,t);
+  return [[p[0],a,d,f],[f,e,c,p[3]]];
+ };
+ const [al,ar]=split([base.a,base.c0,base.c1,base.mid],.36);
+ const [bl,br]=split([base.mid,base.c2,base.c3,base.b],.64);
+ const controls=split(al,.5).concat([ar,bl],split(br,.5));
+ const blend=path.map((r,i)=>{
+  const q=controls[i*2],s=controls[i*2+1];
+  return {a:mix(q[0],r.a,weight),c0:mix(q[1],r.c0,weight),c1:mix(q[2],r.c1,weight),
+   mid:mix(q[3],r.mid,weight),c2:mix(s[1],r.c2,weight),c3:mix(s[2],r.c3,weight),b:mix(s[3],r.b,weight)};
+ });
+ blend.slackSide=side;
+ return blend;
 }

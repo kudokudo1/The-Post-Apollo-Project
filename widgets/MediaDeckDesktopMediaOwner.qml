@@ -11,6 +11,7 @@ Scope {
     id: owner
     required property var store
     property var displays: Quickshell.screens
+    property bool workingMode:false
     property var looseTakes: []
     property var looseTape: null
     property var rows: []
@@ -70,10 +71,9 @@ Scope {
                 || row.pose.output!==output.name || row.pose.screenWidth!==output.width
                 || row.pose.screenHeight!==output.height) return false;
         const take=row.receipt.kind==="take";
-        if (!take) return false;
         const clamp=(n,max)=>Math.max(0,Math.min(max,n));
-        const x=clamp(desktopPose.x,output.width-row.size);
-        const y=clamp(desktopPose.y,output.height-row.size);
+        const x=clamp(desktopPose.x,output.width-(take ? row.size : 225.5*row.size));
+        const y=clamp(desktopPose.y,output.height-(take ? row.size : 132.5*row.size));
         const pose=Object.freeze(Object.assign({},row.pose,{x,y}));
         const plan=take && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
         if (plan?.blocked) {
@@ -82,7 +82,8 @@ Scope {
         }
         if (!plan && x===row.pose.x && y===row.pose.y) return false;
         const ticket=plan ? store.forgetTake(row)
-            : store.saveTake(row.receipt.uri,row.receipt.identity,pose,row.size,row.id);
+            : take ? store.saveTake(row.receipt.uri,row.receipt.identity,pose,row.size,row.id)
+                : store.saveCassette(row.receipt.folder,row.receipt.identity,pose,row.size,row.id);
         if (!ticket) {
             plan?.finish(false);
             return false;
@@ -181,6 +182,7 @@ Scope {
             required property var modelData
             output:modelData
             records:owner.displayRows
+            workingMode:owner.workingMode
             onDropRequested:(row,pointer,fullPose,desktopPose)=>
                 owner.handleDrop(row,output,pointer,fullPose,desktopPose)
         }

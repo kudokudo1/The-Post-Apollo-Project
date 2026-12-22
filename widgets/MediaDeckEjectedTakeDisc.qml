@@ -13,7 +13,10 @@ PanelWindow {
     objectName: "mediaDeckEjectedTakeDisc"
     property var disc: null
     property real looseFaceAngle: 0
-    onDiscChanged: looseFaceAngle=DiscWheel.angleOf(disc)
+    onDiscChanged: {
+        looseFaceAngle=DiscWheel.angleOf(disc);
+        if (disc) raisedForWork=workingMode;
+    }
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
     readonly property bool desktopSaveIdle: !!disc && pilePickable && !inDiscTransfer
@@ -43,9 +46,15 @@ PanelWindow {
     // A deck can remap above an older Overlay surface. Only the deck's
     // quiet ordering pass may briefly cycle this surface through Top.
     property bool portableOrderPulse: false
+    property bool workingMode:true
+    property bool raisedForWork:true
+    onWorkingModeChanged: if (!workingMode) raisedForWork=false
     readonly property bool portableGrabActive: discGrip.pressed || liftGrip.pressed || inDiscTransfer
     readonly property bool portableOrderEligible: visible && !!disc && !mountGrip
-    WlrLayershell.layer: portableOrderPulse ? WlrLayer.Top : WlrLayer.Overlay
+        && workingMode && raisedForWork
+    WlrLayershell.layer: !disc || portableGrabActive || (workingMode && raisedForWork)
+        ? (portableOrderPulse && !portableGrabActive ? WlrLayer.Top : WlrLayer.Overlay)
+        : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     property string ejectPile: ""
@@ -504,6 +513,7 @@ PanelWindow {
                 discFall.stop(); discSlide.stop();
                 layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
+                    if (layer.workingMode) layer.raisedForWork=true;
                     pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
                     draggedDisc=false;

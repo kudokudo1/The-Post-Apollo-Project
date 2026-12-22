@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckHdmiGeometry.js" as HdmiGeometry
 import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 
 // ApolloSong owns both grips, parking and the rope. Publish the two
@@ -37,7 +38,7 @@ MediaDeckApolloSongCord {
     headWidth: 33
     // The extra molded length belongs to the fixed silhouette in every
     // state; the common cord joins the same live rear of the longer grip.
-    headLength: 48
+    headLength: 50
     drawDepth: headLength - 1
     firstLooseAngle: 0
 
@@ -45,7 +46,7 @@ MediaDeckApolloSongCord {
         // The settled housing meets the actual receptacle lip. Only the
         // exact seated frame tells the artwork to hide the metal contact.
         return row ? Object.assign({}, row, {insertionLip: row.seat,
-            extraSeatedOverlap: (row.seatedMouthDepth ?? 0) / scaleFactor}) : null;
+            extraSeatedOverlap: HdmiGeometry.insertedTravel(scaleFactor,row.seatedMouthDepth)}) : null;
     }
     function directionAdmits(row, head) {
         if (!row) return false;

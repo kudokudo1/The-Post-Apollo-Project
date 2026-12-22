@@ -12194,14 +12194,17 @@ AppControlPanel {
     }
 
     property real usbCPatchTopReservation: 0
-    readonly property var usbCPatchPort: ({
-        id: "app-control:usb-c", connector: "usb-c",
-        point: Qt.point(appControlWindow.margins.left + usbCReceptacle.x + usbCReceptacle.width / 2,
-            appControlWindow.margins.top + appControlWindow.usbCPatchTopReservation + usbCReceptacle.y + usbCReceptacle.height * .40),
-        outward: Qt.point(0, -1), visible: usbCReceptacle.visible, screen: appControlWindow.screen
-    })
-    Image {
+    readonly property var usbCPatchPort: {
+        const pose = usbCReceptacle.poseIn(appControlWindow.contentItem,Qt.point(appControlWindow.margins.left,appControlWindow.margins.top + appControlWindow.usbCPatchTopReservation));
+        return {
+            id: "app-control:usb-c", connector: "usb-c",
+            point: pose?.point ?? Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1), visible: !!pose && usbCReceptacle.visible, screen: appControlWindow.screen
+        };
+    }
+    MediaDeckUsbCSocket {
         id: usbCReceptacle
+        contactInset: height*.4
         objectName: "appControlUsbCSocket"
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(66, 17)

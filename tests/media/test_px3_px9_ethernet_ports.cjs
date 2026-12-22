@@ -2,13 +2,15 @@ const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("n
 const read=f=>fs.readFileSync(p.join(__dirname,"../..",f),"utf8");
 const deck=read("widgets/MediaDeckW.qml");
 const part=(a,b)=>deck.slice(deck.indexOf(a),deck.indexOf(b,deck.indexOf(a)));
+const realMouth=vm.runInNewContext(read("widgets/MediaDeckCordGeometry.js").replace(/^\.pragma library/,"")+"\nmountedSocketFrame");
 const output={name:"lab",width:1280,height:800};
 const local={name:"docked chassis"}, accessory={name:"detached accessory band"};
 const c={screen:output,deck:{closedCordLauncherFace:"launcher",internalCordLauncherOwner:"owner"},
     Qt:{point:(x,y)=>({x,y})},nativeAccessory:s=>s.detached?{accessoryHost:accessory}:null,
     outputSocketPoint:(s,x,y)=>s.project(x,y,s.x,s.y),
-    CordGeometry:{mountedPoint:(s,host,x,y)=>s.project(x,y,host===accessory?83:50,30)}};
-vm.runInNewContext(part("    function ethernetPort(","    MediaDeckTypedCordRegistry {")
+    CordGeometry:{mountedSocketFrame:realMouth,mountedPoint:(s,host,x,y)=>s.project(x,y,host===accessory?83:50,30)}};
+vm.runInNewContext(part("    function mountedDigitalMouth(", "    property var externalUsbCPorts:")
+    +part("    function ethernetPort(","    MediaDeckTypedCordRegistry {")
     +part("    function trayEthernetPosition(","    MediaDeckEthernetSocket {")
     +part("    function digitalMountedPaintSeat(","    function hdmiPort("),c);
 const policy=vm.runInNewContext(read("widgets/MediaDeckTypedCordPolicy.js").replace(/^\.pragma library/,"")
@@ -31,10 +33,10 @@ for(const w of [260,289,330]) {
 }
 const compact=productionTrayWidth(191);
 assert.equal(c.trayEthernetPosition(compact.rcaRight,compact.usbLeft,eth),-1);
-const socket={visible:true,x:180,y:400,z:2,width:eth,parent:local,seatPoint:{x:eth/2,y:7.7*scale},
+const socket={visible:true,x:180,y:400,z:2,width:eth,parent:local,contactCenter:{x:eth/2,y:7.7*scale},
     project:(x,y,m,n)=>({x:m+x,y:n+y})};
-const tray=c.ethernetPort(socket,"tray:ethernet",0,null,true);
-const optical=c.ethernetPort({...socket,x:280,y:50,detached:true,project:(x,y,m,n)=>({x:m-x,y:n-y})},"optical:ethernet",180,{},true);
+const tray=c.ethernetPort(socket,"tray:ethernet",null,true);
+const optical=c.ethernetPort({...socket,x:280,y:50,detached:true,project:(x,y,m,n)=>({x:m-x,y:n-y})},"optical:ethernet",{},true);
 const external=c.externalEthernetRows([
     {id:"cpu-plus:ethernet",connector:"ethernet",screen:{name:"lab"},point:{x:600,y:125},visible:true,angle:90},
     {id:"other:ethernet",connector:"ethernet",screen:{name:"elsewhere"},point:{x:600,y:125},visible:true,angle:90},
@@ -42,6 +44,8 @@ const external=c.externalEthernetRows([
 ]);
 assert.equal(external.length,1);
 assert.equal(optical.launcherFace,null);
+assert.equal(tray.angle,0);
+assert.equal(optical.angle,180);
 assert.equal(tray.launcherFace,"launcher");
 const rows=[tray,optical,external[0]];
 for (const row of rows) {
@@ -50,8 +54,8 @@ for (const row of rows) {
     assert.equal(policy.admitted(rows,{},row.key,"usb-c","lead:1"),null);
     assert.ok(!("dataEpoch" in row) && !("dataRole" in row) && !("role" in row));
 }
-assert.equal(c.ethernetPort({...socket,x:1300},"optical:ethernet",180,{},true).visible,false);
-assert.match(deck,/ethernetPort\(trayEthernet,"tray:ethernet",0,deck.contextNativeOwner,contextTrayMotion.ready\)/);
+assert.equal(c.ethernetPort({...socket,x:1300},"optical:ethernet",{},true).visible,false);
+assert.match(deck,/ethernetPort\(trayEthernet,"tray:ethernet",deck.contextNativeOwner,contextTrayMotion.ready\)/);
 assert.match(deck,/id: opticalEthernet[\s\S]*?rotation: 180/);
 console.log("PASS standard Tray gap and compact no-collision; three real typed rows accept Ethernet only and grant no network authority");
 const opticalLayout=vm.runInNewContext(read("widgets/MediaDeckOpticalPortLayout.js").replace(/^\.pragma library/,"")+"\n({fit,hdmiLeft,hdmiOverhead})");
@@ -110,7 +114,7 @@ for (const [row,host,dx,dy,axis] of [
     assert.ok(Math.abs(fitted.seat.x-fitted.nativeHeadSeat.point.x-dx)<1e-9);
     assert.ok(Math.abs(fitted.seat.y-fitted.nativeHeadSeat.point.y-dy)<1e-9);
 }
-assert.equal(c.ethernetPort({...socket,visible:false},"tray:ethernet",0,null,true).nativeHeadSeat,null);
+assert.equal(c.ethernetPort({...socket,visible:false},"tray:ethernet",null,true).nativeHeadSeat,null);
 assert.equal(adapter.contact(external[0]).nativeHeadSeat,null);
 const svg=read("assets/icons/apollosong-rj45-socket.svg");
 assert.match(svg,/viewBox="0 0 28 16"/);

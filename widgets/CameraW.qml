@@ -1793,14 +1793,17 @@ PanelWindow {
     }
 
     property real usbCPatchTopReservation: 0
-    readonly property var usbCPatchPort: ({
-        id: "camera:usb-c", connector: "usb-c",
-        point: Qt.point(camera.margins.left + usbCReceptacle.x + usbCReceptacle.width / 2,
-            camera.margins.top + camera.usbCPatchTopReservation + usbCReceptacle.y + usbCReceptacle.height * .40),
-        outward: Qt.point(0, -1), visible: usbCReceptacle.visible, screen: camera.screen
-    })
-    Image {
+    readonly property var usbCPatchPort: {
+        const pose = usbCReceptacle.poseIn(camera.contentItem,Qt.point(camera.margins.left,camera.margins.top + camera.usbCPatchTopReservation));
+        return {
+            id: "camera:usb-c", connector: "usb-c",
+            point: pose?.point ?? Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1), visible: !!pose && usbCReceptacle.visible, screen: camera.screen
+        };
+    }
+    MediaDeckUsbCSocket {
         id: usbCReceptacle
+        contactInset: height*.4
         objectName: "cameraUsbCSocket"
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(66, 17)

@@ -34,12 +34,8 @@ PanelWindow {
         && chassis.width >= 96 && (usbCSideMount
             ? shown && outY + 46 + usbCReceptacle.width / 2 <= chassis.y + chassis.height
             : usbCTop || chassis.y + chassis.height + usbCReceptacle.height <= sourceScreen.height)
-    readonly property int usbCAngle: usbCSideMount ? -90 * side : usbCTop ? 180 : 0
-    readonly property point usbCAnchor: !usbCVisible ? Qt.point(-1, -1) : usbCSideMount
-        ? Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2 + side * usbCReceptacle.height / 2,
-                   usbCReceptacle.y + usbCReceptacle.height / 2)
-        : Qt.point(usbCReceptacle.x + usbCReceptacle.width / 2,
-                   usbCReceptacle.y + (usbCTop ? 0 : usbCReceptacle.height))
+    readonly property var usbCPose: usbCVisible
+        ? usbCReceptacle.poseIn(bay.contentItem,Qt.point(0,0)) : null
     // Use the painted receptacle's own geometry for typed patching. A hidden
     // socket retains its identity but cannot acquire a newly dragged head.
     readonly property var usbCPatchPort: {
@@ -49,9 +45,9 @@ PanelWindow {
             || (!!output.name && output.name === launcherScreen.name));
         return {
             id: widgetId + ":usb-c", connector: "usb-c", screen: output,
-            point: usbCAnchor, visible: usbCVisible, launcherFace: same ? launcherFace : null,
-            outward: Qt.point(usbCAngle === -90 ? 1 : usbCAngle === 90 ? -1 : 0,
-                              usbCAngle === 180 ? -1 : usbCAngle === 0 ? 1 : 0)
+            point: usbCPose?.point ?? Qt.point(-1,-1), visible: !!usbCPose,
+            launcherFace: same ? launcherFace : null,
+            outward: usbCPose?.outward ?? Qt.point(0,-1)
         };
     }
     property bool bottomLeftOutput: false
@@ -143,8 +139,9 @@ PanelWindow {
 
     }
 
-    Image {
+    MediaDeckUsbCSocket {
         id: usbCReceptacle
+        contactInset: 0
         objectName: bay.widgetId + "PatchUsbCSocket"
         visible: bay.usbCVisible
         width: bay.sourceScreen === bay.deckWindow?.screen

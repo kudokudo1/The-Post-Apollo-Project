@@ -15,15 +15,17 @@ PanelWindow {
     id: root
 
     // Presentation only: a USB-C target is never an audio plug or a file action.
-    readonly property var usbCPatchPort: ({
-        id: "notes:usb-c",
-        connector: "usb-c",
-        point: Qt.point(root.margins.left + tasksFrame.x + notesUsbC.x + notesUsbC.width / 2,
-            root.margins.top + tasksFrame.y + notesUsbC.y + notesUsbC.height * 0.51),
-        outward: Qt.point(0, -1),
-        visible: !!root.screen && notesUsbC.visible,
-        screen: root.screen
-    })
+    readonly property var usbCPatchPort: {
+        const pose = notesUsbC.poseIn(root.contentItem,Qt.point(root.margins.left,root.margins.top));
+        return {
+            id: "notes:usb-c",
+            connector: "usb-c",
+            point: pose?.point ?? Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1),
+            visible: !!pose && !!root.screen && notesUsbC.visible,
+            screen: root.screen
+        };
+    }
 
     property var knowledgeReferenceOpener: null
     property bool menuOpen: false
@@ -234,8 +236,9 @@ PanelWindow {
     // The focused frame alone handles keys. Do not use WindowShortcut:
     // TASKS editors retain Qt's native Tab/Enter/arrow ownership.
 
-    Image {
+    MediaDeckUsbCSocket {
         id: notesUsbC
+        contactInset: height*.51
         objectName: "notesUsbCSocket"
         parent: tasksFrame
         width: 28

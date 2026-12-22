@@ -15,15 +15,17 @@ PanelWindow {
     id: trashLauncher
 
     // Presentation only: a USB-C target is never an audio plug or a file action.
-    readonly property var usbCPatchPort: ({
-        id: "trash:usb-c",
-        connector: "usb-c",
-        point: Qt.point(trashLauncher.margins.left + trashMenu.x + trashUsbC.x + trashUsbC.width / 2,
-            (trashLauncher.screen?.height ?? 0) - trashLauncher.margins.bottom - trashLauncher.height + trashMenu.y + trashUsbC.y + trashUsbC.height * 0.51),
-        outward: Qt.point(0, -1),
-        visible: !!trashLauncher.screen && trashUsbC.visible,
-        screen: trashLauncher.screen
-    })
+    readonly property var usbCPatchPort: {
+        const pose = trashUsbC.poseIn(trashLauncher.contentItem,Qt.point(trashLauncher.margins.left,(trashLauncher.screen?.height ?? 0)-trashLauncher.margins.bottom-trashLauncher.height));
+        return {
+            id: "trash:usb-c",
+            connector: "usb-c",
+            point: pose?.point ?? Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1),
+            visible: !!pose && !!trashLauncher.screen && trashUsbC.visible,
+            screen: trashLauncher.screen
+        };
+    }
     property Item dockHost: null
     readonly property alias dockButtonItem: trashButton
     visible: !dockHost || menuOpen
@@ -1762,8 +1764,9 @@ PanelWindow {
     // Use the same reusable frame family as Finance/AppControl panels.
     // Burn arming affects only this panel's outline and halo; the dock's
     // magenta OPEN identity and the user's data are otherwise unchanged.
-    Image {
+    MediaDeckUsbCSocket {
         id: trashUsbC
+        contactInset: height*.51
         objectName: "trashUsbCSocket"
         parent: trashMenu
         width: 28

@@ -8855,7 +8855,12 @@ PanelWindow {
     }
 
     // USB-C is visual only, never a 3.5 mm magnetic target.
-    component MediaDeckUsbCReceptacle: Image {
+    component MediaDeckHdmiReceptacle: Image {
+        readonly property point contactCenter: Qt.point(width/2,
+            HdmiGeometry.outerLip(height,paintedHeight))
+    }
+
+    component MediaDeckUsbCReceptacle: MediaDeckUsbCSocket {
         required property string deviceLabel
         width: deck.usbReceptacleWidth
         height: deck.usbReceptacleHeight
@@ -8895,6 +8900,10 @@ PanelWindow {
             && y + deck.dragScreenTop >= 0
     }
 
+    function mountedDigitalMouth(socket) {
+        return CordGeometry.mountedSocketFrame(socket,socket?.contactCenter,
+            (item,x,y) => outputSocketPoint(item,x,y));
+    }
     property var externalUsbCPorts: []
     property var externalEthernetPorts: []
     property var externalRcaPorts: []
@@ -8939,13 +8948,13 @@ PanelWindow {
         sourcePeer: program?.peer ?? ""
         sourceSerial: sourceKind==="empress" ? deck.empressPatchSourceId : program?.serial ?? ""
     }
-    function ethernetPort(socket,key,angle,nativeOwner,accepting) {
-        const local=socket.seatPoint;
-        const p=socket.visible && screen ? outputSocketPoint(socket,local.x,local.y) : null;
+    function ethernetPort(socket,key,nativeOwner,accepting) {
+        const mouth=socket.visible && screen ? mountedDigitalMouth(socket) : null;
+        const p=mouth?.point ?? null;
         const visible=!!p && p.x>=0 && p.y>=0 && p.x<screen.width && p.y<screen.height;
-        return {key,kind:"ethernet",angle,visible,accepting,
+        return {key,kind:"ethernet",angle:mouth?.angle ?? 0,visible,accepting,
             seat:visible ? p : Qt.point(-1,-1),
-            nativeHeadSeat: visible ? digitalMountedPaintSeat(socket,local.y,p) : null,
+            nativeHeadSeat: visible ? digitalMountedPaintSeat(socket,socket.contactCenter,p) : null,
             coverProvider: deck, launcherFace:nativeOwner ? null : deck.closedCordLauncherFace,
             launcherOwner:nativeOwner ? null : deck.internalCordLauncherOwner};
     }
@@ -8960,11 +8969,11 @@ PanelWindow {
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen || deck.opticalDetached ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),
-                     deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
-                     deck.hdmiPort(contextTrayHdmiTop, "tray:hdmi-top", "", 180, deck),
-                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", 180, deck),
-                     deck.ethernetPort(trayEthernet,"tray:ethernet",0,deck.contextNativeOwner,contextTrayMotion.ready),
-                     deck.ethernetPort(opticalEthernet,"optical:ethernet",180,deck.opticalNativeHardware,opticalMotion.ready)])
+                     deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", deck),
+                     deck.hdmiPort(contextTrayHdmiTop, "tray:hdmi-top", "", deck),
+                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", deck),
+                     deck.ethernetPort(trayEthernet,"tray:ethernet",deck.contextNativeOwner,contextTrayMotion.ready),
+                     deck.ethernetPort(opticalEthernet,"optical:ethernet",deck.opticalNativeHardware,opticalMotion.ready)])
             .concat(deck.externalEthernetRows(deck.externalEthernetPorts))
             .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
                 .filter(port => /^rca:(right|video|left)$/.test(port?.connector ?? "")
@@ -9034,41 +9043,43 @@ PanelWindow {
         }
     }
     function opticalUsbPort() {
-        const point = outputSocketPoint(opticalUsbC,opticalUsbC.width / 2,.7);
+        const mouth = opticalUsbC.visible ? mountedDigitalMouth(opticalUsbC) : null;
+        const point = mouth?.point ?? null;
         return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalUsbExposed,
-            seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"rx", dataEpoch:opticalUsbEpoch};
+            seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0, dataRole:"rx", dataEpoch:opticalUsbEpoch};
     }
     function trayUsbPort() {
-        const point = contextTrayUsbC.visible ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
+        const mouth = contextTrayUsbC.visible ? mountedDigitalMouth(contextTrayUsbC) : null;
+        const point = mouth?.point ?? null;
         return {key:"tray:usb-c-out",kind:"usb-c",visible:!!point,
-            seat:point ?? Qt.point(-1,-1),angle:180, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbExposed ? trayUsbEpoch : 0};
+            seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbExposed ? trayUsbEpoch : 0};
     }
     function trayUsbMicInputPort() {
-        const point = contextTrayUsbCMicIn.visible
-            ? outputSocketPoint(contextTrayUsbCMicIn, contextTrayUsbCMicIn.width / 2, .7) : null;
+        const mouth = contextTrayUsbCMicIn.visible ? mountedDigitalMouth(contextTrayUsbCMicIn) : null;
+        const point = mouth?.point ?? null;
         const visible = !!screen && !!point && point.x >= 0 && point.y >= 0
             && point.x < screen.width && point.y < screen.height;
         // Direction only. No data epoch, capture owner, or permission to
         // open a microphone follows from this visual USB-C fitting.
         return {key:"tray:usb-c-in",kind:"usb-c",visible,
-            seat:visible ? point : Qt.point(-1,-1),angle:180,accepting:contextTrayMotion.ready,dataRole:"rx"};
+            seat:visible ? point : Qt.point(-1,-1),angle:mouth?.angle ?? 0,accepting:contextTrayMotion.ready,dataRole:"rx"};
     }
     function trayUsbBottomPort() {
-        const point = contextTrayUsbCBottom.visible
-            ? outputSocketPoint(contextTrayUsbCBottom, contextTrayUsbCBottom.width / 2, .7) : null;
+        const mouth = contextTrayUsbCBottom.visible ? mountedDigitalMouth(contextTrayUsbCBottom) : null;
+        const point = mouth?.point ?? null;
         return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
-            seat:point ?? Qt.point(-1,-1),angle:0, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbBottomExposed ? trayUsbBottomEpoch : 0};
+            seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbBottomExposed ? trayUsbBottomEpoch : 0};
     }
-    function digitalMountedPaintSeat(socket, lip, outputSeat) {
+    function digitalMountedPaintSeat(socket, contact, outputSeat) {
         if (!outputSeat) return null;
         // The global cord lives below the Hi-Fi Optical/Tray compositor
         // surface. Keep its input and exact claim there, but paint the
         // fitted plug and its front lip in the socket's own scene.
         const host = nativeAccessory(socket)?.accessoryHost ?? socket.parent;
-        const point = CordGeometry.mountedPoint(socket,host,socket.width/2,lip);
+        const point = CordGeometry.mountedPoint(socket,host,contact.x,contact.y);
         return point ? {host,point,paintZ:Math.max(3,socket.z+1)} : null;
     }
-    function hdmiPort(socket, key, role, angle, coverProvider) {
+    function hdmiPort(socket, key, role, coverProvider) {
         const first = socket.visible ? outputSocketPoint(socket, 0, 0) : null;
         const last = first ? outputSocketPoint(socket, socket.width, socket.height) : null;
         // Validate rotated as well as horizontal sockets against the output.
@@ -9077,23 +9088,24 @@ PanelWindow {
             && Math.max(first.x,last.x) <= screen.width && Math.max(first.y,last.y) <= screen.height;
         // The outgoing lip is the outermost shield edge in the 38x11 SVG,
         // positioned inside the Image's preserved-aspect content.
-        const lip = HdmiGeometry.outerLip(socket.height,socket.paintedHeight);
-        const point = whole && socket.status === Image.Ready
-            ? outputSocketPoint(socket, socket.width / 2, lip) : null;
+        const mouth = whole && socket.status === Image.Ready ? mountedDigitalMouth(socket) : null;
+        const point = mouth?.point ?? null;
         const seatedMouthDepth = HdmiGeometry.mouthDepth(socket.paintedHeight);
         return {key, kind: "hdmi", role, visible: !!point, coverProvider,
             accepting: !key.startsWith("tray:") || contextTrayMotion.ready,
-            seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth,
-            nativeHeadSeat: digitalMountedPaintSeat(socket,lip,point)};
+            seat: point ?? Qt.point(-1,-1), angle: mouth?.angle ?? 0, seatedMouthDepth,
+            nativeHeadSeat: digitalMountedPaintSeat(socket,socket.contactCenter,point)};
     }
     function digitalCordPort(socket, key) {
-        const actual = outputSocketPoint(socket, socket.width / 2, .7);
+        const mouth = mountedDigitalMouth(socket);
+        const actual = mouth?.point ?? null;
         const detached = key === "px6" ? px6Detached : px7Detached;
         return {key, kind: "usb-c", visible: (deck.menuOpen || detached) && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
             seatedBodyDepth: dockedSidecarBodyDepth(baseJackScale, detached),
-            seat: actual ?? Qt.point(-1,-1), nativeHeadSeat: deck.nativeCordSeat(socket,socket.width/2,.7)};
+            seat: actual ?? Qt.point(-1,-1), angle: mouth?.angle ?? 0,
+            nativeHeadSeat: deck.nativeCordSeat(socket,socket.contactCenter.x,socket.contactCenter.y)};
     }
     MediaDeckUsbCLead {
         cordId: "stock-px-usbc"
@@ -14474,7 +14486,7 @@ PanelWindow {
             x: deck.opticalFlatBottom.lineCenter - width/2
             y: opticalSignalMount.height - .25
         }
-        Image {
+        MediaDeckHdmiReceptacle {
             id: opticalHdmiOut
             objectName: "mediaDeckOpticalHdmiOut"
             width: contextTrayHdmiBottom.width
@@ -15857,7 +15869,7 @@ PanelWindow {
 
     // Separate HDMI fitting; an exact PX-9 OUT link can feed the same Tray
     // display and explicitly chosen audio monitor as the bottom socket.
-    Image {
+    MediaDeckHdmiReceptacle {
         id: contextTrayHdmiTop
         objectName: "mediaDeckContextTrayHdmiTop"
         parent: deck.trayFittingParent
@@ -15913,7 +15925,7 @@ PanelWindow {
     }
 
     // HDMI proof is independent of USB and the analog Tray monitor.
-    Image {
+    MediaDeckHdmiReceptacle {
         id: contextTrayHdmiBottom
         objectName: "mediaDeckContextTrayHdmiBottom"
         parent: deck.trayFittingParent

@@ -1,6 +1,7 @@
 import Quickshell
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import QtQuick
+import "MediaDeckCordGeometry.js" as CordGeometry
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import "../components"
@@ -986,11 +987,12 @@ PanelWindow {
     // Physical observer jack only. Signals will own any real network path.
     readonly property var ethernetPatchPort: {
         const output = cpuPlusWindow.screen;
-        const local = cpuEthernetJack.mapToItem(cpuPlusWindow.contentItem,
-            cpuEthernetJack.seatPoint.x,cpuEthernetJack.seatPoint.y);
-        const point = Qt.point((output?.width ?? 0) - cpuPlusWindow.margins.right - cpuPlusWindow.width + local.x,
-            cpuPlusWindow.margins.top + cpuPlusWindow.rcaTopReservation + local.y);
-        return {id:"cpu-plus:ethernet",connector:"ethernet",screen:output,point,angle:-90,
+        const mouth = CordGeometry.mountedSocketFrame(cpuEthernetJack,cpuEthernetJack.contactCenter,
+            (item,x,y) => CordGeometry.mountedPoint(item,cpuPlusWindow.contentItem,x,y));
+        const point = mouth ? Qt.point(
+            (output?.width ?? 0) - cpuPlusWindow.margins.right - cpuPlusWindow.width + mouth.point.x,
+            cpuPlusWindow.margins.top + cpuPlusWindow.rcaTopReservation + mouth.point.y) : Qt.point(-1,-1);
+        return {id:"cpu-plus:ethernet",connector:"ethernet",screen:output,point,angle:mouth?.angle ?? 0,
             visible:cpuEthernetJack.visible && !!output && point.x>=0 && point.y>=0
                 && point.x<output.width && point.y<output.height};
     }

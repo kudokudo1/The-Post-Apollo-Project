@@ -29,17 +29,17 @@ PanelWindow {
 
     // Passive ApolloSong socket; this does not mount or transfer data.
     property real usbCPatchTopReservation: 0
-    readonly property var usbCPatchPort: ({
-        id: "time:usb-c",
-        connector: "usb-c",
-        point: screen ? Qt.point(screen.width - timew.width - timew.margins.right
-            + timewFrame.x + timeUsbC.x + timeUsbC.width / 2,
-            timew.margins.top + usbCPatchTopReservation
-            + timewFrame.y + timeUsbC.y + .7) : Qt.point(-1, -1),
-        outward: Qt.point(0, -1),
-        visible: !!screen && timeUsbC.visible,
-        screen: timew.screen
-    })
+    readonly property var usbCPatchPort: {
+        const pose = timeUsbC.poseIn(timew.contentItem,Qt.point((screen?.width ?? 0)-timew.width-timew.margins.right,timew.margins.top + usbCPatchTopReservation));
+        return {
+            id: "time:usb-c",
+            connector: "usb-c",
+            point: pose?.point ?? Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1),
+            visible: !!pose && !!screen && timeUsbC.visible,
+            screen: timew.screen
+        };
+    }
 
     property bool menuOpen: false
     property bool keyboardActive: true
@@ -2290,8 +2290,9 @@ PanelWindow {
         height: timew.menuOpen ? timew.frameHeight : 0
     }
 
-    Image {
+    MediaDeckUsbCSocket {
         id: timeUsbC
+        contactInset: .7
         objectName: "timeUsbCSocket"
         parent: timewFrame
         width: 28

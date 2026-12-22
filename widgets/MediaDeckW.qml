@@ -8684,6 +8684,8 @@ PanelWindow {
     property var externalRcaPorts: []
     property var externalHdmiPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
+    readonly property var opticalCompositeReceiver: opticalCompositePreview.active
+        ? opticalCompositePreview.item ?? null : null
     readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
     readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
     readonly property bool trayUsbExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
@@ -13753,6 +13755,23 @@ PanelWindow {
                     highlight: deck.housingMaterial.highlight
                     recess: deck.housingMaterial.recess
                     ink: Colors.cyan
+                }
+                Loader {
+                    id: opticalCompositePreview
+                    objectName: "mediaDeckOpticalCompositeInput"
+                    // Receive only while the local optical stage is empty.
+                    // This surface owns no spindle, transport or pointer input.
+                    width: Math.min(120,Math.max(0,opticalHousing.width - 32))
+                    height: width * .5625
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    z: 2
+                    active: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                        && digitalCordBank.weatherOpticalCompositeLinked
+                        && !deck.opticalBlankDisc && !opticalTakePort.media && !opticalTakePort.busy
+                        && !opticalTransport.seat && !opticalTransport.pending && !tinyVideo.media
+                        && !deck.opticalCartridgePacket && !opticalDiscPickup.externalMedia
+                    source: "MediaDeckOpticalCompositePreview.qml"
                 }
                 MediaDeckOpticalDiscPickup {
                     id: opticalDiscPickup

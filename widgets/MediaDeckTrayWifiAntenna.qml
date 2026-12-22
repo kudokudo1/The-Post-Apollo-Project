@@ -16,6 +16,11 @@ Item {
     property bool statusOpen: false
     property var workScreen: null
     property var workMouth: null
+    property rect workOpener: Qt.rect(0,0,0,0)
+    property Component workOpenerArt
+    // Straight mast reference only. The opener does not follow the hinge.
+    readonly property point referenceGripTop: Qt.point(
+        width + (25 - 40) * pocket.scale, height / 2 + (29.93 - 32) * pocket.scale)
     readonly property point localMouth: {
         // The workspace grip and the drawn collar use exactly the same
         // point; explicitly witness the transform while the side rail moves.
@@ -187,6 +192,21 @@ Item {
                 height: Math.ceil(12*workspace.artScale)
                 intersection: Intersection.Combine
             }
+            Region {
+                x: Math.floor(antenna.workOpener.x)
+                y: Math.floor(antenna.workOpener.y)
+                width: Math.ceil(antenna.workOpener.width)
+                height: Math.ceil(antenna.workOpener.height)
+                intersection: Intersection.Subtract
+            }
+        }
+        Loader {
+            // Same cap paint, no second hitbox; the antenna can pass below it.
+            active: antenna.workOpener.width > 0
+            sourceComponent: antenna.workOpenerArt
+            x: antenna.workOpener.x; y: antenna.workOpener.y
+            width: antenna.workOpener.width + 4; height: antenna.workOpener.height
+            z: 5
         }
         MouseArea {
             id: workspaceGrip

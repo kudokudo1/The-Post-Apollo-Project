@@ -26,8 +26,9 @@ Scope {
             output:screen?.name, screenWidth:screen?.width, screenHeight:screen?.height
         }))});
     }
-    function forget(savedId) {
-        return request.start({action:"forget", id:savedId});
+    function forgetTake(row) {
+        return request.start({action:"forget", id:row.id, receipt:row.receipt,
+            pose:request.poseFor(row.pose), size:row.size});
     }
 
     QtObject {

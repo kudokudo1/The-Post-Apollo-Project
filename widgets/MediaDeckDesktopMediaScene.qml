@@ -13,7 +13,7 @@ Scope {
     property var records: []
     readonly property var readyItems: Geometry.items(records,output?.name ?? "",
         output?.width ?? 0,output?.height ?? 0)
-    signal dropRequested(var exactRow, point pointer, rect fullPose)
+    signal dropRequested(var exactRow, point pointer, rect fullPose, rect desktopPose)
     property var capture: null
     readonly property bool dragging: !!capture && capture.dragging
     property real imageScale: dragging ? 1 : Geometry.parkedScale
@@ -57,7 +57,9 @@ Scope {
         if (!commitment || !c?.dragging || !sameOutput(c) || !hasRecord(c)
                 || p.x<0 || p.y<0 || p.x>=c.w || p.y>=c.h) return;
         const b=Geometry.dragRect(c.item,p,c.pick,1);
-        dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height));
+        const parked=Geometry.dragRect(c.item,p,c.pick,Geometry.parkedScale);
+        dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height),
+            Qt.rect(parked.x,parked.y,parked.width,parked.height));
     }
     onOutputChanged: capture=null
     onReadyItemsChanged: if (capture && !hasRecord(capture)) capture=null

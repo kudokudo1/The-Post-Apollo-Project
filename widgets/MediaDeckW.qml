@@ -5511,6 +5511,7 @@ PanelWindow {
         store:desktopMediaStore
         looseTakes:ejectedTakeDisc.liveLoose
         looseTape:px7LooseTape.token
+        prepareResume:(row,output,pointer,pose)=>ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
     }
     Scope {
         id: ejectedTakeDisc
@@ -5528,6 +5529,30 @@ PanelWindow {
             if (kind==="voice-o-graph" || kind==="voice-o-graph-opus")
                 return disc?.identity===Px7Voice.stockId;
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
+        }
+        function prepareDesktopResume(row,output,pointer,pose) {
+            const chassis=deck.externalCordChassis;
+            if (output!==deck.screen || !deck.menuOpen || pointer.x<chassis.x
+                    || pointer.x>=chassis.x+chassis.width || pointer.y<chassis.y
+                    || pointer.y>=chassis.y+chassis.height) return null;
+            const ref=row.receipt.uri, identity=row.receipt.identity, d=row.size;
+            if (windows.length>=limit || d>output.width || d>output.height
+                    || liveLoose.concat(deck.px7SeatedDiscs,
+                        [opticalTakePort.media,deck.opticalBlankDisc,deck.opticalCartridgeDisc])
+                        .some(disc=>matches(disc,"take",ref,identity))) return {blocked:true};
+            const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
+            if (!surface) return {blocked:true};
+            windows=windows.concat([surface]);
+            const receipt=Object.freeze({kind:"take",ref,identity,diameter:d,
+                number:deck.px7TopMenu?.discNumber(ref) ?? 0,
+                caption:deck.px7TopMenu?.caption(ref) || sideRecorderCapture.replayOwner?.takeCaption(ref) || "Saved take",
+                artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")});
+            const position=Qt.point(Math.max(0,Math.min(output.width-d,pose.x)),
+                Math.max(0,Math.min(output.height-d,pose.y)));
+            return {finish:confirmed=>{
+                if (confirmed) surface.resumeDesktopTake(receipt,position,output);
+                else clearWindow(surface);
+            }};
         }
         function freeForTopLift(source,exact) {
             return source.empty && !outOfStack.some(disc => matches(disc,exact.kind,exact.ref,exact.identity));

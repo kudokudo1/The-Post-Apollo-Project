@@ -5,8 +5,8 @@ import "MediaDeckDesktopSavePolicy.js" as Saves
 
 // Sole session coordinator for explicit Save + restoring committed records.
 // The service verifies and writes exact metadata; the scene never does.
-// Drop-to-receiver intentionally does not convert a parked row into a
-// live source until a separate receiver/forget transaction is available.
+// A desktop move updates only its metadata. A deliberate drop over the
+// deck hands the exact receipt back to the normal loose-media layer.
 Scope {
     id: owner
     required property var store
@@ -19,6 +19,8 @@ Scope {
     property bool startupDone:false
     property int restoreTicket:0
     property var pending:null
+    property var drop:null
+    property var prepareResume: null // reserves one invisible portable disc before an exact forget
     property int readbackRetries:0
     property string lastNotice:""
     readonly property string notice: lastNotice || (rows.some(row=>row.state==="source-changed")
@@ -30,7 +32,7 @@ Scope {
             : looseTape?.desktopFolderIdentity===row.receipt.identity && looseTape?.folder===row.receipt.folder;
     }
     function canSave(kind,source,exact) {
-        if (!startupDone || restoreTicket || pending || !source || !exact) return false;
+        if (!startupDone || restoreTicket || pending || drop || !source || !exact) return false;
         const offer=Saves.offer(kind,exact,kind==="take" ? source.parkedRect : source.pose,source.parkedOutput);
         return !!offer && !readyRows.some(row=>row.receipt.kind===offer.receipt.kind
             && row.receipt.identity===offer.receipt.identity && row.receipt.uri===offer.receipt.uri
@@ -62,22 +64,59 @@ Scope {
         }
         if (p.source) p.source.desktopSaveHeld=false;
     }
+    function handleDrop(row, output, pointer, fullPose, desktopPose) {
+        if (!startupDone || restoreTicket || pending || drop || !output || !row
+                || !displayRows.some(current=>current.id===row.id && Saves.equalSavedRecord(current,row))
+                || row.pose.output!==output.name || row.pose.screenWidth!==output.width
+                || row.pose.screenHeight!==output.height) return false;
+        const take=row.receipt.kind==="take";
+        if (!take) return false;
+        const clamp=(n,max)=>Math.max(0,Math.min(max,n));
+        const x=clamp(desktopPose.x,output.width-row.size);
+        const y=clamp(desktopPose.y,output.height-row.size);
+        const pose=Object.freeze(Object.assign({},row.pose,{x,y}));
+        const plan=take && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
+        if (plan?.blocked) {
+            lastNotice="DISC NOT RESUMED / DESKTOP PLACEMENT KEPT";
+            return false;
+        }
+        if (!plan && x===row.pose.x && y===row.pose.y) return false;
+        const ticket=plan ? store.forgetTake(row)
+            : store.saveTake(row.receipt.uri,row.receipt.identity,pose,row.size,row.id);
+        if (!ticket) {
+            plan?.finish(false);
+            return false;
+        }
+        lastNotice="";
+        drop={ticket,row,pose,plan,reconcile:false};
+        return true;
+    }
+    function finishDrop(confirmed) {
+        const transaction=drop;
+        drop=null;
+        transaction?.plan?.finish(confirmed);
+        if (!confirmed) lastNotice="DISC MOVE NOT CONFIRMED";
+    }
     function restore() {
         if (restoreTicket) return;
-        if (!displays.length) {
+        // A forget readback can still establish exact ID absence after disconnect.
+        if (!displays.length && !drop) {
             if (pending) finishPending(false);
             return;
         }
         restoreTicket=store.loadSaved(displays);
         if (!restoreTicket && ++readbackRetries < 8) startRestore.restart();
-        else if (!restoreTicket && pending) finishPending(false);
+        else if (!restoreTicket) {
+            if (pending) finishPending(false);
+            if (drop) finishDrop(false);
+        }
     }
 
     // Wait for the initial display inventory to settle. A hotplug after the
     // first restore never silently moves parked records to another screen.
     Timer {
         id:startRestore
-        interval: owner.pending ? 125 : 700
+        interval: owner.pending || owner.drop ? 125 : 700
         onTriggered: owner.restore()
     }
     Component.onCompleted: if (displays.length) startRestore.start()
@@ -91,7 +130,20 @@ Scope {
         target:owner.store
         function onFinished(ticket,operation,result) {
             const p=owner.pending;
-            if (operation==="save" && p && ticket===p.ticket) {
+            const d=owner.drop;
+            if (d && !d.reconcile && ticket===d.ticket
+                    && operation===(d.plan ? "forget" : "save")) {
+                const expected=d.plan ? "forgotten" : "saved";
+                if (result?.state===expected && result.id===d.row.id) {
+                    owner.rows=d.plan ? owner.rows.filter(row=>row.id!==d.row.id)
+                        : owner.rows.map(row=>row.id===d.row.id ? Object.assign({},row,{pose:d.pose}) : row);
+                    owner.finishDrop(true);
+                } else if (result?.state==="outcome-unknown") {
+                    owner.drop=Object.assign({},d,{reconcile:true});
+                    owner.readbackRetries=0;
+                    startRestore.restart();
+                } else owner.finishDrop(false);
+            } else if (operation==="save" && p && ticket===p.ticket) {
                 const saved=result?.state==="saved" && typeof result.id==="string" && !!result.id;
                 if (!saved && result?.state!=="outcome-unknown") {owner.finishPending(false);return;}
                 owner.pending=Object.freeze(Object.assign({},p,{savedId:saved?result.id:"",reconcile:true}));
@@ -100,8 +152,17 @@ Scope {
             } else if (operation==="restore" && ticket===owner.restoreTicket) {
                 owner.restoreTicket=0;
                 if (result?.state!=="restored" || !Array.isArray(result.items)) {
+                    if (d?.reconcile && ++owner.readbackRetries < 8) startRestore.restart();
+                    else if (d) owner.finishDrop(false);
                     if (owner.pending) owner.finishPending(false);
                     return;
+                }
+                if (d?.reconcile) {
+                    const restored=result.items.find(row=>row.id===d.row.id);
+                    owner.rows=result.items;
+                    owner.finishDrop(d.plan ? !restored
+                        : restored?.state==="ready" && Saves.equalSavedRecord(restored,
+                            Object.assign({},d.row,{pose:d.pose})));
                 }
                 if (p?.reconcile) {
                     const matches=result.items.filter(row=>row.state==="ready"
@@ -120,6 +181,8 @@ Scope {
             required property var modelData
             output:modelData
             records:owner.displayRows
+            onDropRequested:(row,pointer,fullPose,desktopPose)=>
+                owner.handleDrop(row,output,pointer,fullPose,desktopPose)
         }
     }
 }

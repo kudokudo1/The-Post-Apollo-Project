@@ -272,13 +272,15 @@ class DesktopMedia:
                                "pose": record["pose"], "size": record["size"]})
         return result
 
-    def forget(self, identity):
+    def forget(self, identity, expected=None):
         if not matches(RECORD_ID, identity):
             raise ValueError("Invalid Desktop item ID")
 
         def apply(records):
             for i, record in enumerate(records):
                 if record["id"] == identity:
+                    if expected is not None and (record != expected or not self._present(record["source"])):
+                        raise ValueError("Desktop item changed before resuming")
                     del records[i]
                     return identity
             raise ValueError("Desktop item not found")
@@ -300,6 +302,13 @@ def invoke(store, request):
                                                    request["size"], request["savedId"])}
     if exact(request, "action displays") and request["action"] == "restore":
         return {"state": "restored", "items": store.restore(request["displays"])}
+    if exact(request, "action id receipt pose size") and request["action"] == "forget":
+        if type(request["receipt"]) is not dict or request["receipt"].get("kind") != "take":
+            raise ValueError("Only an exact recorded disc can resume")
+        expected = {"id": request["id"], "source": store._accept_source(request["receipt"]),
+                    "pose": request["pose"], "size": request["size"]}
+        validate(expected)
+        return {"state": "forgotten", "id": store.forget(request["id"], expected)}
     if exact(request, "action id") and request["action"] == "forget":
         return {"state": "forgotten", "id": store.forget(request["id"])}
     raise ValueError("Unsupported Desktop media request")

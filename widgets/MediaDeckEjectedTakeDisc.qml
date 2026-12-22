@@ -177,6 +177,15 @@ PanelWindow {
         return true;
     }
 
+    function resumeDesktopTake(receipt, position, exactOutput) {
+        discFall.stop(); discSlide.stop();
+        parkedOutput=exactOutput;
+        token.width=receipt.diameter;
+        token.x=position.x;
+        token.y=position.y;
+        disc=receipt;
+    }
+
     function launchOpticalLift(receipt, position) {
         if (!empty || !receipt || !position?.output || position.output !== output)
             return false;

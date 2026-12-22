@@ -59,6 +59,27 @@ class DesktopMediaTest(unittest.TestCase):
         self.assertTrue(self.folder.is_dir())
         self.assertEqual(len(self.reopen().restore([self.display])), 1)
 
+    def test_resume_checks_exact_position_source_and_size(self):
+        original = self.take.read_bytes()
+        saved = self.store.save(self.receipt, self.pose, 130)
+        other = self.store.save(self.cassette, self.pose, .70)
+        moved_pose = {**self.pose, "x": 41, "y": 71}
+        request = {"action": "forget", "id": saved, "receipt": self.receipt,
+                   "pose": self.pose, "size": 130}
+        self.store.save(self.receipt, moved_pose, 130, saved)
+        with self.assertRaises(ValueError):
+            invoke(self.reopen(), request)
+        with self.assertRaises(ValueError):
+            invoke(self.reopen(), {**request, "pose": moved_pose, "size": 131})
+        with self.assertRaises(ValueError):
+            invoke(self.reopen(), {**request, "id": other, "pose": moved_pose})
+        parked = self.reopen().restore([self.display])
+        self.assertEqual(parked[0]["pose"], moved_pose)
+        self.assertEqual(invoke(self.reopen(), {**request, "pose": moved_pose}),
+                         {"state": "forgotten", "id": saved})
+        self.assertEqual([row["id"] for row in self.reopen().restore([self.display])], [other])
+        self.assertEqual(self.take.read_bytes(), original)
+
     def test_same_path_replacements_never_rebind(self):
         old = self.take.read_bytes()
         tid = self.store.save(self.receipt, self.pose, 130)

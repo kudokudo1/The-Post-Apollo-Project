@@ -422,9 +422,11 @@ PanelWindow {
         if (hifiOutputOpen) { hifiOutputOpen = false; return true; }
         if (contextTrayCompassOpen || contextTrayCanBack) { contextTrayBack(); return true; }
         if (deckFrame.dismissMenus()) return true;
-        if (opticalOpen) { opticalOpen = false; return true; }
-        if (rightSidePanelOpen) { rightSidePanelOpen = false; return true; }
-        if (sideMixerOpen) { sideMixerOpen = false; return true; }
+        // A detached instrument is its own window. B only dismisses
+        // dock-owned faces; a detached window tucks through its own control.
+        if (opticalOpen && !opticalDetached) { opticalOpen = false; return true; }
+        if (rightSidePanelOpen && !px7Detached) { rightSidePanelOpen = false; return true; }
+        if (sideMixerOpen && !px6Detached) { sideMixerOpen = false; return true; }
         return false;
     }
 
@@ -1307,7 +1309,7 @@ PanelWindow {
         panelTopMargin = state.y;
         sizeTick = state.tick;
         receiverBayOpen = state.open.receiver;
-        sideMixerOpen = state.open.px6;
+        if (!px6Detached) sideMixerOpen = state.open.px6;
         rightSidePanelOpen = state.open.px7;
         opticalOpen = state.open.optical;
         contextTrayManualOpen = state.open.tray;
@@ -9841,7 +9843,7 @@ PanelWindow {
                 MediaDeckPx6Menu {
                     id: px6Menu
                     anchors.fill: px6ScreenContent
-                    ready: deck.menuOpen && deck.mixerControlsReady && px6Screen.visible
+                    ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"
                     rangeFloor: deck.mixerMeterRangeFloor
@@ -10350,7 +10352,9 @@ PanelWindow {
             Loader {
                 id: px6ChannelLoader
                 anchors.fill: parent
-                active: px6FaceControls.visible && deck.menuOpen
+                // Preserve the same hardware instance in the native PX-6.
+                // Monitoring remains governed by the existing Hi-Fi owner.
+                active: px6FaceControls.visible && (deck.menuOpen || deck.px6Detached)
                 asynchronous: true
                 sourceComponent: MediaDeckPx6Channels {
                     keepHardwareVisible: true

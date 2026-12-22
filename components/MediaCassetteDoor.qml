@@ -10,6 +10,7 @@ Item {
     property bool flatPane: false
     property real flatPaneWidth: 244
     property bool squarePane: false
+    property bool panePresentingScreen: false
     // Local projection of the fixed surround's clearance around the
     // nominal footprint. Extend the moving face, not the fixed divider.
     property real squareCoverSeal: 0
@@ -129,15 +130,26 @@ Item {
             width: door.smokedInsert.width; height: door.smokedInsert.height
             radius: door.squarePane ? 0 : 3
             border.width: 0.85
-            border.color: "#8820252C"
-            gradient: Gradient {
+            border.color: door.squarePane ? "#BC10141A" : "#8820252C"
+            gradient: door.squarePane ? squareSmoke : originalSmoke
+            Gradient {
+                id: originalSmoke
                 GradientStop { position: 0; color: "#A12F3744" }
                 GradientStop { position: 0.23; color: "#AB242A35" }
                 GradientStop { position: 1; color: "#B51D222C" }
             }
+            Gradient {
+                id: squareSmoke
+                GradientStop { position: 0; color: door.panePresentingScreen ? "#D3222B39" : "#82222B39" }
+                GradientStop { position: 0.23; color: door.panePresentingScreen ? "#B018212C" : "#5118212C" }
+                // Clearer horizontal view of the actual cassette and reels.
+                GradientStop { position: 0.53; color: door.panePresentingScreen ? "#68111720" : "#28111720" }
+                GradientStop { position: 0.79; color: door.panePresentingScreen ? "#9510161F" : "#4210161F" }
+                GradientStop { position: 1; color: door.panePresentingScreen ? "#D9111620" : "#95111620" }
+            }
             Rectangle {
                 x: 3; y: 1.25; width: Math.max(0, parent.width - 6)
-                height: 0.8; color: "#506D7B8B"
+                height: 0.8; color: door.squarePane ? "#788997A5" : "#506D7B8B"
             }
         }
         Rectangle {

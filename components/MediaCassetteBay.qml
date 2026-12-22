@@ -25,6 +25,7 @@ Item {
     property bool flatPane: false
     property real flatPaneWidth: 0
     property bool squarePane: false
+    property bool panePresentingScreen: false
     property real squareCoverSeal: 0
     property real joinedLidExtension: 0
     // An unpainted reference for layout only. It lets the shared frame
@@ -42,6 +43,12 @@ Item {
     readonly property bool engaged: loaded && playbackActive && lidClosed
     readonly property real fitScale: Math.max(0, Math.min(width / 280, height / 165))
     readonly property real mechanismScale: physicalCassette?.scale ?? fitScale
+    // A square Hi-Fi lid is part of the case, not of the removable tape.
+    readonly property real lidScale: flatPane && squarePane ? fitScale : mechanismScale
+    function rearOnPlane(planeY, planeHeight, scale) {
+        return rearEdgeY < 0 || scale <= 0 ? 9
+            : (rearEdgeY - planeY - planeHeight * (1 - scale) / 2) / scale;
+    }
     readonly property alias transportItem: transport
     readonly property alias doorItem: door
     readonly property bool lidPressed: flatPane ? flatLatch.pressed : latch.pressed
@@ -102,7 +109,8 @@ Item {
             visible: bay.rearEdgeY >= 0 && !(bay.flatPane && bay.squarePane && bay.lidClosed)
             readonly property real leftEdge: 6
             readonly property real rightEdge: 254
-            readonly property real topEdge: door.hingeY - 3
+            readonly property real pocketHinge: bay.rearOnPlane(plane.y,plane.height,plane.scale)
+            readonly property real topEdge: pocketHinge - 3
             readonly property real bottomEdge: 155
 
             function chamfer(x1, y1, x2, y2, c) {
@@ -117,8 +125,8 @@ Item {
             }
             readonly property string outerContour: chamfer(leftEdge, topEdge, rightEdge, bottomEdge, 7)
             readonly property string windowContour: bay.flatPane
-                ? chamfer(8, door.hingeY, 252, 155, 3)
-                : chamfer(15, door.hingeY, 245, 151, 4)
+                ? chamfer(8, pocketHinge, 252, 155, 3)
+                : chamfer(15, pocketHinge, 245, 151, 4)
 
             ShapePath {
                 fillRule: ShapePath.OddEvenFill
@@ -185,7 +193,7 @@ Item {
         Loader {
             id: cassetteLoader
             objectName: "mediaCassetteSeatedArtwork"
-            opacity: bay.flatPane && bay.lidClosed ? 0.34 : 1
+            opacity: bay.flatPane && bay.lidClosed ? (bay.squarePane ? (bay.panePresentingScreen ? 0.34 : 0.9) : 0.34) : 1
             anchors.fill: parent
             active: bay.loaded && bay.visible
             sourceComponent: MediaCassetteArtwork {
@@ -222,39 +230,6 @@ Item {
                 }
             }
         }
-        Item {
-            id: closedPaneGeometry
-            // Keep the shared scene's original frame scale as the visible
-            // moving clip grows to the squared glass corners.
-            x: door.lidFace.x + door.originalPaneAperture.x
-            y: door.lidFace.y + door.originalPaneAperture.y
-            width: door.originalPaneAperture.width
-            height: door.originalPaneAperture.height
-        }
-        // The fixed chassis insert follows the closed footprint even when
-        // this lid swings. This reference has no drawing or input.
-        Item {
-            id: closedCoverGeometry
-            x: door.lidFace.x + door.capFootprint.x
-            y: door.lidFace.y + door.capFootprint.y
-            width: door.capFootprint.width
-            height: door.capFootprint.height
-        }
-        MediaCassetteDoor {
-            id: door
-            anchors.fill: parent
-            angle: bay.lidAngle
-            fittedToCassette: bay.rearEdgeY >= 0
-            flatPane: bay.flatPane
-            squarePane: bay.squarePane
-            squareCoverSeal: bay.mechanismScale > 0 ? bay.squareCoverSeal / bay.mechanismScale : 0
-            flatPaneWidth: bay.flatPaneWidth > 0 && bay.mechanismScale > 0 ? bay.flatPaneWidth / bay.mechanismScale : 244
-            joinedExtension: bay.mechanismScale > 0 ? bay.joinedLidExtension / bay.mechanismScale : 0
-            hingeY: bay.rearEdgeY < 0 || bay.mechanismScale <= 0 ? 9
-                : (bay.rearEdgeY - plane.y - plane.height * (1 - bay.mechanismScale) / 2) / bay.mechanismScale
-            plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink
-        }
-
         MouseArea {
             objectName: "mediaCassetteFaceEject"
             x: Physical.front.x; y: Physical.front.y
@@ -286,6 +261,48 @@ Item {
         }
     }
 
+    Item {
+        id: doorPlane
+        width: plane.width; height: plane.height
+        anchors.verticalCenter: parent.verticalCenter
+        x: bay.mechanismLeft(scale)
+        scale: bay.lidScale
+
+        Item {
+            id: closedPaneGeometry
+            // Keep the shared scene's original frame scale as the visible
+            // moving clip grows to the squared glass corners.
+            x: door.lidFace.x + door.originalPaneAperture.x
+            y: door.lidFace.y + door.originalPaneAperture.y
+            width: door.originalPaneAperture.width
+            height: door.originalPaneAperture.height
+        }
+        // The fixed chassis insert follows the closed footprint even when
+        // this lid swings. This reference has no drawing or input.
+        Item {
+            id: closedCoverGeometry
+            x: door.lidFace.x + door.capFootprint.x
+            y: door.lidFace.y + door.capFootprint.y
+            width: door.capFootprint.width
+            height: door.capFootprint.height
+        }
+        MediaCassetteDoor {
+            id: door
+            anchors.fill: parent
+            angle: bay.lidAngle
+            fittedToCassette: bay.rearEdgeY >= 0
+            flatPane: bay.flatPane
+            squarePane: bay.squarePane
+            panePresentingScreen: bay.panePresentingScreen
+            squareCoverSeal: bay.lidScale > 0 ? bay.squareCoverSeal / bay.lidScale : 0
+            flatPaneWidth: bay.flatPaneWidth > 0 && bay.lidScale > 0 ? bay.flatPaneWidth / bay.lidScale : 244
+            joinedExtension: bay.lidScale > 0 ? bay.joinedLidExtension / bay.lidScale : 0
+            hingeY: bay.rearOnPlane(doorPlane.y,doorPlane.height,doorPlane.scale)
+            plastic: bay.plastic; edge: bay.edge; highlight: bay.highlight; ink: bay.ink
+        }
+
+    }
+
     // The display cover is broader than the internal mechanism. Give its
     // actual bay footprint a latch, not just the scaled transport plate.
     MouseArea {
@@ -304,7 +321,7 @@ Item {
         x: (bay.width - bay.flatPaneWidth) / 2 + Math.min(0,bay.joinedLidExtension)
         y: bay.rearEdgeY
         width: bay.flatPaneWidth + Math.abs(bay.joinedLidExtension)
-        height: Math.max(0, door.lidFace.height * bay.mechanismScale)
+        height: Math.max(0, door.lidFace.height * bay.lidScale)
         visible: bay.flatPane
         enabled: visible && !bay.playbackActive
         acceptedButtons: Qt.LeftButton

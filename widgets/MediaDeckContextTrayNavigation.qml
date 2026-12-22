@@ -253,14 +253,14 @@ Item {
         ShelfEngravedText {
             anchors.horizontalCenter: parent.horizontalCenter
             y: -12
-            width: parent.width + 2
-            height: 11
+            width: parent.width + 4
+            height: 12
             text: parent.caseLabel
             ink: Colors.cyan
             recess: pad.material.recess
             highlight: pad.material.highlight
             alignment: Text.AlignHCenter
-            pixelSize: 6
+            pixelSize: 8
             sharpDeepCut: true
             luminousCut: true
         }
@@ -288,6 +288,8 @@ Item {
     SelectorJoystick {
         id: stick
         objectName: "mediaDeckContextThumbstick"
+        legend: "APOLLO"
+        legendPixelSize: 14
         // Render the same mechanism at a bounded scale, including its hit
         // shape, so the glass and row above remain at their original size.
         width: 136; height: 160

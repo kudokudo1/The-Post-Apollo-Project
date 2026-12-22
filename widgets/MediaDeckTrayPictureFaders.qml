@@ -11,7 +11,7 @@ Item {
     required property vector3d grade
     required property var material
     signal adjust(int channel, real value)
-    property real labelGutter: 12
+    readonly property real labelGutter: 13
     readonly property var labels: ["H","S","B"]
     readonly property var names: ["Hue","Saturation","Brightness"]
     readonly property var values: [grade.x,grade.y,grade.z]
@@ -51,16 +51,17 @@ Item {
                         function onCanAdjustChanged() { if (!panel.canAdjust) fader.cancelStepPreview(); }
                     }
                 }
-                GohuText {
+                ShelfEngravedText {
                     objectName: "mediaDeckTrayPictureLabel"+strip.index
-                    // Mirror the left mute lane on the far side of these
-                    // tracks. The reset legend remains on the chassis.
-                    x: parent.width - width; width: 9; height: parent.height
-                    verticalAlignment: Text.AlignVCenter
+                    x: fader.width; width: panel.labelGutter; height: parent.height
                     text: panel.labels[strip.index]
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: 7
-                    color: Colors.cyan
+                    alignment: Text.AlignHCenter
+                    pixelSize: 9
+                    ink: Colors.cyan
+                    recess: panel.material.recess
+                    highlight: panel.material.highlight
+                    sharpDeepCut: true
+                    outerStrength: .12
                     MouseArea {
                         anchors.fill: parent
                         enabled: panel.canAdjust

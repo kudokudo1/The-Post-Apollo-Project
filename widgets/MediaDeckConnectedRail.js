@@ -19,3 +19,12 @@ function frame(dx, dy) {
     const length = Math.hypot(dx,dy);
     return {length, angle:-Math.atan2(dx,dy)*180/Math.PI, addedLength:length-dy};
 }
+
+// Fit two mirrored, lever-inclusive bodies around the existing fixed gap.
+// Reserve this size whether one or both are open, so the first doesn't jump.
+function pairBedWidth(preferred, minimum, center, outputWidth, gap, padding, paintRatio, direct) {
+    if (!direct) return preferred;
+    const usable=Math.min(center-padding,outputWidth-padding-center)-gap/2;
+    const fitted=Math.floor(usable/paintRatio);
+    return fitted >= minimum ? Math.min(preferred,fitted) : preferred;
+}

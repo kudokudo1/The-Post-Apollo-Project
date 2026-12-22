@@ -59,21 +59,44 @@ test("a fully loose moving lay stays on the same side through the gravity flip",
 });
 
 
-test("a deliberate pull pays out but a reverse move cannot shorten the new budget", () => {
-    for (const initial of [105,900]) {
-        assert.equal(ctx.extendUnderPull(initial,initial,initial-60),initial);
-        assert.equal(ctx.extendUnderPull(initial,initial,initial+8),initial);
-        const gradual=ctx.extendUnderPull(initial,initial,initial+14);
-        assert.ok(gradual>initial && gradual<initial+14);
-        const paid=ctx.extendUnderPull(initial,gradual,initial+60);
-        assert.equal(paid,initial+60);
-        assert.equal(ctx.extendUnderPull(initial,paid,initial+3),paid);
-        assert.equal(ctx.extendUnderPull(initial,paid,initial+40),paid);
+test("ordinary grabs use one pre-existing material length without paying out", () => {
+    const a=p(300,300), b=p(352,300);
+    assert.equal(ctx.grabReach(0,63,a,b,1366,980,1),63);
+    assert.equal(ctx.grabReach(74,140,a,b,1366,980,1),74);
+    assert.equal(ctx.grabReach(24,300,a,b,1366,980,1),52);
+    for(let i=0;i<100;i++){
+        const reach=ctx.grabReach(74,63,a,b,1366,980,1);
+        const tip=ctx.restrictReach(a,p(375+i*12,350),reach);
+        tolerance(Math.hypot(tip.x-a.x,tip.y-a.y),74);
     }
 });
 
+test("deliberate payout extends to a distant socket without changing ordinary reach", () => {
+    const resize=reach=>ctx.manualPayoutReach(74,74,reach,900,600,1);
+    assert.equal(resize(81),74);
+    assert.equal(resize(305),305);
+    assert.equal(resize(Infinity),74);
+    assert.equal(resize(1e10),ctx.outputLeadLimit(900,600,1));
+    assert.equal(ctx.manualPayoutReach(74,305,100,900,600,1),305);
+});
 
-test("an anchored cord retains its sag through a lateral move after paying out", () => {
+test("live weld follows each rotated rear axis without flattening the interior", () => {
+    const a=p(300,300), b=p(424,340), r=ctx.solve(a,v,b,v);
+    for(let i=0;i<360;i+=5){
+        const angle=i*Math.PI/180;
+        const first=p(a.x+4,a.y-3), last=p(b.x-6,b.y+2);
+        const ua=p(Math.cos(angle),Math.sin(angle)), ub=p(-ua.y,ua.x);
+        const lay=ctx.weldMovingEnds(r,first,last,ua,ub);
+        tolerance(Math.hypot(lay.a.x-first.x,lay.a.y-first.y),0);
+        tolerance(Math.hypot(lay.b.x-last.x,lay.b.y-last.y),0);
+        assert.ok((lay.c0.x-first.x)*ua.x+(lay.c0.y-first.y)*ua.y>.5);
+        assert.ok((lay.c3.x-last.x)*ub.x+(lay.c3.y-last.y)*ub.y>.5);
+        assert.ok(Math.abs((lay.c0.x-first.x)*ua.y-(lay.c0.y-first.y)*ua.x)<.001);
+        assert.ok(Math.abs((lay.c3.x-last.x)*ub.y-(lay.c3.y-last.y)*ub.x)<.001);
+    }
+});
+
+test("an anchored cord retains its preset sag through a lateral move", () => {
     const anchor=p(540,727), paid=435.66;
     let previous,side=0;
     for(let offset=-80;offset<=80;offset++){
@@ -176,19 +199,11 @@ test("a lifted occupied head and repeated stationary pulls do not inflate the pa
     let retained=760;
     const oneSeat = () => ctx.visibleLeadLength(a,b,retained,true,true,1);
     assert.equal(oneSeat(), 50);
-    const baseline=ctx.pickupLeadLength(0,a,b,1366,980,1);
     for(let i=0;i<80;i++) {
-        const pickup=ctx.pickupLeadLength(retained,a,b,1366,980,1);
-        retained=ctx.extendUnderPull(pickup,pickup,40,ctx.outputLeadLimit(1366,980,1));
-        assert.equal(retained,760);
+        assert.equal(ctx.grabReach(retained,50,a,b,1366,980,1),760);
         assert.equal(oneSeat(),50);
-        assert.equal(ctx.pickupLeadLength(0,a,b,1366,980,1),baseline);
     }
     assert.equal(ctx.visibleLeadLength(a,b,retained,false,true,1),136);
-    const max=ctx.outputLeadLimit(640,480,1);
-    const budget=ctx.pickupLeadLength(0,a,b,640,480,1);
-    assert.equal(ctx.extendUnderPull(budget,budget,1e12,max),max);
-    assert.equal(ctx.extendUnderPull(budget,budget,Infinity,max),budget);
 });
 
 

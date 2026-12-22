@@ -12,6 +12,7 @@ MouseArea {
     property real pullThreshold: 5
     readonly property bool pulled: contact.pulled
     readonly property point pullOrigin: contact.start
+    readonly property int pullModifiers: contact.modifiers
     signal pullArmed()
     signal pullMoved(point delta)
     signal pullEnded(point position, bool dropped)
@@ -24,6 +25,7 @@ MouseArea {
         property bool held: false
         property bool pulled: false
         property point start: Qt.point(0, 0)
+        property int modifiers: Qt.NoModifier
     }
     hoverEnabled: enabled
     acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
@@ -45,6 +47,7 @@ MouseArea {
             return;
         }
         contact.start = mapToItem(pointerSpace, mouse.x, mouse.y);
+        contact.modifiers = mouse.modifiers;
         contact.held = true;
         pullArmed();
     }

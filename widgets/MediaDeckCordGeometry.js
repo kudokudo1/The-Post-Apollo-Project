@@ -138,24 +138,27 @@ function followLooseEnd(start, pullStart, pull, budget, scale) {
     return restrictReach(pull,aim,span-takeUp*takeUp/(4*softness));
 }
 
-// Keep slack on ordinary unplug. A sustained pull through the old reach
-// pays out continuously; reversing the hand never reels the cord back in.
+// A grab follows the cord already present. The unheld bare route is
+// sampled once; paint-only selector bends and hand distance are never stock.
 function outputLeadLimit(width,height,scale) {
-    return Math.hypot(Math.max(0,width),Math.max(0,height)) + 24 * Math.max(0,scale);
+    return Math.hypot(Math.max(0,width),Math.max(0,height)) + 24*Math.max(0,scale);
 }
 
-function pickupLeadLength(retained,a,b,width,height,scale) {
+function grabReach(stock, unheld, a, b, width, height, scale) {
     const limit=outputLeadLimit(width,height,scale);
-    if (Number.isFinite(retained) && retained > 0) return Math.min(limit,retained);
-    if (!a || !b) return 0;
-    const span=Math.hypot(b.x-a.x,b.y-a.y);
-    return Number.isFinite(span) ? Math.min(limit,span + Math.min(9*scale,span*.12)) : 0;
+    const span=a && b ? Math.hypot(b.x-a.x,b.y-a.y) : 0;
+    if (!Number.isFinite(limit) || !Number.isFinite(span)) return 0;
+    const initial=Number.isFinite(stock) && stock>0 ? stock : Math.max(0,unheld || 0);
+    // Exact seats may already be farther apart than a short stored budget.
+    // Do not yank them at press or use that span to change the stored size.
+    return Math.min(limit,Math.max(span,initial));
 }
 
-function extendUnderPull(initial, current, reach, limit=Infinity) {
-    if (!Number.isFinite(reach)) return current;
-    const beyond = Math.min(reach,limit)-initial;
-    return beyond>8 ? Math.max(current,initial+beyond*smoothUnit((beyond-8)/16)) : current;
+// Explicit Shift-drag only; ordinary pickup never calls this helper.
+function manualPayoutReach(start,current,distance,width,height,scale) {
+    if (!Number.isFinite(distance)) return current;
+    const extension=Math.min(distance,outputLeadLimit(width,height,scale))-start;
+    return extension>8 ? Math.max(current,start+extension*smoothUnit((extension-8)/16)) : current;
 }
 
 // A free end returning to a fixed outlet doesn't need the whole paid-out
@@ -619,12 +622,12 @@ function routeEndpoint(route, last) {
 // The path may have been solved from an older compositor sample. Weld
 // only its visible ends; translate each endpoint's adjacent handle by
 // the same delta so the wire still leaves the sleeve along its axis.
-function weldMovingEnds(route, first, last) {
+function weldMovingEnds(route, first, last, firstAxis, lastAxis) {
     const a = routeEndpoint(route, false), b = routeEndpoint(route, true);
     if (!a || !b) return route;
     const da = first ? {x:first.x-a.x,y:first.y-a.y} : {x:0,y:0};
     const db = last ? {x:last.x-b.x,y:last.y-b.y} : {x:0,y:0};
-    if (!(da.x || da.y || db.x || db.y)) return route;
+    if (!(da.x || da.y || db.x || db.y || firstAxis || lastAxis)) return route;
     const parts = Array.isArray(route) ? route : [route];
     const at = (p,t) => ({x:p.x + da.x + (db.x-da.x)*t,
                           y:p.y + da.y + (db.y-da.y)*t});
@@ -633,6 +636,15 @@ function weldMovingEnds(route, first, last) {
         return Object.assign({},p,{a:at(p.a,l),c0:at(p.c0,l),c1:at(p.c1,m),mid:at(p.mid,m),
             c2:at(p.c2,m),c3:at(p.c3,r),b:at(p.b,r)});
     });
+    function reorient(part, end, control, axis) {
+        const joint=part[end], current=part[control];
+        const unit=Math.hypot(axis?.x ?? 0,axis?.y ?? 0);
+        if (!(unit>.001)) return;
+        const reach=Math.max(.55,Math.hypot(current.x-joint.x,current.y-joint.y));
+        part[control]={x:joint.x+axis.x*reach/unit,y:joint.y+axis.y*reach/unit};
+    }
+    reorient(changed[0],"a","c0",firstAxis);
+    reorient(changed[changed.length-1],"b","c3",lastAxis);
     return Array.isArray(route) ? changed : changed[0];
 }
 

@@ -12239,6 +12239,8 @@ AppControlPanel {
 
     // Physical Empress output bank only. Keep the existing 3.5 mm
     // audio lease independent; yellow is not an admitted video route.
+    readonly property var rcaPatchPorts: empressRcaOut.patchPorts.filter(p =>
+        p.connector === "rca:right" || p.connector === "rca:left")
     MediaDeckExternalRcaBank {
         id: empressRcaOut
         objectName: "appControlEmpressRcaOut"
@@ -12249,7 +12251,8 @@ AppControlPanel {
             && y >= detailPane.y + 12 && y + height + 10 <= empressOutCollar.y
         wall: detailPane.x + detailPane.width
         railTop: Math.floor(empressOutCollar.y - height - 12)
-        windowOrigin: Qt.point(appControlWindow.margins.left, appControlWindow.margins.top)
+        windowOrigin: Qt.point(appControlWindow.margins.left,
+            appControlWindow.margins.top + appControlWindow.usbCPatchTopReservation)
         z: 2
     }
 

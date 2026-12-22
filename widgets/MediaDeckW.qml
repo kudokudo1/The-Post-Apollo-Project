@@ -2906,7 +2906,10 @@ PanelWindow {
         shadowOutputWidth - restingChassisLeft - panelWidth - sidecarPad))
     readonly property int mixerRightRoom: Math.max(0,
         shadowOutputWidth - chassisLeft - panelWidth - sidecarPad)
-    readonly property int mixerTabOverhang: Math.min(17, Math.max(0, mixerRightRoom - 116))
+    readonly property int sideRockerHeight: 36
+    readonly property int sideRockerMaxOutset: 17
+    readonly property int sideRockerUnderlap: 2
+    readonly property int mixerTabOverhang: Math.min(sideRockerMaxOutset, Math.max(0, mixerRightRoom - 116))
     readonly property int sideMixerWidth: Math.max(0, Math.min(
         pairedSideWidth >= 116 ? pairedSideWidth : Math.min(preferredSidecarWidth, controlSection.width),
         mixerRightRoom - mixerTabOverhang))
@@ -3240,7 +3243,10 @@ PanelWindow {
     readonly property int contextTrayCornerCut: 9
     readonly property int contextSwitchInset: contextTrayCornerCut + 4
     readonly property int contextSwitchGap: 5
-    readonly property int contextSwitchBypassHeight: 24
+    readonly property int contextSwitchBypassHeight: sideRockerHeight
+    readonly property real contextSwitchBypassWall: contextNativeOwner ? contextNativeOwner.leftBand : contextTraySwitchEdge
+    readonly property int contextSwitchBypassOutset: Math.max(0,Math.floor(
+        Math.min(sideRockerMaxOutset,contextSwitchBypassWall)))
     // Prefer more mast travel at compact sizes without dropping the
     // four physical caps below their original 22 px interaction floor.
     readonly property int contextSwitchAntennaMinimum: Math.max(38,
@@ -3640,7 +3646,7 @@ PanelWindow {
         }
         Region {
             x: trayPictureBypass.x; y: trayPictureBypass.y
-            width: !deck.contextTrayDetached && trayPictureBypass.enabled ? deck.sideKeyOverhang : 0
+            width: !deck.contextTrayDetached && trayPictureBypass.enabled ? deck.contextSwitchBypassOutset : 0
             height: trayPictureBypass.height
             intersection: Intersection.Combine
         }
@@ -6424,8 +6430,8 @@ PanelWindow {
         objectName: "mediaDeckPx6LowerSideTab"
         x: sideMixerReveal.x + sideMixerReveal.width - 2
         y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight + 26.5)
-        width: deck.mixerTabOverhang + 2
-        height: 36
+        width: deck.mixerTabOverhang + deck.sideRockerUnderlap
+        height: deck.sideRockerHeight
         visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready
             && deck.mixerTabOverhang >= 6
         enabled: visible && (deck.mixerControlsReady
@@ -6574,7 +6580,8 @@ PanelWindow {
                 item => item.enabled && item.parent === shadowHost
                     && (item !== contextWifiAntenna || item.controlsReady)
                     ? Qt.rect(item.x,item.y,(item === contextWifiAntenna || item === trayDisplaySelector) ? item.width
-                        : item === contextTrayOpener ? deck.contextTrayOpenerOutset : deck.sideKeyOverhang,item.height)
+                        : item === contextTrayOpener ? deck.contextTrayOpenerOutset
+                        : item === trayPictureBypass ? deck.contextSwitchBypassOutset : deck.sideKeyOverhang,item.height)
                     : Qt.rect(0,0,0,0))
             dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
                 && deck.contextDetachedHeight <= contextTray.height + 1
@@ -15568,15 +15575,14 @@ PanelWindow {
         id: trayPictureBypass
         objectName: "mediaDeckTrayPictureBypassRocker"
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
-        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
-            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
+        x: deck.contextSwitchBypassWall - deck.contextSwitchBypassOutset
         y: deck.contextSwitchHostTop + deck.contextSwitchBypassTop
-        width: deck.sideKeyOverhang + 3
+        width: deck.contextSwitchBypassOutset + deck.sideRockerUnderlap
         height: deck.contextSwitchBypassHeight
-        visible: deck.menuOpen && deck.contextSwitchRailFits && deck.sideKeyOverhang >= 6
+        visible: deck.menuOpen && deck.contextSwitchRailFits && deck.contextSwitchBypassOutset >= 6
         enabled: visible && contextTrayMotion.ready
         z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
-        containmentMask: Item { width: deck.sideKeyOverhang; height: trayPictureBypass.height }
+        containmentMask: Item { width: deck.contextSwitchBypassOutset; height: trayPictureBypass.height }
         bypassed: deck.contextTrayGradeBypass
         leftMounted: true
         artNamePrefix: "mediaDeckPx3Bypass"

@@ -244,7 +244,8 @@ PanelWindow {
                              chassisTopInset, chassisBottomGap, chassisRightMargin)
     // Reserve a sliver of surface for the port without moving the ordinary
     // chassis or adding anything to its Wayland input region.
-    readonly property int socketLeftGutter: 8
+    readonly property var rcaLeftRails: ChassisSize.leftRcaRails(frameHeight,header.height,footer.height,weatherRcaIn.height)
+    readonly property int socketLeftGutter: rcaLeftRails ? 48 : 8
     readonly property int frameWidth: Math.max(1,
         Math.min(chassisFrame.width, viewportWidth - chassisRightMargin - socketLeftGutter - rcaRightGutter))
     readonly property int frameHeight: chassisFrame.height
@@ -653,9 +654,10 @@ PanelWindow {
         hostId: "weather:in"
         portRole: "in"
         outputScreen: weatherStation.screen
-        exposed: weatherStation.menuOpen && stationBackground.visible && stationBackground.height >= 2 * height + 48
-        wall: stationBackground.x + stationBackground.width
-        railTop: stationBackground.y + Math.round(stationBackground.height / 2 - height - 12)
+        leftMounted: true
+        exposed: weatherStation.menuOpen && stationBackground.visible && !!weatherStation.rcaLeftRails
+        wall: stationBackground.x
+        railTop: stationBackground.y + (weatherStation.rcaLeftRails?.input ?? 0)
         windowOrigin: Qt.point(weatherStation.viewportWidth - weatherStation.width - weatherStation.margins.right,
             weatherStation.margins.top + weatherStation.usbCPatchTopReservation)
         z: 3
@@ -666,9 +668,10 @@ PanelWindow {
         hostId: "weather:out"
         portRole: "out"
         outputScreen: weatherStation.screen
+        leftMounted: true
         exposed: weatherRcaIn.exposed
         wall: weatherRcaIn.wall
-        railTop: Math.round(stationBackground.y + stationBackground.height / 2 + 12)
+        railTop: stationBackground.y + (weatherStation.rcaLeftRails?.output ?? 0)
         windowOrigin: weatherRcaIn.windowOrigin
         z: 3
     }

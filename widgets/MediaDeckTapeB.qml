@@ -10,6 +10,7 @@ Item {
     property bool insetFromLeft: false
     property real flatPaneWidth: 0
     property bool squarePane: false
+    property bool panePresentingScreen: false
     property real squareCoverSeal: 0
     property real joinedLidExtension: 0
     property color ink: "#55CFCA"
@@ -41,6 +42,7 @@ Item {
         joinedLidExtension: tape.joinedLidExtension
         flatPaneWidth: tape.flatPaneWidth
         squarePane: tape.squarePane
+        panePresentingScreen: tape.panePresentingScreen
         squareCoverSeal: tape.squareCoverSeal
         physicalCassette: tape.physicalCassette
         onSecondaryRequested: exact => tape.ejectPhysicalCassette(exact)

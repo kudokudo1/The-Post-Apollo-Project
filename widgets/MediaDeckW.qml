@@ -16016,6 +16016,7 @@ PanelWindow {
                         flatPane: true
                         flatPaneWidth: loadedMp3Cassette.laneWidth
                         squarePane: true
+                        panePresentingScreen: tinyVideo.visible && tinyVideo.lowerSpanning
                         squareCoverSeal: cassetteSurround.seal
                         lidName: "Tape A"
                         rearEdgeY: loadedMp3Cassette.cassetteRearEdge
@@ -16041,6 +16042,7 @@ PanelWindow {
                     rearEdgeY: loadedMp3Cassette.cassetteRearEdge
                     flatPaneWidth: loadedMp3Cassette.laneWidth
                     squarePane: true
+                    panePresentingScreen: tinyVideo.visible && tinyVideo.secondLowerSpanning
                     squareCoverSeal: cassetteSurround.seal
                     material: deck.housingMaterial
                     ink: Colors.cyan

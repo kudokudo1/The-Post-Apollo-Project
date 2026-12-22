@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../../components" as Components
+import "../../../components/MediaCassettePhysical.js" as Physical
 
 Item {
     width: 400; height: 300
@@ -61,6 +62,51 @@ Item {
             bay.flatPane = false;
             bay.flatPaneWidth = 0;
             bay.rearEdgeY = -1;
+        }
+
+        function test_square_doors_ignore_tape_size() {
+            bay.flatPane = true;
+            bay.squarePane = true;
+            bay.rearEdgeY = 14;
+            for (const size of [[182,121],[246,158]]) {
+                bay.width = size[0]; bay.height = size[1];
+                bay.flatPaneWidth = bay.width;
+                bay.squareCoverSeal = surround.seal;
+                const face = bay.doorItem.lidFace;
+                const otherFace = otherBay.doorItem.lidFace;
+                const stationary = bay.closedCoverReference.mapToItem(bay,0,0);
+                const opening = surround.leftOpening;
+                const width = face.width, height = face.height;
+                const small = Physical.issue("/synthetic-small",bay.fitScale*0.8);
+                const large = Physical.issue("/synthetic-large",bay.fitScale);
+                bay.physicalCassette = small;
+                otherBay.physicalCassette = large;
+                compare(bay.mechanismScale,small.scale);
+                compare(otherBay.mechanismScale,large.scale);
+                compare(bay.physicalCassette,small);
+                compare(bay.lidScale,otherBay.lidScale);
+                compare(face.width,width); compare(face.height,height);
+                compare(face.width,otherFace.width); compare(face.height,otherFace.height);
+                compare(surround.leftOpening,opening);
+                fuzzyCompare(surround.leftOpening.bottom,surround.rightOpening.bottom,0.01);
+                verify(surround.dividerWidth > 0);
+                bay.panePresentingScreen = true;
+                verify(bay.doorItem.panePresentingScreen);
+                verify(!otherBay.doorItem.panePresentingScreen);
+                compare(surround.leftOpening,opening);
+                bay.panePresentingScreen = false;
+                verify(bay.toggleLid());
+                tryCompare(bay,"lidAngle",112);
+                compare(otherBay.lidAngle,0);
+                compare(surround.leftOpening,opening);
+                compare(bay.closedCoverReference.mapToItem(bay,0,0),stationary);
+                verify(bay.toggleLid());
+                tryCompare(bay,"lidAngle",0);
+                bay.physicalCassette = null;
+                otherBay.physicalCassette = null;
+            }
+            bay.width = 280; bay.height = 165;
+            bay.flatPane = false; bay.squarePane = false; bay.rearEdgeY = -1;
         }
 
         function test_square_panes_cover_the_two_openings_without_moving_the_divider() {
